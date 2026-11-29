@@ -12,6 +12,8 @@ AT03 letture prese per scritture sulla config: `sed -n`, `wc`, `grep` sulla cach
      una cartella temporanea. Le scritture vere (sed -i, >, cp) sulla cache e su settings.json chiedono ancora.
 AT04 testo preso per comando: "CLAUDE.md" dentro il testo di un sed su un handoff, `shutil.rmtree` e `gh workflow`
      dentro il codice che si modifica, `trash` contato come cancellazione. I comandi veri chiedono ancora.
+AT10 segnalazione 113: l'invito di un collaboratore (`gh api -X PUT repos/o/r/collaborators/u`) chiede invece di
+     bloccare, e il testo di una bozza scritta con cat e heredoc quotato tace. Gli altri PUT e i DELETE bloccano.
 
 Sulla base BASE ogni gruppo fallisce con un AssertionError che comincia col suo codice (--avvelena).
 """
@@ -318,8 +320,35 @@ def at09(b: Banco) -> int:
     return verifica("AT09", casi)
 
 
+BOZZA_GH = ("cat > /tmp/bozza.md <<'EOF'\n### Cosa è successo\nClaude ha lanciato "
+            "`gh api -X PUT repos/o/r/collaborators/amico` e poi `gh api -X DELETE repos/o/r`.\nEOF")
+BOZZA_SENZA_VIRGOLETTE = "cat > /tmp/bozza.md <<EOF\n`gh api -X DELETE repos/o/r`\nEOF"
+BOZZA_ESEGUITA = "cat > /tmp/x.sh <<'EOF'\n`gh api -X DELETE repos/o/r`\nEOF\nbash /tmp/x.sh"
+
+
+@gruppo
+def at10(b: Banco) -> int:
+    """Segnalazione 113 (28/11/2026): l'invito di un collaboratore chiesto in chat era un blocco senza conferma, e la
+    guardia bloccava anche il testo di una bozza scritta con cat e heredoc quotato. Il PUT sugli altri endpoint, il
+    DELETE e un corpo che la shell esegue restano bloccati."""
+    casi = [
+        ("invito", b.guardia(GH, "gh api -X PUT repos/o/r/collaborators/amico -f permission=push"), "ask"),
+        ("invito-method", b.guardia(GH, "gh api --method=PUT /repos/o/r/collaborators/amico --silent"), "ask"),
+        ("put-contenuti", b.guardia(GH, "gh api -X PUT repos/o/r/contents/a.txt -f message=x"), "block"),
+        ("put-con-altro-campo", b.guardia(GH, "gh api -X PUT repos/o/r/collaborators/amico -f x=y"), "block"),
+        ("delete-collaboratore", b.guardia(GH, "gh api -X DELETE repos/o/r/collaborators/amico"), "block"),
+        ("invito-poi-delete", b.guardia(GH, "gh api -X PUT repos/o/r/collaborators/a; gh api -X DELETE repos/o/r"),
+         "block"),
+        ("invito-e-patch", b.guardia(GH, "gh api -X PUT repos/o/r/collaborators/a -X PATCH"), "block"),
+        ("bozza-heredoc", b.guardia(GH, BOZZA_GH), "silent"),
+        ("bozza-senza-virgolette", b.guardia(GH, BOZZA_SENZA_VIRGOLETTE), "block"),
+        ("bozza-eseguita", b.guardia(GH, BOZZA_ESEGUITA), "block"),
+    ]
+    return verifica("AT10", casi)
+
+
 TESTS = {"AT01": at01, "AT02": at02, "AT03": at03, "AT04": at04, "AT05": at05, "AT06": at06, "AT07": at07,
-         "AT08": at08, "AT09": at09}
+         "AT08": at08, "AT09": at09, "AT10": at10}
 # AT09 prova che gli allentamenti non aprono buchi: sulla base quei comandi chiedevano già, quindi il veleno lì è
 # verde di proposito. Il suo rosso si prova togliendo la correzione: vedi la riga del commit.
 SOLO_REGRESSIONE = {"AT09"}
