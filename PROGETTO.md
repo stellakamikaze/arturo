@@ -29,7 +29,7 @@ Si prova con: i banchi di `tests/` e il gate.
 Cosa: Arturo per chi non lo mantiene: installazione e plugin, /setup, /aggiorna, rilasci firmati, sito, roadmap, telemetria, segnalazioni.
 Dove: `server/`, `firme/`, `docs/onboarding/`, `README.md`, `ROADMAP.md`, `NOVITA.md`, `bin/impacchetta.py`; il sito nel repo arturo-landing; la pagina admin nel repo arturo-admin.
 Porte: prende l'harness così com'è al rilascio; riceve le segnalazioni e le passa all'harness come voci della roadmap.
-Si prova con: un'installazione pulita su ognuno dei tre sistemi delle prove.
+Si prova con: un'installazione pulita su ognuno dei tre sistemi delle prove, con `bash tests/prova-silo-prodotto.sh` (installatore del sito, HOME nuova, primo avvio; senza login, quindi senza /setup).
 
 ### Orsa
 Cosa: la configurazione della persona: CLAUDE.md, preferenze, skill proprie, todo, handoff. Per chi mantiene Arturo è la sua config, in un repo privato.
