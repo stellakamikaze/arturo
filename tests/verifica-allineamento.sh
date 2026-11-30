@@ -323,6 +323,8 @@ BANCHI=(
   test_sync_transito.py
   # Un processo per evento: hooks/hub.py lancia insieme gli hook Python e ne fonde le uscite (23/11/2026, #6492).
   test_hub.py
+  # cmp o diff con un download non sono un'esecuzione (30/11/2026, segnalazione n. 114, #6939).
+  test_guardia_confronto_download_2026_11_30.py
 )
 # Sotto carico questi danno rossi che da soli passano (T22, SM04: il motivo del lucchetto, #4360) o
 # aprono il browser: girano dopo i lavori in parallelo, uno alla volta.
@@ -678,6 +680,10 @@ BASELINE=(
   "test_guardie_rsync_remoto_2026_11_26.py 062e126"
   # radice scritta verso una versione più vecchia del plugin (27/11/2026, HS05). c8b3a55, il dev prima.
   "test_hook_sessione_2026_10_30.py c8b3a55 radice"
+  # cmp install.sh con un download bloccato come esecuzione (30/11/2026, segnalazione n. 114). 884c1fd, il dev prima.
+  "test_guardia_confronto_download_2026_11_30.py 884c1fd"
+  # Il terzo /fine di fila senza handoff nuovo (30/11/2026, segnalazione n. 115). 884c1fd, il dev prima.
+  "test_fine_gia_chiusa_2026_11_22.py 884c1fd"
 )
 
 # I veleni dei banchi che li hanno: una copia del repository rotta nel punto sorvegliato deve far

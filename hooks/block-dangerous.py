@@ -181,7 +181,9 @@ DANGEROUS = [
     (r">\s*/dev/(sd[a-z]|nvme|disk|hd[a-z])", "redirezione raw su disco"),
     (r"\bchmod\s+-R\s+0*777\s+/(\s|$)", "permessi world-writable su root"),
     (r"\bchown\s+-R\s+\S+\s+/(\s|$)", "cambio ownership ricorsivo su root"),
-    (r"\b(bash|sh|zsh|fish|python3?|perl|ruby|node|php)\b\s+<\(\s*(curl|wget|fetch)\b",
+    # 30/11/2026 (segnalazione n. 114): l'interprete non è la coda di un nome di file. `cmp install.sh <(curl …)`
+    # confronta e non esegue; `/bin/bash <(curl …)` resta fermo.
+    (r"(?<![.\-])\b(bash|sh|zsh|fish|python3?|perl|ruby|node|php)\b\s+<\(\s*(curl|wget|fetch)\b",
      "esecuzione via process-substitution di script remoto"),
     # 21/11/2026 (#6259, S5): `source <(curl …)` e `. <(curl …)` eseguono lo script come `bash <(curl …)`.
     (r"(?:^|[;&|(\n])[^\S\n]*(?:source|\.)\s+<\(\s*(curl|wget|fetch)\b",

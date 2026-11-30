@@ -13,7 +13,10 @@ Lo lancia hooks/inject-now.sh (UserPromptSubmit) col JSON dell'hook su stdin, so
      né della persona, né di un'altra sessione, né di un lavoro in background. Le righe meta (corpo della
      skill, uscita dei comandi locali) e i risultati dei tool non contano;
   3. un handoff con la riga "- Sessione: <id>" e senza "- Salvato: in automatico" è stato scritto dopo
-     quell'ultimo /fine.
+     quell'ultimo /fine; oppure, dopo l'ultimo messaggio vero, ci sono già due /fine di fila e la sessione ha
+     un handoff suo (30/11/2026, segnalazione n. 115). Un /fine che trova "niente di nuovo" non riscrive
+     l'handoff: senza questo secondo caso il giro ripartiva ogni 45 minuti per sempre. Un /fine fallito si
+     rifà una volta (FG06), il terzo si ferma.
 In ogni altro caso, e a ogni errore (trascrizione illeggibile, JSON rotto), esce 0 e il /fine parte.
 
 Uso: python3 bin/fine-gia-chiusa.py < evento-hook.json
@@ -62,9 +65,11 @@ def testo(contenuto) -> str | None:
     return None
 
 
-def ultimo_fine_da_solo(trascrizione: Path) -> float | None:
-    """L'ora dell'ultimo /fine, se dopo non è arrivato nessun messaggio; altrimenti None."""
+def ultimo_fine_da_solo(trascrizione: Path):
+    """L'ora dell'ultimo /fine e quanti /fine di fila dopo l'ultimo messaggio vero; (None, 0) se dopo il /fine
+    è arrivato un messaggio."""
     ultimo = None
+    fila = 0
     with trascrizione.open(encoding="utf-8", errors="replace") as righe:
         for riga in righe:
             if '"user"' not in riga:
@@ -78,6 +83,7 @@ def ultimo_fine_da_solo(trascrizione: Path) -> float | None:
             origine = e.get("origin")
             if isinstance(origine, dict) and origine.get("kind") in ATTIVITA:
                 ultimo = None   # un'altra sessione o un lavoro finito: Claude può aver fatto qualcosa
+                fila = 0
                 continue
             if e.get("isMeta") or e.get("isSidechain") or e.get("isCompactSummary"):
                 continue
@@ -86,9 +92,11 @@ def ultimo_fine_da_solo(trascrizione: Path) -> float | None:
                 continue
             if COMANDO_FINE.search(t) or PROMPT_FINE.match(t):
                 ultimo = secondi(e.get("timestamp"))
+                fila += 1
             else:
                 ultimo = None   # un messaggio dopo il /fine: la sessione ha di nuovo qualcosa da salvare
-    return ultimo
+                fila = 0
+    return ultimo, (fila if ultimo is not None else 0)
 
 
 def handoff_dopo(sid: str, dopo: float) -> Path | None:
@@ -125,9 +133,11 @@ def da_fermare(dati: dict) -> Path | None:
     trascrizione = Path(percorso)
     if not trascrizione.is_file():
         return None
-    quando = ultimo_fine_da_solo(trascrizione)
+    quando, fila = ultimo_fine_da_solo(trascrizione)
     if quando is None:
         return None
+    if fila >= 2:   # due /fine di fila senza messaggi: il secondo ha già visto che non c'era niente (n. 115)
+        return handoff_dopo(sid.strip(), 0.0)
     return handoff_dopo(sid.strip(), quando)
 
 
