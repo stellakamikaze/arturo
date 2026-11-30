@@ -123,7 +123,7 @@ Con: Prodotto
 Fonte: `README.md` (Installazione), `firme/`
 
 ### Server di Arturo
-Cosa: un Worker Cloudflare con un database D1: riceve le segnalazioni, gli eventi d'uso anonimi e il feedback del sito.
+Cosa: un Worker Cloudflare con un database D1: riceve le segnalazioni, gli eventi d'uso con un id casuale e il feedback del sito.
 Con: Prodotto
 Fonte: `server/README.md`
 
