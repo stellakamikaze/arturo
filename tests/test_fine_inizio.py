@@ -1377,6 +1377,21 @@ def test_f28(repo: Path) -> None:
             f"F28 /inizio dalla home non trova la cartella scritta nella scheda: exit {r.returncode} {out[:400]}"
         assert "SCHEDA DEL PROGETTO" in out and "Tre parti, non quattro" in out and "NON mandare bozze" in out, \
             f"F28 /inizio non rilegge la scheda: {out[:600]}"
+        # Segnalazione n. 116 (#6941): la scheda romanzo scrive la cartella manoscritto, fuori dalla base e
+        # senza git. Il progetto si chiama come la scheda: handoff e todo stanno sotto romanzo.
+        manoscritto = lab.home / "lavori" / "manoscritto"
+        manoscritto.mkdir(parents=True)
+        (scheda.parent / "progetto-romanzo.md").write_text(
+            "---\nname: progetto-romanzo\ntype: project\ncartella: ~/lavori/manoscritto\n---\n\nIl romanzo.\n",
+            encoding="utf-8")
+        scrivi(lab.handoffs, {"romanzo/HANDOFF_2026-10-01_10-00.md": documento("romanzo", ripartenza="PP-ROMANZO")})
+        lab.todo("aggiungi", "Rileggere il manoscritto", "--progetto", "romanzo", "--chi", "tu")
+        r = arturo("contesto", "romanzo", cwd=lab.home)
+        out = r.stdout
+        assert r.returncode == 0 and out.startswith("PROGETTO romanzo\n") and f"cartella: {manoscritto.resolve()}" in out, \
+            f"F28 il progetto trovato dalla scheda non usa lo slug della scheda: exit {r.returncode} {out[:300]}"
+        assert "PP-ROMANZO" in out and "Rileggere il manoscritto" in out, \
+            f"F28 col progetto trovato dalla scheda /inizio perde handoff o todo: {out[:1200]}"
         r = arturo("contesto", "libro", cwd=lab.home, ARTURO_MEMORIA="0")
         assert "SCHEDA DEL PROGETTO" not in r.stdout, f"F28 a memoria spenta /inizio stampa la scheda: {r.stdout[:300]}"
         prima = read(scheda)

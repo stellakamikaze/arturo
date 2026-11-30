@@ -566,6 +566,14 @@ def scheda_progetto(*nomi: str):
     return None
 
 
+def slug_scheda(scheda) -> str:
+    """Lo slug nel nome della scheda (progetto-<slug>.md), o "" se il nome non ha quella forma."""
+    if not scheda:
+        return ""
+    stem = scheda[0].stem
+    return slug(stem[len("progetto-"):]) if stem.startswith("progetto-") else ""
+
+
 def cartella_da_scheda(scheda) -> Path | None:
     """La cartella scritta nella scheda, se c'è su questo computer: /inizio la trova anche fuori da
     Documents e Projects, aperto dalla home."""
@@ -828,11 +836,15 @@ def main(argv: list) -> int:
 
     cartella, contenitore = trova_cartella(nome)
     scheda = None
+    s = ""
     if not contenitore:
         if nome and not cartella:  # la cartella scritta nella scheda vale anche fuori dalla base dei progetti
             scheda = scheda_progetto(nome)
             cartella = cartella_da_scheda(scheda)
-    s = slug(cartella.name) if cartella else slug(nome)
+            # Il progetto trovato dalla scheda si chiama come la scheda, non come la sua cartella: handoff e
+            # todo stanno sotto lo slug della scheda (segnalazione n. 116, #6941).
+            s = slug_scheda(scheda) if cartella else ""
+    s = s or (slug(cartella.name) if cartella else slug(nome))
     if not contenitore and not scheda:
         scheda = scheda_progetto(s, nome)
     elenco = handoff_di(s)
