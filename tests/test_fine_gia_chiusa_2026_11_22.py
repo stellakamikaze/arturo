@@ -18,6 +18,9 @@ FG10 nel dubbio parte: JSON rotto, trascrizione che non esiste.
 FG11 il prompt deve essere proprio /fine: /finestra e "fine del lavoro" partono anche su una sessione chiusa.
 FG12 il congedo di Volta ("/fine congedo da Volta: ...") parte: Volta ha il suo controllo contro il secondo /fine
      e aspetta il turno di /fine per fermare la sessione.
+FG13 segnalazione n. 115 (30/11/2026): dopo un messaggio della persona due /fine di fila trovano "niente di nuovo"
+     e non riscrivono l'handoff: il terzo si ferma. Con un messaggio fra i due /fine, o senza un handoff della
+     sessione, parte.
 
 Veleno: --avvelena rompe il punto sorvegliato nella copia di prova, un punto per caso, ed esce 0 solo se ogni
 rottura fa rosso il suo caso (VELENI del gate).
@@ -38,10 +41,11 @@ from pathlib import Path
 # Il bash del PATH: un "bash" senza percorso, su Windows, apre il bash.exe di WSL in System32 (#6455).
 BASH_VERO = shutil.which("bash") or "bash"
 
-CASI = ["FG01", "FG02", "FG03", "FG04", "FG05", "FG06", "FG07", "FG08", "FG09", "FG10", "FG11", "FG12"]
+CASI = ["FG01", "FG02", "FG03", "FG04", "FG05", "FG06", "FG07", "FG08", "FG09", "FG10", "FG11", "FG12", "FG13"]
 FG = "bin/fine-gia-chiusa.py"
-# Sulla base di prima (b54e244) ogni /fine parte: rossi i casi che si aspettano il blocco.
-DISCRIMINANTI = ["FG01", "FG05", "FG09"]
+# Sulla base di prima (b54e244) ogni /fine parte: rossi i casi che si aspettano il blocco. Su 884c1fd (il dev prima
+# della segnalazione n. 115) il terzo /fine di fila parte: rosso solo FG13.
+DISCRIMINANTI = {"b54e244": ["FG01", "FG05", "FG09", "FG13"], "884c1fd": ["FG13"]}
 AUTO = "/fine chiusura automatica dopo 45 minuti senza messaggi"
 # caso -> (file, testo, testo rotto)
 VELENI = {
@@ -57,6 +61,7 @@ VELENI = {
     "FG10": (FG, "        return 0   # nel dubbio", "        return 2   # nel dubbio"),
     "FG11": (FG, r'r"\s*/(?:arturo:)?fine(?:\s+(.*))?\s*\Z"', r'r"\s*/(?:arturo:)?fine(.*)"'),
     "FG12": (FG, "    if (m.group(1) or \"\").lstrip().startswith(VOLTA):", "    if False:"),
+    "FG13": (FG, "    if fila >= 2:", "    if fila >= 3:"),
 }
 ORA = time.time()
 
@@ -218,6 +223,29 @@ def prova(lab: Lab) -> list:
     lab.handoff("s-mai", t_fine + 120)
     esito("FG08", lab.ferma("s-mai"), 0, "trascrizione senza /fine")
 
+    # FG13: dopo un messaggio, due /fine di fila senza handoff nuovo (segnalazione n. 115)
+    def ripresa(t_msg: float, fini: list, fra: bool = False) -> list:
+        r = chiusa(t_fine) + [utente("aggiungi una nota al capitolo tre", t_msg), assistente(t_msg + 30)]
+        for i, tf in enumerate(fini):
+            if fra and i == 1:
+                r.append(utente("ancora una cosa", tf - 60))
+            r += [comando_fine(tf, "chiusura automatica dopo 45 minuti senza messaggi"),
+                  utente("# Fine sessione\ncorpo della skill", tf + 1, meta=True),
+                  assistente(tf + 30)]
+        return r
+    t_msg = t_fine + 300
+    lab.transcript("s-giro", ripresa(t_msg, [t_msg + 2700, t_msg + 5400]))
+    lab.handoff("s-giro", t_fine + 120)
+    esito("FG13", lab.ferma("s-giro"), 2, "terzo /fine di fila senza messaggi")
+    lab.transcript("s-giro-uno", ripresa(t_msg, [t_msg + 2700]))
+    lab.handoff("s-giro-uno", t_fine + 120)
+    esito("FG13", lab.ferma("s-giro-uno"), 0, "secondo /fine dopo il messaggio: si rifà una volta")
+    lab.transcript("s-giro-fra", ripresa(t_msg, [t_msg + 2700, t_msg + 5400], fra=True))
+    lab.handoff("s-giro-fra", t_fine + 120)
+    esito("FG13", lab.ferma("s-giro-fra"), 0, "messaggio fra i due /fine")
+    lab.transcript("s-giro-senza", ripresa(t_msg, [t_msg + 2700, t_msg + 5400]))
+    esito("FG13", lab.ferma("s-giro-senza"), 0, "nessun handoff della sessione")
+
     # FG09: inject-now.sh
     esito("FG09", lab.hook("s-chiusa", AUTO), 2, "inject-now.sh su /fine")
     esito("FG09", lab.hook("s-chiusa", "/arturo:fine chiusura automatica"), 2, "inject-now.sh su /arturo:fine")
@@ -260,7 +288,9 @@ def main() -> int:
     if argomenti.baseline_ref:
         with tempfile.TemporaryDirectory(prefix="arturo-fg-") as tmp:
             codici = sorted({r.split()[0] for r in prova(Lab(Path(argomenti.repo), Path(tmp)))})
-        assert codici == DISCRIMINANTI, f"baseline non discriminante: rossi {codici}, attesi {DISCRIMINANTI}"
+        attesi = DISCRIMINANTI.get(argomenti.baseline_ref[:7])
+        assert attesi is not None, f"base {argomenti.baseline_ref} senza casi attesi in DISCRIMINANTI"
+        assert codici == attesi, f"baseline non discriminante: rossi {codici}, attesi {attesi}"
         print(f"BASELINE_DISCRIMINANTE={','.join(codici)}")
         return 0
     if argomenti.avvelena:
