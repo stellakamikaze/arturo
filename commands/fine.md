@@ -202,13 +202,14 @@ python3 ~/.claude/bin/arturo todo stato "a che punto è il progetto, in una fras
   sessione ("ricordami di…") c'è già: aggiornalo. Un todo `tu` porta un perché (`--perche`) solo se la
   persona lo ha detto con parole sue ("la firma la metto io"): un perché dedotto diventa un limite finto.
 
-**Dove va l'handoff.** Lo slug è il nome della cartella del progetto in kebab-case, come in `/inizio`.
+**Dove va l'handoff.** Lo slug è quello di `/inizio`: il nome della scheda che nomina la cartella, se c'è,
+altrimenti il nome della cartella del progetto in kebab-case (da un worktree, il repository principale).
 Se la shell torna alla cartella di partenza ("Shell cwd was reset"), apri il blocco con
 `cd "<cartella del progetto>" &&`, altrimenti lo slug esce dalla cartella sbagliata:
 
 ```bash
-PROGETTO=$(basename "$(git rev-parse --show-toplevel 2>/dev/null || pwd)")   # la cartella del progetto
-SLUG=$(printf '%s' "$PROGETTO" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g')
+SLUG=$(python3 ~/.claude/bin/arturo contesto --slug 2>/dev/null)   # il progetto della cartella, come in /inizio
+[ -n "$SLUG" ] || SLUG=$(basename "$(git rev-parse --show-toplevel 2>/dev/null || pwd)" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g')   # senza arturo: il nome della cartella
 HDIR=~/.claude/data/handoffs/"$SLUG"
 mkdir -p "$HDIR"
 HANDOFF_FILE="$HDIR/HANDOFF_$(date +%Y-%m-%d_%H-%M).md"
@@ -263,7 +264,8 @@ Lo store tiene gli ultimi 5 handoff per progetto o per filone. Prima guarda cosa
 (in una sessione senza progetto la prima riga diventa `SLUG="<slug della FASE 4>"`):
 
 ```bash
-SLUG=$(basename "$(git rev-parse --show-toplevel 2>/dev/null || pwd)" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g')
+SLUG=$(python3 ~/.claude/bin/arturo contesto --slug 2>/dev/null)
+[ -n "$SLUG" ] || SLUG=$(basename "$(git rev-parse --show-toplevel 2>/dev/null || pwd)" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g')   # senza arturo: il nome della cartella
 python3 ~/.claude/bin/handoff-retention.py "$SLUG"; echo "rc=$?"
 ```
 

@@ -7,6 +7,8 @@ Uso: arturo contesto [nome] [--giorni N]
                                       peso e prime righe: la finestra "Contesto del progetto" di Volta
      arturo contesto --avvio          le righe PROGETTO e TODO FERMI di hooks/session-start.sh per la cartella
                                       in cui sei: handoff recente e todo di Claude fermi (#5599)
+     arturo contesto --slug           lo slug del progetto della cartella in cui sei, quello dell'handoff di
+                                      /fine: il nome della scheda che la nomina, se c'è (#6944)
      arturo contesto --stdin          gli argomenti di /inizio su stdin, mai nella riga di comando: il
                                       compito può contenere virgolette, # e $(...) che la shell eseguirebbe
   Senza nome usa la cartella in cui sei. Accetta anche gli argomenti interi di /inizio:
@@ -574,6 +576,22 @@ def slug_scheda(scheda) -> str:
     return slug(stem[len("progetto-"):]) if stem.startswith("progetto-") else ""
 
 
+def slug_cartella(cartella: Path) -> str:
+    """Lo slug del progetto di una cartella, uno per /inizio, l'apertura, arturo todo e /fine (segnalazione
+    n. 116, #6944). Se una scheda la nomina (cartella: o alias:), vale lo slug della scheda: la cartella
+    fiorucci-v4 è il progetto fiorucci. Senza scheda vale il nome della cartella. È la regola di
+    salva-automatico.py dal 18/11/2026 (SV12): la scheda vince anche su handoff già sotto il nome della cartella."""
+    nome = slug(cartella.name)
+    if not nome:
+        return nome
+    mm = memoria()
+    try:
+        p = mm.trova_scheda(nome) if mm else None
+    except Exception:  # noqa: BLE001 - la memoria è facoltativa: senza, vale il nome della cartella
+        p = None
+    return (slug_scheda((p,)) if p else "") or nome
+
+
 def cartella_da_scheda(scheda) -> Path | None:
     """La cartella scritta nella scheda, se c'è su questo computer: /inizio la trova anche fuori da
     Documents e Projects, aperto dalla home."""
@@ -704,7 +722,7 @@ def contesto_json(nome: str) -> dict:
     if nome:
         nome = risolvi_nome(nome)[0]
     cartella, _ = trova_cartella(nome)
-    s = slug(cartella.name) if cartella else slug(nome)
+    s = slug_cartella(cartella) if cartella else slug(nome)
     # uno spazio di Volta col nome alternativo ("volta" per herdr-arturo) lo porta già risolvi_nome, con
     # gli alias delle schede (nomi_vecchi)
     tutte = pm.schede() if s else {}
@@ -775,7 +793,7 @@ def righe_avvio() -> list:
     esterna = ts.comando_fonte()
     todo = {} if esterna else ts.carica()[0]
     for cartella in cartelle_avvio(cwd):
-        s = slug(cartella.name)
+        s = slug_cartella(cartella)
         elenco = handoff_di(s)
         if s and (elenco or any(t["progetto"] == s for t in todo.values())):
             break
@@ -812,6 +830,11 @@ def main(argv: list) -> int:
         for r in righe_avvio():
             print(r)
         return 0
+    if argv[:1] == ["--slug"]:
+        # Lo slug dell'handoff di /fine: la cartella git (da un worktree il repository principale), o la
+        # cartella corrente, col nome della scheda che la nomina (segnalazione n. 116, #6944).
+        print(slug_cartella(cartelle_avvio(Path.cwd().resolve())[-1]))
+        return 0
     if "--json" in argv:
         nome = " ".join(a for a in argv if a != "--json").strip()
         print(json.dumps(contesto_json(nome), ensure_ascii=False))
@@ -844,7 +867,7 @@ def main(argv: list) -> int:
             # Il progetto trovato dalla scheda si chiama come la scheda, non come la sua cartella: handoff e
             # todo stanno sotto lo slug della scheda (segnalazione n. 116, #6941).
             s = slug_scheda(scheda) if cartella else ""
-    s = s or (slug(cartella.name) if cartella else slug(nome))
+    s = s or (slug_cartella(cartella) if cartella else slug(nome))
     if not contenitore and not scheda:
         scheda = scheda_progetto(s, nome)
     elenco = handoff_di(s)
