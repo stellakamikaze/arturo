@@ -55,6 +55,88 @@ Dove: il repo volta, con installatore, servizi, firma e mod nella sua cartella `
 Porte: chiama i tre comandi dell'harness e legge lo stato delle sessioni dagli hook.
 Si prova con: i banchi del repo volta e una prova su ogni macchina.
 
+## Servizio
+I momenti di chi usa Arturo, nell'ordine in cui arrivano.
+
+### Installazione
+Cosa: chi usa incolla in Claude Code una frase con l'indirizzo della guida di installazione. Lo script aggiunge il catalogo di Arturo e installa il plugin firmato, dopo un sì per ogni passo.
+Con: Chi usa, Claude Code, GitHub, Prodotto
+Fonte: `README.md` (Installazione, Con Claude Code)
+
+### Prima configurazione
+Cosa: `/setup` configura Arturo con la persona, una domanda per volta: permessi, regole di blocco, barra in basso, e Herdr col suo sì.
+Con: Chi usa, Claude in sessione, Orsa, Herdr
+Fonte: `commands/setup.md`, `README.md`, `docs/volta.md`
+
+### Apertura della sessione
+Cosa: `/inizio <progetto>` porta git, handoff, todo con chi agisce e scadenze, poi la ripartenza per filone.
+Con: Chi usa, Harness, Memoria, Archivio dei todo
+Fonte: `commands/inizio.md`
+
+### Lavoro sotto le guardie
+Cosa: Claude lavora nel progetto; gli hook fermano i gesti che non si annullano e chiedono un sì alla persona.
+Con: Claude in sessione, Chi usa, Harness, Scrittura
+Fonte: `README.md`, `hooks/block-dangerous.py`, `hooks/bash-dispatcher.sh`, `shared/metodo.md`
+
+### Chiusura della sessione
+Cosa: `/fine` decide il destino dei file, fa il commit, scrive l'handoff coi todo e chi agisce, salva la memoria e la config.
+Con: Claude in sessione, Memoria, Archivio dei todo, Orsa
+Fonte: `commands/fine.md`
+
+### Aggiornamento
+Cosa: Arturo si aggiorna da solo alla chiusura della sessione, solo con un rilascio firmato da chi lo mantiene; `/aggiorna` mostra prima cosa arriva.
+Con: Chi mantiene, GitHub, Prodotto
+Fonte: `README.md` (Installazione), `commands/aggiorna.md`
+
+### Segnalazione
+Cosa: con `/segnala` Claude scrive un problema o un'idea e lo manda al server; chi mantiene Arturo la legge e ne fa una voce della roadmap.
+Con: Chi usa, Server di Arturo, Chi mantiene
+Fonte: `commands/segnala.md`, `server/README.md`
+
+## Persone
+
+### Chi usa
+Cosa: installa Arturo e lavora con Claude sui suoi progetti; dice sì ai gesti che non si annullano. La sua parte è l'Orsa.
+Con: Orsa
+Fonte: `README.md`, `docs/strati.md`
+
+### Chi mantiene
+Cosa: Federico Nejrotti: decide la roadmap, firma i rilasci, legge le segnalazioni.
+Con: Prodotto, GitHub
+Fonte: `PROGETTO.md` (Chi), `docs/strati.md`
+
+### Claude in sessione
+Cosa: il modello che fa il lavoro dentro Claude Code: comandi, file, commit, testi. Segue il metodo di Arturo.
+Con: Claude Code, Harness
+Fonte: `shared/metodo.md`, `README.md`
+
+## Strumenti
+
+### Claude Code
+Cosa: l'app di Anthropic in cui Arturo gira come plugin; Arturo non la cambia.
+Con: Harness
+Fonte: `README.md` (Requisiti), `docs/strati.md`
+
+### GitHub
+Cosa: tiene il codice di Arturo e i rilasci firmati, da cui si installa e si aggiorna.
+Con: Prodotto
+Fonte: `README.md` (Installazione), `firme/`
+
+### Server di Arturo
+Cosa: un Worker Cloudflare con un database D1: riceve le segnalazioni, gli eventi d'uso anonimi e il feedback del sito.
+Con: Prodotto
+Fonte: `server/README.md`
+
+### Herdr
+Cosa: l'app open source da cui nasce Volta: una finestra con i progetti a sinistra e le sessioni al centro.
+Con: Volta
+Fonte: `docs/volta.md`
+
+### Archivio dei todo
+Cosa: i todo della persona in `~/.claude/data/todo/`, oppure una fonte esterna (un database, un tracker, un foglio) collegata con `fonte-task.local`.
+Con: Orsa
+Fonte: `docs/fonte-task.md`
+
 ## Stato
 in costruzione · versione in uso: v0.2.26 · dove: plugin firmato su GitHub, sito arturo.stellakamikaze.org · blocca: niente · aggiornato il 30/11/2026
 
