@@ -288,7 +288,11 @@ CASI_GATE = [
 
 
 def test_f01(repo: Path) -> None:
-    serve(repo, "bin/handoff-gate.sh", "F01")
+    script = serve(repo, "bin/handoff-gate.sh", "F01")
+    # Segnalazione n. 117 (#6942): un heredoc chiede alla shell un file temporaneo, che nel sandbox di Claude
+    # Code non nasce, e il gate esce 2 alla FASE 5 di /fine. Il codice Python passa con -c.
+    eredoc = [r for r in read(script).splitlines() if re.search(r"<<-?\s*['\"]?[A-Za-z_]", r)]
+    assert not eredoc, f"F01 handoff-gate.sh usa un heredoc, che nel sandbox non trova il file temporaneo: {eredoc}"
 
     def prova(lab: Lab) -> None:
         prepara_todo(lab)
