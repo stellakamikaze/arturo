@@ -48,8 +48,9 @@ QUI=$(cd "$(dirname "$0")" && pwd)
 # Profilo, archivio dei todo e idee vengono da Python: il gate non ne tiene una copia.
 # Righe: 1 categorie di Chi, 2 id aperti, 3 id chiusi, 4 colonna ID, 5 regex di Chi, 6 offline (1/0),
 # 7 archivio (1/0); dalla 8 le righe rosse delle idee.
-ARCHIVIO=$(PYTHONIOENCODING=utf-8 python3 - "$QUI" "$1" <<'PY'
-import sys
+# Il codice passa con -c da una variabile: un heredoc chiede alla shell un file temporaneo, e nel sandbox
+# di Claude Code quel file non nasce (segnalazione n. 117, #6942). Il codice non contiene apici singoli.
+CODICE='import sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
 import handoff_profilo as hp
@@ -69,9 +70,8 @@ testo = Path(sys.argv[2]).read_text(encoding="utf-8", errors="replace")
 righe += [profilo["colonna-id"], profilo["chi"], "1" if hp.vero(profilo["offline"]) else "0",
           "1" if archivio else "0"]
 righe += hp.idee_senza_nota(testo, hp.cartelle_memoria())
-print("\n".join(righe))
-PY
-)
+print("\n".join(righe))'
+ARCHIVIO=$(PYTHONIOENCODING=utf-8 python3 -c "$CODICE" "$QUI" "$1")
 if [ -z "$ARCHIVIO" ]; then
   printf 'GATE HANDOFF: non riesco a leggere l%sarchivio dei todo (bin/todo_store.py)\n' "'" >&2
   exit 2
