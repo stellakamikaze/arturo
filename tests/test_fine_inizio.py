@@ -1396,6 +1396,17 @@ def test_f28(repo: Path) -> None:
             f"F28 il progetto trovato dalla scheda non usa lo slug della scheda: exit {r.returncode} {out[:300]}"
         assert "PP-ROMANZO" in out and "Rileggere il manoscritto" in out, \
             f"F28 col progetto trovato dalla scheda /inizio perde handoff o todo: {out[:1200]}"
+        # Seconda parte (#6944): dalla cartella manoscritto anche l'apertura, arturo todo e lo slug di /fine
+        # danno romanzo, non manoscritto.
+        r = arturo("contesto", "--avvio", cwd=manoscritto, ARTURO_OGGI="2026-10-02")
+        assert "progetto romanzo" in r.stdout and "PP-ROMANZO" in r.stdout, \
+            f"F28 l'apertura nella cartella della scheda non usa lo slug della scheda: {r.stdout[:400]} {r.stderr[-400:]}"
+        for argomenti in (("contesto", "--slug"), ("todo", "progetto")):
+            r = arturo(*argomenti, cwd=manoscritto)
+            assert r.stdout.strip() == "romanzo", \
+                f"F28 {' '.join(argomenti)} nella cartella della scheda: {r.stdout!r} {r.stderr[-400:]}"
+        r = arturo("todo", "--progetto", ".", cwd=manoscritto)
+        assert "Rileggere il manoscritto" in r.stdout, f"F28 arturo todo --progetto . perde i todo: {r.stdout[:400]}"
         r = arturo("contesto", "libro", cwd=lab.home, ARTURO_MEMORIA="0")
         assert "SCHEDA DEL PROGETTO" not in r.stdout, f"F28 a memoria spenta /inizio stampa la scheda: {r.stdout[:300]}"
         prima = read(scheda)

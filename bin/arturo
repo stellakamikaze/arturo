@@ -94,6 +94,18 @@ def base_progetti() -> Path:
     return Path(str(Path.home()) + pb[1:] if pb.startswith("~") else pb)
 
 
+def slug_di_cartella(cartella: Path, worktree: bool = False) -> str:
+    """Lo slug del progetto di una cartella, come /inizio e /fine: il nome della scheda che la nomina, se c'è
+    (segnalazione n. 116, #6944). Con worktree, da un worktree vale il repository principale."""
+    try:
+        import contesto
+        if worktree:
+            cartella = contesto.cartelle_avvio(cartella)[-1]
+        return contesto.slug_cartella(cartella)
+    except Exception:  # noqa: BLE001 - senza contesto.py vale il nome della cartella
+        return slug_progetto(cartella.name)
+
+
 def progetto_senza_git(cwd: Path) -> str:
     """Il progetto di una cartella senza git (#5845, segnalazione n. 83): la cartella della base dei progetti
     in cui sei, anche da una sua sottocartella, oppure una cartella che ha già i suoi handoff. Sono le cartelle
@@ -103,10 +115,10 @@ def progetto_senza_git(cwd: Path) -> str:
         if base in cwd.parents:
             prima = cwd.relative_to(base).parts[0]
             if prima[:1] not in "._":
-                return slug_progetto(prima) or "generale"
+                return slug_di_cartella(base / prima) or "generale"
             return "generale"
-        nome = slug_progetto(cwd.name)
-        if nome and (radice_orsa() / "data" / "handoffs" / nome).is_dir():
+        nome = slug_di_cartella(cwd)  # una scheda che nomina la cartella la fa progetto, anche senza handoff
+        if nome and (nome != slug_progetto(cwd.name) or (radice_orsa() / "data" / "handoffs" / nome).is_dir()):
             return nome
     except (OSError, ValueError):
         pass
@@ -135,7 +147,7 @@ def progetto_corrente() -> str:
         return "generale"
     if not radice:
         return progetto_senza_git(cwd)
-    return slug_progetto(Path(radice).name) or "generale"
+    return slug_di_cartella(cwd, worktree=True) or "generale"
 
 
 def riga(t: dict, con_progetto: bool = True, colonna: int = 0) -> list:

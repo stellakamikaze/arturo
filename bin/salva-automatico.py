@@ -392,7 +392,13 @@ def scrivi_nuovo(cartella: Path, quando: dt.datetime, testo: str) -> Path:
 def slug_del_progetto(cartella: Path) -> str:
     """Lo slug della scheda del progetto se una scheda vale per questa cartella (nome, `alias:` o `cartella:`),
     altrimenti il nome della cartella. Fino al 18/11/2026 valeva sempre il nome della cartella: una cartella
-    rinominata o diversa dal progetto apriva una seconda cartella di handoff accanto a quella di /fine."""
+    rinominata o diversa dal progetto apriva una seconda cartella di handoff accanto a quella di /fine.
+    Dal 30/11/2026 la regola è una sola, quella di arturo contesto --slug che usa anche /fine (#6944)."""
+    try:
+        import contesto
+        return contesto.slug_cartella(cartella)
+    except Exception:  # noqa: BLE001 - senza contesto.py resta la regola di prima
+        pass
     nome = slug(cartella.name)
     try:
         import melchior_match as mm
