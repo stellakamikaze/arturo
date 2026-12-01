@@ -218,18 +218,19 @@ def caso_fd22(repo: Path, tmp: Path, chiavi: dict) -> list:
     f = modulo_fiducia(repo)
     privata, firmatari = chiavi["rilasci"]
     copia = copia_plugin(repo, tmp / "fd22", "0.3.0", firmatari, privata)
-    finto = tmp / "fd22-bin"
-    finto.mkdir()
-    (finto / "ssh-keygen").write_text("#!/bin/sh\necho 'No user exists for uid 501' >&2\nexit 255\n", encoding="utf-8")
-    (finto / "ssh-keygen").chmod(0o755)
-    prima = os.environ.get("PATH", "")
-    os.environ["PATH"] = f"{finto}{os.pathsep}{prima}"
+    # La risposta di ssh-keygen senza utente, data da un subprocess.run finto: uno script con lo shebang non parte
+    # su Windows, e lì il caso saltava la parte che il veleno sorveglia (gate CI del 1/12/2026).
+    vero = f.subprocess.run
+
+    def senza_nome(argv, *a, **k):
+        if argv and Path(str(argv[0])).name.startswith("ssh-keygen"):
+            return subprocess.CompletedProcess(argv, 255, "", "No user exists for uid 501\n")
+        return vero(argv, *a, **k)
+    f.subprocess.run = senza_nome
     try:
         senza_utente = f.verifica_firma(copia, firmatari)
     finally:
-        os.environ["PATH"] = prima
-    if os.name == "nt":   # lo script finto con lo shebang non parte su Windows: resta la parte vera
-        senza_utente = ("non-verificabile", "")
+        f.subprocess.run = vero
     f.firma(copia, chiavi["altra"][0])
     altra = f.verifica_firma(copia, firmatari)[0]
     if senza_utente[0] != "non-verificabile" or altra != "non-torna":

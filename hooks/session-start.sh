@@ -396,6 +396,10 @@ if [ -f "$NOVITA_FILE" ]; then
   if [ ! -e "$NOVITA_VISTE" ] && [ -z "$NOVITA_VECCHIA" ] && [ ! -f "$HOME/.claude/data/setup-fatto" ]; then
     mkdir -p "$HOME/.claude/session-env" 2>/dev/null
     grep '^## ' "$NOVITA_FILE" 2>/dev/null | sed 's/^## //' > "$NOVITA_VISTE" 2>/dev/null
+    # Anche l'avviso PRIMA/ADESSO della rotazione (bin/rotazione.py) è storia: chi parte adesso ha già la regola
+    # nuova. Senza questo segno, dal secondo avvio novita-viste lo faceva sembrare una persona di prima (#6879).
+    mkdir -p "$HOME/.claude/arturo" 2>/dev/null
+    [ -e "$HOME/.claude/arturo/rotazione-avviso-visto" ] || date +%F > "$HOME/.claude/arturo/rotazione-avviso-visto" 2>/dev/null
   fi
   # Un passaggio solo: un processo per voce costava quasi un secondo a ogni avvio, e cresceva coi rilasci.
   NON_VISTE=$(awk -v viste="$NOVITA_VISTE" -v vecchia="$NOVITA_VECCHIA" '
