@@ -31,6 +31,8 @@ modo di lavorare.
 - `/segnala` toglie anche gli indirizzi IPv6, `utente@computer` e il nome dell'organizzazione in "OneDrive - Nome".
   L'anteprima dice che partono sempre versione e sistema, e una bozza troppo lunga si ferma prima del tuo sì.
 - Un'aggiunta a una segnalazione parte solo se il testo è quello dell'anteprima.
+- Quattro agent partono senza il tuo CLAUDE.md e non presuppongono più Vue. `test-runner` prova anche i progetti
+  Python, Swift e .NET, e un esito inconclusivo non lo chiama verde.
 
 **Il principio**: un freno vale solo se nessuna strada lo aggira, e si toglie solo con il sì della persona.
 
