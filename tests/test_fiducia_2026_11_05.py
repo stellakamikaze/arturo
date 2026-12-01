@@ -474,6 +474,10 @@ def casi_fuori(repo: Path, tmp: Path, chiavi: dict) -> list:
         # Un controllo appena fatto: l'avvio non lancia quello staccato, che andrebbe in rete.
         (orsa / "session-env" / "aggiornamento.json").write_text(json.dumps({
             "stato": "aggiornato", "plugin": True, "controllato": time.time()}), encoding="utf-8")
+        # E una copia già verificata (FD23-FD28, #6791): senza, l'avvio lancia comunque `controlla --subito`
+        # staccato, che scriveva ancora qui mentre il banco cancellava la cartella (gate CI dell'1/12/2026).
+        (orsa / "session-env" / "plugin-verificato.json").write_text(json.dumps({
+            "sha": sha, "tag": "plugin-v0.4.0", "versione": "0.4.0", "quando": time.time()}), encoding="utf-8")
         modulo_fiducia(repo).fissa_ancora(copia, orsa)
         env = dict(r.env, ARTURO_CLAUDE=str(finto))
         comando = "plugin" if variante == "gia" else "stato"
