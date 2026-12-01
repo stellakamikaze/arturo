@@ -39,6 +39,9 @@ PM21 un nome chiuso che è anche alias di una voce viva resta: entra nella voce 
 PM22 il prossimo passo fisso del salvataggio automatico (letto da bin/salva-automatico.py), uguale in due progetti
      dello stesso giorno, non fa una coppia di doppioni (26/11/2026, #6742); una riga di stato uguale scritta a
      mano la fa ancora.
+PM23 una scheda riscritta dalla memoria (1/12/2026): titolo, alias, cartella e macchina stanno sotto `metadata:`,
+     gli elenchi a trattini. Gli alias annidati fondono la cartella del nome vecchio (un worktree arturo-*
+     compariva in Volta come progetto a parte), e un elenco `answers:` con i due punti non sporca i campi.
 
 Veleno: --avvelena rompe bin/progetti.py nella copia di prova, un punto per caso, ed esce 0 solo se ogni
 rottura fa rosso il suo caso (VELENI del gate).
@@ -57,7 +60,7 @@ import os
 import re
 from pathlib import Path
 
-CASI = ["PM01", "PM02", "PM03", "PM04", "PM05", "PM06", "PM07", "PM08", "PM09", "PM10", "PM11", "PM12", "PM13", "PM14", "PM15", "PM16", "PM17", "PM18", "PM19", "PM20", "PM21", "PM22"]
+CASI = ["PM01", "PM02", "PM03", "PM04", "PM05", "PM06", "PM07", "PM08", "PM09", "PM10", "PM11", "PM12", "PM13", "PM14", "PM15", "PM16", "PM17", "PM18", "PM19", "PM20", "PM21", "PM22", "PM23"]
 CATALOGO = ('import json, sys\n'
             'if sys.argv[1:] != ["catalogo", "--json"]:\n'
             '    sys.exit(2)\n'
@@ -79,7 +82,7 @@ VELENI = {
     "PM05": ('            del voci[v["slug"]]\n', "            pass\n"),
     "PM06": ('avvisi.append("la fonte dei task non ha', 'str("la fonte dei task non ha'),
     "PM07": ('if p.name[:1] in "._" or not cx.e_cartella(p):', "if not cx.e_cartella(p):"),
-    "PM08": ('if chiave == "description":', "if False:"),
+    "PM08": ('scalari = {"description":', 'scalari = {"description-rotta":'),
     "PM09": ('            voci[c["slug"]] = capo\n', "            pass\n"),
     "PM10": ("    dati = elenco()\n", "    import time\n    time.sleep(4)\n    dati = elenco()\n"),
     "PM11": ('            if v["handoff"]:  # un filone', '            if False:  # un filone'),
@@ -95,6 +98,7 @@ VELENI = {
     "PM20": ('if v.get("alias") and v.get("status") != "closed"]', 'if v.get("alias")]'),
     "PM21": (' or {c["slug"], *c["alias"]} & vivi]', "]"),
     "PM22": ("and not fissa and", "and", "doppioni.py"),
+    "PM23": ("                aperto = elenchi[chiave]\n", "                aperto = None\n"),
 }
 
 
@@ -208,6 +212,12 @@ def prova(lab: Lab) -> list:
         "---\nname: progetto-chiusa-alias\nstatus: closed\nalias: [nome-chiuso]\n---\n", encoding="utf-8")
     (scheda.parent / "progetto-chiusa-viva.md").write_text(
         "---\nname: progetto-chiusa-viva\nstatus: closed\nalias: [vecchio-nome]\n---\n", encoding="utf-8")
+    (lab.base / "worktree-vecchio").mkdir()
+    lab.scrivi_handoff("annidata", "2026-11-04_09-00", "in progress", "PASSO-ANNIDATA")
+    (scheda.parent / "progetto-annidata.md").write_text(
+        "---\nname: progetto-annidata\ndescription: x\nmetadata:\n  titolo: TITOLO-ANNIDATO\n  alias:\n    - worktree-vecchio\n"
+        "    - altro-nome\n  answers:\n    - \"Dove sta: la cartella?\"\n  status: active\n"
+        "  cartella: ~/Documents/ClaudeCode/annidata\n  macchina:\n    - air\n    - mini\n---\ncorpo\n", encoding="utf-8")
     archivio = scheda.parent.parent / "_archive" / "progetti"
     archivio.mkdir(parents=True)
     (archivio / "progetto-archiviata.md").write_text("---\nname: progetto-archiviata\nstatus: closed\n---\n", encoding="utf-8")
@@ -258,6 +268,10 @@ def prova(lab: Lab) -> list:
             or "vecchio-nome" not in p.get("con-index", {}).get("alias", []):
         rossi.append(f"PM12 titolo e alias della scheda: titolata={p.get('titolata')} vecchio-nome in elenco={'vecchio-nome' in p} "
                      f"con-index={p.get('con-index')}")
+    v = p.get("annidata", {})
+    if "worktree-vecchio" in p or v.get("alias") != ["altro-nome", "worktree-vecchio"] or v.get("titolo") != "TITOLO-ANNIDATO" \
+            or v.get("dove") != "~/Documents/ClaudeCode/annidata" or v.get("macchine") != ["air", "mini"]:
+        rossi.append(f"PM23 scheda annidata: worktree-vecchio in elenco={'worktree-vecchio' in p} voce={v}")
     if "nome-chiuso" in p or "archiviata" in p:
         rossi.append(f"PM19 nome della fonte di una scheda chiusa: nome-chiuso={'nome-chiuso' in p} archiviata={'archiviata' in p}")
     if "chiusa-alias" in p or "chiusa-viva" in p:

@@ -170,21 +170,36 @@ def testa(f: Path) -> dict:
         return v
     if not righe or righe[0].strip() != "---":
         return v
+    # Le chiavi valgono in cima e annidate (sotto `metadata:`), e gli elenchi in riga ("[a, b]") o a
+    # trattini: la memoria riscrive le schede così, e un alias annidato restava fuori (1/12/2026, i
+    # worktree arturo-* comparivano in Volta come progetti a parte). Una chiave in cima vince su
+    # un'annidata; gli elenchi si sommano.
+    elenchi = {"alias": "alias", "macchina": "macchine"}
+    scalari = {"description": "descrizione", "titolo": "titolo", "cartella": "dove", "repo": "repo", "status": "status"}
+    presi, aperto = set(), None
     for r in righe[1:]:
         if r.strip() == "---":
             break
+        if aperto and r.lstrip().startswith("- "):
+            v[aperto].append(r.lstrip()[2:])
+            continue
+        aperto = None
         chiave, _, valore = r.partition(":")
-        valore = valore.strip()
-        if chiave == "description":
-            v["descrizione"] = corta(valore.strip("\"'"))
-        elif chiave == "titolo":
-            v["titolo"] = corta(valore.strip("\"'"))[:MAX_TITOLO]
-        elif chiave == "alias":
-            v["alias"] = [a for a in (cx.slug(x.strip().strip("\"'")) for x in valore.strip("[]").split(",")) if a]
-        elif chiave == "macchina":
-            v["macchine"] = [m for m in (x.strip().strip("\"'") for x in valore.strip("[]").split(",")) if m]
-        elif chiave in ("cartella", "repo", "status"):
-            v["dove" if chiave == "cartella" else chiave] = valore.strip("\"'")
+        in_cima, chiave, valore = not r[:1].isspace(), chiave.strip(), valore.strip()
+        if chiave in elenchi:
+            if valore:
+                v[elenchi[chiave]] += valore.strip("[]").split(",")
+            else:
+                aperto = elenchi[chiave]
+        elif chiave in scalari and valore and (in_cima or scalari[chiave] not in presi):
+            v[scalari[chiave]] = valore.strip("\"'")
+            if in_cima:
+                presi.add(scalari[chiave])
+    v["descrizione"] = corta(v["descrizione"])
+    v["titolo"] = corta(v["titolo"])[:MAX_TITOLO]
+    pulite = lambda xs: [x.strip().strip("\"'") for x in xs if x.strip().strip("\"'")]
+    v["alias"] = list(dict.fromkeys(a for a in (cx.slug(x) for x in pulite(v["alias"])) if a))
+    v["macchine"] = list(dict.fromkeys(pulite(v["macchine"])))
     return v
 
 
