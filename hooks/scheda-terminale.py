@@ -20,7 +20,7 @@ contesto-progetto.py e avvio-progetto.py, "PROGETTO <slug>" di arturo contesto):
 tutto lo stdout, perché avvio-progetto.py stampa prima il sync della config (#6400). Prima della risoluzione dal testo intero
 dopo "/inizio" (una fonte debole: un file scritto la sostituisce, lo slug no). Senza /inizio vale l'ultima cartella di progetto toccata da Edit o Write
 (<PROJECTS_BASE>/<progetto>, di default ~/Documents/ClaudeCode; hook, comandi, skill e file di testa della
-config = "claude-config", non piani, memoria e cache; l'handoff in data/handoffs/<slug>/ = <slug>), poi la
+config = slug_orsa() ("claude-config" di base, arturo/orsa-slug.local), non piani, memoria e cache; l'handoff in data/handoffs/<slug>/ = <slug>), poi la
 cartella di lavoro dopo un cd dentro un progetto, poi la radice git o il nome della cartella. Il progetto dato
 dalla persona nella finestra di Volta (fonte "persona") non lo cambia un file scritto, come lo slug di /inizio.
 Limite noto: dopo un permesso concesso Claude Code non manda eventi finché lo strumento non finisce, quindi
@@ -174,19 +174,33 @@ def progetto_da_strumento(dati: dict) -> tuple:
     if nome not in SCRITTURE:
         return "", ""
     percorso = Path(str(entrata.get("file_path") or entrata.get("notebook_path") or "")).expanduser()
-    config = dentro(percorso, Path(os.path.expanduser(os.environ.get("CLAUDE_CONFIG_DIR") or "~/.claude")))
+    config_dir = Path(os.path.expanduser(os.environ.get("CLAUDE_CONFIG_DIR") or "~/.claude"))
+    config = dentro(percorso, config_dir)
     if config is not None:
         # L'handoff di /fine (data/handoffs/<slug>/) dice il progetto anche a chi non ha scritto nella sua
         # cartella: la sessione di Spoleto lavorava nel browser e nelle email (14/11/2026).
         if len(config) >= 4 and config[:2] == ("data", "handoffs") and re.fullmatch(r"[a-z0-9][a-z0-9-]{0,39}", config[2]):
             return config[2], "file"
-        return ("claude-config", "file") if len(config) == 1 or config[0] in CONFIG else ("", "")
+        return (slug_orsa(config_dir), "file") if len(config) == 1 or config[0] in CONFIG else ("", "")
     # La cartella dei progetti come la legge contesto.base_progetti() di Arturo.
     base = Path(os.path.expanduser(os.environ.get("PROJECTS_BASE") or "~/Documents/ClaudeCode"))
     parti = dentro(percorso, base)
     if not parti or len(parti) < 2:
         return "", ""
     return progetto_in_base(base, parti[0]), "file"
+
+
+def slug_orsa(config_dir: Path) -> str:
+    """Lo slug del progetto della config: la prima riga di arturo/orsa-slug.local, se è uno slug valido,
+    altrimenti "claude-config". Chi chiama la sua config "orsa" lo scrive lì (1/12/2026)."""
+    try:
+        for riga in (config_dir / "arturo" / "orsa-slug.local").read_text(encoding="utf-8").splitlines():
+            riga = riga.split("#", 1)[0].strip()
+            if riga:
+                return riga if re.fullmatch(r"[a-z0-9][a-z0-9-]{0,39}", riga) else "claude-config"
+    except OSError:
+        pass
+    return "claude-config"
 
 
 def progetto_in_base(base: Path, nome: str) -> str:

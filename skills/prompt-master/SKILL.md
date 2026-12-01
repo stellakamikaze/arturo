@@ -22,6 +22,7 @@ Casi di confine:
 - **Una domanda che chiede un'azione è lavoro.** "Puoi fermare X e farlo partire su Y?", "fai una review di…", "verifica se…": il brief si mostra. Resta conversazione la domanda che chiede un parere o un fatto ("ci serve?", "c'è spazio?").
 - **Il via libera a proposte già elencate è una risposta a un menu.** "vai", "procedi su tutto", "1+2+3", "tutti", "il resto sì": il brief l'hanno già avuto le proposte, non se ne scrive un altro.
 - **Stop e comandi di controllo non passano mai dal brief.** "ferma", "interrompi", "stato", "un update al minuto": si esegue subito. Un brief prima di fermare un'operazione ritarda un'azione di sicurezza.
+- **La rotazione automatica non passa dal brief.** Una sessione aperta dal mod rotazione (`/inizio … -- --rotazione`) continua un piano che il brief l'ha già avuto: la skill si carica al primo messaggio vero della persona.
 - **Una correzione a lavoro iniziato è una riga**, "Brief corretto: …". Una richiesta nuova ha il suo prompt e il suo brief, ma la skill non si ricarica: il corpo è già nel contesto.
 
 ### 1. Arricchimento (silenzioso)
