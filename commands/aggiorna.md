@@ -46,8 +46,10 @@ grezzo incollato senza spiegazione.
 python3 ~/.claude/bin/aggiornamenti.py plugin --verifica; echo "rc=$?"
 ```
 
-Se Arturo è installato come **plugin** (ogni uscita tranne `rc=5`), segui solo questo passo e salta il resto, `indietro` e
-`personale` compresi: col plugin i file della persona stanno fuori da Arturo e non vanno in conflitto.
+Se Arturo è installato come **plugin** (`rc` 0, 1, 3 o 4), segui solo questo passo e salta il resto, `indietro` e
+`personale` compresi. Con `rc=5` è una copia in `~/.claude`: passa al Passo 1. Ogni altra uscita (127, 2, 49 del
+rimando del Microsoft Store) vuol dire che `python3` non parte o è troppo vecchio: non aggiornare, proponi `/diagnosi`.
+Col plugin i file della persona stanno fuori da Arturo e non vanno in conflitto.
 Il comando aggiorna il catalogo, controlla che il rilascio indicato sia un tag firmato dalla chiave
 dei rilasci e che porti proprio lo sha del catalogo. Claude Code installerebbe quello sha anche
 senza firma: la verifica la fa Arturo, prima.
@@ -133,10 +135,12 @@ applicare. Diglielo in una riga e fermati.
 
 Se `BEHIND` è `0`, diglielo in una riga (è già aggiornato) e fermati.
 
-Se compare `STORIA RISCRITTA`, **fermati e non applicare niente**. Spiegagli che la storia
-pubblicata di Arturo è cambiata rispetto a quella che la sua copia conosceva. Può essere una
-correzione dell'autore, ma è anche il segno di un repository compromesso. Suggerisci di
-controllare le novità del progetto su GitHub prima di aggiornare.
+Se compare `STORIA RISCRITTA` (anche come uscita 6 di `firmato`), **fermati e non applicare niente**.
+Spiegagli che la storia pubblicata di Arturo è cambiata rispetto a quella che la sua copia conosceva.
+Può essere una correzione dell'autore, ma è anche il segno di un repository compromesso. Suggerisci di
+controllare le novità del progetto su GitHub prima di aggiornare. Solo dopo il suo sì, dato dopo quel
+controllo, lancia `python3 ~/.claude/bin/aggiornamenti.py storia-vista` e rifai il Passo 1: il segno
+resta finché non lo cancelli, e intanto ogni rilascio risulta bloccato.
 
 **Leggi cosa cambia nel codice che gira da solo**, prima di chiedere il sì. Prima le guardie
 (`hooks`) e i permessi (`settings.json`), interi e senza taglio: sono i file che decidono cosa

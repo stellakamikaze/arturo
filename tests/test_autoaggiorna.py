@@ -62,6 +62,9 @@ AA36 un difetto del controllo installato non ferma il rilascio firmato che lo co
 AA37 un rilascio pronto da più di 24 ore senza una chiusura vera: avvio e barra dicono "chiudi e riapri Claude Code:
      /clear non basta"; dopo una chiusura vera tacciono;
 AA38 `riapri` esce con 0 solo con un rilascio pronto e aggiornamenti automatici, e /fine --rotazione lo lancia.
+Dalla revisione del 10/11/2026 (AGG-1, 1/12/2026):
+AA39 col segno della storia riscritta `firmato` esce con 6 e dice STORIA RISCRITTA, anche se il controllo ha già
+     scaricato; `storia-vista` cancella il segno, e dopo `firmato` stampa il rilascio firmato. /aggiorna legge rc 6.
 Su 5bef5f7 sono rossi AA35, AA36, AA37 e AA38. Le seconde metà di AA35 (segreto) e di AA36 (tag senza firma) coprono
 codice già fermo su 5bef5f7: sono rosse coi mutanti senza segreto_in_settings e senza la verifica in avvia_dal_tag.
 
@@ -901,6 +904,30 @@ def test_aa38(repo: Path) -> None:
     assert "aggiornamenti riapri" in fine, "AA38 /fine --rotazione non chiede riapri prima di ruotare"
 
 
+def test_aa39(repo: Path) -> None:
+    def prova(lab: Lab) -> None:
+        primo = lab.rilascia("hooks/nuova.py", "x = 1\n", "v2026-02-01")
+        lab.arturo_cli("applica")
+        assert lab.head() == primo, "AA39 prova: il primo rilascio non si installa"
+        radice = lab.git(lab.autore, "rev-list", "--max-parents=0", "HEAD")
+        lab.git(lab.autore, "reset", "-q", "--hard", radice)
+        lab.rilascia("hooks/altra.py", "y = 1\n", "v2026-02-02")
+        lab.arturo_cli("controlla", "--subito")
+        segno = lab.utente / "session-env" / "aggiornamento-storia-riscritta.json"
+        assert segno.exists(), f"AA39 prova: il controllo non lascia il segno della storia riscritta: {lab.stato()}"
+        r = lab.arturo_cli("firmato")
+        assert r.returncode == 6 and "STORIA RISCRITTA" in r.stderr and "v2026-02-02" not in r.stdout, \
+            f"AA39 firmato passa il rilascio sulla storia riscritta a /aggiorna: {r.returncode} {r.stdout!r} {r.stderr!r}"
+        v = lab.arturo_cli("storia-vista")
+        assert v.returncode == 0 and not segno.exists(), f"AA39 storia-vista non cancella il segno: {v.returncode} {v.stderr!r}"
+        dopo = lab.arturo_cli("firmato")
+        assert dopo.returncode == 0 and dopo.stdout.strip() == "v2026-02-02", \
+            f"AA39 dopo il sì firmato non stampa il rilascio: {dopo.returncode} {dopo.stdout!r} {dopo.stderr!r}"
+    con_lab(repo, "AA39", prova)
+    testo = read(repo / "commands" / "aggiorna.md")
+    assert "uscita 6" in testo and "storia-vista" in testo, "AA39 /aggiorna non legge l'uscita 6 né cancella il segno"
+
+
 TESTS = {"AA01": test_aa01, "AA02": test_aa02, "AA03": test_aa03, "AA04": test_aa04, "AA05": test_aa05,
          "AA06": test_aa06, "AA07": test_aa07, "AA08": test_aa08, "AA09": test_aa09, "AA10": test_aa10, "AA11": test_aa11,
          "AA12": test_aa12, "AA13": test_aa13, "AA14": test_aa14, "AA15": test_aa15, "AA16": test_aa16,
@@ -908,7 +935,7 @@ TESTS = {"AA01": test_aa01, "AA02": test_aa02, "AA03": test_aa03, "AA04": test_a
          "AA20": test_aa20, "AA21": test_aa21, "AA22": test_aa22, "AA23": test_aa23, "AA24": test_aa24,
          "AA25": test_aa25, "AA26": test_aa26, "AA27": test_aa27, "AA28": test_aa28, "AA29": test_aa29,
          "AA30": test_aa30, "AA31": test_aa31, "AA32": test_aa32, "AA33": test_aa33, "AA34": test_aa34,
-         "AA35": test_aa35, "AA36": test_aa36, "AA37": test_aa37, "AA38": test_aa38}
+         "AA35": test_aa35, "AA36": test_aa36, "AA37": test_aa37, "AA38": test_aa38, "AA39": test_aa39}
 
 
 def main() -> int:

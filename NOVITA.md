@@ -13,6 +13,18 @@ modo di lavorare.
 
 ---
 
+## 2026-12-01 — Le correzioni della revisione di novembre: aggiornamento, chiusura, comandi
+
+**Cosa cambia**:
+- Se la storia pubblicata di Arturo è stata riscritta, `/aggiorna` si ferma anche quando il controllo automatico
+  ha già scaricato la versione nuova. Dopo il tuo sì il segno si cancella, e la copia torna ad aggiornarsi da sola.
+- `/aggiorna` riconosce un `python3` che non parte e propone `/diagnosi`, invece di trattarlo come un plugin.
+- Il riepilogo di `/setup` promette l'aggiornamento automatico solo se non c'è niente che lo blocca.
+
+**Il principio**: un freno vale solo se nessuna strada lo aggira, e si toglie solo con il sì della persona.
+
+**Da sapere**: niente da fare. Le correzioni arrivano col prossimo aggiornamento.
+
 ## 2026-12-01 — Una copia di Arturo installata fuori da /aggiorna si controlla
 
 **Cosa cambia**: `claude plugin update` e il pannello `/plugin` installano Arturo senza guardare la firma.
