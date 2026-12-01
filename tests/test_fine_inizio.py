@@ -100,6 +100,8 @@ Decisioni (segnalazione n. 92, #6168, 27/11/2026). Il todo lasciato a metà rice
 F39 l'avvio senza /inizio (segnalazione n. 70, #5599, 27/11/2026): hooks/session-start.sh lancia arturo contesto
 --avvio, che nomina l'handoff degli ultimi 7 giorni del progetto della cartella, anche da un suo worktree, e i todo
 di Claude fermi da più di 3 giorni. Tace con un handoff vecchio e senza fermi, nella home e nella base dei progetti.
+F40 i commit dopo l'ultimo handoff contano dall'ora dell'handoff (INI-1, revisione del 10/11/2026): con la sola
+data git prendeva l'ora di adesso e la sera perdeva i commit del giorno; un commit di prima dell'handoff resta fuori.
 
 Dal 3/11/2026 (#4190) /fine tiene in shared/ i blocchi di un caso solo: il modello dell'handoff
 (shared/fine-handoff.md) e il passo del worktree (shared/fine-worktree.md). F08, F13, F16 e F19 leggono
@@ -1907,6 +1909,32 @@ def test_f39(repo: Path) -> None:
     con_lab(repo, prova)
 
 
+def test_f40(repo: Path) -> None:
+    """I commit dopo l'ultimo handoff contano dall'ora dell'handoff, non dall'ora di adesso (INI-1)."""
+    serve(repo, "bin/contesto.py", "F40")
+
+    def prova(lab: Lab) -> None:
+        progetto = lab.progetti / "libro"
+        progetto.mkdir()
+        lab.git(progetto, "init", "-q")
+        # L'handoff è delle 10:00. Un commit alle 00:30 sta prima, uno alle 23:59 dopo: con la sola data git
+        # prende l'ora di adesso e il secondo resta fuori per quasi tutto il giorno.
+        for ora, titolo in (("00:30", "COMMIT-PRIMA"), ("10:30", "COMMIT-DOPO"), ("23:59", "COMMIT-SERA")):
+            data = f"2026-10-29T{ora}:00"
+            r = lab.run(["git", "-C", str(progetto), "commit", "-q", "--allow-empty", "-m", titolo],
+                        GIT_AUTHOR_DATE=data, GIT_COMMITTER_DATE=data)
+            assert r.returncode == 0, f"preparazione: commit {titolo}: {r.stderr}"
+        scrivi(lab.handoffs, {"libro/HANDOFF_2026-10-29_10-00.md": documento("libro", ripartenza="PP-LIBRO")})
+        r = lab.arturo("contesto", "libro", cwd=lab.home)
+        out = r.stdout
+        assert r.returncode == 0, f"F40 exit {r.returncode}: {r.stderr} {out[:300]}"
+        assert "commit dopo l'ultimo handoff (2026-10-29 10:00): 2" in out, \
+            f"F40 il conteggio non parte dall'ora dell'handoff: {out[out.find('GIT'):][:400]}"
+        assert "COMMIT-DOPO" in out and "COMMIT-SERA" in out and "COMMIT-PRIMA" not in out, \
+            f"F40 commit sbagliati dopo l'handoff: {out[out.find('GIT'):][:400]}"
+    con_lab(repo, prova)
+
+
 TESTS = {"F01": test_f01, "F02": test_f02, "F03": test_f03, "F04": test_f04, "F05": test_f05,
          "F06": test_f06, "F07": test_f07, "F08": test_f08, "F09": test_f09, "F10": test_f10,
          "F11": test_f11, "F12": test_f12, "F13": test_f13, "F14": test_f14, "F15": test_f15,
@@ -1915,7 +1943,7 @@ TESTS = {"F01": test_f01, "F02": test_f02, "F03": test_f03, "F04": test_f04, "F0
          "F24": test_f24, "F25": test_f25, "F26": test_f26, "F27": test_f27, "F28": test_f28,
          "F29": test_f29, "F30": test_f30, "F31": test_f31, "F32": test_f32,
          "F33": test_f33, "F34": test_f34, "F35": test_f35, "F36": test_f36, "F37": test_f37,
-         "F38": test_f38, "F39": test_f39}
+         "F38": test_f38, "F39": test_f39, "F40": test_f40}
 
 
 def main() -> int:

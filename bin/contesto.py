@@ -272,8 +272,10 @@ def sezione_git(cartella: Path, dal: str | None) -> list:
         righe.append("  CONFLITTI DI MERGE: risolvili prima di tutto")
         righe += [f"    {r}" for r in conflitti]
     if dal:
+        # Con la sola data git prende l'ora di adesso: alle 23 perdeva i commit del giorno (INI-1). L'handoff
+        # porta l'ora nel nome, e contano i commit venuti dopo.
         nuovi = [r for r in git(cartella, "log", f"--since={dal}", "--format=%h %s (%cs)").splitlines() if r]
-        righe.append(f"  commit dal giorno dell'ultimo handoff ({dal}): {len(nuovi)}")
+        righe.append(f"  commit dopo l'ultimo handoff ({dal}): {len(nuovi)}")
         righe += [f"    {r}" for r in nuovi[:MAX_COMMIT]]
     rami = rami_non_riportati(cartella)
     if rami:
@@ -879,7 +881,7 @@ def main(argv: list) -> int:
     lettore = threading.Thread(target=lambda: letta.update(r=leggi_esterna(s)), daemon=True) if esterna else None
     if lettore:
         lettore.start()
-    righe_git = [] if contenitore else (sezione_git(cartella, dal) if cartella else ["GIT", "  nessuna cartella"])
+    righe_git = [] if contenitore else (sezione_git(cartella, f"{dal} {elenco[0][2]}" if dal else None) if cartella else ["GIT", "  nessuna cartella"])
     if lettore:
         lettore.join()
     vista, errore = letta.get("r", (None, "lettura dei todo interrotta")) if esterna else (None, None)
