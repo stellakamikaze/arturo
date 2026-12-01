@@ -24,7 +24,7 @@ parte solo dopo il sì della persona, e nessun file si cancella: si sposta, o re
 ```bash
 python3 ~/.claude/hooks/controlla-config.py ~/.claude; echo "config rc=$?"
 python3 ~/.claude/hooks/deriva.py ~/.claude
-cat ~/.claude/cache/banchi-ultimo-esito.txt 2>/dev/null | head -3 || echo "banchi: nessun esito salvato"
+head -3 ~/.claude/cache/banchi-ultimo-esito.txt 2>/dev/null || echo "banchi: nessun esito salvato"
 bash ~/.claude/skills/system-audit/audit.sh 2>&1 | tail -25
 claude doctor 2>&1 | tail -20
 # La scansione dei segreti dei commit: la guardia stessa prova la sua lettura in questa cartella e dice la causa.
@@ -140,14 +140,15 @@ un indice che punta a un handoff sparito. Si sistemano entrambi col prossimo `/f
 
 ## Parte 3 — I file citati esistono ancora?
 
-Gli handoff (sezione "File e materiali") e il `CLAUDE.md` del progetto (sezione "Materiali")
-dicono dove stanno i file del lavoro. Controlla che ci siano ancora:
+L'ultimo handoff (sezione "File e materiali") e il `CLAUDE.md` del progetto (sezione "Materiali")
+dicono dove stanno i file del lavoro. Gli handoff più vecchi non contano: un file citato lì e poi
+tolto non è un file perso. Controlla che ci siano ancora:
 
 ```bash
 python3 ~/.claude/bin/arturo diagnosi percorsi "<progetto>"; echo "rc=$?"
 ```
 
-Ogni riga `MANCA:` è un file che un handoff o il `CLAUDE.md` danno per esistente, e non c'è
+Ogni riga `MANCA:` è un file che l'ultimo handoff o il `CLAUDE.md` danno per esistente, e non c'è
 più. Per ognuno chiedi alla persona se l'ha spostato, rinominato o cancellato. Se l'ha
 spostato, cerca il file col suo nome e proponi di correggere la riga del `CLAUDE.md`. Un
 handoff vecchio non si riscrive: la correzione va nel prossimo.

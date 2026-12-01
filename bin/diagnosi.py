@@ -5,7 +5,7 @@ Uso: arturo diagnosi percorsi [nome] [--json]
      arturo diagnosi materiali [nome] [--json]
   Senza nome usa la cartella in cui sei, se sta sotto la cartella dei progetti (PROJECTS_BASE).
 
-percorsi   legge i percorsi di file scritti nella sezione "## File e materiali" degli handoff del
+percorsi   legge i percorsi di file scritti nella sezione "## File e materiali" dell'ultimo handoff del
            progetto e nella sezione "Materiali" del suo CLAUDE.md. Le righe hanno forma
            "- descrizione → percorso", col percorso anche tra backtick e con ~. URL, link e destini
            che non sono file ("resta", "scarto", "link") non contano. Per ogni percorso che non
@@ -165,10 +165,15 @@ def assoluto(p: str, cartella: Path | None) -> Path | None:
     return (cartella / q) if cartella else None
 
 
-def fonti_percorsi(s: str, cartella: Path | None) -> list:
-    """(nome del file, testo, righe) delle fonti: gli handoff dal più recente, poi il CLAUDE.md."""
+def fonti_percorsi(s: str, cartella: Path | None, tutti: bool = False) -> list:
+    """(nome del file, testo, righe) delle fonti: l'ultimo handoff, poi il CLAUDE.md.
+
+    Con tutti=True legge ogni handoff, dal più recente: serve a materiali, che cerca i file citati per
+    nome. I percorsi mancanti si contano solo sull'ultimo: un file citato da un handoff vecchio e poi
+    tolto non è un file perso (DIA-2, revisione del 10/11/2026)."""
     out = []
-    for nome, _, _, f in handoff_di(s):
+    elenco = handoff_di(s)
+    for nome, _, _, f in (elenco if tutti else elenco[:1]):
         testo = f.read_text(encoding="utf-8", errors="replace")
         out.append((nome, testo, sezione(testo, lambda t: t.startswith("file e materiali"))))
     if cartella and (cartella / "CLAUDE.md").is_file():
@@ -265,7 +270,7 @@ def file_progetto(cartella: Path) -> tuple:
 
 def materiali(s: str, cartella: Path | None) -> dict:
     inv, home = inventario(), os.path.normpath(str(Path.home()))
-    citati = "\n".join(testo for _, testo, _ in fonti_percorsi(s, None))
+    citati = "\n".join(testo for _, testo, _ in fonti_percorsi(s, None, tutti=True))
     trovati, avvisi = [], []
     for p, origine in file_sparsi(inv, s, citati, home):
         trovati.append((p, origine, None, None))

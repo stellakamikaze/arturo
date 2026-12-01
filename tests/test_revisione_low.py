@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Finding LOW della revisione del 13/9/2026: L01, L03, L04.
+"""Finding LOW della revisione del 13/9/2026: L01, L03, L04; L05 dalla revisione del 10/11/2026.
 
 L02 non si applica piu' (/ui potato). Sulla base ee10fc6 ogni finding deve
 fallire per conto suo.
@@ -105,7 +105,26 @@ def test_l04(repo: Path) -> None:
     assert "MIT" in sezione and "LICENSE" in sezione, "L04 il README non rimanda alla licenza"
 
 
-TESTS = {"L01": test_l01, "L03": test_l03, "L04": test_l04}
+def test_l05(repo: Path) -> None:
+    """ALT-1: /novita segna come vista l'intestazione com'è, anche con $, backtick e virgolette."""
+    novita = read(repo / "commands" / "novita.md")
+    blocchi = novita.split("```bash\n")[1:]
+    blocco = next((b.split("```")[0] for b in blocchi if "novita-viste" in b and "Segnata come vista" in b), "")
+    assert "AAAA-MM-GG — Titolo" in blocco, "L05 /novita non ha più il blocco che segna l'entry vista"
+    titolo = '2026-12-01 — Il "prezzo" di $HOME e `date` costa 5$'
+    blocco = blocco.replace("AAAA-MM-GG — Titolo", titolo, 1)
+    with tempfile.TemporaryDirectory(prefix="arturo-l05-") as tmp:
+        home = Path(tmp) / "home"
+        home.mkdir()
+        env = {"HOME": str(home), "USERPROFILE": str(home), "PATH": os.environ.get("PATH", "")}
+        r = subprocess.run([BASH, "-c", blocco], cwd=tmp, text=True, capture_output=True, env=env,
+                           timeout=30, check=False)
+        viste = home / ".claude" / "session-env" / "novita-viste"
+        got = viste.read_text(encoding="utf-8") if viste.is_file() else ""
+    assert got == titolo + "\n", f"L05 /novita segna un titolo diverso da quello raccontato: {got!r} {r.stderr!r}"
+
+
+TESTS = {"L01": test_l01, "L03": test_l03, "L04": test_l04, "L05": test_l05}
 
 
 def main() -> int:

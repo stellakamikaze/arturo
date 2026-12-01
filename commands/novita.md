@@ -99,7 +99,12 @@ Dopo ogni singola entry raccontata, subito, mai in blocco alla fine. Se la lettu
 
 ```bash
 mkdir -p ~/.claude/session-env
-ENTRY="AAAA-MM-GG — Titolo"   # l'intestazione dell'entry appena raccontata, senza "## "
+# L'intestazione dell'entry appena raccontata, senza "## ", fra i due TITOLO: i delimitatori fra apici
+# lasciano com'è un titolo con $, backtick o virgolette.
+ENTRY=$(cat <<'TITOLO'
+AAAA-MM-GG — Titolo
+TITOLO
+)
 grep -qxF "$ENTRY" ~/.claude/session-env/novita-viste 2>/dev/null || echo "$ENTRY" >> ~/.claude/session-env/novita-viste
 echo "Segnata come vista: $ENTRY"
 ```

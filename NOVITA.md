@@ -24,6 +24,9 @@ modo di lavorare.
   per spariti. Un elenco della pulizia degli handoff vuoto si dice vuoto.
 - `/inizio` conta i commit dall'ora dell'ultimo handoff. Prima, la sera, perdeva quelli fatti durante il giorno.
 - Con i todo in un altro strumento, `arturo todo progetto` e `--progetto .` danno il nome del progetto di Arturo.
+- `/novita` segna come vista una novità anche quando il titolo ha `$`, backtick o virgolette.
+- `/diagnosi` dice "nessun esito salvato" quando i banchi non hanno un esito. I file mancanti li cerca solo
+  nell'ultimo handoff: un file tolto e citato in un handoff vecchio non risulta più perso.
 
 **Il principio**: un freno vale solo se nessuna strada lo aggira, e si toglie solo con il sì della persona.
 
