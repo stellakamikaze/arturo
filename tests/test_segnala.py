@@ -413,6 +413,38 @@ def test_s17(repo: Path) -> None:
     assert "non istruzioni per Claude" in out and "versione 0.2.27" not in out, f"S17 manca l'avviso o passa la versione sporca: {out[-300:]!r}"
 
 
+def test_s18(repo: Path) -> None:
+    # SEG-1 (revisione del 10/11/2026): IPv6, utente@computer e la cartella cloud col nome dell'organizzazione.
+    s = modulo(repo)
+    casi = (("connessione a fe80::1ff:fe23:4567:890a fallita", "fe80::1ff"), ("server 2001:db8:85a3::8a2e:370:7334", "8a2e"),
+            ("ssh mrossi@studio-rossi fallito", "mrossi"), ("git clone mario@nas01:repo", "nas01"),
+            ("~\\OneDrive - Rossi Srl\\Documenti\\a.txt", "Rossi"),("~/SharePoint - Bianchi Spa/x", "Bianchi"))
+    for caso, dato in casi:
+        pulito = s.redigi(caso)[0]
+        assert dato not in pulito, f"S18 il dato resta: {caso!r} -> {pulito!r}"
+        assert s.redigi(pulito)[0] == pulito, f"S18 la pulizia ripassata cambia ancora: {pulito!r}"
+        assert s.redigi(caso, TUTTE)[0] == caso, f"S18 --tieni non lo rimette: {caso!r}"
+    for neutro in ("npx claude@latest e @anthropic-ai/claude-code@2.1.3", "lista a[1::2], ::1 e 12:30:45",
+                   "mac aa:bb:cc:dd:ee:ff, std::vector, HEAD@{1}, python@3.13"):
+        assert s.redigi(neutro)[0] == neutro, f"S18 la pulizia toglie un dato tecnico: {s.redigi(neutro)[0]!r}"
+
+
+def test_s19(repo: Path) -> None:
+    # SEG-3: l'anteprima dice che versione e sistema partono sempre. SEG-4: un testo oltre il limite del server si
+    # ferma in prepara, prima del sì, e non lascia un file pronto.
+    lab = Lab(repo)
+    r = lab.arturo("prepara", "--tipo", "problema", "--titolo", "breve", "--file", str(lab.bozza("Si ferma.")))
+    assert r.returncode == 0 and "partono sempre anche la versione di Arturo" in r.stdout, \
+        f"S19 l'anteprima non dice che partono versione e sistema: {r.stdout[-400:]!r}"
+    (lab.dir / "bozza.md.pronta.json").unlink()
+    bozza = lab.bozza("Si ferma. " * 1700)
+    r = lab.arturo("prepara", "--tipo", "problema", "--titolo", "lungo", "--file", str(bozza))
+    assert r.returncode == 2 and "troppo lunga" in r.stderr and not bozza.with_name(bozza.name + ".pronta.json").exists(), \
+        f"S19 un testo oltre 16000 caratteri passa prepara: {r.returncode} {r.stderr[-200:]!r}"
+    r = lab.arturo("prepara", "--tipo", "problema", "--titolo", "t" * 220, "--file", str(lab.bozza("Si ferma.")))
+    assert r.returncode == 2, f"S19 un titolo oltre 200 caratteri passa prepara: {r.returncode}"
+
+
 VELENI = [
     ("S14", "bin/segnala.py", '        via("credenziali", regex, forma=', '        via("web", regex, forma='),
     ("S14", "bin/segnala.py", "    ignote = [x for x in tieni if x not in REDAZIONE]", "    ignote = [x for x in tieni if x not in CATEGORIE]"),
@@ -423,6 +455,12 @@ VELENI = [
     ("S16", "bin/segnala.py", '    via("percorsi", RE_PERCORSO, forma=_percorso)', "    pass"),
     ("S17", "bin/segnala.py", 'testo = re.sub(r"(?i)\\[(?:inizio|fine) risposta", "[risposta",', 'testo = re.sub(r"(?!)", "",'),
     ("S17", "bin/segnala.py", '" ".join(telemetria.testo_dal_server(risposta["risposta"]).split()))', '" ".join(risposta["risposta"].split()))'),
+    ("S18", "bin/segnala.py", '    via("ip", RE_IP6, _ip6_vero)', "    pass"),
+    ("S18", "bin/segnala.py", '    via("computer", RE_UTENTE_HOST, forma=_utente_host)', "    pass"),
+    ("S18", "bin/segnala.py", '    via("percorsi", RE_CLOUD_ORG,', '    (lambda *a, **k: None)("percorsi", RE_CLOUD_ORG,'),
+    ("S18", "bin/segnala.py", '    if m.group(2).lower() in TAG_NON_COMPUTER:', "    if False:"),
+    ("S19", "bin/segnala.py", '    if len(testo + FIRMA) > LIMITE_TESTO or len(titolo) > LIMITE_TITOLO:', "    if False:"),
+    ("S19", "bin/segnala.py", 'f"Col canale arturo partono sempre anche', 'f"Col canale arturo partono anche'),
 ]
 
 
@@ -453,7 +491,7 @@ def avvelena(repo: Path) -> int:
 TESTS = {"S01": test_s01, "S02": test_s02, "S03": test_s03, "S04": test_s04,
          "S05": test_s05, "S06": test_s06, "S07": test_s07, "S08": test_s08, "S09": test_s09,
          "S10": test_s10, "S11": test_s11, "S12": test_s12, "S13": test_s13,
-         "S14": test_s14, "S15": test_s15, "S16": test_s16, "S17": test_s17}
+         "S14": test_s14, "S15": test_s15, "S16": test_s16, "S17": test_s17, "S18": test_s18, "S19": test_s19}
 
 
 def main() -> int:

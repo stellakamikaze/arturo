@@ -42,6 +42,7 @@ import hashlib
 import contextlib
 import importlib.util
 import io
+import ipaddress
 import json
 import os
 import platform
@@ -115,6 +116,8 @@ FISSE = {
     "fiscale": ("[codice fiscale]", "codici fiscali"),
 }
 CATEGORIE = {**REDAZIONE, **FISSE}
+# Gli stessi limiti di validaSegnalazione e del seguito in server/logica.js (SEG-4): oltre, il server rifiuta.
+LIMITE_TITOLO, LIMITE_TESTO, LIMITE_SEGUITO = 200, 16000, 8000
 _VALORE = r"(\"[^\"\n]*\"|'[^'\n]*'|(?!\[)[^\s\"'`,;&]+)"
 # password=…, "token": "…", api_key: …; curl -u utente:parola; sshpass -p …; Authorization: Bearer …; utente:parola@ di
 # un indirizzo. Del valore resta il segnaposto, della chiave il nome: dice dove stava il segreto.
@@ -152,6 +155,14 @@ RE_WEB = re.compile(r"(?:\b(?:https?|s?ftp|ssh|smb|afp|git)://|\bwww\.|(?<![/\w.
 RE_EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
 RE_COMPUTER = re.compile(r"\b[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.(?:local|lan|internal|home\.arpa|ts\.net)\b", re.I)
 RE_IP = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")
+# IPv6 (SEG-1, revisione del 10/11/2026): il controllo vero lo fa ipaddress, così un orario 12:30:45 resta.
+RE_IP6 = re.compile(r"(?<![\w:.])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?:%[\w.]+)?(?![\w:])")
+# utente@computer di ssh, scp e git (SEG-1): un indirizzo email con il dominio esce prima, come email.
+RE_UTENTE_HOST = re.compile(r"(?<![\w.%+@/\[-])([A-Za-z_][\w.-]{0,31})@([A-Za-z][A-Za-z0-9-]{0,62})(?![\w.@\]-])")
+# I tag di npm e simili (claude@latest) non sono un computer.
+TAG_NON_COMPUTER = {"latest", "next", "beta", "alpha", "canary", "stable", "main", "master", "head", "rc", "dev", "lts"}
+# La cartella di OneDrive o SharePoint di un'organizzazione porta il suo nome: "OneDrive - Rossi Srl" (SEG-1).
+RE_CLOUD_ORG = re.compile(r"(?i)\b(OneDrive|SharePoint) - (?!\[)([^\\/\r\n\"'`<>|*?:]{1,64}?)(?=[\\/\r\n\"'`]|$)")
 # Il nome di un documento: anche immagini, audio, video, archivi e testi (finding 103). Le parole con la maiuscola o
 # i numeri subito prima, staccati da uno spazio, sono parte del nome ("Contratto Rossi Bianchi 2026.pdf", finding 28).
 RE_DOCUMENTI = re.compile(r"(?:\b(?-i:[A-ZÀ-Ý0-9])[^\s/\\\"'`<>|*?:\[\]]* ){0,4}[^\s/\\\"'`<>|*?:\[\]]+\."
@@ -189,8 +200,10 @@ Di solito lo usa /segnala dentro Claude Code. Comandi:
                                          email = testo negli appunti per {EMAIL})
   stato                                  le tue segnalazioni: in attesa, arrivate, corrette (da NOVITA.md),
                                          con lo stato e la risposta di chi mantiene Arturo
-  seguito N --file TESTO [--conferma]    aggiunge alla n. N quello che chi mantiene Arturo ha chiesto;
-                                         senza --conferma mostra solo cosa partirebbe
+  seguito N --file TESTO [--conferma IMPRONTA]
+                                         aggiunge alla n. N quello che chi mantiene Arturo ha chiesto;
+                                         senza --conferma mostra solo cosa partirebbe e l'impronta;
+                                         exit 3 senza ricevuta, 4 col testo fermato
   ritira N [--conferma]                  ritira la n. N: sul server restano solo numero, tipo e data
   precedenti                             le segnalazioni già partite col loro "In breve", dalla più recente:
                                          /segnala le confronta con la bozza prima dell'anteprima
@@ -339,6 +352,23 @@ def _percorso(m) -> str:
     return m.group(1) + REDAZIONE["percorsi"][0] + ("." + coda.group(1).lower() if coda else "")
 
 
+def _ip6_vero(valore: str) -> bool:
+    """Un IPv6 valido, non di loopback né vuoto, con un gruppo di almeno tre cifre o tre gruppi: `a[1::2]` resta."""
+    indirizzo = valore.split("%")[0]
+    try:
+        ip = ipaddress.IPv6Address(indirizzo)
+    except ValueError:
+        return False
+    gruppi = [g for g in indirizzo.split(":") if g]
+    return not (ip.is_loopback or ip.is_unspecified) and (len(gruppi) >= 3 or any(len(g) >= 3 for g in gruppi))
+
+
+def _utente_host(m) -> str:
+    if m.group(2).lower() in TAG_NON_COMPUTER:
+        return m.group(0)
+    return "[utente]@" + REDAZIONE["computer"][0]
+
+
 def _ip_vero(valore: str) -> bool:
     parti = valore.split(".")
     return all(0 <= int(x) <= 255 for x in parti) and valore not in ("127.0.0.1", "0.0.0.0")
@@ -374,8 +404,11 @@ def redigi(testo: str, tieni=()) -> tuple:
     via("web", RE_WEB, lambda u: not WEB_PUBBLICI.match(u if "://" in u else "https://" + u))
     via("email", RE_EMAIL)
     via("computer", RE_COMPUTER)
+    via("computer", RE_UTENTE_HOST, forma=_utente_host)
     via("ip", RE_IP, _ip_vero)
+    via("ip", RE_IP6, _ip6_vero)
     via("percorsi", RE_PERCORSO, forma=_percorso)
+    via("percorsi", RE_CLOUD_ORG, forma=lambda m: m.group(1) + " - [organizzazione]")
     via("telefoni", RE_TELEFONO)
     # Del documento resta l'estensione: un PDF che non si apre è un'informazione, il suo nome no.
     via("documenti", RE_DOCUMENTI, forma=lambda m: _documento(m, testo))
@@ -457,7 +490,9 @@ def pacchetto(voci: list, errore: str = "", tieni=()) -> dict:
 
 
 def anteprima_pacchetto(voci: list, contenuto: dict, errore_presente: bool) -> str:
-    righe = ["Pacchetto tecnico, solo col canale arturo: lo legge solo chi mantiene Arturo e il server lo cancella dopo 90 giorni."]
+    righe = ["Pacchetto tecnico, solo col canale arturo: lo legge solo chi mantiene Arturo e il server lo cancella dopo 90 giorni.",
+             f"Col canale arturo partono sempre anche la versione di Arturo ({telemetria.versione()}) e il sistema "
+             f"({telemetria.sistema()})."]
     for voce, cosa, _ in VOCI_PACCHETTO:
         accesa = voce in voci and (voce in contenuto or voce == "collega")
         if voce == "errore" and not errore_presente:
@@ -634,6 +669,11 @@ def prepara(opz: dict) -> int:
         return 3
     if not testo:
         print("Errore: la bozza è vuota", file=sys.stderr)
+        return 2
+    if len(testo + FIRMA) > LIMITE_TESTO or len(titolo) > LIMITE_TITOLO:
+        print(f"Errore: la segnalazione è troppo lunga (titolo {len(titolo)} caratteri su {LIMITE_TITOLO}, testo "
+              f"{len(testo + FIRMA)} su {LIMITE_TESTO}). Accorcia la bozza: un errore lungo va nel pacchetto con "
+              "--errore. Niente è stato preparato.", file=sys.stderr)
         return 2
     pronta = sorgente.with_name(sorgente.name + ".pronta.json")
     dati = {"tipo": tipo, "titolo": titolo, "testo": testo + FIRMA, "pacchetto": contenuto,
@@ -1036,6 +1076,11 @@ def _codice_di(numero: str):
     return int(numero), codice
 
 
+def impronta_seguito(numero: int, testo: str) -> str:
+    """L'impronta del seguito mostrato nell'anteprima (SEG-2): --conferma la ripete, così parte solo quel testo."""
+    return hashlib.sha256(f"{numero}\n{testo}".encode("utf-8")).hexdigest()[:12]
+
+
 def seguito(numero: str, opz: dict) -> int:
     """Un'aggiunta alla segnalazione n. N: le informazioni che chi mantiene Arturo ha chiesto, o un caso nuovo.
     Passa dalla stessa pulizia di prepara. Senza --conferma mostra solo cosa partirebbe."""
@@ -1048,16 +1093,24 @@ def seguito(numero: str, opz: dict) -> int:
     testo, tolti = redigi(Path(opz["--file"]).read_text(encoding="utf-8"))
     testo = testo.strip()
     trovati = segreti_trovati(testo)
-    if trovati or not testo:
+    if trovati or not testo or len(testo) > LIMITE_SEGUITO:
         print("Fermo: " + (f"il testo contiene qualcosa che sembra un segreto ({', '.join(trovati)})" if trovati
-                           else "il testo è vuoto") + ". Niente è partito.", file=sys.stderr)
-        return 3
-    if "--conferma" not in opz:
+                           else f"il testo è lungo {len(testo)} caratteri, il server ne accetta {LIMITE_SEGUITO}"
+                           if testo else "il testo è vuoto") + ". Niente è partito.", file=sys.stderr)
+        return 4
+    impronta = impronta_seguito(n, testo)
+    conferma = opz.get("--conferma")
+    if not conferma:
         print(f"Si aggiunge alla segnalazione n. {n}, solo per chi mantiene Arturo:\n\n{testo}\n")
         if tolti:
             print(f"Tolto dal testo: {descrivi_tolti(tolti)}.")
-        print(f"Parte con: arturo segnala seguito {n} --file {opz['--file']} --conferma")
+        print(f"Parte con: arturo segnala seguito {n} --file {opz['--file']} --conferma {impronta}")
         return 0
+    if conferma != impronta:
+        print("Errore: il testo non è quello dell'anteprima (il file è cambiato, o --conferma non porta l'impronta "
+              "della riga \"Parte con\"). Lancia di nuovo seguito senza --conferma e mostra l'anteprima. "
+              "Niente è partito.", file=sys.stderr)
+        return 2
     status, risposta = telemetria.chiedi_json(f"/v1/contributi/{n}/seguito", "POST", {"testo": testo},
                                               {"x-arturo-codice": codice}, timeout=10)
     if 200 <= status < 300:
@@ -1138,11 +1191,22 @@ def main(argv: list) -> int:
                 opz["--senza-contatto"] = True
             return prepara(opz)
         if comando in ("seguito", "ritira") and resto:
-            conferma = "--conferma" in resto
-            altri = [x for x in resto[1:] if x != "--conferma"]
+            conferma, altri, i = None, [], 1
+            while i < len(resto):
+                if resto[i] == "--conferma":
+                    # Il seguito vuole l'impronta dell'anteprima dopo --conferma (SEG-2); il ritiro no.
+                    if comando == "seguito" and i + 1 < len(resto) and not resto[i + 1].startswith("--"):
+                        conferma, i = resto[i + 1], i + 2
+                        continue
+                    conferma = conferma or True
+                elif resto[i].startswith("--conferma="):
+                    conferma = resto[i].split("=", 1)[1] or True
+                else:
+                    altri.append(resto[i])
+                i += 1
             opz = _opzioni(altri, ("--file",) if comando == "seguito" else ())
             if conferma:
-                opz["--conferma"] = True
+                opz["--conferma"] = conferma
             return seguito(resto[0], opz) if comando == "seguito" else ritira(resto[0], opz)
         if comando == "manda":
             if any(x == "--tieni" or x.startswith("--tieni=") for x in resto):

@@ -263,7 +263,8 @@ def test_sp06(repo: Path) -> None:
     r = lab.arturo("segnala", "seguito", str(NUMERO), "--file", str(aggiunta))
     assert r.returncode == 0 and len(server.richieste) == prima, f"SP06 seguito parte senza --conferma: {r.stdout!r}"
     assert "nas.local" not in r.stdout and "[computer]" in r.stdout, "SP06 il seguito non passa dalla pulizia"
-    r = lab.arturo("segnala", "seguito", str(NUMERO), "--file", str(aggiunta), "--conferma")
+    impronta = r.stdout.rsplit("--conferma ", 1)[-1].split()[0]
+    r = lab.arturo("segnala", "seguito", str(NUMERO), "--file", str(aggiunta), "--conferma", impronta)
     inviato = server.richieste[-1]
     assert r.returncode == 0 and inviato["percorso"] == f"/v1/contributi/{NUMERO}/seguito" and inviato["codice"] == CODICE \
         and "nas.local" not in json.dumps(inviato["corpo"]), f"SP06 il seguito non parte col codice: {inviato} {r.stderr!r}"
@@ -347,8 +348,32 @@ def test_sp10(repo: Path) -> None:
     assert lab.codici() == {str(NUMERO): CODICE}, "SP10 la ricevuta non tiene più il codice intero"
 
 
+def test_sp11(repo: Path) -> None:
+    # SEG-2 (revisione del 10/11/2026): exit 3 solo senza ricevuta, 4 col testo fermato; --conferma vuole l'impronta
+    # dell'anteprima, così un file cambiato dopo il sì non parte.
+    server = Server()
+    lab = Lab(repo, server)
+    _, _, pronta = lab.prepara("Non parte.")
+    lab.arturo("segnala", "invia", "--canale", "arturo", "--file", pronta)
+    prima = len(server.richieste)
+    for testo in ("", "x" * 8100):
+        r = lab.arturo("segnala", "seguito", str(NUMERO), "--file", str(lab.bozza(testo or " ", "fermo.md")))
+        assert r.returncode == 4, f"SP11 un seguito fermato non esce con 4: {r.returncode} {r.stderr[-150:]!r}"
+    r = lab.arturo("segnala", "seguito", "99", "--file", str(lab.bozza("Altro.", "altro.md")))
+    assert r.returncode == 3, f"SP11 un seguito senza ricevuta non esce con 3: {r.returncode}"
+    aggiunta = lab.bozza("Prima versione.", "aggiunta.md")
+    r = lab.arturo("segnala", "seguito", str(NUMERO), "--file", str(aggiunta))
+    impronta = r.stdout.rsplit("--conferma ", 1)[-1].split()[0]
+    assert r.returncode == 0 and len(impronta) == 12, f"SP11 l'anteprima non dà l'impronta: {r.stdout[-200:]!r}"
+    aggiunta.write_text("Testo cambiato dopo l'anteprima.", encoding="utf-8")
+    for coda in (["--conferma", impronta], ["--conferma"]):
+        r = lab.arturo("segnala", "seguito", str(NUMERO), "--file", str(aggiunta), *coda)
+        assert r.returncode == 2 and len(server.richieste) == prima, \
+            f"SP11 parte un seguito diverso dall'anteprima: {coda} {r.returncode} {r.stderr[-150:]!r}"
+
+
 TESTS = {"SP01": test_sp01, "SP02": test_sp02, "SP03": test_sp03, "SP04": test_sp04, "SP05": test_sp05,
-         "SP06": test_sp06, "SP07": test_sp07, "SP08": test_sp08, "SP09": test_sp09, "SP10": test_sp10}
+         "SP06": test_sp06, "SP07": test_sp07, "SP08": test_sp08, "SP09": test_sp09, "SP10": test_sp10, "SP11": test_sp11}
 
 
 def main() -> int:

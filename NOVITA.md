@@ -27,6 +27,10 @@ modo di lavorare.
 - `/novita` segna come vista una novità anche quando il titolo ha `$`, backtick o virgolette.
 - `/diagnosi` dice "nessun esito salvato" quando i banchi non hanno un esito. I file mancanti li cerca solo
   nell'ultimo handoff: un file tolto e citato in un handoff vecchio non risulta più perso.
+- L'avviso sui segreti vede anche una password fra virgolette nell'uscita di un comando.
+- `/segnala` toglie anche gli indirizzi IPv6, `utente@computer` e il nome dell'organizzazione in "OneDrive - Nome".
+  L'anteprima dice che partono sempre versione e sistema, e una bozza troppo lunga si ferma prima del tuo sì.
+- Un'aggiunta a una segnalazione parte solo se il testo è quello dell'anteprima.
 
 **Il principio**: un freno vale solo se nessuna strada lo aggira, e si toglie solo con il sì della persona.
 
