@@ -191,7 +191,26 @@ const casi = {
     assert.equal(await a.ultimoAvviso("indietro:carl0000"), null, "Q13 un avviso mai mandato ha un giorno");
     await a.incrementa("2026-10-23", "indietro:carl0000");
     assert.equal(await a.ultimoAvviso("indietro:carl0000"), "2026-10-23", "Q13 l'ultimo avviso non si ritrova");
-    assert.deepEqual((await a.miglioramento("2026-10-23")).indietro, fuori, "Q13 il riepilogo non porta chi è indietro");
+    // Il riepilogo del lunedì guarda 30 giorni (#5640): porta anche vecc0000, ferma e silenziosa da 12 giorni.
+    assert.deepEqual((await a.miglioramento("2026-10-23")).indietro.map((x) => x.installazione), ["carl0000", "vecc0000"],
+      "Q13 il riepilogo non porta chi è indietro");
+  },
+  // Un'installazione ferma che non lavora da più di 3 giorni (#5640, il caso del 15/11/2026): niente avviso del giorno,
+  // ma il riepilogo del lunedì la porta, col giorno dell'ultima attività. Oltre i 30 giorni esce anche dal riepilogo.
+  async Q26() {
+    const a = await con([
+      ["2026-10-18", "anna0000", "sessione", "", "v2026-10-19.3"], ["2026-10-22", "anna0000", "sessione", "", "v2026-10-22.2"],
+      ["2026-10-19", "anna1111", "sessione", "", "v2026-10-22.2"],
+      ["2026-10-10", "zitt0000", "sessione", "plugin", "v2026-10-14"], ["2026-10-12", "zitt0000", "sessione", "plugin", "v2026-10-14"],
+      ["2026-09-01", "anti0000", "sessione", "", "v2026-10-14"], ["2026-09-02", "anti0000", "sessione", "", "v2026-10-14"],
+    ]);
+    assert.deepEqual(await a.indietro("2026-10-23"), [], "Q26 l'avviso del giorno prende chi non lavora da 11 giorni");
+    const m = await a.miglioramento("2026-10-23");
+    assert.deepEqual(m.indietro.map((x) => [x.installazione, x.ultima]), [["zitt0000", "2026-10-12"]],
+      "Q26 il riepilogo del lunedì perde l'installazione ferma e silenziosa, o prende quella oltre i 30 giorni");
+    const testo = [].concat(testoMigliorare(m)).join("\n");
+    assert.ok(testo.includes("attiva il 2026-10-12") && testo.includes("attive negli ultimi 30 giorni"),
+      `Q26 il riepilogo non dice da quando tace: ${testo}`);
   },
   // Perché un'installazione è ferma (14/11/2026, #5610): l'ultimo esito dell'aggiornamento e la forma, plugin o clone.
   async Q23() {
