@@ -146,9 +146,39 @@ def espandi(tok, var, home):
         return None
     return tok
 
+RE_DISCO_GIT_BASH = re.compile(r"^/([A-Za-z])(?=/|$)")
+_TMP_GIT_BASH = []
+
+
+def tmp_git_bash():
+    """La cartella Windows che Git Bash monta come /tmp: la chiede a cygpath una volta sola."""
+    if not _TMP_GIT_BASH:
+        try:
+            out = subprocess.run(["cygpath", "-w", "/tmp"], capture_output=True, text=True, timeout=5).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            out = ""
+        _TMP_GIT_BASH.append(out or os.environ.get("TEMP") or tempfile.gettempdir())
+    return _TMP_GIT_BASH[0]
+
+
+def da_git_bash(p, windows=os.name == "nt"):
+    """Su Windows i comandi Bash girano in Git Bash: /c/Users/x è C:/Users/x e /tmp/x sta nella cartella
+    temporanea. Senza questa lettura il percorso diventava \\c\\Users\\x, assente, e il file scritto finiva fra
+    gli spariti (revisione del 10/11/2026, FIN-1)."""
+    if not windows or not p.startswith("/") or p.startswith("//"):
+        return p
+    m = RE_DISCO_GIT_BASH.match(p)
+    if m:
+        return m.group(1).upper() + ":" + (p[2:] or "/")
+    if p == "/tmp" or p.startswith("/tmp/"):
+        return tmp_git_bash() + p[4:]
+    return p
+
+
 def assoluto(p, cwd):
     if not p:
         return None
+    p = da_git_bash(p)
     if not os.path.isabs(p):
         if not cwd:
             return None

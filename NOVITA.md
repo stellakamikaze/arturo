@@ -20,6 +20,8 @@ modo di lavorare.
   ha già scaricato la versione nuova. Dopo il tuo sì il segno si cancella, e la copia torna ad aggiornarsi da sola.
 - `/aggiorna` riconosce un `python3` che non parte e propone `/diagnosi`, invece di trattarlo come un plugin.
 - Il riepilogo di `/setup` promette l'aggiornamento automatico solo se non c'è niente che lo blocca.
+- Su Windows `/fine` vede i file scritti con i percorsi di Git Bash (`/c/Users/...`, `/tmp/...`): prima li dava
+  per spariti. Un elenco della pulizia degli handoff vuoto si dice vuoto.
 
 **Il principio**: un freno vale solo se nessuna strada lo aggira, e si toglie solo con il sì della persona.
 

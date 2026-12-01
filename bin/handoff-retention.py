@@ -129,11 +129,16 @@ def main(argv=None):
 
     elenco = percorso_elenco(a.slug, a.elenco)
     if a.applica:
+        letto = False
         try:
             letti = set(elenco.read_text(encoding="utf-8").split()) if elenco else set()
+            letto = elenco is not None
         except OSError:
             letti = set()
-        if not letti and uscita:
+        if not letti and uscita and letto:
+            # Revisione del 10/11/2026, FIN-6: un elenco scritto e vuoto diceva "nessun elenco", che è falso.
+            print("Elenco del dry-run vuoto: niente da spostare.")
+        elif not letti and uscita:
             dove = elenco or "manca CLAUDE_CODE_SESSION_ID"
             print(f"AVVISO: nessun elenco del dry-run ({dove}): niente spostato. Lancia prima il dry-run e "
                   "decidi cosa salvare.")

@@ -92,6 +92,8 @@ Git, validate e commit girano nella cartella del progetto: la riga `cartella:` d
 python3 ~/.claude/bin/inventario-sessione.py; echo "rc=$?"
 ```
 
+Lancialo col parametro `timeout` del tool Bash a 600000, come la coda della FASE 9.
+
 Lo script legge la trascrizione (file scritti, uscite dei comandi, file nuovi in Download e Scrivania,
 oggetti creati online), salta `~/.claude` e propone per ogni voce un `destino` col motivo. Con `rc=2`
 (manca l'id o la trascrizione) o `rc=124` (oltre 120 secondi: non rilanciarlo) ricostruisci l'elenco dalla
@@ -348,7 +350,9 @@ creata <ID> <file>`. Al no, `rispondi <ID> no`.
 
 ## FASE 9 · Config Sync, in una chiamata
 
-Dopo le fasi 4-8, o subito con l'uscita breve. Prima della coda lancia l'anteprima degli avvisi:
+Dopo le fasi 4-8, o subito con l'uscita breve. Prima della coda lancia l'anteprima degli avvisi. La coda, in
+ogni forma (anche `--leggero` e `--rotazione`), e l'inventario della FASE 1 si lanciano col parametro `timeout`
+del tool Bash a 600000: il tetto di 120 secondi tronca la coda, e non escono né `rc=` né la riga `coda:`.
 
 ```bash
 python3 ~/.claude/bin/fine-coda.py --avvisi; echo "rc=$?"
