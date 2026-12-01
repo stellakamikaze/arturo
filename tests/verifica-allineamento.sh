@@ -325,6 +325,8 @@ BANCHI=(
   test_hub.py
   # cmp o diff con un download non sono un'esecuzione (30/11/2026, segnalazione n. 114, #6939).
   test_guardia_confronto_download_2026_11_30.py
+  # git push oltre 300 commit: la guardia dei segreti chiede invece di tacere (1/12/2026, #6875).
+  test_segreti_push_oltre_tetto_2026_12_01.py
 )
 # Sotto carico questi danno rossi che da soli passano (T22, SM04: il motivo del lucchetto, #4360) o
 # aprono il browser: girano dopo i lavori in parallelo, uno alla volta.
@@ -684,6 +686,8 @@ BASELINE=(
   "test_guardia_confronto_download_2026_11_30.py 884c1fd"
   # Il terzo /fine di fila senza handoff nuovo (30/11/2026, segnalazione n. 115). 884c1fd, il dev prima.
   "test_fine_gia_chiusa_2026_11_22.py 884c1fd"
+  # git push oltre 300 commit muto (1/12/2026, #6875). df8298c, il dev prima.
+  "test_segreti_push_oltre_tetto_2026_12_01.py df8298c"
 )
 
 # I veleni dei banchi che li hanno: una copia del repository rotta nel punto sorvegliato deve far
