@@ -30,6 +30,12 @@ UN18 un'unione riuscita lascia esito.json nella copia con fatto vero e fase "fat
 UN19 un secondo giro dopo un guasto che aveva già scritto la scheda del vincitore non ripete "## Da <perdente>".
 UN20 un giro fermato durante i link lascia solo link e l'alias: il secondo giro li finisce ed esce 0, invece di
      dire "è già unito".
+UN21 un progetto che è solo una cartella senza git (materiali) entra in un progetto con repo e scheda: exit 0, il
+     suo nome negli alias della scheda, la cartella resta, e arturo progetti non lo elenca più (1/12/2026, ⌘T).
+UN22 lo stesso repo scritto in due forme (git@github.com:x/y.git e https://github.com/x/y) non è "repo diversi".
+UN23 una `cartella:` della scheda che su questa macchina non c'è non conta come codice: niente "repo diversi".
+UN24 il vincitore è il nome alternativo di un'altra scheda: il nome della cartella va negli alias di quella,
+     e non nasce una scheda nuova.
 
 Veleno: --avvelena rompe bin/unisci.py nella copia di prova, un punto per caso, ed esce 0 solo se ogni
 rottura fa rosso il suo caso.
@@ -47,7 +53,8 @@ import tempfile
 from pathlib import Path
 
 CASI = ["UN01", "UN02", "UN03", "UN04", "UN05", "UN06", "UN07", "UN08", "UN09", "UN10", "UN11", "UN12", "UN13",
-        "UN14", "UN15", "UN16", "UN17", "UN18", "UN19", "UN20"]
+        "UN14", "UN15", "UN16", "UN17", "UN18", "UN19", "UN20",
+        "UN21", "UN22", "UN23", "UN24"]
 # caso -> (file in bin/, testo, testo rotto)
 VELENI = {
     "UN01": ("unisci.py", 'ts.normalizza({"progetto": vincitore})', 'ts.normalizza({"titolo": "x"})'),
@@ -55,7 +62,7 @@ VELENI = {
     "UN03": ("unisci.py", "                    ora += dt.timedelta(minutes=1)\n", "                    break\n"),
     "UN04": ("unisci.py", '    unito = f"\\n## Da {perdente}', '    unito = f"\\n## {perdente}'),
     "UN05": ("unisci.py", "    if prova:\n        if come_json:", "    if False:\n        if come_json:"),
-    "UN06": ("unisci.py", "and not (cod_p[1] and cod_p[1] == cod_v[1]):", "and False:"),
+    "UN06": ("unisci.py", "        return repo_uguale(r_p) != repo_uguale(r_v)\n", "        return False\n"),
     "UN07": ("unisci.py", "            shutil.copy2(str(f), str(copia_f))\n", "            copia_f.write_text('')\n"),
     "UN08": ("unisci.py", "    for a in [perdente] + lista(", "    for a in lista("),
     "UN09": ("unisci.py", '    if codice == 2 and dati and dati.get("rifiuto"):', '    if False:'),
@@ -69,7 +76,11 @@ VELENI = {
     "UN17": ("unisci.py", "    except Exception as e:  # noqa: BLE001", "    except KeyboardInterrupt as e:  # noqa: BLE001"),
     "UN18": ("unisci.py", '    fase("fatto", avvisi=avvisi)\n', "    pass\n"),
     "UN19": ("unisci.py", '        unito = ""  # un giro fermato dopo la scheda', '        pass  # un giro fermato dopo la scheda'),
-    "UN20": ("unisci.py", "        if not gia:\n", "        if True:\n"),
+    "UN20": ("unisci.py", "        if not gia and rn.cartella_progetto(perdente) is None:\n", "        if True:\n"),
+    "UN21": ("unisci.py", "            solo_cartella = cod_p[0]\n", "            raise Ferma(2, 'niente', 'scelta')\n"),
+    "UN22": ("unisci.py", '    return re.sub(r"(?:\\.git)?/*$", "", a)\n', "    return a\n"),
+    "UN23": ("unisci.py", '    git = bool(cartella) and cx.e_cartella(cartella) and bool(cx.git(cartella, "rev-parse", "--git-dir"))\n', "    git = bool(cartella)\n"),
+    "UN24": ("unisci.py", "                sch_v = pg.scheda_di(padrone) if padrone else None\n", "                sch_v = None\n"),
 }
 
 HANDOFF = ("# Session Handoff - {data}\n## Progetto\n- Nome: {nome} / Branch: nessuno / Status: in progress\n"
@@ -416,6 +427,53 @@ def prova(repo: Path, rompi=None) -> list:
         nota = (p / "persona-lettore.md").read_text(encoding="utf-8")
         if r.returncode != 0 or "[[progetto-link-b]]" not in nota:
             rossi.append(f"UN20 link rimasti: rc={r.returncode} {nota!r} {r.stderr[-200:]}")
+
+        def repo_git(nome: str, url: str) -> None:
+            d = lab.base / nome
+            d.mkdir()
+            subprocess.run(["git", "init", "-q", str(d)], check=True)
+            subprocess.run(["git", "-C", str(d), "remote", "add", "origin", url], check=True)
+
+        # UN21: una cartella di materiali senza git entra nel progetto che ha repo e scheda
+        repo_git("sito", "git@github.com:esempio/sito.git")
+        (lab.base / "sito-immagini").mkdir()
+        (lab.base / "sito-immagini" / "foto.png").write_text("x", encoding="utf-8")
+        (p / "progetto-sito.md").write_text(
+            "---\nname: progetto-sito\ndescription: il sito\nstatus: active\n---\nCorpo.\n", encoding="utf-8")
+        r = lab.arturo("progetti", "unisci", "sito-immagini", "sito")
+        sch = (p / "progetto-sito.md").read_text(encoding="utf-8")
+        elenco = lab.arturo("progetti", "--json")
+        slugs = [v["slug"] for v in json.loads(elenco.stdout or "{}").get("progetti", [])] if elenco.returncode == 0 else []
+        if (r.returncode != 0 or "sito-immagini" not in sch or not (lab.base / "sito-immagini" / "foto.png").exists()
+                or "sito-immagini" in slugs or "sito" not in slugs):
+            rossi.append(f"UN21 cartella sola: rc={r.returncode} {sch!r} {slugs} {r.stderr[-200:]}")
+
+        # UN22: lo stesso repo in due forme
+        repo_git("app", "git@github.com:esempio/app.git")
+        repo_git("app-copia", "https://github.com/esempio/app")
+        lab.arturo("todo", "aggiungi", "Lavoro della copia", "--progetto", "app-copia")
+        r = lab.arturo("progetti", "unisci", "app-copia", "app", "--prova")
+        if r.returncode != 0:
+            rossi.append(f"UN22 due forme dello stesso repo: rc={r.returncode} {r.stderr[-200:]}")
+
+        # UN23: la cartella della scheda non c'è su questa macchina
+        repo_git("deck", "https://github.com/esempio/deck.git")
+        (p / "progetto-plenaria.md").write_text(
+            "---\nname: progetto-plenaria\ncartella: ~/Documents/ClaudeCode/plenaria-altrove\nstatus: active\n---\nC.\n",
+            encoding="utf-8")
+        r = lab.arturo("progetti", "unisci", "plenaria", "deck", "--prova")
+        if r.returncode != 0:
+            rossi.append(f"UN23 cartella che non c'è: rc={r.returncode} {r.stderr[-200:]}")
+
+        # UN24: il vincitore è l'alias di un'altra scheda
+        (lab.base / "giostra-resa").mkdir()
+        (lab.base / "giostra-bozze").mkdir()
+        (p / "progetto-giostra.md").write_text(
+            "---\nname: progetto-giostra\nalias: [giostra-resa]\nstatus: active\n---\nC.\n", encoding="utf-8")
+        r = lab.arturo("progetti", "unisci", "giostra-bozze", "giostra-resa")
+        sch = (p / "progetto-giostra.md").read_text(encoding="utf-8")
+        if r.returncode != 0 or "giostra-bozze" not in sch or (p / "progetto-giostra-resa.md").exists():
+            rossi.append(f"UN24 vincitore alias: rc={r.returncode} {sch!r} {r.stderr[-200:]}")
     return rossi
 
 
