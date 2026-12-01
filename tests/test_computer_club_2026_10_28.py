@@ -237,8 +237,19 @@ def test_cc08(repo: Path) -> None:
         assert parola in sezione, f"CC08 la rispiegazione non dice {parola!r}"
 
 
+def test_cc09(repo: Path) -> None:
+    # DOC-2 (revisione del 10/11/2026): i casi di browser e macchina pesavano su ogni sessione. Stanno in shared/,
+    # e lo stile li richiama col percorso intero, che il pacchetto del plugin riscrive.
+    stile = read(repo / "output-styles" / "conciso.md")
+    assert "`~/.claude/shared/browser-e-macchina.md`" in stile, "CC09 lo stile non richiama il file del browser"
+    assert "deviceId" not in stile and "volta_davanti.py" not in stile, "CC09 i casi del browser restano nello stile"
+    casi = read(repo / "shared" / "browser-e-macchina.md")
+    assert "deviceId" in casi and "volta_davanti.py" in casi, "CC09 il file del browser non ha i casi"
+    assert len(stile.encode("utf-8")) < 8000, f"CC09 lo stile pesa ancora {len(stile.encode('utf-8'))} byte"
+
+
 TESTS = {"CC01": test_cc01, "CC02": test_cc02, "CC03": test_cc03, "CC04": test_cc04, "CC05": test_cc05,
-         "CC06": test_cc06, "CC07": test_cc07, "CC08": test_cc08}
+         "CC06": test_cc06, "CC07": test_cc07, "CC08": test_cc08, "CC09": test_cc09}
 
 
 def main() -> int:

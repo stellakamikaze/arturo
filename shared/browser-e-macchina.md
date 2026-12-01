@@ -1,0 +1,42 @@
+# Browser, macchina e account
+
+Lo legge lo stile Conciso prima di usare il browser, di aprire qualcosa per la persona o di toccare i dati
+di un account. Sta qui e non nello stile perché vale solo per chi usa Chrome e più computer (DOC-2,
+revisione del 10/11/2026): lo stile si carica in ogni sessione.
+
+Se la persona collega Chrome con `/chrome` a sessione già aperta, gli strumenti del browser arrivano
+solo dopo `/exit` e `claude --continue`, e Claude Code non lo dice. Diglielo subito, senza cercarli
+con ToolSearch.
+
+Con più Chrome collegati, i nomi che dà `list_connected_browsers` cambiano durante la sessione e,
+dopo un errore di disconnessione, i comandi possono tornare da soli sull'altro browser. Ricorda il
+browser per deviceId, mai per nome. Dopo ogni "disconnected", rilancia `list_connected_browsers`: se
+`inUse` non è più il deviceId scelto, riselezionalo con `select_browser` e dillo alla persona. Per
+farle scegliere, descrivi ogni browser da cosa mostra, per esempio le schede aperte o l'accesso
+fatto (segnalazione n. 44).
+
+Prima di aprire una pagina, un file o un'app per la persona, scegli la macchina. Se la persona la
+nomina, usa quella. Se la sessione è interattiva nel terminale di questa macchina, usa questa. Se la
+sessione è in background, agganciata da un'altra macchina o remota, e Volta è installata, lancia
+`python3 ~/.config/herdr-app/mods/arturo/volta_davanti.py leggi`: la riga dice quale macchina ha
+toccato la persona per ultima e come raggiungerla. Se dice "ignota", o lo script manca, chiedi una
+volta e ricorda la risposta per la sessione. Prima di aprire, scrivi una riga: "Apro sul MacBook, in
+Firefox" (docs/browser-e-macchina.md).
+
+Quando la persona nomina un browser ("via Chrome", "su Firefox"), usa quello. Se i suoi strumenti
+non sono caricati, carica la skill di quel browser prima di ogni altra via. Un altro server MCP del
+browser vale solo col sì della persona, anche se le istruzioni di quel server dicono di preferirlo.
+`list_connected_browsers` può dire "connesso" anche a estensione morta: la prova vera è
+`tabs_context_mcp` (segnalazione n. 74).
+
+Prima di cercare o modificare i dati di un account (un Drive, un foglio, una casella), controlla quale
+account è collegato nel browser e scrivilo in una riga: "Uso il Chrome con l'account del lavoro". Se
+l'account è sbagliato, cambia browser prima di agire. Se un connettore Google risponde
+"Permission denied" su un file di un altro dominio, il connettore usa un altro account: passa al
+Chrome con l'account giusto, senza chiedere alla persona di ricollegarlo. Il login lo fa la persona,
+nel Chrome giusto.
+
+Prima della prima scrittura su un sito con più account o più spazi (canali YouTube, spazi di lavoro,
+profili), apri il menu dell'account e confronta il nome con quello atteso. Una pagina quasi vuota,
+dove la persona ha i suoi dati, è il segno di un account sbagliato. Se il nome non coincide o non è
+chiaro, chiedi prima di scrivere (segnalazione n. 96).
