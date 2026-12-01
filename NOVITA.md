@@ -13,6 +13,64 @@ modo di lavorare.
 
 ---
 
+## 2026-12-01 — Una copia di Arturo installata fuori da /aggiorna si controlla
+
+**Cosa cambia**: `claude plugin update` e il pannello `/plugin` installano Arturo senza guardare la firma.
+Prima `/aggiorna` rispondeva "GIÀ AGGIORNATO" anche su una copia mai controllata. Adesso Arturo segna la
+copia che ha verificato. Se all'avvio trova una copia diversa, la controlla: tag firmato, stesso commit del
+catalogo, mai più vecchia dell'ultima verificata. Se non torna, l'avvio e la barra dicono "possibile
+compromissione" finché la copia resta.
+
+**Il principio**: l'aggiornamento si fida solo di un rilascio firmato, da qualunque strada arrivi.
+
+**Da sapere**: una copia buona installata a mano passa il controllo in silenzio.
+
+## 2026-12-01 — Lo scanner delle injection legge anche la posta e il web letti da Bash
+
+**Cosa cambia**: la posta letta con `gws`, le pagine lette con `curl` o `wget` e i commenti letti con `gh`
+passavano da Bash senza controllo. Adesso lo scanner delle istruzioni nascoste guarda anche quell'uscita.
+Sui connettori MCP (Gmail, Slack, Chrome) legge il testo vero: prima alcuni segni nascosti diventavano
+codici e non scattavano mai. Un emoji composto (famiglia, bandiera) non dà più un falso avviso.
+
+**Il principio**: un testo che arriva da fuori si controlla allo stesso modo, da qualunque strumento passi.
+
+## 2026-12-01 — Un push di più di 300 commit chiede invece di passare muto
+
+**Cosa cambia**: la guardia dei segreti controllava al massimo 300 commit per push. I commit più vecchi
+uscivano senza controllo e senza avviso. Adesso, oltre il tetto, la guardia si ferma e chiede, con il
+motivo.
+
+## 2026-12-01 — L'avvio non scambia più una copia buona per compromessa
+
+**Cosa cambia**: un job in background del Mac a volte non trova il suo utente, e il controllo della firma
+falliva. L'avvio scriveva "possibile compromissione" su una copia buona. Adesso quel caso dice "firma non
+verificabile", e una firma di un'altra chiave resta un allarme. Su Windows l'avvio scrive il percorso del
+codice di Arturo nella forma che Python e la barra aprono (`C:/...`).
+
+## 2026-12-01 — /inizio trova handoff e todo anche fuori dalla cartella dei progetti
+
+**Cosa cambia**: con `/inizio` su un progetto la cui cartella sta fuori dalla base dei progetti, Arturo
+prendeva il nome della cartella e perdeva handoff e todo. Adesso il nome viene dalla scheda del progetto,
+con una regola sola per apertura, `/inizio`, `arturo todo`, salvataggio automatico e `/fine`
+(segnalazione n. 116).
+
+## 2026-12-01 — Tre correzioni dalle segnalazioni
+
+**Cosa cambia**:
+- confrontare un file scaricato con `cmp` o `diff` non viene più preso per un'esecuzione (segnalazione n. 114);
+- dopo un tuo messaggio, due `/fine` di fila senza un handoff nuovo fermano il terzo (segnalazione n. 115);
+- il controllo dell'handoff in `/fine` funziona anche nella sandbox (segnalazione n. 117).
+
+## 2026-12-01 — In Volta un nome alternativo non è più un progetto a parte
+
+**Cosa cambia**: le schede dei progetti tengono i nomi alternativi sotto `metadata:`, come elenco. `arturo
+progetti` li leggeva solo in una riga in cima alla scheda. Così una seconda cartella di lavoro di un
+progetto (per esempio `arturo-sposta`) compariva in Volta come un progetto suo. Adesso Arturo legge titolo,
+nomi alternativi, cartella e macchina in tutte e due le forme.
+
+**Da sapere**: chi installa Arturo adesso non vede più l'avviso PRIMA/ADESSO della rotazione, che
+riguardava solo chi lo usava da prima.
+
 ## 2026-11-27 — I testi che mandi fuori ora parlano con la tua voce
 
 **Cosa cambia**: le regole brevi di Arturo (frasi corte, niente condizionale, virgolette dritte) valgono
