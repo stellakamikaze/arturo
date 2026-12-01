@@ -47,6 +47,8 @@ FD19 impacchetta --firma genera il pacchetto dal tag con git archive: un file no
 FD20 (#5101) il plugin aggiornato fuori da /aggiorna, con un frammento che il blocco non ha: /aggiorna dice
      "GIÀ AGGIORNATO" e unisce lo stesso le voci nuove a settings.json, l'avvio fa lo stesso e al giro dopo tace;
      da una copia con una guardia cambiata dopo la firma non si unisce niente.
+FD22 ssh-keygen che non trova l'utente del processo ("No user exists for uid 501"): "non-verificabile", non
+     "possibile compromissione"; una firma d'altri resta "non-torna" (1/12/2026, job in background del Mac).
 FD21 (#5480, CLI vera) la copia installata è lo sha del catalogo ma ha una guardia cambiata, un file tolto e uno in
      più, col plugin spento: `--verifica` dice "DA RIMETTERE" e non tocca niente; `plugin` dice "RIMESSO", la
      copia torna col suo MANIFEST firmato senza il file in più, i dati del plugin restano, il plugin resta spento,
@@ -70,7 +72,7 @@ import time
 from pathlib import Path
 
 CASI = ["FD01", "FD02", "FD03", "FD04", "FD05", "FD06", "FD07", "FD08", "FD09", "FD10", "FD11", "FD12", "FD13",
-        "FD14", "FD15", "FD16", "FD17", "FD18", "FD19", "FD20", "FD21"]
+        "FD14", "FD15", "FD16", "FD17", "FD18", "FD19", "FD20", "FD21", "FD22"]
 CLI = ["FD06", "FD07", "FD08", "FD09", "FD21"]  # i casi con la CLI vera di Claude Code
 DISCRIMINANTI = list(CASI)
 CLAUDE = shutil.which("claude")
@@ -206,6 +208,32 @@ def caso_fd02(repo: Path, tmp: Path, chiavi: dict) -> list:
     esiti.append(f.verifica_firma(copia, firmatari)[0])
     if esiti != ["ok", "non-torna", "non-torna", "manca"]:
         return [f"FD02 firma del MANIFEST: {esiti}, attesi ok, non-torna, non-torna, manca"]
+    return []
+
+
+def caso_fd22(repo: Path, tmp: Path, chiavi: dict) -> list:
+    """FD22 (1/12/2026): ssh-keygen che non trova l'utente del processo ("No user exists for uid 501", un job in
+    background del Mac) dà "non-verificabile", non "non-torna": prima l'avvio scriveva "possibile
+    compromissione" su una copia buona. Una firma d'altri resta "non-torna" anche con lo stesso ssh-keygen."""
+    f = modulo_fiducia(repo)
+    privata, firmatari = chiavi["rilasci"]
+    copia = copia_plugin(repo, tmp / "fd22", "0.3.0", firmatari, privata)
+    finto = tmp / "fd22-bin"
+    finto.mkdir()
+    (finto / "ssh-keygen").write_text("#!/bin/sh\necho 'No user exists for uid 501' >&2\nexit 255\n", encoding="utf-8")
+    (finto / "ssh-keygen").chmod(0o755)
+    prima = os.environ.get("PATH", "")
+    os.environ["PATH"] = f"{finto}{os.pathsep}{prima}"
+    try:
+        senza_utente = f.verifica_firma(copia, firmatari)
+    finally:
+        os.environ["PATH"] = prima
+    if os.name == "nt":   # lo script finto con lo shebang non parte su Windows: resta la parte vera
+        senza_utente = ("non-verificabile", "")
+    f.firma(copia, chiavi["altra"][0])
+    altra = f.verifica_firma(copia, firmatari)[0]
+    if senza_utente[0] != "non-verificabile" or altra != "non-torna":
+        return [f"FD22 ssh-keygen senza utente: {senza_utente}, firma d'altri {altra}; attesi non-verificabile, non-torna"]
     return []
 
 
@@ -705,7 +733,7 @@ def prova(repo: Path, solo: str | None = None) -> list:
                     ("FD03", lambda: caso_fd03(repo, tmp, chiavi)), ("FD04", lambda: caso_fd04(repo, tmp, chiavi)),
                     ("FD05", lambda: caso_fd05(repo, tmp)), ("FD10", lambda: caso_fd10(repo, tmp)),
                     ("FD11", lambda: caso_fd11(repo, tmp)), ("FD15", lambda: caso_fd15(repo, tmp)),
-                    ("FD19", lambda: caso_fd19(repo, tmp, chiavi))]
+                    ("FD19", lambda: caso_fd19(repo, tmp, chiavi)), ("FD22", lambda: caso_fd22(repo, tmp, chiavi))]
         for codice, fn in semplici:
             if solo in (None, codice):
                 try:
@@ -774,6 +802,8 @@ VELENI = [
      '"per rimettere il rilascio: /aggiorna"'),
     ("FD21", "bin/aggiornamenti.py", '_claude("uninstall", "--keep-data", NOME_PLUGIN', '_claude("uninstall", NOME_PLUGIN'),
     ("FD21", "bin/aggiornamenti.py", '    if not acceso:\n        _claude("disable"', '    if False:\n        _claude("disable"'),
+    ("FD22", "hooks/fiducia.py", '    if re.search(r"no user exists for uid|getpwuid", ultimo, re.I):',
+     '    if False:'),
     ("FD15", "bin/aggiornamenti.py", '    if not TAG_PLUGIN.fullmatch(tag) or not re.fullmatch(r"[0-9a-f]{40}", sha):\n',
      "    if False:\n"),
 ]
