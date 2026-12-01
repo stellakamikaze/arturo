@@ -165,15 +165,38 @@ def git_remoto(cartella: Path) -> str:
     return cx.git(cartella, "remote", "get-url", "origin") if cx.e_cartella(cartella) else ""
 
 
+def repo_uguale(a: str) -> str:
+    """Il repo in una forma sola: git@github.com:x/y.git, https://github.com/x/y e ssh://git@github.com/x/y.git
+    sono lo stesso repo. Prima del 1/12/2026 le due forme di github davano "repo diversi" (deck)."""
+    a = a.strip().lower()
+    a = re.sub(r"^(?:[a-z+]+://)?(?:[^@/]+@)?", "", a)
+    a = re.sub(r"^([^/:]+):(?!\d)", r"\1/", a)
+    return re.sub(r"(?:\.git)?/*$", "", a)
+
+
 def codice_di(s: str) -> tuple:
-    """(cartella risolta o None, repo o "") del progetto: la cartella nella base o `cartella:` della scheda."""
+    """(cartella risolta o None, repo o "", è un repo git) del progetto: la cartella nella base o `cartella:`
+    della scheda. È codice solo un repo git su questa macchina: una `cartella:` che qui non c'è (un'altra
+    macchina, una cartella cancellata) contava come codice e fermava l'unione con "repo diversi"
+    (uf-deck-plenaria, 1/12/2026)."""
     cartella = rn.cartella_progetto(s)
     scheda = pg.scheda_di(s)
     testa = pg.testa(scheda) if scheda else {}
     if cartella is None and testa.get("dove"):
         cartella = Path(os.path.expanduser(testa["dove"]))
-    repo = git_remoto(cartella) if cartella else ""
-    return (Path(os.path.realpath(cartella)) if cartella else None), (repo or testa.get("repo") or "")
+    git = bool(cartella) and cx.e_cartella(cartella) and bool(cx.git(cartella, "rev-parse", "--git-dir"))
+    repo = git_remoto(cartella) if git else ""
+    return (Path(os.path.realpath(cartella)) if cartella else None), (repo or testa.get("repo") or ""), git
+
+
+def codici_diversi(cod_p: tuple, cod_v: tuple) -> bool:
+    """Due codici che non si uniscono: due repo noti e diversi, oppure due repo git in due cartelle diverse e
+    almeno uno senza remoto. Una cartella senza git (immagini, testi) non è codice: non ferma l'unione, e il
+    worktree di un repo ha lo stesso remoto del repo (1/12/2026, i doppioni di ⌘T in Volta)."""
+    (c_p, r_p, g_p), (c_v, r_v, g_v) = cod_p, cod_v
+    if r_p and r_v:
+        return repo_uguale(r_p) != repo_uguale(r_v)
+    return g_p and g_v and c_p != c_v
 
 
 def piano_handoff(perdente: str, vincitore: str) -> list:
@@ -288,8 +311,8 @@ def raccogli(perdente: str, vincitore: str) -> dict:
     archivio = vincitore == MISCELLANEA
     cod_p, cod_v = codice_di(perdente), codice_di(vincitore)
     if archivio:
-        cod_v = (None, "")
-    if cod_p[0] and cod_v[0] and cod_p[0] != cod_v[0] and not (cod_p[1] and cod_p[1] == cod_v[1]):
+        cod_v = (None, "", False)
+    if codici_diversi(cod_p, cod_v):
         raise Ferma(2, f"{perdente} e {vincitore} hanno due cartelle di codice con repo diversi "
                        f"({cod_p[0]}: {cod_p[1] or 'senza repo'}; {cod_v[0]}: {cod_v[1] or 'senza repo'}). "
                        "Due codici non si uniscono qui: unisci prima i repo, o tieni due progetti", "scelta")
@@ -318,16 +341,39 @@ def raccogli(perdente: str, vincitore: str) -> dict:
     terminali = schede_terminali(perdente)
     salta = {f for f in (sch_p, sch_v) if f is not None}
     link = {f: t for f, t in rn.link_nelle_note(perdente, vincitore, None).items() if f not in salta}
+    solo_cartella = None
     if not (todo or stato_p or handoff or sch_p or terminali):
-        gia = bool(sch_v) and perdente in (cx.slug(a) for a in lista(campo(dividi_scheda(testi[sch_v])[0], "alias")))
+        # l'alias anche annidato sotto metadata:, come lo legge arturo progetti
+        gia = bool(sch_v) and not nuova_v and perdente in pg.testa(sch_v)["alias"]
         # un giro fermato mentre riscriveva i link lascia solo link: il secondo giro li finisce (#6314)
         if gia and not link:
             raise Ferma(2, f"{perdente} è già unito in {vincitore}: non resta niente da unire", "gia_unito")
-        if not gia:
+        if not gia and rn.cartella_progetto(perdente) is None:
             raise Ferma(2, f"non trovo niente di {perdente}: né todo, né stato, né handoff, né scheda", "scelta")
+        if not gia:
+            # un progetto che è solo una cartella della base (un worktree, una cartella di materiali): Volta lo
+            # mostra in ⌘T, e unirlo vuol dire dare il suo nome al vincitore. Fino al 1/12/2026 usciva "non trovo
+            # niente" e il doppione restava. La cartella resta dov'è; il nome apre il vincitore.
+            solo_cartella = cod_p[0]
+            if archivio:
+                raise Ferma(2, f"{perdente} è solo la cartella {cod_p[0]}: non ha memoria da eliminare. "
+                               "Spostala o cancellala tu, se non serve", "scelta")
+            if sch_v is None:
+                # il vincitore può essere il nome alternativo di un'altra scheda (carosello-resa sta in
+                # progetto-carosello-gen.md): il nome del perdente va lì, accanto al suo
+                padrone = next((s for s, v in sorted(pg.schede().items())
+                                if vincitore in v["alias"] and v.get("status") != "closed"), None)
+                sch_v = pg.scheda_di(padrone) if padrone else None
+                if sch_v is not None:
+                    testi[sch_v] = sch_v.read_text(encoding="utf-8")
+            if sch_v is None:
+                sch_v, testo_v = scheda_vincitore_nuova(vincitore)
+                testi[sch_v] = testo_v
+                nuova_v = True
     return {"todo": todo, "stato_p": stato_p, "porta_stato": porta_stato, "handoff": handoff,
             "sch_p": sch_p, "sch_v": sch_v, "testi": testi, "link": link, "terminali": terminali,
-            "archivio": archivio, "nuova_v": nuova_v, "cartella_p": cod_p[0] if archivio else None}
+            "archivio": archivio, "nuova_v": nuova_v, "cartella_p": cod_p[0] if archivio else None,
+            "solo_cartella": solo_cartella}
 
 
 def anteprima(perdente: str, vincitore: str, r: dict, fonte, avvisi: list) -> dict:
@@ -339,6 +385,10 @@ def anteprima(perdente: str, vincitore: str, r: dict, fonte, avvisi: list) -> di
         scheda = f"{r['sch_p'].name} entra in {r['sch_v'].name}, l'originale va in _archive/progetti/"
     elif r["sch_p"]:
         scheda = f"{r['sch_p'].name} diventa progetto-{vincitore}.md"
+    elif r.get("solo_cartella"):
+        scheda = (f"{perdente} è solo una cartella: il suo nome entra negli alias di {r['sch_v'].name}"
+                  + (", che nasce adesso" if r.get("nuova_v") else ""))
+        avvisi.append(f"la cartella {r['solo_cartella']} resta dov'è: il nome {perdente} apre {vincitore}")
     else:
         scheda = "nessuna scheda del perdente"
     if r.get("cartella_p"):
@@ -366,6 +416,16 @@ def righe_anteprima(a: dict) -> list:
         righe.append(f"  fonte dei task: {f.get('task', 0)} task da spostare"
                      + (f" ({f['riassunto']})" if f.get("riassunto") else ""))
     return righe
+
+
+def scheda_vincitore_nuova(vincitore: str) -> tuple:
+    """(percorso, testo) di una scheda per un vincitore che non ce l'ha: tiene l'alias del perdente."""
+    import memoria as me  # noqa: PLC0415
+    if not me.mm.memoria_accesa():
+        raise Ferma(2, f"{vincitore} non ha una scheda e la memoria di Arturo è spenta: il nome non ha dove stare "
+                       "(arturo memoria accendi)", "scelta")
+    f = me.mm.MEMORY_DIR / "progetti" / f"progetto-{vincitore}.md"
+    return f, me.testo_nuova_scheda(vincitore, f"Il progetto {vincitore}.", "", "", [])
 
 
 # --- copia di sicurezza -----------------------------------------------------------------------------
@@ -507,6 +567,7 @@ def scrivi(perdente: str, vincitore: str, r: dict, avvisi: list, creati: list | 
     elif sch_v:
         if r.get("nuova_v"):
             sch_v.parent.mkdir(parents=True, exist_ok=True)
+            creati.append(sch_v)
         fm, corpo = dividi_scheda(testi[sch_v])
         alias = lista(campo(fm, "alias"))
         if perdente not in (cx.slug(a) for a in alias):
