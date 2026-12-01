@@ -66,7 +66,8 @@ con una regola sola per apertura, `/inizio`, `arturo todo`, salvataggio automati
 **Cosa cambia**: le schede dei progetti tengono i nomi alternativi sotto `metadata:`, come elenco. `arturo
 progetti` li leggeva solo in una riga in cima alla scheda. Così una seconda cartella di lavoro di un
 progetto (per esempio `arturo-sposta`) compariva in Volta come un progetto suo. Adesso Arturo legge titolo,
-nomi alternativi, cartella e macchina in tutte e due le forme.
+nomi alternativi, cartella e macchina in tutte e due le forme. Volta è una prova di chi mantiene Arturo:
+`arturo progetti` vale per tutti.
 
 **Da sapere**: chi installa Arturo adesso non vede più l'avviso PRIMA/ADESSO della rotazione, che
 riguardava solo chi lo usava da prima.
