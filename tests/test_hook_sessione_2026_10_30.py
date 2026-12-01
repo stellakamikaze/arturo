@@ -33,6 +33,10 @@ from pathlib import Path
 
 CASI = ["HS01", "HS02", "HS03", "HS04", "HS05", "HS06", "HS07", "HS08", "HS09"]
 DISCRIMINANTI = {"749e18d": ["HS02", "HS03", "HS04", "HS06", "HS07", "HS08", "HS09"], "c8b3a55": ["HS05"]}
+if os.name == "nt":
+    # Prima dell'1/12/2026 (#6455) su Windows il puntatore usciva nella forma di Git Bash (/tmp/...): sulla
+    # base c8b3a55 sono rossi tutti i casi della radice, non solo HS05.
+    DISCRIMINANTI["c8b3a55"] = ["HS05", "HS06", "HS07", "HS08", "HS09"]
 BASH = shutil.which("bash") or "bash"
 
 
@@ -120,7 +124,8 @@ def prova_radice(avvio: str) -> list[str]:
                 radice_prima = cache / prima
             dopo = avvio_radice(avvio, home, versione, str(radice_prima))
             atteso = str(cache / (attesa or versione))
-            if dopo != atteso:
+            # Su Windows la stessa cartella ha più nomi (C:/..., C:\..., RUNNER~1): conta la cartella vera.
+            if not dopo or os.path.normcase(os.path.realpath(dopo)) != os.path.normcase(os.path.realpath(atteso)):
                 rossi.append(f"{codice} radice è {dopo!r}, attesa {atteso!r}")
     return rossi
 

@@ -115,9 +115,19 @@ ORSA_RADICE="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 # Una sessione aperta prima di un aggiornamento gira ancora dalla cartella della versione vecchia, e a
 # ogni /clear riportava radice indietro (27/11/2026: 0.2.26 installata, radice di nuovo a 0.2.25). radice_si_scrive dice no solo se la radice indicata esiste, sta nella stessa cartella dei
 # plugin e ha una versione più nuova. Un clone, una cartella sparita o un nome senza versione si scrivono.
+# Su Windows pwd di Git Bash dà /c/... o /tmp/..., che Python, la barra e Read non aprono (gate CI Windows,
+# HS05-HS09, 1/12/2026, #6455): nel puntatore va la forma di Windows di pwd -W (C:/...). Fuori da Windows
+# pwd -W non esiste e resta la forma di pwd.
+forma_nativa() {
+  local p
+  p="$(cd "$1" 2>/dev/null && { pwd -W 2>/dev/null || pwd; })"
+  printf '%s' "${p:-$1}"
+}
 radice_si_scrive() {
   local ora="$1" nuova="$2" a b i x y
   [ -n "$ora" ] && [ -d "$ora" ] || return 0
+  # Le forme dello stesso percorso su Windows (/c/..., C:/..., C:\...) si confrontano per cartella vera.
+  ora="$(forma_nativa "$ora")"; nuova="$(forma_nativa "$nuova")"
   [ "$(dirname "$ora")" = "$(dirname "$nuova")" ] || return 0
   a="$(basename "$ora")"; b="$(basename "$nuova")"
   [[ "$a" =~ ^[0-9]+(\.[0-9]+)*$ && "$b" =~ ^[0-9]+(\.[0-9]+)*$ ]] || return 0
@@ -133,10 +143,11 @@ radice_si_scrive() {
 }
 if [ "$(cd "$ARTURO_CODICE" 2>/dev/null && pwd -P)" != "$(cd "$ORSA_RADICE" 2>/dev/null && pwd -P)" ]; then
   _radice_ora="$(cat "$ORSA_RADICE/arturo/radice" 2>/dev/null)"
+  _codice_nativo="$(forma_nativa "$ARTURO_CODICE")"
   mkdir -p "$ORSA_RADICE/arturo" 2>/dev/null \
-    && { [ "$_radice_ora" = "$ARTURO_CODICE" ] || ! radice_si_scrive "$_radice_ora" "$ARTURO_CODICE" \
-         || printf '%s' "$ARTURO_CODICE" > "$ORSA_RADICE/arturo/radice" 2>/dev/null; } || true
-  echo "ARTURO: il codice di Arturo sta in $ARTURO_CODICE (\$ARTURO_CODICE nel Bash). Un percorso \$ARTURO_CODICE/... o \${CLAUDE_PLUGIN_ROOT}/... in un testo di Arturo letto con Read si legge da lì."
+    && { [ "$_radice_ora" = "$_codice_nativo" ] || ! radice_si_scrive "$_radice_ora" "$_codice_nativo" \
+         || printf '%s' "$_codice_nativo" > "$ORSA_RADICE/arturo/radice" 2>/dev/null; } || true
+  echo "ARTURO: il codice di Arturo sta in $_codice_nativo (\$ARTURO_CODICE nel Bash). Un percorso \$ARTURO_CODICE/... o \${CLAUDE_PLUGIN_ROOT}/... in un testo di Arturo letto con Read si legge da lì."
 fi
 
 # Info directory di lavoro e macchina: con piu' computer, Claude sa su quale lavora.
