@@ -198,6 +198,7 @@ BANCHI=(
   test_segnalazioni_2026_11_03.py
   test_segnalazioni_2026_11_04.py
   test_gate_snello_2026_11_03.py
+  test_matrice_gate_2026_12_01.py
   test_mod_passo2_2026_11_03.py
   test_claude_md_conferma_2026_11_03.py
   test_scansione_fallita_2026_11_03.py
@@ -688,6 +689,8 @@ BASELINE=(
   "test_fine_gia_chiusa_2026_11_22.py 884c1fd"
   # git push oltre 300 commit muto (1/12/2026, #6875). df8298c, il dev prima.
   "test_segreti_push_oltre_tetto_2026_12_01.py df8298c"
+  # La matrice del gate in CI (1/12/2026): sistemi e parti da tests/matrice_gate.py. b5b6312, il dev prima.
+  "test_matrice_gate_2026_12_01.py b5b6312"
 )
 
 # I veleni dei banchi che li hanno: una copia del repository rotta nel punto sorvegliato deve far
@@ -713,6 +716,8 @@ VELENI=(
   test_impacchetta_2026_11_03.py
   test_rotazione_2026_11_03.py
   test_gate_snello_2026_11_03.py
+  # La matrice del gate (1/12/2026): il Mac sempre, i testi letti o Windows in una parte fanno rossi MX02 e MX03.
+  test_matrice_gate_2026_12_01.py
   test_viste_allineate_2026_11_03.py
   test_monitor_giro_2026_11_03.py
   # humanizer agganciato all'origine (4/11/2026): un controlla che non confronta fa rosso HO01.
