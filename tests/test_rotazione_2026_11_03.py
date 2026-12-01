@@ -31,7 +31,8 @@ RT11 `arturo rotazione togli` torna al 50%: al 45% usato context-monitor.js tace
 RT12 una soglia fuori scala (80, 20, "tanto") esce 3 e non scrive niente; CLAUDE_CTX_WARN vince sul file.
 RT13 chi usava già Arturo (data/setup-fatto) riceve dalla riga di session-start.sh l'avviso della rotazione nuova,
      con la soglia vera, i comandi, il bordo del riquadro dritto e solo caratteri di CP850 (la console di Windows); dopo `arturo rotazione visto` non esce più, e session-start.sh chiama la riga.
-RT14 chi installa adesso (senza setup-fatto né novità viste) riceve solo la riga CONTEXT, senza l'avviso.
+RT14 chi installa adesso (senza setup-fatto né novità viste) riceve solo la riga CONTEXT, senza l'avviso, anche
+     dopo il primo avvio che scrive novita-viste (#6879, 1/12/2026); chi aveva già le novità viste lo riceve.
 RT15 `arturo rotazione` va a capo entro 78 colonne e tiene il comando su una riga sua; a_capo() di disegno.py non
      spezza un percorso lungo né il testo fra virgolette (23/11/2026, le uscite di stato da 220 caratteri).
 RT16 il registro del mod rotazione (~/.claude/cache/rotazione-ultimo.txt) trova la casa anche senza HOME: su Windows
@@ -109,6 +110,7 @@ VELENI = [
     (["RT17"], "commands/fine.md", "Un messaggio della persona nel turno non ferma la rotazione.",
      "La persona ha scritto durante il turno: niente rotazione."),
     (["RT17"], "hooks/context-monitor.py", '"/inizio alla persona. Solo se il tool manca: ")', '"/inizio alla persona. Altrimenti: ")'),
+    (["RT14"], "hooks/session-start.sh", 'date +%F > "$HOME/.claude/arturo/rotazione-avviso-visto"', "true"),
     (["RT14"], "bin/rotazione.py", "if not file_visto().exists() and persona_di_prima():", "if not file_visto().exists():"),
 ]
 
@@ -422,12 +424,36 @@ def rt13(lab: Lab):
         return "session-start.sh non chiama la riga di bin/rotazione.py"
 
 
+def avvio(lab: Lab) -> subprocess.CompletedProcess:
+    env = dict(lab.ambiente, ARTURO_BANCHI_AVVIO="0", ARTURO_PATH_CANDIDATE="", CLAUDE_PROJECT_DIR=str(lab.home))
+    env.pop("CLAUDE_CONFIG_DIR", None)
+    env.pop("CLAUDE_ENV_FILE", None)
+    # Il bash da shutil.which: su Windows "bash" da solo è quello di WSL in System32 (#6383).
+    return subprocess.run([shutil.which("bash") or "bash", str(lab.cl / "hooks" / "session-start.sh")], env=env,
+                          input="{}", capture_output=True, text=True, encoding="utf-8", errors="replace",
+                          timeout=120, cwd=str(lab.home))
+
+
 def rt14(lab: Lab):
     uscita = rotazione(lab, "riga").stdout
     if "contesto oltre il 50%" not in uscita:
         return f"manca la riga CONTEXT: {uscita[:200]!r}"
     if "AVVISO DA DARE ALLA PERSONA" in uscita:
         return "chi installa adesso riceve l'avviso"
+    # #6879 (1/12/2026): il primo avvio scrive novita-viste, che faceva della persona nuova una persona di prima
+    # dal secondo avvio. Ora lo stesso avvio segna l'avviso come visto.
+    (lab.cl / "NOVITA.md").write_text("# Novità\n\n## 2026-11-23 · La rotazione cambia\n\nTesto.\n", encoding="utf-8")
+    primo = avvio(lab)
+    if not (lab.cl / "session-env" / "novita-viste").is_file():
+        return f"il primo avvio non ha scritto novita-viste: {primo.stderr[-300:]!r}"
+    uscita = rotazione(lab, "riga").stdout
+    if "AVVISO DA DARE ALLA PERSONA" in uscita:
+        return "dal secondo avvio chi installa adesso riceve l'avviso PRIMA/ADESSO"
+    # Chi aveva già Arturo (novita-viste di prima) lo riceve ancora: l'avvio non lo segna per lei.
+    (lab.cl / "arturo" / "rotazione-avviso-visto").unlink()
+    avvio(lab)
+    if "AVVISO DA DARE ALLA PERSONA" not in rotazione(lab, "riga").stdout:
+        return "chi aveva già le novità viste non riceve più l'avviso"
 
 
 def rt15(lab: Lab):
