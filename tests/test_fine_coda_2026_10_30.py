@@ -28,15 +28,18 @@ FC14 (#5878, revisione del 17/11/2026) in rotazione (--leggero o --rotazione) un
      Sulla base e0ec624 è rosso.
 Revisione del 20/11/2026, A1 (#6248), sulla base 6bed550 rossi:
 FC15 push rifiutato con un conflitto vero su settings.json: ~/.claude resta com'era (settings.json è JSON, senza
-     marcatori, nessun rebase a metà), i commit restano in locale, la copia di prova non resta, la riga nomina
-     il file. Prima il pull --rebase dentro ~/.claude lasciava settings.json coi marcatori ed exit 4.
+     marcatori, nessun rebase a metà), i commit restano in locale (exit 9), la copia di prova non resta, la riga
+     nomina il file. Prima il pull --rebase dentro ~/.claude lasciava settings.json coi marcatori ed exit 4.
 FC16 push rifiutato con un file tracciato modificato e non salvato: se l'altra macchina non lo tocca, l'unione
-     entra, il push riesce e la modifica resta; se lo tocca, ~/.claude resta com'era e il push non parte.
+     entra, il push riesce e la modifica resta; se lo tocca, ~/.claude resta com'era e il push non parte (exit 9).
 Revisione del 22/11/2026, passo 2 (O1, #6415), sulla base f06d54a rossi:
 FC17 --solo-percorsi: entrano handoff, indice e path dell'aggancio; il lavoro a metà di un'altra sessione
      (un hook tracciato modificato, CLAUDE.md, memoria, todo, l'handoff di un altro slug) resta fuori e su disco.
 FC18 l'aggancio riceve "leggero" e "rotazione"; mette in stage da sé, senza "path", un log di Melchior e una
      nota: la nota va nel commit della memoria, il log nel commit di sync.
+Revisione del 10/11/2026, step 11 (FIN-3), sulla base 985856f rosso:
+FC19 un push rifiutato dal remote, o una retention senza dry-run, esce 9 con la riga "fatto a metà:" che
+     dice cosa manca; il commit resta in locale. Prima usciva 0, e la rotazione ripartiva.
 
 Sulla base 875109c bin/fine-coda.py non esiste: rossi tutti i casi.
 """
@@ -52,7 +55,7 @@ import tempfile
 from pathlib import Path
 
 CASI = ["FC01", "FC02", "FC03", "FC04", "FC05", "FC06", "FC07", "FC08", "FC09", "FC10", "FC11", "FC12", "FC13",
-        "FC14", "FC15", "FC16", "FC17", "FC18"]
+        "FC14", "FC15", "FC16", "FC17", "FC18", "FC19"]
 FILE = ["bin/fine-coda.py", "bin/handoff-gate.sh", "bin/handoff-retention.py", "bin/handoff_profilo.py",
         "bin/index-rigenera.py", "bin/todo_store.py", "hooks/melchior_match.py", "hooks/radici.py", "hooks/controlla-config.py",
         # dal 21/11/2026 (#6249) la coda carica la guardia dei segreti, e senza si ferma
@@ -427,7 +430,7 @@ def fc15(lab: Lab):
     avanti = lab.git(lab.cl, "rev-list", "--count", "origin/main..HEAD").strip()
     remoto = lab.git(lab.remoto, "show", "main:settings.json")
     resti = integra_pulita(lab)
-    if r.returncode != 0 or not valido or "<<<<<<<" in testo or resti or lab.commit() <= prima or avanti == "0" \
+    if r.returncode != 9 or not valido or "<<<<<<<" in testo or resti or lab.commit() <= prima or avanti == "0" \
             or '"due"' not in remoto or "conflitto" not in r.stdout or "settings.json" not in r.stdout \
             or "push non riuscito" not in r.stdout:
         return (f"rc={r.returncode} settings valido={valido} resti=[{resti}] avanti={avanti} "
@@ -452,7 +455,7 @@ def fc16(lab: Lab):
         and "HANDOFF_2026-10-30_21-00.md" not in " ".join(lab.nel_remoto())
     resti = integra_pulita(lab)
     if r1.returncode != 0 or "push riuscito" not in r1.stdout or not resta or not entrato \
-            or r2.returncode != 0 or not fermo or "push non riuscito" not in r2.stdout or resti:
+            or r2.returncode != 9 or not fermo or "push non riuscito" not in r2.stdout or resti:
         return (f"primo rc={r1.returncode} modifica restata={resta} entrato={entrato} {r1.stdout.strip()[-160:]!r}; "
                 f"secondo rc={r2.returncode} fermo={fermo} resti=[{resti}] {r2.stdout.strip()[-200:]!r}")
 
@@ -512,13 +515,33 @@ def fc18(lab: Lab):
                 f"memoria={sorted(mem)} sync={sorted(sync)} {r.stdout.strip()[-200:]!r}")
 
 
+def fc19(lab: Lab):
+    # Il remote rifiuta ogni push: il commit si fa, il push no.
+    gancio = lab.remoto / "hooks" / "pre-receive"
+    gancio.write_text("#!/bin/sh\necho rifiutato di prova >&2\nexit 1\n", encoding="utf-8")
+    gancio.chmod(0o755)
+    lab.scrivi("CLAUDE.md", "mie regole\n")
+    r1 = lab.coda(lab.handoff())
+    locale = "CLAUDE.md" in lab.git(lab.cl, "ls-tree", "-r", "--name-only", "HEAD").split()
+    gancio.unlink()
+    # Retention senza dry-run, con handoff oltre il keep: il push riesce, la retention resta a metà.
+    for g in range(1, 7):
+        lab.handoff(f"HANDOFF_2026-10-0{g}_10-00.md")
+    r2 = lab.coda(lab.cl / "data" / "handoffs" / "libro" / "HANDOFF_2026-10-06_10-00.md")
+    if r1.returncode != 9 or "fatto a metà: push non riuscito" not in r1.stdout or not locale \
+            or r2.returncode != 9 or "fatto a metà: retention non applicata" not in r2.stdout:
+        return (f"push rc={r1.returncode} locale={locale} {r1.stdout.strip()[-160:]!r}; "
+                f"retention rc={r2.returncode} {r2.stdout.strip()[-160:]!r}")
+
+
 def prova(repo: Path, ref: str | None) -> list:
     rossi = []
     for codice, fn, k in (("FC01", fc01, {}), ("FC02", fc02, {}), ("FC03", fc03, {"visibilita": "PUBLIC"}),
                           ("FC04", fc04, {}), ("FC05", fc05, {}), ("FC06", fc06, {}), ("FC07", fc07, {}),
                           ("FC08", fc08, {}), ("FC09", fc09, {}), ("FC10", fc10, {}), ("FC11", fc11, {}),
                           ("FC12", fc12, {}), ("FC13", fc13, {}), ("FC14", fc14, {}), ("FC15", fc15, {}),
-                          ("FC16", fc16, {}), ("FC17", fc17, {}), ("FC18", fc18, {})):
+                          ("FC16", fc16, {}), ("FC17", fc17, {}), ("FC18", fc18, {}),
+                          ("FC19", fc19, {})):
         esito = con_lab(repo, ref, fn, **k)
         if esito:
             rossi.append(f"{codice} {esito}")

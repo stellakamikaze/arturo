@@ -384,6 +384,8 @@ nella riga tecnica.
   (niente push). Non aggirarla: leggi il caso `SEGRETO` del file qui sotto.
 - **rc=8**: un'altra `/fine` tiene la config da più di cinque minuti, niente commit. Rilancia quando
   finisce. Se nessuna `/fine` è in corso, cancella il lucchetto che la riga nomina e rilancia.
+- **rc=9**: fatto a metà. I commit ci sono, ma il push, l'indice o la retention non sono riusciti: la riga
+  `fatto a metà:` dice cosa manca. Rilancia la coda una volta; se resta 9, in rotazione non ruotare e dillo.
 
 La coda si può rilanciare senza danni, e un push fallito si ritenta. Se l'uscita non è chiara, se esce
 `SKILL TUE NON SALVATE`, `FILE TUOI NON SALVATI` o `SEGRETO`, o se esiste `~/.claude/personale/fine-coda.py`, leggi `~/.claude/shared/fine-coda-casi.md`.

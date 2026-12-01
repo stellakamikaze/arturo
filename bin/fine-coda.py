@@ -75,7 +75,9 @@ Exit:
   sync dei dati di transito (lì il commit su main è già fatto), anche quando un altro giro tiene il suo
   lucchetto oltre l'attesa · 7 segreto nello stage
   (niente commit) o nei commit da spingere (niente push), o guardia dei segreti che non si carica
-  · 8 un'altra coda tiene il lucchetto oltre l'attesa: niente commit
+  · 8 un'altra coda tiene il lucchetto oltre l'attesa: niente commit · 9 fatto a metà: commit fatti, ma il
+  push, l'indice o la retention non sono riusciti. La riga "fatto a metà:" dice cosa manca; il 9 vince sul 3.
+  In rotazione la sessione non ruota (FIN-3, revisione del 10/11/2026; il 7 era già SEGRETO)
 
 Lucchetto: una coda alla volta per config, in session-env/fine-coda.lock col pid (A4, 22/11/2026). La seconda
 aspetta fino a FINE_CODA_ATTESA secondi (300). Un lucchetto col pid di un processo morto, o più vecchio di
@@ -971,6 +973,8 @@ def coda(a, ap, suoi):
     base = {"handoff": str(handoff or ""), "slug": slug, "radice": str(CL), "argomenti": suoi,
             "leggero": bool(a.leggero), "rotazione": bool(a.rotazione or a.leggero)}
     esiti, offline = [], False
+    # FIN-3: i passi che non riescono senza fermare la coda. Prima uscivano 0 e la rotazione ripartiva.
+    a_meta = []
 
     # 1. config integra. Un rebase fermo sui soli file derivati, lasciato da una coda di prima, si chiude.
     if rebase_a_meta() and not risolvi_derivati():
@@ -1017,7 +1021,10 @@ def coda(a, ap, suoi):
         if a.leggero:
             esiti.append("retention: al fine completo")
         else:
-            esiti.append(retention(slug))
+            esito = retention(slug)
+            esiti.append(esito)
+            if esito.startswith(("retention NON", "retention rc=")):
+                a_meta.append("retention non applicata")
             # Il segno del fine completo: /fine --rotazione lo legge per promuoversi a completo una volta
             # al giorno. Sta accanto all'handoff ed entra nel commit con lui; il punto lo tiene fuori da
             # indice, retention e contesto, che leggono solo i file HANDOFF_*.md.
@@ -1031,6 +1038,8 @@ def coda(a, ap, suoi):
         # 4. indice
         rc, out, err = run([PY, str(QUI / "index-rigenera.py"), "--scrivi", "--radice", str(CL / "data" / "handoffs")], 60)
         esiti.append("indice ok" if rc == 0 else f"indice NON rigenerato: {ultima(err, out)}")
+        if rc != 0:
+            a_meta.append("indice non rigenerato")
 
         # 5. aggancio personale dopo l'indice
         e, extra, blocca, off = personale("dopo-index", base, [])
@@ -1044,7 +1053,7 @@ def coda(a, ap, suoi):
     if not (CL / ".git").exists():
         esiti.append("config senza git: niente commit")
         print("coda: " + " · ".join(esiti))
-        return 3 if offline else 0
+        return chiusura(a_meta, offline)
     p6 = aggiungi_della_sessione(handoff, slug) if a.solo_percorsi else aggiungi_per_percorso()
     for r in p6["righe"]:
         print(r)
@@ -1181,6 +1190,8 @@ def coda(a, ap, suoi):
             ok, perche = push(origin)
             esiti.append("config: push riuscito" if ok else f"config: push non riuscito ({perche}), "
                          f"{avanti or '?'} commit da ritentare")
+            if not ok:
+                a_meta.append("push non riuscito")
 
     # 11. dati di transito: commit raggruppato sul ramo sync, push al massimo una volta al minuto
     if sync_attivo():
@@ -1204,6 +1215,14 @@ def coda(a, ap, suoi):
     # Un rebase di main a metà esce 0 ma dopo 10 minuti porta l'AVVISO: resta visibile sotto la riga della coda.
     for riga in avvisi:
         print(riga)
+    return chiusura(a_meta, offline)
+
+
+def chiusura(a_meta, offline):
+    """Il codice di uscita a coda finita: 9 se un passo è a metà, 3 se un servizio è giù, altrimenti 0."""
+    if a_meta:
+        print("fatto a metà: " + " · ".join(a_meta) + ". La coda si rilancia senza danni; in rotazione non ruotare.")
+        return 9
     return 3 if offline else 0
 
 
