@@ -6,7 +6,9 @@
 #   - a ogni tag di rilascio v*, e a mano (Actions, "Run workflow"), --rilascio: il giro completo, diviso in
 #     4 parti per sistema (24/11/2026: Windows 109 minuti, Mac 93 su un computer solo). Ogni parte fa i suoi
 #     lavori (tests/esegui_gate.py --parte, pesi in tests/gate-pesi.json); server, shell, js e audit la parte 1.
-#     Il push su dev resta in una parte: i lavori toccati sono pochi.
+#     Al push su dev (1/12/2026, tests/matrice_gate.py): Linux in una parte, Windows in 2, il Mac in una solo se
+#     il push tocca un file del Mac. La coda dei Mac di GitHub fermava il giro anche 15 minuti per poi annullarlo.
+#     I veleni oltre 120 secondi aspettano il gate del rilascio (tests/esegui_gate.py, VELENO_PESANTE).
 # Il nome della run dice il modo. scripts/firma-rilascio-arturo.sh della config di chi rilascia cerca una run
 # "gate rilascio" verde sul commit prima di firmare (docs/manutenzione.md). Niente segreti, permessi in sola
 # lettura, azioni fissate a un commit.
@@ -29,13 +31,33 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'push' && github.ref_type == 'branch' }}
 
 jobs:
+  scelta:
+    if: github.repository == 'stellakamikaze/arturo'
+    runs-on: ubuntu-latest
+    outputs:
+      matrice: ${{ steps.matrice.outputs.matrice }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Sistemi e parti
+        id: matrice
+        env:
+          EVENTO: ${{ github.event_name }}
+          TIPO: ${{ github.ref_type }}
+          PRIMA: ${{ github.event.before }}
+        run: |
+          matrice=$(python3 tests/matrice_gate.py --evento "$EVENTO" --tipo "$TIPO" --prima "$PRIMA")
+          echo "matrice=$matrice" >> "$GITHUB_OUTPUT"
+          echo "$matrice"
+
   gate:
     if: github.repository == 'stellakamikaze/arturo'
+    needs: scelta
     strategy:
       fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-        parte: ${{ fromJSON((github.event_name == 'push' && github.ref_type == 'branch') && '["1/1"]' || '["1/4","2/4","3/4","4/4"]') }}
+      matrix: ${{ fromJSON(needs.scelta.outputs.matrice) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 150
     defaults:

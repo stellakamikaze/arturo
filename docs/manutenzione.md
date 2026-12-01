@@ -37,6 +37,10 @@ modo: "gate toccati" o "gate rilascio". Il rilascio gira in 4 parti per sistema,
 pesi di `tests/gate-pesi.json`; server, shell, js e audit girano nella parte 1. Quando le parti si
 sbilanciano, rifai i pesi dal log di una run verde:
 `gh run view <id> --log > run.log` e poi `python3 tests/esegui_gate.py pesi --root . run.log`.
+Al push su `dev` (dal 1/12/2026) il job `scelta` chiede a `tests/matrice_gate.py` sistemi e parti: Linux in
+una parte, Windows in 2, il Mac solo se il push tocca uno script `.sh`, il workflow o un file di codice che
+nomina macOS. I veleni oltre 120 secondi nei pesi (`VELENO_PESANTE`) aspettano il rilascio: la riga
+"VELENI RIMANDATI AL RILASCIO" li elenca. Il rilascio resta completo sui tre sistemi.
 Lo script di firma di chi rilascia cerca sul commit l'ultima run "gate rilascio" finita, prima di prendere la chiave:
 
 - verde sui tre sistemi: il rilascio esce, anche il giorno dopo il precedente;

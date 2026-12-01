@@ -532,10 +532,13 @@ PROVE = {"RT01": rt01, "RT02": rt02, "RT03": rt03, "RT04": rt04, "RT05": rt05, "
          "RT17": rt17}
 
 
-def prova(repo: Path, ref: str | None) -> list:
+def prova(repo: Path, ref: str | None, solo: "list | None" = None) -> list:
+    """I casi rossi; con solo, solo quei casi (il veleno rifà i casi che sorveglia, non tutti: 1/12/2026)."""
     assert list(PROVE) == CASI, f"casi {list(PROVE)} diversi dall'elenco {CASI}"
     rossi = []
     for codice, fn in PROVE.items():
+        if solo is not None and codice not in solo:
+            continue
         with tempfile.TemporaryDirectory(prefix="arturo-rt-") as tmp:
             try:
                 lab = Lab(repo, ref, Path(tmp))
@@ -561,7 +564,7 @@ def avvelena(repo: Path) -> int:
             testo = (copia / rel).read_text(encoding="utf-8")
             assert testo.count(giusto) == 1, f"veleno {'+'.join(casi)}: il testo da rompere non c'è più in {rel}"
             (copia / rel).write_text(testo.replace(giusto, rotto), encoding="utf-8")
-            rossi = prova(copia, None)
+            rossi = prova(copia, None, solo=casi)
             codici = [r.split()[0] for r in rossi]
             mancano = [c for c in casi if c not in codici]
             if mancano:

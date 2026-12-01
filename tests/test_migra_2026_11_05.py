@@ -54,6 +54,7 @@ barre di Windows e sugli altri sistemi escono come SALTO; su Windows escono come
 from __future__ import annotations
 
 import argparse
+import functools
 import hashlib
 import json
 import os
@@ -723,34 +724,43 @@ SOLO_WINDOWS = {
 }
 
 
+def veleno_uno(repo: Path, i: int) -> "tuple[str, str, bool]":
+    """Il veleno i: (caso, riga, morde), con riga vuota se qui non ha cosa rompere. Gira in un processo suo."""
+    caso, rel, giusto, rotto = VELENI[i]
+    if (os.name == "nt" and caso == "MG08" and "SISTEMI_PROVATI" not in giusto) or \
+            (os.name != "nt" and giusto in SOLO_WINDOWS):
+        return caso, "", True
+    with tempfile.TemporaryDirectory() as tmp:
+        copia = Path(tmp) / "repo"
+        shutil.copytree(repo, copia, ignore=shutil.ignore_patterns(".git", "__pycache__", "node_modules", "tests"))
+        testo = (copia / rel).read_text(encoding="utf-8")
+        assert testo.count(giusto) == 1, f"veleno {caso}: il testo da rompere non c'è più in {rel}"
+        (copia / rel).write_text(testo.replace(giusto, rotto), encoding="utf-8")
+        rossi = prova(copia, solo=caso)
+    codici = [r.split()[0] for r in rossi]
+    if caso not in codici:
+        return caso, f"VELENO {caso} NON ATTACCA: rossi {codici}", False
+    return caso, f"VELENO {caso} ROSSO: {next(r for r in rossi if r.startswith(caso))[:120]}", True
+
+
 def avvelena(repo: Path) -> int:
     esiti = []
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from salti_windows import dichiara  # noqa: PLC0415
-    for caso, rel, giusto, rotto in VELENI:
+    from veleni_paralleli import in_parallelo  # noqa: PLC0415 - le copie rotte in più processi (1/12/2026)
+    for i, (caso, rel, giusto, rotto) in enumerate(VELENI):
         if os.name == "nt" and caso == "MG08" and "SISTEMI_PROVATI" not in giusto:
             # Su Windows l'avviso non parte e MG08 si ferma al controllo del sistema non provato: questi due
             # veleni rompono la parte che lì non gira.
             dichiara(f"veleno MG08 ({rel})", "l'avviso dell'avvio su Windows è spento, il veleno non ha cosa rompere")
-            esiti.append(caso)
-            continue
-        if os.name != "nt" and giusto in SOLO_WINDOWS:
+        elif os.name != "nt" and giusto in SOLO_WINDOWS:
             dichiara(f"veleno {caso} ({giusto[:40]})", "le barre rovesciate ci sono solo su Windows, il veleno non ha cosa rompere")
-            esiti.append(caso)
-            continue
-        with tempfile.TemporaryDirectory() as tmp:
-            copia = Path(tmp) / "repo"
-            shutil.copytree(repo, copia, ignore=shutil.ignore_patterns(".git", "__pycache__", "node_modules", "tests"))
-            testo = (copia / rel).read_text(encoding="utf-8")
-            assert testo.count(giusto) == 1, f"veleno {caso}: il testo da rompere non c'è più in {rel}"
-            (copia / rel).write_text(testo.replace(giusto, rotto), encoding="utf-8")
-            rossi = prova(copia, solo=caso)
-            codici = [r.split()[0] for r in rossi]
-            if caso not in codici:
-                print(f"VELENO {caso} NON ATTACCA: rossi {codici}")
-                return 1
-            print(f"VELENO {caso} ROSSO: {next(r for r in rossi if r.startswith(caso))[:120]}")
-            esiti.append(caso)
+    for caso, riga, morde in in_parallelo(functools.partial(veleno_uno, repo), len(VELENI)):
+        if riga:
+            print(riga)
+        if not morde:
+            return 1
+        esiti.append(caso)
     print(f"VELENI_ROSSI={','.join(esiti)} veleni={len(VELENI)}")
     return 0 if len(esiti) == len(VELENI) else 1
 

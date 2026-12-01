@@ -51,6 +51,7 @@ copia del repository rotta in un punto alla volta deve far fallire il caso che l
 from __future__ import annotations
 
 import argparse
+import functools
 import importlib.util
 import json
 import os
@@ -482,27 +483,37 @@ def identita_senza_email() -> bool:
         return r.returncode == 0
 
 
+def veleno_uno(repo: str, i: int) -> "tuple[str, str, bool]":
+    """Il veleno i: (caso, riga, morde), con riga "SALTO" se qui non ha cosa rompere. Gira in un processo suo."""
+    caso, rel, giusto, rotto = VELENI[i]
+    if 'EMAIL="$(leggi email)"' in rotto and identita_senza_email():
+        return caso, "SALTO", True
+    with tempfile.TemporaryDirectory() as tmp:
+        copia = Path(tmp) / "repo"
+        shutil.copytree(repo, copia, ignore=shutil.ignore_patterns(".git", "__pycache__", "node_modules", "tests"))
+        testo = (copia / rel).read_text(encoding="utf-8")
+        assert testo.count(giusto) == 1, f"veleno {caso}: il testo da rompere non c'è più in {rel}"
+        (copia / rel).write_text(testo.replace(giusto, rotto), encoding="utf-8")
+        rossi = prova(copia)
+    codici = [r.split()[0] for r in rossi]
+    if caso not in codici:
+        return caso, f"VELENO {caso} NON ATTACCA: rossi {codici}", False
+    return caso, f"VELENO {caso} ROSSO: {next(r for r in rossi if r.startswith(caso))[:120]}", True
+
+
 def avvelena(repo: Path) -> int:
+    from veleni_paralleli import in_parallelo  # noqa: PLC0415 - le copie rotte in più processi (1/12/2026)
     esiti = []
-    for caso, rel, giusto, rotto in VELENI:
-        if 'EMAIL="$(leggi email)"' in rotto and identita_senza_email():
+    for caso, riga, morde in in_parallelo(functools.partial(veleno_uno, str(repo)), len(VELENI)):
+        if riga == "SALTO":
             from salti_windows import dichiara  # noqa: PLC0415
             dichiara(f"veleno {caso} (EMAIL)", "qui Git ricava l'identità anche senza EMAIL, il veleno non ha cosa rompere")
             esiti.append(caso)
             continue
-        with tempfile.TemporaryDirectory() as tmp:
-            copia = Path(tmp) / "repo"
-            shutil.copytree(repo, copia, ignore=shutil.ignore_patterns(".git", "__pycache__", "node_modules", "tests"))
-            testo = (copia / rel).read_text(encoding="utf-8")
-            assert testo.count(giusto) == 1, f"veleno {caso}: il testo da rompere non c'è più in {rel}"
-            (copia / rel).write_text(testo.replace(giusto, rotto), encoding="utf-8")
-            rossi = prova(copia)
-            codici = [r.split()[0] for r in rossi]
-            if caso not in codici:
-                print(f"VELENO {caso} NON ATTACCA: rossi {codici}")
-                return 1
-            print(f"VELENO {caso} ROSSO: {next(r for r in rossi if r.startswith(caso))[:120]}")
-            esiti.append(caso)
+        print(riga)
+        if not morde:
+            return 1
+        esiti.append(caso)
     print(f"VELENI_ROSSI={','.join(esiti)} veleni={len(VELENI)}")
     return 0 if len(esiti) == len(VELENI) else 1
 
