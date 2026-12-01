@@ -132,6 +132,10 @@ def verifica_firma(cartella: Path, firmatari: Path) -> tuple:
         if r.returncode == 0:
             return "ok", ""
         ultimo = (r.stderr or r.stdout or "").strip()
+    # 1/12/2026: un processo che non trova il proprio utente (un job in background del Mac, una sandbox) fa
+    # cadere ssh-keygen con "No user exists for uid N": non dice niente della firma, quindi niente allarme.
+    if re.search(r"no user exists for uid|getpwuid", ultimo, re.I):
+        return "non-verificabile", "ssh-keygen non trova l'utente di questo processo: la firma si controlla da un terminale"
     if re.search(r"unknown option|illegal option|usage:", ultimo, re.I):
         return "non-verificabile", "ssh-keygen non sa verificare le firme: servono OpenSSH 8.2 o più recente"
     return "non-torna", "la firma del MANIFEST non è della chiave dei rilasci di Arturo"
