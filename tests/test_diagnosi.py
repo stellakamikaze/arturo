@@ -24,6 +24,8 @@ D15 percorsi: conta solo l'ultimo handoff. Un file citato da un handoff più vec
     dà MANCA (DIA-2, revisione del 10/11/2026); materiali trova ancora i file citati da quello vecchio.
 D16 /diagnosi Parte 1: senza l'esito dei banchi salvato stampa "banchi: nessun esito salvato" (DIA-1:
     con `cat | head` il ramo || non scattava mai).
+D17 /diagnosi Parte 1: un FAIL nelle prime righe dell'audit arriva a Claude anche con molte righe dopo (DIA-4:
+    `tail -25` lo tagliava).
 
 Sulla base 5fd0443, l'ultimo dev prima di /diagnosi di progetto, ogni controllo deve fallire con un
 AssertionError che comincia con il suo codice.
@@ -381,9 +383,22 @@ def test_d16(lab: Lab) -> None:
     assert r.stdout == "uno\ndue\ntre\n", f"D16 con l'esito salvato non stampa le prime tre righe ({cache}): {esito(r)}"
 
 
+@caso("D17")
+def test_d17(lab: Lab) -> None:
+    testo = (lab.repo / "commands" / "diagnosi.md").read_text(encoding="utf-8")
+    riga = next((x for x in testo.splitlines() if "system-audit/audit.sh" in x and not x.startswith("#")), "")
+    assert riga, "D17 /diagnosi non lancia più l'audit"
+    corpo = "echo '=== System Audit ==='\necho 'FAIL  hook rotto in cima'\n" + \
+        "".join(f"echo 'PASS  controllo {i}'\n" for i in range(40)) + "echo 'Totali: PASS=40 WARN=0 FAIL=1'\n"
+    lab.file(lab.home / ".claude" / "skills" / "system-audit" / "audit.sh", corpo)
+    r = lab.run([shutil.which("bash"), "-c", riga])
+    assert "FAIL  hook rotto in cima" in r.stdout, f"D17 il FAIL delle prime righe non arriva: {esito(r)}"
+    assert "Totali:" in r.stdout, f"D17 la riga dei totali non arriva: {esito(r)}"
+
+
 TESTS = {"D01": test_d01, "D02": test_d02, "D03": test_d03, "D04": test_d04, "D05": test_d05, "D06": test_d06,
          "D07": test_d07, "D08": test_d08, "D09": test_d09, "D10": test_d10, "D11": test_d11, "D12": test_d12,
-         "D13": test_d13, "D14": test_d14, "D15": test_d15, "D16": test_d16}
+         "D13": test_d13, "D14": test_d14, "D15": test_d15, "D16": test_d16, "D17": test_d17}
 
 
 def main() -> int:

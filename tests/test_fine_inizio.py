@@ -102,6 +102,10 @@ F39 l'avvio senza /inizio (segnalazione n. 70, #5599, 27/11/2026): hooks/session
 di Claude fermi da più di 3 giorni. Tace con un handoff vecchio e senza fermi, nella home e nella base dei progetti.
 F40 i commit dopo l'ultimo handoff contano dall'ora dell'handoff (INI-1, revisione del 10/11/2026): con la sola
 data git prendeva l'ora di adesso e la sera perdeva i commit del giorno; un commit di prima dell'handoff resta fuori.
+F41 l'uscita breve vale anche dentro un progetto (FIN-4, revisione del 10/11/2026): la quarta condizione chiedeva
+`cartella: nessuna` e dentro un progetto non valeva mai, ora basta che la sessione non abbia fatto commit.
+F42 il controllo dei marcatori di /fine non scatta su un titolo Markdown sottolineato con ======= (FIN-5): un
+conflitto vero ha <<<<<<< e >>>>>>> insieme e ferma ancora il commit.
 
 Dal 3/11/2026 (#4190) /fine tiene in shared/ i blocchi di un caso solo: il modello dell'handoff
 (shared/fine-handoff.md) e il passo del worktree (shared/fine-worktree.md). F08, F13, F16 e F19 leggono
@@ -785,6 +789,8 @@ def test_f07(repo: Path) -> None:
         (radice / "repo" / "nota.md").write_text("riscritta in locale\n", encoding="utf-8")
         r = lancia(radice)
         assert r.returncode == 1 and "stash pop con conflitti" in r.stdout, f"F07 il conflitto dello stash: {r.stdout}"
+        # /inizio --tutti legge le righe ERRORE: il conflitto dello stash ne porta una col progetto (INI-6).
+        assert "ERRORE: repo - stash pop con conflitti" in r.stdout, f"F07 il conflitto dello stash non ha la riga ERRORE: {r.stdout}"
         # controprova: senza l'ultima riga di controllo lo stesso caso esce 0
         senza = lab.tmp / "senza-controllo.sh"
         senza.write_text(read(script).replace('[ "$ERRORS" -eq 0 ] || exit 1\n', ""), encoding="utf-8")
@@ -1935,6 +1941,40 @@ def test_f40(repo: Path) -> None:
     con_lab(repo, prova)
 
 
+def test_f41(repo: Path) -> None:
+    """L'uscita breve a sessione vuota vale anche dentro un progetto senza commit della sessione (FIN-4)."""
+    fine = read(repo / "commands" / "fine.md")
+    voce = "**Uscita breve a sessione vuota.**"
+    assert voce in fine and "## FASE 2" in fine, "F41 /fine non ha l'uscita breve"
+    uscita = fine[fine.index(voce):fine.index("## FASE 2")]
+    condizioni = [r for r in uscita.splitlines() if r.startswith("- ")]
+    assert len(condizioni) == 4, f"F41 le condizioni dell'uscita breve non sono quattro: {condizioni}"
+    ultima = uscita[uscita.index(condizioni[3]):]
+    assert "commit dopo l'ultimo handoff" in ultima and "zero" in ultima, \
+        f"F41 dentro un progetto l'uscita breve non vale mai: {condizioni[3]!r}"
+
+
+def test_f42(repo: Path) -> None:
+    """Il controllo dei marcatori di conflitto di /fine (FIN-5): un titolo sottolineato passa, un conflitto no."""
+    fine = read(repo / "commands" / "fine.md")
+    riga = next((x for x in fine.splitlines() if x.startswith("git diff --cached | grep") and "MARCATORE" in x), "")
+    assert riga, "F42 /fine non controlla più i marcatori di conflitto"
+
+    def prova(lab: Lab) -> None:
+        progetto = lab.progetti / "libro"
+        progetto.mkdir()
+        lab.git(progetto, "init", "-q")
+        (progetto / "capitolo.md").write_text("Capitolo uno\n=======\n\nIl testo.\n", encoding="utf-8")
+        lab.git(progetto, "add", "capitolo.md")
+        r = lab.run([BASH, "-c", riga], cwd=progetto)
+        assert "MARCATORE" not in r.stdout, f"F42 un titolo sottolineato con ======= ferma il commit: {r.stdout!r}"
+        (progetto / "nota.txt").write_text("<<<<<<< HEAD\na\n=======\nb\n>>>>>>> altro\n", encoding="utf-8")
+        lab.git(progetto, "add", "nota.txt")
+        r = lab.run([BASH, "-c", riga], cwd=progetto)
+        assert "MARCATORE DI CONFLITTO" in r.stdout, f"F42 un conflitto vero non ferma il commit: {r.stdout!r}"
+    con_lab(repo, prova)
+
+
 TESTS = {"F01": test_f01, "F02": test_f02, "F03": test_f03, "F04": test_f04, "F05": test_f05,
          "F06": test_f06, "F07": test_f07, "F08": test_f08, "F09": test_f09, "F10": test_f10,
          "F11": test_f11, "F12": test_f12, "F13": test_f13, "F14": test_f14, "F15": test_f15,
@@ -1943,7 +1983,7 @@ TESTS = {"F01": test_f01, "F02": test_f02, "F03": test_f03, "F04": test_f04, "F0
          "F24": test_f24, "F25": test_f25, "F26": test_f26, "F27": test_f27, "F28": test_f28,
          "F29": test_f29, "F30": test_f30, "F31": test_f31, "F32": test_f32,
          "F33": test_f33, "F34": test_f34, "F35": test_f35, "F36": test_f36, "F37": test_f37,
-         "F38": test_f38, "F39": test_f39, "F40": test_f40}
+         "F38": test_f38, "F39": test_f39, "F40": test_f40, "F41": test_f41, "F42": test_f42}
 
 
 def main() -> int:

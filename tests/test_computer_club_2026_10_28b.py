@@ -26,6 +26,8 @@ CC14 la correzione ricorda la skill in uso (21/11/2026, #6277): dopo l'apertura 
      (hooks/estensione-skill.py) `arturo correzione aggiungi` salva il campo `skill`, e elenco e blocco lo
      mostrano come "[skill: <nome>]". Una skill di Arturo, nessuna skill o un file .skill manomesso non
      lasciano il campo. Sulla base 9641c7c è rosso.
+CC15 /proponi non chiama "tue" tutte le skill quando git non risponde (ALT-3, revisione del 10/11/2026): in una
+     config senza git il blocco del Passo 1 esce con NON SO e non elenca nessuna skill.
 
 Sulla base 5bdec48 ogni controllo deve fallire con un AssertionError che comincia con il suo codice.
 """
@@ -39,6 +41,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -339,8 +342,30 @@ def test_cc14(repo: Path) -> None:
         f"CC14 un nome di skill non valido entra nella correzione: {r.stdout!r}"
 
 
+def test_cc15(repo: Path) -> None:
+    assert (repo / "commands" / "proponi.md").is_file(), "CC15 manca /proponi"
+    testo = read(repo / "commands" / "proponi.md")
+    inizio = testo.find("python3 - <<'EOF'\n")
+    assert inizio >= 0, "CC15 /proponi non ha più il blocco delle skill tue"
+    blocco = testo[inizio + len("python3 - <<'EOF'\n"):testo.index("\nEOF\n", inizio) + 1]
+    with tempfile.TemporaryDirectory(prefix="arturo-cc15-") as tmp:
+        home = Path(tmp) / "home"
+        shutil.copytree(repo / "bin", home / ".claude" / "bin")
+        shutil.copytree(repo / "hooks", home / ".claude" / "hooks")
+        (home / ".claude" / "skills" / "mia").mkdir(parents=True)
+        (home / ".claude" / "skills" / "mia" / "SKILL.md").write_text("---\nname: mia\n---\n", encoding="utf-8")
+        env = dict(os.environ, HOME=str(home), USERPROFILE=str(home), ARTURO_TELEMETRIA="0")
+        for via in ("CLAUDE_CONFIG_DIR", "ARTURO_RADICE"):
+            env.pop(via, None)
+        r = subprocess.run([sys.executable, "-"], input=blocco, capture_output=True, text=True, encoding="utf-8",
+                           env=env, cwd=str(home), timeout=60)
+    assert "mia" not in r.stdout, f"CC15 senza git ogni skill risulta tua: {r.stdout!r}"
+    assert r.returncode != 0 and "NON SO" in r.stderr, f"CC15 senza git il blocco non dice NON SO: {r.returncode} {r.stderr!r}"
+
+
 TESTS = {"CC06": test_cc06, "CC07": test_cc07, "CC08": test_cc08, "CC09": test_cc09, "CC10": test_cc10,
-         "CC11": test_cc11, "CC12": test_cc12, "CC13": test_cc13, "CC14": test_cc14}
+         "CC11": test_cc11, "CC12": test_cc12, "CC13": test_cc13, "CC14": test_cc14,
+         "CC15": test_cc15}
 
 
 def main() -> int:

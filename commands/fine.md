@@ -108,7 +108,8 @@ non spegne queste shell alla chiusura, e il loro esito non lo legge più nessuno
 - l'inventario non ha file né oggetti;
 - `git status --short` del progetto è pulito;
 - la sessione non ha todo nuovi né punti pendenti, e non ha aperto un lavoro che riprende nei giorni dopo;
-- `arturo contesto` dice `cartella: nessuna`, o NON TROVATO.
+- la sessione non ha fatto commit nel progetto: `arturo contesto` dice `cartella: nessuna` o NON TROVATO,
+  oppure i commit dopo l'ultimo handoff sono zero.
 
 Lancia solo i due comandi della FASE 9, l'anteprima degli avvisi (`python3 ~/.claude/bin/fine-coda.py
 --avvisi`) e la coda (`python3 ~/.claude/bin/fine-coda.py`): senza handoff la coda fa solo il sync della config. Chiudi con una riga tecnica breve: "chiuso · sessione vuota · config: push riuscito".
@@ -140,7 +141,8 @@ sessione riceve un esito nell'handoff (mandata, da mandare, scartata).
   Niente riga Co-Authored-By.
 
 ```bash
-git diff --cached | grep -qE '^\+(<<<<<<< |=======$|>>>>>>> )' && echo "MARCATORE DI CONFLITTO: fermati e risolvi prima del commit"
+# Un conflitto ha <<<<<<< e >>>>>>> insieme: una riga di soli ======= è anche un titolo Markdown sottolineato.
+git diff --cached | grep -qE '^\+<<<<<<< ' && git diff --cached | grep -qE '^\+>>>>>>> ' && echo "MARCATORE DI CONFLITTO: fermati e risolvi prima del commit"
 git diff --cached --stat
 # Un progetto senza identità prende quella scelta da /setup: col plugin ~/.claude non è un repository.
 bash ~/.claude/bin/identita-git.sh .

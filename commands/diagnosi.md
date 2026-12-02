@@ -25,7 +25,8 @@ parte solo dopo il sì della persona, e nessun file si cancella: si sposta, o re
 python3 ~/.claude/hooks/controlla-config.py ~/.claude; echo "config rc=$?"
 python3 ~/.claude/hooks/deriva.py ~/.claude
 head -3 ~/.claude/cache/banchi-ultimo-esito.txt 2>/dev/null || echo "banchi: nessun esito salvato"
-bash ~/.claude/skills/system-audit/audit.sh 2>&1 | tail -25
+# I FAIL e i WARN stanno anche nelle prime righe: tail li tagliava (DIA-4).
+bash ~/.claude/skills/system-audit/audit.sh 2>&1 | grep -E '^(FAIL|WARN) |^Totali:'
 claude doctor 2>&1 | tail -20
 # La scansione dei segreti dei commit: la guardia stessa prova la sua lettura in questa cartella e dice la causa.
 git rev-parse --git-dir >/dev/null 2>&1 && python3 ~/.claude/hooks/commit-secret-gate.py --prova 2>&1 | tail -1

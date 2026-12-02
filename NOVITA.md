@@ -35,6 +35,11 @@ modo di lavorare.
   Python, Swift e .NET, e un esito inconclusivo non lo chiama verde.
 - `/inizio` si carica più leggero: il controllo degli aggiornamenti e il sync della config stanno in uno script.
   Senza un repository `origin` dice "sync saltato" e non dà più la colpa alla rete.
+- `/fine` chiude in breve anche una sessione vuota dentro un progetto, e un titolo sottolineato con `=======`
+  non ferma più il commit come se fosse un conflitto.
+- `/inizio --tutti` riporta come ERRORE anche lo stash in conflitto e i file in conflitto.
+- `/diagnosi` vede i FAIL dell'audit anche nelle prime righe. `/proponi` senza git non spaccia per tue le
+  skill di Arturo. La revisione con più agenti di `/system-audit` parte anche col plugin, senza la storia git.
 
 **Il principio**: un freno vale solo se nessuna strada lo aggira, e si toglie solo con il sì della persona.
 

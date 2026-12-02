@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Z01-Z08: gli script portati dalla config dell'autore il 15/10/2026.
+"""Z01-Z09: gli script portati dalla config dell'autore il 15/10/2026.
 
 Z01 bin/gate-run.sh: il gate parte solo se il veleno è rosso col motivo atteso (banco test_gate_run.sh).
 Z02 bin/validation-gate-lang.sh: shared/validation-gate.md lo chiama e legge l'exit da file, mai da
@@ -12,6 +12,8 @@ Z06 bin/monthly-cleanup.sh: --prova non tocca niente, la cartella dei progetti �
     nessun percorso personale, un tmutil che non risponde non blocca la pulizia (#6390).
 Z07 /system-audit: comandi fantasma, plugin non attivi e il banco avvelenato tests/banco-gate.sh.
 Z08 tools/scrapling: niente livello stealth, un blocco consiglia il browser, /setup chiede prima.
+Z09 /system-audit, revisione con più agenti: review-prep.sh regge una config senza git, come col plugin (SK-5):
+    esce 0, scrive i digest e i quattro file della storia dicono SENZA GIT.
 
 Sulla base cbd8305 ogni controllo deve fallire con un AssertionError che comincia con il suo codice.
 """
@@ -328,8 +330,23 @@ def test_z08(repo: Path) -> None:
         "Z08 /setup non propone scrape come fase facoltativa con il sì prima"
 
 
+def test_z09(repo: Path) -> None:
+    prep = esiste(repo, "skills/system-audit/review-prep.sh", "Z09")
+    with tempfile.TemporaryDirectory(prefix="arturo-z09-") as tmp:
+        home, out = Path(tmp) / "home", Path(tmp) / "review"
+        (home / ".claude" / "skills" / "mia").mkdir(parents=True)
+        (home / ".claude" / "skills" / "mia" / "SKILL.md").write_text("---\nname: mia\n---\n", encoding="utf-8")
+        env = dict(os.environ, HOME=str(home), USERPROFILE=str(home), GIT_CEILING_DIRECTORIES=str(tmp))
+        r = lancia([BASH, str(prep), str(out), "2026-11-01"], "Z09", env=env, cwd=str(home))
+        assert r.returncode == 0, f"Z09 senza git review-prep.sh si ferma: {r.returncode} {r.stdout}{r.stderr}"
+        for nome in ("config-log", "touched-files", "gone-files", "git-status"):
+            assert read(out / f"{nome}.txt").startswith("SENZA GIT"), f"Z09 {nome}.txt non dice SENZA GIT"
+        assert "mia" in read(out / "tree.txt"), "Z09 senza git non scrive l'albero della config"
+
+
 TESTS = {"Z01": test_z01, "Z02": test_z02, "Z03": test_z03, "Z04": test_z04,
-         "Z05": test_z05, "Z06": test_z06, "Z07": test_z07, "Z08": test_z08}
+         "Z05": test_z05, "Z06": test_z06, "Z07": test_z07, "Z08": test_z08,
+         "Z09": test_z09}
 
 
 def main() -> int:
