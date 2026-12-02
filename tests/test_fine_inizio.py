@@ -1038,7 +1038,7 @@ def test_f18(repo: Path) -> None:
     applica = read(repo / "bin" / "aggiorna-applica.sh")
     assert all(f"':(exclude){p}'" in applica for p in ("data/handoffs", "data/todo", "data/memory")), \
         "F18 aggiorna-applica.sh ha cambiato gli archivi esclusi"
-    inizio = read(repo / "commands" / "inizio.md")
+    inizio = read(repo / "bin" / "sync-config.sh")  # dal 2/12/2026 il sync di /inizio sta lì (INI-4)
     aggiorna = read(repo / "commands" / "aggiorna.md")
     riga_inizio = next(r for r in inizio.splitlines() if "MODIFICATI=$(git -C ~/.claude status" in r)
     riga_aggiorna = next(r for r in aggiorna.splitlines() if r.startswith("git status --short"))

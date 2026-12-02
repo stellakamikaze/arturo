@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A01-A11: /aggiorna e /inizio falliscono in modo sicuro e lo dicono (9/10/2026).
+"""A01-A14: /aggiorna e /inizio falliscono in modo sicuro e lo dicono (9/10/2026).
 
 Claude lancia ogni blocco bash di un comando in una chiamata sua: le variabili di un blocco non
 arrivano al successivo, la cartella corrente si'. Qui ogni blocco gira in una shell nuova, con bash
@@ -15,7 +15,9 @@ solo se il ripristino riesce davvero. Dal 12/10/2026 il sync fa il rebase nella 
 A06 lo fa andare in conflitto li', A07 rompe la config dopo il reset che porta dentro il sync. A08 e A09 lo stesso per il Passo 3 di /aggiorna, che senza
 ripristino non registra l'aggiornamento. A10 i comandi a mano del README non lasciano conflitti in
 settings.json. A11 nessun blocco di /aggiorna, /inizio e /novita usa una variabile nata in un
-altro blocco.
+altro blocco. A13 (2/12/2026, INI-5) senza origin la FASE 0 dice "sync saltato", senza errore di git
+e senza dare la colpa alla rete. A14 (INI-4) la FASE 0 di /inizio e' una riga che lancia bin/sync-config.sh.
+A13 e A14 sono rossi su 21e4851, la base prima dello script.
 
 Il conflitto "a codice 0" di A06-A09 si fabbrica con un git finto in testa al PATH: dopo il pull,
 il rebase, il merge o il reset veri lascia settings.json con tre versioni nell'indice e i marcatori
@@ -122,10 +124,12 @@ class Lab:
         (seme / "NOVITA.md").write_text("# Novita\n\n## 2026-09-01 — Prima\n", encoding="utf-8")
         (seme / "hooks" / "guardia.py").write_text("blocca = True\n", encoding="utf-8")
         shutil.copy(str(repo / "hooks" / "controlla-config.py"), str(seme / "hooks" / "controlla-config.py"))
-        applica = repo / "bin" / "aggiorna-applica.sh"
-        if applica.exists():  # dal 12/10/2026 il Passo 3 legge la procedura dalla versione in arrivo
-            (seme / "bin").mkdir()
-            shutil.copy(str(applica), str(seme / "bin" / "aggiorna-applica.sh"))
+        # Dal 12/10/2026 il Passo 3 legge la procedura dalla versione in arrivo; dal 2/12/2026 la FASE 0 di
+        # /inizio lancia bin/sync-config.sh (INI-4).
+        for script in ("aggiorna-applica.sh", "sync-config.sh"):
+            if (repo / "bin" / script).exists():
+                (seme / "bin").mkdir(exist_ok=True)
+                shutil.copy(str(repo / "bin" / script), str(seme / "bin" / script))
         self.chiave = firme_prova.semina(seme, repo, base / "chiavi")
         self.git(base, "init", "-q", "-b", "main", str(seme))
         self.git(seme, "add", "-A")
@@ -423,9 +427,29 @@ def test_a11(repo: Path) -> None:
     assert not orfane, "A11 blocchi che leggono una variabile nata in un altro blocco: " + "; ".join(orfane)
 
 
+# --- A13-A14 (2/12/2026, revisione del 10/11 rilievi INI-5 e INI-4) ---------------------------------
+
+def test_a13(repo: Path) -> None:
+    def prova(lab: Lab) -> None:
+        lab.git(lab.utente, "remote", "remove", "origin")
+        uscita = lab.lancia(fase0(repo))
+        assert "nessun remote origin" in uscita and "rete?" not in uscita and "fatal:" not in uscita, \
+            f"A13 con {lab.shell} senza origin /inizio da' la colpa alla rete o stampa l'errore di git: {uscita[-300:]!r}"
+    per_shell(prova, repo)
+
+
+def test_a14(repo: Path) -> None:
+    testo = read(repo / "commands" / "inizio.md")
+    sezione = testo[testo.index("## FASE 0"):testo.index("## FASE 1")]
+    righe = [r for r in fase0(repo).splitlines() if r.strip() and not r.lstrip().startswith("#")]
+    assert righe == ["bash ~/.claude/bin/sync-config.sh"] and len(sezione.encode("utf-8")) <= 3000, \
+        f"A14 la FASE 0 di /inizio non e' una riga che lancia bin/sync-config.sh: {righe[:3]} {len(sezione.encode())} byte"
+
+
 TESTS: Dict[str, Callable[[Path], None]] = {
     "A01": test_a01, "A02": test_a02, "A03": test_a03, "A04": test_a04, "A05": test_a05, "A06": test_a06,
-    "A07": test_a07, "A08": test_a08, "A09": test_a09, "A10": test_a10, "A11": test_a11,
+    "A07": test_a07, "A08": test_a08, "A09": test_a09, "A10": test_a10, "A11": test_a11, "A13": test_a13,
+    "A14": test_a14,
 }
 
 

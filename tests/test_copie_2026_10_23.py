@@ -157,7 +157,7 @@ def test_cp04(repo: Path) -> None:
         "hooks/session-start.sh": r"':!(data/\w+)'",
         "README.md": r"':!(data/\w+)'",
         "bin/fine-coda.py": r'for p in \(((?:"data/\w+",? ?)+)\):',
-        "commands/inizio.md": r"':\(exclude\)(data/\w+)'",
+        "bin/sync-config.sh": r"':\(exclude\)(data/\w+)'",
         "commands/aggiorna.md": r"':\(exclude\)(data/\w+)'",
         "bin/aggiornamenti.py": r'":\(exclude\)(data/\w+)"',
     }

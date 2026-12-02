@@ -33,6 +33,8 @@ modo di lavorare.
 - Un'aggiunta a una segnalazione parte solo se il testo è quello dell'anteprima.
 - Quattro agent partono senza il tuo CLAUDE.md e non presuppongono più Vue. `test-runner` prova anche i progetti
   Python, Swift e .NET, e un esito inconclusivo non lo chiama verde.
+- `/inizio` si carica più leggero: il controllo degli aggiornamenti e il sync della config stanno in uno script.
+  Senza un repository `origin` dice "sync saltato" e non dà più la colpa alla rete.
 
 **Il principio**: un freno vale solo se nessuna strada lo aggira, e si toglie solo con il sì della persona.
 
