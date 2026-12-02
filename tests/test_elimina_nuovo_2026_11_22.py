@@ -43,9 +43,10 @@ VELENI = {
     "NP01": ("nuovo_progetto.py", 'codice = me.comando_scheda([s, "--cosa", cosa, "--titolo", nome])', 'codice = me.comando_scheda([s, "--cosa", cosa])'),
     "NP02": ("nuovo_progetto.py", "    if di:\n        return rifiuta(2,", "    if False:\n        return rifiuta(2,"),
     "NP03": ("nuovo_progetto.py", "    if not cosa:\n        return rifiuta(3,", "    if False:\n        return rifiuta(3,"),
-    "EL01": ("unisci.py", '+ (", che nasce adesso" if r.get("nuova_v") else "")', ""),
+    # Il punto dell'anteprima con l'archivio: dal 2/12 la stessa coda c'è anche nel ramo "solo una cartella".
+    "EL01": ("unisci.py", '.name}" + (", che nasce adesso" if r.get("nuova_v") else "")', '.name}"'),
     "EL02": ("unisci.py", "    porta_stato = not archivio and bool(stato_p)", "    porta_stato = bool(stato_p)"),
-    "EL03": ("unisci.py", "    if archivio:\n        cod_v = (None, \"\")\n", ""),
+    "EL03": ("unisci.py", "    if archivio:\n        cod_v = (None, \"\", False)\n", ""),
     "EL04": ("unisci.py", "    if perdente == MISCELLANEA:\n        raise Ferma(3,", "    if False:\n        raise Ferma(3,"),
     "EL05": ("nuovo_progetto.py", "    if di == MISCELLANEA:\n", "    if False:\n"),
 }
