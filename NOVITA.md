@@ -42,6 +42,10 @@ modo di lavorare.
   skill di Arturo. La revisione con più agenti di `/system-audit` parte anche col plugin, senza la storia git.
 - Una compromissione si segnala in privato con `SECURITY.md`: `/aggiorna` e `/inizio` non mandano più a
   `/segnala`, che sui temi di sicurezza si ferma. Se un hook supera il suo tempo, il metodo dice di rilanciare.
+- Le conferme delle guardie dicono cosa succede in parole semplici. Un link verso un sito esterno dice perché
+  chiede: un comando della shell dentro l'indirizzo, oppure quanti caratteri di dati porta.
+- `/monitor` calcola cosa ha imparato prima del report, così ogni modifica fatta da sola compare nel report col
+  suo annullo. Dice anche cosa fare quando la posta non si scarica o i cursori non si leggono.
 
 **Il principio**: un freno vale solo se nessuna strada lo aggira, e si toglie solo con il sì della persona.
 
