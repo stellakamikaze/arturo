@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CN01-CN09: hooks/continua.py, la sessione continua da sola quando il passo dopo è di Claude (24/11/2026).
+"""CN01-CN10: hooks/continua.py, la sessione continua da sola quando il passo dopo è di Claude (24/11/2026).
 
 Su Stop l'hook legge l'ultimo testo di Claude (hooks/fine_turno.py, comune con carta-sessione.py) e, se la
 fine dice che il passo è di Claude e non chiede niente alla persona, risponde decision "block". Ogni caso
@@ -28,6 +28,8 @@ CN09 la chiusura del turno (#6403): un passo di Claude passato alla persona (/cl
      promesso a un'ora ("domattina guardo io") danno un block col loro motivo. Tacciono col secondo Stop
      (stop_hook_active), con un freno o una spesa, col tool ruota nel turno, e il rinvio con un richiamo armato nel
      turno (Monitor, un Bash con run_in_background).
+CN10 il lavoro in background vivo allo Stop (#7037): un job con task in volo (state.json, inFlight) o una
+     shell figlia di claude col segno shell-snapshots manda a Herdr "working"; finito il lavoro torna "done".
 
 --avvelena rompe ogni regola su una copia di hooks/ ed esce 0 solo se ogni rottura fa rosso i suoi casi.
 Il primo veleno è PASSO_MIO sempre vero e nessun filtro (decidi dà sempre "continua"): CN01-CN04 rossi.
@@ -45,7 +47,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-CASI = ["CN01", "CN02", "CN03", "CN04", "CN05", "CN06", "CN07", "CN08", "CN09"]
+CASI = ["CN01", "CN02", "CN03", "CN04", "CN05", "CN06", "CN07", "CN08", "CN09", "CN10"]
 DISCRIMINANTI = list(CASI)
 MOTIVO = ("Il passo dopo è tuo e reversibile: eseguilo ora, nello stesso turno. "
           "Se tocca un freno, fermati e dillo.")
@@ -115,7 +117,7 @@ class Lab:
         self.orsa = casa / ".claude"
         self.orsa.mkdir(parents=True, exist_ok=True)
         self.env = dict(os.environ)
-        for k in ("ARTURO_CONTINUA", "ARTURO_TITOLO_FIGLIO", "ARTURO_HUB_TETTO", "HC_TERMINAL_ID"):
+        for k in ("ARTURO_CONTINUA", "ARTURO_TITOLO_FIGLIO", "ARTURO_HUB_TETTO", "HC_TERMINAL_ID", "CLAUDE_JOB_DIR"):
             self.env.pop(k, None)
         self.env.update(HOME=str(casa), USERPROFILE=str(casa), CLAUDE_CONFIG_DIR=str(self.orsa),
                         PYTHONDONTWRITEBYTECODE="1", PYTHONIOENCODING="utf-8")
@@ -323,6 +325,48 @@ def cn08(lab: Lab) -> str | None:
     return None
 
 
+def cn10(lab: Lab) -> str | None:
+    """Lavoro in background vivo allo Stop (#7037): Herdr riceve working, non done."""
+    copia = lab.casa / "hooks"
+    shutil.copytree(str(lab.hooks), str(copia), ignore=shutil.ignore_patterns("__pycache__"))
+    (copia / "herdr-stato.sh").write_text(FINTO, encoding="utf-8")
+    lab.hooks = copia
+    stati = lab.casa / "herdr.txt"
+    dentro = {"HC_TERMINAL_ID": "t-cn10", "HERDR_FINTO": str(stati)}
+
+    def ultimo(sid: str, env: dict) -> tuple:
+        prima = len(stati.read_text(encoding="utf-8").split()) if stati.is_file() else 0
+        r = lab.stop(sid, NIENTE[0], extra_env=env)
+        dopo = stati.read_text(encoding="utf-8").split() if stati.is_file() else []
+        return r, dopo[prima:]
+
+    # Sessione in background: il conto sta in state.json del job.
+    job = lab.casa / "job"
+    job.mkdir()
+    for volo, atteso in ((1, "working"), (0, "done")):
+        (job / "state.json").write_text(json.dumps({"inFlight": {"tasks": volo, "queued": 0}}), encoding="utf-8")
+        r, nuovi = ultimo("v1", dict(dentro, CLAUDE_JOB_DIR=str(job)))
+        if not tace(r) or nuovi != [atteso]:
+            return f"CN10 ROSSO: job con {volo} task in volo: Herdr riceve {nuovi}, atteso ['{atteso}']"
+    # Sessione nel terminale: una shell figlia di claude (qui il banco) col segno dello snapshot.
+    if os.name != "nt" and shutil.which("ps"):
+        sessioni = lab.orsa / "sessions"
+        sessioni.mkdir(parents=True, exist_ok=True)
+        (sessioni / f"{os.getpid()}.json").write_text("{}", encoding="utf-8")
+        shell = subprocess.Popen(["/bin/sh", "-c", "sleep 30; : shell-snapshots/cn10"])
+        try:
+            r, nuovi = ultimo("v2", dentro)
+        finally:
+            shell.kill()
+            shell.wait()
+        if not tace(r) or nuovi != ["working"]:
+            return f"CN10 ROSSO: shell in background viva: Herdr riceve {nuovi}, atteso ['working']"
+        r, nuovi = ultimo("v3", dentro)
+        if nuovi != ["done"]:
+            return f"CN10 ROSSO: shell finita: Herdr riceve {nuovi}, atteso ['done']"
+    return None
+
+
 MOTIVI_CHIUSURA = {
     "passato": "La chiusura passa alla persona un passo tuo",
     "via": "La chiusura chiede il via per un lavoro tuo",
@@ -389,7 +433,7 @@ def cn09(lab: Lab) -> str | None:
 
 
 FUNZIONI = {"CN01": cn01, "CN02": cn02, "CN03": cn03, "CN04": cn04, "CN05": cn05, "CN06": cn06, "CN07": cn07,
-            "CN08": cn08, "CN09": cn09}
+            "CN08": cn08, "CN09": cn09, "CN10": cn10}
 
 
 def prova(hooks: Path) -> list:
@@ -440,10 +484,16 @@ VELENI = [
     ({"CN07"}, "continua.py", "    except Exception:  # noqa: BLE001 - un hook di Stop rotto non deve mai fermare né trattenere la sessione\n        pass\n",
      "    except Exception:\n        raise\n"),
     # Lo stato verso Herdr: sempre done (il difetto di #6594), nessuno stato, anche fuori da Herdr.
-    ({"CN08"}, "continua.py", '    herdr("working" if continua else "done")\n', '    herdr("done")\n'),
-    ({"CN08"}, "continua.py", '    herdr("working" if continua else "done")\n', ''),
+    ({"CN08"}, "continua.py", '    herdr("working" if continua or volo else "done")\n', '    herdr("done")\n'),
+    ({"CN08"}, "continua.py", '    herdr("working" if continua or volo else "done")\n', ''),
     ({"CN08"}, "continua.py", '    if not os.environ.get("HC_TERMINAL_ID") or os.environ.get("ARTURO_TITOLO_FIGLIO"):\n',
      '    if False:\n'),
+    # Il lavoro in background (#7037): ignorato, o letto solo dai figli, o solo dal job.
+    ({"CN10"}, "continua.py", "        volo = not continua and in_volo()\n", "        volo = False\n"),
+    ({"CN10"}, "continua.py", "                return int(v.get(\"tasks\") or 0) + int(v.get(\"queued\") or 0) > 0\n",
+     "                return False\n"),
+    ({"CN10"}, "continua.py", '            return any(f not in antenati and "shell-snapshots" in c for f, c in figli.get(pid, []))\n',
+     "            return False\n"),
 ]
 
 

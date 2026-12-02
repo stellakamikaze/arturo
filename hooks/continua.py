@@ -30,11 +30,13 @@ REGISTRO_TETTO byte.
 Lo stato verso Herdr (25/11/2026, #6594): fino a 0.2.25 un hook Stop a parte (`herdr-stato.sh done`) girava in
 parallelo a questo e segnava fatto anche il turno che questo hook faceva continuare. Ora lo stato di fine
 turno lo manda solo questo hook, dopo la decisione: "working" se continua, "done" in ogni altro caso, anche
-con l'hook spento o rotto. Fuori da Herdr (HC_TERMINAL_ID vuoto) non parte nessun processo.
+con l'hook spento o rotto. Fuori da Herdr (HC_TERMINAL_ID vuoto) non parte nessun processo. Dal 1/12/2026
+(#7037) anche un turno che finisce con lavoro in background vivo (un comando con run_in_background, un
+Monitor) manda "working": prima Volta diceva "Aspetta un comando" mentre la shell girava (in_volo()).
 
 Si spegne con ARTURO_CONTINUA=0, e non gira dentro la chiamata al modello di titolo-sessione.py
 (ARTURO_TITOLO_FIGLIO), dove tace anche verso Herdr. Ogni errore: exit 0 in silenzio. Solo libreria standard,
-Python 3.8+. Banco: tests/test_continua.py (CN01-CN09).
+Python 3.8+. Banco: tests/test_continua.py (CN01-CN10).
 """
 from __future__ import annotations
 
@@ -259,6 +261,57 @@ def registra(esito: str, sessione: str, giro: int, attivo: bool) -> None:
         pass
 
 
+def figli_shell() -> bool:
+    """Vero se il processo claude di questa sessione ha una shell del tool Bash ancora viva (#7037).
+
+    Allo Stop nessun comando in primo piano gira più: una shell figlia di claude con lo snapshot
+    (shell-snapshots nel comando) è un comando in background o un Monitor. Il processo claude è il primo
+    antenato, al massimo 6, che ha il suo file <CLAUDE_CONFIG_DIR o ~/.claude>/sessions/<pid>.json. Su Windows
+    e senza ps: falso."""
+    if os.name == "nt" or not shutil.which("ps"):
+        return False
+    try:
+        uscita = subprocess.run(["ps", "-A", "-o", "pid=,ppid=,command="], stdin=subprocess.DEVNULL,
+                                capture_output=True, text=True, timeout=2).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+    padre, figli = {}, {}
+    for r in uscita.splitlines():
+        p = r.split(None, 2)
+        if len(p) >= 2 and p[0].isdigit() and p[1].isdigit():
+            padre[int(p[0])] = int(p[1])
+            figli.setdefault(int(p[1]), []).append((int(p[0]), p[2] if len(p) > 2 else ""))
+    sessioni = Path(str(radice_orsa())) / "sessions"
+    antenati, pid = set(), os.getppid()
+    for _ in range(6):
+        if pid <= 1:
+            return False
+        if (sessioni / f"{pid}.json").is_file():
+            return any(f not in antenati and "shell-snapshots" in c for f, c in figli.get(pid, []))
+        antenati.add(pid)
+        pid = padre.get(pid, 0)
+    return False
+
+
+def in_volo() -> bool:
+    """Vero se la sessione ha ancora lavoro in background vivo allo Stop (#7037): un comando con
+    run_in_background, un Monitor, un agente. Il turno finisce, ma Claude lavora ancora e tornerà da solo:
+    Herdr deve sentire "working", non "done" (il falso "Aspetta un comando" di Volta del 1/12/2026).
+    Una sessione in background ha il conto in state.json del job (inFlight); le altre guardano i figli di
+    claude. Fuori da Herdr non guarda niente."""
+    if not os.environ.get("HC_TERMINAL_ID"):
+        return False
+    job = os.environ.get("CLAUDE_JOB_DIR")
+    if job:
+        try:
+            v = json.loads(Path(job, "state.json").read_text(encoding="utf-8")).get("inFlight")
+            if isinstance(v, dict):
+                return int(v.get("tasks") or 0) + int(v.get("queued") or 0) > 0
+        except (OSError, ValueError, TypeError, AttributeError):
+            pass
+    return figli_shell()
+
+
 def herdr(stato: str) -> None:
     """Lo stato di fine turno verso Herdr, con herdr-stato.sh accanto a questo file. Fuori da Herdr niente."""
     if not os.environ.get("HC_TERMINAL_ID") or os.environ.get("ARTURO_TITOLO_FIGLIO"):
@@ -313,5 +366,9 @@ if __name__ == "__main__":
         continua = main()
     except Exception:  # noqa: BLE001 - un hook di Stop rotto non deve mai fermare né trattenere la sessione
         pass
-    herdr("working" if continua else "done")
+    try:
+        volo = not continua and in_volo()
+    except Exception:  # noqa: BLE001 - nel dubbio il turno è finito
+        volo = False
+    herdr("working" if continua or volo else "done")
     sys.exit(0)
