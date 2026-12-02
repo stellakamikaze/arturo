@@ -13,7 +13,7 @@ Claude installa Arturo come plugin e ti chiede un sì prima di ogni passo. [INIZ
 ## Cosa c'è qui
 
 - `sito/`: le pagine servite, con `sito/installa.sh`, lo script che installa il plugin da un rilascio firmato.
-- `strumenti/`: i generatori delle pagine (novità, roadmap, idee) e `pubblica.sh`, che porta `sito/` sul server.
+- `strumenti/`: i generatori delle pagine (novità, roadmap, idee, `llms_full.py` per `sito/llms-full.txt`), `pubblica.sh`, che porta `sito/` sul server, e `indexnow.sh`, che dopo la pubblicazione avvisa Bing e gli altri motori.
 - `server/`: la config di nginx del sito.
 - `INIZIA.md`: i passi d'installazione che Claude Code legge.
 - `PRODUCT.md` e `DESIGN.md`: chi usa il sito e come è disegnato.

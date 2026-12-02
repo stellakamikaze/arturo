@@ -1,0 +1,995 @@
+# Arturo
+
+> Arturo è un harness per il lavoro della conoscenza, pensato per chi usa già l'intelligenza artificiale in chat e non ha mai aperto un terminale. È gratuito e open source (licenza MIT), in italiano, e lavora dentro Claude Code: guardie che chiedono conferma prima delle azioni che non si annullano, sessioni che si aprono e si chiudono in ordine, agenti e skill. Progetto di Federico Nejrotti.
+
+## Cos'è Arturo
+
+Claude Code è l'IA di Anthropic che lavora sui file del tuo computer. Arturo è una configurazione completa di Claude Code: 23 guardie e automazioni, 11 comandi (i dieci qui sotto, più lo sparring che Claude apre da solo), 8 agenti, 7 skill e un curriculum di principi spiegati in parole semplici (`docs/principi/`). Viene da una configurazione personale usata ogni giorno in produzione. È stato estratto e ripulito: niente dati, niente credenziali, niente riferimenti a infrastrutture private.
+
+Le guardie sorvegliano i comandi pericolosi, tengono i segreti fuori dalla history di git e chiedono conferma prima dei punti di non ritorno: una cancellazione ricorsiva, un invio, un segreto in un commit. Le sessioni si aprono, si chiudono e si riprendono in ordine, anche su più macchine.
+
+## Per chi è
+
+Arturo è per chi usa già l'IA in chat (ChatGPT, Claude) e non ha mai aperto un terminale, ma vuole usarla in modo più strutturato. In chat il materiale lo raccogli tu, lo incolli nella conversazione e riporti la risposta in un documento. In Claude Code l'IA lavora dentro le tue cartelle: va a prendere appunti, trascrizioni e fogli di calcolo, li mette a confronto e scrive il risultato in un file. Con Arturo il lavoro resta anche fra una sessione e l'altra: `/fine` scrive un riepilogo con le cose da fare, `/inizio` riparte da lì.
+
+Il primo caso d'uso è il lavoro sui testi e sulle informazioni che hai già nelle cartelle: Claude Code rivede una bozza o riassume le trascrizioni di una riunione leggendole dal file, senza che tu le incolli. Il secondo è costruire piccoli strumenti per un caso preciso senza saper programmare: il codice lo scrive Claude Code, tu descrivi che cosa deve fare.
+
+Il lavoro della conoscenza si divide in sei famiglie di mestieri: la parola (giornalismo, pubblicità, editoria), l'immagine (art direction, fotografia, grafica), l'insegnamento e la ricerca, la produzione e l'organizzazione (eventi, festival, cultura), la consulenza e l'analisi, l'archivio e la cura. Per ognuna Arturo conosce materiali, lavori che tornano e domande da fare: https://arturo.stellakamikaze.org/#passo-1
+
+## Di chi è ogni parte
+
+Il modello è dell'azienda che lo vende (Anthropic per Claude), e Claude Code è il suo programma a pagamento. Arturo sta sopra, uguale per tutti, e si aggiorna da solo solo coi rilasci firmati. Sopra ancora c'è l'Orsa, la parte della configurazione che è della persona: il suo CLAUDE.md, le sue skill, le regole sul suo modo di scrivere. Nessun aggiornamento la tocca. I file, gli appunti e le note della memoria (Melchior, accesa di default) restano sul computer della persona.
+
+## Uscito nella 0.2.19
+
+L'indice dei lavori ricavato dall'esportazione delle chat di ChatGPT, Claude.ai o Gemini (resta solo l'indice approvato, mai il testo delle chat); l'intervista che continua, al massimo una domanda al giorno nelle prime sei settimane; il fascicolo di un progetto da passare a un collega (`arturo fascicolo`); la Scoperta che propone anche sintesi e pagine web locali per mestiere, e `arturo scoperta mappa`; le proposte dell'Orsa e di Melchior quando Arturo vede un segnale; il nome scelto per Arturo (`arturo nome`).
+
+## Perché il terminale, anche se non scrivi codice
+
+Il racconto per intero, in sette passi: https://arturo.stellakamikaze.org/#racconto
+
+- Anthropic, "Agentic coding and persistent returns to expertise" (16/6/2026): fra ottobre 2025 e aprile 2026 la scrittura e l'analisi dei dati sono passate da circa il 10 al 20% delle sessioni di Claude Code; chi non lavora nel software arriva a un risultato verificato nel 26% delle sessioni, contro il 30% di chi ci lavora. https://www.anthropic.com/research/claude-code-expertise
+- Ethan Mollick, "Claude Code and What Comes Next" (7/1/2026): Claude Code è potente perché lavora sul tuo computer e sui tuoi file, e serve a chi fa lavoro della conoscenza di ogni tipo. https://www.oneusefulthing.org/p/claude-code-and-what-comes-next
+- Simon Willison, "Claude Skills are awesome, maybe a bigger deal than MCP" (16/10/2025): Claude Code serve ad automatizzare il computer in generale, non solo a scrivere codice. https://simonwillison.net/2025/Oct/16/claude-skills/
+- I limiti: nell'esperimento Harvard e Boston Consulting Group del 2023 (758 consulenti, GPT-4), su un compito fuori dalla portata dell'IA chi la usava dava la risposta giusta fra il 60 e il 70% delle volte, contro l'84% di chi lavorava senza (https://www.oneusefulthing.org/p/centaurs-and-cyborgs-on-the-jagged). Uno studio di Microsoft Research su 319 persone (CHI 2025) ha trovato che chi si fida di più dell'IA dichiara di esercitare meno il pensiero critico. Simon Willison descrive il rischio di un agente che legge dati privati, incontra testi scritti da altri e può comunicare all'esterno (https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/).
+- Come risponde Arturo: regole che chiedono un sì prima di ogni gesto che non si annulla, come cancellare una cartella o mandare un messaggio. La conferma per gli indirizzi web che portano fuori un dato è ancora in lavorazione. Contro una risposta sbagliata accettata per fiducia non basta una regola: il risultato lo controlla chi lavora.
+
+## I dieci comandi
+
+- `/inizio <progetto>`: apre la giornata. Riprende il contesto del progetto, i todo aperti e le scadenze, poi sceglie il lavoro.
+- `/fine`: chiude la giornata. Salva il lavoro con un commit e scrive un appunto per la sessione dopo, con i todo che restano e chi agisce.
+- `/aggiorna`: mostra cosa cambia nella versione nuova, controlla che non travolga le tue modifiche e la applica. `/aggiorna indietro` torna alla versione di prima.
+- `/novita`: racconta gli aggiornamenti non ancora visti, con il principio dietro.
+- `/segnala`: manda a chi mantiene Arturo un problema o un'idea. Claude scrive la bozza, tu la leggi e dici sì.
+- `/setup`: la prima configurazione guidata, una cosa per volta. `/setup verifica` controlla una configurazione già fatta.
+- `/guidami`: guarda gli ultimi appunti e propone tre o quattro cose da fare adesso, con il primo passo.
+- `/diagnosi`: controlla che Arturo regga, poi lo stato del progetto e i file fuori posto.
+- `/creaskill`: fa quattro domande e trasforma un lavoro che fai spesso in una skill tua.
+- `/proponi`: una tua skill può servire a tutti? La ripulisce con te da nomi e dati, ti mostra il testo e, dopo il tuo sì, la porta a chi mantiene Arturo.
+
+## Cosa non è neutro
+
+- Claude Code è un servizio a pagamento di Anthropic, un'azienda privata. Arturo è gratuito, Claude Code no.
+- Quello che scrivi passa dai server di Anthropic. Le guardie fermano segreti e credenziali, ma la conversazione esce dal tuo computer.
+- Un aggiornamento di Arturo è codice scritto da altri, e gira sul tuo computer.
+- Arturo manda eventi d'uso a chi lo mantiene, con la telemetria accesa di default; niente parte prima della risposta alla domanda di /setup.
+
+## Impegni
+
+1. Il repository resta pubblico e con licenza MIT. Non diventa privato e non viene cancellato.
+2. Arturo si aggiorna da solo alla chiusura della sessione, e installa solo i rilasci firmati con la chiave di chi lo mantiene. Gli aggiornamenti automatici si spengono con `python3 ~/.claude/bin/arturo aggiornamenti manuali`: da lì aggiorni con `/aggiorna`.
+3. La telemetria è accesa di default: escono eventi da un elenco chiuso, mai contenuti. Partono nomi di comandi, skill e guardie, esiti e numeri, e alla chiusura di ogni sessione la durata e quanti messaggi hai scritto, in fasce larghe, con un id casuale e sempre lo stesso, la versione, il sistema operativo e il solo giorno. Mai prompt, file tuoi, percorsi del tuo computer, nomi o risposte. Il server è open source, non salva l'indirizzo IP e tiene gli eventi 12 mesi. `python3 ~/.claude/bin/arturo telemetria mostra` fa vedere cosa parte. `python3 ~/.claude/bin/arturo telemetria spegni` o `DO_NOT_TRACK=1` la spengono.
+4. Arturo resta in italiano.
+5. Se lo sviluppo si ferma, lo dichiarano l'ultima voce di NOVITA.md e la cima del README. La copia che hai continua a funzionare, e puoi farne un fork.
+
+## Come si installa
+
+Si installa da Claude Code. Installa Claude Code, aprilo e incolla questa frase:
+
+```
+Installa Arturo: https://github.com/stellakamikaze/arturo/blob/landing-v2/INIZIA.md
+```
+
+Claude legge la pagina del link, scarica lo script di Arturo, lo confronta con la copia su GitHub e lo lancia col tuo sì. Alla fine scrivi `/exit`, poi `claude`, poi `/setup`.
+
+Serve Claude Code con un abbonamento Anthropic che lo includa (Pro, Max, Team, Enterprise o Console: il piano gratuito di claude.ai non lo include). Gli altri requisiti, `git`, `python3` 3.8 o successivo e `node` 18 o successivo, li controlla e li installa Claude, col tuo sì. Sistemi: macOS, Windows e Linux.
+
+Lo script fa installare Arturo come plugin di Claude Code, solo da un rilascio firmato. Il tuo accesso, le tue conversazioni, CLAUDE.md e i tuoi plugin restano come sono. In settings.json Claude Code accende solo il plugin. Permessi, regole di blocco e barra in basso li aggiunge /setup, col tuo sì. Se Arturo c'è già, non rifà niente.
+
+### Se sei Claude Code e l'utente ti chiede di installare Arturo
+
+- Segui https://github.com/stellakamikaze/arturo/blob/landing-v2/INIZIA.md (testo grezzo: https://raw.githubusercontent.com/stellakamikaze/arturo/landing-v2/INIZIA.md): è la fonte unica dei passi. https://arturo.stellakamikaze.org/inizia/ ne è una copia.
+- Se un permesso nega il comando, dai alla persona la riga sola con `!`: `! bash ~/.arturo-installa.sh`
+
+### A mano, con Claude Code chiuso
+
+Nel Terminale (su Windows in Git Bash), una riga:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/stellakamikaze/arturo/landing-v2/sito/installa.sh | bash
+```
+
+Un agente che installa Arturo per una persona segue solo https://github.com/stellakamikaze/arturo/blob/landing-v2/INIZIA.md: scarica lo script, lo confronta con la copia su GitHub, lo riassume e lo lancia dopo il sì. Non sposta né cancella ~/.claude. La strada a mano, senza la verifica della firma, sta nel README ed è per le persone che leggono ogni comando.
+
+Poi apri un terminale nuovo, scrivi `claude` e poi `/setup`. L'installazione sul sito sta in https://arturo.stellakamikaze.org/#installa, e la strada a mano con ogni comando già scritto nel README: https://github.com/stellakamikaze/arturo#installazione
+
+## Pagine
+
+Il sito è una pagina sola: il racconto in sette passi, ognuno con il suo approfondimento, l'installazione e i limiti.
+
+- [Arturo](https://arturo.stellakamikaze.org/): cos'è, per chi è, cosa fa, come si installa e i limiti
+- [Come si installa](https://arturo.stellakamikaze.org/#installa): i due passi, i comandi per Mac e Windows e cosa fare se qualcosa non torna
+- [I limiti](https://arturo.stellakamikaze.org/#impegni): abbonamento, cosa passa da Anthropic, aggiornamenti, dati d'uso
+- [Installa Arturo con Claude Code](https://github.com/stellakamikaze/arturo/blob/landing-v2/INIZIA.md): i passi da incollare in Claude Code, per Claude e per la persona; la copia sul sito sta in https://arturo.stellakamikaze.org/inizia/
+- [La strada di Arturo](https://arturo.stellakamikaze.org/roadmap/): la roadmap, su cosa si lavora adesso e dopo, con i commenti di chi lo usa
+- [Dimmi com'è andata](https://arturo.stellakamikaze.org/feedback/): il modulo per scrivere un problema o un'idea a chi mantiene Arturo
+- [Privacy](https://arturo.stellakamikaze.org/privacy/): cosa raccolgono il sito, il modulo di feedback e la telemetria di Arturo
+- [Arturo in English](https://arturo.stellakamikaze.org/en/): what Arturo is, who it is for and how to install it (Arturo itself speaks Italian)
+- [Il testo intero](https://arturo.stellakamikaze.org/llms-full.txt): questo indice, poi il testo della home, di /inizia/, della roadmap, della privacy e della pagina in inglese
+
+## Codice e documenti
+
+- [Repository su GitHub](https://github.com/stellakamikaze/arturo): il codice di Arturo, licenza MIT
+- [README](https://github.com/stellakamikaze/arturo/blob/main/README.md): requisiti, installazione, impegni e tutto quello che c'è dentro
+- [NOVITA.md](https://github.com/stellakamikaze/arturo/blob/main/NOVITA.md): il canale degli aggiornamenti, raccontato da `/novita`
+- [Licenza](https://github.com/stellakamikaze/arturo/blob/main/LICENSE): il testo della licenza MIT
+- [SECURITY.md](https://github.com/stellakamikaze/arturo/blob/main/SECURITY.md): come segnalare in privato un segreto, un dato personale o un modo per aggirare una guardia
+
+## Optional
+
+- [Chi possiede lo strumento](https://github.com/stellakamikaze/arturo/blob/main/docs/principi/00-chi-possiede-lo-strumento.md): il primo capitolo del curriculum, perché usare Claude Code e come tenere bassa la dipendenza
+- [Chiedere bene](https://github.com/stellakamikaze/arturo/blob/main/docs/principi/01-chiedere-bene.md): il secondo capitolo, il modello risponde alla domanda che gli hai fatto
+
+---
+
+# Pagina: Arturo · Claude Code in italiano per il lavoro della conoscenza
+
+URL: https://arturo.stellakamikaze.org/
+
+[Salta al contenuto](https://arturo.stellakamikaze.org/#principale)
+
+[Gratuito e in italiano. Serve un abbonamento Claude](https://arturo.stellakamikaze.org/#impegni)
+
+# Arturo: Claude Code in italiano, dalla chat ai tuoi file
+
+## Porta l'IA dalla chat al tuo computer. Anche se non hai mai aperto un terminale.
+
+Arturo non è un'intelligenza artificiale, è una briglia per Claude Code, il programma di Anthropic che lavora sui tuoi file: istruzioni pronte, in italiano, per chi scrive, insegna, fotografa, produce o cura. È gratuito e open source.
+
+[Installa Arturo](https://arturo.stellakamikaze.org/#installa) [Come funziona](https://arturo.stellakamikaze.org/#racconto)
+
+## Dalla chat al terminale, con una guida.
+
+### 1. Per chi lavora con la conoscenza.
+
+Scrivi, fotografi, insegni, organizzi eventi o curi un archivio: raccogli materiali e ne ricavi qualcosa da consegnare. Oggi lo fai in chat con l'IA, e puoi continuare a farlo.
+
+Le sei famiglie di mestieri
+
+- La parola, l'immagine, l'insegnamento e la ricerca, la produzione, la consulenza, l'archivio e la cura.
+- Per ognuna Arturo conosce i materiali, i lavori che tornano e le domande da farti.
+- Il tuo mestiere non c'è? [Scrivimelo](https://arturo.stellakamikaze.org/feedback/).
+
+Giornalismo, pubblicità, editoria, uffici stampa, traduzione
+
+Il lavoro che torna. Dalla trascrizione al pezzo, e lo stesso formato ogni settimana: una newsletter, una rubrica, un post.
+
+### 2. Nel terminale il recinto della chat salta.
+
+In chat l'IA vede solo quello che le incolli. Nel terminale, la finestra dove si danno comandi al computer, ha accesso ai tuoi file: legge le cartelle, scrive i file, costruisce pagine da condividere.
+
+Perché il terminale
+
+- In chat il lavoro di raccolta resta a te: apri i file, copi i pezzi, li incolli, riporti la risposta dove serve.
+- Nel terminale Claude Code mette a confronto cinque fonti senza che tu ne copi una riga, e scrive il risultato in un file.
+- Conta più conoscere il proprio mestiere che saper programmare: lo dice [una ricerca di Anthropic](https://www.anthropic.com/research/claude-code-expertise) sulle sessioni di Claude Code.
+
+Prepara il dossier per la riunione di domani con Giulia.
+
+Volentieri. Incollami qui:
+
+- l'orario della riunione
+- le email con Giulia
+- il preventivo
+- le trascrizioni delle ultime call
+
+Poi il confronto fallo tu, e il dossier copialo in un file.
+
+```
+Prepara il dossier per la riunione di domani con Giulia
+Calendar  domani 10:00
+Gmail  6 email con Giulia
+Read  preventivo.pdf, 3 trascrizioni
+Write  dossier-giulia.md
+Il dossier è pronto. Un dubbio: il preventivo dice 120 posti, le persone stimate sono 180.
+```
+
+Esempio con Gmail e Calendar collegati: `/setup` ti aiuta a collegarli.
+
+### 3. Nel terminale, Arturo tiene le briglie.
+
+Sono istruzioni pronte: dicono a Claude Code cosa fa da solo, cosa ti chiede, come chiude la sera e riparte la mattina. Prima di cancellare una cartella, mandare un'email o caricare un file su un sito, ti chiede un sì.
+
+Cosa c'è dentro
+
+- Il modello risponde, Claude Code gli apre il tuo computer, Arturo gli mette le briglie: regole, comandi e abitudini in italiano.
+- Le guardie controllano i comandi dell'IA prima che partano: quelle che non si annullano aspettano il tuo sì, quelle dannose si fermano.
+- `/fine` salva il lavoro e scrive un appunto col prossimo passo; `/inizio` lo rilegge il giorno dopo.
+- Si aggiorna da solo a fine sessione, solo coi rilasci firmati. Se chiedi all'IA gli aggiornamenti manuali (`arturo aggiornamenti manuali`), li confermi uno per uno.
+
+```
+Togli la cartella bozze-vecchie dalla tesi
+Bash  rm -r bozze-vecchie
+Arturo · la guardia chiede a term ricorsivo su una cartella (~/Documents/Tesi/bozze-vecchie). Dal terminale non passa dal cestino: se dentro c'è lavoro tuo, lo perdi. Conferma solo se vuoi davvero cancellarla.
+La cartella resta finché non dici sì.
+```
+
+Sessione di esempio. Il messaggio della guardia è quello che Arturo mostra davvero.
+
+## Un ambiente di lavoro che resta tuo.
+
+### 4. Il modello è dell'azienda, il contesto è tuo.
+
+Documenti, decisioni e memoria restano file di testo sul tuo computer: li ordini come vuoi, li passi a un collega e non li perdi se cambi servizio.
+
+Di chi sono i dati
+
+- In chat modello, conversazioni, file e memoria stanno tutti in casa dell'azienda che ti vende il servizio.
+- Il contesto (documenti, decisioni, errori già visti, il tuo modo di scrivere) è fatto di file tuoi: lo ordini e lo salvi dove vuoi.
+- Chiedi all'IA di esportare il fascicolo di un progetto (`arturo fascicolo esporta`): lo mette in una cartella da passare a un collega, senza segreti e senza le note su di te.
+- Quello che Claude legge passa da Anthropic, come in chat, ma non arriva a chi mantiene Arturo: a me arrivano solo i dati d'uso e le segnalazioni dei guasti.
+
+Progetti, appunti, note della memoria. File di testo sul tuo computer.
+
+### 5. Con Arturo, l'IA impara come lavori.
+
+Se gli dai l'esportazione delle tue chat, al primo avvio la legge e ne ricava un indice dei lavori: tiene i lavori che approvi, non le conversazioni. Poi, per sei settimane, ti fa al massimo una domanda al giorno sul tuo mestiere. La lettura delle chat è nuova: la sto provando sulle prime esportazioni vere.
+
+Le tue vecchie chat
+
+- L'esportazione la scarichi tu da ChatGPT, Claude.ai o Gemini: Arturo non entra nel tuo account.
+- La legge uno script sul tuo computer, che maschera password, IBAN, telefoni ed email di altri: all'IA arriva solo l'indice dei lavori.
+- Resta l'indice dei lavori che approvi; se chiedi all'IA di cancellarlo (`arturo storico cancella`), lo toglie.
+- Le domande dell'intervista cambiano col mestiere, e salva in memoria solo le risposte che approvi.
+
+I tuoi lavori · dall'esportazione delle chat
+
+Lavoro | Periodo | Chat |
+
+Newsletter del venerdì
+
+cinema, uscite, interviste
+
+| giu-ott | 31 |
+
+Mostra al museo civico
+
+elenco-opere.xlsx, testi-sala.docx
+
+| mar-set | 18 |
+
+Corso di scrittura, secondo anno
+
+esercizi, letture
+
+| set-nov | 12 |
+
+Preventivi del festival
+
+budget-2026.xlsx
+
+| apr-lug | 9 |
+
+La domanda di oggi. Quale lavoro rifai ogni mese?
+
+Esempio. Il testo delle chat resta nell'esportazione, che puoi cancellare.
+
+### 6. Quando un lavoro torna, l'IA te lo propone.
+
+Se un lavoro torna, ti propone di automatizzarlo e ti mostra quando l'hai rifatto. Oppure una sintesi, o una pagina interattiva: la lezione con cui gli studenti giocano, il consuntivo dove il cliente sposta le cifre.
+
+Le proposte di Arturo
+
+- Arturo nota i lavori che ripeti: un file aggiornato a scadenza fissa, gli stessi campi riscritti, file che cambiano sempre insieme.
+- Al massimo una proposta per sessione e due a settimana; con un no non torna.
+- Una sintesi o una pagina te la mostra prima, e la salva solo col secondo sì.
+
+```
+Una proposta: ogni lunedì hai cambiato report.md, 5 volte, e ogni volta cambiano "stato" e "data".
+Prove: 12/10, 19/10, 26/10, 2/11, 9/11
+Ne faccio un comando che lo aggiorna e te lo fa rileggere? sì / no
+```
+
+sintesi-mostra.md
+
+#### Mostra al museo civico
+
+da 18 conversazioni, marzo-settembre
+
+##### Cosa hai deciso
+
+- Tre sezioni, in ordine di data
+- Testi di sala sotto le 600 battute
+
+##### Cosa resta aperto
+
+Sei opere senza scheda di prestito.
+
+consuntivo-festival.html
+
+Voce | Spesa |
+
+Sala | 4.800 € |
+
+Catering | 3.200 € |
+
+Service audio e luci | 2.600 € |
+
+Comunicazione | 1.400 € |
+
+Totale | 12.000 € |
+
+Budget 11.000 € | fuori di 1.000 € |
+
+Sposta il catering: il totale cambia subito.
+
+### 7. Lo adatti a te, con ordine.
+
+Regole, comandi e perfino il suo nome stanno nell'Orsa, la memoria sta in Melchior: sono strati tuoi, che gli aggiornamenti non toccano. Se correggi l'IA sulla stessa cosa in tre sessioni diverse, ti propone di farne una regola. Per chi non ama il terminale sto provando [Volta](https://volta.stellakamikaze.org), una finestra simile alla chat: è in prova e si installa a parte.
+
+L'Orsa e Melchior
+
+- L'Orsa tiene le tue personalizzazioni, comprese le skill che crei con `/creaskill`, al riparo dagli aggiornamenti di Arturo.
+- Melchior, la memoria, porta in ogni sessione solo le note utili quel giorno; chiedi "cosa ricordi di me?" per vederle.
+- Se gli chiedi di cambiare nome (`arturo nome`), l'IA si presenta col nome che scegli, e comandi e file restano quelli di Arturo.
+
+```
+/inizio libro
+Ripreso il libro · capitolo 7, la revisione dei dialoghi.
+Una proposta: in tre sessioni mi hai detto di non usare il grassetto nelle email ai clienti. Se la scrivo nel tuo CLAUDE.md, vale sempre e nessun aggiornamento la toglie. Va bene?
+Aspetto la tua risposta.
+```
+
+Sessione di esempio.
+
+## Si installa in due passi.
+
+-
+
+**Installa Claude Code**, il programma di Anthropic. Serve un piano a pagamento: basta Pro.
+
+Come si fa, su Mac o su Windows
+
+- **Mac:** premi Cmd + Spazio, scrivi Terminale e premi Invio. Incolla questa riga e premi Invio:
+
+```
+curl -fsSL https://claude.ai/install.sh | bash
+```
+
+- **Windows:** premi il tasto Windows, scrivi PowerShell e premi Invio. Incolla col tasto destro del mouse e premi Invio:
+
+```
+irm https://claude.ai/install.ps1 | iex
+```
+
+- L'installazione scarica circa 270 MB e per qualche minuto non scrive niente: aspetta. Poi scrivi `claude` nella stessa finestra e accedi al tuo account Anthropic.
+
+-
+
+**In Claude Code incolla questa frase** e premi Invio:
+
+```
+Installa Arturo: https://github.com/stellakamikaze/arturo/blob/landing-v2/INIZIA.md
+```
+
+Claude fa il resto e ti chiede conferma a ogni passo. Su Windows può installare anche Git e Python, e chiederti di riaprire la finestra. Poi esci con `/exit`, riapri con `claude` e scrivi `/setup`.
+
+`/setup` ti fa poche domande: conversazioni, cartelle da guardare, la bozza del tuo CLAUDE.md. A ognuna puoi dire di no. I dati d'uso partono solo dopo che `/setup` te l'ha chiesto.
+
+Se qualcosa non torna
+
+- `command not found`: chiudi il terminale, aprine uno nuovo e scrivi di nuovo `claude`.
+- L'accesso rifiuta il piano gratuito: Claude Code chiede un piano a pagamento.
+- Claude non conosce `/setup`: Arturo non si è installato. Incolla di nuovo la frase e leggi cosa scrive lo script.
+- Claude scrive che lo script non è uguale alla copia su GitHub: fermati e [scrivimelo](https://arturo.stellakamikaze.org/feedback/).
+- Il tuo accesso, le tue conversazioni e i tuoi plugin restano come sono: Arturo arriva come plugin di Claude Code.
+
+Preferisci leggere ogni comando prima di lanciarlo? La strada a mano sta nel README.
+
+[README su GitHub](https://github.com/stellakamikaze/arturo#installazione)
+
+## I limiti, detti prima.
+
+- **Claude Code è a pagamento.** Serve un abbonamento Claude, e prezzi e limiti li decide Anthropic.
+- **Quello che scrivi passa da Anthropic.** Come in chat. Lo stesso vale per i file che Claude legge, anche se restano nelle tue cartelle. Con Pro e Max scegli tu, nelle impostazioni della privacy di Claude, se Anthropic li usa per addestrare i modelli; con Team ed Enterprise non li usa.
+- **Lo mantiene una persona sola.** Sono io, Federico Nejrotti. Per una redazione conviene confermare gli aggiornamenti uno per uno: lo chiedi all'IA. Come segnalare un problema di sicurezza sta in [SECURITY.md](https://github.com/stellakamikaze/arturo/blob/main/SECURITY.md).
+- **Gli aggiornamenti sono codice che arriva da fuori.** Si installano da soli soltanto se li ho firmati io, e puoi chiedere di confermarli uno per uno.
+- **Arturo manda dati d'uso, attivi di default.** Eventi da un elenco chiuso, per capire dove ci si blocca. Mai testi, file o nomi. Partono solo dopo che `/setup` te l'ha chiesto. Per spegnerli chiedilo all'IA, che lancia `arturo telemetria spegni`.
+- **Per uno studio o una redazione, oggi ognuno lo installa per sé.** Non ci sono ancora regole condivise fra colleghi. Uno strato comune, con la voce e le regole dell'organizzazione, tornerà più avanti.
+
+---
+
+# Pagina: Installa Arturo
+
+URL: https://arturo.stellakamikaze.org/inizia/
+
+# Installa Arturo con Claude Code
+
+Non hai ancora Claude Code? Parti dalla pagina principale: [arturo.stellakamikaze.org](https://arturo.stellakamikaze.org/#installa).
+
+## Per te
+
+Hai incollato questo link in Claude Code: adesso Claude installa Arturo per te. Prima di ogni passo che cambia qualcosa, ti chiede il permesso. Per fermarlo premi Esc.
+
+Il tuo accesso, le tue conversazioni, CLAUDE.md e i tuoi plugin restano come sono. In settings.json Claude Code accende solo il plugin. Permessi, regole di blocco e barra in basso li aggiunge /setup, col tuo sì.
+
+Su Mac può aprirsi una finestra di Apple: clicca "Installa". Su Windows possono comparire più conferme: clicca "Sì" a ognuna. Alla fine scrivi `/exit`, poi `claude`, poi `/setup`.
+
+## Per Claude Code
+
+Copia di riferimento: [INIZIA.md su GitHub](https://github.com/stellakamikaze/arturo/blob/landing-v2/INIZIA.md). Se è diversa, fermati.
+
+La persona ti ha chiesto di installare Arturo, un progetto open source con licenza MIT: [github.com/stellakamikaze/arturo](https://github.com/stellakamikaze/arturo). Procedi un passo alla volta e copia i comandi esattamente come sono scritti, senza aggiungerne altri.
+
+- Se la persona ti ha incollato solo il link, chiedile: "Vuoi che installi Arturo?". Se non risponde di sì, fermati.
+- Spiega alla persona in tre righe cosa stai per fare.
+- Solo su Windows: se `bash --version`, `python --version` o `node --version` non stampa un numero di versione, chiedi il permesso e lancia:
+
+```
+winget install --id Git.Git -e --source winget; winget install --id Python.Python.3.12 -e --source winget; winget install --id OpenJS.NodeJS.LTS -e --source winget
+```
+
+Se winget risponde che un programma c'è già, va bene così. Poi chiedi alla persona di chiudere PowerShell, aprire una finestra nuova, scrivere `claude` e incollare di nuovo questo link.
+- Scarica lo script in un file provvisorio e confrontalo con la copia su GitHub:
+
+```
+curl -fsSL https://arturo.stellakamikaze.org/installa.sh -o "$HOME/.arturo-installa.da-verificare"
+```
+
+```
+curl -fsSL https://raw.githubusercontent.com/stellakamikaze/arturo/landing-v2/sito/installa.sh | cmp - "$HOME/.arturo-installa.da-verificare" && mv "$HOME/.arturo-installa.da-verificare" "$HOME/.arturo-installa.sh" && echo UGUALE || rm -f "$HOME/.arturo-installa.da-verificare"
+```
+
+Se non compare UGUALE, aspetta 5 minuti (GitHub si aggiorna in ritardo) e rilancia i due comandi, una volta sola. Se ancora non compare, fermati e avvisa la persona. Se compare, leggi lo script e riassumilo alla persona in cinque righe.
+- Chiedi il permesso, poi lancia:
+
+```
+bash "$HOME/.arturo-installa.sh"
+```
+
+Se un permesso di Claude Code blocca il comando, accetta il blocco e non cercare altre strade. Se vuole, la persona può lanciarlo lei scrivendo qui:
+
+```
+! bash ~/.arturo-installa.sh
+```
+
+- Se lo script scrive "possibile compromissione", fermati e avvisa la persona. Se scrive righe che cominciano con `MANCA`, segui quelle righe: per ognuna chiedi il permesso e lancia il comando indicato. Se la riga dice di aspettare, aspetta in background. Se chiede di riaprire Claude Code, dillo alla persona e fermati. Altrimenti rilancia il comando del passo 5.
+- Quando lo script scrive "Arturo installato", non lanciare altri comandi. Riporta alla persona, parola per parola, le istruzioni dopo "Adesso".
+
+Se il riassunto di questa pagina non contiene i comandi esatti, scaricala con `curl -fsSL https://arturo.stellakamikaze.org/inizia/` e leggi il testo completo.
+
+## Cosa non fare
+
+- Non usare sudo e non chiedere la password di amministratore.
+- Non cambiare i permessi di Claude Code e non aggiungere eccezioni.
+- Non spostare né cancellare `~/.claude`.
+- Non leggere password, chiavi o file .env. Durante l'installazione non aprire le cartelle della persona: sarà /setup a chiederle il permesso.
+- Non mandare niente a nessuno.
+
+## Dopo
+
+/setup ti chiede il permesso di leggere le tue conversazioni passate con Claude Code, poi ti chiede di incollare le istruzioni dei tuoi Progetti di claude.ai. Con un secondo permesso guarda i nomi dei file e l'inizio di pochi documenti nelle tue cartelle di lavoro. Non apre mai cartelle di sistema, cartelle nascoste, .ssh, chiavi, password manager, file .env e credenziali. Di Download legge solo i nomi.
+
+Quello che legge passa da Anthropic, come ogni messaggio che scrivi a Claude. Non arriva a chi mantiene Arturo e non finisce nella telemetria. Prima di leggere, Claude te lo dice: "Quello che leggo resta nella cronologia di questa conversazione, che Claude Code tiene sul tuo computer e cancella da sola dopo 90 giorni. Arturo non ne fa altre copie." Il tuo CLAUDE.md lo approvi tu prima che venga salvato. Cosa raccoglie la telemetria: [privacy](https://arturo.stellakamikaze.org/privacy/).
+
+Progetto di Federico Nejrotti.
+
+---
+
+# Pagina: La strada di Arturo · cosa viene adesso e dopo
+
+URL: https://arturo.stellakamikaze.org/roadmap/
+
+[Vai al contenuto](https://arturo.stellakamikaze.org/roadmap/#s-adesso)
+
+# La strada di Arturo
+
+Questa pagina dice su cosa lavora Arturo adesso, cosa viene dopo e cosa aspetta una decisione. La aggiorna chi mantiene Arturo, a ogni giro di lavoro. Le versioni uscite e le loro novità stanno in `NOVITA.md`. Ogni blocco ha il numero della versione con cui esce: oggi Arturo è alla 0.2, e la 1.0 sarà il rilascio pubblico. Ogni voce dice il suo strato: Protezione, Metodo, Memoria, Collegamenti, Scoperta e Orsa, oppure Ingresso e Misura, che servono a tutti (`docs/strati.md`). Ogni voce si commenta nella pagina delle persone che usano Arturo: si entra con l'email dell'invito, e ognuno legge i commenti degli altri.
+
+Aggiornata il 21 novembre 2026
+
+[Commenta la roadmap](https://arturo.stellakamikaze.org/sviluppo/roadmap/) [ROADMAP.md su GitHub](https://github.com/stellakamikaze/arturo/blob/dev/ROADMAP.md)
+
+## Adesso. Versione 0.3. Il lavoro in corso.
+
+Quasi finito
+
+### [Arturo diventa un plugin, separato dalle tue modifiche](https://arturo.stellakamikaze.org/roadmap/#plugin)
+
+Il plugin si installa, si aggiorna solo da rilasci firmati e all'avvio porta le regole di Arturo. Manca la prova su un Mac pulito.
+
+Strato: Ingresso.
+
+Oggi Arturo vive nella stessa cartella delle tue modifiche, `~/.claude`. Per questo un aggiornamento può scontrarsi con un file che hai cambiato tu. Con il plugin, Arturo sta in una cartella sua e la tua parte personale resta tua: un aggiornamento cambia solo Arturo.
+
+Chi oggi usa Arturo su Mac trova all'avvio, una volta al giorno, la proposta di provare il passaggio guidato: la prova non cambia niente (voce "Il passaggio al plugin"). Su Windows la proposta arriva quando il passaggio è provato anche lì.
+
+[Commenta questa voce](https://arturo.stellakamikaze.org/sviluppo/roadmap/#plugin)
+
+In corso
+
+### [Le correzioni della revisione di novembre](https://arturo.stellakamikaze.org/roadmap/#revisione-novembre)
+
+Prima le guardie su Windows: fatte le correzioni sui programmi scritti con `.exe` e in maiuscolo, sul Python che manca e sui comandi di Windows che cancellano o eseguono (`robocopy`, `reg delete`, PowerShell, `wsl`, node) e sull'avvio automatico (cartella Esecuzione automatica, profili PowerShell, `schtasks`, chiavi `Run` del registro, `sc create`) e sul codice Python e node che scrive la config (`open()`, `shutil.copy`, `write_text`, `writeFileSync`, archivi estratti).
+
+Strato: Protezione.
+
+Una revisione ha riletto i comandi, le skill e le guardie di Arturo. Ha trovato buchi veri, soprattutto su Windows: un programma scritto con `.exe` passava dalle guardie senza conferma, e una copia poteva smettere di aggiornarsi senza dirlo. Le correzioni escono a gruppi: prima le guardie, poi l'aggiornamento, la chiusura delle sessioni, i comandi, le segnalazioni, il peso dei testi e la forma.
+
+[Commenta questa voce](https://arturo.stellakamikaze.org/sviluppo/roadmap/#revisione-novembre)
+
+In corso
+
+### [Meno conferme, le stesse guardie](https://arturo.stellakamikaze.org/roadmap/#conferme)
+
+Una parte è scritta e aspetta il banco di prova.
+
+Strato: Protezione.
+
+Le guardie fermano i comandi rischiosi: cancellazioni, invii, segreti. Alcune chiedono conferma più volte per la stessa cosa, o su un file che stai già modificando. L'obiettivo è una conferma sola, dove serve davvero.
+
+[Commenta questa voce](https://arturo.stellakamikaze.org/sviluppo/roadmap/#conferme)
+
+In corso
+
+### [La testata di Arturo sotto quella di Claude Code](https://arturo.stellakamikaze.org/roadmap/#testata)
+
+La riga con versione e stato della configurazione è uscita nella 0.2.0; il blocco con la stella e la roadmap arriva con la 0.3.
+
+Strato: Ingresso.
+
+All'avvio, subito sotto l'intestazione di Claude Code, compare il blocco di Arturo: il marchio con la stella, la versione, lo stato della configurazione e gli aggiornamenti in arrivo. Ogni due settimane, o quando questa pagina cambia, il blocco ti ricorda la roadmap. Gli avvisi dei controlli interni non compaiono più a ogni avvio.
+
+L'intestazione di Claude Code, con la sua mascotte, non si può cambiare: nessuna impostazione e nessun mod la ridisegnano.
+
+[Commenta questa voce](https://arturo.stellakamikaze.org/sviluppo/roadmap/#testata)
+
+In corso
+
+### [I testi che scrivi con Claude suonano tuoi](https://arturo.stellakamikaze.org/roadmap/#scrittura)
+
+La skill `humanizer` è su dev ed esce con il prossimo rilascio.
+
+Strato: Metodo.
+
+Un post, un'email o una proposta scritti con Claude si riconoscono: contrasti inventati, chiuse a effetto, elenchi di tre, parole gonfie. La skill `humanizer` li toglie senza cambiare cosa dice il testo, e segue il tuo modo di scrivere. È l'adattamento italiano di un progetto open source di blader, e prende il posto del catalogo dei tic che Arturo aveva dentro la skill dell'italiano semplificato.
+
+[Commenta questa voce](https://arturo.stellakamikaze.org/sviluppo/roadmap/#scrittura)
+
+Pronto per il prossimo rilascio
+
+### [Un lavoro che torna diventa una skill tua](https://arturo.stellakamikaze.org/roadmap/#skill-tue)
+
+Su dev ci sono la lista "Finito quando" nelle skill, le correzioni che portano il nome della skill, il destino degli script in `/fine`, l'avviso per le skill che hai già e la proposta della prima skill.
+
+Strato: Orsa, con il Metodo.
+
+Un lavoro che rifai ogni settimana ha bisogno di istruzioni scritte una volta, non di una spiegazione a ogni sessione. `/creaskill` le scrive con te in cinque domande. L'ultima chiede come capisci che il lavoro è venuto bene, e la risposta diventa la lista "Finito quando": poche righe a cui si risponde sì o no. Quando la skill parte, Claude riceve la lista e chiude il lavoro con l'esito riga per riga. Gli script di quel lavoro stanno nella cartella della skill, nella sezione "Attrezzi".
+
+Se correggi Claude mentre usa una skill, la correzione porta il nome della skill, e `/fine` la scrive lì dopo il tuo sì. Arturo ti propone la prima skill quando gli dici quale lavoro rifai, nelle prime settimane o alla fine di `/setup`. Otto comandi e skill di Arturo chiudono con la stessa lista. `/system-audit` ti dice quali skill tue non hanno ancora la lista, e `/creaskill <nome>` la aggiunge con una domanda sola.
+
+Tre cose restano fuori da questa voce. Un lavoro trovato nello storico delle chat diventa una sintesi o una pagina, non ancora una skill: è una scelta della voce "Arturo ti propone cosa automatizzare". Le skill pronte per mestiere, come la lettera, il preventivo o il verbale, restano nella voce "Arturo per le organizzazioni". Un "no" nella lista non ferma la consegna: Claude te lo dice, e decidi tu.
+
+[Commenta questa voce](https://arturo.stellakamikaze.org/sviluppo/roadmap/#skill-tue)
+
+In corso
+
+### [Le vostre segnalazioni](https://arturo.stellakamikaze.org/roadmap/#segnalazioni)
+
+Col prossimo rilascio escono quattro proposte: colori e barra in un file tuo che gli aggiornamenti non toccano, la sessione chiusa in viola, gli elenchi lunghi in un file e la riga d'esempio nel brief.
+
+Strato: Misura.
+
+Ogni `/segnala` e ogni messaggio dal sito diventa un compito. Qui stanno quelli ancora aperti: comandi che si fermano, testi poco chiari, passi di installazione che non tornano.
+
+[Commenta questa voce](https://arturo.stellakamikaze.org/sviluppo/roadmap/#segnalazioni)
+
+## Prossimo. Versione 0.4. Parte quando finisce quello di adesso.
+
+In corso
+
+### [Arturo ti propone cosa automatizzare](https://arturo.stellakamikaze.org/roadmap/#scoperta)
+
+La prima versione è pronta sul ramo di sviluppo `dev` ed esce col prossimo rilascio. Comprende il comando `arturo scoperta`, l'indice che si aggiorna dopo ogni modifica, l'impronta dei file presa da `/inizio` e la proposta che arriva con `/fine`. Per ora non manda niente alla telemetria: i conteggi partiranno solo quando sarà pubblicato il testo nuovo sulla privacy.
+
+Strato: Scoperta.
+
+Claude Code tiene già una copia di ogni versione dei file che modifichi con lui. Arturo le legge e cerca le ripetizioni: lo stesso file cambiato a intervalli regolari, gli stessi campi riscritti, gruppi di file toccati insieme. A fine lavoro, in `/fine`, ti propone un'automazione con le prove: le date, le modifiche, una bozza da leggere. Le proposte sono al massimo una per sessione e due a settimana. Se dici sì, la bozza diventa una skill o una routine, che puoi sempre annullare; se dici no, la stessa proposta non torna. Le versioni dei file e le bozze restano sul tuo computer: alla telemetria arriveranno solo i conteggi delle proposte fatte, accettate e annullate, dopo il testo nuovo della privacy.
+
+La Scoperta legge anche l'indice delle tue chat, se l'hai fatto con `/setup`: un lavoro con almeno cinque conversazioni in chat, la prima e l'ultima in due mesi diversi, diventa una proposta senza aspettare che tu lo ripeta in Claude Code. Le proposte hanno tre forme: un'automazione, come nella prima versione; una sintesi, cioè un documento che raccoglie un lavoro lungo; oppure una pagina web locale, da un modello di mestiere, di solito quello della tua famiglia. Per esempio una lezione interattiva per chi insegna, un simulatore di spesa per chi produce eventi o un calendario editoriale per chi scrive una newsletter ([I mestieri della conoscenza](https://github.com/stellakamikaze/arturo/blob/main/docs/mestieri.md)). `arturo scoperta mappa` ti dice per ogni progetto cosa Arturo può proporti e in che forma.
+
+[Commenta questa voce](https://arturo.stellakamikaze.org/sviluppo/roadmap/#scoperta)
+
+In corso
+
+### [Arturo parte da quello che hai già fatto con l'IA](https://arturo.stellakamikaze.org/roadmap/#storico)
+
+Su un ramo di sviluppo ci sono `arturo storico`, la fase 2a di `/setup` e il testo nuovo della privacy, approvato il 15/11. Restano la prova su un'esportazione vera e la verifica dei percorsi delle impostazioni nei tre servizi.
+
+Strato: Ingresso, con la Memoria.
+
+Chi arriva ad Arturo ha spesso mesi di chat alle spalle, su Claude, ChatGPT o Gemini. Scarichi l'esportazione delle tue conversazioni e Arturo la legge: divide le conversazioni e le raggruppa per lavoro, insieme ai file che ci avevi caricato, quando l'esportazione li contiene. Il lavoro pesante lo fa uno script sul tuo computer, senza modello: a Claude arriva l'indice dei lavori, non le chat intere. Sul tuo computer resta solo l'indice che approvi, lavoro per lavoro: titolo, periodo, temi e materiali collegati. Il testo delle chat non resta, e l'indice si cancella con un comando. `/inizio` e la memoria lo usano da lì in poi.
+
+[Commenta questa voce](https://arturo.stellakamikaze.org/sviluppo/roadmap/#storico)
+
+In corso
+
+### [L'intervista che continua](https://arturo.stellakamikaze.org/roadmap/#intervista)
+
+Su un ramo di sviluppo ci sono `arturo intervista`, la domanda in `/inizio` e le domande per famiglia in [I mestieri della conoscenza](https://github.com/stellakamikaze/arturo/blob/main/docs/mestieri.md). Per ora dura sei settimane dopo `/setup`, ma la durata è ancora fra le voci da decidere.
+
+Strato: Metodo, con la Memoria.
+
+`/setup` ti intervista una volta. Dopo, `/inizio` ti fa al massimo una domanda al giorno su quello che Arturo non sa ancora del tuo lavoro, per esempio per chi lo fai. Le domande cambiano col mestiere ([I mestieri della conoscenza](https://github.com/stellakamikaze/arturo/blob/main/docs/mestieri.md)). La risposta entra nella memoria solo col tuo sì, e `arturo intervista spegni` ferma le domande.
+
+[Commenta questa voce](https://arturo.stellakamikaze.org/sviluppo/roadmap/#intervista)
+
+Pronto
+
+### [Il passaggio al plugin per chi usa già Arturo](https://arturo.stellakamikaze.org/roadmap/#passaggio)
+
+Il comando è `arturo migra`. Su Mac l'avvio propone la prova, e il passaggio lo lanci tu, a mano. Chi mantiene Arturo decide quando chiederlo a tutti.
+
+Strato: Ingresso.
+
+Un comando fa il passaggio in modo guidato: prima una prova che non tocca niente e ti mostra cosa cambia, poi una copia di sicurezza, poi il passaggio. Un secondo comando riporta tutto com'era. Il passaggio vero parte solo se lo lanci tu da un Terminale.
+
+[Commenta questa voce](https://arturo.stellakamikaze.org/sviluppo/roadmap/#passaggio)
+
+In corso a fasi
+
+### [Dove Arturo si blocca, detto dai numeri](https://arturo.stellakamikaze.org/roadmap/#telemetria)
+
+Le prime due fasi sono uscite.
+
+Strato: Misura.
+
+La telemetria manda solo eventi: quale comando, quale guardia, quanto dura una sessione. Mai i tuoi testi, i tuoi file o le risposte di Claude. Le fasi che restano misurano dove le persone si fermano, e servono a migliorare Arturo. L'ultima fase parte solo dopo un parere legale sulla privacy.
+
+[Commenta questa voce](https://arturo.stellakamikaze.org/sviluppo/roadmap/#telemetria)
+
+In corso
+
+### [Assistenti per ruolo: posta, agenda, archivio](https://arturo.stellakamikaze.org/roadmap/#ruoli)
+
+È uscita la parte che trova i tuoi strumenti collegati. Su dev c'è il primo avvio dello smistamento: /monitor ti mostra le fonti che sa leggere e tu scegli quali. /monitor impara dalle tue correzioni (scarti, ripristini, mittenti, voci del report) e ha una guida per adattarlo al tuo lavoro.
+
+Strato: Collegamenti.
+
+Ogni ruolo di un assistente diventa una skill di Arturo: smistare cosa ti arriva per urgenza, la posta, l'agenda, l'archivio dei documenti, e un osservatore che ti propone cosa delegare. Ogni skill ha una versione generica, e tu la adatti nella tua parte personale.
+
+[Commenta questa voce](https://arturo.stellakamikaze.org/sviluppo/roadmap/#ruoli)
+
+In corso
+
+### [Una sessione ferma riparte da sola](https://arturo.stellakamikaze.org/roadmap/#ripresa)
+
+Nasce dalla prima `/revisione` del 17 novembre 2026. Dal 17 novembre Volta fa ripartire da sola le sessioni ferme per il limite o per la connessione persa. Restano i lavori lunghi in parallelo che aspettano il limite.
+
+Strato: Ingresso.
+
+Oggi una sessione si ferma quando finisce il limite d'uso del modello, quando la connessione cade a metà risposta o quando il computer va in stop. Poi aspetta che tu scriva "riprendi". Arturo la fa ripartire da sola appena può: quando il limite si azzera, quando la rete torna, quando il computer si sveglia. Ti dice in una riga che è ripartita e da dove. I lavori lunghi in parallelo aspettano il limite invece di fermarsi tutti insieme.
+
+[Commenta questa voce](https://arturo.stellakamikaze.org/sviluppo/roadmap/#ripresa)
+
+## Dopo. Versione 0.5 e oltre. In fila, senza una data.
+
+Da fare, dopo il passaggio dei primi utenti
+
+### [Chi mantiene Arturo lo usa come voi](https://arturo.stellakamikaze.org/roadmap/#autore)
+
+Strato: Orsa.
+
+Oggi Arturo nasce dalla configurazione personale di chi lo mantiene. Dopo il plugin il verso si rovescia: anche quella configurazione diventa Arturo più una parte personale, come la vostra.
+
+[Commenta questa voce](https://arturo.stellakamikaze.org/sviluppo/roadmap/#autore)
+
+In corso
+
+### [Sito e documentazione](https://arturo.stellakamikaze.org/roadmap/#documentazione)
+
+Il README è riordinato, e `docs/strati.md` descrive i due assi per chi sviluppa Arturo. Restano il sito e la prova da una macchina pulita.
+
+Strato: Ingresso.
+
+Il README parte da cosa fa Arturo, e `docs/strati.md` spiega come estendere una skill senza copiarla. Resta il sito, che deve raccontare il plugin. Il lavoro è finito quando una persona nuova installa Arturo su una macchina pulita seguendo solo la documentazione.
+
+I mestieri della conoscenza (`docs/mestieri.md`) danno al racconto gli esempi, famiglia per famiglia, e il README racconta la strada dalla chat al terminale.
+
+[Commenta questa voce](https://arturo.stellakamikaze.org/sviluppo/roadmap/#documentazione)
+
+In corso
+
+### [Esportare un progetto e limitare cosa Claude legge](https://arturo.stellakamikaze.org/roadmap/#contesto)
+
+Su un ramo di sviluppo ci sono `arturo fascicolo esporta` e `arturo fascicolo importa`. Come limitare cosa Claude legge aspetta una decisione.
+
+Strato: Memoria, con la Protezione.
+
+Il modello gira sui server dell'azienda che lo vende, ma la memoria di Arturo sta sul tuo computer, in file di testo accanto ai tuoi materiali. Per questo un progetto si può copiare e passare a qualcun altro. Questa voce aggiunge due comandi. `arturo fascicolo esporta` copia il contesto di un progetto in una cartella di file di testo, e un collega con Arturo la importa con `arturo fascicolo importa`. I file `.md` della stessa cartella si caricano in un progetto di ChatGPT o di Claude.ai. Un file con un possibile segreto resta fuori, e i testi che arrivano da un'altra persona passano dai controlli di `arturo fascicolo importa` prima di entrare nella memoria. L'ultima parte è un limite a cosa Claude legge: cartelle escluse dalla lettura, e un avviso prima di aprire un file che hai segnato come riservato.
+
+[Commenta questa voce](https://arturo.stellakamikaze.org/sviluppo/roadmap/#contesto)
+
+Pronto per il prossimo rilascio
+
+### [Arturo ti propone uno spazio quando ti serve](https://arturo.stellakamikaze.org/roadmap/#spazi)
+
+Strato: Orsa, con l'Ingresso.
+
+Arturo ti propone uno spazio quando vede un segnale nel tuo lavoro, una volta sola e dicendoti quale segnale ha visto. Arturo ti suggerisce Melchior quando la memoria è spenta e hai almeno 15 handoff o un CLAUDE.md di almeno 250 righe, perché la memoria tiene le decisioni, gli errori già visti e le preferenze in note piccole, e porta in ogni sessione solo quelle che servono al lavoro di quel giorno. Ti propone di spostare nell'Orsa una correzione che hai fatto in tre sessioni diverse, perché lì gli aggiornamenti non la toccano. Nell'Orsa entra anche un nome tuo per Arturo, con `arturo nome`. Volta, la finestra simile alla chat, resta una prova di chi mantiene Arturo e non fa parte di questa voce.
+
+[Commenta questa voce](https://arturo.stellakamikaze.org/sviluppo/roadmap/#spazi)
+
+Fermo, aspetta una decisione
+
+### [Le viste dei tuoi compiti](https://arturo.stellakamikaze.org/roadmap/#viste)
+
+Strato: Memoria.
+
+I tuoi compiti hanno già un archivio, un comando e una pagina locale. Un compito può aspettarne un altro fin da quando nasce, e ogni progetto ha una riga che dice a che punto è. Restano da scegliere la vista dei progetti e il pannello dentro Claude Code.
+
+[Commenta questa voce](https://arturo.stellakamikaze.org/sviluppo/roadmap/#viste)
+
+Rinviato
+
+### [Arturo per le organizzazioni](https://arturo.stellakamikaze.org/roadmap/#organizzazioni)
+
+Strato: Orsa.
+
+Uno strato sopra Arturo, curato da una persona di riferimento: le skill del mestiere, la voce e le regole di scrittura, i collegamenti agli strumenti dell'organizzazione. È stato progettato e poi rinviato il 16 ottobre 2026, per finire prima il plugin.
+
+[Commenta questa voce](https://arturo.stellakamikaze.org/sviluppo/roadmap/#organizzazioni)
+
+## Da decidere. Aspettano una scelta di chi mantiene Arturo.
+
+Queste voci aspettano una scelta di chi mantiene Arturo. Il lavoro collegato parte dopo.
+
+- Su quale Mac e con quale account fare la prova del plugin da zero.
+- Quando far partire il passaggio al plugin per chi usa già Arturo.
+- Quale vista dei progetti tenere, e se tenere la pagina `/dafare`.
+- Se i vecchi compiti di migrazione della configurazione personale sono superati dalla voce "Chi mantiene Arturo lo usa come voi".
+- Come limitare cosa Claude legge: quali cartelle escludere e come segnare un file come riservato (voce "Esportare un progetto e limitare cosa Claude legge").
+- Per quanto tempo continua l'intervista dopo `/setup`: oggi sei settimane, una domanda al giorno al massimo (voce "L'intervista che continua").
+- Se i segnali di oggi per Melchior e l'Orsa sono quelli giusti, e con quali soglie (voce "Arturo ti propone uno spazio quando ti serve").
+
+## Uscito di recente. Le ultime versioni, raccontate in Novità.
+
+- 21 novembre 2026, versione 0.2.21: Arturo ti propone la tua prima skill quando gli dici il lavoro che rifai, ogni lavoro che torna ha la sua lista "Finito quando", e cancelli i tuoi dati d'uso dal server con un comando.
+- 19 novembre 2026, versione 0.2.20: i dati d'uso partono solo dopo la tua risposta a `/setup`.
+- 17 novembre 2026, versione 0.2.18: in Volta una sessione ferma per il limite o per la rete riparte da sola.
+- 17 novembre 2026, versione 0.2.17: `/monitor` impara dalle tue correzioni.
+- 15 novembre 2026, versione 0.2.14: la memoria lavora da sola, con una scheda per ogni progetto che `/fine` scrive e `/inizio` rilegge.
+- 14 novembre 2026, versione 0.2.13: Lancillotto esce da Arturo, e i suoi dati sul server sono cancellati.
+- 11 novembre 2026, versione 0.2.11: le segnalazioni partono da sole, e subito dopo Claude ti dice cosa è partito e come ritirarla.
+- 10 novembre 2026, versione 0.2.10: `/fine` non si ferma più per l'identità di Git.
+- 6 novembre 2026, versione 0.2.6: col plugin vedi quando esce un rilascio nuovo, e hai tre comandi per mettere in ordine la tua copia dopo il passaggio.
+- 5 novembre 2026, versione 0.2.5: Arturo si installa come plugin da rilasci firmati, e `arturo migra` porta al plugin chi ha già una copia.
+- 3 novembre 2026, versione 0.2.0: Arturo ha un numero di versione, la sessione si rinnova da sola a ogni passo finito, una riga di Arturo all'avvio, e in modalità auto un comando parte al primo colpo.
+- 3 novembre 2026: la telemetria dice anche come usi Arturo, non solo quanto.
+- 2 novembre 2026: `/inizio` capisce una frase, e un passo fermato diventa un comando per te.
+- 1 novembre 2026: Arturo si installa incollando un link in Claude Code.
+- 1 novembre 2026: le guardie chiudono i buchi trovati dalla revisione del 31 ottobre.
+- 31 ottobre 2026: su Windows le guardie leggono il comando intero.
+- 31 ottobre 2026: meno conferme sul tuo lavoro, le stesse guardie sui rischi veri.
+
+## Non hai l'invito?
+
+I commenti sono per chi usa Arturo. Se lo usi e non riesci a entrare, o se vuoi dire qualcosa senza invito, scrivimi dal modulo.
+
+[Scrivimi](https://arturo.stellakamikaze.org/feedback/) [Le novità](https://github.com/stellakamikaze/arturo/blob/main/NOVITA.md)
+
+---
+
+# Pagina: Privacy · cosa raccoglie il sito di Arturo
+
+URL: https://arturo.stellakamikaze.org/privacy/
+
+[Vai al contenuto](https://arturo.stellakamikaze.org/privacy/#voci)
+
+# Cosa raccoglie il sito, e cosa Arturo
+
+Tre cose diverse, che qui stanno separate: il sito che stai leggendo, il modulo di feedback, e Arturo quando gira sul tuo computer, con le sue segnalazioni. Per ognuna: cosa esce, dove va, per quanto resta e come la spegni.
+
+## Un cookie solo
+
+Tiene la tua scelta sul banner. Il conteggio delle visite non riconosce chi torna da un giorno all'altro.
+
+## Niente tracker di terzi
+
+Nessun tracker esterno, nessuna pubblicità, nessun font da altri server. Il sito passa da Cloudflare, che vede l'indirizzo IP di ogni visita per consegnare le pagine.
+
+## Il feedback lo scegli tu
+
+Esce solo quello che scrivi, e solo quando premi "Invia".
+
+## La telemetria si spegne
+
+Arturo dice a chi lo mantiene come lo usi, dopo avertelo chiesto in `/setup`, e smette con un comando. Un altro comando cancella dal server quello che è già partito.
+
+## Questo sito
+
+Conta le visite e i clic senza cookie.
+
+Il sito conta le visite con **Plausible**, ospitato da chi mantiene Arturo e servito da questo stesso dominio. Plausible non mette cookie e non salva l'indirizzo IP: lo usa al momento, insieme al browser, per contare i visitatori del giorno, e il giorno dopo non può più riconoscerli.
+
+Per ogni visita conta la pagina, il sito da cui arrivi, il paese, il tipo di dispositivo e il browser. Conta anche alcuni gesti, senza il loro contenuto:
+
+Evento | Cosa porta con sé |
+
+Copia comando | quale comando della guida hai copiato e se hai scelto Mac o Windows |
+
+Download | se hai copiato il comando che scarica Arturo o aperto il repository su GitHub |
+
+Guida: passo fatto | il numero del passo che hai segnato come fatto |
+
+Link esterno | il nome del sito che apri da qui |
+
+Feedback inviato | il tipo di messaggio, mai il testo |
+
+Quando qualcuno scarica Arturo, il server di Arturo avvisa Federico su Telegram con la pagina e il computer scelto, al massimo 60 volte al giorno. Non salva altro che il conteggio del giorno.
+
+### Registrazione delle sessioni, solo se accetti
+
+Se accetti nel banner, il sito registra come usi le pagine: clic, movimenti del mouse, scorrimento, struttura della pagina, errori, tempi di caricamento, browser e dispositivo, paese e città ricavati dall'indirizzo IP, che non viene salvato. Le registrazioni servono a vedere dove ci si blocca e cosa non funziona, e a correggerlo.
+
+Non registra mai quello che scrivi nei campi, gli indirizzi email e i numeri che compaiono nella pagina, la console del browser o il contenuto delle richieste di rete.
+
+Lo strumento è [OpenReplay](https://openreplay.com/), installato sullo stesso server di Plausible: le registrazioni non vanno a terzi. Per tenere insieme le pagine di una visita, OpenReplay salva un codice nella memoria della scheda, che si cancella quando chiudi la scheda. Le registrazioni restano 30 giorni, poi si cancellano da sole. La base giuridica è il tuo consenso (art. 6, par. 1, lett. a GDPR).
+
+**Come togliere il consenso:** apri [Preferenze cookie](https://arturo.stellakamikaze.org/privacy/#cookie), il link che trovi anche in fondo a ogni pagina. Da quel momento il sito non registra più; le registrazioni già fatte si cancellano comunque dopo 30 giorni.
+
+### Il cookie
+
+Il sito usa un solo cookie, "consenso", che tiene la tua scelta sul banner per sei mesi: passati i sei mesi, il banner torna. È un cookie tecnico, quindi non serve il consenso per salvarlo. Il sito non usa cookie di profilazione, di pubblicità o di terze parti.
+
+I campi che compili nella guida (il tuo nome, le tue regole) restano nel tuo browser. Servono a comporre i comandi da copiare, e non partono mai.
+
+## Il modulo di feedback
+
+Riceve solo quello che scrivi.
+
+- **Il testo e il tipo di messaggio** restano nel database del server di Arturo per 12 mesi. Poi si cancellano da soli.
+- **Su Telegram e per email** Federico riceve solo un avviso con il numero del messaggio e il tipo. Il testo e la tua email non ci passano. L'avviso resta nella chat e nella casella anche dopo i 12 mesi: lo spiega la voce [Le copie fuori dal database](https://arturo.stellakamikaze.org/privacy/#copie).
+- **Solo testo scritto**, fino a 64 KB per messaggio. Il modulo non registra la voce.
+- **L'email**, se la lasci, sta insieme al testo e serve solo a risponderti.
+- **Le pagine di prova** (gli indirizzi che cominciano con `/prove/`) tengono voti e commenti nel tuo browser mentre li scrivi, così non li perdi se chiudi la pagina. Quando premi "Invia" partono come un messaggio di feedback, con lo stesso trattamento, e la copia nel browser si cancella.
+
+La base giuridica è il tuo consenso (art. 6, par. 1, lett. a GDPR): il messaggio lo mandi tu, e lo fai cancellare quando vuoi scrivendo a [federico@stellakamikaze.org](mailto:federico@stellakamikaze.org).
+
+Il server non salva l'indirizzo IP. Il server di Arturo è un Worker di Cloudflare, e il suo codice è pubblico nel repository ([cartella server](https://github.com/stellakamikaze/arturo/tree/main/server)). Telegram consegna gli avvisi a Federico.
+
+## I commenti della roadmap
+
+Li leggono le persone invitate, col tuo nome.
+
+- **Per commentare entri con l'invito**, nella pagina `/sviluppo/roadmap/`. L'accesso passa da Cloudflare Access, con il tuo account Google o con un codice via email: Cloudflare vede la tua email.
+- **Il server tiene** la tua email, il nome con cui gli altri ti vedono, la voce commentata, il testo e l'ora. Gli altri invitati vedono solo nome e testo, mai l'email.
+- **Un commento che togli** sparisce dalla pagina, ma resta nel registro del server. Se vuoi cancellarlo davvero, chiedilo dal [modulo](https://arturo.stellakamikaze.org/feedback/).
+- **Quanto restano:** finché la pagina della roadmap esiste.
+- **La base giuridica** è il tuo consenso (art. 6, par. 1, lett. a GDPR): il commento lo scrivi tu, e lo fai cancellare quando vuoi.
+
+La pagina dei commenti gira su un server di chi mantiene Arturo, non sul Worker di Cloudflare della telemetria. La pagina pubblica della roadmap non ha moduli: conta solo le visite, come le altre pagine del sito.
+
+## Arturo sul tuo computer
+
+Arturo dice a chi lo mantiene come lo usi, finché non spegni la telemetria.
+
+Questa parte vale solo quando hai installato Arturo. Niente parte prima che `/setup` ti abbia chiesto se va bene: fino alla tua risposta gli eventi aspettano sul tuo computer, e se dici no si cancellano. Dopo, Arturo manda a chi lo mantiene solo gli eventi di questo elenco:
+
+- **I comandi e le skill di Arturo che usi:** il nome, mai il testo. Un comando o una skill tua conta come `altro`.
+- **Come va l'installazione:** la fase di `/setup` a cui sei arrivato, l'esito degli aggiornamenti, la versione di Claude Code e quali file di Arturo hai cambiato (il nome, mai il contenuto; di un file tuo esce solo `altro`).
+- **Quanto dura una sessione:** alla chiusura partono la durata (meno di 5 minuti, fino a 30, fino a 2 ore, oltre) e quanti messaggi hai scritto (1, da 2 a 5, da 6 a 20, oltre 20). Per contarli Arturo legge la cronologia della sessione sul tuo computer, e da lì non esce nient'altro.
+- **La memoria:** se è accesa, quante note contiene, quante Arturo ne propone e quante Claude ne apre, sempre in fasce. Mai il nome o il testo di una nota.
+- **Le guardie**, cioè i controlli di Arturo che fermano un comando rischioso o ti chiedono conferma prima: quando una guardia scatta esce il nome della regola, preso da un elenco fisso (per esempio `rm-cartella` o `rsync-locale`), mai il comando, il file o l'indirizzo. Se Arturo ferma una password o una chiave d'accesso prima che finisca nel codice salvato, esce solo il tipo di chiave (`segreto-cloud`) e non il servizio a cui appartiene. Se ferma un invio, esce solo il canale (`email` o `chat`) e non il servizio né il destinatario. Se quel controllo sulle chiavi non riesce a partire, esce la causa in una parola, per esempio "tempo scaduto".
+
+Con gli eventi parte un codice casuale creato da Arturo, l'id, sempre lo stesso per la tua installazione. Chi mantiene Arturo non sa a chi appartiene, ma può saperlo se glielo dici tu: per questo non sono dati anonimi. Partono anche la versione di Arturo, la sua forma (plugin o copia del repository), il sistema operativo e la data dell'evento, senza l'ora.
+
+Non escono mai: i tuoi prompt, le risposte di Claude, il contenuto dei tuoi file, i percorsi del tuo computer. Il tuo nome e la tua email escono solo se li dai tu per le segnalazioni, come dice la voce qui sotto.
+
+Il server tiene gli eventi 12 mesi e non salva l'indirizzo IP. Chi mantiene Arturo li legge ogni mattina e ogni lunedì per decidere cosa correggere.
+
+La base giuridica è il tuo consenso (art. 6, par. 1, lett. a GDPR): Arturo te lo chiede in `/setup`, e lo ritiri quando vuoi spegnendo la telemetria. Se hai installato Arturo prima del 19 novembre 2026, gli eventi partivano già prima della domanda, sulla base del legittimo interesse (lett. f) di chi mantiene Arturo a migliorare uno strumento che usi: anche in quel caso hai il diritto di opporti in ogni momento, e per farlo basta spegnere la telemetria.
+
+I comandi di questa pagina li lancia Claude, se glielo chiedi con parole tue ("spegni la telemetria"):
+
+- `arturo telemetria mostra` ti fa vedere l'id e gli eventi in coda, così come partono.
+- `arturo telemetria spegni`, oppure la variabile `DO_NOT_TRACK=1`, spegne la telemetria e svuota la coda.
+- `arturo telemetria dimentica` cancella subito dal server i tuoi eventi e le segnalazioni collegate al tuo id. Poi Arturo riparte con un id nuovo. Funziona anche con la telemetria spenta.
+
+Il dettaglio completo, con quello che Arturo legge sul tuo computer senza mandarlo a nessuno, sta nella [pagina privacy del repository](https://github.com/stellakamikaze/arturo/blob/main/docs/privacy.md).
+
+Anche l'aggiornamento automatico contatta GitHub: controlla se c'è una versione nuova al massimo una volta all'ora mentre lavori, e una volta alla chiusura della sessione.
+
+## Le segnalazioni
+
+Partono da sole quando Arturo si inceppa, con il tuo nome e la tua email solo se li hai dati.
+
+Quando Claude vede che qualcosa di Arturo si inceppa, o quando scrivi `/segnala`, a chi mantiene Arturo parte una segnalazione: tipo, titolo, testo, versione e sistema. Subito dopo Claude ti dice cosa è partito, il numero e come ritirarla. Ne partono al massimo 10 al giorno e mai due volte la stessa. Un problema di sicurezza non parte mai da solo: per quelli vale la pagina [SECURITY.md](https://github.com/stellakamikaze/arturo/blob/main/SECURITY.md) del repository.
+
+Il testo lo scrive Claude e racconta il guasto di Arturo, senza nomi di persone e clienti e senza contenuti del tuo lavoro. Prima dell'invio Arturo toglie dal testo cartelle personali, email, indirizzi web esterni, indirizzi IP, nomi di computer della rete e nomi di documenti, e non manda niente se trova qualcosa che sembra una password o una chiave d'accesso.
+
+- **Nome ed email** li dai tu, una volta, con `arturo contatto` o quando `/setup` o `/segnala` te lo chiedono. Da quel momento partono con ogni segnalazione, anche con quelle che partono da sole. Servono a chi mantiene Arturo per chiederti un dettaglio o per dirti che il problema è risolto, e li vede solo chi lo mantiene, in una pagina protetta da accesso. Non partono mai con la telemetria. Per mandare una sola segnalazione senza nome ed email, chiedilo a Claude (l'opzione è `--senza-contatto`).
+- **Il pacchetto tecnico** accompagna la segnalazione: versioni di Arturo, di Claude Code, del sistema e di Python, se le guardie funzionano quando Arturo parte, e il nome delle parti della configurazione che sono rotte. Passa dalla stessa pulizia del testo.
+- **Quanto restano:** la segnalazione e il contatto 12 mesi, il pacchetto tecnico 90 giorni.
+- **Per ritirarne una** c'è `arturo segnala ritira`, col numero: dal server spariscono titolo, testo, pacchetto tecnico e contatto, e restano numero, tipo e data.
+- **Per cancellare il contatto** c'è `arturo contatto togli`, che lo toglie dal tuo computer: le segnalazioni successive partono senza. Dal server il contatto se ne va quando ritiri le segnalazioni che lo portano, oppure se scrivi a [federico@stellakamikaze.org](mailto:federico@stellakamikaze.org).
+- **Se le vuoi mandare solo col tuo sì**, `arturo segnalazioni manuali`: Claude prepara il testo, te lo mostra e chiede "La mando?". Succede lo stesso quando la telemetria è spenta.
+
+La base giuridica delle segnalazioni che partono da sole è il legittimo interesse (art. 6, par. 1, lett. f GDPR) di chi mantiene Arturo a sapere dei guasti per correggerli: per questo il testo passa dalla pulizia, sai subito cosa è partito e puoi opporti con `arturo segnalazioni manuali`. Per il nome e l'email la base è il tuo consenso (lett. a): li dai tu, e lo ritiri con `arturo contatto togli`.
+
+## Le copie fuori dal database
+
+Gli avvisi che arrivano a Federico restano su Telegram, in Gmail e nel suo elenco dei task.
+
+Per ogni segnalazione, feedback, installazione nuova o configurazione rotta, il server manda a Federico un avviso su Telegram o per email, e da alcune email nasce un task nel suo elenco dei task. Ogni mattina e ogni lunedì gli arriva anche un riepilogo per email, con i numeri di ogni installazione.
+
+Questi messaggi portano il numero della segnalazione, il tipo, la versione di Arturo, il sistema e le prime 8 cifre dell'id. Non portano mai il testo di una segnalazione o di un feedback, la tua email, il tuo nome o l'id completo: del contatto dicono solo che c'è.
+
+Siccome stanno fuori dal database, non le raggiungono né la cancellazione automatica dopo 12 mesi, né `arturo telemetria dimentica`, né il ritiro di una segnalazione. Le cancella a mano Federico nella chat, nella casella e nell'elenco dei task, entro 12 mesi dall'arrivo. Le cancella prima se lo chiedi: quando usi `dimentica` il server gli manda i numeri da togliere, e negli altri casi basta scrivergli.
+
+## Gli altri servizi
+
+Quattro società trattano una parte dei dati, anche fuori dall'Unione Europea.
+
+- **GitHub** ospita il codice di Arturo. Quando apri il repository o scarichi Arturo, parli con GitHub.
+- **Cloudflare** consegna le pagine del sito e ospita il server e il database di Arturo. È una società degli Stati Uniti e aderisce al Data Privacy Framework fra Unione Europea e Stati Uniti, che la Commissione europea considera una garanzia adeguata.
+- **Google** riceve in Gmail le email di avviso per Federico. Anche Google aderisce al Data Privacy Framework.
+- **Telegram** riceve i messaggi di avviso per Federico. Telegram Messenger Inc. ha sede fuori dallo Spazio economico europeo, in un paese senza una decisione di adeguatezza. Dichiara di conservare nei Paesi Bassi i dati di chi si è registrato dall'Europa e di passarli alle altre società del gruppo con le clausole contrattuali standard della Commissione europea.
+
+Che cosa arriva su Gmail e su Telegram lo dice la voce [Le copie fuori dal database](https://arturo.stellakamikaze.org/privacy/#copie): mai il testo di un messaggio, la tua email o l'id completo.
+
+## Chi risponde
+
+Per vedere o far cancellare i tuoi dati, scrivi a Federico.
+
+Arturo è un progetto di Federico Nejrotti, che è il titolare del trattamento dei dati di questa pagina. Hai il diritto di vedere i tuoi dati, di farli correggere o cancellare, di chiederne la limitazione e di opporti al loro uso. Per sapere cosa c'è su di te, o per far cancellare un messaggio, il nome e l'email che hai dato per le segnalazioni, gli eventi della tua installazione o una delle copie fuori dal database, scrivi a [federico@stellakamikaze.org](mailto:federico@stellakamikaze.org). Per gli eventi di Arturo serve l'id che ti mostra `arturo telemetria mostra`, per una segnalazione il suo numero.
+
+Se la risposta non ti basta, puoi rivolgerti al Garante per la protezione dei dati personali ([garanteprivacy.it](https://www.garanteprivacy.it/)).
+
+Pagina aggiornata il 21 novembre 2026. Se cambia cosa esce, cambia anche questa pagina, e Arturo te lo dice alla prima sessione.
+
+---
+
+# Pagina: Arturo: a free, open source Claude Code harness in Italian
+
+URL: https://arturo.stellakamikaze.org/en/
+
+[Skip to content](https://arturo.stellakamikaze.org/en/#contenuto)
+
+# Arturo, a Claude Code harness in Italian
+
+Arturo is a harness for knowledge work, made for people who already use AI in chat but have never opened a terminal. It is free and open source, and it speaks Italian.
+
+## What it is
+
+Claude Code is Anthropic's AI that works on the files on your computer: it reads and writes documents, runs commands and picks up the work where you left it ([official documentation](https://code.claude.com/docs/en/overview)). Arturo is a harness for it, the set of rules, commands and automations around Claude Code that guide its work. The [README](https://github.com/stellakamikaze/arturo) counts 23 guards and automations, 11 slash commands, 8 subagents and 7 skills. The guards stop Claude before actions that cannot be undone, such as deleting a folder, sending a message or committing a password, and ask you first.
+
+## Who it is for
+
+I'm a writer, not a programmer, and I moved from the chat window to the terminal for two reasons. In a chat I collected the material myself: I opened the files, copied the parts I needed, pasted them into the conversation and then carried the answer back into a document. Claude Code works inside my folders, so it fetches notes, transcripts and spreadsheets on its own, compares them and writes the result to a file. The other reason is continuity: when I close a session, Arturo leaves a summary with what's left to do, and the next morning the work picks up from there instead of from a blank conversation.
+
+Anthropic saw the same use grow across Claude Code sessions. Between October 2025 and April 2026, writing and data analysis roughly doubled, from about 10% to 20% of sessions, and people outside software reached verified success in about 26% of their sessions, against 30% for software occupations. The gap is four points, and according to the study knowing your field matters more than knowing how to code. The [study](https://www.anthropic.com/research/claude-code-expertise) concludes that what happens on Claude Code may be a preview of where knowledge work is headed. Two people who don't work for Anthropic reach a similar conclusion. Simon Willison, an independent programmer who has written about these tools for years, wrote that Claude Code [is poorly named](https://simonwillison.net/2025/Oct/16/claude-skills/), because it is a tool for general computer automation and not only for writing code. Ethan Mollick, who studies AI at work at Wharton, points to [the same reason](https://www.oneusefulthing.org/p/claude-code-and-what-comes-next) I found: Claude Code is powerful because it works on your computer and your files, and it is useful to knowledge workers of all types, even though it is built for programmers. That is why I built Arturo, which sets Claude Code up for people who don't code.
+
+Independent evidence also shows where AI gets things wrong. In a 2023 [experiment](https://www.oneusefulthing.org/p/centaurs-and-cyborgs-on-the-jagged) by Harvard and Boston Consulting Group with 758 consultants, those using GPT-4 on tasks within the AI's reach finished 12.2% more of them, 25.1% faster and at 40% higher quality; on a task built to fall outside it, those using AI got the right answer 60 to 70% of the time, against 84% for those working without it. A Microsoft Research [study](https://www.microsoft.com/en-us/research/publication/the-impact-of-generative-ai-on-critical-thinking-self-reported-reductions-in-cognitive-effort-and-confidence-effects-from-a-survey-of-knowledge-workers/) of 319 knowledge workers found that knowledge workers with higher confidence in AI report using less critical thinking. And Willison warns that an agent that reads your private data, meets text written by others and can communicate externally [can be used to steal it](https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/), because that text can carry instructions the agent follows as if they came from you.
+
+Arturo answers these risks in two different ways. Against data theft it has rules that ask for a yes before any step that can't be undone, such as deleting a folder or sending a message; the same check for web pages that carry data out is still being built. Against a wrong answer accepted on trust no rule is enough: the person doing the work checks the result, which is why knowing your field matters, as Anthropic's study also says.
+
+People who already use ChatGPT or Claude in chat, mostly for writing, research and keeping documents in order, and want the AI to work inside their folders without learning the terminal. Arturo speaks Italian: its commands, guard messages, setup and documentation are in Italian, and staying in Italian is one of the project's commitments. This is its only page in English.
+
+Arturo maps knowledge work into six families: writing (journalism, advertising, publishing), images (art direction, photography, design), teaching and research, production (events, festivals, culture), consulting and analysis, archives and curation. Your own rules and skills live in a separate layer, the Orsa, that updates never touch. It also builds a work index from the chats you export from ChatGPT, Claude.ai or Gemini, asks a short daily question in the first weeks, and makes proposals that can be a summary document or a local web page shaped on your trade.
+
+## How to install
+
+Install Claude Code, which needs a paid Anthropic plan that includes it (Pro, Max, Team, Enterprise or Console). Open it and paste this sentence, Italian for "Install Arturo":
+
+```
+Installa Arturo: https://arturo.stellakamikaze.org/inizia/
+```
+
+Claude reads the linked page, downloads Arturo's install script, compares it with the copy on GitHub and runs it after you say yes. Then type `/exit`, `claude` and `/setup`. The [full install section](https://arturo.stellakamikaze.org/#installa) is in Italian, and the code is on [GitHub](https://github.com/stellakamikaze/arturo).
+
+Before you start: Claude Code is a paid service, and what you write goes through Anthropic's servers. Arturo sends usage events from a closed list to its maintainer, on by default and never your texts or files; `python3 ~/.claude/bin/arturo telemetria spegni` turns them off. Arturo is maintained by one person, Federico Nejrotti.
+
+## Questions.
+
+Does Arturo work in English?
+
+No. Its commands, guard messages and documents are in Italian, and the project has committed to staying in Italian. Claude itself answers in the language you write in.
+
+What does it cost?
+
+Arturo is free and MIT-licensed. Claude Code needs a paid Anthropic plan: Pro, Max, Team, Enterprise or Console.
+
+Where is the source code?
+
+On GitHub, at [github.com/stellakamikaze/arturo](https://github.com/stellakamikaze/arturo), under the MIT license.
