@@ -502,6 +502,11 @@ def avvelena(hooks: Path) -> int:
     morsi = 0
     for attesi, nome, vecchio, nuovo in VELENI:
         etichetta = ",".join(sorted(attesi))
+        if "shell-snapshots" in vecchio and (os.name == "nt" or not shutil.which("ps")):
+            # CN10 prova la shell in background solo dove c'è ps: su Windows questo veleno non può mordere.
+            print(f"VELENO {etichetta} SALTATO ({nome}): shell in background letta con ps, assente qui")
+            morsi += 1
+            continue
         if testi[nome].count(vecchio) != 1:
             print(f"VELENO {etichetta} NON SI APPLICA in {nome}: {vecchio[:60]!r}")
             continue
