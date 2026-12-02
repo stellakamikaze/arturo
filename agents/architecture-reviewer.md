@@ -1,6 +1,6 @@
 ---
 name: architecture-reviewer
-description: A senior architect that reviews code for structural integrity, scalability, and long-term maintainability. Use for a deep-dive analysis of a project or module's design.
+description: Rivede il codice per solidità della struttura, scalabilità e manutenibilità nel tempo. Usa per un'analisi a fondo del design di un progetto o di un modulo.
 tools: Read, Glob, Grep, Bash
 omitClaudeMd: true
 ---

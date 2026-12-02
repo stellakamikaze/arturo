@@ -91,8 +91,8 @@ Cerca la voce in quest'ordine, e usa tutto quello che trovi, con il primo che vi
    regole` (per esempio "uso le lineette", "mai il punto esclamativo"), `## Per tipo di testo` (email,
    CV e lettere, post, documenti) e `## Le mie correzioni` (un prima e un dopo per ogni correzione). Un
    file nato prima di `/voce` può avere solo tre parti. Leggilo per intero ogni volta.
-3. **La sezione "Come scrivo" del suo `~/.claude/CLAUDE.md`**, che `/setup` scrive con tre tratti e
-   un esempio.
+3. **La sezione "Come scrivo" del suo `~/.claude/CLAUDE.md`**: solo i tre tratti e l'esempio. Le righe
+   su lingua, tono e lunghezza delle risposte in chat dicono come risponde Claude, non la sua voce.
 4. **Il tipo di testo.** Post, saggi, opinioni e testi personali tengono le opinioni, i dubbi, i
    sentimenti misti, l'ironia e le divagazioni di chi scrive, e puoi aggiungere una reazione dove la
    aggiungerebbe lui. Un testo di consultazione, tecnico, legale o di fatti resta neutro e piano.

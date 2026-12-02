@@ -1262,7 +1262,7 @@ def test_f25(repo: Path) -> None:
     voce = "**Sessione senza progetto**"
     assert voce in fine and "## FASE 5" in fine, "F25 /fine non dice dove va l'handoff di una sessione senza progetto"
     regola = fine[fine.index(voce):fine.index("## FASE 5")]
-    for pezzo in ("non dalla cartella corrente", 'PROGETTO="<nome>"', "Cartella: nessuna", "## File e materiali",
+    for pezzo in ("non dalla cartella corrente", 'SLUG="<nome>"', "Cartella: nessuna", "## File e materiali",
                   "--progetto <slug>", "/inizio <slug>", "dopo un sì", "arturo contesto <nome>"):
         assert pezzo in regola, f"F25 la regola della sessione senza progetto non nomina {pezzo!r}"
     fase6 = fine[fine.index("## FASE 6"):fine.index("## FASE 7")]

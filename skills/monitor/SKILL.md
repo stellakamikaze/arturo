@@ -42,7 +42,8 @@ Il codice sta in `${CLAUDE_SKILL_DIR}/../../bin/monitor/`:
 python3 "${CLAUDE_SKILL_DIR}/../../bin/monitor/fonti.py" mostra
 ```
 
-Exit 3 vuol dire primo avvio: vai al passo 2. Exit 0 stampa le fonti scelte: vai al passo 3. Se la
+Exit 3 vuol dire primo avvio: vai al passo 2. Exit 0 stampa le fonti scelte: vai al passo 3. Exit 2
+vuol dire `fonti.json` illeggibile: di' alla persona la riga ERRORE e rifai il passo 2. Se la
 persona chiede di cambiare le fonti, rifai il passo 2 anche con il file presente.
 
 ## 2. Primo avvio: la scelta delle fonti

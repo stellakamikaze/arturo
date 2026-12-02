@@ -40,6 +40,8 @@ modo di lavorare.
 - `/inizio --tutti` riporta come ERRORE anche lo stash in conflitto e i file in conflitto.
 - `/diagnosi` vede i FAIL dell'audit anche nelle prime righe. `/proponi` senza git non spaccia per tue le
   skill di Arturo. La revisione con più agenti di `/system-audit` parte anche col plugin, senza la storia git.
+- Una compromissione si segnala in privato con `SECURITY.md`: `/aggiorna` e `/inizio` non mandano più a
+  `/segnala`, che sui temi di sicurezza si ferma. Se un hook supera il suo tempo, il metodo dice di rilanciare.
 
 **Il principio**: un freno vale solo se nessuna strada lo aggira, e si toglie solo con il sì della persona.
 

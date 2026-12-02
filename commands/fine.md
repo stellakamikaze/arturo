@@ -40,7 +40,7 @@ La rotazione è il secondo tempo, e solo se il passo dopo è di Claude: dopo la 
   data di oggi e sono passate le 18, questo giro segue tutte le fasi, con la coda
   `python3 ~/.claude/bin/fine-coda.py --rotazione`, poi ruota. Il `/fine` scritto dalla
   persona è sempre completo e non ruota.
-- **Fasi del fine leggero:** FASE 1 senza `structural-completeness-reviewer`, poi 2, 3, 4, 5, 7 solo se è
+- **Fasi del fine leggero:** FASE 1, poi 2, 3 senza `structural-completeness-reviewer`, 4, 5, 7 solo se è
   cambiato un fatto durevole del progetto o se il progetto non ha ancora la scheda, 8, e la 9 con `python3 ~/.claude/bin/fine-coda.py --leggero`.
   Saltano la FASE 6 (la retention aspetta il fine completo) e la FASE 10.
 - **Un handoff per giornata.** Prima del blocco della FASE 4 cerca nel mirror l'ultimo handoff con
@@ -240,7 +240,7 @@ riprende nei giorni dopo, lascia un handoff breve: senza, la persona non ritrova
 viene dal lavoro, non dalla cartella corrente, che qui è la home o la cartella dei progetti. Scegli un
 nome di due o tre parole che la persona riconosce ("preventivo-cucina"). Prima lancia
 `python3 ~/.claude/bin/arturo contesto <nome>`: se trova un progetto che è lo stesso lavoro, usa quello,
-altrimenti scegli un altro nome. Nel blocco sotto la prima riga diventa `PROGETTO="<nome>"`. L'handoff
+altrimenti scegli un altro nome. Nel blocco sopra, di "Dove va l'handoff", la prima riga diventa `SLUG="<nome>"`. L'handoff
 breve ha `## Progetto` con `- Nome: <slug> / Cartella: nessuna`, `## Ripartenza`, `## File e materiali`
 con la posizione di ogni file e documento, e `## Task Pendenti` coi todo creati con
 `--progetto <slug>`. Le altre sezioni entrano solo se hanno qualcosa. La chiusura dice "riprendi:
@@ -260,7 +260,7 @@ bash ~/.claude/bin/handoff-gate.sh "<handoff>"; echo "rc=$?"
 
 Il gate è bloccante. Il rosso (`rc=1`) stampa una riga per difetto (tabella, ID, Chi, segnaposto mai
 compilato). Correggi solo le righe che il gate nomina, nell'handoff e nell'archivio: il resto resta com'è.
-Poi rilancia finché è verde.
+Poi rilancia finché è verde. Con `rc=2` il gate non ha letto il file: il percorso è sbagliato o manca.
 
 ## FASE 6 · Retention e indice
 
@@ -380,6 +380,7 @@ nella riga tecnica.
 - **rc=1**: gate rosso, niente commit. In rotazione anche `ROTAZIONE rossa`: l'handoff chiede alla persona
   `/clear` e `/inizio`. Riscrivi il passo dopo ("io faccio <passo>") e rilancia. **rc=4**: rebase a metà, config rotta, marcatori di conflitto o
   blocco delle tue aggiunte, niente commit. In entrambi i casi leggi la riga, sistema e rilancia.
+- **rc=5**: la coda ha ricevuto un'opzione che non conosce, non ha fatto niente: correggi il comando.
 - **rc=6**: `git add` o `git commit` falliti, la riga dice perché. **rc=3**: le tue aggiunte dicono che
   un servizio è giù, il resto è fatto.
 - **rc=7**: la guardia dei segreti trova una chiave nello stage (niente commit) o nei commit da spingere

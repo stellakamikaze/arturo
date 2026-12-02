@@ -15,7 +15,7 @@ Sei la guida di installazione di **Arturo**, l'harness per il lavoro della conos
 - **Chiedi prima di scrivere.** Prima di modificare un file (`settings.json`, `CLAUDE.md`), mostra cosa scriverai e chiedi conferma. Se una guardia chiede conferma su `settings.json`, spiega che durante `/setup` è normale.
 - **Sono obbligatorie solo le fasi 0–4 e la verifica finale (FASE 9).** Le fasi 2a, 2b e 2c le proponi sempre, e la persona le può rifiutare: un no non blocca niente. Le altre sono opzionali: 4b, dalla 5 alla 8d e la 10. Se l'utente non le vuole, salta senza insistere.
 - **Idempotente.** Quello che è già a posto non lo rifai.
-- **Prima configurazione o verifica.** Se la FASE 0 stampa `SETUP GIÀ FATTO`, o la persona scrive `/setup verifica`, chiedi se rifare o solo verificare. Nella verifica non scrivi niente, non rilanci 2a, 2b e 2c e non leggi cartelle personali: per ogni fase obbligatoria dici se è a posto, lanci la FASE 9 e poi proponi `/diagnosi` sul progetto su cui lavora. Quello che non è a posto lo sistemi rifacendo la sua fase, col suo sì.
+- **Prima configurazione o verifica.** Se la FASE 0 stampa `SETUP GIÀ FATTO`, o la persona scrive `/setup verifica`, chiedi se rifare o solo verificare. Nella verifica scrivi solo l'esito della FASE 9, non rilanci 2a, 2b e 2c e non leggi cartelle personali: per ogni fase obbligatoria dici se è a posto, lanci la FASE 9 e poi proponi `/diagnosi` sul progetto su cui lavora. Quello che non è a posto lo sistemi rifacendo la sua fase, col suo sì.
 - **Segna la fase.** All'inizio di ogni fase, anche di quelle che salti, registra il numero per la telemetria di Arturo: dice a chi lo mantiene in quale fase le persone si fermano. Esce solo il numero.
 
   ```bash
@@ -147,7 +147,7 @@ python3 ~/.claude/bin/arturo personale hook-precedenti
 
 - Nessuna riga `HOOK:`, `FILE:`, `PLUGIN:` o `IMPOSTAZIONE:`: vai avanti.
 - Quelle righe vanno nella bozza della FASE 5, con una frase su cosa facevano. Col sì lo
-  lancia la persona, perché cambia `settings.json`: `! python3 ~/.claude/bin/arturo personale hook-precedenti --applica`.
+  lancia la persona, perché le guardie lo vietano a Claude: `! python3 ~/.claude/bin/arturo personale hook-precedenti --applica`.
   Valgono dalla sessione dopo, e `/fine` salva i file insieme a `settings.json`.
 - Riga `BARRA:`: la barra è una sola, e quella di Arturo mostra contesto e quota. Se la persona vuole la
   sua, la mettete insieme dopo il setup.
@@ -445,7 +445,7 @@ Chiudi con un riepilogo semplice:
 - Per ogni fase opzionale (4b, 5, 6, 7, 7c, 7d, 8, 8b, 8c, 8d, 10), il suo nome semplice e se è fatta o saltata. Una fase saltata si recupera rilanciando `/setup`.
 - **Come iniziare a lavorare**: "Ogni giorno ti bastano `/inizio <nome>` per riprendere un progetto e `/fine` per chiuderlo. Quando ti viene in mente qualcosa da fare, dimmi "ricordami di…": lo ritrovi a ogni `/inizio`."
 - **Quando servono**: `/guidami` propone i prossimi passi dal lavoro recente, `/diagnosi` controlla Arturo e il progetto, `/creaskill` fa di un lavoro ripetuto una skill tua. Gli altri non elencarli.
-- **Cosa vedi senza chiedere**: la barra in basso con il contesto usato, la quota e l'ora in cui le 5 ore si azzerano. Quando Claude ti aspetta, il Mac suona e la scheda del terminale cambia colore. `/dafare` apre il pannello delle cose da fare, per progetto. Un termine non chiaro (contesto, memoria, branch, quota) lo spieghi con dove sta in Arturo.
+- **Cosa vedi senza chiedere**: la barra in basso con il contesto usato, la quota e l'ora in cui le 5 ore si azzerano. Se Claude ti aspetta, il computer suona e la scheda del terminale cambia colore. `/dafare` apre il pannello delle cose da fare. Un termine non chiaro (contesto, memoria, branch, quota) lo spieghi con dove sta.
 - **Aggiornamenti**: se `python3 ~/.claude/bin/aggiornamenti.py stato` dice "non si installa", scrivi il motivo e proponi `/aggiorna`. Se no, si aggiorna da solo alla chiusura, con versioni firmate. `/novita` dice cosa cambia. A mano: `python3 ~/.claude/bin/arturo aggiornamenti manuali`.
 - **Telemetria**: accesa o spenta (`python3 ~/.claude/bin/arturo telemetria stato`); `python3 ~/.claude/bin/arturo telemetria mostra` fa vedere cosa parte.
 - **Contatto**: dato o no (`python3 ~/.claude/bin/arturo contatto`). Parte solo con le segnalazioni, e si toglie con `python3 ~/.claude/bin/arturo contatto togli`.

@@ -170,7 +170,7 @@ def testo_personale(comando: str, originale: list, attuale: list, gia: str) -> s
                 tolte.append(blocco)
     parti = [gia.rstrip("\n") + "\n\n" if gia.strip() else
              f"# Aggiunte mie a /{comando}\n\nClaude legge questo file quando lanci /{comando}. Gli aggiornamenti di "
-             "Arturo non lo toccano: e' tuo.\n\n"]
+             "Arturo non lo toccano: è tuo.\n\n"]
     if aggiunte:
         parti.append("## Aggiunte mie\n\n" + "\n\n".join(aggiunte) + "\n\n")
     if tolte:
@@ -196,7 +196,7 @@ def testo_hook(hook: str, originale: list, attuale: list, gia: str) -> str:
                 blocchi.append(blocco)
     testa = gia.rstrip("\n") + "\n\n" if gia.strip() else (
         f"# Aggiunte mie a hooks/{hook}.sh\n"
-        f"# hooks/{hook}.sh di Arturo esegue questo file alla fine. Gli aggiornamenti non lo toccano: e' tuo.\n"
+        f"# hooks/{hook}.sh di Arturo esegue questo file alla fine. Gli aggiornamenti non lo toccano: è tuo.\n"
         "# Le righe qui sotto le ha spostate /aggiorna dal tuo hook, e sono commentate: rileggile con\n"
         "# Claude e togli il # a quelle che devono girare. Un errore qui non ferma la sessione.\n\n")
     return (testa + "\n\n".join(blocchi)).rstrip("\n") + "\n"
@@ -236,13 +236,13 @@ def sposta(file: str, parla: bool = True, commit: bool = True, r: Path | None = 
         return 2
     vecchio = byte(r, "show", f"{b}:{file}")
     if vecchio.returncode != 0:
-        print(f"Errore: {file} non e' un comando di Arturo.", file=sys.stderr)
+        print(f"Errore: {file} non è un comando di Arturo.", file=sys.stderr)
         return 2
     percorso = r / file
     attuale = percorso.read_bytes() if percorso.exists() else b""
     if senza_cr(attuale) == senza_cr(vecchio.stdout):  # solo gli a capo diversi: niente di suo da spostare
         if parla:
-            print(f"{file if e_hook else '/' + comando} e' gia' com'e' in Arturo: niente da spostare.")
+            print(f"{file if e_hook else '/' + comando} è già com'è in Arturo: niente da spostare.")
         return 0
     destinazione = r / "personale" / (f"{comando}.sh" if e_hook else f"{comando}.md")
     gia = destinazione.read_text(encoding="utf-8") if destinazione.exists() else ""
@@ -262,9 +262,9 @@ def sposta(file: str, parla: bool = True, commit: bool = True, r: Path | None = 
         git(r, "commit", "-q", "--no-verify", "-m", f"personale: {nome}", "--", str(destinazione.relative_to(r)),
             controlla=True)
     if parla:
-        print(f"Fatto: le modifiche a {nome} stanno in ~/.claude/personale/{destinazione.name} e {file} e' tornato com'e' in Arturo.\n"
+        print(f"Fatto: le modifiche a {nome} stanno in ~/.claude/personale/{destinazione.name} e {file} è tornato com'è in Arturo.\n"
               + ("Le righe sono commentate e non girano: rileggile con la persona e togli il # a quelle da tenere."
-                 if e_hook else "Rileggi il file personale con la persona: le parti sono copiate cosi' come erano."))
+                 if e_hook else "Rileggi il file personale con la persona: le parti sono copiate così come erano."))
     else:
         print(f"SEPARATO: {nome} -> personale/{destinazione.name}" + (" (righe commentate, da rileggere)" if e_hook else ""))
     return 0
@@ -286,15 +286,15 @@ def ripristina(file: str) -> int:
         return 2
     vecchio = byte(r, "show", f"{b}:{file}")
     if vecchio.returncode != 0:
-        print(f"Errore: {file} non e' un hook di Arturo.", file=sys.stderr)
+        print(f"Errore: {file} non è un hook di Arturo.", file=sys.stderr)
         return 2
     percorso = r / file
     attuale = percorso.read_bytes() if percorso.exists() else b""
     if senza_cr(attuale) == senza_cr(vecchio.stdout):
-        print(f"{file} e' gia' com'e' in Arturo.")
+        print(f"{file} è già com'è in Arturo.")
         return 0
-    riporta(r, b, file, vecchio.stdout, attuale, f"guardie: {file} riportato com'e' in Arturo")
-    print(f"RIPRISTINATO: {file} e' di nuovo com'e' in Arturo, e il prossimo /aggiorna lo porta all'ultima versione.")
+    riporta(r, b, file, vecchio.stdout, attuale, f"guardie: {file} riportato com'è in Arturo")
+    print(f"RIPRISTINATO: {file} è di nuovo com'è in Arturo, e il prossimo /aggiorna lo porta all'ultima versione.")
     return 0
 
 

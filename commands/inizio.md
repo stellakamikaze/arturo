@@ -79,8 +79,8 @@ nomina i file. Sono modifiche sue (anche `/setup` ne scrive in `settings.json`) 
 salverà con un commit. Il sync riparte al prossimo `/inizio`.
 
 Se compare "possibile compromissione", l'ultimo rilascio di Arturo non ha una firma valida: diglielo
-con quelle parole e non proporre `/aggiorna`, che non lo applica. Proponi `/segnala`, oppure la
-segnalazione privata di `SECURITY.md`.
+con quelle parole e non proporre `/aggiorna`, che non lo applica. Proponi la segnalazione
+privata di `SECURITY.md`: `/segnala` si ferma sui temi di sicurezza.
 
 **Con `--tutti`** aggiorna anche ogni progetto della cartella dei progetti (`PROJECTS_BASE`):
 per ognuno mette da parte le modifiche non salvate, scarica, e le rimette al loro posto.
@@ -165,7 +165,7 @@ in `/fine`, comincia con `cd "<cartella>" &&`: senza, `arturo todo --progetto .`
   ```
 
   Se il pull non riesce, dillo alla persona: niente rebase in automatico. Se `GIT` mostra CONFLITTI
-  DI MERGE, risolvili PRIMA di tutto il resto. I commit arrivati vanno nel «Da allora».
+  DI MERGE, risolvili PRIMA di tutto il resto. I commit arrivati vanno nel "Da allora".
 - **Rami non riportati.** Un ramo coi commit di una sessione (nome `<slug>-<aaaammgg-hhmm>`, o con
   un worktree) è lavoro che `/fine` non ha riportato nella cartella principale: va in cima alla
   ripartenza, col numero dei commit. Proponi di riportarlo con `git merge --ff-only <ramo>`; se non
@@ -321,8 +321,8 @@ correggere: **8 a te**, **7 scarta**.
 ---
 
 Perché è fatta così:
-- **Prima le avvertenze.** Se la lettura della FASE 4 stampa righe «Attenzione:», riportale in cima,
-  una riga ciascuna, con parole tue: «#1 adesso è #2, dopo il merge con l'altro computer». Un'altra
+- **Prima le avvertenze.** Se la lettura della FASE 4 stampa righe "Attenzione:", riportale in cima,
+  una riga ciascuna, con parole tue: "#1 adesso è #2, dopo il merge con l'altro computer". Un'altra
   sessione sullo stesso progetto (FASE 1) sta lì accanto.
 - **Da allora** (2-4 frasi) unisce la Ripartenza degli handoff e cosa è cambiato dopo: i commit
   arrivati, i todo chiusi (anche quelli chiusi ora dal confronto col git log), le scadenze arrivate,
@@ -330,25 +330,25 @@ Perché è fatta così:
 - **Salvato in automatico.** Con la riga `SALVATO IN AUTOMATICO` il "Da allora" comincia così: "L'ultima
   volta non hai chiuso con /fine: ecco cosa stavi facendo", con l'ultima richiesta e il lavoro aperto
   in parole semplici. Poi una riga: "Il primo /fine di oggi lo completa".
-- **I todo stanno per filone**, numerati, con l'ID. I filoni vengono dalle righe «filone» della
+- **I todo stanno per filone**, numerati, con l'ID. I filoni vengono dalle righe "filone" della
   RIPARTENZA, coi nomi che la persona riconosce. Senza filoni, un gruppo solo col nome del progetto.
-  Entrano tutti i todo aperti del progetto. I todo di «generale» chiudono la lista, nel gruppo «Fuori
-  dai progetti». Le scadenze passate salgono in cima al loro filone.
+  Entrano tutti i todo aperti del progetto. I todo di "generale" chiudono la lista, nel gruppo "Fuori
+  dai progetti". Le scadenze passate salgono in cima al loro filone.
 - **Ogni todo ha il verbo all'infinito** e una riga sotto solo se serve: a cosa serve, o cosa manca.
-- **La marca viene da chi agisce.** FACCIO IO dà «Faccio io». DECIDI TU, POI FACCIO IO dà «Decidi
-  tu». TOCCA A TE dà «Tocca a te: <perché>», col perché del todo quando c'è. Se Claude prepara una parte
-  prima del gesto della persona (una bozza, una pagina aperta), vale «Preparo io, poi tu: <perché>».
-  FERMO dà «Fermo: aspetta X», con X dal motivo del todo.
-- **Un Chi che sembra sbagliato si stima.** Un todo segnato «tocca a te» che Claude può fare da solo,
-  senza password, pagamenti, invii a terzi o decisioni della persona, porta la marca «Faccio io
-  (stima)». Nell'archivio cambia solo dopo il suo sì.
+- **La marca viene da chi agisce.** FACCIO IO dà "Faccio io". DECIDI TU, POI FACCIO IO dà "Decidi
+  tu". TOCCA A TE dà "Tocca a te: <perché>", col perché del todo quando c'è. Se Claude prepara una parte
+  prima del gesto della persona (una bozza, una pagina aperta), vale "Preparo io, poi tu: <perché>".
+  FERMO dà "Fermo: aspetta X", con X dal motivo del todo.
+- **Un Chi che sembra sbagliato si stima.** Un todo segnato "tocca a te" che Claude può fare da solo,
+  senza password, pagamenti, invii a terzi o decisioni della persona, porta la marca "Faccio io
+  (stima)". Nell'archivio cambia solo dopo il suo sì.
 - **Bozze in attesa** in cima al loro filone, con la data: oltre tre giorni proponi di riscriverle.
-- **Todo di Claude fermi.** Se la FASE 1 stampa FACCIO IO FERMI, la lista li segna con «fermo da N g».
+- **Todo di Claude fermi.** Se la FASE 1 stampa FACCIO IO FERMI, la lista li segna con "fermo da N g".
   Uno che chiede le mani della persona (una prova a banco, un gesto, un accesso) era assegnato male:
-  marcalo «Tocca a te (stima)» e proponi la correzione «N a te» (proposta n. 52, 4/11/2026).
+  marcalo "Tocca a te (stima)" e proponi la correzione "N a te" (proposta n. 52, 4/11/2026).
 - **Da dove partirei** è uno solo, col motivo: il todo di DA DOVE PARTIRE della FASE 1, o uno migliore.
-- **Il pannello.** [solo se il controllo della FASE 4 stampa «mod caricato»] dopo la lista scrivi
-  «Per chiuderli o spostarli con un tasto: /dafare».
+- **Il pannello.** [solo se il controllo della FASE 4 stampa "mod caricato"] dopo la lista scrivi
+  "Per chiuderli o spostarli con un tasto: /dafare".
 - **Skill del progetto.** Se una skill serve davvero a questo progetto ora (per lo stack, l'handoff o
   i todo), nominala in una riga. Altrimenti niente.
 - **La riga di sistema compare solo se qualcosa non va** (sync, pull, conflitti, config): sale in

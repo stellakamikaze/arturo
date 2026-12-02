@@ -14,7 +14,7 @@ persona potrebbe non essere tecnica: parla semplice e spiega ogni parola tecnica
 Il progetto è il primo argomento, se è il nome di un progetto. Altrimenti è la cartella
 corrente. Il resto dell'argomento descrive il problema, se la persona ne ha uno.
 
-**Legge e propone, non ripara da sola.** Le parti 1-4 sono in sola lettura. Ogni correzione
+**Legge e propone, non ripara da sola.** Le parti 1-4 non cambiano i tuoi file: scrivono solo la cache della deriva e la telemetria, se è accesa. Ogni correzione
 parte solo dopo il sì della persona, e nessun file si cancella: si sposta, o resta.
 
 ---

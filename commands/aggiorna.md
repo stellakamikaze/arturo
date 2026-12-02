@@ -121,8 +121,8 @@ fi
 Se compare `POSSIBILE COMPROMISSIONE`, **fermati e non applicare niente**, neanche col suo sì.
 L'ultimo rilascio pubblicato non ha la firma di chi mantiene Arturo, o la firma non torna con la
 chiave che ha già: è il segno di un repository manomesso. Diglielo con queste parole: "possibile
-compromissione: non aggiornare, segnala a chi mantiene Arturo". Proponi `/segnala`, oppure la
-segnalazione privata descritta in `SECURITY.md`. Non cercare un'altra strada per aggiornare
+compromissione: non aggiornare, segnala a chi mantiene Arturo". Proponi la segnalazione privata
+descritta in `SECURITY.md`: `/segnala` si ferma sui temi di sicurezza. Non cercare un'altra strada per aggiornare
 (`main`, un tag più vecchio, un `git pull`): la verifica esiste per questo.
 
 Se compare `FIRMA NON VERIFICABILE`, il suo computer non sa controllare la firma: servono git 2.34
