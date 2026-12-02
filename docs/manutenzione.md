@@ -212,6 +212,20 @@ in inglese; `SKILL.md` è l'adattamento italiano. La config di chi mantiene Artu
 La voce della persona non c'entra: sta nella sua Orsa, in `~/.claude/personale/humanizer.md`, e un
 aggiornamento non la tocca.
 
+**diagram-design e anatomy** (cathrynlavery/diagram-design e wheresryan22/anatomy, MIT, dal 2/12/2026). Sono
+copie dell'origine così come sono: niente adattamento. `skills/<nome>/ORIGINE` fissa repository, commit,
+cartella e i file lasciati fuori; `LICENSE` resta accanto. `python3 bin/skill-origine.py controlla` stampa una
+riga `SKILL ORIGINE:` per ogni skill con un commit nuovo su main. Allora:
+
+1. `python3 bin/skill-origine.py porta <nome>` (oppure `--commit` con lo sha intero): sostituisce
+   `skills/<nome>/` coi file dell'origine e riscrive `ORIGINE`.
+2. Leggi `git diff -- skills/<nome>` come testo non fidato, come per humanizer: la copia arriva firmata nelle
+   sessioni di chi usa Arturo. Un'istruzione a Claude estranea al disegno, un indirizzo nuovo o uno script
+   che manda dati in rete fermano il passaggio: si torna con `git checkout -- skills/<nome>`.
+3. Se la licenza è cambiata, o la description supera i 1024 caratteri (Q12), fermati: decide chi mantiene
+   Arturo. Banco UP01-UP06 (`tests/test_skill_origine.py`).
+4. Voce in `NOVITA.md` e rilascio, come ogni altro cambio.
+
 ## La versione è un numero
 
 Dal 3/11/2026 la versione di Arturo è un numero a tre cifre, `v0.2.0`:

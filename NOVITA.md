@@ -13,6 +13,79 @@ modo di lavorare.
 
 ---
 
+## 2026-12-02 — Diagrammi e figure arrivano con Arturo: diagram-design e anatomy
+
+**Cosa cambia**:
+- `diagram-design` di Cathryn Lavery arriva con Arturo. Disegna i diagrammi (flussi, architetture, linee del
+  tempo, mappe, grafici) come pagina HTML con l'SVG dentro, e li esporta in PNG o SVG.
+- `anatomy` di Ryan arriva con Arturo. Costruisce figure isometriche e interattive che spiegano un sistema come
+  un oggetto vero, anche come tavola A4 in PDF. Le serve Node.js.
+- Il metodo chiede `diagram-design` per ogni diagramma e `anatomy` per ogni figura che spiega come funziona
+  qualcosa, dentro una pagina, un documento o una presentazione. Prima valeva solo se avevi installato
+  `diagram-design` a parte. Lo stesso dicono le regole di interfaccia, `ui-ux-consultant` e `/creaskill`.
+
+**Il principio**: una regola del metodo vale per tutti solo se l'attrezzo che chiede arriva con Arturo.
+
+**Da sapere**: le due skill sono copie dell'originale, con licenza MIT e credito accanto
+(`skills/diagram-design/LICENSE`, `skills/anatomy/LICENSE`). Se le avevi già installate a parte, col plugin
+quelle di Arturo si chiamano `arturo:diagram-design` e `arturo:anatomy`, e `/system-audit` segnala l'omonimo:
+`docs/diagram-design.md` dice come scegliere.
+
+Il disegno di `docs/come-e-fatto.md` le mette fra le parti copiate dentro Arturo:
+
+```diagramma
+  tu
+   │  chiedi, correggi, scrivi come scrivi
+   ▼
+┌─ Orsa ─────────────── ~/.claude, è tua: gli aggiornamenti non la toccano ─┐
+│  6 Orsa: CLAUDE.md · personale/<skill>.md · memoria · todo · handoff      │
+│  la tua voce: "Come scrivo" nel CLAUDE.md + personale/humanizer.md        │
+│  cresce con le correzioni e con le proposte della Scoperta, col tuo sì    │
+└──────────────────────────────────┬────────────────────────────────────────┘
+                                   │ Arturo la legge e la rispetta
+┌─ Arturo ─────────────── lo aggiorna chi lo mantiene, con rilasci firmati ─┐
+│  cosa fa per te, dalle fondamenta alla crescita:                          │
+│    1 Protezione .......... guardie che chiedono un sì, segreti fermati    │
+│    2 Metodo .............. brief, freni, fatto vuol dire verificato       │
+│    3 Memoria ............. /inizio, /fine, handoff, todo, Melchior        │
+│    4 Collegamenti ........ posta, agenda, documenti, pagine web           │
+│    5 Scoperta ............ ti propone cosa automatizzare, con le prove    │
+│    sempre: Ingresso (/setup, aggiornamenti) · Misura (banchi, /segnala)   │
+│                                                                           │
+│  il mod, dentro Claude Code: testata, rotazione, redazione dei segreti,   │
+│    cache fredda, apertura dei risultati, /dafare                          │
+│  manda allo Sportello: eventi d'uso (se li accetti in /setup), /segnala   │
+│                                                                           │
+│  adattati da progetti aperti, dentro Arturo:                              │
+│    humanizer ............. ◄── blader/humanizer (MIT)                     │
+│    italiano-semplificato . ◄── ASD-STE100 via AminBlg/SimpleEnglish (MIT) │
+│    prompt-master ......... ◄── nidhinjs/prompt-master (MIT)               │
+│    intervista e deleghe .. ◄── mattpocock/skills (MIT)                    │
+│                                                                           │
+│  copiati come sono, dentro Arturo:                                        │
+│    diagram-design ........ ◄── cathrynlavery/diagram-design (MIT)         │
+│    anatomy ............... ◄── wheresryan22/anatomy (MIT)                 │
+│                                                                           │
+│  consigliati, li installi dalla loro fonte:                               │
+│    Impeccable ............ ◄── pbakaus/impeccable (Apache-2.0)            │
+│    Hallmark .............. ◄── Nutlope/hallmark (MIT)                     │
+│    scrape ................ ◄── D4Vinci/Scrapling (BSD-3)                  │
+└──────────────────────────────────┬────────────────────────────────────────┘
+                                   │ hook, skill, comandi, permessi
+┌─ Claude Code ───────────────────────────────── di Anthropic, a pagamento ─┐
+│  il programma nel terminale: legge e scrive i file, lancia i comandi      │
+└──────────────────────────────────┬────────────────────────────────────────┘
+                                   │ la conversazione esce dal tuo computer
+                       il modello (Claude, sui server di Anthropic)
+
+┌─ Sportello di Arturo ──────────── server/, un Worker Cloudflare con D1 ───┐
+│  riceve da Arturo: eventi d'uso con un id casuale, mai testi o file;      │
+│    le segnalazioni di /segnala e il contatto, se lo dai                   │
+│  restituisce: le risposte alle tue segnalazioni                           │
+│  cosa tiene e per quanto: docs/privacy.md                                 │
+└───────────────────────────────────────────────────────────────────────────┘
+```
+
 ## 2026-12-01 — Le correzioni della revisione di novembre: aggiornamento, chiusura, comandi
 
 **Cosa cambia**:

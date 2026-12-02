@@ -30,7 +30,7 @@ from radici import radice_arturo, radice_orsa  # noqa: E402
 SEZIONI = ("Finito quando", "Attrezzi")
 NOME = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
 # Skill che la persona installa dall'autore (/setup fase 8c): non le ha scritte lei, non si toccano.
-UPSTREAM = {"impeccable", "hallmark", "diagram-design"}
+UPSTREAM = {"impeccable", "hallmark", "diagram-design", "anatomy"}
 FUORI = {"shared", "synced"}
 # Un attrezzo è un file: un nome con l'estensione, anche con un percorso davanti.
 FILE = re.compile(r"(?<![\w./~-])((?:~/|/|\./)?(?:[\w.-]+/)*[\w-][\w.-]*\.[A-Za-z][A-Za-z0-9]{0,5})(?![\w/-])")
