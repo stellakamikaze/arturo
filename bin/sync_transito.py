@@ -65,8 +65,30 @@ QUI = Path(__file__).resolve().parent
 sys.path.append(str(QUI.parent / "hooks"))
 from radici import radice_orsa  # noqa: E402
 
-# Il bash del PATH: un "bash" senza percorso, su Windows, apre il bash.exe di WSL in System32 (#6455).
-BASH_VERO = shutil.which("bash") or "bash"
+def bash_vero(sistema=os.name, cerca=shutil.which):
+    """Il bash per lanciare gh. Su Windows "bash" senza percorso apre il bash.exe di WSL in System32 (#6455), e
+    anche shutil.which lo trova lì quando System32 viene prima di Git nel PATH: senza distribuzioni WSL gh non
+    parte, la visibilità resta sconosciuta e il push salta (segnalazione n. 120). Lì si prende il bash di Git."""
+    trovato = cerca("bash")
+    if sistema != "nt":
+        return trovato or "bash"
+    basso = (trovato or "").lower().replace("/", "\\")
+    if trovato and "\\system32\\" not in basso and "\\windowsapps\\" not in basso:
+        return trovato
+    candidati = []
+    git_exe = cerca("git")
+    for cartella in Path(git_exe).parents if git_exe else ():
+        candidati += [cartella / "usr" / "bin" / "bash.exe", cartella / "bin" / "bash.exe"]
+    for base in (os.environ.get("ProgramW6432"), os.environ.get("ProgramFiles")):
+        if base:
+            candidati += [Path(base) / "Git" / "usr" / "bin" / "bash.exe", Path(base) / "Git" / "bin" / "bash.exe"]
+    for c in candidati:
+        if c.is_file():
+            return str(c)
+    return trovato or "bash"
+
+
+BASH_VERO = bash_vero()
 
 CL = Path(os.environ.get("SYNC_TRANSITO_CLAUDE") or radice_orsa())
 SYNC = CL / ".git-sync"
