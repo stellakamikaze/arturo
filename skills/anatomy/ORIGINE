@@ -1,0 +1,15 @@
+repository https://github.com/wheresryan22/anatomy
+commit 1482e8469b0a9e0d8cc18ea2740a01423d29ae80
+percorso .
+fuori .github/*
+fuori .gitignore
+fuori .gitattributes
+fuori tests/*
+fuori evals/*
+fuori agents/*
+fuori README.md
+fuori CODE_OF_CONDUCT.md
+fuori CONTRIBUTING.md
+fuori SECURITY.md
+fuori examples/*/*.html
+fuori examples/*/*.pdf

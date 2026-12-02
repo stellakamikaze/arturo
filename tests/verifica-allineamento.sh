@@ -213,6 +213,8 @@ BANCHI=(
   # Gli script si leggono col bash 3.2 del Mac (10/11/2026, segnalazione n. 68).
   test_bash32_2026_11_10.py
   test_humanizer_origine.py
+  # diagram-design e anatomy agganciate all'origine (2/12/2026, #4684): UP01-UP06.
+  test_skill_origine.py
   # Percorsi fra virgolette e alla maniera di Windows nelle guardie (9/11/2026, #5096).
   test_guardie_virgolette_2026_11_09.py
   # Le forme che le guardie leggevano prima del lotto L2 del 7/11 (10/11/2026, #5097).
@@ -722,6 +724,8 @@ VELENI=(
   test_monitor_giro_2026_11_03.py
   # humanizer agganciato all'origine (4/11/2026): un controlla che non confronta fa rosso HO01.
   test_humanizer_origine.py
+  # diagram-design e anatomy (2/12/2026, #4684): un controlla che non confronta fa rosso UP01.
+  test_skill_origine.py
   # Strati F3 (5/11/2026): senza la verifica del tag Claude Code installa un tag non firmato (FD06).
   test_fiducia_2026_11_05.py
   # Strati F4 (5/11/2026): una migrazione che non torna indietro da sola lascia il plugin installato (MG06).
