@@ -89,7 +89,7 @@ class Lab:
         seme = base / "seme"
         for parte in ("bin", "hooks", "firme"):
             (seme / parte).mkdir(parents=True)
-        for f in ("bin/aggiorna-applica.sh", "bin/aggiornamenti.py", "hooks/controlla-config.py"):
+        for f in ("bin/aggiorna-applica.sh", "bin/sync-config.sh", "bin/aggiornamenti.py", "hooks/controlla-config.py"):
             if (repo / f).exists():
                 shutil.copy(str(repo / f), str(seme / f))
         pub = read(Path(str(self.chiave) + ".pub")).split()

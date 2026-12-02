@@ -14,6 +14,9 @@ HS06 radice a 0.2.24, la sessione gira da 0.2.25: radice passa a 0.2.25;
 HS07 radice a una cartella sparita: radice passa alla cartella della sessione;
 HS08 radice a un clone fuori dalla cartella dei plugin: radice passa alla cartella della sessione;
 HS09 radice a 0.2.9, la sessione gira da 0.2.10: il confronto è numerico, radice passa a 0.2.10.
+HS10-HS11 (revisione del 10/11/2026, FIN-10), rossi sulla base 985856f e sulle basi più vecchie:
+HS10 la chiusura da una sottocartella di un repo senza CLAUDE.md mostra il promemoria (radice da rev-parse);
+HS11 la chiusura fuori da un progetto lancia lo stesso le aggiunte personali (personale/session-end.sh).
 
 Invariante (verde su ogni base): HS01.
 Sulla base 749e18d sono rossi HS02, HS03, HS04 e HS06-HS09 (radice non c'era ancora).
@@ -31,12 +34,13 @@ import tempfile
 import time
 from pathlib import Path
 
-CASI = ["HS01", "HS02", "HS03", "HS04", "HS05", "HS06", "HS07", "HS08", "HS09"]
-DISCRIMINANTI = {"749e18d": ["HS02", "HS03", "HS04", "HS06", "HS07", "HS08", "HS09"], "c8b3a55": ["HS05"]}
+CASI = ["HS01", "HS02", "HS03", "HS04", "HS05", "HS06", "HS07", "HS08", "HS09", "HS10", "HS11"]
+DISCRIMINANTI = {"749e18d": ["HS02", "HS03", "HS04", "HS06", "HS07", "HS08", "HS09", "HS10", "HS11"],
+                 "c8b3a55": ["HS05", "HS10", "HS11"], "985856f": ["HS10", "HS11"]}
 if os.name == "nt":
     # Prima dell'1/12/2026 (#6455) su Windows il puntatore usciva nella forma di Git Bash (/tmp/...): sulla
     # base c8b3a55 sono rossi tutti i casi della radice, non solo HS05.
-    DISCRIMINANTI["c8b3a55"] = ["HS05", "HS06", "HS07", "HS08", "HS09"]
+    DISCRIMINANTI["c8b3a55"] = ["HS05", "HS06", "HS07", "HS08", "HS09", "HS10", "HS11"]
 BASH = shutil.which("bash") or "bash"
 
 
@@ -130,6 +134,28 @@ def prova_radice(avvio: str) -> list[str]:
     return rossi
 
 
+def prova_fuori(fine: str) -> list[str]:
+    rossi = []
+    with tempfile.TemporaryDirectory() as tmp:
+        home, repo, fuori = Path(tmp, "home"), Path(tmp, "repo"), Path(tmp, "fuori")
+        (home / ".claude" / "session-env").mkdir(parents=True)
+        sotto = repo / "src" / "parte"
+        sotto.mkdir(parents=True)
+        fuori.mkdir()
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        esito = lancia("session-end.sh", fine, home, sotto, {"session_id": "x", "hook_event_name": "SessionEnd"})
+        if "PROMEMORIA FINE SESSIONE" not in esito.stdout:
+            rossi.append(f"HS10 da una sottocartella del repo niente promemoria: {esito.stdout[-120:]!r}")
+        segno = home / "segno-personale"
+        (home / ".claude" / "personale").mkdir()
+        (home / ".claude" / "personale" / "session-end.sh").write_text(
+            'printf ok > "$HOME/segno-personale"\n', encoding="utf-8")
+        lancia("session-end.sh", fine, home, fuori, {"session_id": "x", "hook_event_name": "SessionEnd"})
+        if not segno.exists():
+            rossi.append("HS11 fuori da un progetto le aggiunte personali non girano")
+    return rossi
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--repo", default=str(Path(__file__).resolve().parents[1]))
@@ -143,7 +169,8 @@ def main() -> int:
                                   capture_output=True, text=True, encoding="utf-8", check=True).stdout
         return (repo / "hooks" / nome).read_text(encoding="utf-8")
 
-    rossi = prova(testo("session-end.sh"), testo("session-start.sh")) + prova_radice(testo("session-start.sh"))
+    rossi = (prova(testo("session-end.sh"), testo("session-start.sh")) + prova_radice(testo("session-start.sh"))
+             + prova_fuori(testo("session-end.sh")))
     if argomenti.baseline_ref:
         codici = [r.split()[0] for r in rossi]
         attesi = DISCRIMINANTI.get(argomenti.baseline_ref[:7])

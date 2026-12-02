@@ -15,6 +15,11 @@ FP07 l'indice toglie dal filone le parole dello slug, divide una cartella conten
 FP08 inventario-sessione.py oltre il suo tetto di tempo esce da solo con 124.
 FP09 l'inventario elenca i Google Doc creati con gws e con un tuo script di ~/.claude/arturo/inventario.local, senza l'id
      del modello copiato.
+Dalla revisione del 10/11/2026 (step 10, 1/12/2026):
+FP10 su Windows l'inventario legge i percorsi di Git Bash: /c/Users/x è C:/Users/x, /tmp/x sta nella cartella
+     temporanea; sugli altri sistemi il percorso resta com'è (FIN-1);
+FP11 con un elenco del dry-run scritto e vuoto --applica dice "Elenco del dry-run vuoto", non "nessun elenco" (FIN-6).
+FP12 /fine chiede il timeout di 600000 del tool Bash per la coda e per l'inventario (FIN-2).
 
 Sulla base 0a4f73f (il dev prima di L3) sono rossi tutti i casi.
 """
@@ -29,11 +34,11 @@ import sys
 import tempfile
 from pathlib import Path
 
-CASI = ["FP01", "FP02", "FP03", "FP04", "FP05", "FP06", "FP07", "FP08", "FP09"]
+CASI = ["FP01", "FP02", "FP03", "FP04", "FP05", "FP06", "FP07", "FP08", "FP09", "FP10", "FP11", "FP12"]
 BASH = shutil.which("bash") or "bash"
 FILE = ["bin/handoff-gate.sh", "bin/handoff-retention.py", "bin/index-rigenera.py", "bin/todo_store.py",
         "bin/handoff_profilo.py", "hooks/melchior_match.py", "hooks/radici.py",
-        "bin/inventario-sessione.py"]
+        "bin/inventario-sessione.py", "commands/fine.md"]
 PROFILO = ("# il profilo della config di Federico\n"
            "colonna-id = Ticket\n"
            "chi = Claude|Federico: (segreto|OTP/2FA|consenso OAuth|pagamento|invio a terzi|direzione|persone|gesto fisico)\n"
@@ -241,6 +246,39 @@ def prova(b: Banco) -> list:
         online = {}
     if online.get(nuovo_gws) != "Google Doc" or online.get(nuovo_mio) != "Google Doc" or modello in online:
         rossi.append(f"FP09 oggetti online: rc={r.returncode} {online} {r.stderr.strip()[-120:]!r}")
+
+    # FP10
+    prova = (
+        "import importlib.util, sys\n"
+        f"sys.path.insert(0, {str(b.radice / 'hooks')!r})\n"
+        f"spec = importlib.util.spec_from_file_location('inv', {str(b.radice / 'bin' / 'inventario-sessione.py')!r})\n"
+        "m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)\n"
+        "m._TMP_GIT_BASH.append('T:/tmpgb')\n"
+        "print(m.da_git_bash('/c/Users/x/u.txt', windows=True), m.da_git_bash('/d', windows=True),\n"
+        "      m.da_git_bash('/tmp/a.txt', windows=True), m.da_git_bash('/c/Users/x', windows=False),\n"
+        "      m.da_git_bash('//server/q', windows=True), m.da_git_bash('rel/x', windows=True))\n")
+    r = subprocess.run([sys.executable, "-B", "-c", prova], capture_output=True, text=True, encoding="utf-8",
+                       errors="replace", env=b.env(), timeout=60)
+    if r.stdout.split() != ["C:/Users/x/u.txt", "D:/", "T:/tmpgb/a.txt", "/c/Users/x", "//server/q", "rel/x"]:
+        rossi.append(f"FP10 percorsi di Git Bash: rc={r.returncode} {r.stdout.strip()!r} {r.stderr.strip()[-160:]!r}")
+
+    # FP11
+    for g in range(1, 9):
+        b.handoff_libro(f"2026-11-0{g}_10-00")
+    vuoto = b.tmp / "elenco-vuoto.txt"
+    vuoto.write_text("", encoding="utf-8")
+    prima = b.presenti()
+    r = b.retention("--applica", "--elenco", str(vuoto))
+    if "Elenco del dry-run vuoto: niente da spostare." not in r.stdout or "nessun elenco" in r.stdout \
+            or b.presenti() != prima:
+        rossi.append(f"FP11 elenco vuoto: rc={r.returncode} {r.stdout.strip()[-200:]!r}")
+
+    # FP12
+    fine = (b.radice / "commands" / "fine.md").read_text(encoding="utf-8")
+    nove = fine.split("## FASE 9", 1)[-1].split("```bash", 1)[0]
+    uno = fine.split("inventario-sessione.py; echo", 1)[-1][:300]
+    if "600000" not in nove or "600000" not in uno:
+        rossi.append("FP12 /fine non chiede il timeout lungo per la coda o per l'inventario")
     return rossi
 
 

@@ -33,8 +33,8 @@ import tarfile
 import tempfile
 from pathlib import Path
 
-CASI = ["FT01", "FT02", "FT03", "FT04", "FT05", "FT06", "FT07", "FT08", "FT09", "FT10", "FT11"]
-DISCRIMINANTI = ["FT01", "FT03", "FT04", "FT05", "FT06", "FT07", "FT08", "FT09", "FT11"]
+CASI = ["FT01", "FT02", "FT03", "FT04", "FT05", "FT06", "FT07", "FT08", "FT09", "FT10", "FT11", "FT12"]
+DISCRIMINANTI = ["FT01", "FT03", "FT04", "FT05", "FT06", "FT07", "FT08", "FT09", "FT11", "FT12"]
 SU = ('import json, sys\n'
       'open(sys.argv[0] + ".argomenti", "w", encoding="utf-8").write(json.dumps(sys.argv[1:]))\n'
       'if "aggiungi" in sys.argv:\n'
@@ -92,10 +92,10 @@ class Lab:
         self.fonte.write_text(codice, encoding="utf-8")
         f.write_text(f"# la mia fonte\ncomando = {Path(sys.executable).as_posix()} {self.fonte.as_posix()}\n", encoding="utf-8")
 
-    def arturo(self, *a: str, entrata: str | None = None) -> subprocess.CompletedProcess:
+    def arturo(self, *a: str, entrata: str | None = None, cwd: Path | None = None) -> subprocess.CompletedProcess:
         return subprocess.run([sys.executable, "-B", str(self.cl / "bin" / "arturo"), *a], capture_output=True, text=True,
                               encoding="utf-8", errors="replace", env=self.env(), timeout=120, input=entrata,
-                              cwd=str(self.home))
+                              cwd=str(cwd or self.home))
 
 
 def prova(lab: Lab) -> list:
@@ -193,6 +193,26 @@ def prova(lab: Lab) -> list:
     r = lab.arturo("contesto", "--stdin", entrata="ti ricordi cosa abbiamo deciso\n")
     if r.returncode != 2 or "PROGETTO partitura" in r.stdout or "compito: ti ricordi cosa abbiamo deciso" not in r.stdout:
         rossi.append(f"FT11 parola corta: rc={r.returncode} {r.stdout[:200]!r}")
+    # FT12 con la fonte esterna "progetto" risponde Arturo e "--progetto ." arriva tradotto (INI-2)
+    lab.locale(SU)
+    cartella = lab.home / "Documents" / "ClaudeCode" / "libro"
+    spia = Path(str(lab.fonte) + ".argomenti")
+    spia.unlink(missing_ok=True)
+    p = lab.arturo("todo", "progetto", cwd=cartella)
+    chiesta = spia.exists()
+    r = lab.arturo("todo", "--progetto", ".", "--json", cwd=cartella)
+    try:
+        visti = json.loads(spia.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        visti = None
+    r2 = lab.arturo("todo", "--progetto=.", cwd=cartella)
+    try:
+        visti2 = json.loads(spia.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        visti2 = None
+    if p.returncode != 0 or p.stdout.strip() != "libro" or chiesta or visti != ["--progetto", "libro", "--json"] \
+            or visti2 != ["--progetto=libro"]:
+        rossi.append(f"FT12 progetto tradotto: rc={p.returncode} {p.stdout.strip()!r} fonte={chiesta} {visti} {visti2}")
     return rossi
 
 

@@ -8,7 +8,6 @@ argument-hint: "[nome della skill] (opzionale)"
 Una skill nata da te (con `/creaskill` o a mano) vive solo sul tuo computer. Se serve anche ad
 altri, questo comando la porta a chi mantiene Arturo come proposta: lui la legge, la prova e,
 se entra, esce per tutti in un aggiornamento, citata nelle `/novita` col numero della proposta.
-È nata alla sera del Computer Club del 27/10/2026.
 
 Chi ti parla **potrebbe non essere una persona tecnica**. Parla semplice, una domanda per volta.
 
@@ -24,13 +23,16 @@ import os, sys
 from pathlib import Path
 sys.path.insert(0, os.path.expanduser("~/.claude/bin"))
 import telemetria
-di_arturo = telemetria.file_di_arturo() or set()
+di_arturo = telemetria.file_di_arturo()
+if di_arturo is None:
+    sys.exit("NON SO: git non risponde e non distinguo le skill tue da quelle di Arturo")
 for skill in sorted((Path.home() / ".claude" / "skills").glob("*/SKILL.md")):
     if f"skills/{skill.parent.name}/SKILL.md" not in di_arturo:
         print(skill.parent.name)
 EOF
 ```
 
+Se esce `NON SO`, dillo alla persona e chiedile il nome della skill: non proporre una skill a caso.
 Se la persona l'ha nominata, usa quella. Se ce n'è una sola, proponi quella. Se non ce n'è
 nessuna, diglielo e proponi `/creaskill`. Una skill che arriva con Arturo non si propone: per
 cambiarla serve `/segnala`.

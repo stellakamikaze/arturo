@@ -56,75 +56,11 @@ strada scelta. Poi FERMATI: le fasi sotto non si applicano.
 
 ## FASE 0: Sync Config
 
-`/inizio` non applica mai gli aggiornamenti di Arturo: li controlla e li segnala. I rilasci
-firmati si installano da soli alla chiusura della sessione, gli altri li applica `/aggiorna` dopo
-il sì dell'utente (Impegno 2 del README). Se `origin` è un repository
-suo (vedi `/setup` FASE 7), `/inizio` sincronizza quello: sono le sue macchine, non codice di
-altri.
+Lo script controlla gli aggiornamenti di Arturo e li segnala, senza applicarli. Se `origin` è un
+repository della persona (`/setup` FASE 7), sincronizza la config da lì.
 
 ```bash
-# Col plugin il codice sta fuori da ~/.claude, che non è il repository di Arturo: niente git, l'aggiornamento
-# si controlla sul catalogo firmato (review del 7/11/2026, finding 76).
-PLUGIN=0
-[ -n "${ARTURO_CODICE:-}" ] && [ "$(cd "$ARTURO_CODICE" 2>/dev/null && pwd -P)" != "$(cd ~/.claude 2>/dev/null && pwd -P)" ] && PLUGIN=1
-if [ "$PLUGIN" = 1 ]; then
-  VERIFICA=$(python3 ~/.claude/bin/aggiornamenti.py plugin --verifica 2>&1); FIRMA=$?
-  case "$FIRMA" in
-    0) case "$VERIFICA" in *"GIÀ AGGIORNATO"*) ;; *"DA RIMETTERE"*) echo "ARTURO: la copia del plugin non è come il rilascio firmato: /aggiorna la reinstalla e la controlla" ;; *) echo "ARTURO: c'è la versione $(printf '%s\n' "$VERIFICA" | tail -1) — i rilasci firmati si installano da soli alla chiusura, o subito con /aggiorna" ;; esac ;;
-    3) echo "ARTURO: possibile compromissione: non aggiornare, segnala a chi mantiene Arturo ($(printf '%s\n' "$VERIFICA" | tail -1))" ;;
-    4) echo "ARTURO: questo computer non sa controllare la firma dei rilasci (servono git 2.34 e OpenSSH 8.2): Arturo non si aggiorna finché non li aggiorni. Non è un problema di sicurezza" ;;
-    *) echo "Config sync: controllo aggiornamenti non riuscito: $(printf '%s\n' "$VERIFICA" | tail -1)" ;;
-  esac
-else
-ORIGIN_URL=$(git -C ~/.claude remote get-url origin 2>/dev/null || echo "")
-case "$ORIGIN_URL" in
-  *github.com[:/]stellakamikaze/arturo|*github.com[:/]stellakamikaze/arturo.git) ORIGIN_ARTURO=1 ;;
-  *) ORIGIN_ARTURO=0 ;;
-esac
-export GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="ssh -o BatchMode=yes"
-if [ "$ORIGIN_ARTURO" = 1 ] || [ -z "$ORIGIN_URL" ]; then
-  git -C ~/.claude fetch --quiet --tags origin main 2>&1 || echo "Config sync: controllo aggiornamenti non riuscito (rete?)"
-else
-  # Gli archivi della persona non fermano il pull, come in bin/aggiorna-applica.sh (segnalazione n. 14).
-  MODIFICATI=$(git -C ~/.claude status --porcelain --untracked-files=no -- . ':(exclude)data/handoffs' ':(exclude)data/todo' ':(exclude)data/memory' | cut -c4-)
-  if [ -n "$MODIFICATI" ]; then
-    echo "Config sync: non ho scaricato dal tuo repository. Questi file della config hanno modifiche non ancora salvate con un commit:"
-    printf '%s\n' "$MODIFICATI" | sed 's/^/  /'
-    echo "Config sync: non ho toccato niente. Le salva /fine, poi il prossimo /inizio scarica."
-  elif ! git -C ~/.claude fetch --quiet origin main 2>&1; then
-    echo "Config sync: non riesco a scaricare dal tuo repository (rete?). Non ho toccato niente."
-  else
-    # Il rebase gira in una copia di prova: ~/.claude cambia solo con un risultato integro.
-    APPLICA=$(mktemp)
-    cp ~/.claude/bin/aggiorna-applica.sh "$APPLICA" 2>/dev/null
-    if [ ! -s "$APPLICA" ]; then
-      echo "Config sync: manca bin/aggiorna-applica.sh, non ho scaricato. Non ho toccato niente."
-    else
-      SYNC_OUTPUT=$(bash "$APPLICA" ~/.claude sync origin/main 2>&1)
-      case $? in
-        0) printf '%s\n' "$SYNC_OUTPUT" | grep -q '^APPLICATO' && echo "Config sync: scaricate le modifiche delle tue altre macchine." ;;
-        1) echo "Config sync: il sync dal tuo repository non è riuscito. La config è com'era prima."
-           printf '%s\n' "$SYNC_OUTPUT" ;;
-        *) echo "Config sync: il sync dal tuo repository non è riuscito, e NON sono riuscito a riportare la config a prima."
-           printf '%s\n' "$SYNC_OUTPUT" ;;
-      esac
-    fi
-    rm -f "$APPLICA"
-  fi
-fi
-git -C ~/.claude remote get-url upstream >/dev/null 2>&1 && git -C ~/.claude fetch --quiet --tags upstream main 2>&1
-# Conta solo l'ultimo tag firmato (bin/aggiornamenti.py firmato): i commit di main dopo il tag non si applicano mai.
-TAG=$(python3 ~/.claude/bin/aggiornamenti.py firmato 2>/dev/null); FIRMA=$?
-if [ "$FIRMA" = 0 ]; then
-  BEHIND=$(git -C ~/.claude rev-list --count "HEAD..$TAG" 2>/dev/null || echo 0)
-  [ "${BEHIND:-0}" -gt 0 ] && echo "ARTURO: c'è la versione $TAG — i rilasci firmati si installano da soli alla chiusura, o subito con /aggiorna"
-elif [ "$FIRMA" = 3 ]; then
-  echo "ARTURO: possibile compromissione: non aggiornare, segnala a chi mantiene Arturo (l'ultimo rilascio non ha una firma valida)"
-elif [ "$FIRMA" = 4 ]; then
-  echo "ARTURO: questo computer non sa controllare la firma dei rilasci (servono git 2.34 e OpenSSH 8.2): Arturo non si aggiorna finché non li aggiorni. Non è un problema di sicurezza"
-fi
-fi
-python3 ~/.claude/hooks/controlla-config.py --quiet || exit 1
+bash ~/.claude/bin/sync-config.sh
 ```
 
 Se l'ultima riga stampa `CONFIG ROTTA`, fermati: spiega all'utente il problema in parole
@@ -143,8 +79,8 @@ nomina i file. Sono modifiche sue (anche `/setup` ne scrive in `settings.json`) 
 salverà con un commit. Il sync riparte al prossimo `/inizio`.
 
 Se compare "possibile compromissione", l'ultimo rilascio di Arturo non ha una firma valida: diglielo
-con quelle parole e non proporre `/aggiorna`, che non lo applica. Proponi `/segnala`, oppure la
-segnalazione privata di `SECURITY.md`.
+con quelle parole e non proporre `/aggiorna`, che non lo applica. Proponi la segnalazione
+privata di `SECURITY.md`: `/segnala` si ferma sui temi di sicurezza.
 
 **Con `--tutti`** aggiorna anche ogni progetto della cartella dei progetti (`PROJECTS_BASE`):
 per ognuno mette da parte le modifiche non salvate, scarica, e le rimette al loro posto.
@@ -229,7 +165,7 @@ in `/fine`, comincia con `cd "<cartella>" &&`: senza, `arturo todo --progetto .`
   ```
 
   Se il pull non riesce, dillo alla persona: niente rebase in automatico. Se `GIT` mostra CONFLITTI
-  DI MERGE, risolvili PRIMA di tutto il resto. I commit arrivati vanno nel «Da allora».
+  DI MERGE, risolvili PRIMA di tutto il resto. I commit arrivati vanno nel "Da allora".
 - **Rami non riportati.** Un ramo coi commit di una sessione (nome `<slug>-<aaaammgg-hhmm>`, o con
   un worktree) è lavoro che `/fine` non ha riportato nella cartella principale: va in cima alla
   ripartenza, col numero dei commit. Proponi di riportarlo con `git merge --ff-only <ramo>`; se non
@@ -385,8 +321,8 @@ correggere: **8 a te**, **7 scarta**.
 ---
 
 Perché è fatta così:
-- **Prima le avvertenze.** Se la lettura della FASE 4 stampa righe «Attenzione:», riportale in cima,
-  una riga ciascuna, con parole tue: «#1 adesso è #2, dopo il merge con l'altro computer». Un'altra
+- **Prima le avvertenze.** Se la lettura della FASE 4 stampa righe "Attenzione:", riportale in cima,
+  una riga ciascuna, con parole tue: "#1 adesso è #2, dopo il merge con l'altro computer". Un'altra
   sessione sullo stesso progetto (FASE 1) sta lì accanto.
 - **Da allora** (2-4 frasi) unisce la Ripartenza degli handoff e cosa è cambiato dopo: i commit
   arrivati, i todo chiusi (anche quelli chiusi ora dal confronto col git log), le scadenze arrivate,
@@ -394,25 +330,25 @@ Perché è fatta così:
 - **Salvato in automatico.** Con la riga `SALVATO IN AUTOMATICO` il "Da allora" comincia così: "L'ultima
   volta non hai chiuso con /fine: ecco cosa stavi facendo", con l'ultima richiesta e il lavoro aperto
   in parole semplici. Poi una riga: "Il primo /fine di oggi lo completa".
-- **I todo stanno per filone**, numerati, con l'ID. I filoni vengono dalle righe «filone» della
+- **I todo stanno per filone**, numerati, con l'ID. I filoni vengono dalle righe "filone" della
   RIPARTENZA, coi nomi che la persona riconosce. Senza filoni, un gruppo solo col nome del progetto.
-  Entrano tutti i todo aperti del progetto. I todo di «generale» chiudono la lista, nel gruppo «Fuori
-  dai progetti». Le scadenze passate salgono in cima al loro filone.
+  Entrano tutti i todo aperti del progetto. I todo di "generale" chiudono la lista, nel gruppo "Fuori
+  dai progetti". Le scadenze passate salgono in cima al loro filone.
 - **Ogni todo ha il verbo all'infinito** e una riga sotto solo se serve: a cosa serve, o cosa manca.
-- **La marca viene da chi agisce.** FACCIO IO dà «Faccio io». DECIDI TU, POI FACCIO IO dà «Decidi
-  tu». TOCCA A TE dà «Tocca a te: <perché>», col perché del todo quando c'è. Se Claude prepara una parte
-  prima del gesto della persona (una bozza, una pagina aperta), vale «Preparo io, poi tu: <perché>».
-  FERMO dà «Fermo: aspetta X», con X dal motivo del todo.
-- **Un Chi che sembra sbagliato si stima.** Un todo segnato «tocca a te» che Claude può fare da solo,
-  senza password, pagamenti, invii a terzi o decisioni della persona, porta la marca «Faccio io
-  (stima)». Nell'archivio cambia solo dopo il suo sì.
+- **La marca viene da chi agisce.** FACCIO IO dà "Faccio io". DECIDI TU, POI FACCIO IO dà "Decidi
+  tu". TOCCA A TE dà "Tocca a te: <perché>", col perché del todo quando c'è. Se Claude prepara una parte
+  prima del gesto della persona (una bozza, una pagina aperta), vale "Preparo io, poi tu: <perché>".
+  FERMO dà "Fermo: aspetta X", con X dal motivo del todo.
+- **Un Chi che sembra sbagliato si stima.** Un todo segnato "tocca a te" che Claude può fare da solo,
+  senza password, pagamenti, invii a terzi o decisioni della persona, porta la marca "Faccio io
+  (stima)". Nell'archivio cambia solo dopo il suo sì.
 - **Bozze in attesa** in cima al loro filone, con la data: oltre tre giorni proponi di riscriverle.
-- **Todo di Claude fermi.** Se la FASE 1 stampa FACCIO IO FERMI, la lista li segna con «fermo da N g».
+- **Todo di Claude fermi.** Se la FASE 1 stampa FACCIO IO FERMI, la lista li segna con "fermo da N g".
   Uno che chiede le mani della persona (una prova a banco, un gesto, un accesso) era assegnato male:
-  marcalo «Tocca a te (stima)» e proponi la correzione «N a te» (proposta n. 52, 4/11/2026).
+  marcalo "Tocca a te (stima)" e proponi la correzione "N a te" (proposta n. 52, 4/11/2026).
 - **Da dove partirei** è uno solo, col motivo: il todo di DA DOVE PARTIRE della FASE 1, o uno migliore.
-- **Il pannello.** [solo se il controllo della FASE 4 stampa «mod caricato»] dopo la lista scrivi
-  «Per chiuderli o spostarli con un tasto: /dafare».
+- **Il pannello.** [solo se il controllo della FASE 4 stampa "mod caricato"] dopo la lista scrivi
+  "Per chiuderli o spostarli con un tasto: /dafare".
 - **Skill del progetto.** Se una skill serve davvero a questo progetto ora (per lo stack, l'handoff o
   i todo), nominala in una riga. Altrimenti niente.
 - **La riga di sistema compare solo se qualcosa non va** (sync, pull, conflitti, config): sale in

@@ -383,6 +383,19 @@ def todo(argv: list) -> int:
     # Con ~/.claude/arturo/fonte-task.local i task stanno in un altro strumento: stessi argomenti, stesso codice d'uscita.
     esterna = ts.comando_fonte()
     if esterna:
+        # Il progetto della cartella lo sa solo Arturo: `progetto` risponde qui, e `--progetto .` arriva alla
+        # fonte già tradotto nello slug di /inizio e /fine (INI-2). Dopo un "--" separato restano argomenti.
+        if argv and argv[0] == "progetto":
+            print(progetto_corrente())
+            return 0
+        fine = argv.index("--") if "--" in argv else len(argv)
+        testa = argv[:fine]
+        for i, x in enumerate(testa):
+            if x == "--progetto=.":
+                testa[i] = f"--progetto={progetto_corrente()}"
+            elif x == "." and i and testa[i - 1] == "--progetto":
+                testa[i] = progetto_corrente()
+        argv = testa + argv[fine:]
         try:
             # UTF-8 anche per una fonte in Python su Windows, dove la pipe è in cp1252
             return subprocess.run([*esterna, *argv], timeout=120,

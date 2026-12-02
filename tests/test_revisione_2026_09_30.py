@@ -307,11 +307,12 @@ def test_r05(repo: Path) -> None:
         (cartella / "settings.json").write_text("{}", encoding="utf-8")
         r = subprocess.run([sys.executable, str(controllo), "--quiet", str(cartella)], capture_output=True, text=True)
         assert r.returncode == 0 and not r.stdout, "R05 config sana segnalata"
-    for comando in ("inizio.md", "fine.md", "aggiorna.md"):
+    # Dal 2/12/2026 /inizio controlla la config dentro bin/sync-config.sh (INI-4).
+    for comando in ("../bin/sync-config.sh", "fine.md", "aggiorna.md"):
         assert "controlla-config.py" in read(repo / "commands" / comando), f"R05 {comando} non controlla la config"
     assert "controlla-config.py" in read(repo / "hooks" / "session-start.sh"), "R05 l'avvio non controlla la config"
-    inizio = read(repo / "commands" / "inizio.md")
-    fase0 = inizio[inizio.index("## FASE 0"):inizio.index("## FASE 1")]
+    # Dal 2/12/2026 il sync della FASE 0 sta in bin/sync-config.sh (INI-4).
+    fase0 = read(repo / "bin" / "sync-config.sh")
     assert "ORIGIN_ARTURO" in fase0, "R05 /inizio applica gli aggiornamenti di Arturo senza chiedere"
 
 

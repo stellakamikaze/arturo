@@ -12,7 +12,9 @@ chi mantiene Arturo, verificati con la chiave che hai già installata (firme/ril
                ammette una sessione aperta, quella che parte (l'avvio, dopo un rinvio)
   manuali      niente si installa da solo: resta l'avviso, e aggiorni tu con /aggiorna
   automatici   torna all'aggiornamento automatico (la scelta di partenza)
-  firmato      l'ultimo rilascio, solo se la sua firma è valida: è l'unico che /aggiorna applica
+  firmato      l'ultimo rilascio, solo se la sua firma è valida: è l'unico che /aggiorna applica; esce con 6
+               se la storia pubblicata è stata riscritta (STORIA RISCRITTA)
+  storia-vista cancella il segno della storia riscritta, dopo il sì della persona in /aggiorna
   riapri       esce con 0 e lo dice se un rilascio aspetta una chiusura vera di Claude Code (/fine --rotazione)
   plugin       col plugin: aggiorna il catalogo, verifica che il tag indicato sia firmato e porti lo sha
                del catalogo, poi claude plugin update e il controllo della copia installata col suo
@@ -238,7 +240,7 @@ def scarica(r: Path, src: str) -> None:
         git(r, "fetch", "--quiet", "--tags", src, "main", timeout=90, https=True)
     dopo = git(r, "rev-parse", "-q", "--verify", f"{src}/main").stdout.strip()
     if prima and dopo and prima != dopo and git(r, "merge-base", "--is-ancestor", prima, dopo).returncode != 0:
-        scrivi(r / "session-env" / "aggiornamento-storia-riscritta.json", {"prima": prima, "dopo": dopo})
+        scrivi(file_storia(r), {"prima": prima, "dopo": dopo})
 
 
 def ultimo_tag(r: Path, src: str) -> str:
@@ -306,7 +308,7 @@ def calcola(r: Path) -> dict:
     stato["commit"] = commit
     if not commit or git(r, "merge-base", "--is-ancestor", commit, "HEAD").returncode == 0:
         return dict(stato, stato="aggiornato", motivo="")
-    if (r / "session-env" / "aggiornamento-storia-riscritta.json").exists():
+    if file_storia(r).exists():
         return dict(stato, stato="bloccato", motivo="la storia pubblicata di Arturo è stata riscritta")
     base = git(r, "merge-base", "HEAD", f"{src}/main").stdout.strip()
     if not base or git(r, "merge-base", "--is-ancestor", base, commit).returncode != 0:
@@ -614,7 +616,9 @@ def cmd_firmato(r: Path) -> int:
     Senza rilasci esce con 1, con una firma che manca o non torna esce con 3 e lo dice, se la firma
     non si può verificare su questo computer esce con 4. Un rilascio già installato si stampa senza
     verifica, come in calcola: un tag vecchio senza firma non è un allarme. Non scarica niente: il
-    fetch lo fa chi chiama. main non si applica mai, solo questo tag."""
+    fetch lo fa chi chiama. main non si applica mai, solo questo tag.
+    Col segno della storia riscritta esce con 6 (revisione del 10/11/2026, AGG-1): prima /aggiorna applicava se il
+    controllo automatico aveva già scaricato, perché il suo confronto vedeva main già aggiornato."""
     tag = ultimo_tag(r, sorgente(r))
     if not tag:
         print("NESSUN RILASCIO: la sorgente degli aggiornamenti non ha tag di rilascio. Non applico niente.",
@@ -624,6 +628,10 @@ def cmd_firmato(r: Path) -> int:
     if commit and git(r, "merge-base", "--is-ancestor", commit, "HEAD").returncode == 0:
         print(tag)
         return 0
+    if file_storia(r).exists():
+        print("STORIA RISCRITTA: la versione pubblicata di Arturo non discende più da quella che questa copia "
+              "conosceva. Non applico niente.", file=sys.stderr)
+        return 6
     motivo, compromesso = verifica_firma(r, tag)
     if motivo and compromesso:
         print(f"POSSIBILE COMPROMISSIONE: {COMPROMISSIONE.split(': ', 1)[1]} ({motivo}). Non applico niente: "
@@ -634,6 +642,22 @@ def cmd_firmato(r: Path) -> int:
               "git e OpenSSH, poi rilancia /aggiorna.", file=sys.stderr)
         return 4
     print(tag)
+    return 0
+
+
+def file_storia(r: Path) -> Path:
+    return r / "session-env" / "aggiornamento-storia-riscritta.json"
+
+
+def cmd_storia_vista(r: Path) -> int:
+    """Il sì della persona alla storia riscritta (AGG-1): il segno si cancella, e il calcolo dopo non blocca
+    più ogni rilascio. Prima il file restava per sempre e la copia non si aggiornava più da sola."""
+    f = file_storia(r)
+    if not f.exists():
+        print("Nessun segno di storia riscritta.")
+        return 0
+    f.unlink()
+    print("Segno della storia riscritta cancellato: rilancia il controllo di /aggiorna.")
     return 0
 
 
@@ -1728,6 +1752,8 @@ def main(argv: list) -> int:
             return cmd_applica(r, ammesse=1)
         if argv == ["firmato"]:
             return cmd_firmato(r)
+        if argv == ["storia-vista"]:
+            return cmd_storia_vista(r)
         if argv in (["manuali"], ["automatici"]):
             scrivi(file_scelta(r), {"modo": argv[0]})
             print("Aggiornamenti a mano: la barra in basso e l'avvio ti dicono quando ce n'è uno, e lo scarichi con "

@@ -10,7 +10,7 @@ Cinque sezioni, in quest'ordine. Una sezione senza niente di vero resta fuori.
 1. **Chi sono**: nome, mestiere o ruolo, se programma o no.
 2. **I miei progetti**: i progetti in corso, ognuno con la sua cartella.
 3. **Strumenti**: sistema operativo, programmi, servizi e formati che usa.
-4. **Come scrivo**: lingua, tono, lunghezza delle risposte in chat, preferenze (niente emoji, accenti corretti), più tre tratti della scrittura con un esempio. La voce completa dei testi per l'esterno (email, CV, post) la costruisce `/voce` in `~/.claude/personale/humanizer.md`, che vince su questa sezione.
+4. **Come scrivo**: prima come risponde Claude (lingua, tono, lunghezza delle risposte in chat, niente emoji, accenti corretti), poi la sua voce in tre tratti con un esempio. `humanizer` legge solo i tre tratti. La voce completa dei testi per l'esterno (email, CV, post) la costruisce `/voce` in `~/.claude/personale/humanizer.md`, che vince su questa sezione.
 5. **Regole**: cose che Claude deve o non deve fare, comprese le consigliate qui sotto che la persona tiene.
 
 Con il ritratto di `~/.claude/shared/setup-ritratto.md` le sezioni nascono dalle sue righe. Senza ritratto

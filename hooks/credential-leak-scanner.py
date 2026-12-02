@@ -82,6 +82,29 @@ def _senza_immagini(valore):
         return DATA_URI.sub("", valore)
     return valore
 
+
+def _testi(valore, profondita=50):
+    """Il testo vero di un output strutturato: le stringhe foglia e le chiavi, una per riga. Una chiave con un
+    valore semplice esce come `chiave: valore`, così i pattern `api_key: ...` la leggono ancora. json.dumps
+    scriveva `\\"` al posto delle virgolette, e un segreto fra virgolette sfuggiva ai pattern (HK-8).
+    Oltre `profondita` livelli il resto esce com'è, senza ricorsione."""
+    if profondita <= 0:
+        return [str(valore)]
+    if isinstance(valore, dict):
+        righe = []
+        for k, v in valore.items():
+            if isinstance(v, (str, int, float)) and not isinstance(v, bool):
+                righe.append(f"{k}: {v}")
+            else:
+                righe.append(str(k))
+                righe.extend(_testi(v, profondita - 1))
+        return righe
+    if isinstance(valore, list):
+        return [r for v in valore for r in _testi(v, profondita - 1)]
+    if valore is None or isinstance(valore, bool):
+        return []
+    return [str(valore)]
+
 def main():
     try:
         if _HAS_SIGALRM:
@@ -96,7 +119,7 @@ def main():
     tool_output = _senza_immagini(data.get("tool_response") or data.get("tool_output") or "")
 
     if isinstance(tool_output, (dict, list)):
-        text = json.dumps(tool_output)
+        text = "\n".join(_testi(tool_output))
     else:
         text = str(tool_output)
 

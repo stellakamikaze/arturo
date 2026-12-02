@@ -93,7 +93,8 @@ for dir in "$ROOT"/*/; do
     echo "  Già aggiornato"
     CONFLICTS=$(git -C "$dir" diff --name-only --diff-filter=U 2>/dev/null)
     if [ -n "$CONFLICTS" ]; then
-      echo "  CONFLITTI:"
+      echo "ERRORE: $name ha file in conflitto, risolvi con /inizio $name"
+    echo "  CONFLITTI:"
       echo "$CONFLICTS" | sed 's/^/    /'
       ERRORS=$((ERRORS + 1))
     fi
@@ -140,7 +141,7 @@ for dir in "$ROOT"/*/; do
 
   if [ "$STASHED" = "1" ]; then
     if rimetti_stash "$dir" | grep -qiE "conflitto|conflict"; then
-      echo "  ATTENZIONE: stash pop con conflitti - risolvi a mano"
+      echo "ERRORE: $name - stash pop con conflitti, risolvi a mano con /inizio $name"
       ERRORS=$((ERRORS + 1))
     else
       echo "  Stash ripristinato"
@@ -156,6 +157,7 @@ for dir in "$ROOT"/*/; do
 
   CONFLICTS=$(git -C "$dir" diff --name-only --diff-filter=U 2>/dev/null)
   if [ -n "$CONFLICTS" ]; then
+    echo "ERRORE: $name ha file in conflitto, risolvi con /inizio $name"
     echo "  CONFLITTI:"
     echo "$CONFLICTS" | sed 's/^/    /'
     ERRORS=$((ERRORS + 1))

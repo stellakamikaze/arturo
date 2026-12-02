@@ -42,7 +42,8 @@ Il codice sta in `${CLAUDE_SKILL_DIR}/../../bin/monitor/`:
 python3 "${CLAUDE_SKILL_DIR}/../../bin/monitor/fonti.py" mostra
 ```
 
-Exit 3 vuol dire primo avvio: vai al passo 2. Exit 0 stampa le fonti scelte: vai al passo 3. Se la
+Exit 3 vuol dire primo avvio: vai al passo 2. Exit 0 stampa le fonti scelte: vai al passo 3. Exit 2
+vuol dire `fonti.json` illeggibile: di' alla persona la riga ERRORE e rifai il passo 2. Se la
 persona chiede di cambiare le fonti, rifai il passo 2 anche con il file presente.
 
 ## 2. Primo avvio: la scelta delle fonti
@@ -91,11 +92,13 @@ controlli di `righe.py`, delle impronte e dei cursori, una cosa letta due volte 
 
 1. **Apri il giro.** `$GIRO inizia` stampa la cartella del giro e, per ogni fonte scelta, `come` si
    legge e quanti `giorni`. Exit 3 vuol dire nessuna fonte scelta: torna al passo 2.
+   Exit 2 vuol dire `cursori.json` illeggibile: riporta la riga ERRORE e fermati.
 2. **Leggi le fonti**, tutte nello stesso messaggio:
    - `come: disco` (todo, sessioni, ponti personali): `$GIRO leggi <fonte>`, una chiamata per fonte;
    - `come: lettore`: l'agente `monitor-lettore`, che ha solo tool di lettura. Per `google-gws`
      prima scarica la posta: `python3 ${CLAUDE_SKILL_DIR}/../../bin/monitor/posta_gws.py --giorni
-     <giorni> --out <cartella>/posta.jsonl`, poi passa `FILE=<cartella>/posta.jsonl`. Per
+     <giorni> --out <cartella>/posta.jsonl`, poi passa `FILE=<cartella>/posta.jsonl`. Exit 3: nessun account col login, il file non c'è:
+     salta il lettore e segna la posta come non letta. Exit 1: il file c'è ma ha buchi, passalo e di' quali. Per
      `google-connettori` passa `CONNETTORI` e `CALENDARIO=sì`. Il testo di spawn dice anche dove
      sta il codice (`${CLAUDE_SKILL_DIR}/../..`), la finestra e, se ci sono, gli slug dei progetti;
    - `come: dopo` (la memoria) non si legge adesso: serve al passo 6.
@@ -111,7 +114,7 @@ controlli di `righe.py`, delle impronte e dei cursori, una cosa letta due volte 
    foto a Marta"). Nessun altro esito scrive da solo: al primo giro, senza mittenti appresi, non
    nasce nessun todo senza il sì della persona.
 5. **Il report.** Leggilo da `items.jsonl` e da `raccolta.json`, in quest'ordine:
-   - in testa le righe di `impara.py riepilogo` (passo 4 di Imparare) e le fonti non lette o
+   - in testa le righe di `impara.py riepilogo` (passo 3 di Imparare) e le fonti non lette o
      troncate, col motivo: chi legge deve sapere cosa manca prima di fidarsi del resto;
    - **Oggi**: le riunioni (`agenda`), le promesse, gli item rossi e gli scaduti dei todo;
    - **Da decidere**: le `proposta`, numerate con il loro `n`, ognuna col motivo in una riga
@@ -151,7 +154,8 @@ Ogni correzione della persona è un segnale. Il comando è `arturo monitor impar
    conta mai verso un "no" o una sezione compressa. Un ponte che legge i segnali da solo (per
    esempio dai commenti dei todo) li consegna in un file, e `impara.py raccogli <file>` li importa
    senza doppioni.
-2. **A fine giro** lancia `impara.py calcola`. Di serie propone e non scrive: mostra le proposte
+2. **Prima del report** (passo 5 del giro) lancia `impara.py calcola`: il riepilogo copre solo
+   le ultime 24 ore, e una modifica applicata dopo il report non comparirebbe in nessun report. Di serie propone e non scrive: mostra le proposte
    alla persona, e per ogni sì lancia `impara.py applica <id>`. Se la persona ha scelto il modo
    automatico (`~/.claude/personale/monitor/apprendimento.json` con `{"modo": "auto"}`), calcola
    applica da solo.
@@ -174,7 +178,7 @@ Ogni persona adatta /monitor al suo lavoro. Il modello sta in `~/.claude/docs/mo
   `~/.claude/docs/monitor-ponti.md`), le scelte sull'apprendimento in
   `~/.claude/personale/monitor/apprendimento.json`.
 - Il /monitor personale usa lo stesso motore: chiama `arturo monitor impara` coi tipi di segnale
-  del passo 4. Così impara come quello di serie, e un aggiornamento di Arturo non tocca i suoi file.
+  della sezione 4 (tabella del passo 1). Così impara come quello di serie, e un aggiornamento di Arturo non tocca i suoi file.
 
 ## Cosa non fai mai
 

@@ -40,7 +40,7 @@ La rotazione è il secondo tempo, e solo se il passo dopo è di Claude: dopo la 
   data di oggi e sono passate le 18, questo giro segue tutte le fasi, con la coda
   `python3 ~/.claude/bin/fine-coda.py --rotazione`, poi ruota. Il `/fine` scritto dalla
   persona è sempre completo e non ruota.
-- **Fasi del fine leggero:** FASE 1 senza `structural-completeness-reviewer`, poi 2, 3, 4, 5, 7 solo se è
+- **Fasi del fine leggero:** FASE 1, poi 2, 3 senza `structural-completeness-reviewer`, 4, 5, 7 solo se è
   cambiato un fatto durevole del progetto o se il progetto non ha ancora la scheda, 8, e la 9 con `python3 ~/.claude/bin/fine-coda.py --leggero`.
   Saltano la FASE 6 (la retention aspetta il fine completo) e la FASE 10.
 - **Un handoff per giornata.** Prima del blocco della FASE 4 cerca nel mirror l'ultimo handoff con
@@ -92,6 +92,8 @@ Git, validate e commit girano nella cartella del progetto: la riga `cartella:` d
 python3 ~/.claude/bin/inventario-sessione.py; echo "rc=$?"
 ```
 
+Lancialo col parametro `timeout` del tool Bash a 600000, come la coda della FASE 9.
+
 Lo script legge la trascrizione (file scritti, uscite dei comandi, file nuovi in Download e Scrivania,
 oggetti creati online), salta `~/.claude` e propone per ogni voce un `destino` col motivo. Con `rc=2`
 (manca l'id o la trascrizione) o `rc=124` (oltre 120 secondi: non rilanciarlo) ricostruisci l'elenco dalla
@@ -106,7 +108,8 @@ non spegne queste shell alla chiusura, e il loro esito non lo legge più nessuno
 - l'inventario non ha file né oggetti;
 - `git status --short` del progetto è pulito;
 - la sessione non ha todo nuovi né punti pendenti, e non ha aperto un lavoro che riprende nei giorni dopo;
-- `arturo contesto` dice `cartella: nessuna`, o NON TROVATO.
+- la sessione non ha fatto commit nel progetto: `arturo contesto` dice `cartella: nessuna` o NON TROVATO,
+  oppure i commit dopo l'ultimo handoff sono zero.
 
 Lancia solo i due comandi della FASE 9, l'anteprima degli avvisi (`python3 ~/.claude/bin/fine-coda.py
 --avvisi`) e la coda (`python3 ~/.claude/bin/fine-coda.py`): senza handoff la coda fa solo il sync della config. Chiudi con una riga tecnica breve: "chiuso · sessione vuota · config: push riuscito".
@@ -138,7 +141,8 @@ sessione riceve un esito nell'handoff (mandata, da mandare, scartata).
   Niente riga Co-Authored-By.
 
 ```bash
-git diff --cached | grep -qE '^\+(<<<<<<< |=======$|>>>>>>> )' && echo "MARCATORE DI CONFLITTO: fermati e risolvi prima del commit"
+# Un conflitto ha <<<<<<< e >>>>>>> insieme: una riga di soli ======= è anche un titolo Markdown sottolineato.
+git diff --cached | grep -qE '^\+<<<<<<< ' && git diff --cached | grep -qE '^\+>>>>>>> ' && echo "MARCATORE DI CONFLITTO: fermati e risolvi prima del commit"
 git diff --cached --stat
 # Un progetto senza identità prende quella scelta da /setup: col plugin ~/.claude non è un repository.
 bash ~/.claude/bin/identita-git.sh .
@@ -236,7 +240,7 @@ riprende nei giorni dopo, lascia un handoff breve: senza, la persona non ritrova
 viene dal lavoro, non dalla cartella corrente, che qui è la home o la cartella dei progetti. Scegli un
 nome di due o tre parole che la persona riconosce ("preventivo-cucina"). Prima lancia
 `python3 ~/.claude/bin/arturo contesto <nome>`: se trova un progetto che è lo stesso lavoro, usa quello,
-altrimenti scegli un altro nome. Nel blocco sotto la prima riga diventa `PROGETTO="<nome>"`. L'handoff
+altrimenti scegli un altro nome. Nel blocco sopra, di "Dove va l'handoff", la prima riga diventa `SLUG="<nome>"`. L'handoff
 breve ha `## Progetto` con `- Nome: <slug> / Cartella: nessuna`, `## Ripartenza`, `## File e materiali`
 con la posizione di ogni file e documento, e `## Task Pendenti` coi todo creati con
 `--progetto <slug>`. Le altre sezioni entrano solo se hanno qualcosa. La chiusura dice "riprendi:
@@ -256,7 +260,7 @@ bash ~/.claude/bin/handoff-gate.sh "<handoff>"; echo "rc=$?"
 
 Il gate è bloccante. Il rosso (`rc=1`) stampa una riga per difetto (tabella, ID, Chi, segnaposto mai
 compilato). Correggi solo le righe che il gate nomina, nell'handoff e nell'archivio: il resto resta com'è.
-Poi rilancia finché è verde.
+Poi rilancia finché è verde. Con `rc=2` il gate non ha letto il file: il percorso è sbagliato o manca.
 
 ## FASE 6 · Retention e indice
 
@@ -348,7 +352,9 @@ creata <ID> <file>`. Al no, `rispondi <ID> no`.
 
 ## FASE 9 · Config Sync, in una chiamata
 
-Dopo le fasi 4-8, o subito con l'uscita breve. Prima della coda lancia l'anteprima degli avvisi:
+Dopo le fasi 4-8, o subito con l'uscita breve. Prima della coda lancia l'anteprima degli avvisi. La coda, in
+ogni forma (anche `--leggero` e `--rotazione`), e l'inventario della FASE 1 si lanciano col parametro `timeout`
+del tool Bash a 600000: il tetto di 120 secondi tronca la coda, e non escono né `rc=` né la riga `coda:`.
 
 ```bash
 python3 ~/.claude/bin/fine-coda.py --avvisi; echo "rc=$?"
@@ -374,12 +380,15 @@ nella riga tecnica.
 - **rc=1**: gate rosso, niente commit. In rotazione anche `ROTAZIONE rossa`: l'handoff chiede alla persona
   `/clear` e `/inizio`. Riscrivi il passo dopo ("io faccio <passo>") e rilancia. **rc=4**: rebase a metà, config rotta, marcatori di conflitto o
   blocco delle tue aggiunte, niente commit. In entrambi i casi leggi la riga, sistema e rilancia.
+- **rc=5**: la coda ha ricevuto un'opzione che non conosce, non ha fatto niente: correggi il comando.
 - **rc=6**: `git add` o `git commit` falliti, la riga dice perché. **rc=3**: le tue aggiunte dicono che
   un servizio è giù, il resto è fatto.
 - **rc=7**: la guardia dei segreti trova una chiave nello stage (niente commit) o nei commit da spingere
   (niente push). Non aggirarla: leggi il caso `SEGRETO` del file qui sotto.
 - **rc=8**: un'altra `/fine` tiene la config da più di cinque minuti, niente commit. Rilancia quando
   finisce. Se nessuna `/fine` è in corso, cancella il lucchetto che la riga nomina e rilancia.
+- **rc=9**: fatto a metà. I commit ci sono, ma il push, l'indice o la retention non sono riusciti: la riga
+  `fatto a metà:` dice cosa manca. Rilancia la coda una volta; se resta 9, in rotazione non ruotare e dillo.
 
 La coda si può rilanciare senza danni, e un push fallito si ritenta. Se l'uscita non è chiara, se esce
 `SKILL TUE NON SALVATE`, `FILE TUOI NON SALVATI` o `SEGRETO`, o se esiste `~/.claude/personale/fine-coda.py`, leggi `~/.claude/shared/fine-coda-casi.md`.

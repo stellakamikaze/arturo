@@ -84,26 +84,32 @@ def test_sg03(repo: Path) -> None:
         assert "Shell cwd was reset" in testo and 'cd "<cartella' in testo, \
             f"SG03 /{nome} non dice cosa fare se la shell torna alla cartella di partenza"
     assert "/add-dir" in inizio, "SG03 /inizio non propone /add-dir per una cartella fuori dalla sessione"
-    stile = read(repo / "output-styles" / "conciso.md")
+    stile = stile_browser(repo)
     assert "/chrome" in stile and "claude --continue" in stile, \
         "SG03 lo stile non dice che dopo /chrome serve claude --continue"
 
 
+def stile_browser(repo: Path) -> str:
+    """Lo stile Conciso più il file dei casi di browser e macchina, che dal 2/12/2026 sta in shared/ (DOC-2)."""
+    casi = repo / "shared" / "browser-e-macchina.md"
+    return read(repo / "output-styles" / "conciso.md") + ("\n" + read(casi) if casi.is_file() else "")
+
+
 def test_sg04(repo: Path) -> None:
-    stile = read(repo / "output-styles" / "conciso.md")
+    stile = stile_browser(repo)
     for pezzo in ("deviceId", "list_connected_browsers", "inUse", "select_browser", "segnalazione n. 44"):
         assert pezzo in stile, f"SG04 lo stile non dice come restare sul Chrome scelto: manca {pezzo}"
 
 
 def test_sg05(repo: Path) -> None:
-    stile = read(repo / "output-styles" / "conciso.md")
+    stile = stile_browser(repo)
     for pezzo in ("scegli la macchina", "`python3 ~/.config/herdr-app/mods/arturo/volta_davanti.py leggi`",
                   "Se dice \"ignota\", o lo script manca, chiedi una", "\"Apro sul MacBook, in"):
         assert pezzo in stile, f"SG05 lo stile non dice come scegliere la macchina davanti: manca {pezzo}"
 
 
 def test_sg06(repo: Path) -> None:
-    stile = " ".join(read(repo / "output-styles" / "conciso.md").split())
+    stile = " ".join(stile_browser(repo).split())
     for pezzo in ("Quando la persona nomina un browser", "carica la skill di quel browser prima di ogni altra via",
                   "Un altro server MCP del browser vale solo col sì della persona", "`tabs_context_mcp`",
                   "segnalazione n. 74", "Prima di cercare o modificare i dati di un account",
@@ -123,7 +129,7 @@ def test_sg07(repo: Path) -> None:
 
 
 def test_sg08(repo: Path) -> None:
-    stile = " ".join(read(repo / "output-styles" / "conciso.md").split())
+    stile = " ".join(stile_browser(repo).split())
     for pezzo in ("Prima della prima scrittura su un sito con più account", "apri il menu dell'account",
                   "confronta il nome con quello atteso", "Una pagina quasi vuota",
                   "Se il nome non coincide o non è chiaro, chiedi prima di scrivere", "segnalazione n. 96"):

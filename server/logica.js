@@ -241,6 +241,9 @@ export const LIMITI = {
   // uscito da almeno altrettanti. Su Telegram al massimo una volta ogni `avvisoIndietroOgni` giorni per
   // installazione, e non più di `avvisiIndietroPerGiorno` al giorno.
   fermaGiorni: 3,
+  // Il riepilogo del lunedì guarda più indietro (#5640, 1/12/2026): un'installazione ferma che non lavora da più di
+  // `fermaGiorni` giorni usciva dal riepilogo, e il ciclo del lunedì non la segnalava proprio quando serviva.
+  fermaSettimanaGiorni: 30,
   avvisoIndietroOgni: 7,
   avvisiIndietroPerGiorno: 5,
 };
@@ -713,9 +716,9 @@ export function testoMigliorare(m) {
     "Guardie che si rompono (volte, installazioni):",
     ...righe(m.errori, (x) => `  ${x.valore}  ${x.n}, ${installazioni(x.installazioni)}`, "  nessuna"),
     "",
-    `Rimaste indietro (attive negli ultimi ${LIMITI.fermaGiorni} giorni, senza un rilascio uscito da almeno ${LIMITI.fermaGiorni}):`,
+    `Rimaste indietro (attive negli ultimi ${LIMITI.fermaSettimanaGiorni} giorni, senza un rilascio uscito da almeno ${LIMITI.fermaGiorni}):`,
     ...righe(m.indietro, (x) => `  ${corto(x.installazione)}  ferma alla ${x.rilascio}, manca dal ${x.dal}, c'è la ${x.nuovo}`
-      + `${x.forma ? `, ${x.forma}` : ""}, ultimo esito ${x.esito || "nessuno"}`, "  nessuna"),
+      + `${x.forma ? `, ${x.forma}` : ""}, ultimo esito ${x.esito || "nessuno"}, attiva il ${x.ultima}`, "  nessuna"),
     "",
     "Versione sconosciuta, non si sa se sono indietro (attive, con una versione che non è un rilascio):",
     ...righe(m.sconosciute, (x) => `  ${corto(x.installazione)}  ${x.versione || "senza versione"}, attiva il ${x.ultima}`, "  nessuna"),

@@ -161,13 +161,14 @@ export function archivio(db, { interne = [] } = {}) {
         vista: Number(m.giorni) >= minimo }));
     },
     // Le installazioni rimaste indietro (calcolaIndietro in logica.js): la versione dell'ultimo evento di chi è
-    // attivo negli ultimi giorni, e il primo giorno di ogni versione. Solo installazioni viste in più giorni.
-    async indietro(al) {
+    // attivo negli ultimi `finestra` giorni, e il primo giorno di ogni versione. Solo installazioni viste in più giorni.
+    // Gli avvisi di ogni giorno guardano LIMITI.fermaGiorni; il riepilogo del lunedì LIMITI.fermaSettimanaGiorni (#5640).
+    async indietro(al, finestra = LIMITI.fermaGiorni) {
       const tutte = async (sql, ...valori) => (await db.prepare(sql).bind(...valori).all()).results;
       const attive = await tutte(
         `SELECT e.installazione AS installazione, e.versione AS versione, m.ultima AS ultima FROM eventi e
          JOIN (SELECT installazione, MAX(rowid) AS r, MAX(giorno) AS ultima FROM eventi
-               WHERE giorno > date(?, '-${Number(LIMITI.fermaGiorni)} day') AND giorno <= ? AND ${VISTE} GROUP BY installazione) m
+               WHERE giorno > date(?, '-${Number(finestra)} day') AND giorno <= ? AND ${VISTE} GROUP BY installazione) m
          ON e.rowid = m.r`, al, al);
       const versioni = await tutte(
         `SELECT versione, MIN(giorno) AS prima, COUNT(DISTINCT installazione) AS n FROM eventi
@@ -219,7 +220,7 @@ export function archivio(db, { interne = [] } = {}) {
       const tutte = async (sql, ...valori) => (await db.prepare(sql).bind(...valori).all()).results;
       const uno = async (sql, ...valori) => ((await db.prepare(sql).bind(...valori).first()) || { n: 0 }).n;
       const trenta = "giorno > date(?, '-30 day') AND giorno <= ?";
-      const indietro = await this.indietro(al);
+      const indietro = await this.indietro(al, LIMITI.fermaSettimanaGiorni);
       return {
         indietro,
         sconosciute: await this.sconosciute(al),

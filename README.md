@@ -341,7 +341,7 @@ Le tue preferenze, i file `.local`, stanno in `~/.claude/arturo/`. Un file `.loc
 2. **Host interni** — le guardie conoscono solo regole pubbliche: `localhost` e le reti locali (`10.x`, `172.16.x`-`172.31.x`, `192.168.x`, gli indirizzi Tailscale `100.64.x`, link-local e IPv6 locali). Un nome `.ts.net` non conta come interno, perché con Tailscale Funnel può essere pubblico. I tuoi host personali, compresi quelli della tua tailnet, vanno in `arturo/hosts-interni.local` (una voce per riga: hostname, rete, oppure dominio col punto davanti, come `.tuatailnet.ts.net`, che vale anche per i sottodomini), non nei file `.py`. I nomi `.local` e `.internal` contano già come interni. Le API esterne che usi con la tua chiave (fatturazione, CRM) vanno in `arturo/api-fidate.local`, un nome host esatto per riga: un POST verso di loro non chiede conferma.
 3. **Scrivi il tuo `~/.claude/CLAUDE.md`** — le istruzioni personali (chi sei, come lavori, regole tue). Non è incluso: è personale per definizione. `/setup` te ne propone una bozza dal ritratto che fa delle tue conversazioni e delle tue cartelle, se gli dici sì, e la salva solo dopo il tuo ok.
 4. **`language` in `settings.json`** — è `italian`; cambialo se serve.
-5. Apri Claude Code e lancia **`/system-audit`**: verifica che hook, skill e agent siano wirati correttamente sulla tua macchina. L'obiettivo è "tutto verde".
+5. Apri Claude Code e lancia **`/system-audit`**: verifica che hook, skill e agent siano collegati bene sulla tua macchina. L'obiettivo è "tutto verde".
 
 ---
 

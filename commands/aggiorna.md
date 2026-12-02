@@ -5,9 +5,9 @@ argument-hint: "(nessuno) | indietro | personale"
 
 # Aggiorna
 
-Porti la copia di Arturo di chi ti parla all'ultima versione. Di solito non serve: dal 16/10/2026
+Porti la copia di Arturo di chi ti parla all'ultima versione. Di solito non serve:
 Arturo si aggiorna da solo alla chiusura della sessione, con i soli rilasci firmati
-(`bin/aggiornamenti.py`), anche quando è installato come plugin (dal 10/11/2026). `/aggiorna` serve
+(`bin/aggiornamenti.py`), anche quando è installato come plugin. `/aggiorna` serve
 quando l'avvio o la barra in basso dicono "serve /aggiorna" (modifiche non salvate, conflitto,
 aggiornamenti a mano), per tornare indietro, per le aggiunte personali, o quando la persona vuole la
 versione nuova subito o vuole guardare prima.
@@ -46,8 +46,10 @@ grezzo incollato senza spiegazione.
 python3 ~/.claude/bin/aggiornamenti.py plugin --verifica; echo "rc=$?"
 ```
 
-Se Arturo è installato come **plugin** (ogni uscita tranne `rc=5`), segui solo questo passo e salta il resto, `indietro` e
-`personale` compresi: col plugin i file della persona stanno fuori da Arturo e non vanno in conflitto.
+Se Arturo è installato come **plugin** (`rc` 0, 1, 3 o 4), segui solo questo passo e salta il resto, `indietro` e
+`personale` compresi. Con `rc=5` è una copia in `~/.claude`: passa al Passo 1. Ogni altra uscita (127, 2, 49 del
+rimando del Microsoft Store) vuol dire che `python3` non parte o è troppo vecchio: non aggiornare, proponi `/diagnosi`.
+Col plugin i file della persona stanno fuori da Arturo e non vanno in conflitto.
 Il comando aggiorna il catalogo, controlla che il rilascio indicato sia un tag firmato dalla chiave
 dei rilasci e che porti proprio lo sha del catalogo. Claude Code installerebbe quello sha anche
 senza firma: la verifica la fa Arturo, prima.
@@ -62,7 +64,7 @@ senza firma: la verifica la fa Arturo, prima.
   (`claude plugin update`, il pannello `/plugin`), sotto c'è `IMPOSTAZIONI APPLICATE`, da dire nella stessa
   frase, o `IMPOSTAZIONI NON APPLICATE`: proponi `/setup`, come sotto.
 - Una riga `plugin-v…` con `rc=0`: è la versione nuova, verificata. `/aggiorna` è già la richiesta della
-  persona (#5880): niente altro sì, lancia subito `python3 ~/.claude/bin/aggiornamenti.py plugin`. La regola
+  persona: niente altro sì, lancia subito `python3 ~/.claude/bin/aggiornamenti.py plugin`. La regola
   `autoMode` "Arturo's own updater" lo fa passare dal classificatore. Se il classificatore lo nega lo stesso
   (la regola arriva con `/setup`), prepara quel comando da lanciare con `!`, su una riga sola. Fa `claude plugin update` e controlla la copia
   installata col suo MANIFEST firmato, poi unisce a settings.json le voci nuove del frammento
@@ -119,8 +121,8 @@ fi
 Se compare `POSSIBILE COMPROMISSIONE`, **fermati e non applicare niente**, neanche col suo sì.
 L'ultimo rilascio pubblicato non ha la firma di chi mantiene Arturo, o la firma non torna con la
 chiave che ha già: è il segno di un repository manomesso. Diglielo con queste parole: "possibile
-compromissione: non aggiornare, segnala a chi mantiene Arturo". Proponi `/segnala`, oppure la
-segnalazione privata descritta in `SECURITY.md`. Non cercare un'altra strada per aggiornare
+compromissione: non aggiornare, segnala a chi mantiene Arturo". Proponi la segnalazione privata
+descritta in `SECURITY.md`: `/segnala` si ferma sui temi di sicurezza. Non cercare un'altra strada per aggiornare
 (`main`, un tag più vecchio, un `git pull`): la verifica esiste per questo.
 
 Se compare `FIRMA NON VERIFICABILE`, il suo computer non sa controllare la firma: servono git 2.34
@@ -133,10 +135,12 @@ applicare. Diglielo in una riga e fermati.
 
 Se `BEHIND` è `0`, diglielo in una riga (è già aggiornato) e fermati.
 
-Se compare `STORIA RISCRITTA`, **fermati e non applicare niente**. Spiegagli che la storia
-pubblicata di Arturo è cambiata rispetto a quella che la sua copia conosceva. Può essere una
-correzione dell'autore, ma è anche il segno di un repository compromesso. Suggerisci di
-controllare le novità del progetto su GitHub prima di aggiornare.
+Se compare `STORIA RISCRITTA` (anche come uscita 6 di `firmato`), **fermati e non applicare niente**.
+Spiegagli che la storia pubblicata di Arturo è cambiata rispetto a quella che la sua copia conosceva.
+Può essere una correzione dell'autore, ma è anche il segno di un repository compromesso. Suggerisci di
+controllare le novità del progetto su GitHub prima di aggiornare. Solo dopo il suo sì, dato dopo quel
+controllo, lancia `python3 ~/.claude/bin/aggiornamenti.py storia-vista` e rifai il Passo 1: il segno
+resta finché non lo cancelli, e intanto ogni rilascio risulta bloccato.
 
 **Leggi cosa cambia nel codice che gira da solo**, prima di chiedere il sì. Prima le guardie
 (`hooks`) e i permessi (`settings.json`), interi e senza taglio: sono i file che decidono cosa
@@ -306,7 +310,7 @@ python3 ~/.claude/bin/telemetria.py registra aggiorna rifiutato >/dev/null 2>&1 
 
 ### Risolvere un conflitto
 
-Dal 3/11/2026 la maggior parte dei conflitti si risolve da sola. Vince il file di Arturo, e la versione
+La maggior parte dei conflitti si risolve da sola. Vince il file di Arturo, e la versione
 della persona va in `personale/conflitti/<data>/`, con `differenze.patch`. L'esito `APPLICATO` elenca
 quei file: proponigli di riportare le sue modifiche nell'Orsa, come `personale/<comando>.md`, una skill
 sua o un'impostazione `.local`. Arrivano qui sotto solo i conflitti su `settings.json` e sui `CLAUDE.md`,

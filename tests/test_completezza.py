@@ -51,7 +51,9 @@ def test_k5(repo: Path) -> None:
 
 def test_k6(repo: Path) -> None:
     # Dal 17/10/2026 anche coi tag (--tags): /inizio conta fino all'ultimo tag firmato (#3504).
-    inizio = read(repo / "commands" / "inizio.md")
+    # Dal 2/12/2026 il sync della FASE 0 di /inizio sta in bin/sync-config.sh (INI-4).
+    script = repo / "bin" / "sync-config.sh"
+    inizio = read(script) if script.exists() else read(repo / "commands" / "inizio.md")
     assert "fetch --quiet upstream" in inizio or "fetch --quiet --tags upstream" in inizio, \
         "K6 nessuno aggiorna upstream/main: l'avviso di session-start resta muto"
 

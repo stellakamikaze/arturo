@@ -13,6 +13,44 @@ modo di lavorare.
 
 ---
 
+## 2026-12-01 — Le correzioni della revisione di novembre: aggiornamento, chiusura, comandi
+
+**Cosa cambia**:
+- Se la storia pubblicata di Arturo è stata riscritta, `/aggiorna` si ferma anche quando il controllo automatico
+  ha già scaricato la versione nuova. Dopo il tuo sì il segno si cancella, e la copia torna ad aggiornarsi da sola.
+- `/aggiorna` riconosce un `python3` che non parte e propone `/diagnosi`, invece di trattarlo come un plugin.
+- Il riepilogo di `/setup` promette l'aggiornamento automatico solo se non c'è niente che lo blocca.
+- Su Windows `/fine` vede i file scritti con i percorsi di Git Bash (`/c/Users/...`, `/tmp/...`): prima li dava
+  per spariti. Un elenco della pulizia degli handoff vuoto si dice vuoto.
+- `/inizio` conta i commit dall'ora dell'ultimo handoff. Prima, la sera, perdeva quelli fatti durante il giorno.
+- Con i todo in un altro strumento, `arturo todo progetto` e `--progetto .` danno il nome del progetto di Arturo.
+- `/novita` segna come vista una novità anche quando il titolo ha `$`, backtick o virgolette.
+- `/diagnosi` dice "nessun esito salvato" quando i banchi non hanno un esito. I file mancanti li cerca solo
+  nell'ultimo handoff: un file tolto e citato in un handoff vecchio non risulta più perso.
+- L'avviso sui segreti vede anche una password fra virgolette nell'uscita di un comando.
+- `/segnala` toglie anche gli indirizzi IPv6, `utente@computer` e il nome dell'organizzazione in "OneDrive - Nome".
+  L'anteprima dice che partono sempre versione e sistema, e una bozza troppo lunga si ferma prima del tuo sì.
+- Un'aggiunta a una segnalazione parte solo se il testo è quello dell'anteprima.
+- Quattro agent partono senza il tuo CLAUDE.md e non presuppongono più Vue. `test-runner` prova anche i progetti
+  Python, Swift e .NET, e un esito inconclusivo non lo chiama verde.
+- `/inizio` si carica più leggero: il controllo degli aggiornamenti e il sync della config stanno in uno script.
+  Senza un repository `origin` dice "sync saltato" e non dà più la colpa alla rete.
+- `/fine` chiude in breve anche una sessione vuota dentro un progetto, e un titolo sottolineato con `=======`
+  non ferma più il commit come se fosse un conflitto.
+- `/inizio --tutti` riporta come ERRORE anche lo stash in conflitto e i file in conflitto.
+- `/diagnosi` vede i FAIL dell'audit anche nelle prime righe. `/proponi` senza git non spaccia per tue le
+  skill di Arturo. La revisione con più agenti di `/system-audit` parte anche col plugin, senza la storia git.
+- Una compromissione si segnala in privato con `SECURITY.md`: `/aggiorna` e `/inizio` non mandano più a
+  `/segnala`, che sui temi di sicurezza si ferma. Se un hook supera il suo tempo, il metodo dice di rilanciare.
+- Le conferme delle guardie dicono cosa succede in parole semplici. Un link verso un sito esterno dice perché
+  chiede: un comando della shell dentro l'indirizzo, oppure quanti caratteri di dati porta.
+- `/monitor` calcola cosa ha imparato prima del report, così ogni modifica fatta da sola compare nel report col
+  suo annullo. Dice anche cosa fare quando la posta non si scarica o i cursori non si leggono.
+
+**Il principio**: un freno vale solo se nessuna strada lo aggira, e si toglie solo con il sì della persona.
+
+**Da sapere**: niente da fare. Le correzioni arrivano col prossimo aggiornamento.
+
 ## 2026-12-01 — Una copia di Arturo installata fuori da /aggiorna si controlla
 
 **Cosa cambia**: `claude plugin update` e il pannello `/plugin` installano Arturo senza guardare la firma.

@@ -86,7 +86,7 @@ In Arturo: la barra in basso scrive "quota 5 ore N%, si azzera alle HH:MM · set
 **Dire sì a una conferma.** Quando Claude Code chiede "posso?", ti mostra il comando vero che sta
 per lanciare. Sì vale per quel comando, quella volta. Le guardie di Arturo chiedono poco apposta:
 se chiedono, leggi. Chiediti: se dico sì senza leggere, cosa può succedere?
-In Arturo: `~/.claude/docs/principi/02-i-rail-non-l-attrito.md`. Quando Claude ti aspetta, il Mac suona e la
+In Arturo: `~/.claude/docs/principi/02-i-rail-non-l-attrito.md`. Quando Claude ti aspetta, il computer suona e la
 scheda del terminale cambia colore.
 
 **La sandbox.** È un recinto del sistema operativo intorno ai comandi che Claude lancia: un comando, e ogni

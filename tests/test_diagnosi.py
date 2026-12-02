@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""D01-D14: arturo diagnosi, i due controlli di /diagnosi su un progetto intero (16/10/2026).
+"""D01-D16: arturo diagnosi, i due controlli di /diagnosi su un progetto intero (16/10/2026).
 
 D01 percorsi: un percorso degli handoff che non esiste più stampa "MANCA: … (da HANDOFF_…)" ed esce 1.
 D02 percorsi: tutti presenti, "OK n presenti, 0 mancanti" ed exit 0.
@@ -20,6 +20,12 @@ D13 fuori dai backtick il percorso finisce al primo ", ", " (", " — ", " → "
     non entra nel percorso (falsi MANCA su due handoff veri, 16/10/2026). Tra backtick valgono gli spazi.
 D14 materiali: cache, dipendenze e worktree di Claude Code non tracciati non sono proposti per il
     repository, e un avviso li conta (segnalazione n. 22, 27/10/2026).
+D15 percorsi: conta solo l'ultimo handoff. Un file citato da un handoff più vecchio e poi tolto non
+    dà MANCA (DIA-2, revisione del 10/11/2026); materiali trova ancora i file citati da quello vecchio.
+D16 /diagnosi Parte 1: senza l'esito dei banchi salvato stampa "banchi: nessun esito salvato" (DIA-1:
+    con `cat | head` il ramo || non scattava mai).
+D17 /diagnosi Parte 1: un FAIL nelle prime righe dell'audit arriva a Claude anche con molte righe dopo (DIA-4:
+    `tail -25` lo tagliava).
 
 Sulla base 5fd0443, l'ultimo dev prima di /diagnosi di progetto, ogni controllo deve fallire con un
 AssertionError che comincia con il suo codice.
@@ -29,6 +35,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -132,8 +139,8 @@ def test_d02(lab: Lab) -> None:
     progetto_libro(lab)
     a = lab.file(lab.home / "Documents" / "uno.pdf")
     b = lab.file(lab.home / "Documents" / "Due file" / "due.docx")
-    lab.handoff("libro", "HANDOFF_2026-10-14_10-00.md", f"- Primo → {a}\n- Secondo → `{b}`\n")
-    lab.handoff("libro", "HANDOFF_2026-10-15_10-00.md", f"- Primo, di nuovo → {a}\n")
+    lab.handoff("libro", "HANDOFF_2026-10-14_10-00.md", f"- Primo → {a}\n")
+    lab.handoff("libro", "HANDOFF_2026-10-15_10-00.md", f"- Primo, di nuovo → {a}\n- Secondo → `{b}`\n- Primo → {a}\n")
     r = lab.arturo("diagnosi", "percorsi", "libro")
     assert r.returncode == 0 and "OK 2 presenti, 0 mancanti" in r.stdout and "MANCA" not in r.stdout, \
         f"D02 tutto presente non dà OK ed exit 0: {esito(r)}"
@@ -348,9 +355,50 @@ def test_d14(lab: Lab) -> None:
     assert "3 file di cache, dipendenze o worktree" in r.stdout, f"D14 manca l'avviso sui file esclusi: {esito(r)}"
 
 
+@caso("D15")
+def test_d15(lab: Lab) -> None:
+    progetto_libro(lab)
+    a = lab.file(lab.home / "Documents" / "uno.pdf")
+    tolto = lab.home / "Documents" / "bozza-vecchia.pdf"
+    lab.file(lab.home / "Desktop" / "scaletta-ottobre.pdf")
+    lab.handoff("libro", "HANDOFF_2026-10-14_10-00.md", f"- Bozza → {tolto}\n- Scaletta → scaletta-ottobre.pdf\n")
+    lab.handoff("libro", "HANDOFF_2026-10-15_10-00.md", f"- Primo → {a}\n")
+    r = lab.arturo("diagnosi", "percorsi", "libro")
+    assert r.returncode == 0 and "OK 1 presenti, 0 mancanti" in r.stdout and "MANCA" not in r.stdout, \
+        f"D15 un handoff vecchio dà ancora MANCA: {esito(r)}"
+    r = lab.arturo("diagnosi", "materiali", "libro")
+    assert "scaletta-ottobre.pdf" in r.stdout, f"D15 materiali non legge più gli handoff vecchi: {esito(r)}"
+
+
+@caso("D16")
+def test_d16(lab: Lab) -> None:
+    testo = (lab.repo / "commands" / "diagnosi.md").read_text(encoding="utf-8")
+    riga = next((x for x in testo.splitlines() if "banchi-ultimo-esito.txt" in x), "")
+    assert riga, "D16 /diagnosi non legge più l'esito dei banchi"
+    bash = shutil.which("bash")
+    r = lab.run([bash, "-c", riga])
+    assert r.stdout.strip() == "banchi: nessun esito salvato", f"D16 senza esito salvato la riga tace: {esito(r)}"
+    cache = lab.file(lab.home / ".claude" / "cache" / "banchi-ultimo-esito.txt", "uno\ndue\ntre\nquattro\n")
+    r = lab.run([bash, "-c", riga])
+    assert r.stdout == "uno\ndue\ntre\n", f"D16 con l'esito salvato non stampa le prime tre righe ({cache}): {esito(r)}"
+
+
+@caso("D17")
+def test_d17(lab: Lab) -> None:
+    testo = (lab.repo / "commands" / "diagnosi.md").read_text(encoding="utf-8")
+    riga = next((x for x in testo.splitlines() if "system-audit/audit.sh" in x and not x.startswith("#")), "")
+    assert riga, "D17 /diagnosi non lancia più l'audit"
+    corpo = "echo '=== System Audit ==='\necho 'FAIL  hook rotto in cima'\n" + \
+        "".join(f"echo 'PASS  controllo {i}'\n" for i in range(40)) + "echo 'Totali: PASS=40 WARN=0 FAIL=1'\n"
+    lab.file(lab.home / ".claude" / "skills" / "system-audit" / "audit.sh", corpo)
+    r = lab.run([shutil.which("bash"), "-c", riga])
+    assert "FAIL  hook rotto in cima" in r.stdout, f"D17 il FAIL delle prime righe non arriva: {esito(r)}"
+    assert "Totali:" in r.stdout, f"D17 la riga dei totali non arriva: {esito(r)}"
+
+
 TESTS = {"D01": test_d01, "D02": test_d02, "D03": test_d03, "D04": test_d04, "D05": test_d05, "D06": test_d06,
          "D07": test_d07, "D08": test_d08, "D09": test_d09, "D10": test_d10, "D11": test_d11, "D12": test_d12,
-         "D13": test_d13, "D14": test_d14}
+         "D13": test_d13, "D14": test_d14, "D15": test_d15, "D16": test_d16, "D17": test_d17}
 
 
 def main() -> int:

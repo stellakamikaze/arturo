@@ -94,14 +94,13 @@ Se la richiesta è un'idea e non un compito ("vorrei un sito per la mia associaz
 "Da chiarire: lo decidiamo insieme" e parte l'intervista a giri: leggi prima `references/intervista.md`.
 Per un compito già chiaro, anche grande, basta il brief.
 
-- Se l'obiettivo cambia a lavoro iniziato, correggi il brief con una riga, senza riemetterlo per intero.
 
 ## Importante
 
 - **Il brief c'è sempre**: prompt e brief si mostrano prima di qualunque altro lavoro, anche per una richiesta breve. Per una richiesta piccola bastano tre righe, e il prompt compare solo se cambia la richiesta. Il prompt serve a far vedere subito se la richiesta è stata capita: un brief che la persona non riconduce alla sua richiesta la fa reagire a una ricostruzione invece che alla cosa.
 - Se l'arricchimento fa emergere un fatto che cambia le carte (lavoro già fatto, decisione già chiusa in senso opposto, regola del CLAUDE.md che scatta), dillo nel brief prima di procedere: è il motivo principale per cui questa modalità esiste.
 - Il brief non è un gate e non richiede conferma: se il prompt è corretto e non hai nulla da chiarire, mostri e procedi. Ma se una domanda di approfondimento cambierebbe materialmente il lavoro, si chiede prima, non dopo aver iniziato.
-- **Questa skill si carica col tool `Skill` una volta per sessione**, e di nuovo dopo ogni compattazione: il corpo si legge, non si ricostruisce a memoria da una riga del `CLAUDE.md`. Finché il corpo è nel contesto, una richiesta nuova lo applica senza ricaricarlo: ogni caricamento rimette nel contesto una copia intera. L'hook `inject-now.sh` lo ricorda sui messaggi che non sono comandi.
+- **Questa skill si carica col tool `Skill` una volta per sessione**, e di nuovo dopo ogni compattazione: il corpo si legge, non si ricostruisce a memoria da una riga del `CLAUDE.md`. Finché il corpo è nel contesto, una richiesta nuova lo applica senza ricaricarlo: ogni caricamento rimette nel contesto una copia intera. L'hook `inject-now.py` (dentro `hooks/hub.py`) lo ricorda sui messaggi che non sono comandi.
 
 ## MODALITÀ PROMPT ESTERNO — un prompt per un altro tool AI
 

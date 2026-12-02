@@ -100,6 +100,12 @@ Decisioni (segnalazione n. 92, #6168, 27/11/2026). Il todo lasciato a metà rice
 F39 l'avvio senza /inizio (segnalazione n. 70, #5599, 27/11/2026): hooks/session-start.sh lancia arturo contesto
 --avvio, che nomina l'handoff degli ultimi 7 giorni del progetto della cartella, anche da un suo worktree, e i todo
 di Claude fermi da più di 3 giorni. Tace con un handoff vecchio e senza fermi, nella home e nella base dei progetti.
+F40 i commit dopo l'ultimo handoff contano dall'ora dell'handoff (INI-1, revisione del 10/11/2026): con la sola
+data git prendeva l'ora di adesso e la sera perdeva i commit del giorno; un commit di prima dell'handoff resta fuori.
+F41 l'uscita breve vale anche dentro un progetto (FIN-4, revisione del 10/11/2026): la quarta condizione chiedeva
+`cartella: nessuna` e dentro un progetto non valeva mai, ora basta che la sessione non abbia fatto commit.
+F42 il controllo dei marcatori di /fine non scatta su un titolo Markdown sottolineato con ======= (FIN-5): un
+conflitto vero ha <<<<<<< e >>>>>>> insieme e ferma ancora il commit.
 
 Dal 3/11/2026 (#4190) /fine tiene in shared/ i blocchi di un caso solo: il modello dell'handoff
 (shared/fine-handoff.md) e il passo del worktree (shared/fine-worktree.md). F08, F13, F16 e F19 leggono
@@ -783,6 +789,8 @@ def test_f07(repo: Path) -> None:
         (radice / "repo" / "nota.md").write_text("riscritta in locale\n", encoding="utf-8")
         r = lancia(radice)
         assert r.returncode == 1 and "stash pop con conflitti" in r.stdout, f"F07 il conflitto dello stash: {r.stdout}"
+        # /inizio --tutti legge le righe ERRORE: il conflitto dello stash ne porta una col progetto (INI-6).
+        assert "ERRORE: repo - stash pop con conflitti" in r.stdout, f"F07 il conflitto dello stash non ha la riga ERRORE: {r.stdout}"
         # controprova: senza l'ultima riga di controllo lo stesso caso esce 0
         senza = lab.tmp / "senza-controllo.sh"
         senza.write_text(read(script).replace('[ "$ERRORS" -eq 0 ] || exit 1\n', ""), encoding="utf-8")
@@ -1036,7 +1044,7 @@ def test_f18(repo: Path) -> None:
     applica = read(repo / "bin" / "aggiorna-applica.sh")
     assert all(f"':(exclude){p}'" in applica for p in ("data/handoffs", "data/todo", "data/memory")), \
         "F18 aggiorna-applica.sh ha cambiato gli archivi esclusi"
-    inizio = read(repo / "commands" / "inizio.md")
+    inizio = read(repo / "bin" / "sync-config.sh")  # dal 2/12/2026 il sync di /inizio sta lì (INI-4)
     aggiorna = read(repo / "commands" / "aggiorna.md")
     riga_inizio = next(r for r in inizio.splitlines() if "MODIFICATI=$(git -C ~/.claude status" in r)
     riga_aggiorna = next(r for r in aggiorna.splitlines() if r.startswith("git status --short"))
@@ -1254,7 +1262,7 @@ def test_f25(repo: Path) -> None:
     voce = "**Sessione senza progetto**"
     assert voce in fine and "## FASE 5" in fine, "F25 /fine non dice dove va l'handoff di una sessione senza progetto"
     regola = fine[fine.index(voce):fine.index("## FASE 5")]
-    for pezzo in ("non dalla cartella corrente", 'PROGETTO="<nome>"', "Cartella: nessuna", "## File e materiali",
+    for pezzo in ("non dalla cartella corrente", 'SLUG="<nome>"', "Cartella: nessuna", "## File e materiali",
                   "--progetto <slug>", "/inizio <slug>", "dopo un sì", "arturo contesto <nome>"):
         assert pezzo in regola, f"F25 la regola della sessione senza progetto non nomina {pezzo!r}"
     fase6 = fine[fine.index("## FASE 6"):fine.index("## FASE 7")]
@@ -1907,6 +1915,66 @@ def test_f39(repo: Path) -> None:
     con_lab(repo, prova)
 
 
+def test_f40(repo: Path) -> None:
+    """I commit dopo l'ultimo handoff contano dall'ora dell'handoff, non dall'ora di adesso (INI-1)."""
+    serve(repo, "bin/contesto.py", "F40")
+
+    def prova(lab: Lab) -> None:
+        progetto = lab.progetti / "libro"
+        progetto.mkdir()
+        lab.git(progetto, "init", "-q")
+        # L'handoff è delle 10:00. Un commit alle 00:30 sta prima, uno alle 23:59 dopo: con la sola data git
+        # prende l'ora di adesso e il secondo resta fuori per quasi tutto il giorno.
+        for ora, titolo in (("00:30", "COMMIT-PRIMA"), ("10:30", "COMMIT-DOPO"), ("23:59", "COMMIT-SERA")):
+            data = f"2026-10-29T{ora}:00"
+            r = lab.run(["git", "-C", str(progetto), "commit", "-q", "--allow-empty", "-m", titolo],
+                        GIT_AUTHOR_DATE=data, GIT_COMMITTER_DATE=data)
+            assert r.returncode == 0, f"preparazione: commit {titolo}: {r.stderr}"
+        scrivi(lab.handoffs, {"libro/HANDOFF_2026-10-29_10-00.md": documento("libro", ripartenza="PP-LIBRO")})
+        r = lab.arturo("contesto", "libro", cwd=lab.home)
+        out = r.stdout
+        assert r.returncode == 0, f"F40 exit {r.returncode}: {r.stderr} {out[:300]}"
+        assert "commit dopo l'ultimo handoff (2026-10-29 10:00): 2" in out, \
+            f"F40 il conteggio non parte dall'ora dell'handoff: {out[out.find('GIT'):][:400]}"
+        assert "COMMIT-DOPO" in out and "COMMIT-SERA" in out and "COMMIT-PRIMA" not in out, \
+            f"F40 commit sbagliati dopo l'handoff: {out[out.find('GIT'):][:400]}"
+    con_lab(repo, prova)
+
+
+def test_f41(repo: Path) -> None:
+    """L'uscita breve a sessione vuota vale anche dentro un progetto senza commit della sessione (FIN-4)."""
+    fine = read(repo / "commands" / "fine.md")
+    voce = "**Uscita breve a sessione vuota.**"
+    assert voce in fine and "## FASE 2" in fine, "F41 /fine non ha l'uscita breve"
+    uscita = fine[fine.index(voce):fine.index("## FASE 2")]
+    condizioni = [r for r in uscita.splitlines() if r.startswith("- ")]
+    assert len(condizioni) == 4, f"F41 le condizioni dell'uscita breve non sono quattro: {condizioni}"
+    ultima = uscita[uscita.index(condizioni[3]):]
+    assert "commit dopo l'ultimo handoff" in ultima and "zero" in ultima, \
+        f"F41 dentro un progetto l'uscita breve non vale mai: {condizioni[3]!r}"
+
+
+def test_f42(repo: Path) -> None:
+    """Il controllo dei marcatori di conflitto di /fine (FIN-5): un titolo sottolineato passa, un conflitto no."""
+    fine = read(repo / "commands" / "fine.md")
+    riga = next((x for x in fine.splitlines() if x.startswith("git diff --cached | grep") and "MARCATORE" in x), "")
+    assert riga, "F42 /fine non controlla più i marcatori di conflitto"
+
+    def prova(lab: Lab) -> None:
+        progetto = lab.progetti / "libro"
+        progetto.mkdir()
+        lab.git(progetto, "init", "-q")
+        (progetto / "capitolo.md").write_text("Capitolo uno\n=======\n\nIl testo.\n", encoding="utf-8")
+        lab.git(progetto, "add", "capitolo.md")
+        r = lab.run([BASH, "-c", riga], cwd=progetto)
+        assert "MARCATORE" not in r.stdout, f"F42 un titolo sottolineato con ======= ferma il commit: {r.stdout!r}"
+        (progetto / "nota.txt").write_text("<<<<<<< HEAD\na\n=======\nb\n>>>>>>> altro\n", encoding="utf-8")
+        lab.git(progetto, "add", "nota.txt")
+        r = lab.run([BASH, "-c", riga], cwd=progetto)
+        assert "MARCATORE DI CONFLITTO" in r.stdout, f"F42 un conflitto vero non ferma il commit: {r.stdout!r}"
+    con_lab(repo, prova)
+
+
 TESTS = {"F01": test_f01, "F02": test_f02, "F03": test_f03, "F04": test_f04, "F05": test_f05,
          "F06": test_f06, "F07": test_f07, "F08": test_f08, "F09": test_f09, "F10": test_f10,
          "F11": test_f11, "F12": test_f12, "F13": test_f13, "F14": test_f14, "F15": test_f15,
@@ -1915,7 +1983,7 @@ TESTS = {"F01": test_f01, "F02": test_f02, "F03": test_f03, "F04": test_f04, "F0
          "F24": test_f24, "F25": test_f25, "F26": test_f26, "F27": test_f27, "F28": test_f28,
          "F29": test_f29, "F30": test_f30, "F31": test_f31, "F32": test_f32,
          "F33": test_f33, "F34": test_f34, "F35": test_f35, "F36": test_f36, "F37": test_f37,
-         "F38": test_f38, "F39": test_f39}
+         "F38": test_f38, "F39": test_f39, "F40": test_f40, "F41": test_f41, "F42": test_f42}
 
 
 def main() -> int:

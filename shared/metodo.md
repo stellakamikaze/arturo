@@ -46,6 +46,7 @@ Il costoso e l'irreversibile si frenano, il resto si fa senza chiedere.
 - Se un controllo boccia un pezzo, rifai solo quel pezzo. Prima scrivi il confine in una riga: il controllo rosso, l'atteso contro l'ottenuto, i file che puoi toccare. I pezzi verdi restano come sono.
 - Se lo stesso errore resiste a tre approcci davvero diversi, fermati e cambia strategia, oppure chiedi.
 - Una modifica larga su molti file si prova prima su un file, con test e controllo dei tipi. Poi procede a lotti.
+- Se un comando si ferma con un messaggio inglese sul tempo di un hook, la guardia ha superato il suo tetto di 30 secondi. Non è un rifiuto: rilancia il comando una volta.
 
 ## Codice e test
 

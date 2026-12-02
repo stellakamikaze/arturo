@@ -70,8 +70,7 @@ Usala per scegliere la taglia del lavoro, non per fare paura. Se avanza molta qu
 è vicino, dillo in apertura ("ti resta il 60% fino alle 14:00") e metti in cima i lavori lunghi che
 puoi fare tu mentre la persona fa altro: revisioni, ordine nei todo, un progetto fermo da riprendere.
 Se la quota è quasi finita, proponi passi piccoli e di' quando si azzera. Una lettura vecchia di ore
-non vale: in quel caso non citarla. È la domanda che è tornata più volte alla sera del Computer Club
-del 27/10/2026: "ho token e tempo, cosa facciamo?".
+non vale: in quel caso non citarla.
 
 ## Passo 2 — Scarta quello che è già fatto
 

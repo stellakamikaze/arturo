@@ -381,10 +381,28 @@ def test_q14(repo: Path) -> None:
     assert "col sì lancia `/voce`" in dieci, "Q14 /setup FASE 10 non propone /voce"
 
 
+AGENTI_SENZA_CLAUDE_MD = ("test-runner", "performance-profiler", "ui-ux-consultant", "architecture-reviewer")
+
+
+def test_q15(repo: Path) -> None:
+    # Revisione del 10/11/2026: AG-1 quattro agent pagavano il CLAUDE.md intero a ogni lancio; AG-2 lo stack di una
+    # persona (Vue, SCSS, Pinia) arrivava come premessa a tutti; AG-3 test-runner vedeva solo JavaScript.
+    for nome in AGENTI_SENZA_CLAUDE_MD:
+        testo = read(repo / "agents" / f"{nome}.md")
+        testa = testo.split("\n---\n", 1)[0]
+        assert re.search(r"(?m)^omitClaudeMd: true$", testa), f"Q15 {nome} non ha omitClaudeMd nel frontmatter"
+    for nome in ("ui-ux-consultant", "performance-profiler"):
+        assert not re.search(r"Vue|SCSS|Pinia", read(repo / "agents" / f"{nome}.md")), f"Q15 {nome} presuppone ancora Vue"
+    runner = read(repo / "agents" / "test-runner.md")
+    assert "validation-gate-lang.sh" in runner and "2 non è un PASS" in runner, \
+        "Q15 test-runner non parte dal gate di Arturo o prende l'inconclusivo per verde"
+    assert (repo / "bin" / "validation-gate-lang.sh").is_file(), "Q15 test-runner nomina un gate che non c'è"
+
+
 TESTS: Dict[str, Callable[[Path], None]] = {
     "Q01": test_q01, "Q02": test_q02, "Q03": test_q03, "Q04": test_q04,
     "Q05": test_q05, "Q06": test_q06, "Q07": test_q07, "Q08": test_q08, "Q09": test_q09,
-    "Q10": test_q10, "Q11": test_q11, "Q12": test_q12, "Q13": test_q13, "Q14": test_q14,
+    "Q10": test_q10, "Q11": test_q11, "Q12": test_q12, "Q13": test_q13, "Q14": test_q14, "Q15": test_q15,
 }
 
 

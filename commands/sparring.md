@@ -1,6 +1,6 @@
 ---
 description: Sparring algoritmo-utente - mappa un principio dell'harness sui casi d'uso reali di chi lo usa, con piccoli esperimenti try-and-learn
-argument-hint: "[principio o «novità»] (opzionale)"
+argument-hint: "[principio o 'novità'] (opzionale)"
 ---
 
 # Sparring

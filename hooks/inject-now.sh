@@ -8,5 +8,7 @@ D="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)"
 if command -v python3 >/dev/null 2>&1 && [ -f "$D/inject-now.py" ]; then
   exec python3 "$D/inject-now.py"
 fi
-# Senza python3 resta l'ora.
-date '+Ora corrente: %Y-%m-%d %H:%M %Z (%A)'
+# Senza python3 resta l'ora. Se %Z esce vuoto (Git Bash senza TZ), vale lo scarto %z.
+FUSO=$(date +%Z)
+[ -n "$FUSO" ] || FUSO=$(date +%z)
+date "+Ora corrente: %Y-%m-%d %H:%M $FUSO (%A)"

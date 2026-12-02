@@ -23,7 +23,7 @@ aggiunte).
 9. Fa il push. Se il push è rifiutato, rifà i commit sopra quelli del remote in una copia di prova dentro
    `.git`, mai nei file che Claude Code sta leggendo, e riprova una volta. In `~/.claude` arriva solo una
    copia integra. Con un conflitto vero, o con un file modificato qui che il remote cambia, `~/.claude` resta
-   com'era, i commit restano in locale e la riga dice "push non riuscito" col motivo. Non pusha
+   com'era, i commit restano in locale e la riga dice "push non riuscito" col motivo (exit 9, fatto a metà). Non pusha
    se origin è il repository pubblico di Arturo.
 
 ## SEGRETO (exit 7)
