@@ -169,7 +169,7 @@ PROMESSA = 13
 # ~/.claude/commands/ ha un nome suo: esce come `altro`, che conta l'uso senza dire il nome (24/10/2026).
 # Il banco M10 controlla che l'elenco coincida con commands/ del repository.
 COMANDI = frozenset({"aggiorna", "creaskill", "diagnosi", "fine", "guidami", "inizio", "novita", "proponi", "segnala",
-                     "setup", "sparring"})
+                     "setup", "sparring", "voce"})
 # Le skill di Arturo, le uniche di cui parte il nome (3/11/2026, #4540). Una skill della persona o di un plugin
 # esce come `altro`, come un comando. Il banco TS01 (tests/test_telemetria_fase2_2026_11_03.py) controlla che
 # l'elenco coincida con skills/ del repository e con SKILL in server/logica.js.
@@ -703,6 +703,8 @@ def chiedi_json(rotta: str, metodo: str = "GET", dati: dict | None = None, intes
 # Il server dà col numero un codice, che tiene solo come hash: con quello la persona legge la risposta, aggiunge
 # un seguito o ritira la segnalazione. I codici stanno accanto alle copie delle segnalazioni, in un file letto solo
 # dalla persona (0600): la reinstallazione riporta data/segnalazioni intera.
+# Dal 27/11/2026 (#6770) ogni lettura manda il codice di lettura, ricavato da questo: il codice intero parte solo
+# con seguito e ritira.
 
 CODICE = re.compile(r"^[0-9a-f]{32}$")
 
@@ -720,6 +722,19 @@ def codici() -> dict:
     if not isinstance(grezzo, dict):
         return {}
     return {int(n): c for n, c in grezzo.items() if str(n).isdigit() and isinstance(c, str) and CODICE.match(c)}
+
+
+def codice_lettura(codice: str) -> str:
+    """Il codice di lettura (27/11/2026, #6770, rilievo S12): legge stato e risposta, non aggiunge e non ritira.
+    Si ricava dal codice come fa server/logica.js (codiceLettura): SHA-256 di "lettura:" più l'hash del codice,
+    primi 32 caratteri. Ogni lettura, anche quella in background, manda questo: il codice intero parte solo con
+    seguito e ritira."""
+    return hashlib.sha256(("lettura:" + hashlib.sha256(codice.encode("utf-8")).hexdigest()).encode("utf-8")).hexdigest()[:32]
+
+
+def letture() -> dict:
+    """{numero: codice di lettura}, uno per ricevuta: vale anche per le ricevute di prima del 27/11/2026."""
+    return {n: codice_lettura(c) for n, c in codici().items()}
 
 
 def salva_codice(numero, codice) -> bool:
@@ -766,13 +781,24 @@ def scrivi_sportello(dati: dict) -> None:
         pass
 
 
+_ESCAPE = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\\\)?|.)?")
+_INVISIBILI = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]")
+
+
+def testo_dal_server(testo: str) -> str:
+    """Un testo arrivato dal server senza le sequenze del terminale e i caratteri invisibili (#6260, rilievo S12): non
+    cambia i colori, non riscrive la riga, non nasconde parole a chi legge."""
+    return _INVISIBILI.sub("", _ESCAPE.sub("", testo)) if isinstance(testo, str) else ""
+
+
 def leggi_contributo(numero: int, codice: str, timeout: float = 5) -> tuple:
-    """(status, risposta pulita). Della risposta restano solo i campi attesi, con lo stato da un elenco chiuso."""
+    """(status, risposta pulita) col codice di lettura (#6770). Della risposta restano solo i campi attesi, con lo
+    stato da un elenco chiuso."""
     status, r = chiedi_json(f"/v1/contributi/{int(numero)}", intestazioni={"x-arturo-codice": codice}, timeout=timeout)
     if not 200 <= status < 300:
         return status, {}
     stato = r.get("stato") if r.get("stato") in STATI_SPORTELLO else "ricevuta"
-    testo = lambda k, n: r.get(k)[:n] if isinstance(r.get(k), str) else ""  # noqa: E731
+    testo = lambda k, n: testo_dal_server(r.get(k))[:n] if isinstance(r.get(k), str) else ""  # noqa: E731
     return status, {"stato": stato, "risposta": testo("risposta", 4000), "versione_fix": testo("versione_fix", 60),
                     "aggiornata": testo("aggiornata", 40)}
 
@@ -787,7 +813,7 @@ def controlla_risposte() -> int:
     più (404) si salta per ASSENTE_GIORNI giorni."""
     noti, lette, cambiate = leggi_sportello(), 0, False
     oggi = ts.oggi()
-    for numero, codice in sorted(codici().items(), reverse=True):
+    for numero, codice in sorted(letture().items(), reverse=True):
         nota = noti.get(numero) or {}
         if nota.get("stato") in STATI_FINALI:
             continue

@@ -36,7 +36,7 @@ la parola d'ordine, la mando io perché è una password", allora `--perche "è u
 | Campo | Valori | Come lo scegli |
 |---|---|---|
 | titolo | verbo e oggetto | "Mandare il preventivo a Rossi", non "preventivo-rossi" |
-| `--progetto` | slug del progetto | di default la cartella git in cui sei; fuori da git la cartella della base dei progetti (anche da una sottocartella) o una cartella con i suoi handoff; `generale` altrove, nella HOME e dentro `~/.claude`. `todo progetto` lo stampa, `--progetto .` lo usa |
+| `--progetto` | slug del progetto | di default la cartella git in cui sei; fuori da git la cartella della base dei progetti (anche da una sottocartella) o una cartella con i suoi handoff; se una scheda progetto-<slug>.md nomina la cartella, vale lo slug della scheda; `generale` altrove, nella HOME e dentro `~/.claude`. `todo progetto` lo stampa, `--progetto .` lo usa |
 | `--scadenza` | `2026-10-10`, `10/10`, `oggi`, `domani`, `venerdì` | solo se la persona ne dice una |
 | `--chi` | `tu` · `decidi` · `io` | `tu`: lo fa la persona. `decidi`: serve una sua scelta, poi lavori tu. `io`: lo fai tu |
 | `--perche` | testo breve | perché tocca alla persona, solo con le sue parole: "la firma è mia", "è una password" |
@@ -46,6 +46,12 @@ la parola d'ordine, la mando io perché è una password", allora `--perche "è u
 Un todo bloccato da qualcosa di esterno va in FERMO con `ferma ID "motivo"`. Non si segna con
 `--chi`. Un todo che aspetta un altro todo si collega con `dopo ID ALTRO`, oppure nasce già legato con `aggiungi "titolo" --dopo ALTRO`. Un todo su cui stai
 lavorando adesso va "in corso" con `inizia ID`.
+
+Un todo che rimanda a un elenco ("le tre cose di oggi", "i file da sistemare", "le domande per
+Rossi") porta le voci nelle note, una per riga, con `--note` o con `nota ID`. Il titolo resta
+corto. Senza le voci, la sessione dopo legge il titolo e non sa di cosa parla (segnalazione n. 92).
+Un todo lasciato a metà riceve con `nota ID` cosa è fatto e cosa resta, prima della fine della
+sessione.
 
 ## I comandi
 

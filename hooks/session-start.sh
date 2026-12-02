@@ -112,11 +112,42 @@ fi
 # ~/.claude/arturo/radice, e il modello la riceve qui: Read non espande $ARTURO_CODICE (docs/prove-plugin.md).
 # Il puntatore sta dove lo leggono la barra e il lanciatore di scrape: ${CLAUDE_CONFIG_DIR:-~/.claude} (lotto L10).
 ORSA_RADICE="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+# Una sessione aperta prima di un aggiornamento gira ancora dalla cartella della versione vecchia, e a
+# ogni /clear riportava radice indietro (27/11/2026: 0.2.26 installata, radice di nuovo a 0.2.25). radice_si_scrive dice no solo se la radice indicata esiste, sta nella stessa cartella dei
+# plugin e ha una versione più nuova. Un clone, una cartella sparita o un nome senza versione si scrivono.
+# Su Windows pwd di Git Bash dà /c/... o /tmp/..., che Python, la barra e Read non aprono (gate CI Windows,
+# HS05-HS09, 1/12/2026, #6455): nel puntatore va la forma di Windows di pwd -W (C:/...). Fuori da Windows
+# pwd -W non esiste e resta la forma di pwd.
+forma_nativa() {
+  local p
+  p="$(cd "$1" 2>/dev/null && { pwd -W 2>/dev/null || pwd; })"
+  printf '%s' "${p:-$1}"
+}
+radice_si_scrive() {
+  local ora="$1" nuova="$2" a b i x y
+  [ -n "$ora" ] && [ -d "$ora" ] || return 0
+  # Le forme dello stesso percorso su Windows (/c/..., C:/..., C:\...) si confrontano per cartella vera.
+  ora="$(forma_nativa "$ora")"; nuova="$(forma_nativa "$nuova")"
+  [ "$(dirname "$ora")" = "$(dirname "$nuova")" ] || return 0
+  a="$(basename "$ora")"; b="$(basename "$nuova")"
+  [[ "$a" =~ ^[0-9]+(\.[0-9]+)*$ && "$b" =~ ^[0-9]+(\.[0-9]+)*$ ]] || return 0
+  local -a va vb
+  IFS=. read -r -a va <<< "$a"
+  IFS=. read -r -a vb <<< "$b"
+  for ((i = 0; i < ${#va[@]} || i < ${#vb[@]}; i++)); do
+    x=$((10#${va[i]:-0})); y=$((10#${vb[i]:-0}))
+    [ "$x" -gt "$y" ] && return 1
+    [ "$x" -lt "$y" ] && return 0
+  done
+  return 0
+}
 if [ "$(cd "$ARTURO_CODICE" 2>/dev/null && pwd -P)" != "$(cd "$ORSA_RADICE" 2>/dev/null && pwd -P)" ]; then
+  _radice_ora="$(cat "$ORSA_RADICE/arturo/radice" 2>/dev/null)"
+  _codice_nativo="$(forma_nativa "$ARTURO_CODICE")"
   mkdir -p "$ORSA_RADICE/arturo" 2>/dev/null \
-    && { [ "$(cat "$ORSA_RADICE/arturo/radice" 2>/dev/null)" = "$ARTURO_CODICE" ] \
-         || printf '%s' "$ARTURO_CODICE" > "$ORSA_RADICE/arturo/radice" 2>/dev/null; } || true
-  echo "ARTURO: il codice di Arturo sta in $ARTURO_CODICE (\$ARTURO_CODICE nel Bash). Un percorso \$ARTURO_CODICE/... o \${CLAUDE_PLUGIN_ROOT}/... in un testo di Arturo letto con Read si legge da lì."
+    && { [ "$_radice_ora" = "$_codice_nativo" ] || ! radice_si_scrive "$_radice_ora" "$_codice_nativo" \
+         || printf '%s' "$_codice_nativo" > "$ORSA_RADICE/arturo/radice" 2>/dev/null; } || true
+  echo "ARTURO: il codice di Arturo sta in $_codice_nativo (\$ARTURO_CODICE nel Bash). Un percorso \$ARTURO_CODICE/... o \${CLAUDE_PLUGIN_ROOT}/... in un testo di Arturo letto con Read si legge da lì."
 fi
 
 # Info directory di lavoro e macchina: con piu' computer, Claude sa su quale lavora.
@@ -376,6 +407,10 @@ if [ -f "$NOVITA_FILE" ]; then
   if [ ! -e "$NOVITA_VISTE" ] && [ -z "$NOVITA_VECCHIA" ] && [ ! -f "$HOME/.claude/data/setup-fatto" ]; then
     mkdir -p "$HOME/.claude/session-env" 2>/dev/null
     grep '^## ' "$NOVITA_FILE" 2>/dev/null | sed 's/^## //' > "$NOVITA_VISTE" 2>/dev/null
+    # Anche l'avviso PRIMA/ADESSO della rotazione (bin/rotazione.py) è storia: chi parte adesso ha già la regola
+    # nuova. Senza questo segno, dal secondo avvio novita-viste lo faceva sembrare una persona di prima (#6879).
+    mkdir -p "$HOME/.claude/arturo" 2>/dev/null
+    [ -e "$HOME/.claude/arturo/rotazione-avviso-visto" ] || date +%F > "$HOME/.claude/arturo/rotazione-avviso-visto" 2>/dev/null
   fi
   # Un passaggio solo: un processo per voce costava quasi un secondo a ogni avvio, e cresceva coi rilasci.
   NON_VISTE=$(awk -v viste="$NOVITA_VISTE" -v vecchia="$NOVITA_VECCHIA" '
@@ -396,6 +431,10 @@ fi
 if [ -x /usr/bin/python3 ] || command -v python3 >/dev/null 2>&1; then
     python3 "$ARTURO_CODICE/hooks/memory-autoload.py" 2>/dev/null || true
 fi
+# Il progetto della cartella (segnalazione n. 70, #5599): una sessione aperta senza /inizio si fidava di una
+# riga di stato vecchia nel CLAUDE.md, e non vedeva l'handoff del giorno né un todo di Claude fermo da cinque
+# giorni. arturo contesto --avvio li nomina, senza rete; senza handoff recente e senza todo fermi tace.
+[ -f "$ARTURO_CODICE/bin/contesto.py" ] && { python3 "$ARTURO_CODICE/bin/contesto.py" --avvio 2>/dev/null || true; }
 
 # Deriva (hooks/deriva.py): file e hook di Arturo cambiati o spenti, config rotta. Una riga solo se
 # c'è da fare; registra per la telemetria l'elenco quando cambia. Prima dell'avvio della telemetria,

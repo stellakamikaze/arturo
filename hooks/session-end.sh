@@ -5,7 +5,10 @@
 # Su Windows python3 userebbe cp1252 su stdin e stdout: ogni hook .sh che lancia Python forza UTF-8 (U08).
 export PYTHONIOENCODING=utf-8
 
-PROJECT_ROOT="${PWD}"
+# La radice del repo, anche da una sottocartella o da un worktree; fuori da git la cartella corrente
+# (FIN-10, revisione del 10/11/2026: da una sottocartella il promemoria non usciva).
+PROJECT_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)"
+[ -n "$PROJECT_ROOT" ] || PROJECT_ROOT="$PWD"
 PROJECT_NAME="$(basename "$PROJECT_ROOT")"
 
 # Il JSON dell'hook: id della sessione, transcript e motivo. Si legge prima dell'uscita qui sotto, perché
@@ -74,8 +77,19 @@ find ~/.claude/session-env -maxdepth 1 -name 'commit-*.json' -mtime +0 -exec rm 
 # solo quelle di questa sessione. Fino al 22/11/2026 qui si cancellava il file intero, con le conferme in attesa
 # delle altre sessioni aperte (revisione del 20/11, bug 21).
 
+# Le aggiunte della persona (personale/session-end.sh, 16/10/2026): gli aggiornamenti di Arturo non le
+# toccano, e /aggiorna ci sposta da solo le righe aggiunte a questo file. Girano in una subshell, con le
+# variabili di qui: un loro errore non ferma la sessione. Girano anche fuori da un progetto (FIN-10):
+# prima l'uscita qui sotto le saltava. Fuori da un progetto SOLO_LETTURA e CHANGES restano vuote.
+personale() {
+  if [ -f "$HOME/.claude/personale/session-end.sh" ]; then
+    ( . "$HOME/.claude/personale/session-end.sh" ) || true
+  fi
+}
+
 # Il resto solo in una directory di progetto. In un worktree .git è un file, non una cartella.
 if [ ! -e "$PROJECT_ROOT/.git" ] && [ ! -f "$PROJECT_ROOT/CLAUDE.md" ]; then
+    personale
     exit 0
 fi
 
@@ -124,9 +138,4 @@ Prima di chiudere, considera:
 EOF
 fi
 
-# Le aggiunte della persona (personale/session-end.sh, 16/10/2026): gli aggiornamenti di Arturo non le
-# toccano, e /aggiorna ci sposta da solo le righe aggiunte a questo file. Girano in una subshell
-# alla fine, con le variabili di qui: un loro errore non ferma la sessione.
-if [ -f "$HOME/.claude/personale/session-end.sh" ]; then
-  ( . "$HOME/.claude/personale/session-end.sh" ) || true
-fi
+personale

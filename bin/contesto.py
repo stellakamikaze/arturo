@@ -5,6 +5,10 @@ Uso: arturo contesto [nome] [--giorni N]
      arturo contesto <nome> --json    le fonti del contesto (istruzioni, indice della memoria, scheda,
                                       quadro di /inizio, ultimo handoff, note collegate) con file, data,
                                       peso e prime righe: la finestra "Contesto del progetto" di Volta
+     arturo contesto --avvio          le righe PROGETTO e TODO FERMI di hooks/session-start.sh per la cartella
+                                      in cui sei: handoff recente e todo di Claude fermi (#5599)
+     arturo contesto --slug           lo slug del progetto della cartella in cui sei, quello dell'handoff di
+                                      /fine: il nome della scheda che la nomina, se c'è (#6944)
      arturo contesto --stdin          gli argomenti di /inizio su stdin, mai nella riga di comando: il
                                       compito può contenere virgolette, # e $(...) che la shell eseguirebbe
   Senza nome usa la cartella in cui sei. Accetta anche gli argomenti interi di /inizio:
@@ -53,6 +57,7 @@ from radici import radice_orsa  # noqa: E402
 GIORNI = 14
 GIORNI_SCADENZE = 7
 GIORNI_FERMI = 3  # proposta n. 52: un todo di Claude senza un passo da più di 3 giorni torna in vista
+GIORNI_AVVIO = 7  # segnalazione n. 70: l'avvio senza /inizio nomina un handoff di questi giorni
 MAX_STATUS = 15
 MAX_COMMIT = 15
 MAX_RIPARTENZA = 700
@@ -267,8 +272,10 @@ def sezione_git(cartella: Path, dal: str | None) -> list:
         righe.append("  CONFLITTI DI MERGE: risolvili prima di tutto")
         righe += [f"    {r}" for r in conflitti]
     if dal:
+        # Con la sola data git prende l'ora di adesso: alle 23 perdeva i commit del giorno (INI-1). L'handoff
+        # porta l'ora nel nome, e contano i commit venuti dopo.
         nuovi = [r for r in git(cartella, "log", f"--since={dal}", "--format=%h %s (%cs)").splitlines() if r]
-        righe.append(f"  commit dal giorno dell'ultimo handoff ({dal}): {len(nuovi)}")
+        righe.append(f"  commit dopo l'ultimo handoff ({dal}): {len(nuovi)}")
         righe += [f"    {r}" for r in nuovi[:MAX_COMMIT]]
     rami = rami_non_riportati(cartella)
     if rami:
@@ -563,6 +570,30 @@ def scheda_progetto(*nomi: str):
     return None
 
 
+def slug_scheda(scheda) -> str:
+    """Lo slug nel nome della scheda (progetto-<slug>.md), o "" se il nome non ha quella forma."""
+    if not scheda:
+        return ""
+    stem = scheda[0].stem
+    return slug(stem[len("progetto-"):]) if stem.startswith("progetto-") else ""
+
+
+def slug_cartella(cartella: Path) -> str:
+    """Lo slug del progetto di una cartella, uno per /inizio, l'apertura, arturo todo e /fine (segnalazione
+    n. 116, #6944). Se una scheda la nomina (cartella: o alias:), vale lo slug della scheda: la cartella
+    fiorucci-v4 è il progetto fiorucci. Senza scheda vale il nome della cartella. È la regola di
+    salva-automatico.py dal 18/11/2026 (SV12): la scheda vince anche su handoff già sotto il nome della cartella."""
+    nome = slug(cartella.name)
+    if not nome:
+        return nome
+    mm = memoria()
+    try:
+        p = mm.trova_scheda(nome) if mm else None
+    except Exception:  # noqa: BLE001 - la memoria è facoltativa: senza, vale il nome della cartella
+        p = None
+    return (slug_scheda((p,)) if p else "") or nome
+
+
 def cartella_da_scheda(scheda) -> Path | None:
     """La cartella scritta nella scheda, se c'è su questo computer: /inizio la trova anche fuori da
     Documents e Projects, aperto dalla home."""
@@ -612,7 +643,7 @@ def sezione_intervista() -> list:
 
 
 def sezione_spazio() -> list:
-    """La proposta di uno spazio (bin/spazi.py, #5711): Volta, Melchior o l'Orsa, una volta sola e col segnale
+    """La proposta di uno spazio (bin/spazi.py, #5711): la voce, Melchior o l'Orsa, una volta sola e col segnale
     che l'ha fatta nascere. Mai in rotazione, e mai lo stesso giorno della domanda dell'intervista: una
     richiesta sola per /inizio. Scrive il segno della proposta in data/spazi/stato.json. Una sua rottura non
     ferma /inizio."""
@@ -693,7 +724,7 @@ def contesto_json(nome: str) -> dict:
     if nome:
         nome = risolvi_nome(nome)[0]
     cartella, _ = trova_cartella(nome)
-    s = slug(cartella.name) if cartella else slug(nome)
+    s = slug_cartella(cartella) if cartella else slug(nome)
     # uno spazio di Volta col nome alternativo ("volta" per herdr-arturo) lo porta già risolvi_nome, con
     # gli alias delle schede (nomi_vecchi)
     tutte = pm.schede() if s else {}
@@ -725,9 +756,86 @@ def contesto_json(nome: str) -> dict:
             "fonti": fonti, "avvisi": [] if (cartella or elenco or scheda) else [f'Nessuna cartella, scheda o handoff per "{nome}".']}
 
 
+def cartelle_avvio(cwd: Path) -> list:
+    """Le cartelle che possono dare il progetto di cwd: la cima git, poi il repository principale se cwd sta in
+    un worktree (".claude/worktrees/arturo-6432" è il progetto arturo), poi cwd senza git."""
+    cima = cima_git(cwd)
+    if not cima:
+        return [cwd]
+    fuori = [cima]
+    comune = git(cwd, "rev-parse", "--git-common-dir")
+    if comune:
+        c = Path(comune) if Path(comune).is_absolute() else cwd / comune
+        try:
+            c = c.resolve()
+        except OSError:
+            c = None
+        if c and c.name == ".git" and c.parent != cima:
+            fuori.append(c.parent)
+    return fuori
+
+
+def quando(data: str, ora: str) -> str:
+    g = (ts.oggi() - dt.date.fromisoformat(data)).days
+    giorno = {0: "di oggi", 1: "di ieri"}.get(g, f"del {data[8:10]}/{data[5:7]}")
+    return f"{giorno} alle {ora}"
+
+
+def righe_avvio() -> list:
+    """Le righe di hooks/session-start.sh per la sessione aperta senza /inizio (segnalazione n. 70, #5599).
+
+    Il progetto è quello della cartella in cui parte la sessione, anche da un suo worktree. Una riga se ha un
+    handoff degli ultimi GIORNI_AVVIO giorni, una se ha todo di Claude fermi da più di GIORNI_FERMI giorni.
+    Niente rete: con la fonte esterna dei todo la seconda riga non esce. Nella home e nella base dei progetti
+    non esce niente. Sola lettura, come il resto del contesto.
+    """
+    cwd, home, pb = Path.cwd().resolve(), Path.home().resolve(), base_progetti()
+    if cwd in (home, pb.resolve() if pb.exists() else pb):
+        return []
+    esterna = ts.comando_fonte()
+    todo = {} if esterna else ts.carica()[0]
+    for cartella in cartelle_avvio(cwd):
+        s = slug_cartella(cartella)
+        elenco = handoff_di(s)
+        if s and (elenco or any(t["progetto"] == s for t in todo.values())):
+            break
+    else:
+        return []
+    righe = []
+    limite = (ts.oggi() - dt.timedelta(days=GIORNI_AVVIO)).isoformat()
+    if elenco and elenco[0][1] >= limite:
+        _, data, ora, percorso = elenco[0]
+        riga = f"PROGETTO: questa cartella è il progetto {s}, con un handoff {quando(data, ora)}: {percorso}."
+        try:
+            prossimo = modulo_index().prossimo_handoff(percorso.read_text(encoding="utf-8", errors="replace"))
+        except Exception:  # noqa: BLE001 - il prossimo passo è un di più: la riga esce anche senza
+            prossimo = ""
+        if prossimo:
+            riga += f" Prossimo passo: {corto(prossimo, 200)}"
+        righe.append(riga + f" Se la sessione non parte con /inizio {s}, leggi questo handoff prima di lavorare: "
+                     "vale più di una riga di stato scritta nel CLAUDE.md.")
+    fermi = ts.fermi_da(todo, s, GIORNI_FERMI) if todo else []
+    if fermi:
+        elencati = ", ".join(f"#{t['id']} {corto(t['titolo'], 60)} ({g} g)" for t, g in fermi[:3])
+        altri = f" e altri {len(fermi) - 3}" if len(fermi) > 3 else ""
+        righe.append(f"TODO FERMI: {len(fermi)} todo di Claude del progetto {s} senza un passo da più di "
+                     f"{GIORNI_FERMI} giorni: {elencati}{altri}. Nella prima risposta dillo alla persona in una "
+                     "riga e proponi di riprenderli.")
+    return righe
+
+
 def main(argv: list) -> int:
     if argv and argv[0] in ("-h", "--help", "aiuto", "help"):
         print(__doc__.strip())
+        return 0
+    if argv[:1] == ["--avvio"]:
+        for r in righe_avvio():
+            print(r)
+        return 0
+    if argv[:1] == ["--slug"]:
+        # Lo slug dell'handoff di /fine: la cartella git (da un worktree il repository principale), o la
+        # cartella corrente, col nome della scheda che la nomina (segnalazione n. 116, #6944).
+        print(slug_cartella(cartelle_avvio(Path.cwd().resolve())[-1]))
         return 0
     if "--json" in argv:
         nome = " ".join(a for a in argv if a != "--json").strip()
@@ -753,11 +861,15 @@ def main(argv: list) -> int:
 
     cartella, contenitore = trova_cartella(nome)
     scheda = None
+    s = ""
     if not contenitore:
         if nome and not cartella:  # la cartella scritta nella scheda vale anche fuori dalla base dei progetti
             scheda = scheda_progetto(nome)
             cartella = cartella_da_scheda(scheda)
-    s = slug(cartella.name) if cartella else slug(nome)
+            # Il progetto trovato dalla scheda si chiama come la scheda, non come la sua cartella: handoff e
+            # todo stanno sotto lo slug della scheda (segnalazione n. 116, #6941).
+            s = slug_scheda(scheda) if cartella else ""
+    s = s or (slug_cartella(cartella) if cartella else slug(nome))
     if not contenitore and not scheda:
         scheda = scheda_progetto(s, nome)
     elenco = handoff_di(s)
@@ -769,7 +881,7 @@ def main(argv: list) -> int:
     lettore = threading.Thread(target=lambda: letta.update(r=leggi_esterna(s)), daemon=True) if esterna else None
     if lettore:
         lettore.start()
-    righe_git = [] if contenitore else (sezione_git(cartella, dal) if cartella else ["GIT", "  nessuna cartella"])
+    righe_git = [] if contenitore else (sezione_git(cartella, f"{dal} {elenco[0][2]}" if dal else None) if cartella else ["GIT", "  nessuna cartella"])
     if lettore:
         lettore.join()
     vista, errore = letta.get("r", (None, "lettura dei todo interrotta")) if esterna else (None, None)

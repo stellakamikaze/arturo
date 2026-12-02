@@ -100,6 +100,8 @@ Scrivi le proposte anche in `$S/proposte.json`:
    $A revisione bozza --da "$S/proposte.json" --scelte "<numeri>" -o "$S/bozza.md"
    $A segnala prepara --tipo proposta --titolo "Revisione: <il tema principale>" --file "$S/bozza.md" --origine revisione
    ```
+   Se `bozza` esce 1, tutte le scelte restano alla persona: niente da mandare, salta `prepara`. Se
+   `bozza` toglie proposte per lunghezza, dillo, e scrivile in `--esito` come non partite.
    Mostra l'anteprima così com'è: la redazione ha già tolto email, percorsi e segreti. Chiedi **mando** o
    **no**. Solo con **mando** lancia `$A segnala invia --canale arturo --file <il file della riga PRONTA>`.
    Se `prepara` chiede il contatto, fai la domanda come la scrive lui, una volta sola.

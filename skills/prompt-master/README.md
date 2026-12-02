@@ -8,20 +8,10 @@ A Claude skill that writes the accurate prompts for any AI tool. Zero tokens or 
 
 ---
 
-## Installation
+## Installazione in Arturo
 
-### RECOMMENDED - Claude.ai (browser)
-
-1. Download this repo as a ZIP
-2. Go to **claude.ai → Sidebar → Customize → Skills → Upload a Skill**
-
-
-### OR Clone directly into Claude Code skills directory (Not Suggested)
-
-```bash
-mkdir -p ~/.claude/skills
-git clone https://github.com/nidhinjs/prompt-master.git ${CLAUDE_PLUGIN_ROOT}/skills/prompt-master
-```
+Questa copia arriva con Arturo e si aggiorna con `/aggiorna`. Non clonare l'origine in
+`${CLAUDE_PLUGIN_ROOT}/skills/prompt-master`: sovrascrive la versione di Arturo. Origine: https://github.com/nidhinjs/prompt-master
 
 ## The Problem This Solves
 

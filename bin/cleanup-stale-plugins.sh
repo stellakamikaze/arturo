@@ -54,6 +54,8 @@ for p in sorted(plugins):
     print(p)
 PYEOF
 )
+# Python su Windows chiude le righe con \r: senza toglierlo il nome passato a uninstall ha uno spazio in coda (16/10/2026)
+STALE=$(printf '%s\n' "$STALE" | tr -d '\r')
 
 if [ -z "$STALE" ]; then
   echo "Nessun plugin da togliere: settings.json nomina tutti gli installati."

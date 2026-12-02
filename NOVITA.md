@@ -13,6 +13,168 @@ modo di lavorare.
 
 ---
 
+## 2026-12-01 — Le correzioni della revisione di novembre: aggiornamento, chiusura, comandi
+
+**Cosa cambia**:
+- Se la storia pubblicata di Arturo è stata riscritta, `/aggiorna` si ferma anche quando il controllo automatico
+  ha già scaricato la versione nuova. Dopo il tuo sì il segno si cancella, e la copia torna ad aggiornarsi da sola.
+- `/aggiorna` riconosce un `python3` che non parte e propone `/diagnosi`, invece di trattarlo come un plugin.
+- Il riepilogo di `/setup` promette l'aggiornamento automatico solo se non c'è niente che lo blocca.
+- Su Windows `/fine` vede i file scritti con i percorsi di Git Bash (`/c/Users/...`, `/tmp/...`): prima li dava
+  per spariti. Un elenco della pulizia degli handoff vuoto si dice vuoto.
+- `/inizio` conta i commit dall'ora dell'ultimo handoff. Prima, la sera, perdeva quelli fatti durante il giorno.
+- Con i todo in un altro strumento, `arturo todo progetto` e `--progetto .` danno il nome del progetto di Arturo.
+- `/novita` segna come vista una novità anche quando il titolo ha `$`, backtick o virgolette.
+- `/diagnosi` dice "nessun esito salvato" quando i banchi non hanno un esito. I file mancanti li cerca solo
+  nell'ultimo handoff: un file tolto e citato in un handoff vecchio non risulta più perso.
+- L'avviso sui segreti vede anche una password fra virgolette nell'uscita di un comando.
+- `/segnala` toglie anche gli indirizzi IPv6, `utente@computer` e il nome dell'organizzazione in "OneDrive - Nome".
+  L'anteprima dice che partono sempre versione e sistema, e una bozza troppo lunga si ferma prima del tuo sì.
+- Un'aggiunta a una segnalazione parte solo se il testo è quello dell'anteprima.
+- Quattro agent partono senza il tuo CLAUDE.md e non presuppongono più Vue. `test-runner` prova anche i progetti
+  Python, Swift e .NET, e un esito inconclusivo non lo chiama verde.
+- `/inizio` si carica più leggero: il controllo degli aggiornamenti e il sync della config stanno in uno script.
+  Senza un repository `origin` dice "sync saltato" e non dà più la colpa alla rete.
+- `/fine` chiude in breve anche una sessione vuota dentro un progetto, e un titolo sottolineato con `=======`
+  non ferma più il commit come se fosse un conflitto.
+- `/inizio --tutti` riporta come ERRORE anche lo stash in conflitto e i file in conflitto.
+- `/diagnosi` vede i FAIL dell'audit anche nelle prime righe. `/proponi` senza git non spaccia per tue le
+  skill di Arturo. La revisione con più agenti di `/system-audit` parte anche col plugin, senza la storia git.
+- Una compromissione si segnala in privato con `SECURITY.md`: `/aggiorna` e `/inizio` non mandano più a
+  `/segnala`, che sui temi di sicurezza si ferma. Se un hook supera il suo tempo, il metodo dice di rilanciare.
+- Le conferme delle guardie dicono cosa succede in parole semplici. Un link verso un sito esterno dice perché
+  chiede: un comando della shell dentro l'indirizzo, oppure quanti caratteri di dati porta.
+- `/monitor` calcola cosa ha imparato prima del report, così ogni modifica fatta da sola compare nel report col
+  suo annullo. Dice anche cosa fare quando la posta non si scarica o i cursori non si leggono.
+
+**Il principio**: un freno vale solo se nessuna strada lo aggira, e si toglie solo con il sì della persona.
+
+**Da sapere**: niente da fare. Le correzioni arrivano col prossimo aggiornamento.
+
+## 2026-12-01 — Una copia di Arturo installata fuori da /aggiorna si controlla
+
+**Cosa cambia**: `claude plugin update` e il pannello `/plugin` installano Arturo senza guardare la firma.
+Prima `/aggiorna` rispondeva "GIÀ AGGIORNATO" anche su una copia mai controllata. Adesso Arturo segna la
+copia che ha verificato. Se all'avvio trova una copia diversa, la controlla: tag firmato, stesso commit del
+catalogo, mai più vecchia dell'ultima verificata. Se non torna, l'avvio e la barra dicono "possibile
+compromissione" finché la copia resta.
+
+**Il principio**: l'aggiornamento si fida solo di un rilascio firmato, da qualunque strada arrivi.
+
+**Da sapere**: una copia buona installata a mano passa il controllo in silenzio.
+
+## 2026-12-01 — Lo scanner delle injection legge anche la posta e il web letti da Bash
+
+**Cosa cambia**: la posta letta con `gws`, le pagine lette con `curl` o `wget` e i commenti letti con `gh`
+passavano da Bash senza controllo. Adesso lo scanner delle istruzioni nascoste guarda anche quell'uscita.
+Sui connettori MCP (Gmail, Slack, Chrome) legge il testo vero: prima alcuni segni nascosti diventavano
+codici e non scattavano mai. Un emoji composto (famiglia, bandiera) non dà più un falso avviso.
+
+**Il principio**: un testo che arriva da fuori si controlla allo stesso modo, da qualunque strumento passi.
+
+## 2026-12-01 — Un push di più di 300 commit chiede invece di passare muto
+
+**Cosa cambia**: la guardia dei segreti controllava al massimo 300 commit per push. I commit più vecchi
+uscivano senza controllo e senza avviso. Adesso, oltre il tetto, la guardia si ferma e chiede, con il
+motivo.
+
+## 2026-12-01 — L'avvio non scambia più una copia buona per compromessa
+
+**Cosa cambia**: un job in background del Mac a volte non trova il suo utente, e il controllo della firma
+falliva. L'avvio scriveva "possibile compromissione" su una copia buona. Adesso quel caso dice "firma non
+verificabile", e una firma di un'altra chiave resta un allarme. Su Windows l'avvio scrive il percorso del
+codice di Arturo nella forma che Python e la barra aprono (`C:/...`).
+
+## 2026-12-01 — /inizio trova handoff e todo anche fuori dalla cartella dei progetti
+
+**Cosa cambia**: con `/inizio` su un progetto la cui cartella sta fuori dalla base dei progetti, Arturo
+prendeva il nome della cartella e perdeva handoff e todo. Adesso il nome viene dalla scheda del progetto,
+con una regola sola per apertura, `/inizio`, `arturo todo`, salvataggio automatico e `/fine`
+(segnalazione n. 116).
+
+## 2026-12-01 — Tre correzioni dalle segnalazioni
+
+**Cosa cambia**:
+- confrontare un file scaricato con `cmp` o `diff` non viene più preso per un'esecuzione (segnalazione n. 114);
+- dopo un tuo messaggio, due `/fine` di fila senza un handoff nuovo fermano il terzo (segnalazione n. 115);
+- il controllo dell'handoff in `/fine` funziona anche nella sandbox (segnalazione n. 117).
+
+## 2026-12-01 — In Volta un nome alternativo non è più un progetto a parte
+
+**Cosa cambia**: le schede dei progetti tengono i nomi alternativi sotto `metadata:`, come elenco. `arturo
+progetti` li leggeva solo in una riga in cima alla scheda. Così una seconda cartella di lavoro di un
+progetto (per esempio `arturo-sposta`) compariva in Volta come un progetto suo. Adesso Arturo legge titolo,
+nomi alternativi, cartella e macchina in tutte e due le forme. Volta è una prova di chi mantiene Arturo:
+`arturo progetti` vale per tutti.
+
+**Da sapere**: chi installa Arturo adesso non vede più l'avviso PRIMA/ADESSO della rotazione, che
+riguardava solo chi lo usava da prima.
+
+## 2026-11-27 — I testi che mandi fuori ora parlano con la tua voce
+
+**Cosa cambia**: le regole brevi di Arturo (frasi corte, niente condizionale, virgolette dritte) valgono
+solo per le risposte che ti dà in chat e per i testi tecnici. Un'email, un CV, una lettera, un post o una
+proposta seguono la tua voce, scritta nella tua Orsa in `~/.claude/personale/humanizer.md`. Il comando
+`/voce` la costruisce con te: ti chiede due o tre testi tuoi, ti dice cosa ci trova, fa una prova e scrive
+il file solo col tuo sì. Rilanciato, la approfondisce. Anche il brief prima del lavoro è più leggibile, e
+lo stile delle risposte mette una cosa per riga.
+
+**Il principio**: le regole che rendono chiara una risposta in chat non sono il modo in cui scrivi tu. Un
+testo che firmi deve suonare tuo, e la tua voce si ricava dai tuoi testi, mai da quelli di un'altra
+persona (proposta n. 78).
+
+**Da sapere**: se la tua voce non c'è ancora, il prossimo `/inizio` te lo propone una volta sola. Puoi
+anche lanciare `/voce` quando vuoi.
+
+## 2026-11-27 — L'avvio dice l'handoff recente e i todo fermi del progetto
+
+Una sessione aperta senza /inizio si è fidata di una riga di stato vecchia nel CLAUDE.md, e non ha visto
+l'handoff scritto quel giorno né un todo di Claude aperto da cinque giorni (segnalazione n. 70). Adesso
+l'avvio riconosce il progetto della cartella, anche da un suo worktree. Se il progetto ha un handoff degli
+ultimi 7 giorni, la riga PROGETTO lo nomina col prossimo passo e dice a Claude di leggerlo prima di
+lavorare. Se ha todo di Claude senza un passo da più di 3 giorni, la riga TODO FERMI li elenca, e Claude
+te li dice nella prima risposta. Senza niente di recente l'avvio tace.
+
+## 2026-11-27 — Un todo che parla di un elenco porta l'elenco
+
+**Cosa cambia**: quando Claude segna un todo come "le tre cose di oggi" o "i file da sistemare", scrive le voci nelle note del todo, una per riga. Lo stesso vale per l'handoff di `/fine`: un rimando a un elenco porta le voci. Un todo lasciato a metà riceve una nota con cosa è fatto e cosa resta.
+
+**Perché**: nella segnalazione n. 92 un todo diceva di chiedere delle tre cose di oggi, ma non diceva quali. La sessione dopo non sapeva rispondere, e l'elenco è tornato fuori solo da altri todo dello stesso minuto.
+
+**A chi serve**: a chi riprende i progetti con `/inizio` a distanza di giorni. Non devi fare niente.
+
+---
+
+## 2026-11-27 — Prima di scrivere su un sito con più account, Claude guarda quale è aperto
+
+**Cosa cambia**: su un sito con più account o più spazi, come i canali YouTube o gli spazi di lavoro, Claude apre il menu dell'account prima della prima scrittura e confronta il nome con quello che ti aspetti. Se il nome è diverso o non è chiaro, ti chiede prima di scrivere. Anche una pagina quasi vuota, dove tu hai i tuoi dati, lo fa fermare.
+
+**Perché**: nella segnalazione n. 96 Claude ha creato una playlist e l'ha riempita con 85 video sul canale sbagliato. La pagina mostrava un account quasi vuoto, ma Claude non ha aperto il menu dell'account.
+
+**A chi serve**: a chi ha più account o più canali sullo stesso sito. Non devi fare niente.
+
+---
+
+## 2026-11-27 — /segnala toglie anche password, IBAN, telefoni e percorsi dei clienti
+
+**Cosa cambia**: prima dell'invio, `/segnala` toglie dal testo anche password e credenziali (`password=`, `curl -u`, `Authorization`), IBAN, codici fiscali, numeri di telefono e i percorsi su dischi esterni, unità di rete e cloud, come `G:\My Drive\Clienti`. Password, IBAN e codici fiscali escono sempre, anche con `--tieni`. In `/segnala stato` la risposta di chi mantiene Arturo arriva fra due segni col numero, senza i caratteri che cambiano lo schermo del terminale: Claude te la riferisce e non la esegue.
+
+**Perché**: la revisione di sicurezza del 20/11 ha provato che questi dati passavano, e che la risposta del server entrava nella sessione come un testo fidato.
+
+**A chi serve**: a chi manda segnalazioni, anche quelle automatiche. Se un telefono o un percorso serve a capire il problema, `prepara --tieni telefoni,percorsi` lo rimette, col tuo sì.
+
+---
+
+## 2026-11-27 — Dopo un aggiornamento la barra resta sulla versione nuova
+
+**Cosa cambia**: una sessione aperta prima dell'aggiornamento del plugin non riporta più Arturo alla versione vecchia. La barra in basso e gli altri lettori di `~/.claude/arturo/radice` restano sulla versione nuova anche dopo un `/clear` in quella sessione.
+
+**Perché**: il 27/11 la 0.2.26 era installata, ma una sessione ancora aperta con la 0.2.25 ha riscritto il puntatore a ogni `/clear`. L'avvio di sessione lo scriveva senza guardare la versione. Ora lo scrive solo se la cartella indicata non esiste più, sta fuori dalla cartella dei plugin, o ha una versione uguale o più vecchia.
+
+**A chi serve**: a chi usa Arturo col plugin e tiene aperte più sessioni mentre arriva un aggiornamento. Non devi fare niente.
+
+---
+
 ## 2026-11-27 — All'avviso del contesto la rotazione parte sempre
 
 **Cosa cambia**: quando il contesto supera la soglia, Claude salva con `/fine --rotazione` e passa a una sessione nuova anche se in quel turno hai scritto tu, o se il passo dopo chiede una tua risposta. La domanda non si perde: la sessione nuova si apre su quel passo, si ferma e te la rifà.

@@ -835,9 +835,11 @@ def _push(data: dict) -> int:
     rami = [r for r in rami if r and re.match(r"^[\w./@^~-]+$", r)] or ["HEAD"]
     if any(a in ("--all", "--mirror", "--branches") for a in args):
         rami = ["--branches"]
+    # Un commit in più del tetto, con una riga-segno per commit: se i segni sono più di 300, ci sono commit che
+    # la guardia non legge. Prima uscivano muti, anche con una chiave nel più vecchio (1/12/2026, #6875).
     try:
         r = _git(["git", "-C", repo, "log", "-p", "--no-color", "--no-ext-diff", "--no-textconv", "--unified=0",
-                  "--format=", f"--max-count={_PUSH_MAX_COMMIT}", *rami, "--not", f"--remotes={remoto}"],
+                  "--format=%x01", f"--max-count={_PUSH_MAX_COMMIT + 1}", *rami, "--not", f"--remotes={remoto}"],
                  repo, encoding="utf-8", errors="replace")
     except _Fallita as fallita:
         return _ask("scansione-fallita", f"La scansione dei commit da spingere non è partita: {fallita.causa}. "
@@ -846,13 +848,24 @@ def _push(data: dict) -> int:
         return 0
     if r.returncode:
         return 0  # fuori da un repository, o un ramo che non esiste: il push fallisce da solo
-    uniq = _trovati(_aggiunte(r.stdout))
+    oltre = r.stdout.count("\x01") > _PUSH_MAX_COMMIT
+    testo = r.stdout
+    if oltre:
+        # git log va dal più recente: si tiene il diff dei primi 300, il 301esimo è solo il segno del troppo.
+        testo = testo[:testo.rindex("\x01")]
+    parziale = (f"La guardia ha letto i {_PUSH_MAX_COMMIT} commit più recenti da spingere: i più vecchi escono "
+                "senza controllo. " if oltre else "")
+    uniq = _trovati(_aggiunte(testo))
     if not uniq:
+        if oltre:
+            # La conferma resta col nome di sempre: la telemetria resta confrontabile.
+            return _ask("scansione-fallita", parziale + "Nessun segreto nei commit letti. Se confermi, il push "
+                        "parte così: per controllare tutto, spingi a gruppi più piccoli.", "troppi-file")
         return 0
     return _ask(FAMIGLIA.get(uniq[0], "segreto-altro"),
                 "Possibile secret nei commit che il push manda al remoto: " + ", ".join(uniq[:5]) + ". "
                 "Un leak pushato è irreversibile. Conferma solo dopo aver verificato che non sia una credenziale "
-                "reale; se lo è, toglila dai commit prima di spingere.")
+                "reale; se lo è, toglila dai commit prima di spingere. " + parziale)
 
 
 def _ask(regola: str, reason: str, causa: str = "") -> int:

@@ -57,10 +57,35 @@ INJECTION_PATTERNS = [
 
 COMPILED_PATTERNS = [re.compile(p) for p in INJECTION_PATTERNS]
 
+# Un ZWJ fra due emoji, anche dopo il selettore FE0F, compone un emoji solo (famiglia, bandiera, mestiere) e non
+# nasconde testo (#6769). Gli emoji: frecce, simboli tecnici, dingbat e i pittogrammi del piano 1.
+_EMOJI = r'[\u2190-\u21ff\u2300-\u23ff\u2460-\u27bf\u2900-\u297f\u2b00-\u2bff\U0001f000-\U0001faff]'
+ZWJ_FRA_EMOJI = re.compile('(' + _EMOJI + r'\ufe0f?)\u200d(?=' + _EMOJI + ')')
+
+
+def testo_di(dato) -> str:
+    """Il testo vero di un output strutturato (MCP): chiavi e valori stringa, uno per riga. json.dumps scriveva
+    gli escape al posto dei caratteri invisibili, delle virgolette e degli a capo, e i pattern non li vedevano
+    (#6769). Una pila al posto della ricorsione: un JSON molto annidato non ferma lo scanner."""
+    parti, pila = [], [dato]
+    while pila:
+        x = pila.pop()
+        if isinstance(x, str):
+            parti.append(x)
+        elif isinstance(x, dict):
+            for k, v in x.items():
+                parti.append(str(k))
+                pila.append(v)
+        elif isinstance(x, list):
+            pila.extend(reversed(x))
+    return "\n".join(parti)
+
+
 def scan(text: str) -> list[str]:
     """Ritorna lista di pattern trovati."""
     if not text:
         return []
+    text = ZWJ_FRA_EMOJI.sub(r"\1", text)
     findings = []
     for i, pattern in enumerate(COMPILED_PATTERNS):
         matches = pattern.findall(text)
@@ -69,6 +94,29 @@ def scan(text: str) -> list[str]:
             sample = matches[0] if isinstance(matches[0], str) else str(matches[0])
             findings.append(f"Pattern #{i}: {INJECTION_PATTERNS[i][:60]}... → '{sample[:80]}'")
     return findings
+
+# I programmi che portano dentro testo scritto da altri (#5601). hooks/hub.py ripete gli stessi nomi nella parola
+# della sua riga, come prefiltro: tests/test_injection_scanner.py (IB06) li vuole allineati.
+FONTI_ESTERNE = ("gws", "curl", "wget", "scrape", "gh", "yt-dlp", "gallery-dl")
+
+
+def legge_fonte_esterna(command: str) -> bool:
+    """Vero se un comando semplice di `command` lancia un programma di FONTI_ESTERNE, anche dentro una pipe,
+    dopo `&&`, in `bash -c` o con un path (`/opt/homebrew/bin/gh`). Una parola fra gli argomenti non conta."""
+    if not command or not any(p in command for p in FONTI_ESTERNE):
+        return False
+    import os
+    qui = os.path.dirname(os.path.abspath(__file__))
+    if qui not in sys.path:
+        sys.path.insert(0, qui)
+    try:
+        import forma_comando
+        nomi = {p for p, _a in forma_comando.programmi(command)}
+    except Exception:
+        # Un comando che il tokenizer non legge: meglio un avviso di troppo che una pagina non guardata.
+        return True
+    return bool(nomi & set(FONTI_ESTERNE))
+
 
 def main():
     try:
@@ -87,13 +135,20 @@ def main():
     # Scansiona solo output da MCP server e WebFetch (superficie di attacco esterna)
     is_mcp = tool_name.startswith("mcp__")
     is_web = tool_name in ("WebFetch", "WebSearch")
+    # Bash che legge una fonte esterna (#5601, 27/11/2026): la posta letta con gws, le pagine con curl o
+    # scrape, i commenti di GitHub con gh. Un comando locale (ls, git, cat) resta fuori.
+    is_bash = tool_name == "Bash" and legge_fonte_esterna(
+        str((data.get("tool_input") or {}).get("command") or ""))
 
-    if not (is_mcp or is_web):
+    if not (is_mcp or is_web or is_bash):
         sys.exit(0)
 
     # Estrai testo dall'output
-    if isinstance(tool_output, (dict, list)):
-        text = json.dumps(tool_output)
+    if is_bash and isinstance(tool_output, dict):
+        # Bash risponde {stdout, stderr, interrupted, ...}: conta solo il testo, non le chiavi.
+        text = "\n".join(str(tool_output.get(k) or "") for k in ("stdout", "stderr"))
+    elif isinstance(tool_output, (dict, list)):
+        text = testo_di(tool_output)
     else:
         text = str(tool_output)
 

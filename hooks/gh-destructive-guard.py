@@ -7,7 +7,8 @@ Blocca operazioni distruttive GitHub prima dell'esecuzione.
 - exit 2 (blocco duro): repo delete (anche deleteRepository via GraphQL),
   secret/variable set|delete, release delete, gh api con -X/--method
   DELETE|PUT|PATCH, gh auth token|logout.
-- ask (conferma): pr merge, workflow run, run rerun (reversibili ma outward);
+- ask (conferma): pr merge, workflow run, run rerun (reversibili ma outward); il PUT che invita un
+  collaboratore (_invito, segnalazione 113);
   gh api che scrive: mutazioni GraphQL, query GraphQL lette da file (effetto non
   leggibile), POST espliciti o impliciti (-f/-F/--field/--raw-field/--input
   senza -X GET).
@@ -205,21 +206,19 @@ def _testo_gh(cmd: str, pulito: bool = False) -> str:
     # $( ) e backtick dentro un heredoc quotato verso python o node sono testo: la shell non li espande, e
     # il codice markdown di una nota (`gh workflow run x.yml`) non lancia gh (20/11/2026, 2 conferme in 7 giorni).
     # ruby, perl e php eseguono il backtick: per loro il corpo resta. Vale solo per le conferme (`pulito`): i blocchi
-    # duri leggono sempre il testo intero, e un corpo che esegue programmi (execSync, os.system, subprocess) resta
+    # duri leggono sempre il corpo verso un interprete, e un corpo che esegue programmi (execSync, os.system, subprocess) resta
     # visibile, perché passa la stringa a una shell (revisione del 20/11/2026: `gh repo delete` passava).
-    sorgente = cmd
-    if not pulito:
-        sorgente = None
+    # Segnalazione 113 (28/11/2026): il corpo verso un lettore come cat, che la shell non espande (Heredoc.dati), è
+    # testo anche per i blocchi duri. La bozza di una segnalazione con `gh api -X PUT …` fra backtick era un blocco.
     try:
-        if sorgente is None:
-            raise ValueError("testo intero")
         spec_hd = importlib.util.spec_from_file_location(
             "heredoc_gh", os.path.join(os.path.dirname(os.path.abspath(__file__)), "heredoc.py"))
         hd = importlib.util.module_from_spec(spec_hd)
         spec_hd.loader.exec_module(hd)
-        sorgente = hd.togli(cmd, lambda h: h.quotato and h.certo and h.consumatore in hd.INTERPRETI
-                            and h.consumatore not in hd._BACKTICK_ESEGUE
-                            and not _ESEGUE_TESTO.search("\n".join(h.corpo)))
+        sorgente = hd.togli(cmd, lambda h: h.dati() or (pulito and h.quotato and h.certo
+                                                         and h.consumatore in hd.INTERPRETI
+                                                         and h.consumatore not in hd._BACKTICK_ESEGUE
+                                                         and not _ESEGUE_TESTO.search("\n".join(h.corpo))))
     except Exception:
         sorgente = cmd
     testi = [cmd] + re.findall(r"\$\(([^()]*)\)", sorgente) + re.findall(r"`([^`]*)`", sorgente)
@@ -232,6 +231,41 @@ def _testo_gh(cmd: str, pulito: bool = False) -> str:
             if nome == "gh":
                 righe.append("gh " + " ".join(args))
     return "\n".join(righe)
+
+
+_INVITO_ENDPOINT = re.compile(r'^/?repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/collaborators/[A-Za-z0-9-]+$')
+
+
+def _invito(riga: str) -> bool:
+    """Vero per una riga che fa solo l'invito di un collaboratore (segnalazione 113, 28/11/2026): `gh api` con PUT
+    su repos/<o>/<r>/collaborators/<u>, al più col campo permission e --silent. Si annulla dalle impostazioni del
+    repository, quindi chiede invece di bloccare. Un altro endpoint, metodo o opzione e la riga resta un blocco."""
+    parole = [p.strip("'\"") for p in riga.split()]
+    if parole[:2] != ["gh", "api"]:
+        return False
+    metodo, endpoint, i = None, False, 2
+    while i < len(parole):
+        p = parole[i]
+        m = re.fullmatch(r'(?:-X|--method)=?(\w*)', p)
+        if m:
+            valore = m.group(1)
+            if not valore and i + 1 < len(parole):
+                i += 1
+                valore = parole[i]
+            if metodo is not None:
+                return False
+            metodo = valore.upper()
+        elif p in ("-f", "-F", "--field", "--raw-field") and i + 1 < len(parole) \
+                and re.fullmatch(r'permission=\w+', parole[i + 1]):
+            i += 1
+        elif p == "--silent":
+            pass
+        elif not endpoint and _INVITO_ENDPOINT.match(p):
+            endpoint = True
+        else:
+            return False
+        i += 1
+    return metodo == "PUT" and endpoint
 
 
 def _api_write(cmd: str) -> str | None:
@@ -277,8 +311,9 @@ def main() -> int:
                          "eseguila manualmente in un terminale se è intenzionale.\n")
         return 2
 
+    bloccabile = "\n".join(r for r in cmd.split("\n") if not _invito(r))
     for pat, why in BLOCK:
-        if re.search(pat, cmd, re.IGNORECASE):
+        if re.search(pat, bloccabile, re.IGNORECASE):
             sys.stderr.write(
                 f"Bloccato: {why}. Operazione irreversibile/sensibile: "
                 "eseguila manualmente in un terminale se è intenzionale.\n"
@@ -289,6 +324,8 @@ def main() -> int:
     reasons = [why for pat, why in ASK if re.search(pat, cmd, re.IGNORECASE)]
     if re.search(r'^gh alias-di-shell\b', cmd, re.MULTILINE):
         reasons.append("alias di gh che lancia un comando di shell")
+    if any(_invito(r) for r in cmd.split("\n")):
+        reasons.append("invito di un collaboratore in un repository GitHub")
     if diretta:
         reasons.append(diretta[1])
     api_write = _api_write(cmd)

@@ -26,7 +26,7 @@ if [ -n "${ARTURO_CODICE:-}" ] && [ "$(cd "$ARTURO_CODICE" 2>/dev/null && pwd -P
 else
 SRC=$(git -C ~/.claude remote get-url upstream >/dev/null 2>&1 && echo upstream || echo origin)
 git -C ~/.claude fetch --quiet --tags "$SRC" main 2>/dev/null
-# Conta solo fino all'ultimo tag firmato: i commit di main dopo il tag non si applicano (#3504).
+# Conta solo fino all'ultimo tag firmato: i commit di main dopo il tag non si applicano.
 if TAG=$(python3 ${CLAUDE_PLUGIN_ROOT}/bin/aggiornamenti.py firmato); then
   BEHIND=$(git -C ~/.claude rev-list --count "HEAD..$TAG" 2>/dev/null || echo 0)
   echo "Aggiornamenti di Arturo da $SRC non ancora applicati: ${BEHIND:-0} (fino al rilascio firmato $TAG)"
@@ -78,12 +78,15 @@ Per ogni entry non vista, **una per volta**:
 5. **Ti riguarda se...** — aiuta l'utente a capire se la novità tocca il suo modo di usare l'harness.
 6. Proponi: "vuoi fare un po' di sparring per vedere se ti serve?" → se sì, apri con Read `${CLAUDE_PLUGIN_ROOT}/skills/sparring/SKILL.md` e seguilo con l'argomento `novità AAAA-MM-GG — Titolo`, l'intestazione di questa entry.
 7. Segna questa entry come vista (Passo 3) prima di passare alla successiva.
+8. **La voce.** Raccontata l'entry su `/voce`, se `~/.claude/personale/humanizer.md` manca, proponi
+   `/voce` in una riga: costruisce la sua voce per i testi che manda fuori. Col sì apri con Read
+   `${CLAUDE_PLUGIN_ROOT}/skills/voce/SKILL.md` e seguilo.
 
 Linguaggio semplice, zero gergo non spiegato. Se le entry nuove sono più di una, chiedi dopo ciascuna se proseguire.
 
 ## Passo 2b — Un arretrato grande
 
-Con più di 10 entry `non vista`, il racconto una per volta dura ore (segnalazione n. 59: 113 voci arretrate).
+Con più di 10 entry `non vista`, il racconto una per volta dura ore.
 
 1. Lancia una volta `python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo segnala stato`. Apri con le entry che correggono le sue segnalazioni, col numero.
 2. Raggruppa il resto in pochi temi, una o due frasi per tema, con le entry che ne fanno parte.
@@ -98,7 +101,12 @@ Dopo ogni singola entry raccontata, subito, mai in blocco alla fine. Se la lettu
 
 ```bash
 mkdir -p ~/.claude/session-env
-ENTRY="AAAA-MM-GG — Titolo"   # l'intestazione dell'entry appena raccontata, senza "## "
+# L'intestazione dell'entry appena raccontata, senza "## ", fra i due TITOLO: i delimitatori fra apici
+# lasciano com'è un titolo con $, backtick o virgolette.
+ENTRY=$(cat <<'TITOLO'
+AAAA-MM-GG — Titolo
+TITOLO
+)
 grep -qxF "$ENTRY" ~/.claude/session-env/novita-viste 2>/dev/null || echo "$ENTRY" >> ~/.claude/session-env/novita-viste
 echo "Segnata come vista: $ENTRY"
 ```

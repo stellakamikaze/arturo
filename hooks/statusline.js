@@ -29,6 +29,18 @@ function abbreviaModello(nome) {
 // 15 s e scrive una cache; la statusline legge solo la cache. Qualunque errore:
 // niente flag, il ramo resta. La cache sta in cache/, che git ignora.
 const CLAUDE_DIR = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
+
+// Lo slug del progetto della config: la prima riga di arturo/orsa-slug.local, se valida, altrimenti
+// "claude-config". Uguale a slug_orsa() di scheda-terminale.py (1/12/2026).
+function slugOrsa() {
+  try {
+    for (const r of fs.readFileSync(path.join(CLAUDE_DIR, 'arturo', 'orsa-slug.local'), 'utf8').split(/\r?\n/)) {
+      const riga = r.split('#')[0].trim();
+      if (riga) return /^[a-z0-9][a-z0-9-]{0,39}$/.test(riga) ? riga : 'claude-config';
+    }
+  } catch (e) { /* file assente: vale la base */ }
+  return 'claude-config';
+}
 const GIT_CACHE_DIR = path.join(CLAUDE_DIR, 'cache', 'statusline');
 const GIT_REFRESH_MIN_S = 15;        // frequenza minima dei tentativi
 const GIT_CACHE_MAX_S = 120;         // oltre: flag nascosto, cache troppo vecchia
@@ -580,12 +592,12 @@ process.stdin.on('end', () => {
     // (segnalazione n. 35, 29/10/2026). Il ramo, con * se ci sono modifiche, solo se il repository è
     // quel progetto: aperta dalla home, la sessione non mostra il ramo di un altro repository.
     // Il confronto passa dallo slug dai due lati: la scheda può avere un nome di cartella ("Due Mondi"),
-    // la config vale "claude-config" e un worktree vale il suo repository principale (#4262).
+    // la config vale slugOrsa() ("claude-config" di base) e un worktree vale il suo repository principale (#4262).
     const git = gitInfo(dir);
     const daCartella = git ? path.basename(git.principale) : path.basename(dir);
     const scheda = progettoScheda(session);
     const progetto = scheda || daCartella;
-    const slugRepo = git && path.resolve(git.principale) === path.resolve(CLAUDE_DIR) ? 'claude-config' : slug(daCartella);
+    const slugRepo = git && path.resolve(git.principale) === path.resolve(CLAUDE_DIR) ? slugOrsa() : slug(daCartella);
     // Tetti ai pezzi lunghi (14/11/2026, chi mantiene Arturo: "il nome progetto in basso non mi fa vedere le percentuali
     // di utilizzo"): progetto, ramo e task senza tetto superavano la larghezza del riquadro, e Claude Code
     // tagliava la riga in fondo, proprio su contesto e quota. Il ramo di un worktree perde "worktree-".
