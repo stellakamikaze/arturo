@@ -13,6 +13,15 @@ modo di lavorare.
 
 ---
 
+## 2026-12-02 — Volta non dice più "aspetta" mentre un lavoro in background gira
+
+**Cosa cambia**: quando Claude finisce di rispondere ma un comando in background o un Monitor sono ancora
+vivi, Volta mostra la sessione al lavoro. Prima la dava ferma ad aspettare un tuo comando. Vale per le
+sessioni in background e per quelle nel terminale. Su Windows conta solo il lavoro delle sessioni in background.
+
+**Il principio dietro**: lo stato della sessione deve dire chi ha il passo. Con un lavoro ancora in corso, il
+passo è di Claude.
+
 ## 2026-12-02 — Diagrammi e figure arrivano con Arturo: diagram-design e anatomy
 
 **Cosa cambia**:
