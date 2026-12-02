@@ -4,6 +4,10 @@ Una versione è uno stato consegnato e usabile. Ogni versione ha il suo tag git 
 
 Questo file parte il 30/11/2026 dagli ultimi tag; le versioni prima stanno nei tag e in `NOVITA.md`.
 
+## v0.2.27 · 2/12/2026
+Le correzioni della revisione di novembre su aggiornamento, chiusura e comandi; una copia installata fuori da /aggiorna si controlla, e l'avvio non scambia più una copia buona per compromessa; /inizio trova handoff e todo anche fuori dalla cartella dei progetti.
+Dove: plugin firmato, tag v0.2.27
+
 ## v0.2.26 · 27/11/2026
 I testi in uscita parlano con la voce della persona; l'avvio dice l'handoff recente e i todo fermi; /segnala toglie password, IBAN, telefoni e percorsi dei clienti.
 Dove: plugin firmato, tag v0.2.26
