@@ -236,7 +236,6 @@ export const LIMITI = {
   feedbackPerGiorno: 100,
   feedbackTesto: 4000,
   feedbackCorpo: 64 * 1024,
-  sitoPerGiorno: 60,
   // Installazioni rimaste indietro (23/10/2026): attive negli ultimi `fermaGiorni` giorni, senza un rilascio
   // uscito da almeno altrettanti. Su Telegram al massimo una volta ogni `avvisoIndietroOgni` giorni per
   // installazione, e non più di `avvisiIndietroPerGiorno` al giorno.
@@ -897,12 +896,6 @@ export function avvisoFeedback(f, numero) {
   return `Arturo: feedback n. ${Number(numero)} · ${f.tipo} · sito`;
 }
 
-export function avvisoSito(e, n) {
-  const cosa = e.tipo === "download" ? "qualcuno ha copiato il comando di installazione" : "qualcuno ha aperto il repository su GitHub";
-  const dove = [e.pagina, e.sistema === "mac" ? "Mac" : e.sistema === "win" ? "Windows" : ""].filter(Boolean).join(", ");
-  return `Arturo: ${cosa}${dove ? ` (${dove})` : ""} · ${n}° di oggi`;
-}
-
 // Il modulo del sito: testo, tipo, email facoltativa. Il campo "sito" è una trappola invisibile: una persona
 // lo lascia vuoto, un bot lo riempie. Il vocale non si accetta più (24/10/2026, decisione 3 del piano della
 // telemetria): passava solo a Telegram, che lo teneva senza scadenza e fuori da ogni cancellazione. Un modulo
@@ -1244,7 +1237,9 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     return fine(201, { numero }, "inviato");
   }
 
-  // I download dal sito: il comando di installazione copiato, o il repository aperto.
+  // I download dal sito: il comando di installazione copiato, o il repository aperto. Solo il contatore del giorno,
+  // che il recap del mattino legge: dal 2/12/2026 niente Telegram per ogni evento (revisione degli avvisi di Federico,
+  // lotto 3: fino a 60 messaggi al giorno senza un'azione da fare).
   if (url.pathname === "/v1/sito") {
     if (daFuori) return risposta(403, { errore: "invio da un altro sito" });
     // Secchio suo (#6124): i download arrivano tutti con l'IP del server della landing, e prima chiudevano il modulo a tutti.
@@ -1253,12 +1248,7 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     if (errore) return errore;
     const { evento, motivo } = validaSito(dati);
     if (motivo) return risposta(400, { errore: motivo });
-    const n = await archivio.incrementa(giorno, `sito:${evento.tipo}`);
-    if (n <= LIMITI.sitoPerGiorno) {
-      const campanello = telegram(avvisoSito(evento, n));
-      if (dopo) dopo(campanello);
-      else await campanello;
-    }
+    await archivio.incrementa(giorno, `sito:${evento.tipo}`);
     return risposta(202, { ricevuto: true });
   }
 
