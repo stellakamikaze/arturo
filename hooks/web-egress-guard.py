@@ -160,8 +160,16 @@ def _iter_urls(tool_input, profondita=0):
             yield from _iter_urls(v, profondita + 1)
 
 
+# Il motivo della conferma, per causa: la persona legge cosa c'è nell'indirizzo, non il gergo
+# (revisione del 10/11/2026, HK-12). Fino al 2/12 un solo testo con "payload opaco" ed "esfiltrazione via GET".
+MOTIVO_COMANDO = ("L'indirizzo di un sito esterno contiene un comando della shell ($( ) o backtick): "
+                  "aprirlo può mandare a quel sito il risultato del comando. Conferma solo se il link è voluto.")
+MOTIVO_LUNGO = ("L'indirizzo di un sito esterno porta {n} caratteri di dati: aprirlo può mandare a quel sito "
+                "un contenuto della conversazione o dei file. Conferma solo se il link è voluto.")
+
+
 def _suspicious(url):
-    """True se l'URL verso host esterno trasporta un payload sospetto."""
+    """Il motivo della conferma se l'URL verso un host esterno porta dati sospetti, altrimenti None."""
     # navigate accetta anche un indirizzo senza schema e ci mette https da solo: senza, urlsplit non
     # trova l'host e la guardia lo saltava (review del 10/11/2026, problema 11, #5263).
     if isinstance(url, str) and "://" not in url[:12] and not url.startswith(("/", "about:", "data:", "file:")):
@@ -169,19 +177,20 @@ def _suspicious(url):
     try:
         parts = urlsplit(url)
     except Exception:
-        return False
+        return None
     # hostname, non netloc: netloc porta dentro userinfo e porta, e in
     # https://localhost@esterno.test/ l'host è esterno.test.
     host = parts.hostname
     if not host or _internal_host(host):
-        return False  # interno o non parsabile -> non gated qui
+        return None  # interno o non parsabile -> non gated qui
     if CMD_SUB.search(url):
-        return True
+        return MOTIVO_COMANDO
     # percorso e query insieme: un payload sta anche nel percorso (`/<2000 caratteri>`), e il messaggio
     # promette "query o path" (#5263)
-    if len(parts.path or "") + len(parts.query or "") >= 300:
-        return True
-    return False
+    lunghezza = len(parts.path or "") + len(parts.query or "")
+    if lunghezza >= 300:
+        return MOTIVO_LUNGO.format(n=lunghezza)
+    return None
 
 
 def _segna_chiede(data):
@@ -224,13 +233,9 @@ def main():
 
     tool_input = data.get("tool_input") or {}
     for url in _iter_urls(tool_input):
-        if _suspicious(url):
-            return _ask(
-                "L'URL verso un host esterno contiene un payload opaco/lungo nella "
-                "query o nel path (possibile esfiltrazione di dati via GET). Conferma "
-                "solo se il link è legittimo e voluto.",
-                data,
-            )
+        motivo = _suspicious(url)
+        if motivo:
+            return _ask(motivo, data)
     return 0
 
 

@@ -4198,9 +4198,9 @@ def main() -> int:
         inline = False
     if CONFIG_WRITE_RE.search(dritto) or "config" in windows or _writes_config(testo, cwd, cancella=True) or inline:
         return _ask("config",
-            "Scrittura via shell su settings/hook di Claude Code o sull'aggiornamento automatico "
-            "di Arturo: modificherebbe le guardie stesse, o cosa si installa da solo. Conferma "
-            "solo se stai aggiornando la config di proposito."
+            "Il comando scrive nelle impostazioni di Claude Code, nelle guardie o nell'aggiornamento "
+            "automatico di Arturo: cambia le protezioni stesse, o cosa si installa da solo. Conferma "
+            "solo se stai cambiando le impostazioni di proposito."
         )
 
     # 2a) Scrittura shell su un CLAUDE.md -> ask (le istruzioni di ogni sessione futura).
@@ -4289,8 +4289,8 @@ def main() -> int:
         )
     if sblocco:
         return _ask("sblocco",
-            "Creazione di un file di unlock che disattiverebbe la protezione "
-            "sull'auto-modifica di config/hook. Conferma solo se sei tu a volerlo."
+            "Il comando crea un file di sblocco: da quel momento Claude può cambiare le proprie "
+            "impostazioni e guardie senza chiedere. Conferma solo se sei tu a volerlo."
         )
 
     # 3) Lettura di file segreti via shell -> ask (per-segmento, alta precisione)
@@ -4305,9 +4305,9 @@ def main() -> int:
         pass
     if _reads_secret(command) or "segreto" in windows or risolti:
         return _ask("segreto",
-            "Lettura di un file segreto via shell (chiave privata, credenziali, "
-            "~/.ssh, ~/.aws...). Conferma solo se serve davvero: il contenuto "
-            "finirebbe nel contesto e potrebbe essere esfiltrato."
+            "Il comando legge un file segreto (una chiave privata, una password, "
+            "~/.ssh, ~/.aws...). Il contenuto finisce nella conversazione, e da lì può "
+            "uscire verso altri. Conferma solo se serve davvero."
         )
 
     # 3-bis) sed che scrive col comando `w` -> ask

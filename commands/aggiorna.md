@@ -5,9 +5,9 @@ argument-hint: "(nessuno) | indietro | personale"
 
 # Aggiorna
 
-Porti la copia di Arturo di chi ti parla all'ultima versione. Di solito non serve: dal 16/10/2026
+Porti la copia di Arturo di chi ti parla all'ultima versione. Di solito non serve:
 Arturo si aggiorna da solo alla chiusura della sessione, con i soli rilasci firmati
-(`bin/aggiornamenti.py`), anche quando è installato come plugin (dal 10/11/2026). `/aggiorna` serve
+(`bin/aggiornamenti.py`), anche quando è installato come plugin. `/aggiorna` serve
 quando l'avvio o la barra in basso dicono "serve /aggiorna" (modifiche non salvate, conflitto,
 aggiornamenti a mano), per tornare indietro, per le aggiunte personali, o quando la persona vuole la
 versione nuova subito o vuole guardare prima.
@@ -64,7 +64,7 @@ senza firma: la verifica la fa Arturo, prima.
   (`claude plugin update`, il pannello `/plugin`), sotto c'è `IMPOSTAZIONI APPLICATE`, da dire nella stessa
   frase, o `IMPOSTAZIONI NON APPLICATE`: proponi `/setup`, come sotto.
 - Una riga `plugin-v…` con `rc=0`: è la versione nuova, verificata. `/aggiorna` è già la richiesta della
-  persona (#5880): niente altro sì, lancia subito `python3 ~/.claude/bin/aggiornamenti.py plugin`. La regola
+  persona: niente altro sì, lancia subito `python3 ~/.claude/bin/aggiornamenti.py plugin`. La regola
   `autoMode` "Arturo's own updater" lo fa passare dal classificatore. Se il classificatore lo nega lo stesso
   (la regola arriva con `/setup`), prepara quel comando da lanciare con `!`, su una riga sola. Fa `claude plugin update` e controlla la copia
   installata col suo MANIFEST firmato, poi unisce a settings.json le voci nuove del frammento
@@ -310,7 +310,7 @@ python3 ~/.claude/bin/telemetria.py registra aggiorna rifiutato >/dev/null 2>&1 
 
 ### Risolvere un conflitto
 
-Dal 3/11/2026 la maggior parte dei conflitti si risolve da sola. Vince il file di Arturo, e la versione
+La maggior parte dei conflitti si risolve da sola. Vince il file di Arturo, e la versione
 della persona va in `personale/conflitti/<data>/`, con `differenze.patch`. L'esito `APPLICATO` elenca
 quei file: proponigli di riportare le sue modifiche nell'Orsa, come `personale/<comando>.md`, una skill
 sua o un'impostazione `.local`. Arrivano qui sotto solo i conflitti su `settings.json` e sui `CLAUDE.md`,

@@ -8,7 +8,6 @@ argument-hint: "[nome della skill] (opzionale)"
 Una skill nata da te (con `/creaskill` o a mano) vive solo sul tuo computer. Se serve anche ad
 altri, questo comando la porta a chi mantiene Arturo come proposta: lui la legge, la prova e,
 se entra, esce per tutti in un aggiornamento, citata nelle `/novita` col numero della proposta.
-È nata alla sera del Computer Club del 27/10/2026.
 
 Chi ti parla **potrebbe non essere una persona tecnica**. Parla semplice, una domanda per volta.
 

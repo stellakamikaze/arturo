@@ -59,7 +59,7 @@ ASK_LUNGO = _ask("Comando troppo lungo per le guardie (oltre 1.000.000 di caratt
                  "Conferma solo se sai cosa fa, oppure metti il contenuto in un file.")
 ASK_COPIA = _ask("Le guardie non riescono a leggere questo comando (troppo lungo o con caratteri non validi). "
                  "Conferma solo se sai cosa fa.")
-ASK_PREFILTRO = _ask("Il pre-filtro delle guardie si è fermato su questo comando. Conferma solo se sai cosa "
+ASK_PREFILTRO = _ask("Le guardie si sono fermate prima di leggere questo comando. Conferma solo se sai cosa "
                      "fa. Per sistemare: /diagnosi.")
 ASK_GUARDIA = _ask("Una guardia non ha prodotto una decisione valida. Conferma prima di eseguire il comando.")
 ALLOW_MEMORIA = json.dumps({"hookSpecificOutput": {

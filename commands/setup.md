@@ -287,7 +287,7 @@ I todo si leggono anche fuori da Claude Code, con `python3 ~/.claude/bin/arturo 
 
 ## FASE 7d — La memoria (accesa di default)
 
-Niente domanda: la memoria è accesa di default dal 14 novembre 2026. Il ritratto non entra nelle
+Niente domanda: la memoria è accesa di default. Il ritratto non entra nelle
 note senza un sì a parte.
 
 Claude Code salva da solo alcune note sulle sessioni passate: cosa preferisci, cosa hai deciso,

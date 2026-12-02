@@ -24,7 +24,7 @@ if [ -n "${ARTURO_CODICE:-}" ] && [ "$(cd "$ARTURO_CODICE" 2>/dev/null && pwd -P
 else
 SRC=$(git -C ~/.claude remote get-url upstream >/dev/null 2>&1 && echo upstream || echo origin)
 git -C ~/.claude fetch --quiet --tags "$SRC" main 2>/dev/null
-# Conta solo fino all'ultimo tag firmato: i commit di main dopo il tag non si applicano (#3504).
+# Conta solo fino all'ultimo tag firmato: i commit di main dopo il tag non si applicano.
 if TAG=$(python3 ~/.claude/bin/aggiornamenti.py firmato); then
   BEHIND=$(git -C ~/.claude rev-list --count "HEAD..$TAG" 2>/dev/null || echo 0)
   echo "Aggiornamenti di Arturo da $SRC non ancora applicati: ${BEHIND:-0} (fino al rilascio firmato $TAG)"
@@ -84,7 +84,7 @@ Linguaggio semplice, zero gergo non spiegato. Se le entry nuove sono più di una
 
 ## Passo 2b — Un arretrato grande
 
-Con più di 10 entry `non vista`, il racconto una per volta dura ore (segnalazione n. 59: 113 voci arretrate).
+Con più di 10 entry `non vista`, il racconto una per volta dura ore.
 
 1. Lancia una volta `python3 ~/.claude/bin/arturo segnala stato`. Apri con le entry che correggono le sue segnalazioni, col numero.
 2. Raggruppa il resto in pochi temi, una o due frasi per tema, con le entry che ne fanno parte.
