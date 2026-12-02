@@ -20,7 +20,8 @@ un giro solo dice ogni rosso.
       carico danno rossi che da soli passano (T22, SM04: per questo c'è il lucchetto, #4360).
       Con --rossi rifà solo i lavori rossi dell'ultimo giro e stampa PARZIALE: non vale per un rilascio.
       Con --toccati fa girare solo i lavori con una fonte fra i file cambiati (git diff HEAD più i nuovi
-      non ignorati) e stampa PARZIALE allo stesso modo. Con ARTURO_GATE_BASE=<commit> il confronto parte da
+      non ignorati) e stampa PARZIALE allo stesso modo. Senza --rilascio i veleni oltre VELENO_PESANTE secondi in
+      tests/gate-pesi.json non girano: li rifà il gate del tag (1/12/2026). Con ARTURO_GATE_BASE=<commit> il confronto parte da
       quel commit e non da HEAD: la CI lo usa sul push a dev, dove i cambi sono già in commit (revisione
       del 22/11/2026, A1). Un commit che non esiste ferma il gate: senza base il giro sarebbe vuoto e verde.
       Esce 1 se un lavoro è rosso, dopo averli fatti girare tutti.
@@ -66,6 +67,9 @@ from typing import Dict, List, Optional, Set
 
 TETTO = 1800  # un lavoro appeso non deve tenere fermo il gate per sempre
 PESI = Path("tests") / "gate-pesi.json"  # i tempi della CI, per dividere i lavori fra le parti
+# Con --toccati un veleno che nei pesi supera questi secondi aspetta il rilascio (1/12/2026): quattro veleni
+# valevano 44 minuti a ogni push su dev. Il loro banco gira lo stesso; il veleno lo rifà il gate del tag.
+VELENO_PESANTE = 120.0
 RIGA_LAVORO = re.compile(r"(?:^|\s)(?:OK|ROSSO)\s+([\d.]+)s\s+((?:banco|py38|controprova|veleno):\S+)\s*$")
 RIGHE_ROSSO = 40
 PAROLA = re.compile(r"[\w.\-]+")
@@ -413,6 +417,13 @@ def esegui(a: argparse.Namespace) -> int:
         mossi = cambiati(root)
         paralleli = [x for x in paralleli if fonti.di(x.banco) & mossi]
         in_fila = [x for x in in_fila if fonti.di(x.banco) & mossi]
+        if not rilascio:
+            v_pesi = leggi_pesi(root)
+            rimandati = [x for x in paralleli if x.tipo == "veleno" and v_pesi.get(x.id, 0.0) > VELENO_PESANTE]
+            if rimandati:
+                paralleli = [x for x in paralleli if x not in rimandati]
+                print(f"VELENI RIMANDATI AL RILASCIO: {len(rimandati)} oltre {VELENO_PESANTE:.0f}s nei pesi ("
+                      + ", ".join(x.banco for x in rimandati) + ")", flush=True)
         if not paralleli and not in_fila:
             print(f"PARZIALE: nessun lavoro ha una fonte fra i {len(mossi)} file cambiati, niente da fare")
             return 0

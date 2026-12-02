@@ -38,6 +38,9 @@ ST24 anche una chiave nello stage (exit 7) e un rebase di main a metà (exit 0) 
 ST25 il pre-push blocca ogni push (gitleaks, 25/11/2026, #6654): un pre-push finto stampa la riga INF colorata su
      stdout e la riga BLOCK su stderr. Il giro esce 9, dice la riga BLOCK senza la INF e senza i colori, e dopo 10
      minuti stampa l'AVVISO col motivo. Tolto il blocco, il push passa e il segno sparisce.
+ST26 su Windows shutil.which("bash") trova il bash di WSL in System32 (segnalazione n. 120, 1/12/2026): gh non
+     parte e il push salta con "visibilità sconosciuta". Il bash per gh è quello di Git accanto a git.exe; un bash
+     fuori da System32 resta com'è, e fuori da Windows non cambia niente.
 ST17 una macchina ferma riceve le note dell'altra senza spingere niente (24/11/2026): passati i 5 minuti
      dall'ultimo fetch (SYNC_TRANSITO_ENTRATA) il giro fa fetch e rebase; dentro i 5 minuti non tocca la rete.
 
@@ -622,6 +625,37 @@ def st25(tmp):
         return f"blocco tolto: rc={r.returncode} segno={segno.exists()} remoto={remoto!r} {r.stdout!r}"
 
 
+def st26(tmp):
+    # Il modulo legge la radice della config al caricamento: una cartella del caso, tolta subito dopo.
+    prima = os.environ.get("SYNC_TRANSITO_CLAUDE")
+    os.environ["SYNC_TRANSITO_CLAUDE"] = str(tmp)
+    try:
+        spec = importlib.util.spec_from_file_location("sync_transito_st26", SCRIPT)
+        modulo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(modulo)
+    finally:
+        if prima is None:
+            os.environ.pop("SYNC_TRANSITO_CLAUDE", None)
+        else:
+            os.environ["SYNC_TRANSITO_CLAUDE"] = prima
+    git_dir = tmp / "Git"
+    for rel in ("cmd/git.exe", "usr/bin/bash.exe", "bin/bash.exe"):
+        (git_dir / rel).parent.mkdir(parents=True, exist_ok=True)
+        (git_dir / rel).write_text("", encoding="utf-8")
+    wsl = "C:\\WINDOWS\\system32\\bash.EXE"
+    trovati = {"bash": wsl, "git": str(git_dir / "cmd" / "git.exe")}
+    scelto = modulo.bash_vero("nt", trovati.get)
+    if scelto != str(git_dir / "usr" / "bin" / "bash.exe"):
+        return f"System32: scelto {scelto!r}"
+    git_bash = "C:\\Program Files\\Git\\usr\\bin\\bash.exe"
+    scelto = modulo.bash_vero("nt", {"bash": git_bash, "git": trovati["git"]}.get)
+    if scelto != git_bash:
+        return f"Git Bash nel PATH: scelto {scelto!r}"
+    scelto = modulo.bash_vero("posix", {"bash": "/bin/bash"}.get)
+    if scelto != "/bin/bash":
+        return f"fuori da Windows: scelto {scelto!r}"
+
+
 def st16(tmp):
     origin = coppia(tmp)
     a = Macchina(tmp, "a", origin)
@@ -775,7 +809,7 @@ CASI = [("ST01", st01), ("ST02", st02), ("ST03", st03), ("ST04", st04), ("ST05",
         ("ST07", st07), ("ST08", st08), ("ST09", st09), ("ST10", st10), ("ST11", st11), ("ST12", st12),
         ("ST13", st13), ("ST14", st14), ("ST15", st15), ("ST16", st16), ("ST17", st17),
         ("ST18", st18), ("ST19", st19), ("ST20", st20), ("ST21", st21), ("ST22", st22),
-        ("ST23", st23), ("ST24", st24), ("ST25", st25),
+        ("ST23", st23), ("ST24", st24), ("ST25", st25), ("ST26", st26),
         ("FY01", fy01), ("FY02", fy02), ("FY03", fy03), ("FY04", fy04), ("FY05", fy05), ("FY06", fy06),
         ("FY07", fy07)]
 

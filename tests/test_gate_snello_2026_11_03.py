@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GS01-GS13: il gate snello (3/11/2026), cioè tests/esegui_gate.py che fa girare i lavori del gate in parallelo.
+"""GS01-GS16: il gate snello (3/11/2026), cioè tests/esegui_gate.py che fa girare i lavori del gate in parallelo.
 
 GS01 un lavoro rosso non ferma gli altri: due rossi in liste diverse (un banco e una controprova) escono
      tutti e due nel rapporto, i verdi girano lo stesso e l'esecutore esce 1.
@@ -25,22 +25,25 @@ GS11 un banco vede i pacchetti del sito utente di chi lancia il gate, anche nell
 GS12 con ARTURO_GATE_BASE=<commit> --toccati confronta da quel commit: un cambio già in commit fa girare il suo
      banco, come serve alla CI sul push a dev (revisione del 22/11/2026, A1). Una base che non esiste ferma il
      gate con FAIL, e la variabile non arriva ai banchi.
-GS13 .github/workflows/gate.yml fa girare il gate su ubuntu, macos e windows, solo nel repository pubblico, in
-     sola lettura e senza segreti: --toccati con ARTURO_GATE_BASE sul push a dev, --rilascio sul tag e a mano.
-     Il nome della run dice il modo ("gate rilascio"), perché la firma del rilascio lo cerca. Azioni fissate a
-     un commit. Il rilascio gira in 4 parti per sistema (ARTURO_GATE_PARTE), il push su dev in una.
+GS13 .github/workflows/gate.yml fa girare il gate solo nel repository pubblico, in sola lettura e senza segreti:
+     --toccati con ARTURO_GATE_BASE sul push a dev, --rilascio sul tag e a mano. Il nome della run dice il modo
+     ("gate rilascio"), perché la firma del rilascio lo cerca. Azioni fissate a un commit. Sistemi e parti
+     (ARTURO_GATE_PARTE) li sceglie il job scelta con tests/matrice_gate.py (1/12/2026).
 
 GS14 --parte I/N (24/11/2026): le N parti insieme fanno ogni lavoro una volta sola, anche quelli di --in-fila,
      e due lanci della stessa parte scelgono gli stessi lavori. Una parte fuori da 1..N ferma il gate.
 GS15 le parti seguono tests/gate-pesi.json: il lavoro pesante sta da solo nella sua parte. Il controllo degli
      elenchi gira solo nella parte 1: nelle altre un elenco incompleto non fa rosso due volte.
+GS16 con --toccati un veleno oltre VELENO_PESANTE secondi nei pesi aspetta il rilascio, e la riga lo dice; il
+     suo banco e i veleni leggeri girano. Con --rilascio gira anche il veleno pesante (1/12/2026).
 
 Ogni caso gira su un repository finto con banchi finti, così misura l'esecutore e non i banchi veri.
 Con --avvelena girano tre esecutori rotti. Uno ignora il codice d'uscita dei lavori: GS01 e GS04 devono
 essere rossi. Uno salta sempre le controprove: rossi GS05, GS06 e GS07. Uno non le salta mai: rosso GS05.
 Uno non confronta gli elenchi: rosso GS09. Uno dà a ogni parte tutti i lavori: rossi GS14 e GS15. Uno ignora
 i pesi: rosso GS15. Uno confronta gli elenchi in ogni parte: rosso GS15. Uno passa ai banchi l'ambiente intero: rosso GS10. Uno non passa
-la base del sito utente: rosso GS11. Uno confronta sempre da HEAD: rosso GS12.
+la base del sito utente: rosso GS11. Uno confronta sempre da HEAD: rosso GS12. Uno non rimanda mai i veleni
+pesanti: rosso GS16. Uno li rimanda anche al rilascio: rosso GS16.
 
 Sulla base 177852f ogni controllo deve fallire con un AssertionError che comincia con il suo codice.
 """
@@ -100,6 +103,8 @@ VELENI = (
     (("GS14", "GS15"), "        if i == parte - 1:\n", "        if True:\n"),
     (("GS15",), "        carico[i] += pesi.get(x.id, mediana)\n", "        carico[i] += 1.0\n"),
     (("GS15",), "if a.elenchi and parte == 1 and not", "if a.elenchi and not"),
+    (("GS16",), 'x.tipo == "veleno" and v_pesi.get(x.id, 0.0) > VELENO_PESANTE]', "False]"),
+    (("GS16",), "        if not rilascio:\n            v_pesi", "        if True:\n            v_pesi"),
 )
 
 
@@ -372,12 +377,14 @@ def test_gs13(esecutore: Path) -> None:
     assert lavoro.get("if") == "github.repository == 'stellakamikaze/arturo'", \
         f"GS13 il gate parte anche fuori dal repository pubblico: {lavoro.get('if')}"
     strategia = lavoro.get("strategy") or {}
-    assert strategia.get("fail-fast") is False and sorted((strategia.get("matrix") or {}).get("os") or []) == \
-        ["macos-latest", "ubuntu-latest", "windows-latest"], f"GS13 la matrice non ha i tre sistemi: {strategia}"
-    parte = str((strategia.get("matrix") or {}).get("parte") or "")
-    assert '["1/4","2/4","3/4","4/4"]' in parte and '["1/1"]' in parte and "ref_type == 'branch'" in parte \
+    scelta = (dati.get("jobs") or {}).get("scelta") or {}
+    passi_scelta = "\n".join(p.get("run", "") for p in scelta.get("steps") or [])
+    # Sistemi e parti li sceglie tests/matrice_gate.py (1/12/2026): la sua regola la prova test_matrice_gate.
+    assert strategia.get("fail-fast") is False and lavoro.get("needs") == "scelta" \
+        and strategia.get("matrix") == "${{ fromJSON(needs.scelta.outputs.matrice) }}" \
+        and scelta.get("if") == lavoro.get("if") and "python3 tests/matrice_gate.py" in passi_scelta \
         and "ARTURO_GATE_PARTE: ${{ matrix.parte }}" in testo, \
-        f"GS13 il rilascio non è diviso in 4 parti per sistema, o la parte non arriva al gate: {parte!r}"
+        f"GS13 la matrice non viene da tests/matrice_gate.py, o la parte non arriva al gate: {strategia}"
     passi = lavoro.get("steps") or []
     azioni = [p["uses"] for p in passi if "uses" in p]
     assert azioni and all(len(a.split("@")[1].split()[0]) == 40 for a in azioni), f"GS13 azioni non fissate a un commit: {azioni}"
@@ -421,9 +428,29 @@ def test_gs15(esecutore: Path) -> None:
             f"GS15 il controllo degli elenchi non gira solo nella parte 1: {visti}, rc parte 2 {esiti[1].returncode}"
 
 
+def test_gs16(esecutore: Path) -> None:
+    with tempfile.TemporaryDirectory() as t:
+        lab = Lab(Path(t), esecutore)
+        pesi = {"veleno:ok_a.py": 500, "veleno:ok_b.py": 5, "banco:ok_a.py": 500}
+        (lab.root / "tests" / "gate-pesi.json").write_text(json.dumps(pesi), encoding="utf-8")
+        lab.scrivi("ok_a.py", "print('PASS a2')\n")
+        lab.scrivi("ok_b.py", "print('PASS b2')\n")
+        liste = ("--banchi", "ok_a.py", "--veleni", "ok_a.py", "ok_b.py")
+        r = lab.esegui("--toccati", *liste)
+        fatti = sorted(ordine(r.stdout))
+        assert r.returncode == 0 and fatti == ["banco:ok_a.py", "veleno:ok_b.py"] \
+            and "VELENI RIMANDATI AL RILASCIO: 1" in r.stdout, \
+            f"GS16 --toccati non rimanda solo il veleno pesante: rc {r.returncode} {fatti} {r.stdout[-300:]!r}"
+        r = lab.esegui("--toccati", "--rilascio", *liste)
+        fatti = sorted(ordine(r.stdout))
+        assert r.returncode == 0 and fatti == ["banco:ok_a.py", "veleno:ok_a.py", "veleno:ok_b.py"], \
+            f"GS16 al rilascio il veleno pesante non gira: rc {r.returncode} {fatti} {r.stdout[-300:]!r}"
+
+
 TESTS = {"GS01": test_gs01, "GS02": test_gs02, "GS03": test_gs03, "GS04": test_gs04, "GS05": test_gs05,
          "GS06": test_gs06, "GS07": test_gs07, "GS08": test_gs08, "GS09": test_gs09, "GS10": test_gs10,
-         "GS11": test_gs11, "GS12": test_gs12, "GS13": test_gs13, "GS14": test_gs14, "GS15": test_gs15}
+         "GS11": test_gs11, "GS12": test_gs12, "GS13": test_gs13, "GS14": test_gs14, "GS15": test_gs15,
+         "GS16": test_gs16}
 
 
 def avvelena(repo: Path) -> None:

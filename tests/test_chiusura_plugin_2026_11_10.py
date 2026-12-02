@@ -51,6 +51,7 @@ Sulla base 62786fd sono tutti rossi. --avvelena: ogni copia rotta fa rosso il ca
 from __future__ import annotations
 
 import argparse
+import functools
 import importlib.util
 import json
 import os
@@ -716,6 +717,22 @@ VELENI = [
 ]
 
 
+def veleno_uno(repo: Path, indici: "list[int]", k: int) -> "tuple[str, str, bool]":
+    """Il veleno VELENI[indici[k]]: (caso, riga, morde). Gira in un processo suo."""
+    caso, rel, giusto, rotto = VELENI[indici[k]]
+    with tempfile.TemporaryDirectory() as tmp:
+        copia = Path(tmp) / "repo"
+        shutil.copytree(repo, copia, ignore=shutil.ignore_patterns(".git", "__pycache__", "node_modules", "tests"))
+        testo = (copia / rel).read_text(encoding="utf-8")
+        assert testo.count(giusto) == 1, f"veleno {caso}: il testo da rompere non c'è più in {rel}"
+        with open(copia / rel, "w", encoding="utf-8", newline="\n") as uscita:
+            uscita.write(testo.replace(giusto, rotto))
+        rossi = prova(copia, solo=caso)
+    if not rossi:
+        return caso, f"VELENO {caso} NON ATTACCA: {rotto[:60]!r}", False
+    return caso, f"VELENO {caso} ROSSO: {rossi[0][:140]}", True
+
+
 def avvelena(repo: Path, solo: str | None = None) -> int:
     esiti = []
     veleni = [v for v in VELENI if not solo or v[0] == solo]
@@ -723,20 +740,13 @@ def avvelena(repo: Path, solo: str | None = None) -> int:
         # caso_pc22 salta su Windows (il lucchetto lì ha solo la scadenza): il suo veleno non può mordere
         print("VELENO PC22 SALTATO su Windows: il caso non gira")
         veleni = [v for v in veleni if v[0] != "PC22"]
-    for caso, rel, giusto, rotto in veleni:
-        with tempfile.TemporaryDirectory() as tmp:
-            copia = Path(tmp) / "repo"
-            shutil.copytree(repo, copia, ignore=shutil.ignore_patterns(".git", "__pycache__", "node_modules", "tests"))
-            testo = (copia / rel).read_text(encoding="utf-8")
-            assert testo.count(giusto) == 1, f"veleno {caso}: il testo da rompere non c'è più in {rel}"
-            with open(copia / rel, "w", encoding="utf-8", newline="\n") as uscita:
-                uscita.write(testo.replace(giusto, rotto))
-            rossi = prova(copia, solo=caso)
-            if not rossi:
-                print(f"VELENO {caso} NON ATTACCA: {rotto[:60]!r}")
-                return 1
-            print(f"VELENO {caso} ROSSO: {rossi[0][:140]}")
-            esiti.append(caso)
+    from veleni_paralleli import in_parallelo  # noqa: PLC0415 - le copie rotte in più processi (1/12/2026)
+    indici = [VELENI.index(v) for v in veleni]
+    for caso, riga, morde in in_parallelo(functools.partial(veleno_uno, repo, indici), len(indici)):
+        print(riga)
+        if not morde:
+            return 1
+        esiti.append(caso)
     print(f"VELENI_ROSSI={','.join(esiti)} veleni={len(veleni)}")
     return 0 if len(esiti) == len(veleni) else 1
 

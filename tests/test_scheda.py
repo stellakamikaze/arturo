@@ -37,6 +37,8 @@ TS15 il progetto segue il lavoro anche senza file nel progetto (14/11/2026, Volt
 TS17 (#6400, 26/11/2026) avvio-progetto.py stampa prima il sync della config e poi "# CONTESTO <slug>": lo
      slug vale da qualsiasi riga dello stdout, e un file scritto in un altro progetto non lo toglie più.
      Una riga rientrata o citata non vale, e neanche l'uscita di un comando che non è il risolutore.
+TS18 (1/12/2026) il progetto della config è la prima riga valida di ~/.claude/arturo/orsa-slug.local
+     ("orsa"); uno slug non valido torna a "claude-config". La barra in basso legge lo stesso file.
 TS09 senza terminale di controllo (il caso normale di un hook su macOS e Linux) le sequenze vanno sul
      tty del processo claude trovato fra i padri. Senza claude fra i padri non si scrive niente.
 
@@ -550,10 +552,33 @@ def test_ts17(repo: Path) -> None:
         c.chiudi()
 
 
+def test_ts18(repo: Path) -> None:
+    c = Casa(repo, "TS18", {"TERM_PROGRAM": "Apple_Terminal"})
+    try:
+        config = c.home / ".claude"
+        (config / "arturo").mkdir(parents=True, exist_ok=True)
+        locale = config / "arturo" / "orsa-slug.local"
+        locale.write_text("# il nome della mia config\n\norsa  # dal 1/12\n", encoding="utf-8")
+        c.evento("UserPromptSubmit", sessione="o", prompt="sistema l'hook")
+        orsa = c.evento("PostToolUse", sessione="o", tool_name="Edit",
+                        tool_input={"file_path": str(config / "hooks" / "x.py")}, tool_response={})
+        assert "]0;LAVORANDO · orsa\x07" in orsa, f"TS18 orsa-slug.local non dà il nome della config: {orsa!r}"
+        locale.write_text("Orsa Mia\n", encoding="utf-8")
+        c.evento("UserPromptSubmit", sessione="n", prompt="sistema l'hook")
+        base = c.evento("PostToolUse", sessione="n", tool_name="Edit",
+                        tool_input={"file_path": str(config / "hooks" / "y.py")}, tool_response={})
+        assert "]0;LAVORANDO · claude-config\x07" in base, f"TS18 uno slug non valido non torna alla base: {base!r}"
+        js = (repo / "hooks" / "statusline.js").read_text(encoding="utf-8")
+        assert "function slugOrsa()" in js and "'orsa-slug.local'" in js and "? slugOrsa() :" in js, \
+            "TS18 la barra non legge orsa-slug.local"
+    finally:
+        c.chiudi()
+
+
 TESTS = {"TS01": test_ts01, "TS02": test_ts02, "TS03": test_ts03, "TS04": test_ts04, "TS05": test_ts05,
          "TS06": test_ts06, "TS07": test_ts07, "TS08": test_ts08, "TS09": test_ts09, "TS10": test_ts10,
          "TS11": test_ts11, "TS12": test_ts12, "TS13": test_ts13, "TS14": test_ts14, "TS15": test_ts15, "TS16": test_ts16,
-         "TS17": test_ts17}
+         "TS17": test_ts17, "TS18": test_ts18}
 
 
 def main() -> int:
