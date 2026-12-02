@@ -402,19 +402,18 @@ const casi = {
     assert.equal((await invia({ testo: "uno di troppo" })).status, 429, "V22 il tetto giornaliero dei feedback non regge");
   },
   async V23() {
-    // I download dal sito: un avviso per evento, con pagina e sistema, fino al tetto del giorno.
+    // I download dal sito: dal 2/12/2026 solo il contatore del giorno, letto dal recap; nessun avviso Telegram.
     const f = finti();
     let r = await gestisci(post("/v1/sito", { tipo: "download", pagina: "/installa/", sistema: "mac" }), { ...f, adesso });
     assert.equal(r.status, 202, "V23 un download non è accettato");
-    assert.equal(f.stato.avvisi[0], "Arturo: qualcuno ha copiato il comando di installazione (/installa/, Mac) · 1° di oggi",
-      "V23 testo dell'avviso di download");
+    assert.equal(f.stato.avvisi.length, 0, `V23 un download manda ancora un avviso: ${f.stato.avvisi[0]}`);
     for (const sbagliato of [{ tipo: "virus", pagina: "/" }, { tipo: "download", pagina: "https://altro.example" },
       { tipo: "github", pagina: "/", sistema: "amiga" }]) {
       r = await gestisci(post("/v1/sito", sbagliato), { ...f, adesso });
       assert.equal(r.status, 400, `V23 un evento del sito fuori elenco è accettato: ${JSON.stringify(sbagliato)}`);
     }
-    for (let i = 1; i < LIMITI.sitoPerGiorno + 5; i++) await gestisci(post("/v1/sito", { tipo: "github", pagina: "/" }), { ...f, adesso });
-    assert.equal(f.stato.avvisi.length, 1 + LIMITI.sitoPerGiorno, "V23 i download oltre il tetto mandano ancora avvisi");
+    for (let i = 0; i < 5; i++) await gestisci(post("/v1/sito", { tipo: "github", pagina: "/" }), { ...f, adesso });
+    assert.equal(f.stato.avvisi.length, 0, "V23 le aperture del repository mandano ancora avvisi");
   },
   async V24() {
     // Chi arriva in fondo a /setup: un avviso solo, la prima volta per installazione.
@@ -1298,12 +1297,13 @@ const casi = {
       new Promise((ok) => setTimeout(() => ok("appesa"), 200)),
     ]);
     assert.notEqual(sito, "appesa", "V68 il download aspetta Telegram prima di rispondere");
-    assert.equal(rimandati.length, 2, "V68 i campanelli di feedback e download non passano da dopo()");
+    // Dal 2/12/2026 il download non ha più campanello (V23): resta solo quello del feedback.
+    assert.equal(rimandati.length, 1, "V68 il campanello del feedback non passa da dopo(), o il download ne ha ancora uno");
     assert.equal(f.stato.avvisi.length, 0, "V68 l'avviso è partito prima del tempo");
     libera();
     await Promise.all(rimandati);
     assert.equal(f.stato.avvisi[0], "Arturo: feedback n. 1 · idea · sito", "V68 l'avviso rimandato del feedback non arriva");
-    assert.equal(f.stato.avvisi.length, 2, "V68 l'avviso rimandato del download non arriva");
+    assert.equal(f.stato.avvisi.length, 1, "V68 il download manda ancora un avviso");
   },
   async V69() {
     // Telegram ha 5 secondi (24/11/2026): la chiamata porta un AbortSignal, e una chiamata interrotta conta come fallita.
