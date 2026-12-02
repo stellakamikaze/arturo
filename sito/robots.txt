@@ -1,4 +1,19 @@
+# Arturo: tutto il sito è pubblico, anche per i motori di ricerca e gli assistenti IA.
 User-agent: *
+Allow: /
+Disallow: /admin/
+
+User-agent: GPTBot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: ClaudeBot
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: CCBot
 Allow: /
 Disallow: /admin/
 

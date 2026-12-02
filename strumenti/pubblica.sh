@@ -101,6 +101,8 @@ case "$passo" in
     else
       echo "Attenzione: installa.sh del sito e quello di GitHub non sono ancora uguali. Se hai appena fatto push, è la cache di GitHub: ricontrolla fra 5 minuti. Intanto /inizia/ fa aspettare Claude 5 minuti e riprovare una volta." >&2
     fi
+    # IndexNow (2/12/2026, #7083): il ping parte a mano, perché manda a Bing anche le pagine che non sono cambiate.
+    echo "Per avvisare Bing e gli altri motori delle pagine cambiate: strumenti/indexnow.sh (oppure strumenti/indexnow.sh <url> ...)."
     ;;
   *) uso ;;
 esac

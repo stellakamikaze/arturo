@@ -10,6 +10,48 @@ import re
 SITO = "https://arturo.stellakamikaze.org"
 OG_IMG = SITO + "/img/anteprima-github.png"
 
+# Dal 2/12/2026 (#7083) /en/ porta anche il software e la persona, coerenti con la home: la persona ha
+# lo stesso @id di stellakamikaze.org e il suo elemento Wikidata.
+PERSONA = {
+    "@type": "Person",
+    "@id": "https://stellakamikaze.org/#federico",
+    "name": "Federico Nejrotti",
+    "url": "https://stellakamikaze.org",
+    "sameAs": [
+        "https://stellakamikaze.org",
+        "https://github.com/stellakamikaze",
+        "https://www.wikidata.org/wiki/Q140188422"
+    ]
+}
+SOFTWARE_EN = {
+    "@type": "SoftwareApplication",
+    "@id": "https://arturo.stellakamikaze.org/#arturo",
+    "name": "Arturo",
+    "url": "https://arturo.stellakamikaze.org/",
+    "description": "Arturo is a harness for knowledge work, made for people who already use AI in chat but have never opened a terminal. Free, open source (MIT), in Italian.",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "macOS, Windows, Linux",
+    "softwareRequirements": "Claude Code",
+    "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "EUR"
+    },
+    "isAccessibleForFree": True,
+    "license": "https://opensource.org/licenses/MIT",
+    "inLanguage": "it",
+    "installUrl": "https://arturo.stellakamikaze.org/inizia/",
+    "releaseNotes": "https://github.com/stellakamikaze/arturo/blob/main/NOVITA.md",
+    "author": {
+        "@id": "https://stellakamikaze.org/#federico"
+    },
+    "downloadUrl": "https://github.com/stellakamikaze/arturo",
+    "keywords": "Claude Code, Claude Code in Italian, harness, guards, agents, skills, open source",
+    "sameAs": [
+        "https://github.com/stellakamikaze/arturo"
+    ]
+}
+
 FAVICON = ("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' "
            "height='32' fill='%230b0d10'/%3E%3Cpath d='M5 25 13 11l6 8 8-11' fill='none' stroke='%23d7ebff' "
            "stroke-width='1.6'/%3E%3Ccircle cx='13' cy='11' r='3.2' fill='%23f2a24a'/%3E%3C/svg%3E")
@@ -229,6 +271,7 @@ def grafo(p) -> dict:
         "name": testo_puro(q),
         "acceptedAnswer": {"@type": "Answer", "text": testo_puro(r)},
     } for q, r in p["faq"]]
+    extra = [SOFTWARE_EN, PERSONA] if p["slug"] == "en" else []
     return {
         "@context": "https://schema.org",
         "@graph": [
@@ -242,9 +285,10 @@ def grafo(p) -> dict:
                 "dateModified": "2026-11-04",
                 "isPartOf": {"@id": SITO + "/#sito"},
                 "about": {"@id": SITO + "/#arturo"},
-                "author": {"@id": SITO + "/#autore"},
+                "author": {"@id": "https://stellakamikaze.org/#federico"},
                 "breadcrumb": {"@id": url + "#percorso"},
             },
+            *extra,
             {
                 "@type": "BreadcrumbList",
                 "@id": url + "#percorso",

@@ -105,6 +105,7 @@ Il sito è una pagina sola: il racconto in sette passi, ognuno con il suo approf
 - [Dimmi com'è andata](https://arturo.stellakamikaze.org/feedback/): il modulo per scrivere un problema o un'idea a chi mantiene Arturo
 - [Privacy](https://arturo.stellakamikaze.org/privacy/): cosa raccolgono il sito, il modulo di feedback e la telemetria di Arturo
 - [Arturo in English](https://arturo.stellakamikaze.org/en/): what Arturo is, who it is for and how to install it (Arturo itself speaks Italian)
+- [Il testo intero](https://arturo.stellakamikaze.org/llms-full.txt): questo indice, poi il testo della home, di /inizia/, della roadmap, della privacy e della pagina in inglese
 
 ## Codice e documenti
 
