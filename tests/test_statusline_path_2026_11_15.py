@@ -19,6 +19,7 @@ SP03 la barra misura il contesto sulla finestra della compattazione (#6492, B5, 
 Sulla base 8f62532 (il dev prima di questo passo) SP01 è rosso: il comando non allarga il PATH.
 Sulla base fe199ff SP02 è rosso: l'hook dell'avviso sul contesto non allarga il PATH.
 Sulla base 015041d SP03 è rosso: la barra dice 27%.
+SP04 (dentro SP03) con current_usage la scala viene dai token: sulla base a5fc1e3 la barra dice 90%.
 """
 from __future__ import annotations
 
@@ -115,12 +116,13 @@ def test_sp03(repo: Path) -> None:
         if os.environ.get("SYSTEMROOT"):
             env["SYSTEMROOT"] = os.environ["SYSTEMROOT"]
 
-        def barra(remaining, finestra, chiave):
+        def barra(remaining, finestra, chiave, uso=None):
             impostazioni = home / ".claude" / "settings.json"
             impostazioni.write_text(json.dumps({"autoCompactWindow": chiave} if chiave else {}), encoding="utf-8")
             dati = json.dumps({"model": {"display_name": "Opus 5.5"}, "workspace": {"current_dir": tmp},
                                "session_id": "sp03",
-                               "context_window": {"remaining_percentage": remaining, "context_window_size": finestra}})
+                               "context_window": {"remaining_percentage": remaining, "context_window_size": finestra,
+                                                  **({"current_usage": uso} if uso else {})}})
             r = subprocess.run([node, str(home / ".claude" / "hooks" / "statusline.js")], input=dati,
                                capture_output=True, text=True, encoding="utf-8", timeout=30, cwd=tmp, env=env)
             ponte = json.loads((home / "claude-ctx-sp03.json").read_text(encoding="utf-8"))
@@ -134,6 +136,15 @@ def test_sp03(repo: Path) -> None:
             f"SP03 senza autoCompactWindow la scala non è più quella grezza: {ponte}"
         out, ponte = barra(73, 200000, 300000)
         assert ponte["used_pct"] == 27, f"SP03 con la finestra del modello più piccola la scala cambia: {ponte}"
+        # SP04: Claude Code 2.1.336 calcola remaining_percentage già sulla finestra della compattazione e passa
+        # i token in current_usage. 82.309 token su 300mila sono il 27%, non il 90% (4/12/2026).
+        uso = {"input_tokens": 2, "cache_creation_input_tokens": 8131, "cache_read_input_tokens": 74176,
+               "output_tokens": 500}
+        out, ponte = barra(73, 1000000, 300000, uso)
+        assert ponte["used_pct"] == 27 and ponte["remaining_percentage"] == 73 and "27%" in out, \
+            f"SP04 con current_usage la barra moltiplica due volte: ponte {ponte}"
+        out, ponte = barra(92, 1000000, None, uso)
+        assert ponte["used_pct"] == 8, f"SP04 senza autoCompactWindow i token vanno sulla finestra del modello: {ponte}"
 
 
 TESTS = {"SP01": test_sp01, "SP02": test_sp02, "SP03": test_sp03}

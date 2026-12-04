@@ -501,9 +501,17 @@ function finestraCompattazione() {
   return finestra;
 }
 
-function usatoNellaFinestra(remaining, finestraModello) {
-  const grezzo = 100 - remaining;
+function usatoNellaFinestra(remaining, finestraModello, uso) {
   const compattazione = finestraCompattazione();
+  // Con i token di current_usage la scala si calcola qui. Claude Code 2.1.336 calcola già remaining_percentage
+  // sulla finestra della compattazione: moltiplicarla di nuovo dava 90% a 82mila token su 300mila (4/12/2026).
+  const token = uso && typeof uso === 'object'
+    ? ['input_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens']
+        .reduce((s, k) => s + (Number.isFinite(uso[k]) ? uso[k] : 0), 0)
+    : 0;
+  const scala = compattazione > 0 && !(compattazione >= finestraModello) ? compattazione : finestraModello;
+  if (token > 0 && scala > 0) return token * 100 / scala;
+  const grezzo = 100 - remaining;
   if (!(finestraModello > 0) || !(compattazione > 0) || compattazione >= finestraModello) return grezzo;
   return grezzo * finestraModello / compattazione;
 }
@@ -523,7 +531,7 @@ process.stdin.on('end', () => {
     // Con autoCompactWindow più piccola della finestra del modello la scala è quella finestra (#6492, B5).
     let ctx = '';
     if (remaining != null) {
-      const usato = usatoNellaFinestra(remaining, data.context_window?.context_window_size);
+      const usato = usatoNellaFinestra(remaining, data.context_window?.context_window_size, data.context_window?.current_usage);
       const used = Math.max(0, Math.min(100, Math.round(usato)));
       const rimasto = usato === 100 - remaining ? remaining : 100 - used;
 
