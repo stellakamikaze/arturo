@@ -46,6 +46,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from salti_windows import dichiara  # noqa: E402
 
 CASI = ["CN01", "CN02", "CN03", "CN04", "CN05", "CN06", "CN07", "CN08", "CN09", "CN10"]
 DISCRIMINANTI = list(CASI)
@@ -364,6 +366,8 @@ def cn10(lab: Lab) -> str | None:
         r, nuovi = ultimo("v3", dentro)
         if nuovi != ["done"]:
             return f"CN10 ROSSO: shell finita: Herdr riceve {nuovi}, atteso ['done']"
+    else:
+        dichiara("CN10 (shell nel terminale)", "qui manca ps: la shell in background non si legge")
     return None
 
 
@@ -499,13 +503,14 @@ VELENI = [
 
 def avvelena(hooks: Path) -> int:
     testi = {n: (hooks / n).read_text(encoding="utf-8") for n in FILE_VELENO}
-    morsi = 0
+    morsi, saltati = 0, []
     for attesi, nome, vecchio, nuovo in VELENI:
         etichetta = ",".join(sorted(attesi))
         if "shell-snapshots" in vecchio and (os.name == "nt" or not shutil.which("ps")):
             # CN10 prova la shell in background solo dove c'è ps: su Windows questo veleno non può mordere.
-            print(f"VELENO {etichetta} SALTATO ({nome}): shell in background letta con ps, assente qui")
-            morsi += 1
+            # Un veleno che non può mordere non conta come morso (rilievo n. 53): esce come SALTO.
+            dichiara(f"veleno {etichetta} ({nome})", "shell in background letta con ps, assente qui")
+            saltati.append(etichetta)
             continue
         if testi[nome].count(vecchio) != 1:
             print(f"VELENO {etichetta} NON SI APPLICA in {nome}: {vecchio[:60]!r}")
@@ -519,8 +524,8 @@ def avvelena(hooks: Path) -> int:
         mancano = attesi - rossi
         print(f"VELENO {etichetta} ({nome}) " + (f"ROSSO: {sorted(rossi)}" if not mancano else f"NON ATTACCA {sorted(mancano)}"))
         morsi += not mancano
-    print(f"veleni rossi {morsi}/{len(VELENI)}")
-    if morsi != len(VELENI):
+    print(f"veleni rossi {morsi}/{len(VELENI) - len(saltati)}" + (f", saltati {len(saltati)}" if saltati else ""))
+    if morsi != len(VELENI) - len(saltati):
         return 1
     print(f"VELENI_ROSSI={','.join(sorted(set().union(*(a for a, _, _, _ in VELENI))))} veleni={len(VELENI)}")
     return 0
