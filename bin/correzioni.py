@@ -6,7 +6,10 @@ dopo qualche giro, sparisce con una compattazione e non arriva mai ai subagenti.
 davanti a Claude a ogni messaggio (inject-now.sh), dopo una compattazione (session-start.sh) e
 all'avvio di un subagente (subagent-memory-context.py).
 
-Cosa è una correzione lo decide Claude: questo modulo conserva e ristampa, non riconosce niente.
+Cosa è una correzione lo decide Claude: questo modulo conserva e ristampa, non riconosce niente. Una cosa la
+confronta: a ogni `aggiungi` conta le altre sessioni degli ultimi GIORNI con una correzione dalle stesse parole
+(Jaccard sulle parole, almeno SIMILE). Da RIPETUTA sessioni in su dice di proporre la regola fissa: la stessa
+correzione era tornata 8 volte in 4 giorni senza che niente la notasse (revisione del 4/12/2026, rilievo n. 29).
 
   aggiungi "TESTO"   scrive la correzione, in una riga: la regola da seguire, non la cronaca. Se la
                      sessione ha aperto una skill della persona, la voce porta il suo nome (campo
@@ -37,6 +40,8 @@ from radici import radice_orsa, scrivi_atomico  # noqa: E402
 MASSIMO = 20         # correzioni tenute per sessione: oltre, esce la più vecchia
 LUNGHEZZA = 300      # caratteri di una correzione
 GIORNI = 14          # dopo, il file di una sessione si toglie
+SIMILE = 0.5         # parole in comune sulle parole totali: da qui due correzioni dicono la stessa cosa
+RIPETUTA = 2         # altre sessioni con la stessa correzione: da qui la regola va resa fissa
 ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$")
 NOME_SKILL = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 
@@ -104,6 +109,35 @@ def scrivi(sessione: str, voci: list) -> None:
             pass
 
 
+def parole(testo: str) -> set:
+    """Le parole di una correzione, minuscole, senza quelle di una o due lettere."""
+    return {p for p in re.findall(r"\w+", testo.casefold()) if len(p) > 2}
+
+
+def altre_sessioni_simili(sessione: str, testo: str) -> int:
+    """Quante altre sessioni (file di data/correzioni, tolti dopo GIORNI) hanno una correzione simile a `testo`."""
+    mie = parole(testo)
+    if not mie:
+        return 0
+    limite = time.time() - GIORNI * 86400
+    conto = 0
+    for f in cartella().glob("*.json"):
+        if f.stem == sessione:
+            continue
+        try:
+            if f.stat().st_mtime < limite:
+                continue
+            voci = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        for v in voci if isinstance(voci, list) else []:
+            sue = parole(v.get("testo", "")) if isinstance(v, dict) and isinstance(v.get("testo"), str) else set()
+            if sue and len(mie & sue) / len(mie | sue) >= SIMILE:
+                conto += 1
+                break
+    return conto
+
+
 def blocco(voci: list) -> str:
     if not voci:
         return ""
@@ -164,6 +198,11 @@ def main(argv: list) -> int:
         print(f"Scritta, vale per tutta la sessione: {testo}" + (f" [skill: {skill}]" if skill else ""))
         for v in uscita:
             print(f"Tolta la più vecchia (si tengono {MASSIMO} correzioni): {v['testo']}")
+        altre = altre_sessioni_simili(sessione, testo)
+        if altre >= RIPETUTA:
+            print(f"RIPETUTA: la stessa correzione è già venuta in {altre} altre sessioni degli ultimi {GIORNI} "
+                  "giorni. Proponi alla persona di renderla una regola fissa: nelle sue istruzioni personali, in "
+                  "memoria o nella skill che la riguarda. La scrive il prossimo /fine (FASE 8), dopo il suo sì.")
         return 0
     if verbo == "togli":
         try:
