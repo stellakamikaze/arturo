@@ -111,6 +111,10 @@ la description di /fine lega --rotazione all'avviso del contesto e non dice più
 README e il commento del mod.
 F44 revisione del 4/12/2026, rilievo n. 56: il Modo rotazione sta in shared/fine-rotazione.md, che /fine fa leggere
 solo con --rotazione, e commands/fine.md resta sotto il tetto di 30 KB dell'audit.
+F45 revisione del 4/12/2026, rilievo n. 27 e doppione 4: /fine fa suo un salvataggio automatico solo se è di questa
+sessione, o della sessione chiusa prima di questa nello stesso progetto. Uno scritto a sessione aperta, di un
+altro progetto o senza la trascrizione di questa sessione si legge e basta. La regola sta solo in
+bin/fine-assorbi.py, che il blocco di "Dove va l'handoff" lancia.
 
 Dal 3/11/2026 (#4190) /fine tiene in shared/ i blocchi di un caso solo: il modello dell'handoff
 (shared/fine-handoff.md) e il passo del worktree (shared/fine-worktree.md). F08, F13, F16 e F19 leggono
@@ -2027,6 +2031,78 @@ def test_f44(repo: Path) -> None:
         assert pezzo in corpo, f"F44 shared/fine-rotazione.md non dice {pezzo!r}"
 
 
+def test_f45(repo: Path) -> None:
+    """Il salvataggio automatico di un'altra sessione non diventa l'handoff di questa (rilievo n. 27)."""
+    fine = read(repo / "commands" / "fine.md")
+    assert "**Dove va l'handoff.**" in fine, "F45 manca la sezione dell'handoff"
+    codice = blocchi(fine.split("**Dove va l'handoff.**", 1)[1])[0]
+    assert "bin/fine-assorbi.py" in codice, "F45 il blocco dell'handoff non chiede a fine-assorbi.py se assorbire"
+    regola = " ".join(fine[fine.index("**Salvato in automatico.**"):].split("\n\n", 1)[0].split()) \
+        if "**Salvato in automatico.**" in fine else ""
+    assert "Solo con `ASSORBI:`" in regola and "`SOLO LETTURA:`" in regola, \
+        f"F45 /fine propone il mv su ogni salvataggio automatico: {regola[:300]!r}"
+    script = serve(repo, "bin/fine-assorbi.py", "F45")
+    import time as _time
+
+    def prova(lab: Lab) -> None:
+        cl = lab.home / ".claude"
+        for cartella in ("bin", "hooks"):
+            shutil.copytree(repo / cartella, cl / cartella, ignore=shutil.ignore_patterns("__pycache__"))
+        hdir = lab.handoffs / "libro"
+        hdir.mkdir()
+        progetto = lab.progetti / "libro"
+        progetto.mkdir()
+        lab.git(progetto, "init", "-q")
+        trascrizioni = cl / "projects" / "-libro"
+        trascrizioni.mkdir(parents=True)
+        ora = _time.time()
+
+        def sessione(sid: str, inizio: float) -> None:
+            iso = _time.strftime("%Y-%m-%dT%H:%M:%S.000Z", _time.gmtime(inizio))
+            (trascrizioni / f"{sid}.jsonl").write_text(
+                json.dumps({"type": "user", "timestamp": iso, "message": {"content": "riprendi"}}) + "\n",
+                encoding="utf-8")
+
+        def automatico(nome: str, sid: str, quando: float, progetto: str = "libro") -> Path:
+            f = hdir / nome
+            f.write_text(f"# Session Handoff\n## Progetto\n- Nome: {progetto} / Status: salvato in automatico\n"
+                         f"- Sessione: {sid}\n- Salvato: in automatico\n## Ripartenza\nx\n", encoding="utf-8")
+            os.utime(f, (quando, quando))
+            return f
+
+        def decide(f: Path, sid: str) -> subprocess.CompletedProcess:
+            return lab.run([sys.executable, "-B", str(script), "--handoff", str(f), "--slug", "libro",
+                            "--sessione", sid, "--projects", str(cl / "projects")])
+
+        sessione("s-mia", ora - 600)
+        casi = [("della sessione chiusa prima", automatico("HANDOFF_2026-12-01_09-00.md", "s-prima", ora - 3600), "s-mia", 0),
+                ("della stessa sessione", automatico("HANDOFF_2026-12-01_09-01.md", "s-mia", ora - 60), "s-mia", 0),
+                ("scritto a sessione aperta", automatico("HANDOFF_2026-12-01_09-02.md", "s-altra", ora - 60), "s-mia", 1),
+                ("di un altro progetto", automatico("HANDOFF_2026-12-01_09-03.md", "s-prima", ora - 3600, "saggio"),
+                 "s-mia", 1),
+                ("senza trascrizione", automatico("HANDOFF_2026-12-01_09-04.md", "s-prima", ora - 3600), "s-ignota", 1)]
+        for nome, f, sid, atteso in casi:
+            r = decide(f, sid)
+            parola = "ASSORBI:" if atteso == 0 else "SOLO LETTURA:"
+            assert r.returncode == atteso and r.stdout.startswith(parola), \
+                f"F45 salvataggio {nome}: rc {r.returncode}, atteso {atteso}: {r.stdout!r} {r.stderr[-200:]!r}"
+        normale = hdir / "HANDOFF_2026-12-01_08-00.md"
+        normale.write_text("# Session Handoff\n- Sessione: s-prima\n", encoding="utf-8")
+        assert decide(normale, "s-mia").returncode == 2, "F45 un handoff scritto da /fine risulta un salvataggio"
+        for f in hdir.glob("HANDOFF_*.md"):
+            f.unlink()
+        # Il blocco di /fine: l'ultimo salvataggio è di una sessione parallela, quindi solo lettura.
+        automatico("HANDOFF_2026-12-01_09-05.md", "s-altra", ora - 60)
+        r = lab.run([BASH, "-c", codice], cwd=progetto, CLAUDE_CODE_SESSION_ID="s-mia")
+        assert "SOLO LETTURA:" in r.stdout and "ASSORBI:" not in r.stdout, \
+            f"F45 il blocco di /fine propone di assorbire il salvataggio di un'altra sessione: {r.stdout!r} {r.stderr!r}"
+        automatico("HANDOFF_2026-12-01_09-06.md", "s-mia", ora - 60)
+        r = lab.run([BASH, "-c", codice], cwd=progetto, CLAUDE_CODE_SESSION_ID="s-mia")
+        assert "Handoff:" in r.stdout and "HANDOFF_2026-12-01_09-06.md" in r.stdout, \
+            f"F45 il blocco di /fine non ritrova il salvataggio della sessione: {r.stdout!r}"
+    con_lab(repo, prova)
+
+
 TESTS = {"F01": test_f01, "F02": test_f02, "F03": test_f03, "F04": test_f04, "F05": test_f05,
          "F06": test_f06, "F07": test_f07, "F08": test_f08, "F09": test_f09, "F10": test_f10,
          "F11": test_f11, "F12": test_f12, "F13": test_f13, "F14": test_f14, "F15": test_f15,
@@ -2036,7 +2112,7 @@ TESTS = {"F01": test_f01, "F02": test_f02, "F03": test_f03, "F04": test_f04, "F0
          "F29": test_f29, "F30": test_f30, "F31": test_f31, "F32": test_f32,
          "F33": test_f33, "F34": test_f34, "F35": test_f35, "F36": test_f36, "F37": test_f37,
          "F38": test_f38, "F39": test_f39, "F40": test_f40, "F41": test_f41, "F42": test_f42,
-         "F43": test_f43, "F44": test_f44}
+         "F43": test_f43, "F44": test_f44, "F45": test_f45}
 
 
 def main() -> int:

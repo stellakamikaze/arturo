@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""Decide se /fine può fare suo un salvataggio automatico (revisione del 4/12/2026, rilievo n. 27).
+
+Quando una sessione si chiude senza /fine, bin/salva-automatico.py scrive un handoff con la marca
+"- Salvato: in automatico". Il /fine dopo lo leggeva e lo rinominava sempre come handoff suo. Con più sessioni
+sullo stesso progetto quel salvataggio era spesso di un'altra sessione ancora aperta, o di un altro progetto: il
+punto di ripresa di quel lavoro finiva dentro un filone diverso. È l'unica copia della regola: commands/fine.md
+(FASE 4) lancia questo script, e nessun altro testo la ripete (Cosa togliere, doppione 4).
+
+Il salvataggio diventa l'handoff di questa sessione (ASSORBI, uscita 0) solo se:
+  1. è di questa stessa sessione (la riga "- Sessione:" è l'id di questa), per esempio dopo una ripresa;
+  2. oppure è del progetto di questo /fine (la riga "- Nome:") ed è stato scritto prima dell'inizio di questa
+     sessione: è la sessione chiusa prima di questa, e questa la continua.
+In ogni altro caso (un altro progetto, un salvataggio scritto mentre questa sessione era già aperta, nessuna
+trascrizione di questa sessione per saperlo) esce 1 con SOLO LETTURA: /fine lo legge e scrive un handoff nuovo.
+Un file senza la marca o illeggibile esce 2.
+
+Uso: python3 bin/fine-assorbi.py --handoff FILE --slug SLUG [--sessione ID] [--projects DIR]
+"""
+from __future__ import annotations
+
+import argparse
+import glob
+import json
+import os
+import re
+import sys
+from datetime import datetime
+from pathlib import Path
+
+sys.path.append(str(Path(__file__).resolve().parent.parent / "hooks"))
+from radici import radice_orsa  # noqa: E402
+
+MARCA = "- Salvato: in automatico"
+
+
+def campo(testo: str, nome: str) -> str:
+    """Il valore della riga "- <nome>: valore" dell'handoff, fino al primo " / "."""
+    m = re.search(rf"(?m)^- {re.escape(nome)}:[ \t]*(.*?)[ \t]*$", testo)
+    return m.group(1).split(" / ", 1)[0].strip() if m else ""
+
+
+def inizio_sessione(sid: str, projects: str) -> float | None:
+    """L'ora del primo record con un timestamp nella trascrizione della sessione, in secondi epoch."""
+    for percorso in sorted(glob.glob(os.path.join(projects, "*", f"{glob.escape(sid)}.jsonl"))):
+        try:
+            with open(percorso, encoding="utf-8", errors="replace") as righe:
+                for riga in righe:
+                    try:
+                        ts = json.loads(riga).get("timestamp")
+                    except (ValueError, AttributeError):
+                        continue
+                    if isinstance(ts, str) and ts:
+                        try:
+                            return datetime.fromisoformat(ts.replace("Z", "+00:00")).timestamp()
+                        except ValueError:
+                            continue
+        except OSError:
+            continue
+    return None
+
+
+def decidi(handoff: Path, slug: str, sid: str, projects: str) -> tuple:
+    """(uscita, riga): 0 ASSORBI, 1 SOLO LETTURA, 2 non è un salvataggio automatico."""
+    try:
+        testo = handoff.read_text(encoding="utf-8", errors="replace")
+        scritto = handoff.stat().st_mtime
+    except OSError:
+        return 2, f"NON LEGGIBILE: {handoff}"
+    if MARCA not in testo.splitlines():
+        return 2, f"NON AUTOMATICO: {handoff}"
+    sua = campo(testo, "Sessione")
+    if sid and sua == sid:
+        return 0, f"ASSORBI: {handoff} (salvataggio di questa sessione)"
+    nome = campo(testo, "Nome")
+    if nome and slug and nome != slug:
+        return 1, f"SOLO LETTURA: {handoff} (è del progetto {nome}, non di {slug})"
+    inizio = inizio_sessione(sid, projects) if sid else None
+    if inizio is None:
+        return 1, f"SOLO LETTURA: {handoff} (senza la trascrizione di questa sessione non so se è di un'altra)"
+    if scritto >= inizio:
+        return 1, f"SOLO LETTURA: {handoff} (scritto mentre questa sessione era aperta: è di un'altra sessione)"
+    return 0, f"ASSORBI: {handoff} (la sessione chiusa prima di questa, senza /fine)"
+
+
+def main(argv: list) -> int:
+    for flusso in (sys.stdout, sys.stderr):  # su Windows la pipe è in cp1252
+        if hasattr(flusso, "reconfigure"):
+            flusso.reconfigure(encoding="utf-8", errors="replace")
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--handoff", required=True)
+    ap.add_argument("--slug", default="")
+    ap.add_argument("--sessione", default=os.environ.get("CLAUDE_CODE_SESSION_ID", ""))
+    ap.add_argument("--projects", default="")
+    a = ap.parse_args(argv)
+    projects = a.projects or str(radice_orsa() / "projects")
+    uscita, riga = decidi(Path(a.handoff), a.slug.strip(), a.sessione.strip(), projects)
+    print(riga)
+    return uscita
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

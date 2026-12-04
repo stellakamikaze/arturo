@@ -178,16 +178,17 @@ if [ -n "${CLAUDE_CODE_SESSION_ID:-}" ]; then   # /fine rilanciato riscrive l'ha
 fi
 ULTIMO=$(ls "$HDIR"/HANDOFF_*.md 2>/dev/null | sort -r | head -1)   # una sessione chiusa senza /fine
 if [ -z "$GIA" ] && [ -n "$ULTIMO" ] && grep -qx -- "- Salvato: in automatico" "$ULTIMO"; then
-  echo "Salvato in automatico, da completare: $ULTIMO"
+  python3 ~/.claude/bin/fine-assorbi.py --handoff "$ULTIMO" --slug "$SLUG"   # ASSORBI o SOLO LETTURA
 fi
 echo "Handoff: $HANDOFF_FILE"
 ```
 
-**Salvato in automatico.** La riga `Salvato in automatico, da completare:` nomina l'handoff che
-`bin/salva-automatico.py` ha scritto quando l'ultima sessione si è chiusa senza `/fine`. Leggilo e porta
-nel nuovo handoff ciò che vale ancora: richieste, file, lavoro aperto. Poi lancia
-`mv "<quel file>" "<file stampato dopo Handoff:>"` e scrivi lì il modello: il salvataggio diventa
-l'handoff di questa sessione, senza doppione. La retention lo contava già come un handoff normale.
+**Salvato in automatico.** Le righe `ASSORBI:` e `SOLO LETTURA:` nominano l'handoff che
+`bin/salva-automatico.py` ha scritto per una sessione chiusa senza `/fine`. Leggilo in ogni caso e porta nel
+nuovo handoff ciò che vale ancora: richieste, file, lavoro aperto. Solo con `ASSORBI:` lancia
+`mv "<quel file>" "<file stampato dopo Handoff:>"` e scrivi lì il modello: il salvataggio diventa l'handoff di
+questa sessione, senza doppione. Con `SOLO LETTURA:` il file resta com'è: è di un'altra sessione o di un altro
+progetto, e la regola sta solo in `bin/fine-assorbi.py`.
 
 **Sessione senza progetto** (`cartella: nessuna` o NON TROVATO; proposta n. 23, #4071). Se il lavoro
 riprende nei giorni dopo, lascia un handoff breve: senza, la persona non ritrova più dove stava. Lo slug
