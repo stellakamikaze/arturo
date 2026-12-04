@@ -691,6 +691,8 @@ BASELINE=(
   "test_guardia_confronto_download_2026_11_30.py 884c1fd"
   # Il terzo /fine di fila senza handoff nuovo (30/11/2026, segnalazione n. 115). 884c1fd, il dev prima.
   "test_fine_gia_chiusa_2026_11_22.py 884c1fd"
+  # Il terzo /fine di fila senza handoff della sessione (4/12/2026, rilievo n. 6). be7c688, il dev prima.
+  "test_fine_gia_chiusa_2026_11_22.py be7c688"
   # git push oltre 300 commit muto (1/12/2026, #6875). df8298c, il dev prima.
   "test_segreti_push_oltre_tetto_2026_12_01.py df8298c"
   # La matrice del gate in CI (1/12/2026): sistemi e parti da tests/matrice_gate.py. b5b6312, il dev prima.
