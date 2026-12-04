@@ -13,6 +13,12 @@ modo di lavorare.
 
 ---
 
+## 2026-12-04 — L'avviso di contesto pieno non scatta più all'avvio
+
+**Cosa cambia**: con Claude Code 2.1.336 e successivi la barra dava il contesto quasi pieno a sessione appena aperta, e l'avviso chiedeva di ruotare subito. Ora la barra conta i token che la sessione usa davvero: una sessione nuova parte intorno al 20%.
+
+**Il principio dietro**: la percentuale che fa scattare la rotazione deve misurare il contesto vero, non un calcolo fatto due volte.
+
 ## 2026-12-02 — Volta non dice più "aspetta" mentre un lavoro in background gira
 
 **Cosa cambia**: quando Claude finisce di rispondere ma un comando in background o un Monitor sono ancora
