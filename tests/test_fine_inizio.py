@@ -106,6 +106,11 @@ F41 l'uscita breve vale anche dentro un progetto (FIN-4, revisione del 10/11/202
 `cartella: nessuna` e dentro un progetto non valeva mai, ora basta che la sessione non abbia fatto commit.
 F42 il controllo dei marcatori di /fine non scatta su un titolo Markdown sottolineato con ======= (FIN-5): un
 conflitto vero ha <<<<<<< e >>>>>>> insieme e ferma ancora il commit.
+F43 revisione del 4/12/2026, rilievi n. 19 e 20: in rotazione /inizio non carica prompt-master, come dice la skill;
+la description di /fine lega --rotazione all'avviso del contesto e non dice più "a ogni passo chiuso", e così
+README e il commento del mod.
+F44 revisione del 4/12/2026, rilievo n. 56: il Modo rotazione sta in shared/fine-rotazione.md, che /fine fa leggere
+solo con --rotazione, e commands/fine.md resta sotto il tetto di 30 KB dell'audit.
 
 Dal 3/11/2026 (#4190) /fine tiene in shared/ i blocchi di un caso solo: il modello dell'handoff
 (shared/fine-handoff.md) e il passo del worktree (shared/fine-worktree.md). F08, F13, F16 e F19 leggono
@@ -159,6 +164,14 @@ def con_condiviso(repo: Path, testo: str, nome: str, codice: str) -> str:
     if f"shared/{nome}" not in testo:
         return testo
     return testo + "\n" + read(serve(repo, f"shared/{nome}", codice))
+
+
+def modo_rotazione(repo: Path, fine: str, codice: str) -> str:
+    """Il Modo rotazione di /fine: il rimando in commands/fine.md più shared/fine-rotazione.md, che dal 4/12/2026
+    tiene il corpo (revisione del 4/12/2026, rilievo n. 56)."""
+    assert "## Modo rotazione" in fine and "## FASE 0" in fine, f"{codice} /fine non ha il Modo rotazione"
+    sezione = fine[fine.index("## Modo rotazione"):fine.index("## FASE 0")]
+    return con_condiviso(repo, sezione, "fine-rotazione.md", codice)
 
 
 def passo_worktree(repo: Path, fine: str, codice: str) -> str:
@@ -1346,7 +1359,7 @@ def test_f28(repo: Path) -> None:
     fase7 = fine[fine.index("## FASE 7"):fine.index("## FASE 8")]
     for pezzo in ("arturo memoria scheda <slug>", "--cosa", "--decisione", "--errore", "Exit 4", "Memoria applicata"):
         assert pezzo in fase7, f"F28 la FASE 7 di /fine non nomina {pezzo!r}"
-    assert "non ha ancora la scheda" in fine[:fine.index("## FASE 1")], \
+    assert "non ha ancora la scheda" in modo_rotazione(repo, fine, "F28"), \
         "F28 il fine leggero salta la FASE 7 anche quando il progetto non ha la scheda"
     inizio = read(repo / "commands" / "inizio.md")
     assert "SCHEDA DEL PROGETTO" in inizio, "F28 /inizio non dice di leggere la scheda del progetto"
@@ -1438,7 +1451,7 @@ def test_f29(repo: Path) -> None:
     chiusura = fine[fine.index("## Chiusura"):]
     for pezzo in ("arturo memoria ricordate --annuncia", "togli N", "arturo memoria togli N", "non nel giro che ruota"):
         assert pezzo in chiusura, f"F29 la Chiusura di /fine non dice {pezzo!r}"
-    rotazione = fine[fine.index("## Modo rotazione"):fine.index("## FASE 1")]
+    rotazione = modo_rotazione(repo, fine, "F29")
     assert "non lancia `ricordate --annuncia`" in rotazione, "F29 il fine leggero annuncia le note a nessuno"
     serve(repo, "bin/memoria.py", "F29")
 
@@ -1975,6 +1988,45 @@ def test_f42(repo: Path) -> None:
     con_lab(repo, prova)
 
 
+def test_f43(repo: Path) -> None:
+    """Rotazione: niente prompt-master in /inizio, description di /fine giusta (rilievi n. 19 e 20)."""
+    inizio = " ".join(read(repo / "commands" / "inizio.md").split())
+    assert "## Modo rotazione" in inizio, "F43 /inizio non ha il Modo rotazione"
+    rotazione = inizio[inizio.index("## Modo rotazione"):].split(" ## ", 1)[0]
+    assert "`prompt-master` in rotazione non si carica" in rotazione, \
+        "F43 il Modo rotazione di /inizio carica ancora prompt-master"
+    assert "si carica come in ogni sessione nuova" not in rotazione, \
+        "F43 il Modo rotazione di /inizio carica ancora prompt-master come in ogni sessione"
+    skill = " ".join(read(repo / "skills" / "prompt-master" / "SKILL.md").split())
+    assert "La rotazione automatica non passa dal brief" in skill, "F43 la skill prompt-master non esclude la rotazione"
+    fine = read(repo / "commands" / "fine.md")
+    descrizione = fine.split("\n---", 1)[0]
+    assert "a ogni passo chiuso" not in descrizione and "dopo l'avviso CONTEXT WARNING" in descrizione, \
+        f"F43 la description di /fine non lega --rotazione all'avviso del contesto: {descrizione!r}"
+    readme = " ".join(read(repo / "README.md").split())
+    assert "`skills/arturo/hooks/rotazione/`" in readme, "F43 il README non descrive il mod rotazione"
+    voce = readme[readme.index("`skills/arturo/hooks/rotazione/`"):][:900]
+    assert "soglia della rotazione" in voce and "Il salvataggio invece parte a ogni compito finito" not in voce, \
+        "F43 il README dice ancora che la rotazione parte a ogni compito chiuso"
+    mod = read(repo / "skills" / "arturo" / "hooks" / "register.tsx")
+    assert "da soli a ogni passo chiuso" not in mod, "F43 il commento del mod dice ancora 'a ogni passo chiuso'"
+
+
+def test_f44(repo: Path) -> None:
+    """Il Modo rotazione fuori da commands/fine.md, letto solo con --rotazione (rilievo n. 56)."""
+    fine = read(repo / "commands" / "fine.md")
+    peso = len(fine.encode("utf-8"))
+    assert peso < 30000, f"F44 commands/fine.md pesa {peso} byte, oltre il tetto di 30 KB dell'audit"
+    assert "## Modo rotazione" in fine and "## FASE 0" in fine, "F44 /fine non ha più il rimando al Modo rotazione"
+    rimando = " ".join(fine[fine.index("## Modo rotazione"):fine.index("## FASE 0")].split())
+    assert "~/.claude/shared/fine-rotazione.md" in rimando and "Senza `--rotazione` non leggerlo" in rimando, \
+        f"F44 il rimando non fa leggere shared/fine-rotazione.md solo con --rotazione: {rimando!r}"
+    assert "**Fasi del fine leggero:**" not in fine, "F44 commands/fine.md tiene ancora una copia del Modo rotazione"
+    corpo = read(serve(repo, "shared/fine-rotazione.md", "F44"))
+    for pezzo in ("**Fasi del fine leggero:**", "**Poi la rotazione.**", "mcp__arturo__ruota", "aggiornamenti riapri"):
+        assert pezzo in corpo, f"F44 shared/fine-rotazione.md non dice {pezzo!r}"
+
+
 TESTS = {"F01": test_f01, "F02": test_f02, "F03": test_f03, "F04": test_f04, "F05": test_f05,
          "F06": test_f06, "F07": test_f07, "F08": test_f08, "F09": test_f09, "F10": test_f10,
          "F11": test_f11, "F12": test_f12, "F13": test_f13, "F14": test_f14, "F15": test_f15,
@@ -1983,7 +2035,8 @@ TESTS = {"F01": test_f01, "F02": test_f02, "F03": test_f03, "F04": test_f04, "F0
          "F24": test_f24, "F25": test_f25, "F26": test_f26, "F27": test_f27, "F28": test_f28,
          "F29": test_f29, "F30": test_f30, "F31": test_f31, "F32": test_f32,
          "F33": test_f33, "F34": test_f34, "F35": test_f35, "F36": test_f36, "F37": test_f37,
-         "F38": test_f38, "F39": test_f39, "F40": test_f40, "F41": test_f41, "F42": test_f42}
+         "F38": test_f38, "F39": test_f39, "F40": test_f40, "F41": test_f41, "F42": test_f42,
+         "F43": test_f43, "F44": test_f44}
 
 
 def main() -> int:
