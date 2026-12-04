@@ -30,10 +30,14 @@ CN09 la chiusura del turno (#6403): un passo di Claude passato alla persona (/cl
      turno (Monitor, un Bash con run_in_background).
 CN10 il lavoro in background vivo allo Stop (#7037): un job con task in volo (state.json, inFlight) o una
      shell figlia di claude col segno shell-snapshots manda a Herdr "working"; finito il lavoro torna "done".
+CN11 una notifica di Claude Code non azzera il conto (revisione del 4/12/2026, rilievo n. 13): la fine di un job
+     (<task-notification>), il report di un subagent con la riga davanti, un messaggio da un'altra sessione e
+     l'output di un `!comando` lasciano il tetto pieno. Il filtro è fine_turno.BUSTA, comune con inject-now.py.
 
 --avvelena rompe ogni regola su una copia di hooks/ ed esce 0 solo se ogni rottura fa rosso i suoi casi.
 Il primo veleno è PASSO_MIO sempre vero e nessun filtro (decidi dà sempre "continua"): CN01-CN04 rossi.
-Sulla base 067606f (il ramo di hub prima di continua.py) sono tutti rossi: l'hook non c'è.
+Sulla base 067606f (il ramo di hub prima di continua.py) sono tutti rossi: l'hook non c'è. Sulla base be7c688
+(il dev prima della revisione del 4/12/2026) è rosso CN11.
 Solo libreria standard. Nessun modello.
 """
 from __future__ import annotations
@@ -47,8 +51,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-CASI = ["CN01", "CN02", "CN03", "CN04", "CN05", "CN06", "CN07", "CN08", "CN09", "CN10"]
-DISCRIMINANTI = list(CASI)
+CASI = ["CN01", "CN02", "CN03", "CN04", "CN05", "CN06", "CN07", "CN08", "CN09", "CN10", "CN11"]
+DISCRIMINANTI = {"067606f": list(CASI), "be7c688": ["CN11"]}
 MOTIVO = ("Il passo dopo è tuo e reversibile: eseguilo ora, nello stesso turno. "
           "Se tocca un freno, fermati e dillo.")
 FILE_VELENO = ("continua.py", "fine_turno.py", "hub.py")  # i file che i veleni rompono
@@ -137,8 +141,8 @@ class Lab:
         return subprocess.run([sys.executable, "-B", str(self.hooks / "continua.py")], input=dati, env=env,
                               capture_output=True, timeout=30)
 
-    def prompt(self, sid: str):
-        evento = {"hook_event_name": "UserPromptSubmit", "session_id": sid, "prompt": "vai avanti"}
+    def prompt(self, sid: str, testo: str = "vai avanti"):
+        evento = {"hook_event_name": "UserPromptSubmit", "session_id": sid, "prompt": testo}
         return subprocess.run([sys.executable, "-B", str(self.hooks / "hub.py"), "prompt"],
                               input=json.dumps(evento).encode("utf-8"), env=self.env, capture_output=True, timeout=60)
 
@@ -255,6 +259,35 @@ def cn06(lab: Lab) -> str | None:
         return "CN06 ROSSO: il prompt di una sessione azzera il conto di un'altra"
     if not blocca(lab.stop("p6", testo)):
         return "CN06 ROSSO: dopo il messaggio della persona l'hook non riparte"
+    return None
+
+
+# Le notifiche che Claude Code consegna come prompt: nessuna è un messaggio della persona.
+NOTIFICHE = [
+    "<task-notification>\n<task-id>b1</task-id>\n<status>completed</status>\n</task-notification>",
+    "Another Claude session sent a message:\n<agent-message from=\"revisore\">fatto</agent-message>",
+    "<cross-session-message from=\"altra\">il push è su dev</cross-session-message>",
+    "<bash-stdout>ok</bash-stdout>",
+]
+
+
+def cn11(lab: Lab) -> str | None:
+    testo = PASSO_MIO[0]
+    for _ in range(3):
+        lab.stop("n11", testo)
+    if not lab.conto("n11").is_file():
+        return "CN11 ROSSO: il conto non si scrive, il caso non prova l'azzeramento"
+    for notifica in NOTIFICHE:
+        r = lab.prompt("n11", notifica)
+        if r.returncode != 0:
+            return f"CN11 ROSSO: hub.py prompt esce {r.returncode}: {r.stderr[:200]!r}"
+        if not lab.conto("n11").is_file():
+            return f"CN11 ROSSO: una notifica azzera il conto: {notifica[:50]!r}"
+    if not tace(lab.stop("n11", testo)):
+        return "CN11 ROSSO: dopo le notifiche il tetto non ferma il giro"
+    lab.prompt("n11", "continua pure")
+    if lab.conto("n11").exists():
+        return "CN11 ROSSO: dopo le notifiche il messaggio della persona non azzera più"
     return None
 
 
@@ -433,7 +466,7 @@ def cn09(lab: Lab) -> str | None:
 
 
 FUNZIONI = {"CN01": cn01, "CN02": cn02, "CN03": cn03, "CN04": cn04, "CN05": cn05, "CN06": cn06, "CN07": cn07,
-            "CN08": cn08, "CN09": cn09, "CN10": cn10}
+            "CN08": cn08, "CN09": cn09, "CN10": cn10, "CN11": cn11}
 
 
 def prova(hooks: Path) -> list:
@@ -478,6 +511,10 @@ VELENI = [
     ({"CN05"}, "continua.py", '    if giri >= TETTO:\n', '    if False:\n'),
     ({"CN05"}, "continua.py", '    giri = leggi_conto(f)\n', '    giri = 0 if attivo else leggi_conto(f)\n'),
     ({"CN06"}, "hub.py", '    if voce == "prompt":\n        _azzera_continua(dati)\n', ''),
+    # La notifica che azzera (rilievo n. 13): hub senza il filtro, o una regex che non prende la riga davanti al tag.
+    ({"CN11"}, "hub.py", '        if fine_turno.busta(dati.get("prompt")):\n            return\n', ''),
+    ({"CN11"}, "fine_turno.py", 'BUSTA = re.compile(r"\\s*(?:Another Claude session sent a message:\\s*)?<(',
+     'BUSTA = re.compile(r"\\s*<('),
     ({"CN07"}, "fine_turno.py",
      '    return str(dati.get("last_assistant_message") or "") or ultimo_testo(str(dati.get("transcript_path") or ""))',
      '    return str(dati.get("last_assistant_message") or "")'),
@@ -541,7 +578,9 @@ def main() -> int:
     rossi = prova(hooks)
     if a.baseline_ref:
         codici = [r.split()[0] for r in rossi]
-        assert codici == DISCRIMINANTI, f"baseline non discriminante: rossi {codici}, attesi {DISCRIMINANTI}"
+        attesi = DISCRIMINANTI.get(a.baseline_ref[:7])
+        assert attesi is not None, f"base {a.baseline_ref} senza casi attesi in DISCRIMINANTI"
+        assert codici == attesi, f"baseline non discriminante: rossi {codici}, attesi {attesi}"
         print(f"BASELINE_DISCRIMINANTE={','.join(codici)}")
         return 0
     for r in rossi:
