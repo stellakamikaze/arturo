@@ -36,11 +36,21 @@ case "$ORIGIN_URL" in
   *) ORIGIN_ARTURO=0 ;;
 esac
 export GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="ssh -o BatchMode=yes"
+# Un fetch che non può scrivere in .git (FETCH_HEAD) non è la rete: di solito è la sandbox dei comandi,
+# che su macOS dà "Operation not permitted" e su Linux "Read-only file system" (segnalazione n. 127).
+fetch_fallito() {
+  [ -n "$1" ] && printf '%s\n' "$1"
+  case "$1" in
+    *"Operation not permitted"*|*"Read-only file system"*)
+      echo "Config sync: $2: git non può scrivere in ~/.claude/.git. Di solito è la sandbox dei comandi: lancia lo script fuori dalla sandbox.${3:+ $3}" ;;
+    *) echo "Config sync: $2 (rete?).${3:+ $3}" ;;
+  esac
+}
 if [ -z "$ORIGIN_URL" ]; then
   # Senza origin il fetch dava un errore di git e la colpa alla rete (rilievo INI-5).
   echo "Config sync: nessun remote origin: sync saltato"
 elif [ "$ORIGIN_ARTURO" = 1 ]; then
-  git -C ~/.claude fetch --quiet --tags origin main 2>&1 || echo "Config sync: controllo aggiornamenti non riuscito (rete?)"
+  USCITA=$(git -C ~/.claude fetch --quiet --tags origin main 2>&1) || fetch_fallito "$USCITA" "controllo aggiornamenti non riuscito"
 else
   # Gli archivi della persona non fermano il pull, come in bin/aggiorna-applica.sh (segnalazione n. 14).
   MODIFICATI=$(git -C ~/.claude status --porcelain --untracked-files=no -- . ':(exclude)data/handoffs' ':(exclude)data/todo' ':(exclude)data/memory' | cut -c4-)
@@ -48,8 +58,8 @@ else
     echo "Config sync: non ho scaricato dal tuo repository. Questi file della config hanno modifiche non ancora salvate con un commit:"
     printf '%s\n' "$MODIFICATI" | sed 's/^/  /'
     echo "Config sync: non ho toccato niente. Le salva /fine, poi il prossimo /inizio scarica."
-  elif ! git -C ~/.claude fetch --quiet origin main 2>&1; then
-    echo "Config sync: non riesco a scaricare dal tuo repository (rete?). Non ho toccato niente."
+  elif ! USCITA=$(git -C ~/.claude fetch --quiet origin main 2>&1); then
+    fetch_fallito "$USCITA" "non riesco a scaricare dal tuo repository" "Non ho toccato niente."
   else
     # Il rebase gira in una copia di prova: ~/.claude cambia solo con un risultato integro.
     APPLICA=$(mktemp)

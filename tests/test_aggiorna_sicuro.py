@@ -17,7 +17,8 @@ ripristino non registra l'aggiornamento. A10 i comandi a mano del README non las
 settings.json. A11 nessun blocco di /aggiorna, /inizio e /novita usa una variabile nata in un
 altro blocco. A13 (2/12/2026, INI-5) senza origin la FASE 0 dice "sync saltato", senza errore di git
 e senza dare la colpa alla rete. A14 (INI-4) la FASE 0 di /inizio e' una riga che lancia bin/sync-config.sh.
-A13 e A14 sono rossi su 21e4851, la base prima dello script.
+A13 e A14 sono rossi su 21e4851, la base prima dello script. A15 (4/12/2026, segnalazione n. 127) un fetch
+che non puo' scrivere in .git, come nella sandbox dei comandi, non da' la colpa alla rete e nomina la sandbox.
 
 Il conflitto "a codice 0" di A06-A09 si fabbrica con un git finto in testa al PATH: dopo il pull,
 il rebase, il merge o il reset veri lascia settings.json con tre versioni nell'indice e i marcatori
@@ -446,10 +447,41 @@ def test_a14(repo: Path) -> None:
         f"A14 la FASE 0 di /inizio non e' una riga che lancia bin/sync-config.sh: {righe[:3]} {len(sezione.encode())} byte"
 
 
+# --- A15 (4/12/2026, segnalazione n. 127): la sandbox dei comandi non è la rete -------------------
+
+# Il git vero, salvo il fetch: fallisce come nella sandbox di macOS, che non lascia scrivere FETCH_HEAD.
+FINTO_FETCH = r'''#!/bin/bash
+for a in "$@"; do
+  if [ "$a" = fetch ]; then
+    echo "error: cannot open '.git/FETCH_HEAD': Operation not permitted" >&2; exit 255
+  fi
+done
+exec "@VERO@" "$@"
+'''
+
+
+def test_a15(repo: Path) -> None:
+    def prova(lab: Lab) -> None:
+        lab.personale()
+        finti = lab.base / "finti"
+        finti.mkdir()
+        vero = shutil.which("git", path=os.environ.get("PATH"))
+        assert vero, "prova: git mancante"
+        (finti / "git").write_text(FINTO_FETCH.replace("@VERO@", vero), encoding="utf-8")
+        (finti / "git").chmod(0o755)
+        lab.env.update(PATH=f"{finti}{os.pathsep}{os.environ.get('PATH', '')}")
+        prima = lab.head()
+        uscita = lab.lancia(fase0(repo))
+        assert lab.head() == prima, f"A15 con {lab.shell} la copia e' cambiata: {uscita[-300:]!r}"
+        assert "rete?" not in uscita and "sandbox" in uscita, \
+            f"A15 con {lab.shell} un fetch che non puo' scrivere in .git da' la colpa alla rete: {uscita[-300:]!r}"
+    per_shell(prova, repo)
+
+
 TESTS: Dict[str, Callable[[Path], None]] = {
     "A01": test_a01, "A02": test_a02, "A03": test_a03, "A04": test_a04, "A05": test_a05, "A06": test_a06,
     "A07": test_a07, "A08": test_a08, "A09": test_a09, "A10": test_a10, "A11": test_a11, "A13": test_a13,
-    "A14": test_a14,
+    "A14": test_a14, "A15": test_a15,
 }
 
 
