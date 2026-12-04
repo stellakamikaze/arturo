@@ -16,7 +16,9 @@ IP07 col codice fuori da ~/.claude l'avvio scrive ~/.claude/arturo/radice e dice
 IP08 il marketplace elenca Arturo, e il plugin Arturo porta il modulo del suo mod (skills/arturo/hooks/register.tsx
      sotto "modules" in hooks.json, mod passo 3 del 3/11/2026): nel pacchetto skills/arturo non è un plugin a sé;
 IP09 col plugin il metodo (shared/metodo.md) entra all'avvio da un hook suo, sotto i 9.000 caratteri e col
-     percorso al codice già risolto; il settings.json del clone non lo registra (strati F2, 5/11/2026);
+     percorso al codice già risolto; il settings.json del clone non lo registra (strati F2, 5/11/2026). Su resume
+     non entra una seconda volta: matcher startup|clear|compact e uscita vuota con source resume (revisione del
+     4/12/2026, rilievo n. 21);
 IP11 arturo impostazioni adotta: settings della persona intatti, blocco col frammento di oggi; un
      applica dopo porta solo il cambio nuovo di Arturo e tiene le voci della persona; un blocco con un
      frammento diverso non si sostituisce senza --forza (strati F5, la config di Federico);
@@ -340,7 +342,17 @@ def prova(repo: Path) -> list[str]:
 
         avvii = comandi_hook({"SessionStart": json.loads((pacchetto / "hooks" / "hooks.json").read_text(
             encoding="utf-8"))["hooks"].get("SessionStart", [])})
-        metodo = esegui([BASH, str(pacchetto / "hooks" / "metodo.sh")], cwd=progetto)
+        metodo = esegui([BASH, str(pacchetto / "hooks" / "metodo.sh")], cwd=progetto,
+                        input='{"hook_event_name":"SessionStart","source":"startup"}')
+        ripresa = esegui([BASH, str(pacchetto / "hooks" / "metodo.sh")], cwd=progetto,
+                         input='{"hook_event_name":"SessionStart","source": "resume"}')
+        gruppi_metodo = [g for g in json.loads((pacchetto / "hooks" / "hooks.json").read_text(encoding="utf-8"))
+                         ["hooks"].get("SessionStart", []) if any("metodo.sh" in h.get("command", "")
+                                                                  for h in g.get("hooks", []))]
+        if ripresa.returncode != 0 or ripresa.stdout.strip() or \
+                [g.get("matcher") for g in gruppi_metodo] != ["startup|clear|compact"]:
+            rossi.append(f"IP09 il metodo entra di nuovo su resume: {len(ripresa.stdout)} caratteri, matcher "
+                         f"{[g.get('matcher') for g in gruppi_metodo]}")
         nel_clone = any("metodo.sh" in c for c in comandi_hook(settings.get("hooks", {})))
         if sum("hooks/metodo.sh" in c for c in avvii) != 1 or nel_clone or metodo.returncode != 0 \
                 or "# Il metodo di Arturo" not in metodo.stdout or "$ARTURO_CODICE" in metodo.stdout \
@@ -435,6 +447,8 @@ VELENI = [
     ("IP06", "bin/impostazioni.py", "        return attuale, None, frammento, f\"{_dove(", "        return attuale, frammento, frammento, None and f\"{_dove("),
     ("IP07", "hooks/session-start.sh", '|| printf \'%s\' "$_codice_nativo" > "$ORSA_RADICE/arturo/radice"', "|| true"),
     ("IP08", "bin/impacchetta.py", '        dati_hooks["modules"] = [f"../skills/{NOME}/hooks/register.tsx"]', "        pass"),
+    ("IP09", "hooks/metodo.sh", '[[ "$entrata" =~ \\"source\\"', '[[ "$entrata" =~ \\"nessuna\\"'),
+    ("IP09", "bin/impacchetta.py", '{"matcher": MATCHER_METODO, "hooks"', '{"hooks"'),
     ("IP09", "hooks/metodo.sh", 'printf \'%s\\n\' "${testo//\\$ARTURO_CODICE/$CODICE}"', 'printf \'%s\\n\' "$testo"'),
     ("IP10", "bin/impostazioni.py", "                if any(u in registrati for u in usati):", "                if False:"),
     ("IP15", "bin/sync-config.sh", '!= "$(cd ~/.claude 2>/dev/null && pwd -P)" ] && PLUGIN=1', '] && PLUGIN=0'),
