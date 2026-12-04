@@ -12,6 +12,8 @@ R04 comms: il dispatcher giudica il codice eseguito (comms-prefilter.py). Un inv
 R05-R08 la review del 10/11/2026, problemi 10-12 (#5263, 20/11/2026): forme di upload di curl (R05), conferme
 a vuoto e il gate dei commit con `++` (R06), lo scanner della memoria sulle scritture via shell (R07), i
 segreti della home giudicati sul percorso risolto (R08). Il problema 8 sta in test-block-dangerous-falsi-positivi.py.
+R09-R10 la revisione del 4/12/2026, parti mai lette: data-guard su FLUSHALL, dropDatabase, dropdb e mysqladmin drop
+(R09); gh-destructive-guard sulle cancellazioni che GitHub non annulla, come `gh issue delete` (R10).
 
 Sulla base 69d7365 ogni controllo deve fallire con un AssertionError che comincia con il suo codice.
 
@@ -239,8 +241,32 @@ def test_r08(repo: Path) -> None:
             assert dispatcher(repo, comando, casa, casa) == "silent", f"R08 conferma a vuoto: {comando}"
 
 
+def test_r09(repo: Path) -> None:
+    """Revisione del 4/12/2026, parti mai lette: i comandi che svuotano un database intero senza SQL passavano
+    muti da data-guard (FLUSHALL di redis, dropDatabase di mongo, dropdb, mysqladmin drop). Un testo che li
+    nomina soltanto resta muto."""
+    with tempfile.TemporaryDirectory() as d:
+        for comando in ("redis-cli FLUSHALL", "redis-cli -n 2 flushdb", 'mongosh --eval "db.dropDatabase()"',
+                        "dropdb clienti", "sudo -u postgres dropdb clienti", "mysqladmin -u root drop clienti"):
+            assert dispatcher(repo, comando, d, d) == "ask", f"R09 cancellazione di un database che passa: {comando}"
+        for comando in ("redis-cli GET chiave", "echo dropdb", "grep -n dropdb note.md", "mysqladmin status",
+                        "echo FLUSHALL"):
+            assert dispatcher(repo, comando, d, d) == "silent", f"R09 conferma a vuoto: {comando}"
+
+
+def test_r10(repo: Path) -> None:
+    """Revisione del 4/12/2026, parti mai lette: `gh issue delete` e le altre cancellazioni che GitHub non annulla
+    passavano mute, mentre `gh release delete` si blocca. Ora chiedono; leggere resta muto."""
+    with tempfile.TemporaryDirectory() as d:
+        for comando in ("gh issue delete 5 --yes", "gh gist delete abc123", "gh codespace delete -c nome",
+                        "gh label delete bug --yes", "gh project delete 3 --owner esempio"):
+            assert dispatcher(repo, comando, d, d) == "ask", f"R10 cancellazione su GitHub che passa: {comando}"
+        for comando in ("gh issue list", "gh issue view 5", "gh label list"):
+            assert dispatcher(repo, comando, d, d) == "silent", f"R10 conferma a vuoto: {comando}"
+
+
 TESTS = {"R01": test_r01, "R02": test_r02, "R03": test_r03, "R04": test_r04, "R05": test_r05, "R06": test_r06,
-         "R07": test_r07, "R08": test_r08}
+         "R07": test_r07, "R08": test_r08, "R09": test_r09, "R10": test_r10}
 
 
 def main() -> int:

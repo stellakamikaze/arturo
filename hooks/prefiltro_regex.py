@@ -2,7 +2,7 @@
 
 Le regex Python dei pattern del pre-filtro, già tradotte. Valgono solo con l'impronta del sorgente.
 """
-IMPRONTA = 'bd8b80a72acc37af11fdab77b7bc78c720ee046bb2d2032c730f9b355227e7a2'
+IMPRONTA = 'e4a1298ff8281a5f63263b004a9841ee7fc8c8ba68ccb8e1d6b98bf989f56cb8'
 REGEX = {
     # PATTERN_API_GITHUB
     'E:api\\.github\\.com': [
@@ -145,7 +145,7 @@ REGEX = {
         '(^|[^A-Za-z0-9_\\.\\-])(diskutil|newfs(_[a-z0-9]+)?)[ \\t\\n\\r\\f\\v]',
     ],
     # PATTERN_DATA
-    'L:[Rr][Oo][Bb][Oo][Cc][Oo][Pp][Yy][^|&;]*[[:space:]]["\']?/+([Mm][Ii][Rr]|[Pp][Uu][Rr][Gg][Ee])|(^|[^[:alnum:]_.-])[Rr][Ee][Gg][[:space:]]+[Dd][Ee][Ll][Ee][Tt][Ee]|[Dd][Rr][Oo][Pp][[:space:]]+([Tt][Aa][Bb][Ll][Ee]|[Dd][Aa][Tt][Aa][Bb][Aa][Ss][Ee]|[Ss][Cc][Hh][Ee][Mm][Aa])|[Tt][Rr][Uu][Nn][Cc][Aa][Tt][Ee]|[Dd][Ee][Ll][Ee][Tt][Ee][[:space:]]+[Ff][Rr][Oo][Mm]|docker([[:space:]]+compose|-compose)[^|&;]*[[:space:]]down[^|&;]*(-v|--volumes)|rsync[^|&;]*--del(ete)?([^[:alnum:]_]|$)|>[[:space:]]*[^>[:space:]|&;]*\\.(db|sqlite|sqlite3|sql|dump)': [
+    'L:[Rr][Oo][Bb][Oo][Cc][Oo][Pp][Yy][^|&;]*[[:space:]]["\']?/+([Mm][Ii][Rr]|[Pp][Uu][Rr][Gg][Ee])|(^|[^[:alnum:]_.-])[Rr][Ee][Gg][[:space:]]+[Dd][Ee][Ll][Ee][Tt][Ee]|[Dd][Rr][Oo][Pp][[:space:]]+([Tt][Aa][Bb][Ll][Ee]|[Dd][Aa][Tt][Aa][Bb][Aa][Ss][Ee]|[Ss][Cc][Hh][Ee][Mm][Aa])|[Tt][Rr][Uu][Nn][Cc][Aa][Tt][Ee]|[Dd][Ee][Ll][Ee][Tt][Ee][[:space:]]+[Ff][Rr][Oo][Mm]|docker([[:space:]]+compose|-compose)[^|&;]*[[:space:]]down[^|&;]*(-v|--volumes)|rsync[^|&;]*--del(ete)?([^[:alnum:]_]|$)|>[[:space:]]*[^>[:space:]|&;]*\\.(db|sqlite|sqlite3|sql|dump)|[Ff][Ll][Uu][Ss][Hh]([Aa][Ll][Ll]|[Dd][Bb])|[Dd][Rr][Oo][Pp][Dd][Aa][Tt][Aa][Bb][Aa][Ss][Ee]|(^|[^[:alnum:]_.-])[Dd][Rr][Oo][Pp][Dd][Bb]([^[:alnum:]_]|$)|[Mm][Yy][Ss][Qq][Ll][Aa][Dd][Mm][Ii][Nn][^|&;]*[[:space:]][Dd][Rr][Oo][Pp]': [
         '[Rr][Oo][Bb][Oo][Cc][Oo][Pp][Yy](?:(?![Rr][Oo][Bb][Oo][Cc][Oo][Pp][Yy])[^\\|\\&;])*[ \\t\\n\\r\\f\\v]["\']?/+([Mm][Ii][Rr]|[Pp][Uu][Rr][Gg][Ee])',
         '(^|[^A-Za-z0-9_\\.\\-])[Rr][Ee][Gg][ \\t\\n\\r\\f\\v]+[Dd][Ee][Ll][Ee][Tt][Ee]',
         '[Dd][Rr][Oo][Pp][ \\t\\n\\r\\f\\v]+([Tt][Aa][Bb][Ll][Ee]|[Dd][Aa][Tt][Aa][Bb][Aa][Ss][Ee]|[Ss][Cc][Hh][Ee][Mm][Aa])',
@@ -154,6 +154,10 @@ REGEX = {
         'docker([ \\t\\n\\r\\f\\v]+compose|-compose)(?:(?!docker([ \\t\\n\\r\\f\\v]+compose|-compose))[^\\|\\&;])*[ \\t\\n\\r\\f\\v]down(?:(?![ \\t\\n\\r\\f\\v]down)[^\\|\\&;])*(-v|--volumes)',
         'rsync(?:(?!rsync)[^\\|\\&;])*--del(ete)?([^A-Za-z0-9_]|\\Z)',
         '>[ \\t\\n\\r\\f\\v]*(?:(?!>[ \\t\\n\\r\\f\\v]*)[^> \\t\\n\\r\\f\\v\\|\\&;])*\\.(db|sqlite|sqlite3|sql|dump)',
+        '[Ff][Ll][Uu][Ss][Hh]([Aa][Ll][Ll]|[Dd][Bb])',
+        '[Dd][Rr][Oo][Pp][Dd][Aa][Tt][Aa][Bb][Aa][Ss][Ee]',
+        '(^|[^A-Za-z0-9_\\.\\-])[Dd][Rr][Oo][Pp][Dd][Bb]([^A-Za-z0-9_]|\\Z)',
+        '[Mm][Yy][Ss][Qq][Ll][Aa][Dd][Mm][Ii][Nn](?:(?![Mm][Yy][Ss][Qq][Ll][Aa][Dd][Mm][Ii][Nn])[^\\|\\&;])*[ \\t\\n\\r\\f\\v][Dd][Rr][Oo][Pp]',
     ],
     # PATTERN_DEV_TCP
     'E:[<>]&?[[:space:]]*/dev/(tcp|udp)/': [

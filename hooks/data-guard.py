@@ -12,8 +12,9 @@ meritano uno speed-bump prima dell'esecuzione (stessa filosofia di block-dangero
 per rm su tree protetti).
 
 Casi coperti:
-- SQL distruttivo: DROP TABLE/DATABASE/SCHEMA, TRUNCATE, DELETE FROM senza WHERE
-  (solo se c'è un client DB nel comando: mysql/psql/sqlite3/mariadb/mongo...).
+- SQL distruttivo: DROP TABLE/DATABASE/SCHEMA, TRUNCATE, DELETE FROM senza WHERE, e dal 4/12/2026
+  FLUSHALL/FLUSHDB di redis e dropDatabase di mongo (solo se c'è un client DB nel comando:
+  mysql/psql/sqlite3/mariadb/mongo/redis-cli...). Anche senza client: `dropdb` e `mysqladmin drop`.
   Un WHERE dentro una stringa SQL tra apici ('WHERE') non conta come clausola.
 - docker compose down -v / --volumes, anche con opzioni prima di down (-f, -p)
   e nella forma docker-compose (cancella i volumi = i dati dei container)
@@ -58,7 +59,14 @@ DB_CLIENT_RE = re.compile(
 SQL_DESTRUCTIVE = [
     (r"\bDROP\s+(TABLE|DATABASE|SCHEMA)\b", "DROP di tabella/database"),
     (r"\bTRUNCATE\s+(TABLE\s+)?\w", "TRUNCATE (svuota la tabella)"),
+    # Revisione del 4/12/2026, parti mai lette: redis e mongo erano fra i client, ma i loro comandi che svuotano
+    # tutto passavano muti.
+    (r"\bFLUSH(ALL|DB)\b", "FLUSHALL/FLUSHDB di redis (svuota il database)"),
+    (r"\bdropDatabase\s*\(", "dropDatabase di mongo"),
 ]
+# I programmi che cancellano un database intero senza SQL (4/12/2026): `dropdb` di PostgreSQL e
+# `mysqladmin drop`. Non serve un client nel comando: il programma è il client.
+DROP_PROGRAMMA_RE = re.compile(r"(?:^|[^\w.-])(?:dropdb\b|mysqladmin\b[^|&;\n]*\sdrop\b)", re.IGNORECASE)
 # DELETE FROM ... senza WHERE (cancella tutte le righe)
 DELETE_FROM_RE = re.compile(r"\bDELETE\s+FROM\s+[`\"']?\w[\w.`\"']*", re.IGNORECASE)
 
@@ -114,7 +122,10 @@ try:
     _spec_fc.loader.exec_module(_fc)
     _sciolto = _fc.sciolto
     _nomi_sciolti = _fc.nomi_sciolti
+    _programmi = _fc.programmi
 except Exception:
+    _programmi = None
+
     def _sciolto(cmd):
         return cmd
 
@@ -125,7 +136,7 @@ except Exception:
 NOMI_DATI = frozenset((
     "rsync", "robocopy", "reg", "delete", "docker", "docker-compose", "compose", "down", "exec",
     "mysql", "mariadb", "psql", "postgres", "sqlite", "sqlite3", "mongo", "mongosh", "clickhouse-client",
-    "redis-cli",
+    "redis-cli", "dropdb", "mysqladmin",
 ))
 
 
@@ -164,6 +175,24 @@ ROBOCOPY_RE = re.compile(r"(?:^|[^\w.-])robocopy\b[^|&;\n]*", re.IGNORECASE)
 ROBOCOPY_CANCELLA_RE = re.compile(r"\s[\"']?/+(?:MIR|PURGE)(?![\w:])", re.IGNORECASE)
 ROBOCOPY_ELENCA_RE = re.compile(r"\s[\"']?/+L(?![\w:])", re.IGNORECASE)
 REG_DELETE_RE = re.compile(r"(?:^|[^\w.-])reg\s+delete\b", re.IGNORECASE)
+
+
+def _drop_programma(cmd: str) -> bool:
+    """True se il comando lancia `dropdb` o `mysqladmin … drop`. Con forma_comando.py contano solo i programmi
+    lanciati: `echo dropdb` è testo. Senza, decide la regex."""
+    testo = _senza_testo(cmd)
+    if not DROP_PROGRAMMA_RE.search(testo):
+        return False
+    if _programmi is None:
+        return True
+    try:
+        for nome, args in _programmi(testo):
+            nome = nome.lower()
+            if nome == "dropdb" or (nome == "mysqladmin" and any(a.lower() == "drop" for a in args)):
+                return True
+        return False
+    except Exception:
+        return True
 
 
 def _robocopy_cancella(cmd: str) -> bool:
@@ -225,6 +254,12 @@ def main() -> int:
                     "DELETE FROM senza clausola WHERE: cancella TUTTE le righe. "
                     "Conferma solo se è voluto (e c'è un backup)."
                 )
+
+        if _drop_programma(cmd):
+            return _ask("sql-distruttivo",
+                "Cancellazione di un database intero (dropdb o mysqladmin drop). Irreversibile sui dati: "
+                "conferma solo se hai un dump/backup verificato e stai agendo sul database giusto."
+            )
 
         if DOCKER_DOWN_VOL_RE.search(cmd):
             return _ask("docker-volumi",

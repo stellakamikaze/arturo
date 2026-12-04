@@ -9,7 +9,8 @@ che legge questo file e non ha strumenti per scrivere.
   posta_gws.py --giorni 3 --out FILE.jsonl [--max 150] [--account gws,gws-lavoro]
 
 Una riga JSON per messaggio: account, verso (ricevuto|inviato), id, threadId, from, to, cc, subject, date,
-labels, automatica (indizio: List-Unsubscribe o mittente no-reply), corpo (1.500 caratteri, 400 per le
+labels, automatica (indizio: List-Unsubscribe o mittente no-reply), autenticata (il From passa DMARC o DKIM
+secondo Google), sospetto (quante frasi da prompt injection, -1 se non si sa), corpo (1.500 caratteri, 400 per le
 automatiche), thread_ultimo_da. Poi una riga {"tipo":"copertura", ...} per account e verso: listati, letti,
 troncato, motivo. Exit 0 tutto letto, 1 se qualcosa manca (il file si scrive lo stesso), 3 senza account.
 
@@ -32,6 +33,7 @@ import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
+from email.utils import parseaddr
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -158,6 +160,59 @@ def intestazioni(payload, nomi):
     return {n.lower(): h.get(n, "") for n in nomi}
 
 
+# Il mittente di un'email si scrive a mano: chiunque manda un messaggio con il From di un collega (revisione del
+# 4/12/2026, parti mai lette). Un mittente accolto fa nascere i todo da soli (giro.py, esito auto), quindi il giro
+# deve sapere se il From è vero. Lo dice il primo Authentication-Results, che Google scrive in cima al messaggio:
+# quelli più in basso li può scrivere chi manda.
+SERVER_GOOGLE = "mx.google.com"
+
+
+def autenticata(risultati, mittente):
+    """Vero se il primo Authentication-Results è di Google e dice dmarc=pass, oppure dkim=pass col dominio del From."""
+    if not risultati:
+        return False
+    primo = re.sub(r"\s+", " ", risultati[0]).strip()
+    if primo.split(";", 1)[0].strip().lower() != SERVER_GOOGLE:
+        return False
+    if re.search(r"(?:^|;)\s*dmarc=pass\b", primo, re.I):
+        return True
+    dominio = parseaddr(mittente or "")[1].rpartition("@")[2].lower().rstrip(">")
+    if not dominio:
+        return False
+    for voce in primo.split(";"):
+        if re.match(r"\s*dkim=pass\b", voce, re.I):
+            firmato = re.search(r"header\.(?:d=|i=[^@\s]*@)([A-Za-z0-9.-]+)", voce)
+            if firmato and firmato.group(1).lower().rstrip(".") == dominio:
+                return True
+    return False
+
+
+def _scanner():
+    """scan() di hooks/prompt-injection-scanner.py: le stesse frasi che l'hook segnala nelle pagine e nei tool."""
+    try:
+        import importlib.util
+        file = Path(os.path.realpath(__file__)).parents[2] / "hooks" / "prompt-injection-scanner.py"
+        spec = importlib.util.spec_from_file_location("arturo_injection_posta", str(file))
+        modulo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(modulo)
+        return modulo.scan
+    except Exception:
+        return None
+
+
+SCAN = _scanner()
+
+
+def sospetto(*testi):
+    """Quante frasi da prompt injection ci sono nei testi (oggetto e corpo). -1 se lo scanner manca."""
+    if SCAN is None:
+        return -1
+    try:
+        return len(SCAN("\n".join(t for t in testi if t)))
+    except Exception:
+        return -1
+
+
 def leggi(cartella, account, verso, mid):
     m = gws(cartella, "gmail", "users", "messages", "get", "--params",
             json.dumps({"userId": "me", "id": mid, "format": "full"}))
@@ -165,9 +220,12 @@ def leggi(cartella, account, verso, mid):
     h = intestazioni(p, ("From", "To", "Cc", "Subject", "Date", "List-Unsubscribe"))
     automatica = bool(h.pop("list-unsubscribe")) or bool(re.search(r"no-?reply|notification|mailer-daemon",
                                                                    h["from"], re.I))
+    testo = corpo(p)
+    risultati = [x.get("value", "") for x in p.get("headers", []) if x.get("name", "").lower() == "authentication-results"]
     return {"account": account, "verso": verso, "id": mid, "threadId": m.get("threadId"),
             "labels": m.get("labelIds", []), **h, "automatica": automatica,
-            "corpo": corpo(p)[:400 if automatica else 1500]}
+            "autenticata": autenticata(risultati, h["from"]), "sospetto": sospetto(h["subject"], testo),
+            "corpo": testo[:400 if automatica else 1500]}
 
 
 def ultimo_mittente(cartella, tid):

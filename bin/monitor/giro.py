@@ -20,7 +20,8 @@ Gli esiti di un item (raccogli):
   agenda      un evento del calendario: si mostra, non diventa un todo
   tracciato   un todo con la stessa impronta c'è già (aperto o chiuso): silenzio
   visto       proposto in un giro di prima e non accolto: si conta, salvo che sia intoccabile
-  auto        da un mittente accolto (appreso.json): diventa todo da solo
+  auto        da un mittente accolto (appreso.json): diventa todo da solo. Non se posta.jsonl dice che il
+              thread ha un From non autenticato o frasi da prompt injection: allora resta proposta
   respinto    da un mittente rifiutato due volte: si conta in una riga, salvo che sia intoccabile
   proposta    il resto: la persona dice "aggiungi N"
 Intoccabile: urgenza rosso, una promessa, o una scadenza entro 7 giorni. Non si declassa mai.
@@ -340,6 +341,20 @@ def attese(giro: dict) -> list:
     return fuori
 
 
+def thread_dubbi(posta: Path) -> set:
+    """I thread della posta scaricata (posta_gws.py) con un messaggio ricevuto dal From non autenticato o con frasi
+    da prompt injection (revisione del 4/12/2026, parti mai lette). Un mittente accolto non fa nascere da solo il
+    todo di questi thread: chiunque scrive un From col nome di un collega. Senza il file (la posta letta dai
+    connettori) l'insieme è vuoto."""
+    dubbi = set()
+    for r in jsonl(posta):
+        if r.get("verso") != "ricevuto" or not r.get("threadId"):
+            continue
+        if r.get("autenticata") is not True or r.get("sospetto") != 0:
+            dubbi.add(r["threadId"])
+    return dubbi
+
+
 def intoccabile(r: dict) -> bool:
     if r.get("urgenza") == "rosso" or r.get("promessa"):
         return True
@@ -379,6 +394,7 @@ def cmd_raccogli(argv) -> int:
     visti = {r.get("hash") for r in jsonl(VISTI)}
     appreso = impara.carica_appreso() or impara.vuoto()
     mittenti = appreso.get("mittenti") or {}
+    dubbi = thread_dubbi(cartella / "posta.jsonl")
     items, conti, coperture = [], {}, []
     for r in valide:
         if r["tipo"] == "copertura":
@@ -394,7 +410,7 @@ def cmd_raccogli(argv) -> int:
             esito = "tracciato"
         elif r["hash"] in visti and not intoccabile(r):
             esito = "visto"
-        elif stato_m == "si":
+        elif stato_m == "si" and not (r["fonte"] == "email" and r.get("id_sorgente") in dubbi):
             esito = "auto"
         elif stato_m == "no" and not intoccabile(r):
             esito = "respinto"
