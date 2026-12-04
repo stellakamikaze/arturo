@@ -125,7 +125,9 @@ consegnare Claude le controlla tutte e dice l'esito di ognuna.>
 ## Attrezzi
 
 <Nasce vuota. Ogni script o modello che Claude costruisce per questo lavoro e che serve anche
-la volta dopo va nella cartella della skill, con una riga qui: il file e quando si usa.>
+la volta dopo va nella cartella della skill, con una riga qui: il file e quando si usa. Se il
+lavoro consegna diagrammi o figure, le prime righe citano le skill di Arturo `diagram-design`
+(diagrammi) e `anatomy` (figure che spiegano un sistema).>
 ```
 
 Il corpo descrive un buon risultato e il perché, non una procedura passo per passo: così Claude

@@ -59,6 +59,8 @@ comando.
 - La cartella `~/.claude/skills/hallmark/` non è di Arturo. Git la vede come una cartella non
   tracciata e `/aggiorna` non la tocca.
 - Non modificare a mano i file di Hallmark: il prossimo aggiornamento li sostituisce.
+- Un diagramma o una figura dentro la pagina li fanno le skill `diagram-design` e `anatomy`, che arrivano con
+  Arturo (`docs/diagram-design.md`).
 - Hallmark ha un hook facoltativo, `scripts/install-hook.mjs`, che scrive in `settings.json` e
   controlla ogni file che Claude modifica. Arturo non lo installa: Impeccable ha già il suo.
 - Le immagini generate con Together AI partono solo se imposti `TOGETHER_API_KEY`. Senza la

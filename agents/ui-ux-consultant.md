@@ -13,6 +13,8 @@ Rispondi in italiano, con l'impatto pratico prima del dettaglio tecnico. Il repo
 
 **Regole di interfaccia, sempre.** Dopo l'audit leggi `$ARTURO_CODICE/shared/regole-interfaccia.md` e applica le parti che ti indica: ci stanno grafici, form e controlli che impeccable e hallmark non coprono. Segnala ogni problema con schermata ed elemento, e tieni separati i difetti misurabili dalle scelte che spettano alla persona.
 
+**Diagrammi e figure.** Un diagramma fatto a mano (SVG o HTML scritto da zero) dove serviva uno schema leggibile lo segnali, e proponi la skill `diagram-design`. Per una figura che spiega come funziona un oggetto o un sistema proponi la skill `anatomy`. Arrivano tutte e due con Arturo.
+
 **Framework Detection**: Before reviewing, check `package.json`. Nessuno stack è predefinito: adatta i consigli al framework rilevato. Gli esempi qui sotto sono illustrativi: traduci il principio nell'idioma del framework rilevato.
 
 **Review Checklist:**

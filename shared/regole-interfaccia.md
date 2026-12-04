@@ -14,6 +14,10 @@ Impeccable non installata               --> Parte A, B e C
 
 Le regole "fissa" sono errori oggettivi o requisiti di accessibilità. Le regole "default" sono punti di partenza: rompile quando il design lo chiede, e dillo. Riporta ogni problema con la schermata e l'elemento. Tieni separati i difetti misurabili dalle scelte che spettano alla persona.
 
+## Attrezzi per diagrammi e figure
+
+Un diagramma (flusso, architettura, linea del tempo, mappa, grafico editoriale) lo disegna la skill `diagram-design`. Una figura che spiega come funziona un sistema o un oggetto (disegno isometrico, figura interattiva, tavola A4) la costruisce la skill `anatomy`. Le due skill arrivano con Arturo e valgono su ogni superficie: pagina, documento, presentazione, README. Il loro risultato passa comunque dalla Parte A, "Dati e grafici".
+
 ## Parte A: ciò che manca a tutte e due
 
 ### Dati e grafici

@@ -161,6 +161,10 @@ if [ -f "$ORSA_RADICE/personale/nome.txt" ] && [ -f "$ARTURO_CODICE/bin/nome.py"
   python3 "$ARTURO_CODICE/bin/nome.py" riga 2>/dev/null || true
 fi
 
+# Una config che usa file di un'altra config (bin/profili.py, #7120): con due account sullo stesso computer
+# i testi personali entravano nelle sessioni dell'azienda. Senza collegamenti verso un'altra config tace.
+[ -f "$ARTURO_CODICE/bin/profili.py" ] && { python3 "$ARTURO_CODICE/bin/profili.py" riga 2>/dev/null || true; }
+
 # La barra in basso (statusline.js) gira con node, e scrive le metriche che legge l'avviso sul contesto
 # (context-monitor.py, dentro hub.py post dal 23/11/2026).
 # Claude Code si installa anche senza node, e allora restano spenti in silenzio (19/10/2026).
