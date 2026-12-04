@@ -32,7 +32,8 @@ IP17 gli stili della persona e il venv di scrape restano in ~/.claude, /setup di
      dà occupato il nome di una skill di Arturo anche col plugin (finding 78);
 IP18 senza un repository in ~/.claude l'identità di Git di /setup vale nei progetti: identita-git.sh la scrive e
      la copia, /inizio e /fine la usano, e col plugin /setup salta la FASE 7 (finding 79 e 80);
-IP19 metodo, Conciso e la regola 1 del CLAUDE.md dicono la stessa cosa sul passo bloccato (finding 81);
+IP19 metodo e la regola 1 del CLAUDE.md dicono la stessa cosa sul passo bloccato (finding 81); lo stile Conciso
+     rimanda al metodo e non ne tiene una copia (revisione del 4/12/2026, doppione 6);
 IP20 i testi per il subagente e per il login di gws danno i percorsi veri del codice (finding 56);
 IP21 senza identità di Arturo né email nella config, identita-git.sh CARTELLA accetta l'identità automatica di
      Git con un AVVISO e rc 0, e /fine e /inizio lo dicono; con useConfigOnly, che fa fallire anche il commit, resta MANCA
@@ -299,10 +300,14 @@ def prova(repo: Path) -> list[str]:
 
         eccezione = "L'eccezione è il classificatore della modalità auto"
         regole = {f: (repo / f).read_text(encoding="utf-8") for f in
-                  ("shared/metodo.md", "shared/setup-claude-md.md", "output-styles/conciso.md")}
+                  ("shared/metodo.md", "shared/setup-claude-md.md")}
         regole = {f: " ".join(x.split()) for f, x in regole.items()}
         if any(eccezione not in testo or "cerca un'altra via" not in testo for testo in regole.values()):
             rossi.append(f"IP19 regola del passo bloccato diversa: {[f for f, x in regole.items() if eccezione not in x]}")
+        # Lo stile Conciso rimanda al metodo e non ne tiene una copia (revisione del 4/12/2026, doppione 6).
+        conciso = " ".join((repo / "output-styles" / "conciso.md").read_text(encoding="utf-8").split())
+        if "shared/metodo.md` (Autonomia)" not in conciso or eccezione in conciso or "cerca un'altra via" in conciso:
+            rossi.append("IP19 lo stile Conciso copia la regola del passo bloccato invece di rimandare al metodo")
 
         for nome in ("radici", "melchior_match", "correzioni"):
             sys.modules.pop(nome, None)  # migra.py sopra ha caricato quelli del repository
@@ -445,6 +450,8 @@ VELENI = [
      'NOME="$(leggi name)"; EMAIL="$(leggi email)"; INDIRIZZO="$EMAIL"'),
     ("IP21", "commands/fine.md", "Se lo script stampa `AVVISO`", "Se lo script stampa qualcosa"),
     ("IP21", "commands/inizio.md", "Se lo script stampa `AVVISO`", "Se lo script stampa qualcosa"),
+    ("IP19", "output-styles/conciso.md", "vale la regola di `~/.claude/shared/metodo.md` (Autonomia), senza copie qui.",
+     "cerca un'altra via (`~/.claude/shared/metodo.md` (Autonomia)). L'eccezione è il classificatore della modalità auto."),
     ("IP19", "shared/metodo.md", "L'eccezione è il classificatore della modalità auto, quando ferma un passo che la persona ha già approvato: lì non cercare un'altra via, prepara un solo comando da lanciare con `!`.", ""),
     ("IP20", "hooks/subagent-memory-context.py", '"cerca prima di agire: " + radici.comando_arturo() + " memoria cerca \\"parole chiave\\" "',
      '"cerca prima di agire: python3 ~/.claude/scripts/melchior_recall.py \\"parole chiave\\" "'),
