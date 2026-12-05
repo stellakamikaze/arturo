@@ -351,7 +351,7 @@ VELENI = (
     ("SP07", [("bin/contesto.py", "righe += domanda or sezione_spazio()",
                "righe += domanda + sezione_spazio()")], "stesso /inizio"),
     ("SP08", [("bin/spazi.py", '    voce["risposta"] = risposta\n', "")], "non ha le risposte"),
-    ("SP09", [("hooks/session-start.sh", 'python3 "$ARTURO_CODICE/bin/nome.py" riga', "true")],
+    ("SP09", [("hooks/session-start.sh", 'passo "$ARTURO_CODICE/bin/nome.py" riga', "true")],
      "non dice il nome"),
     ("SP10", [("bin/nome.py", " or len(nome.split()) > 3", "")], "non valido"),
     ("SP11", [("bin/arturo", '    "nome": ("nome",', '    "nome-vecchio": ("nome",')], "non arriva"),

@@ -709,7 +709,7 @@ def prova(repo: Path, solo: str | None = None) -> list:
         if sys.platform != "darwin":  # qui l'avviso non parte: il resto di MG08 vale solo dove il passaggio è provato
             return rossi
         avvio = (repo / "hooks" / "session-start.sh").read_text(encoding="utf-8")
-        if 'python3 "$ARTURO_CODICE/bin/migra.py" avviso' not in avvio:
+        if 'passo "$ARTURO_CODICE/bin/migra.py" avviso' not in avvio:
             rossi.append("MG08 avviso: hooks/session-start.sh non lancia migra.py avviso")
         if "ARTURO PLUGIN" not in primo or "migra --prova" not in primo or "migra indietro" not in primo \
                 or secondo.strip() or "sezione Con più computer" not in con_upstream or fuori.strip():
@@ -739,7 +739,7 @@ VELENI = [
      '        pass\n'),
     ("MG08", "bin/migra.py", "    if sys.platform not in SISTEMI_PROVATI:\n        return \"\"\n", ""),
     ("MG08", "bin/migra.py", 'SISTEMI_PROVATI = ("darwin",)\n', 'SISTEMI_PROVATI = ("darwin", "linux")\n'),
-    ("MG08", "hooks/session-start.sh", 'python3 "$ARTURO_CODICE/bin/migra.py" avviso', 'true'),
+    ("MG08", "hooks/session-start.sh", 'passo "$ARTURO_CODICE/bin/migra.py" avviso', 'true'),
     ("MG09", "bin/migra.py", "        togli(cartella)\n        raise\n", "        raise\n"),
     ("MG09", "bin/migra.py", 'if "copia" in (leggi_json(p / "migra.json").get("passi") or [])',
      'if (p / "migra.json").is_file()'),
