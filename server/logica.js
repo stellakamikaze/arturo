@@ -955,7 +955,12 @@ export function validaSito(dati) {
 // oltre, la chiamata si interrompe e consegna() la conta in "telegram-ko" come ogni altro invio fallito.
 export function avvisoTelegram(env, chiama = (...a) => fetch(...a)) {
   return async (testo) => {
-    if (!env.TELEGRAM_TOKEN || !env.TELEGRAM_CHAT) return;
+    // Un canale spento di proposito non è un canale rotto (5/12/2026): senza i due secret l'avviso non parte e
+    // non si conta in "telegram-ko". Il 2/12/2026 Federico ha tolto TELEGRAM_CHAT: restano le email.
+    if (!env.TELEGRAM_TOKEN || !env.TELEGRAM_CHAT) {
+      console.log("Telegram spento: TELEGRAM_TOKEN o TELEGRAM_CHAT assente, avviso non inviato");
+      return;
+    }
     const r = await chiama(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, {
       method: "POST",
       headers: { "content-type": "application/json" },

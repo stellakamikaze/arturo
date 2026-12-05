@@ -313,6 +313,8 @@ BANCHI=(
   test_fine_avvisi_2026_11_22.py
   # Lo stato verso Herdr su Windows: l'aiutante sulla console di claude.exe (25/11/2026, #5639).
   test_herdr_stato.py
+  # Dentro Volta un solo suono a ogni permesso: Sosumi tace, suona Volta (5/12/2026, revisione delle notifiche).
+  test_input_notifier.py
   # arturo contesto legge git mentre la fonte esterna dei todo risponde (22/11/2026, #6317).
   test_parallelo_2026_11_22.py
   # Le letture della FASE 4 di /inizio partono insieme con arturo apertura (22/11/2026, #6368).
