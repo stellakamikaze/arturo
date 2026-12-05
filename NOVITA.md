@@ -13,6 +13,21 @@ modo di lavorare.
 
 ---
 
+## 2026-12-05 — Le guardie chiedono per altre letture di segreti e per altri avvii automatici
+
+**Cosa cambia**:
+- Una copia verso `~/.claude` con un glob (`cp cartella/conf* ~/.claude/`) o con la barra in fondo (`cp -R cartella/ ~/.claude`) chiede sempre conferma. Prima la guardia guardava i file sul disco, e una copia così poteva riscrivere le impostazioni.
+- `cp`, `mv` e `install` sul `settings.json` di un progetto chiedono come `>` e `tee`.
+- `crontab`, `launchctl load`, `at`, `systemctl enable` e `systemd-run` con un orario chiedono: registrano un comando che parte da solo.
+- git con `--upload-pack`, `--receive-pack`, `--exec` o `clone -u` chiede: quelle opzioni eseguono un comando.
+- Read, Grep e la shell chiedono anche per `.netrc`, la cronologia dei comandi, `~/.claude.json` e le credenziali di rclone e gcloud. Vale anche dentro `$( )`, per un link verso quei file e per `grep -r`, `rg --hidden` e `ack` sulla home o su `~/.config`.
+- Chiede anche un token dell'ambiente stampato a schermo (`printf %s "$GH_TOKEN"`, `jq -n env`), e un indirizzo web che porta un token riconosciuto.
+- `bw list` chiede conferma come `bw get`, e `git fetch` non è più fra i comandi senza conferma.
+
+**Il principio dietro**: conta dove finisce il dato, non il nome del programma. Una lettura di un segreto chiede con qualunque strumento, e una scrittura verso le impostazioni chiede anche quando i nomi dei file non si leggono dal comando.
+
+**Da sapere**: `rg` senza `--hidden` salta i file col punto, quindi `rg parola ~` resta senza conferma. Per sapere se un token c'è, usa la lunghezza: `echo ${#GH_TOKEN}`.
+
 ## 2026-12-04 — L'avviso di contesto pieno non scatta più all'avvio
 
 **Cosa cambia**: con Claude Code 2.1.336 e successivi la barra dava il contesto quasi pieno a sessione appena aperta, e l'avviso chiedeva di ruotare subito. Ora la barra conta i token che la sessione usa davvero: una sessione nuova parte intorno al 20%.

@@ -420,7 +420,16 @@ PATTERN_DANGER = Pattern(
     r"|find[[:space:]].*-i?(name|path|wholename|regex)[[:space:]].*(-(exec|execdir|ok|okdir)[[:space:]]|xargs)"
     r"|git[[:space:]]([^|;&]*[[:space:]])?credential(-[a-z]+)?[[:space:]]|git-credential|_history|\.zhistory"
     r"|remove_tree|FileUtils|rm_rf|(^|[^[:alnum:]_.-])(docker|podman|nerdctl)[[:space:]].*(-v|--volume|--mount)"
-    r"|(^|[^[:alnum:]_.-])(diskutil|newfs(_[a-z0-9]+)?)[[:space:]]", lineare=True)
+    r"|(^|[^[:alnum:]_.-])(diskutil|newfs(_[a-z0-9]+)?)[[:space:]]"
+    # 4/12/2026 (revisione del 4/12, rilievi 10, 5, 14 e 37): l'avvio automatico di macOS e Linux, le credenziali
+    # di rclone e gcloud, un lettore ricorsivo verso la home, la radice o una cartella col punto, una variabile col
+    # nome di un token e jq che legge l'ambiente. Banco: GS09 e GS11 di tests/test_guardie_sicurezza.py.
+    r"|(^|[^[:alnum:]_.-])(crontab|launchctl|systemctl|systemd-run)([[:space:]]|$)"
+    r"|(^|[;&|(`[:cntrl:]])[[:space:]]*(at|batch)([[:space:]]|$)|rclone\.conf|\.config/gcloud"
+    r"|(^|[^[:alnum:]_.-])(grep|egrep|fgrep|rg|ag|ack)[[:space:]]([^|;&]*[[:space:]])?[\"']?(/|\.\.?/?)[\"']?"
+    r"([[:space:];&|)]|$)|(^|[^[:alnum:]_.-])(grep|egrep|fgrep|rg|ag|ack)[[:space:]][^|;&]*(~|HOME|/Users|/home|/root)"
+    r"|\$\{?[A-Za-z0-9_]*(TOKEN|KEY|SECRET|PASSWORD|PASSWD|SESSION)|(^|[^[:alnum:]_.-])jq[[:space:]][^|;&]*env",
+    lineare=True)
 
 # Commit secret gate: scansiona il diff staged prima di git commit / gh pr create.
 # Dal 15/10/2026 parte anche su un commit a capo, in una subshell o in $( ), dopo `env VAR=… `
@@ -486,7 +495,10 @@ PATTERN_GIT_AMEND = Pattern(r"(^|[^[:alnum:]_.-])git[[:space:]]([^|;&]*[[:space:
 # `git -c core.fsmonitor='sh -c …' status` esegue il valore.
 PATTERN_GIT_ALTRI = Pattern(
     r"(^|[^[:alnum:]_.-])git[[:space:]]([^|;&]*[[:space:]])?(config|reset|checkout|restore|credential(-[a-z]+)?)"
-    r"([[:space:]]|$)|(^|[^[:alnum:]_.-])git[[:space:]]([^|;&]*[[:space:]])?(-c[[:space:]]|--config-env)", lineare=True)
+    r"([[:space:]]|$)|(^|[^[:alnum:]_.-])git[[:space:]]([^|;&]*[[:space:]])?(-c[[:space:]]|--config-env)"
+    # 4/12/2026 (revisione, rilievo 4): --upload-pack, --receive-pack, --exec e `clone -u` eseguono un comando.
+    # Basta l'inizio dell'opzione, come la accetta git (`--upl=`, `-qu`): block-dangerous legge il sottocomando.
+    r"|(^|[^[:alnum:]_.-])git[[:space:]][^|;&]*[[:space:]]-(-u|-r|-e|[[:alpha:]]*u)", lineare=True)
 # git clean -f con opzioni in mezzo (`git -C dir clean -fdx`, `git -c k=v clean --force`). Anche l'inizio di
 # --force (`--forc`, git lo accetta) e `-c clean.requireForce=false`, che cancella senza -f (20/10/2026, #3525).
 PATTERN_GIT_CLEAN = Pattern(
