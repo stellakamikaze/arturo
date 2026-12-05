@@ -174,6 +174,12 @@ echo "DIRECTORY: $PROJECT_ROOT"
 MACCHINA=$(scutil --get ComputerName 2>/dev/null || hostname 2>/dev/null)
 [ -n "$MACCHINA" ] && echo "MACCHINA: $MACCHINA"
 
+# Una sessione sotto .claude/worktrees/ è isolata: la regola dei comandi torna a ogni avvio e dopo un compact
+# (#7254, 5/12/2026). Prima la dava solo /inizio, e si perdeva. Dopo EnterWorktree la dà hub.py post.
+case "$PWD" in
+  */.claude/worktrees/*) passo "$ARTURO_CODICE/hooks/regola-worktree.py" riga ;;
+esac
+
 # Il nome scelto dalla persona per Arturo (bin/nome.py, Fase F3 del piano della catena, #5711): sta
 # nell'Orsa, in personale/nome.txt. Senza il file non stampa niente. Anche dopo un compact.
 if [ -f "$ORSA_RADICE/personale/nome.txt" ] && [ -f "$ARTURO_CODICE/bin/nome.py" ]; then
