@@ -7,12 +7,22 @@ annullava il lavoro. Qui la regola:
   - rilascio (tag v*, a mano, o un push senza il commit di prima): i tre sistemi, 4 parti ciascuno;
   - push su dev: Linux in una parte, Windows in 2 parti, il Mac in una parte solo se il push tocca un file
     del Mac (uno script .sh, il workflow, o un file di codice che nomina macOS, Darwin, launchctl, osascript...).
-    Il gate del rilascio prova sempre il Mac: la firma lo aspetta (docs/manutenzione.md).
+    Il gate del rilascio prova sempre il Mac: la firma lo aspetta (docs/manutenzione.md);
+  - di notte (schedule, revisione del 4/12/2026, rilievo n. 54): Linux in 4 parti con l'ultima versione di Claude
+    Code, se è diversa da quella fissata nel workflow. Ogni voce porta la versione in "claude". Con la stessa
+    versione la matrice è vuota e il gate non parte.
 
   matrice_gate.py --evento E --tipo T --prima SHA [--root R]
       Stampa una riga JSON {"include": [{"os": ..., "parte": "I/N"}, ...]} per strategy.matrix, e su stderr
       il motivo della scelta del Mac. Stessa regola di "Modo del gate" in .github/workflows/gate.yml: push su
-      un ramo col commit di prima = toccati, il resto = rilascio. Solo libreria standard, Python 3.8.
+      un ramo col commit di prima = toccati, il resto = rilascio. Di notte servono --claude-fissata e --claude-ultima.
+
+  matrice_gate.py --solo-base --prima SHA --verdi FILE [--root R]
+      Stampa la base di --toccati per un push su dev (rilievo n. 24): il commit più recente di FILE (uno sha per
+      riga, dal più nuovo: le run verdi del gate su dev) che sta nella storia di HEAD. Senza, il commit di prima.
+      Prima la base era sempre il push di prima: un push annullato da quello dopo (cancel-in-progress) lasciava i
+      suoi file senza gate.
+Solo libreria standard, Python 3.8.
 """
 from __future__ import annotations
 
@@ -62,6 +72,22 @@ def tocca_mac(root: Path, files: List[str]) -> Tuple[bool, str]:
     return False, f"nessuno dei {len(files)} file cambiati riguarda il Mac"
 
 
+def base_verde(root: Path, prima: str, verdi: List[str]) -> str:
+    """La run verde più recente nella storia di HEAD; senza, il commit di prima."""
+    for sha in verdi:
+        if re.fullmatch(r"[0-9a-f]{7,40}", sha) and subprocess.run(
+                ["git", "-C", str(root), "merge-base", "--is-ancestor", sha, "HEAD"], capture_output=True).returncode == 0:
+            return sha
+    return prima
+
+
+def notte(fissata: str, ultima: str) -> Tuple[dict, str]:
+    if not ultima or ultima == fissata:
+        return {"include": []}, f"notte: l'ultima Claude Code ({ultima or '?'}) è quella fissata, niente da provare"
+    voci = [{"os": LINUX, "parte": f"{i}/{PARTI_RILASCIO}", "claude": ultima} for i in range(1, PARTI_RILASCIO + 1)]
+    return {"include": voci}, f"notte: Claude Code {ultima} al posto di {fissata}, Linux in 4 parti"
+
+
 def matrice(root: Path, evento: str, tipo: str, prima: str) -> Tuple[dict, str]:
     toccati = evento == "push" and tipo == "branch" and bool(prima.strip("0")) and subprocess.run(
         ["git", "-C", str(root), "cat-file", "-e", f"{prima}^{{commit}}"], capture_output=True).returncode == 0
@@ -81,12 +107,32 @@ def matrice(root: Path, evento: str, tipo: str, prima: str) -> Tuple[dict, str]:
 
 def main(argv: "List[str] | None" = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    p.add_argument("--evento", required=True)
+    p.add_argument("--evento", default="")
+    p.add_argument("--solo-base", action="store_true")
+    p.add_argument("--verdi", default="", help="file con gli sha delle run verdi, dal più nuovo")
+    p.add_argument("--claude-fissata", default="")
+    p.add_argument("--claude-ultima", default="")
     p.add_argument("--tipo", default="")
     p.add_argument("--prima", default="")
     p.add_argument("--root", default=".")
     a = p.parse_args(argv)
-    dati, motivo = matrice(Path(a.root).resolve(), a.evento, a.tipo, a.prima)
+    root = Path(a.root).resolve()
+    if a.solo_base:
+        try:
+            verdi = Path(a.verdi).read_text(encoding="utf-8").split() if a.verdi else []
+        except OSError:
+            verdi = []
+        base = base_verde(root, a.prima, verdi)
+        print(base)
+        print(f"base di --toccati: {base or 'nessuna'}" + (" (run verde)" if base != a.prima else " (push di prima)"),
+              file=sys.stderr)
+        return 0
+    if not a.evento:
+        p.error("serve --evento, o --solo-base")
+    if a.evento == "schedule":
+        dati, motivo = notte(a.claude_fissata, a.claude_ultima)
+    else:
+        dati, motivo = matrice(root, a.evento, a.tipo, a.prima)
     print(json.dumps(dati, separators=(",", ":")))
     print(motivo, file=sys.stderr)
     return 0

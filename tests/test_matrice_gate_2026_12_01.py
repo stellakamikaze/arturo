@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MX01-MX06: la matrice del gate in CI, cioè tests/matrice_gate.py (1/12/2026).
+"""MX01-MX08: la matrice del gate in CI, cioè tests/matrice_gate.py (1/12/2026).
 
 Al push su dev il gate girava in una parte per sistema, e il Mac aspettava nella coda di GitHub fino a 15
 minuti per poi essere annullato. Ora il job scelta di .github/workflows/gate.yml chiede a matrice_gate.py
@@ -11,10 +11,17 @@ MX03 push che tocca uno script .sh: c'è anche il Mac, in una parte.
 MX04 push che tocca un file di codice che nomina darwin: c'è il Mac. Un .md che nomina macOS non basta (MX02).
 MX05 push col commit di prima che non esiste (storia riscritta, ramo nuovo): 12 voci, come il rilascio.
 MX06 l'uscita è una riga JSON sola su stdout, il motivo va su stderr: il workflow la scrive in GITHUB_OUTPUT.
+MX07 di notte (schedule) il gate prova l'ultima Claude Code: Linux in 4 parti, ogni voce con "claude" uguale
+     all'ultima versione. Se l'ultima è quella fissata, la matrice è vuota (revisione del 4/12/2026, rilievo n. 54).
+MX08 --solo-base: la base è la run verde più recente nella storia di HEAD, non uno sha fuori storia; senza run
+     verdi resta il commit di prima. Con quella base un push annullato non perde i suoi file: il .sh del
+     push annullato tiene il Mac nel giro dopo (rilievo n. 24).
 
 Ogni caso gira su un repository finto. Sulla base b5b6312 (dev prima della correzione) matrice_gate.py non
 c'è, e ogni caso è rosso col suo codice. Con --avvelena tre copie rotte: una tiene sempre il Mac (rossi MX02),
-una legge anche i testi (rossi MX02), una divide Windows in una parte sola (rossi MX02, MX03).
+una legge anche i testi (rossi MX02), una divide Windows in una parte sola (rossi MX02, MX03). Una gira di notte
+anche con la versione già fissata, una non passa la versione alle voci (rossi MX07). Una prende il primo sha
+verde senza guardare la storia (rossi MX08).
 """
 from __future__ import annotations
 
@@ -28,13 +35,17 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 RADICE = Path(__file__).resolve().parent.parent
-CASI = ["MX01", "MX02", "MX03", "MX04", "MX05", "MX06"]
+CASI = ["MX01", "MX02", "MX03", "MX04", "MX05", "MX06", "MX07", "MX08"]
 GIT_ENV = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid", "GIT_COMMITTER_NAME": "t",
            "GIT_COMMITTER_EMAIL": "t@example.invalid", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
 VELENI = [
     (["MX02"], "        if s == MAC and not mac:\n", "        if False:\n"),
     (["MX02"], "        if not di_codice(f):\n            continue\n", "        pass\n"),
     (["MX02", "MX03"], "PARTI_PUSH = {LINUX: 1, WINDOWS: 2, MAC: 1}", "PARTI_PUSH = {LINUX: 1, WINDOWS: 1, MAC: 1}"),
+    (["MX07"], "    if not ultima or ultima == fissata:\n", "    if not ultima:\n"),
+    (["MX07"], '"parte": f"{i}/{PARTI_RILASCIO}", "claude": ultima}', '"parte": f"{i}/{PARTI_RILASCIO}"}'),
+    (["MX08"], '["git", "-C", str(root), "merge-base", "--is-ancestor", sha, "HEAD"], capture_output=True).returncode == 0',
+     '["git", "-C", str(root), "cat-file", "-e", sha], capture_output=True).returncode == 0'),
 ]
 RILASCIO = sorted(f"{s} {i}/4" for s in ("ubuntu-latest", "macos-latest", "windows-latest") for i in range(1, 5))
 SENZA_MAC = ["ubuntu-latest 1/1", "windows-latest 1/2", "windows-latest 2/2"]
@@ -124,7 +135,49 @@ def mx06(script: Path, base: Path) -> Optional[str]:
     return None
 
 
-PROVE = {"MX01": mx01, "MX02": mx02, "MX03": mx03, "MX04": mx04, "MX05": mx05, "MX06": mx06}
+def mx07(script: Path, base: Path) -> Optional[str]:
+    repo = Repo(base)
+
+    def notte(ultima: str) -> List[str]:
+        r = lancia(script, repo.root, "--evento", "schedule", "--tipo", "branch", "--prima", "",
+                   "--claude-fissata", "2.1.337", "--claude-ultima", ultima)
+        try:
+            return sorted(f"{v['os']} {v['parte']} {v.get('claude')}" for v in json.loads(r.stdout)["include"])
+        except (ValueError, KeyError, TypeError):
+            return [f"uscita non valida: rc {r.returncode} {(r.stdout + r.stderr)[-200:]!r}"]
+    nuova, uguale = notte("2.1.400"), notte("2.1.337")
+    attese = [f"ubuntu-latest {i}/4 2.1.400" for i in range(1, 5)]
+    if nuova != attese or uguale != []:
+        return f"di notte la matrice non segue l'ultima Claude Code: nuova {nuova}, uguale {uguale}"
+    return None
+
+
+def mx08(script: Path, base: Path) -> Optional[str]:
+    repo = Repo(base)
+    verde = repo.prima
+    repo.scrivi("hooks/avvio.sh", "#!/bin/bash\necho ok\n")
+    annullato = repo.commit()  # il push annullato da quello dopo: il suo gate non è mai finito
+    repo.git("checkout", "-q", "-b", "altro", verde)
+    repo.scrivi("altro.txt", "x\n")
+    fuori = repo.commit()  # verde su un altro ramo: fuori dalla storia di HEAD
+    repo.git("checkout", "-q", "-")
+    repo.scrivi("README.md", "Arturo 2\n")
+    repo.commit()
+    verdi = base / "verdi.txt"
+
+    def scelta(righe: List[str]) -> str:
+        verdi.write_text("".join(r + "\n" for r in righe), encoding="utf-8")
+        r = lancia(script, repo.root, "--solo-base", "--prima", annullato, "--verdi", str(verdi))
+        return r.stdout.strip() if r.returncode == 0 else f"rc {r.returncode} {r.stderr.strip()[-200:]}"
+    trovate = (scelta([fuori, verde]), scelta([]))
+    if trovate != (verde, annullato):
+        return f"--solo-base non sceglie la run verde nella storia: {trovate}, attese {(verde, annullato)}"
+    giro = voci(lancia(script, repo.root, "--evento", "push", "--tipo", "branch", "--prima", trovate[0]))
+    return None if giro == CON_MAC else f"dalla base verde il .sh del push annullato non tiene il Mac: {giro}"
+
+
+PROVE = {"MX01": mx01, "MX02": mx02, "MX03": mx03, "MX04": mx04, "MX05": mx05, "MX06": mx06, "MX07": mx07,
+         "MX08": mx08}
 
 
 def prova(script: Path, solo: Optional[List[str]] = None) -> List[str]:
@@ -187,7 +240,7 @@ def main() -> int:
         return 1
     for r in rossi:
         print("ROSSO", r)
-    print(f"MX01-MX06: {len(CASI) - len(rossi)}/{len(CASI)} verdi")
+    print(f"MX01-MX08: {len(CASI) - len(rossi)}/{len(CASI)} verdi")
     return 1 if rossi else 0
 
 

@@ -39,6 +39,8 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from salti_windows import dichiara  # noqa: E402
 
 BASE = "b68e732"
 _QUI = Path(__file__).resolve().parent
@@ -176,7 +178,9 @@ def test_gc04(b: Banco):
     try:
         os.symlink(b.claude, b.home / "progetto" / "lnk")
     except (OSError, NotImplementedError):
-        print("GC04 (link): saltato, qui i link simbolici non si creano")
+        if os.name != "nt":  # fuori da Windows un link che non si crea è un guasto (salti_windows)
+            raise
+        dichiara("GC04 (link)", "qui i link simbolici non si creano")
     else:
         casi.append(("link già sul disco", due(b, "echo x > lnk/settings.json", b.home / "progetto"), "ask/ask"))
     tace = [
@@ -283,7 +287,9 @@ def test_gc08(b: Banco):
     try:
         os.symlink(b.claude, progetto / "lnk")
     except (OSError, NotImplementedError):
-        print("GC08 (link): saltato, qui i link simbolici non si creano")
+        if os.name != "nt":  # fuori da Windows un link che non si crea è un guasto (salti_windows)
+            raise
+        dichiara("GC08 (link)", "qui i link simbolici non si creano")
     else:
         chiede = [
             ("checkout di un file dal link", "git -C lnk checkout HEAD~5 -- settings.json"),
@@ -395,7 +401,9 @@ def test_gc12(b: Banco):
         os.symlink(b.home / ".ssh", progetto / "chiavi")
         os.symlink(b.home / "tmp" / "a.txt", progetto / "nota")
     except (OSError, NotImplementedError):
-        print("GC12: saltato, qui i link simbolici non si creano")
+        if os.name != "nt":  # fuori da Windows un link che non si crea è un guasto (salti_windows)
+            raise
+        dichiara("GC12", "qui i link simbolici non si creano")
         return 0
     chiede = [
         ("cat del link", "cat k"),

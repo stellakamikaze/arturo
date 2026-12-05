@@ -40,6 +40,8 @@ import threading
 from pathlib import Path
 from typing import Dict, List
 
+from salti_windows import dichiara
+
 # Su Windows "bash" per nome è quello di WSL: si prende il bash del PATH (Git Bash).
 BASH = shutil.which("bash") or "bash"
 
@@ -317,7 +319,7 @@ def test_gs12(repo: Path) -> None:
             os.symlink(b.home / ".ssh", b.lavoro / "lnk")
             link = True
         except (OSError, NotImplementedError):
-            print("GS12 (link): saltato, qui i link simbolici non si creano")
+            dichiara("GS12 (link)", "qui i link simbolici non si creano")
             link = False
         h = b.home
         chiedono = [("Read", {"file_path": str(h / f)}) for f in (

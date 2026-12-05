@@ -31,6 +31,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from salti_windows import dichiara  # noqa: E402
 
 BASE = "7a8bb69"
 
@@ -327,7 +329,9 @@ def test_ms05(b: Banco):
     try:
         os.symlink(vero, sblocco)
     except (OSError, NotImplementedError):
-        print("MS05 (link): saltato, qui i link simbolici non si creano")
+        if os.name != "nt":  # fuori da Windows un link che non si crea è un guasto (salti_windows)
+            raise
+        dichiara("MS05 (link)", "qui i link simbolici non si creano")
     else:
         casi.append(("sblocco come link", b.write(bersaglio), "deny"))
         sblocco.unlink()

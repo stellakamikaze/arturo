@@ -63,7 +63,19 @@ gate_lucchetto_prendi "${ARTURO_GATE_LUCCHETTO:-${TMPDIR:-/tmp}/arturo-gate.lucc
 trap gate_lucchetto_lascia EXIT
 trap 'exit 130' INT TERM
 
-FIXTURE=$(mktemp -d "${TMPDIR:-/tmp}/arturo-allineamento.XXXXXX")
+# La cartella del gate sta fuori da ogni repository git (revisione del 4/12/2026, rilievo n. 52): le guardie
+# risalgono il disco fino a una .git e credevano un progetto la cartella dei banchi. Con TMPDIR dentro un
+# repository GC04, GC08, AT03, AT08 e PR03 davano rossi falsi. Allora le prove vanno in /tmp.
+BASE_PROVE="${TMPDIR:-/tmp}"
+if ! sopra=$(python3 -B "$ROOT/tests/esegui_gate.py" fuori-da-git "$BASE_PROVE"); then
+  echo "NOTA: TMPDIR ($BASE_PROVE) sta dentro il repository git $sopra: le prove del gate vanno in /tmp"
+  BASE_PROVE=/tmp
+  python3 -B "$ROOT/tests/esegui_gate.py" fuori-da-git "$BASE_PROVE" >/dev/null || {
+    echo "FAIL: anche /tmp sta dentro un repository git: lancia il gate con TMPDIR fuori da ogni repository" >&2
+    exit 1
+  }
+fi
+FIXTURE=$(mktemp -d "$BASE_PROVE/arturo-allineamento.XXXXXX")
 trap 'rm -rf "$FIXTURE"; gate_lucchetto_lascia' EXIT
 # Su Windows Chrome con uno USERPROFILE di prova non apre la porta di debug (W13): prova_pagina.js
 # gli ridà quello vero. Il suo profilo resta comunque nella cartella di prova (--user-data-dir).
@@ -96,6 +108,8 @@ REPO="$HOME/.claude"
 
 BANCHI=(
   test_ritratto_2026_11_01.py
+  # arturo note, il lato di Claude delle note sulla finestra (4/12/2026, rilievo n. 34, NF01-NF07).
+  test_note_finestra.py
   # Il contesto del progetto e la sintesi della testata di Volta (12/11/2026, TC01-TC06).
   test_testata_contesto_2026_11_12.py
   # Il progetto dal contenuto nel titolo della sessione (#6717, portato dalla config, TT01-TT06).
@@ -379,7 +393,7 @@ IN_FILA=(
 
 # Il minimo dichiarato è Python 3.8: la CLI e la pagina girano anche con quello. I banchi
 # lanciano la CLI con l'interprete che li esegue (sys.executable).
-PY38_BANCHI=(test_autoaggiorna.py test_aggiorna_firmato.py test_review_struttura.py test_todo.py test_web.py test_segnala.py test_telemetria.py test_deriva.py test_deriva_allineata.py test_personale.py test_memoria.py test_fine_inizio.py test_script.py test_guardie_unite.py test_heredoc.py test_heredoc_confini.py test_diagnosi.py test_hook_utf8.py test_scheda.py test_schede_mac_2026_10_29.py test_ritratto_2026_11_01.py test_setup_ritratto_2026_11_01.py test_telemetria_fase2_2026_11_03.py test_amend_2026_11_03.py test_sportello_2026_11_04.py test_contatto_2026_11_10.py test_bash32_2026_11_10.py test_progetti_memoria_2026_11_11.py test_rinomina_2026_11_19.py test_unisci_2026_11_20.py test_elimina_nuovo_2026_11_22.py test_injection_scanner.py test_scheda_file.py test_carta_sessione.py test_continua.py test_storico_2026_11_15.py test_intervista_2026_11_15.py test_fascicolo_2026_11_15.py test_spazi_2026_11_16.py test_scoperta_forme_2026_11_16.py test_ripartenza_2026_11_17.py test_telemetria_log_dimentica_2026_11_20.py test_fine_gia_chiusa_2026_11_22.py test_fine_avvisi_2026_11_22.py)
+PY38_BANCHI=(test_autoaggiorna.py test_aggiorna_firmato.py test_review_struttura.py test_todo.py test_web.py test_segnala.py test_telemetria.py test_deriva.py test_deriva_allineata.py test_personale.py test_memoria.py test_fine_inizio.py test_script.py test_guardie_unite.py test_heredoc.py test_heredoc_confini.py test_diagnosi.py test_hook_utf8.py test_scheda.py test_schede_mac_2026_10_29.py test_ritratto_2026_11_01.py test_setup_ritratto_2026_11_01.py test_telemetria_fase2_2026_11_03.py test_amend_2026_11_03.py test_sportello_2026_11_04.py test_contatto_2026_11_10.py test_bash32_2026_11_10.py test_progetti_memoria_2026_11_11.py test_rinomina_2026_11_19.py test_unisci_2026_11_20.py test_elimina_nuovo_2026_11_22.py test_injection_scanner.py test_scheda_file.py test_carta_sessione.py test_continua.py test_storico_2026_11_15.py test_intervista_2026_11_15.py test_fascicolo_2026_11_15.py test_spazi_2026_11_16.py test_scoperta_forme_2026_11_16.py test_ripartenza_2026_11_17.py test_telemetria_log_dimentica_2026_11_20.py test_fine_gia_chiusa_2026_11_22.py test_fine_avvisi_2026_11_22.py test_note_finestra.py)
 if [[ -z "$PY38" && -n "$RILASCIO" ]]; then
   # Un rilascio prova il minimo dichiarato: senza 3.8 i suoi banchi salterebbero in silenzio (review del
   # 7/11/2026, finding 91).
@@ -408,6 +422,8 @@ BASELINE=(
   "test_revisione_2026_09_30.py 86ba137"
   # Archivio dei todo (3/10/2026): b8eff39, l'ultimo dev prima della CLI.
   "test_todo.py b8eff39"
+  # arturo note (4/12/2026, rilievo n. 34): 1b4a7b0, l'ultimo dev prima di bin/note_finestra.py.
+  "test_note_finestra.py 1b4a7b0"
   # Pannello dei todo (3/10/2026): fc6459f, l'ultimo dev prima del ciclo 1.5 e del pannello.
   "test_pannello.py fc6459f"
   # La pagina web dei todo (3/10/2026): 6ef1c0c, l'ultimo commit prima del ciclo 3.
@@ -738,6 +754,8 @@ VELENI=(
   test_gate_snello_2026_11_03.py
   # La matrice del gate (1/12/2026): il Mac sempre, i testi letti o Windows in una parte fanno rossi MX02 e MX03.
   test_matrice_gate_2026_12_01.py
+  # arturo note (4/12/2026): numeri, filo, todo collegato e rilettura fanno rossi NF01-NF07.
+  test_note_finestra.py
   test_viste_allineate_2026_11_03.py
   test_monitor_giro_2026_11_03.py
   # humanizer agganciato all'origine (4/11/2026): un controlla che non confronta fa rosso HO01.
@@ -855,8 +873,23 @@ python3 -B "$ROOT/tests/esegui_gate.py" esegui --root "$ROOT" --fixture "$FIXTUR
   ${ARTURO_GATE_LAVORI:+--lavori "$ARTURO_GATE_LAVORI"} ${PARTE:+--parte "$PARTE"} --py38 "$PY38" --elenchi \
   --banchi "${BANCHI[@]}" --in-fila "${IN_FILA[@]}" --banchi-py38 "${PY38_BANCHI[@]}" \
   --controprove "${BASELINE[@]}" --veleni "${VELENI[@]}" || ESITO=$?
+# Il server della telemetria (server/logica.js) con un archivio e una posta finti, e le query vere
+# (server/archivio.js) su SQLite in memoria: node:sqlite, Node 22 o successivo.
+server_test() {
+  node "$REPO/server/test.mjs" && node --no-warnings "$REPO/server/test-sql.mjs"
+}
 if [[ -n "$PARZIALE_MODO" ]]; then
+  if [[ "$PARZIALE_MODO" == --toccati ]]; then
+    # Sintassi e server girano anche con --toccati (revisione del 4/12/2026, rilievo n. 23): prima il push su dev
+    # usciva qui, e un file che non si legge o un server rotto arrivavano su dev col gate verde.
+    python3 -B "$ROOT/tests/esegui_gate.py" sintassi --root "$REPO" --cartella "$FIXTURE/sintassi" || ESITO=1
+    if git -C "$ROOT" diff --name-only "${ARTURO_GATE_BASE:-HEAD}" -- server/ | grep -q . \
+      || git -C "$ROOT" ls-files --others --exclude-standard -- server/ | grep -q .; then
+      server_test || { echo "=== ROSSO server/test.mjs o server/test-sql.mjs"; ESITO=1; }
+    fi
+  fi
   echo "PARZIALE ($PARZIALE_MODO): fatti solo una parte dei lavori; per un rilascio serve un giro completo"
+  [[ "$ESITO" == 0 ]] || echo "FAIL: lavori rossi, elencati sopra (=== ROSSO)" >&2
   exit "$ESITO"
 fi
 if [[ -n "$PARTE" && "${PARTE%%/*}" != 1 ]]; then
@@ -870,52 +903,17 @@ if [[ -n "$PARTE" && "${PARTE%%/*}" != 1 ]]; then
   exit "$ESITO"
 fi
 
-# Il server della telemetria (server/logica.js) con un archivio e una posta finti.
-node "$REPO/server/test.mjs"
-# Le query vere (server/archivio.js) su SQLite in memoria: node:sqlite, Node 22 o successivo.
-node --no-warnings "$REPO/server/test-sql.mjs"
-
-shells=0
-while IFS= read -r -d '' file; do
-  bash -n "$REPO/$file"  # ls-files dà path relativi al repository, non alla cartella corrente
-  shells=$((shells + 1))
-done < <(git -C "$REPO" ls-files -z -- '*.sh')
-[[ $shells -gt 0 ]] || { echo "FAIL: nessun file shell" >&2; exit 1; }
-
-python3 - "$REPO" "$FIXTURE/pycache" <<'PY'
-import pathlib
-import py_compile
-import sys
-root = pathlib.Path(sys.argv[1])
-cache = pathlib.Path(sys.argv[2])
-files = list(root.glob("**/*.py"))
-if not files:
-    raise SystemExit("FAIL: nessun file Python")
-for index, path in enumerate(files):
-    py_compile.compile(str(path), cfile=str(cache / f"{index}.pyc"), doraise=True)
-print(f"PY_COMPILE={len(files)}")
-PY
-
-js=0
-while IFS= read -r -d '' file; do
-  case "$file" in
-    *.workflow.js)
-      # Uno script del tool Workflow gira come corpo di una funzione async: "export const meta",
-      # await e return stanno al primo livello. node --check lo legge avvolto allo stesso modo.
-      avvolto="$FIXTURE/workflow-check.js"
-      { echo '(async () => {'; sed 's/^export const meta/const meta/' "$REPO/$file"; echo '})()'; } > "$avvolto"
-      node --check "$avvolto" || { echo "FAIL: $file non è un workflow valido" >&2; exit 1; }
-      ;;
-    shared/volta/mods/*.js)
-      # I mod di Herdr sono moduli ES (import da "gpui-kit" e "herdr"): node li legge come .mjs.
-      cp "$REPO/$file" "$FIXTURE/herdr-mod-check.mjs"
-      node --check "$FIXTURE/herdr-mod-check.mjs" || { echo "FAIL: $file non è un modulo valido" >&2; exit 1; }
-      ;;
-    *) node --check "$REPO/$file" ;;
-  esac
-  js=$((js + 1))
-done < <(git -C "$REPO" ls-files -z -- '*.js' '*.mjs')
-[[ $js -gt 0 ]] || { echo "FAIL: nessun file JavaScript" >&2; exit 1; }
+server_test
+# bash -n, py_compile e node --check in parallelo, gli stessi di --toccati.
+uscita_sintassi=$(python3 -B "$ROOT/tests/esegui_gate.py" sintassi --root "$REPO" --cartella "$FIXTURE/sintassi") || {
+  printf '%s\n' "$uscita_sintassi"
+  echo "FAIL: file che non si leggono, elencati sopra (=== ROSSO sintassi)" >&2
+  exit 1
+}
+riga_sintassi=$(printf '%s\n' "$uscita_sintassi" | grep '^SINTASSI ')
+echo "$riga_sintassi"
+shells=$(printf '%s\n' "$riga_sintassi" | sed -n 's/.*shell=\([0-9]*\).*/\1/p')
+js=$(printf '%s\n' "$riga_sintassi" | sed -n 's/.* js=\([0-9]*\).*/\1/p')
 
 bash "$REPO/skills/system-audit/audit.sh" --strict
 salti=$(grep -c . "$ARTURO_SALTI" || true)

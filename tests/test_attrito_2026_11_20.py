@@ -377,7 +377,7 @@ def avvelena(repo: Path, ref: str) -> int:
             try:
                 test(copia / "hooks")
                 if codice in SALTATI:  # su Windows il caso non gira: il suo veleno non può mordere
-                    print(f"VELENO {codice} SALTATO su Windows")
+                    dichiara(f"veleno {codice}", "su Windows il caso non gira")
                     continue
                 inerti.append(f"{codice}: verde con le guardie di {ref}")
             except AssertionError as e:

@@ -738,7 +738,7 @@ def avvelena(repo: Path, solo: str | None = None) -> int:
     veleni = [v for v in VELENI if not solo or v[0] == solo]
     if os.name == "nt":
         # caso_pc22 salta su Windows (il lucchetto lì ha solo la scadenza): il suo veleno non può mordere
-        print("VELENO PC22 SALTATO su Windows: il caso non gira")
+        dichiara("veleno PC22", "su Windows il caso non gira")
         veleni = [v for v in veleni if v[0] != "PC22"]
     from veleni_paralleli import in_parallelo  # noqa: PLC0415 - le copie rotte in più processi (1/12/2026)
     indici = [VELENI.index(v) for v in veleni]

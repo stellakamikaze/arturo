@@ -22,6 +22,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from salti_windows import dichiara  # noqa: E402
 
 # Un heredoc aperto sulla stessa riga di una sostituzione ancora aperta: `$(cmd <<'X'` o `< <(cmd <<'X'`.
 APERTURA = re.compile(r"""(?:\$\(|<\()[^)]*<<-?\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1""")
@@ -91,7 +93,7 @@ def casi() -> dict:
     if bash3():
         tutti["BS02"] = test_bs02
     else:
-        print("SALTO BS02: qui /bin/bash non è la versione 3 (si prova sul Mac)")
+        dichiara("BS02", "qui /bin/bash non è la versione 3 (si prova sul Mac)")
     return tutti
 
 
