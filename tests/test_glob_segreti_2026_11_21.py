@@ -55,7 +55,9 @@ COMANDI = [
     ("GS14", "cat ~/.s??/*.pub", "silent", None),
     # `*` non entra in una cartella che comincia col punto, e `*.json` non trova `.claude.json`.
     ("GS15", "cat ~/*/i?_ed25519", "silent", None),
-    ("GS16", "grep -r --include=*.json chiave .", "silent", None),
+    # Dal 4/12/2026 (revisione, rilievo 14) `grep -r` sulla home chiede: `--include=*.json` trova anche
+    # ~/.docker/config.json. Il caso resta sul glob di --include, in una cartella senza segreti.
+    ("GS16", "grep -r --include=*.json chiave doc.d", "silent", None),
     ("GS17", "cat ~/doc.{d,x}/n?ta.txt", "silent", None),
     ("GS18", "cd ~/doc.? && cat n*", "silent", None),
     # Con dotglob `*` entra anche in `.ssh`.
