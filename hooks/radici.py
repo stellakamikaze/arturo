@@ -10,6 +10,10 @@ proprio codice in ~/.claude/bin o ~/.claude/hooks funziona solo col clone: passa
                     messaggi che dicono alla persona quale comando lanciare.
   file_locale(nome) una preferenza della persona (*.local): ~/.claude/arturo/<nome>, o il vecchio
                     percorso dato come ripiego finché la persona non l'ha spostata.
+  scrivi_atomico()  un file scritto tutto o niente, con un temporaneo dal nome unico.
+  prendi_lucchetto(), lascia_lucchetto(), togli_se_uguale(), processo_vivo()
+                    il lucchetto fra processi di fine-coda, sync_transito e aggiornamenti: uno solo, qui
+                    (revisione del 4/12/2026, rilievi n. 17 e 38).
 
 Da bin/ si importa con sys.path.insert(0, <bin>/../hooks). Solo libreria standard, Python 3.8 o
 successivo.
@@ -18,7 +22,10 @@ from __future__ import annotations
 
 import os
 import tempfile
+import time
+import uuid
 from pathlib import Path
+from typing import Callable, NamedTuple, Optional
 
 
 def scrivi_atomico(path, testo: str) -> None:
@@ -40,6 +47,175 @@ def scrivi_atomico(path, testo: str) -> None:
         except OSError:
             pass
         raise
+
+
+# --- Il lucchetto fra processi ------------------------------------------------------------------------------
+# Un file creato con O_EXCL (o una cartella, per aggiornamento.lock) che dentro ha il pid di chi lo tiene e un
+# segno a caso. Fino al 4/12/2026 fine-coda e sync_transito avevano ognuno la sua copia, e un lucchetto morto si
+# toglieva con unlink: due processi che lo vedevano morto insieme lo toglievano tutti e due, e il secondo toglieva
+# quello appena preso dal primo (rilievo n. 17). Ora si toglie con togli_se_uguale, lo schema del bug 14 di
+# todo_store.Lucchetto e di bin/gate-lucchetto.sh.
+
+_OCCUPATO = (FileExistsError, PermissionError) if os.name == "nt" else (FileExistsError,)
+
+
+class Preso(NamedTuple):
+    """Un lucchetto preso: il percorso e il segno scritto dentro."""
+    file: Path
+    segno: str
+
+
+def _vivo_windows(pid: int) -> bool:
+    """Su Windows os.kill(pid, 0) manda un Ctrl+C: lo stato si legge da OpenProcess e GetExitCodeProcess (#6440)."""
+    import ctypes
+    from ctypes import wintypes
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+    k.OpenProcess.restype = wintypes.HANDLE
+    k.GetExitCodeProcess.argtypes = (wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD))
+    k.CloseHandle.argtypes = (wintypes.HANDLE,)
+    h = k.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not h:
+        return ctypes.get_last_error() == 5  # accesso negato: il processo c'è, è di un altro utente
+    try:
+        codice = wintypes.DWORD()
+        if not k.GetExitCodeProcess(h, ctypes.byref(codice)):
+            return True
+        return codice.value == 259  # STILL_ACTIVE
+    finally:
+        k.CloseHandle(h)
+
+
+def processo_vivo(pid) -> bool:
+    """Il processo `pid` esiste ancora. Un pid che non è un numero vale come morto."""
+    try:
+        pid = int(pid)
+    except (ValueError, TypeError):
+        return False
+    if os.name == "nt":
+        return _vivo_windows(pid)
+    try:
+        os.kill(pid, 0)
+    except (ProcessLookupError, ValueError, TypeError, OverflowError):
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+    return True
+
+
+def leggi_lucchetto(percorso) -> Optional[str]:
+    """Il contenuto del lucchetto: il file, o il file `pid` dentro la cartella. None se il lucchetto non c'è."""
+    percorso = Path(percorso)
+    try:
+        if percorso.is_dir():
+            try:
+                return (percorso / "pid").read_text(encoding="ascii", errors="replace")
+            except FileNotFoundError:
+                return "" if percorso.is_dir() else None
+        return percorso.read_text(encoding="ascii", errors="replace")
+    except FileNotFoundError:
+        return None
+
+
+def _rimetti(preso: Path, percorso: Path) -> None:
+    """Rimette al suo posto un lucchetto spostato, senza mai coprire uno più nuovo."""
+    try:
+        if preso.is_dir():
+            os.mkdir(str(percorso))  # esclusivo: se c'è già un lucchetto nuovo, resta quello
+            for figlio in preso.iterdir():
+                os.rename(str(figlio), str(percorso / figlio.name))
+            os.rmdir(str(preso))
+        else:
+            os.link(str(preso), str(percorso))  # esclusivo come O_EXCL
+            os.unlink(str(preso))
+    except OSError:
+        _butta(preso)
+
+
+def _butta(preso: Path) -> None:
+    try:
+        if preso.is_dir():
+            for figlio in preso.iterdir():
+                figlio.unlink()
+            preso.rmdir()
+        else:
+            preso.unlink()
+    except OSError:
+        pass
+
+
+def togli_se_uguale(percorso, letto: str) -> bool:
+    """Toglie il lucchetto `percorso` solo se dentro c'è ancora `letto`. True se il posto è libero.
+
+    Il rename sposta su un nome unico: fra due processi che vedono lo stesso lucchetto morto, uno solo lo prende.
+    Se nel file spostato c'è un altro contenuto, fra la lettura e lo spostamento un altro processo ha preso il
+    lucchetto: torna al suo posto, e la funzione dà False."""
+    percorso = Path(percorso)
+    preso = percorso.with_name(f"{percorso.name}.{os.getpid()}-{uuid.uuid4().hex[:12]}.vecchio")
+    try:
+        os.rename(str(percorso), str(preso))
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False  # Windows: il file è aperto da un altro, vale come occupato
+    try:
+        ora = leggi_lucchetto(preso)
+    except OSError:
+        ora = None
+    if ora != letto:
+        _rimetti(preso, percorso)
+        return False
+    _butta(preso)
+    return True
+
+
+def prendi_lucchetto(percorso, vecchio: float, attesa: float = 0.0,
+                     avvisa: Optional[Callable[[str], None]] = None) -> Optional[Preso]:
+    """Il lucchetto `percorso`, o None se un altro processo vivo lo tiene oltre `attesa` secondi.
+
+    Un lucchetto col pid di un processo morto, o più vecchio di `vecchio` secondi, è di un processo interrotto e
+    si toglie con togli_se_uguale. `avvisa(pid)` si chiama una volta, alla prima attesa."""
+    percorso = Path(percorso)
+    segno = f"{os.getpid()} {uuid.uuid4().hex}\n"
+    limite, avvisato = time.time() + attesa, False
+    while True:
+        try:
+            fd = os.open(str(percorso), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except _OCCUPATO:
+            pass
+        except OSError:
+            return None
+        else:
+            try:
+                os.write(fd, segno.encode("ascii"))
+            finally:
+                os.close(fd)
+            return Preso(percorso, segno)
+        try:
+            letto = leggi_lucchetto(percorso)
+            eta = time.time() - percorso.stat().st_mtime
+        except FileNotFoundError:
+            continue
+        except OSError:
+            letto, eta = None, 0.0
+        pid = ((letto or "").split() or [""])[0]
+        if letto is not None and (eta > vecchio or (pid.isdigit() and not processo_vivo(pid))):
+            if togli_se_uguale(percorso, letto):
+                continue
+        if avvisa is not None and not avvisato:
+            avvisa(pid)
+            avvisato = True
+        if time.time() >= limite:
+            return None
+        time.sleep(0.2)
+
+
+def lascia_lucchetto(preso: Optional[Preso]) -> None:
+    """Toglie il lucchetto solo se è ancora suo: dopo la scadenza un altro processo può averlo preso."""
+    if preso is not None:
+        togli_se_uguale(preso.file, preso.segno)
 
 
 def radice_arturo() -> Path:

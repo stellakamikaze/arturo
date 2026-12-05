@@ -52,7 +52,7 @@ sys.path.insert(0, str(QUI.parent / "hooks"))
 import memoria as mem  # noqa: E402
 import melchior_match as mm  # noqa: E402
 import todo_store as ts  # noqa: E402
-from radici import radice_orsa  # noqa: E402
+from radici import radice_orsa, scrivi_atomico  # noqa: E402
 
 for flusso in (sys.stdout, sys.stderr):
     try:
@@ -150,11 +150,7 @@ def una_riga(testo, n: int = 200) -> str:
 
 
 def scrivi(f: Path, testo: str) -> None:
-    f.parent.mkdir(parents=True, exist_ok=True)
-    tmp = f.with_name(f".{f.name}.tmp")
-    with open(str(tmp), "w", encoding="utf-8", newline="\n") as f_:
-        f_.write(testo)
-    os.replace(str(tmp), str(f))
+    scrivi_atomico(f, testo)  # temporaneo dal nome unico, non più fisso (4/12/2026)
 
 
 def libero(f: Path) -> Path:
