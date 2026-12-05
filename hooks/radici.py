@@ -146,13 +146,65 @@ def _butta(preso: Path) -> None:
         pass
 
 
+# La guardia di togli_se_uguale: un file accanto al lucchetto, tenuto per il tempo di una lettura e di un rename.
+# Oltre GUARDIA_VECCHIA secondi è di un processo interrotto in quel momento, e si toglie.
+GUARDIA_VECCHIA = 5.0
+GUARDIA_ATTESA = 10.0
+
+
+def _prendi_guardia(guardia: Path) -> bool:
+    limite = time.time() + GUARDIA_ATTESA
+    while True:
+        try:
+            os.close(os.open(str(guardia), os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+            return True
+        except _OCCUPATO:
+            pass
+        except OSError:
+            return False
+        try:
+            if time.time() - guardia.stat().st_mtime > GUARDIA_VECCHIA:
+                guardia.unlink()
+                continue
+        except OSError:
+            pass
+        if time.time() >= limite:
+            return False
+        time.sleep(0.01)
+
+
 def togli_se_uguale(percorso, letto: str) -> bool:
     """Toglie il lucchetto `percorso` solo se dentro c'è ancora `letto`. True se il posto è libero.
 
-    Il rename sposta su un nome unico: fra due processi che vedono lo stesso lucchetto morto, uno solo lo prende.
-    Se nel file spostato c'è un altro contenuto, fra la lettura e lo spostamento un altro processo ha preso il
-    lucchetto: torna al suo posto, e la funzione dà False."""
+    Chi toglie un lucchetto tiene prima la guardia (`<lucchetto>.togli`) e rilegge il lucchetto: se il contenuto è
+    cambiato, un altro processo l'ha preso, e la funzione dà False senza toccarlo. Fino al 5/12/2026 il lucchetto
+    si spostava prima di rileggerlo: un lucchetto vivo restava assente per un istante, un terzo processo lo creava
+    in quell'istante e due processi lo tenevano insieme (CZ01 rosso sul gate macOS, CZ12). Sotto la guardia solo
+    chi lo tiene lo può togliere, e chi lo crea lo trova assente: il contenuto letto non cambia più. Il rename su
+    un nome unico resta come seconda prova, per chi toglie un lucchetto senza passare di qui."""
     percorso = Path(percorso)
+    guardia = percorso.with_name(f"{percorso.name}.togli")
+    if not _prendi_guardia(guardia):
+        return False
+    try:
+        try:
+            ora = leggi_lucchetto(percorso)
+        except OSError:
+            return False
+        if ora is None:
+            return True
+        if ora != letto:
+            return False
+        return _sposta_se_uguale(percorso, letto)
+    finally:
+        try:
+            guardia.unlink()
+        except OSError:
+            pass
+
+
+def _sposta_se_uguale(percorso: Path, letto: str) -> bool:
+    """Il rename su un nome unico e la rilettura: se il contenuto non è `letto`, il lucchetto torna al suo posto."""
     preso = percorso.with_name(f"{percorso.name}.{os.getpid()}-{uuid.uuid4().hex[:12]}.vecchio")
     try:
         os.rename(str(percorso), str(preso))

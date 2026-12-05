@@ -321,8 +321,10 @@ def pp06(p: Profilo) -> None:
         nome = comando.split("/hooks/")[-1].split('"')[0]
         assert r.returncode == 0 and "Traceback" not in (r.stderr or ""), \
             f"PP06 dopo l'aggiornamento {nome} esce con {r.returncode}: {coda(r)}"
-    scritta = Path((p.config / "arturo" / "radice").read_text(encoding="utf-8").strip())
-    assert scritta == p.radice, f"PP06 dopo l'aggiornamento arturo/radice indica ancora la versione di prima: {scritta}"
+    # Per cartella, come in PP02: su Windows il nome corto 8.3 di TEMP e quello lungo sono la stessa cartella.
+    scritta = (p.config / "arturo" / "radice").read_text(encoding="utf-8").strip()
+    assert stessa_cartella(scritta, p.radice), \
+        f"PP06 dopo l'aggiornamento arturo/radice indica ancora la versione di prima: {scritta} (installata: {p.radice})"
     r = p.arturo("impostazioni", "applica")
     assert r.returncode == 0, f"PP06 dopo l'aggiornamento impostazioni applica esce con {r.returncode}: {coda(r)}"
     assert p.settings().get("language") == "english", "PP06 l'aggiornamento riscrive una voce di settings.json cambiata dalla persona"
