@@ -8,7 +8,7 @@ Blocca operazioni distruttive GitHub prima dell'esecuzione.
   secret/variable set|delete, release delete, gh api con -X/--method
   DELETE|PUT|PATCH, gh auth token|logout.
 - ask (conferma): pr merge, workflow run, run rerun (reversibili ma outward); il PUT che invita un
-  collaboratore (_invito, segnalazione 113);
+  collaboratore (_invito, segnalazione 113); issue, gist, codespace, label e project delete (4/12/2026);
   gh api che scrive: mutazioni GraphQL, query GraphQL lette da file (effetto non
   leggibile), POST espliciti o impliciti (-f/-F/--field/--raw-field/--input
   senza -X GET).
@@ -68,6 +68,10 @@ ASK = [
     # Un commento è un testo che altri leggono a nome della persona: come un invio.
     (r'\bgh\s+(issue|pr)\s+comment\b', "commento pubblico su una issue o una PR"),
     (r'\bgh\s+pr\s+review\b', "review pubblica di una PR"),
+    # Revisione del 4/12/2026, parti mai lette: cancellazioni che GitHub non annulla. Passavano mute, mentre
+    # `gh release delete` si blocca. Una issue, un gist, un codespace col lavoro non spinto, un'etichetta tolta da
+    # ogni issue, un project: qui si chiede, perché hanno usi legittimi.
+    (r'\bgh\s+(issue|gist|codespace|label|project)\s+delete\b', "cancellazione su GitHub che non si annulla"),
 ]
 
 # 21/11/2026 (#6259, S7): curl, wget e httpie verso api.github.com fanno le stesse chiamate di `gh api`.
