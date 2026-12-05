@@ -40,6 +40,11 @@ CASI = ["FA01", "FA02", "FA03", "FA04", "FA05", "FA06", "FA07", "FA08"]
 FILE_ARTURO = "bin/index-rigenera.py"
 
 
+def fa08_saltato():
+    """Su Windows e da root una cartella in sola lettura si scrive lo stesso: FA08 non si prova."""
+    return os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0)
+
+
 def banco_coda():
     spec = importlib.util.spec_from_file_location("banco_fine_coda", QUI / "test_fine_coda_2026_10_30.py")
     mod = importlib.util.module_from_spec(spec)
@@ -164,7 +169,7 @@ def fa07(lab):
 
 
 def fa08(lab):
-    if os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0):
+    if fa08_saltato():
         return None   # dichiarato in prova(): i permessi non fermano la scrittura
     a = Avvisi(lab)
     f = a.modifica_arturo()
@@ -185,7 +190,7 @@ def prova(repo, ref):
     for codice, fn, k in (("FA01", fa01, {}), ("FA02", fa02, {}), ("FA03", fa03, {}), ("FA04", fa04, {}),
                           ("FA05", fa05, {}), ("FA06", fa06, {}), ("FA07", fa07, {"visibilita": "PUBLIC"}),
                           ("FA08", fa08, {})):
-        if codice == "FA08" and (os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0)):
+        if codice == "FA08" and fa08_saltato():
             from salti_windows import dichiara
             dichiara("FA08", "su Windows e da root una cartella in sola lettura si scrive lo stesso")
             continue
@@ -213,6 +218,11 @@ VELENI = {
 def avvelena(repo):
     inerti = []
     for caso, veleno in VELENI.items():
+        if caso == "FA08" and fa08_saltato():
+            # Il caso salta, quindi il veleno non ha un caso da far diventare rosso.
+            from salti_windows import dichiara
+            dichiara("veleno FA08", "su Windows e da root una cartella in sola lettura si scrive lo stesso")
+            continue
         dove, vecchio, rotto = veleno if len(veleno) == 3 else ("bin/fine-coda.py",) + veleno
         with tempfile.TemporaryDirectory(prefix="arturo-fa-") as tmp:
             copia = Path(tmp) / "repo"
@@ -229,7 +239,8 @@ def avvelena(repo):
             if not any(r.startswith(caso + " ") for r in prova(copia, None)):
                 inerti.append(f"{caso}: la rottura non lo fa rosso")
     assert not inerti, "veleni che non attaccano:\n" + "\n".join(inerti)
-    print(f"VELENI_ROSSI={','.join(VELENI)} veleni={len(VELENI)}")
+    fatti = [c for c in VELENI if not (c == "FA08" and fa08_saltato())]
+    print(f"VELENI_ROSSI={','.join(fatti)} veleni={len(fatti)}")
     return 0
 
 
@@ -247,7 +258,9 @@ def main():
     rossi = prova(Path(argomenti.repo), argomenti.baseline_ref)
     if argomenti.baseline_ref:
         codici = [r.split()[0] for r in rossi]
-        assert codici == CASI, f"baseline non discriminante: rossi {codici}, attesi {CASI}"
+        # FA08 salta su Windows e da root: la base resta discriminante sugli altri casi.
+        attesi = [c for c in CASI if not (c == "FA08" and fa08_saltato())]
+        assert codici == attesi, f"baseline non discriminante: rossi {codici}, attesi {attesi}"
         print(f"BASELINE_DISCRIMINANTE={','.join(codici)}")
         return 0
     for r in rossi:
