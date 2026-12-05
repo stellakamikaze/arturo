@@ -7,15 +7,20 @@ ogni Bash avviava 3 hook prima e 6 dopo: 1,6 s di mediana prima del comando, e i
 prompt e di avvio annullati per tempo scaduto (misura del 23/11 sui transcript).
 
 Voci: `pre` (PreToolUse), `post` (PostToolUse), `postfail` (PostToolUseFailure), `prompt`
-(UserPromptSubmit; azzera anche il conto di continua.py). La TABELLA dice, per ogni voce, quali hook girano su quale strumento, nell'ordine di
+(UserPromptSubmit; un messaggio della persona azzera anche il conto di continua.py). La TABELLA dice, per ogni voce, quali hook girano su quale strumento, nell'ordine di
 settings.json. Nella voce `prompt` un codice 2 (il prompt si scarta) ferma gli hook dopo.
 
 Come gira un hook:
 - il suo file si esegue come `__main__`, col bytecode in cache (come `evento_bash.py esegui`);
 - stdin è il payload, stdout e stderr si raccolgono, `sys.exit` dà il codice;
-- ogni hook ha il suo tetto: oltre, il thread di guardia interrompe il thread principale e l'hook si
-  salta, come quando Claude Code lo annullava. Dopo un hook scaduto gli altri girano ognuno nel suo
-  processo, perché quello scaduto può ancora scrivere nei flussi condivisi;
+- ogni hook ha il suo tetto, più corto del tetto complessivo della voce (HU13): oltre, il thread di guardia
+  interrompe il thread principale e l'hook si salta, come quando Claude Code lo annullava. L'interruzione
+  arriva solo fra due istruzioni Python: una chiamata bloccante (sleep, un disco lento, un file iCloud)
+  finisce prima, e lì ferma tutto solo il tetto complessivo. Dopo un hook scaduto gli altri girano ognuno
+  nel suo processo, perché quello scaduto può ancora scrivere nei flussi condivisi;
+- nella voce `pre` una guardia scaduta, o rimasta in corso all'uscita forzata, chiede conferma (ask): tacere
+  lasciava passare lo strumento, e un deny arrivato in ritardo andava perso (revisione del 4/12/2026,
+  rilievo n. 9). Nelle altre voci uno scaduto resta muto;
 - un hook che si rompe (eccezione, codice diverso da 0 e da 2) non ferma gli altri e finisce nel registro.
 
 Come si fondono le uscite (le stesse regole di Claude Code con più hook):
@@ -58,7 +63,8 @@ TABELLA = {
         (EDIT, None, "hooks/protect_claude_md.py", [], 20, None),
         # Il dispatcher delle guardie di Bash (dispatcher.py, ex bash-dispatcher.sh): ha un suo tetto di 25 s,
         # e oltre chiede conferma. In settings.json la voce di Bash ha la coda che chiede anche se hub muore.
-        ("Bash|Monitor", None, "hooks/dispatcher.py", [], 30, None),
+        # Il tetto di hub è 26 s, sotto i 28,5 del complessivo: fino al 4/12/2026 era 30 e non scattava mai.
+        ("Bash|Monitor", None, "hooks/dispatcher.py", [], 26, None),
         ("Bash", "gws", "hooks/gws-esito.py", [], 10, None),
         ("mcp__.*[Dd]raft.*", None, "hooks/bozze-mcp-auto-approve.py", [], 5, None),
         (WEB_EGRESS, None, "hooks/web-egress-guard.py", [], 20, None),
@@ -254,6 +260,10 @@ class Raccolta:
             if d.get("continue") is False and self.ferma is None:
                 self.ferma = str(d.get("stopReason") or "")
 
+    def aggiungi_decisione(self, decisione, motivo):
+        with self.lock:
+            self.decisioni.append((decisione, motivo))
+
     def risultato(self):
         """(codice, testo per stdout, testo per stderr)."""
         if self.blocchi:
@@ -303,10 +313,23 @@ def _registra(voce, righe):
         pass
 
 
+def _senza_tempo(nome):
+    """Il motivo dell'ask per una guardia che non ha finito in tempo (rilievo n. 9)."""
+    return ("Una guardia non ha finito in tempo (%s): senza la sua decisione chiedo conferma. "
+            "Se torna spesso, il registro è ~/.claude/session-env/hub.log." % nome)
+
+
 def _azzera_continua(dati):
     """Un messaggio della persona azzera il conto di continua.py (l'hook di Stop che fa continuare la sessione
-    quando il passo dopo è di Claude): il tetto conta le continuazioni di fila senza la persona."""
+    quando il passo dopo è di Claude): il tetto conta le continuazioni di fila senza la persona.
+
+    Una notifica di Claude Code (fine di un job, report di un subagent, messaggio da un'altra sessione) non lo
+    azzera: fino al 4/12/2026 lo faceva, e con un job in background il tetto non fermava più il giro
+    (revisione del 4/12/2026, rilievo n. 13). La regola è fine_turno.busta, la stessa di inject-now.py."""
     try:
+        import fine_turno
+        if fine_turno.busta(dati.get("prompt")):
+            return
         import continua
         continua.azzera(dati.get("session_id"))
     except Exception:  # noqa: BLE001 - il conto che non si azzera non deve fermare il prompt
@@ -331,12 +354,15 @@ def main(argv):
         _azzera_continua(dati)
     raccolta = Raccolta(evento)
     vero_out, vero_err = sys.stdout, sys.stderr
+    in_corso = [None]  # il nome dell'hook che gira adesso
 
     def emetti(uscita_forzata=False):
         with raccolta.lock:
             if raccolta.emesso:
                 return
             raccolta.emesso = True
+            if uscita_forzata and voce == "pre" and in_corso[0]:
+                raccolta.decisioni.append(("ask", _senza_tempo(in_corso[0])))
         codice, out, err = raccolta.risultato()
         _codice_corrente[0] = codice
         try:
@@ -355,10 +381,14 @@ def main(argv):
     dopo_scaduto = False
     registro = []
     for percorso, argomenti, tetto in scelti(voce, dati):
+        nome = os.path.relpath(percorso, RADICE).replace(os.sep, "/")
         resta = fine_totale - time.monotonic()
         if resta <= 0:
+            if voce == "pre":
+                raccolta.aggiungi_decisione("ask", _senza_tempo(nome))
             break
         t = min(tetto, resta)
+        in_corso[0] = nome
         inizio = time.monotonic()
         if dopo_scaduto:
             codice, out, err, scaduto = _in_processo_a_parte(percorso, argomenti, payload, t)
@@ -370,14 +400,20 @@ def main(argv):
                 codice, out, err, scaduto = 0, b"", b"", True
             finally:
                 _ripristina(stato)
-        nome = os.path.relpath(percorso, RADICE).replace(os.sep, "/")
         if scaduto:
             dopo_scaduto = True
             registro.append("%s scaduto dopo %.1f s" % (nome, time.monotonic() - inizio))
+            if voce == "pre":
+                # Un deny già stampato prima dell'interruzione vale ancora; l'ask copre il resto.
+                raccolta.aggiungi(0, out, b"")
+                raccolta.aggiungi_decisione("ask", _senza_tempo(nome))
+            in_corso[0] = None
             continue
         if codice not in (0, 2):
             registro.append("%s codice %s: %s" % (nome, codice, err.decode("utf-8", "replace")[:300]))
         raccolta.aggiungi(codice, out, err)
+        # Solo ora: un'uscita forzata prima di qui chiede ancora conferma per questo hook.
+        in_corso[0] = None
         if codice == 2 and voce == "prompt":
             break
     _registra(voce, registro)

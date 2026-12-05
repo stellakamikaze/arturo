@@ -702,6 +702,11 @@ BASELINE=(
   "test_segreti_push_oltre_tetto_2026_12_01.py df8298c"
   # La matrice del gate in CI (1/12/2026): sistemi e parti da tests/matrice_gate.py. b5b6312, il dev prima.
   "test_matrice_gate_2026_12_01.py b5b6312"
+  # hub che tace su una guardia scaduta e la cartella corrente che non si legge (revisione del 4/12/2026, rilievi
+  # n. 9 e 12): rossi HU10-HU13. be7c688, il dev prima.
+  "test_hub.py be7c688"
+  # Il conto di continua.py azzerato dalle notifiche (revisione del 4/12/2026, rilievo n. 13): rosso CN11.
+  "test_continua.py be7c688"
   # La concorrenza in bin/ (revisione del 4/12/2026): rossi tutti e undici. be7c688, il dev prima.
   "test_concorrenza.py be7c688"
 )
