@@ -1408,10 +1408,14 @@ def _git_riscrive(args) -> bool:
 
 def _radice_git(cartella: str) -> str:
     """La cartella del repo git che contiene `cartella`: lì scrivono git apply, git am e
-    git stash pop. Fuori da un repo, `cartella` stessa."""
+    git stash pop. Fuori da un repo, `cartella` stessa. Come git, non sale dentro una cartella di
+    GIT_CEILING_DIRECTORIES: oltre quel limite git non trova il repo, e la guardia chiedeva per un repo
+    che il comando non tocca (revisione del 4/12/2026, nuovo rilievo del controllo di completezza)."""
+    soffitti = {os.path.realpath(s) for s in os.environ.get("GIT_CEILING_DIRECTORIES", "").split(os.pathsep)
+                if s and os.path.isabs(s)}
     c = os.path.realpath(cartella)
     while not os.path.exists(os.path.join(c, ".git")):
-        if os.path.dirname(c) == c:
+        if os.path.dirname(c) == c or os.path.dirname(c) in soffitti:
             return cartella
         c = os.path.dirname(c)
     return c

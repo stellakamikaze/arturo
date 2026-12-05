@@ -20,6 +20,8 @@ R12 revisione del 4/12/2026, residuo del rilievo n. 35: con CLAUDE_CONFIG_DIR il
 (forma_comando.py ramo-memoria) approva gli handoff della config in uso, non quelli di ~/.claude.
 R13 revisione del 4/12/2026, rilievo n. 43: D6 (forma_comando.py script-claude) vede la scrittura inline sulla
 config anche con la home fuori da /Users, come su Linux e WSL.
+R14 controllo di completezza del 5/12/2026: `git apply` sotto un GIT_CEILING_DIRECTORIES non scrive nel repo che
+sta sopra il limite, e D6 non chiede per quel repo. Senza il limite chiede, come prima.
 
 Sulla base 69d7365 ogni controllo deve fallire con un AssertionError che comincia con il suo codice.
 
@@ -337,9 +339,26 @@ def test_r13(repo: Path) -> None:
         assert '"ask"' in r.stdout, f"R13 D6 non vede la scrittura inline su {casa}/.claude: {r.stdout!r} {r.stderr[-300:]!r}"
 
 
+def test_r14(repo: Path) -> None:
+    """GIT_CEILING_DIRECTORIES: _radice_git risaliva il disco fino a una .git anche oltre il limite di git."""
+    with tempfile.TemporaryDirectory() as d:
+        casa = Path(d) / "casa"
+        sotto = casa / ".claude" / "lavori" / "uno"
+        sotto.mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", str(casa / ".claude")], check=True)
+        env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_CONFIG_DIR", "GIT_CEILING_DIRECTORIES")}
+        env.update(HOME=str(casa), USERPROFILE=str(casa))
+        r = forma(repo, "script-claude", "git apply modifica.patch", env, str(sotto))
+        assert '"ask"' in r.stdout, f"R14 senza limite git apply nel repo ~/.claude non chiede: {r.stdout!r}"
+        env["GIT_CEILING_DIRECTORIES"] = str(sotto.parent)
+        r = forma(repo, "script-claude", "git apply modifica.patch", env, str(sotto))
+        assert '"ask"' not in r.stdout, \
+            f"R14 con GIT_CEILING_DIRECTORIES la guardia chiede per il repo sopra il limite: {r.stdout!r}"
+
+
 TESTS = {"R01": test_r01, "R02": test_r02, "R03": test_r03, "R04": test_r04, "R05": test_r05, "R06": test_r06,
          "R07": test_r07, "R08": test_r08, "R09": test_r09, "R10": test_r10, "R11": test_r11,
-         "R12": test_r12, "R13": test_r13}
+         "R12": test_r12, "R13": test_r13, "R14": test_r14}
 
 
 def main() -> int:
