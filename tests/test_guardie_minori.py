@@ -16,6 +16,10 @@ R09-R10 la revisione del 4/12/2026, parti mai lette: data-guard su FLUSHALL, dro
 (R09); gh-destructive-guard sulle cancellazioni che GitHub non annulla, come `gh issue delete` (R10).
 R11 revisione del 4/12/2026, rilievo n. 35: con CLAUDE_CONFIG_DIR exfil-guard e web-egress-guard leggono
 hosts-interni.local da lì, e lo scanner della memoria guarda la memoria che sta lì.
+R12 revisione del 4/12/2026, residuo del rilievo n. 35: con CLAUDE_CONFIG_DIR il ramo memoria del dispatcher
+(forma_comando.py ramo-memoria) approva gli handoff della config in uso, non quelli di ~/.claude.
+R13 revisione del 4/12/2026, rilievo n. 43: D6 (forma_comando.py script-claude) vede la scrittura inline sulla
+config anche con la home fuori da /Users, come su Linux e WSL.
 
 Sulla base 69d7365 ogni controllo deve fallire con un AssertionError che comincia con il suo codice.
 
@@ -300,8 +304,42 @@ def test_r11(repo: Path) -> None:
                 f"R11 lo scanner non guarda {nota.relative_to(config)} di CLAUDE_CONFIG_DIR: {r.stdout!r}"
 
 
+def forma(repo: Path, modo: str, comando: str, env: dict, cwd: str) -> subprocess.CompletedProcess:
+    dati = {"tool_name": "Bash", "tool_input": {"command": comando}, "cwd": cwd}
+    return subprocess.run([sys.executable, "-B", str(repo / "hooks" / "forma_comando.py"), modo],
+                          input=json.dumps(dati), capture_output=True, text=True, encoding="utf-8",
+                          errors="replace", cwd=cwd, env=env, timeout=30)
+
+
+def test_r12(repo: Path) -> None:
+    """Rilievo n. 35, residuo: _zona di forma_comando.py guardava solo ~/.claude."""
+    with tempfile.TemporaryDirectory() as d:
+        casa, config = Path(d) / "casa", Path(d) / "altra" / ".claude"
+        casa.mkdir()
+        (config / "data" / "handoffs" / "p").mkdir(parents=True)
+        env = dict(os.environ, HOME=str(casa), USERPROFILE=str(casa), CLAUDE_CONFIG_DIR=str(config))
+        dentro = f"printf x > {config.as_posix()}/data/handoffs/p/HANDOFF.md"
+        r = forma(repo, "ramo-memoria", dentro, env, str(casa))
+        assert r.returncode == 0, f"R12 il ramo memoria non approva un handoff nella config in uso: {dentro}"
+        fuori = "printf x > ~/.claude/data/handoffs/p/HANDOFF.md"
+        r = forma(repo, "ramo-memoria", fuori, env, str(casa))
+        assert r.returncode == 1, f"R12 il ramo memoria approva ~/.claude anche con CLAUDE_CONFIG_DIR: {fuori}"
+
+
+def test_r13(repo: Path) -> None:
+    """Rilievo n. 43: _MENZIONE riconosceva il percorso assoluto della config solo sotto /Users/."""
+    with tempfile.TemporaryDirectory() as d:
+        casa = "/home/arturo-prova"  # come su Linux; il file non si apre, il percorso basta
+        env = {k: v for k, v in os.environ.items() if k != "CLAUDE_CONFIG_DIR"}
+        env.update(HOME=casa, USERPROFILE=casa)
+        comando = f"python3 -c \"open('{casa}/.claude/settings.json', 'w').write('x')\""
+        r = forma(repo, "script-claude", comando, env, d)
+        assert '"ask"' in r.stdout, f"R13 D6 non vede la scrittura inline su {casa}/.claude: {r.stdout!r} {r.stderr[-300:]!r}"
+
+
 TESTS = {"R01": test_r01, "R02": test_r02, "R03": test_r03, "R04": test_r04, "R05": test_r05, "R06": test_r06,
-         "R07": test_r07, "R08": test_r08, "R09": test_r09, "R10": test_r10, "R11": test_r11}
+         "R07": test_r07, "R08": test_r08, "R09": test_r09, "R10": test_r10, "R11": test_r11,
+         "R12": test_r12, "R13": test_r13}
 
 
 def main() -> int:
