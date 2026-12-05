@@ -1,6 +1,6 @@
 # /fine: il modello dell'handoff
 
-`/fine` legge questo file nella FASE 4, prima di scrivere l'handoff. Il gate della FASE 5
+`/fine` legge questo file nella FASE 4, prima di scrivere todo e handoff. Il gate della FASE 5
 (`bin/handoff-gate.sh`) controlla la tabella `## Task Pendenti` e i segnaposto mai compilati.
 
 ## Il modello
@@ -63,3 +63,22 @@ lo trova senza `--handoff`.
 - **Ogni idea ha un destino**: un'idea già vista prima non resta idea una terza volta. "→ memoria"
   nomina con `[[nome]]` la nota dove l'idea è finita: il gate cerca quella nota nella memoria o in
   `_in-attesa.md`, e senza nota esce rosso.
+
+## Le regole dei todo
+
+Valgono per i comandi `arturo todo` della FASE 4 (dal 5/12/2026 stanno qui, per tenere `commands/fine.md`
+sotto i 20 KB).
+
+- **Il todo della sessione** (#4994), se la sessione è partita da "Lavoraci" in Herdr. Lavoro finito:
+  `fatto ID --titolo-atteso="titolo"`. Non finito: `riprendi ID --titolo-atteso="titolo"` più una `nota` col
+  punto a cui è arrivato. Dopo `/fine` un todo non resta in corso, salvo in rotazione sullo stesso todo.
+- Un item che può partire solo dopo un altro nasce con `--dopo ID`: `/inizio` lo salta finché ID è aperto.
+- La riga di stato si scrive a ogni `/fine`: una frase sul punto in cui è il progetto, per chi non c'era.
+  Se la fonte dei task è esterna e risponde 2, salta la riga e prosegui.
+- Nell'archivio Chi vale `tu`, `decidi` o `io`: `Claude` è `io`, `Decidi tu` è `decidi`, `Tu: …` è `tu`.
+  Un todo bloccato va in FERMO con `ferma`, non con `--chi`. Mai da tu a io o decidi senza un sì.
+- Le righe "Attenzione:" vanno alla persona: un todo può aver cambiato numero dopo un merge. Per un numero
+  letto da un handoff aggiungi `--titolo-atteso="titolo"`: se il titolo non coincide, la CLI non scrive.
+- Il titolo dice l'azione a una persona. Un todo chiesto nella sessione ("ricordami di…") c'è già:
+  aggiornalo. Un todo `tu` porta un perché (`--perche`) solo se la persona lo ha detto con parole sue: un
+  perché dedotto diventa un limite finto.
