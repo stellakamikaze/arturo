@@ -16,7 +16,7 @@ modo di lavorare.
 ## 2026-12-05 — /fine, la rotazione e le correzioni: meno copie, meno sorprese
 
 **Cosa cambia**:
-- Il secondo /fine sulla stessa sessione senza un handoff ora si ferma e dice di usare `/fine --forza`. Prima passava come se l'handoff ci fosse.
+- Il terzo /fine di fila senza un tuo messaggio in mezzo ora si ferma anche se la sessione non ha un handoff, e dice di usare `/fine --forza`. Prima ripartiva a ogni giro.
 - Il "Modo rotazione" sta in `shared/fine-rotazione.md`, che /fine legge solo con `--rotazione`. I testi fissi non ripetono più la soglia in percentuale: la dice l'avviso.
 - In rotazione /inizio non carica prompt-master: il brief l'ha avuto il passo di prima.
 - Il metodo non si ricarica quando riprendi una sessione con `--resume`: c'è già nel contesto.
