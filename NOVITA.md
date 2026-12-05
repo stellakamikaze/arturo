@@ -31,6 +31,36 @@ modo di lavorare.
 
 **Da sapere**: niente da fare. Se usi `CLAUDE_CONFIG_DIR`, il file `hosts-interni.local` va in `arturo/` dentro quella cartella.
 
+## 2026-12-05 — Le guardie chiedono per altre letture di segreti e per altri avvii automatici
+
+**Cosa cambia**:
+- Una copia verso `~/.claude` con un glob (`cp cartella/conf* ~/.claude/`) o con la barra in fondo (`cp -R cartella/ ~/.claude`) chiede sempre conferma. Prima la guardia guardava i file sul disco, e una copia così poteva riscrivere le impostazioni.
+- `cp`, `mv` e `install` sul `settings.json` di un progetto chiedono come `>` e `tee`.
+- `crontab`, `launchctl load`, `at`, `systemctl enable` e `systemd-run` con un orario chiedono: registrano un comando che parte da solo.
+- git con `--upload-pack`, `--receive-pack`, `--exec` o `clone -u` chiede: quelle opzioni eseguono un comando.
+- Read, Grep e la shell chiedono anche per `.netrc`, la cronologia dei comandi, `~/.claude.json` e le credenziali di rclone e gcloud. Vale anche dentro `$( )`, per un link verso quei file e per `grep -r`, `rg --hidden` e `ack` sulla home o su `~/.config`.
+- Chiede anche un token dell'ambiente stampato a schermo (`printf %s "$GH_TOKEN"`, `jq -n env`), e un indirizzo web che porta un token riconosciuto.
+- `bw list` chiede conferma come `bw get`, e `git fetch` non è più fra i comandi senza conferma.
+
+**Il principio dietro**: conta dove finisce il dato, non il nome del programma. Una lettura di un segreto chiede con qualunque strumento, e una scrittura verso le impostazioni chiede anche quando i nomi dei file non si leggono dal comando.
+
+**Da sapere**: `rg` senza `--hidden` salta i file col punto, quindi `rg parola ~` resta senza conferma. Per sapere se un token c'è, usa la lunghezza: `echo ${#GH_TOKEN}`.
+
+## 2026-12-05 — Due sessioni che scrivono insieme non si cancellano più il lavoro
+
+**Cosa cambia**:
+- Due /fine dello stesso progetto che aggiungono insieme una decisione alla scheda la tengono tutte e due.
+- Le note ricordate, le proposte di /scoperta e i file cambiati a mano non perdono voci quando due sessioni
+  scrivono nello stesso momento. Un registro delle note rotto ferma la nota, invece di essere riscritto vuoto.
+- La coda di /fine, il sync e l'aggiornamento alla chiusura usano un lucchetto solo. Due processi che trovano lo
+  stesso lucchetto abbandonato non entrano più insieme.
+- Un'unione di progetti che si ferma a metà rimette i todo al loro posto e non cancella i todo chiusi intanto.
+- Un todo chiuso dopo mezzanotte porta la data del giorno italiano, non quella del giorno prima.
+- `arturo personale hook-precedenti --applica` si ferma con un settings.json di forma sbagliata, prima di copiare
+  i file, e un disco pieno non lascia settings.json a metà.
+
+**Il principio dietro**: chi legge un file per riscriverlo lo tiene chiuso agli altri finché non ha finito.
+
 ## 2026-12-04 — L'avviso di contesto pieno non scatta più all'avvio
 
 **Cosa cambia**: con Claude Code 2.1.336 e successivi la barra dava il contesto quasi pieno a sessione appena aperta, e l'avviso chiedeva di ruotare subito. Ora la barra conta i token che la sessione usa davvero: una sessione nuova parte intorno al 20%.

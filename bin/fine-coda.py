@@ -97,11 +97,11 @@ import signal
 import subprocess
 import sys
 import tempfile
-import time
 from datetime import date
 from pathlib import Path
 sys.path.append(str(Path(os.path.realpath(__file__)).parent.parent / "hooks"))
-from radici import radice_orsa  # noqa: E402
+import radici  # noqa: E402
+from radici import processo_vivo, radice_orsa  # noqa: E402
 
 CL = Path(os.environ.get("FINE_CODA_CLAUDE") or radice_orsa())
 QUI = Path(__file__).resolve().parent
@@ -712,51 +712,15 @@ def cartella_sessioni():
     return radice_orsa() / "sessions"
 
 
-def _viva_windows(pid: int) -> bool:
-    """Su Windows os.kill(pid, 0) manda un Ctrl+C: lo stato si legge da OpenProcess e GetExitCodeProcess.
-    Prima la funzione diceva sempre viva, e gli avvisi di /fine contavano le sessioni chiuse (#6440)."""
-    import ctypes
-    from ctypes import wintypes
-    k = ctypes.WinDLL("kernel32", use_last_error=True)
-    k.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
-    k.OpenProcess.restype = wintypes.HANDLE
-    k.GetExitCodeProcess.argtypes = (wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD))
-    k.CloseHandle.argtypes = (wintypes.HANDLE,)
-    h = k.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
-    if not h:
-        return ctypes.get_last_error() == 5  # accesso negato: il processo c'è, è di un altro utente
-    try:
-        codice = wintypes.DWORD()
-        if not k.GetExitCodeProcess(h, ctypes.byref(codice)):
-            return True
-        return codice.value == 259  # STILL_ACTIVE
-    finally:
-        k.CloseHandle(h)
-
-
 def viva(pid):
-    """Il processo esiste ancora."""
-    try:
-        pid = int(pid)
-    except (ValueError, TypeError):
-        return False
-    if os.name == "nt":
-        return _viva_windows(pid)
-    try:
-        os.kill(pid, 0)
-    except (ProcessLookupError, ValueError, TypeError):
-        return False
-    except PermissionError:
-        return True
-    except OSError:
-        return False
-    return True
+    """Il processo esiste ancora: radici.processo_vivo, che su Windows legge lo stato senza mandare un Ctrl+C (#6440)."""
+    return processo_vivo(pid)
 
 
 # Una coda alla volta sulla stessa config: due /fine in parallelo si pestavano sull'indice di git, e una
 # metteva nel suo commit i file dell'altra o li toglieva dallo stage (A4, revisione del 20/11/2026).
+# Il lucchetto è quello di hooks/radici.py: un lucchetto morto si toglie solo se è ancora quello letto (rilievo n. 17).
 LUCCHETTO_VECCHIO = 1800  # secondi: oltre, il lucchetto è di una coda interrotta anche se il pid risulta vivo
-_OCCUPATO = (FileExistsError, PermissionError) if os.name == "nt" else (FileExistsError,)
 
 
 def file_lucchetto():
@@ -774,46 +738,15 @@ def prendi_lucchetto():
         attesa = float(os.environ.get("FINE_CODA_ATTESA") or 300)
     except ValueError:
         attesa = 300.0
-    limite, avvisato = time.time() + attesa, False
-    while True:
-        try:
-            fd = os.open(str(file), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-            os.write(fd, f"{os.getpid()}\n".encode("ascii"))
-            os.close(fd)
-            return file
-        except _OCCUPATO:
-            pass
-        try:
-            eta = time.time() - file.stat().st_mtime
-            pid = (file.read_text(encoding="ascii", errors="replace").split() or [""])[0]
-        except FileNotFoundError:
-            continue
-        except OSError:
-            eta, pid = 0, ""
-        # Un pid scritto e morto, o un lucchetto troppo vecchio: è di una coda interrotta, si toglie.
-        if eta > LUCCHETTO_VECCHIO or (pid.isdigit() and not viva(pid)):
-            try:
-                file.unlink()
-            except FileNotFoundError:
-                pass
-            except OSError:
-                return None
-            continue
-        if not avvisato:
-            print(f"fine-coda: un'altra /fine sta salvando la config (pid {pid or '?'}), aspetto che finisca", flush=True)
-            avvisato = True
-        if time.time() > limite:
-            return None
-        time.sleep(0.5)
+
+    def avvisa(pid):
+        print(f"fine-coda: un'altra /fine sta salvando la config (pid {pid or '?'}), aspetto che finisca", flush=True)
+    return radici.prendi_lucchetto(file, LUCCHETTO_VECCHIO, attesa, avvisa)
 
 
-def lascia_lucchetto(file):
+def lascia_lucchetto(preso):
     """Toglie il lucchetto solo se è ancora di questo processo."""
-    try:
-        if file.read_text(encoding="ascii", errors="replace").split()[:1] == [str(os.getpid())]:
-            file.unlink()
-    except (OSError, IndexError):
-        pass
+    radici.lascia_lucchetto(preso)
 
 
 def sessioni_vive():

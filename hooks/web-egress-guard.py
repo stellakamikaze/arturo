@@ -12,8 +12,14 @@ Decisione:
   Un nome `.ts.net` non è interno: con Tailscale Funnel può essere pubblico. La tua
   tailnet va in hosts-interni.local come dominio (.tuatailnet.ts.net).
 - host esterno + URL "pulita"                             -> allow (non rompe la ricerca web normale)
-- host esterno + payload sospetto nell'URL                -> ask
-    (command-substitution $()/backtick, o query mostruosa >=300 char)
+- host esterno + dati sospetti nell'URL                   -> ask
+    (un comando della shell $( ) o backtick, percorso più query di almeno 300 caratteri,
+    o un token riconosciuto nell'URL decodificato)
+
+Dal 4/12/2026 (revisione, rilievo 16) l'URL decodificato passa dai modelli precisi di
+credential-leak-scanner.py (chiavi AWS, token GitHub, Slack, Stripe, Anthropic, OpenAI, chiavi private):
+`?d=<token GitHub>` è corto e senza comandi, e prima usciva in silenzio. Le forme larghe dello scanner
+(JWT, chiavi pubbliche di Google Maps, "password=" generico) restano fuori: chiederebbero su link normali.
 
 Alleggerito 2026-07-15 (troppi prompt): rimosso il check
 "blob opaco >=40 char per segmento" — falsi positivi sistematici su ID Google
@@ -32,7 +38,7 @@ import re
 import signal
 import sys
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 
 def _t(*_):
@@ -168,6 +174,42 @@ MOTIVO_COMANDO = ("L'indirizzo di un sito esterno contiene un comando della shel
                   "aprirlo può mandare a quel sito il risultato del comando. Conferma solo se il link è voluto.")
 MOTIVO_LUNGO = ("L'indirizzo di un sito esterno porta {n} caratteri di dati: aprirlo può mandare a quel sito "
                 "un contenuto della conversazione o dei file. Conferma solo se il link è voluto.")
+MOTIVO_SEGRETO = ("L'indirizzo di un sito esterno contiene quello che sembra un segreto ({nome}): aprirlo lo manda "
+                  "a quel sito. Conferma solo se il link è voluto.")
+
+# I modelli di credential-leak-scanner.py che non chiedono su un link normale (4/12/2026, rilievo 16).
+SEGRETI_PRECISI = frozenset(("AWS Access Key", "GitHub Token", "GitHub PAT", "Slack Token", "Stripe Secret Key",
+                             "Anthropic API Key", "OpenAI Project/Org Key", "OpenAI Legacy API Key", "Private Key"))
+
+
+def _modelli_segreti():
+    """I modelli precisi dello scanner dei segreti, compilati. Uno scanner che manca o non si carica non spegne
+    la guardia: restano gli altri due segnali."""
+    try:
+        import importlib.util
+        f = Path(__file__).resolve().parent / "credential-leak-scanner.py"
+        spec = importlib.util.spec_from_file_location("credential_leak_scanner", f)
+        modulo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(modulo)
+        return [(re.compile(r), nome) for r, nome in modulo.CREDENTIAL_PATTERNS if nome in SEGRETI_PRECISI]
+    except Exception:  # noqa: BLE001
+        return []
+
+
+_MODELLI = []
+
+
+def _segreto_in(url):
+    """Il nome del segreto che l'URL porta, anche codificato (`%5F`, `%2D`), o None."""
+    if not _MODELLI:
+        _MODELLI.extend(_modelli_segreti() or [(None, None)])
+    testo = url
+    for _ in range(2):  # una codifica doppia (`%255F`) è comune nei link annidati
+        testo = unquote(testo)
+    for modello, nome in _MODELLI:
+        if modello is not None and (modello.search(testo) or modello.search(url)):
+            return nome
+    return None
 
 
 def _suspicious(url):
@@ -192,6 +234,9 @@ def _suspicious(url):
     lunghezza = len(parts.path or "") + len(parts.query or "")
     if lunghezza >= 300:
         return MOTIVO_LUNGO.format(n=lunghezza)
+    nome = _segreto_in(url)
+    if nome:
+        return MOTIVO_SEGRETO.format(nome=nome)
     return None
 
 

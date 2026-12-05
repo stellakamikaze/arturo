@@ -43,7 +43,7 @@ from typing import Dict, List, Optional
 QUI = Path(os.path.realpath(__file__)).parent
 sys.path.insert(0, str(QUI))
 sys.path.insert(0, str(QUI.parent / "hooks"))
-from radici import radice_orsa  # noqa: E402
+from radici import radice_orsa, scrivi_atomico  # noqa: E402
 
 SPAZI = ("voce", "orsa", "melchior")  # l'ordine quando i segnali sono più di uno: prima la voce, poi la correzione
 INTERVALLO = 7          # giorni fra una proposta e la successiva
@@ -91,9 +91,7 @@ def scrivi_stato(dati: dict) -> None:
     gi = c / ".gitignore"
     if not gi.exists():
         gi.write_text("# Lo stato delle proposte degli spazi resta su questo computer.\n*\n", encoding="utf-8")
-    nuovo = file_stato().with_suffix(".json.nuovo")
-    nuovo.write_text(json.dumps(dati, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    os.replace(str(nuovo), str(file_stato()))
+    scrivi_atomico(file_stato(), json.dumps(dati, ensure_ascii=False, indent=1) + "\n")
 
 
 def oggi() -> dt.date:
@@ -201,16 +199,15 @@ def simili(a: set, b: set) -> bool:
 def correzioni_recenti() -> List[tuple]:
     """(sessione, testo, skill) delle correzioni degli ultimi GIORNI_ORSA giorni (bin/correzioni.py). La skill
     è quella della persona aperta nella sessione quando la correzione è stata scritta, o ""."""
-    # data/correzioni dal 18/11/2026 (segnalazione n. 88), cache/correzioni prima: si leggono tutte e due.
+    # Solo data/correzioni: cache/correzioni ha solo file di prima del 18/11/2026, oltre i 14 giorni (4/12/2026).
     limite = adesso() - GIORNI_ORSA * 86400
     fuori = []
     file = {}
-    for radice in (radice_orsa() / "data" / "correzioni", radice_orsa() / "cache" / "correzioni"):
-        try:
-            for f in radice.glob("*.json"):
-                file.setdefault(f.stem, f)  # una sessione presente in tutte e due: vale data/
-        except OSError:
-            pass
+    try:
+        for f in (radice_orsa() / "data" / "correzioni").glob("*.json"):
+            file[f.stem] = f
+    except OSError:
+        pass
     for f in file.values():
         try:
             if f.stat().st_mtime < limite:

@@ -257,6 +257,8 @@ BANCHI=(
   test_carta_sessione.py
   # La sessione continua da sola quando il passo dopo è di Claude: hooks/continua.py su Stop (24/11/2026).
   test_continua.py
+  # La regola dei comandi nel worktree: all'avvio, dopo un compact e dopo EnterWorktree (5/12/2026, #7254).
+  test_regola_worktree.py
   # Il salvataggio automatico di una sessione chiusa senza /fine (M4, #5672).
   test_salva_automatico.py
   # Gli eventi della memoria nella telemetria: memoria, richiamo, salvataggio, inizio (M7, #5672).
@@ -313,6 +315,8 @@ BANCHI=(
   test_fine_avvisi_2026_11_22.py
   # Lo stato verso Herdr su Windows: l'aiutante sulla console di claude.exe (25/11/2026, #5639).
   test_herdr_stato.py
+  # Dentro Volta un solo suono a ogni permesso: Sosumi tace, suona Volta (5/12/2026, revisione delle notifiche).
+  test_input_notifier.py
   # arturo contesto legge git mentre la fonte esterna dei todo risponde (22/11/2026, #6317).
   test_parallelo_2026_11_22.py
   # Le letture della FASE 4 di /inizio partono insieme con arturo apertura (22/11/2026, #6368).
@@ -368,6 +372,9 @@ IN_FILA=(
   test_shell_orfane.py
   # Il dispatcher di Bash in Python dentro hub (23/11/2026, #6492): DP02 misura il tetto di 25 s, gira in fila.
   test_dispatcher.py
+  # La concorrenza in bin/ (revisione del 4/12/2026, rilievi n. 17, 31, 38-42): processi veri che partono
+  # insieme e pause misurate in mezzo al codice, gira in fila.
+  test_concorrenza.py
 )
 
 # Il minimo dichiarato è Python 3.8: la CLI e la pagina girano anche con quello. I banchi
@@ -697,6 +704,13 @@ BASELINE=(
   "test_segreti_push_oltre_tetto_2026_12_01.py df8298c"
   # La matrice del gate in CI (1/12/2026): sistemi e parti da tests/matrice_gate.py. b5b6312, il dev prima.
   "test_matrice_gate_2026_12_01.py b5b6312"
+  # hub che tace su una guardia scaduta e la cartella corrente che non si legge (revisione del 4/12/2026, rilievi
+  # n. 9 e 12): rossi HU10-HU13. be7c688, il dev prima.
+  "test_hub.py be7c688"
+  # Il conto di continua.py azzerato dalle notifiche (revisione del 4/12/2026, rilievo n. 13): rosso CN11.
+  "test_continua.py be7c688"
+  # La concorrenza in bin/ (revisione del 4/12/2026): rossi tutti e undici. be7c688, il dev prima.
+  "test_concorrenza.py be7c688"
 )
 
 # I veleni dei banchi che li hanno: una copia del repository rotta nel punto sorvegliato deve far
@@ -809,6 +823,8 @@ VELENI=(
   # La continuazione su Stop (24/11/2026): ogni rottura di continua.py, fine_turno.py o dell'azzeramento in hub.py
   # fa rosso il suo caso CN; PASSO_MIO sempre vero senza filtri fa rossi CN01-CN04.
   test_continua.py
+  # La regola del worktree (#7254): ogni rottura di regola-worktree.py, di hub.py, settings.json o dell'avvio fa rosso il suo caso RW.
+  test_regola_worktree.py
   # Il salvataggio automatico (M4, #5672): ogni rottura di salva-automatico.py, dell'hook o di contesto.py fa rosso il suo caso SV.
   test_salva_automatico.py
   # La telemetria della memoria (M7, #5672): ogni rottura di telemetria.py, inject-now.sh o salva-automatico.py fa rosso il suo caso TM.
