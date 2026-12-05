@@ -8,6 +8,12 @@ import { DB_URL, PATTERNS } from './patterns'
 // mod tornerebbe a Claude con la sigla al posto del codice.
 const ESENTI = /\/(?:hooks\/test[^/]*|tests\/fixtures\/|(?:skills|mods)\/[^/]+\/tests\/)/
 
+// Un percorso con un segmento ".." non è esente: /progetto/tests/fixtures/../../.env nomina una cartella di
+// fixture ma legge il .env vero, che passerebbe in chiaro (revisione del 4/12/2026).
+export function esente(percorso: string): boolean {
+  return ESENTI.test(percorso) && !percorso.split(/[\\/]/).includes('..')
+}
+
 // Una sigla completa, come la scrive forma(): se compare in un testo da scrivere, Claude sta
 // riscrivendo su disco un file che ha letto redatto, e il valore vero andrebbe perso.
 export const SIGLA = /\[REDATTO:[a-z0-9-]+ len=\d+ sha256=[0-9a-f]{8}\]/
@@ -101,7 +107,7 @@ export const register: Register = on => {
 
   on('tool.call', { tool: 'Read' }, async ($, e, next) => {
     if (await parteSpenta($, 'redazione-segreti')) return next(e)
-    if (e.tool_use_id !== undefined && ESENTI.test(e.file_path)) esenti.add(e.tool_use_id)
+    if (e.tool_use_id !== undefined && esente(e.file_path)) esenti.add(e.tool_use_id)
     return next(e)
   })
 

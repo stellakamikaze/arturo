@@ -28,6 +28,8 @@ sessioni e il modo di togliere Arturo. Le altre stanno qui:
 - Il README ha in testa le sezioni per chi arriva: cos'è, il primo comando, come si toglie, cosa esce dal tuo
   computer. Il repository ha le pagine per contribuire, il codice di condotta e i crediti dei lavori di altri.
 - A ogni modifica una prova fa il giro di una persona nuova su un computer pulito, anche su Linux.
+- `/apri` apre solo link, documenti, immagini, audio, video e cartelle. Un programma o uno script citato in una
+  risposta non parte più: lo apri a mano. Su Windows un link non passa più da cmd.
 - Escono anche un solo suono dentro Volta, un avvio più veloce (i passi Python in due processi invece di una
   dozzina) e la regola del worktree nel contesto di una sessione isolata.
 
