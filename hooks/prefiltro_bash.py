@@ -355,7 +355,9 @@ PATTERN_COMMS = Pattern(
     # calendario con sendUpdates, la condivisione di un file di Drive, mailgun sugli host regionali, nodemailer e
     # i link che aprono WhatsApp o Telegram con il testo già scritto.
     r"|\+send([[:space:]]|$)|drafts[[:space:]]+send|sendUpdates|sendNotifications|permissions[[:space:]]+(create"
-    r"|update)|mailgun\.net|nodemailer|wa\.me/|whatsapp\.com/send|whatsapp://|t\.me/share|tg://msg", lineare=True)
+    r"|update)|mailgun\.net|nodemailer|wa\.me/|whatsapp\.com/send|whatsapp://|t\.me/share|tg://msg"
+    # 5/12/2026 (revisione di sicurezza): le risposte e gli inoltri di gws gmail, i messaggi di Google Chat.
+    r"|\+(reply|forward)|spaces[[:space:]]+messages[[:space:]]+create", lineare=True)
 
 # block-dangerous: rm ricorsivo (tree protetti), bw export, scrittura config/hook,
 # scrittura su git hook e servizi di avvio automatico,

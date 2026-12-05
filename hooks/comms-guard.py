@@ -3,6 +3,8 @@
 
 Chiede conferma (ask) sui comandi che invierebbero email o messaggi. Backstop
 concreto per la policy draft-first: nessun invio parte senza un si' della persona.
+Con gws contano +send, +reply, +reply-all, +forward, drafts send e i messaggi di Google Chat
+(chat +send, spaces messages create), dal 5/12/2026.
 
 Fino al 15/10/2026 bloccava (exit 2). Il blocco insegnava al modello ad aggirare
 la regex: riscriveva il comando finché passava. Con ask la persona vede il
@@ -59,7 +61,7 @@ def _dopo(testa: str, classe: str = ".", fine: str = r"\b") -> str:
 # La variabile la cerca _VARIABILE_GMAIL, dalla prima soltanto: la corsa dopo attraversa tutto. gmail conta a inizio
 # parola anche nella corsa che segue.
 _VARIABILE_GMAIL_INVIO = (r"\$\{?[A-Za-z_]\w*\}?\s+(?:\S+\s+)*?gmail\b(?:(?!(?<=\s)gmail\b)[^\n|;&])*"
-                          r"(?:\+send\b|\bdrafts\s+send\b|\bmessages\s+send\b)")
+                          r"(?:\+send\b|\+(?:reply(?:-all)?|forward)\b|\bdrafts\s+send\b|\bmessages\s+send\b)")
 SEND_BINARIES = [
     (r"\bsendmail\b", "sendmail", "email"),
     (r"\bmail\s+-s\b", "mail -s", "email"),
@@ -70,6 +72,10 @@ SEND_BINARIES = [
     (_dopo("gws", r"[^\n|;&]") + r"\bmessages\s+send\b", "gws Gmail send", "email"),
     # gws: l'invio si ferma, la bozza no. `gws gmail +send` è la forma più comune.
     (_dopo("gws") + _dopo("gmail") + r"(?:\+send\b|\bdrafts\s+send\b)", "gws gmail (invio)", "email"),
+    # 5/12/2026 (revisione di sicurezza per l'apertura pubblica): +reply, +reply-all e +forward spediscono come
+    # +send, e passavano senza conferma. Google Chat: l'helper +send e la chiamata che crea un messaggio.
+    (_dopo("gws") + _dopo("gmail") + r"\+(?:reply(?:-all)?|forward)\b", "gws gmail (risposta o inoltro)", "email"),
+    (_dopo("gws") + _dopo("chat") + r"(?:\+send\b|\bmessages\s+create\b)", "gws chat (messaggio in uno spazio)", "chat"),
     # 21/11/2026 (#6259, rilievo S8 della revisione del 20/11): il programma in una variabile (`G=gws; $G gmail
     # +send`). `+send` e `drafts send` sono parole di gws: dopo una variabile il programma non si legge.
     (_VARIABILE_GMAIL_INVIO, "gws gmail (invio, col programma in una variabile)", "email"),

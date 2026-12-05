@@ -16,6 +16,11 @@ R09-R10 la revisione del 4/12/2026, parti mai lette: data-guard su FLUSHALL, dro
 (R09); gh-destructive-guard sulle cancellazioni che GitHub non annulla, come `gh issue delete` (R10).
 R11 revisione del 4/12/2026, rilievo n. 35: con CLAUDE_CONFIG_DIR exfil-guard e web-egress-guard leggono
 hosts-interni.local da lì, e lo scanner della memoria guarda la memoria che sta lì.
+R12 revisione di sicurezza del 5/12/2026: comms-guard e il pre-filtro chiedono su `gws gmail +reply`, `+reply-all`,
+`+forward` e sui messaggi di Google Chat (`gws chat +send`, `spaces messages create`); le letture tacciono.
+R13 revisione di sicurezza del 5/12/2026: il gate dei commit chiede su forme di segreti che passavano: webhook di
+Slack, chiavi ristrette di Stripe, token di GitLab, npm, SendGrid e Hugging Face, connection string con password di
+MySQL, MongoDB, Redis e AMQP. Una connection string senza password tace.
 
 Sulla base 69d7365 ogni controllo deve fallire con un AssertionError che comincia con il suo codice.
 
@@ -300,8 +305,56 @@ def test_r11(repo: Path) -> None:
                 f"R11 lo scanner non guarda {nota.relative_to(config)} di CLAUDE_CONFIG_DIR: {r.stdout!r}"
 
 
+def test_r12(repo: Path) -> None:
+    """Revisione di sicurezza del 5/12/2026: `gws gmail +reply`, `+reply-all` e `+forward` spediscono come `+send`, e
+    `gws chat +send` o `spaces messages create` scrivono in uno spazio di Google Chat. Passavano senza conferma."""
+    with tempfile.TemporaryDirectory() as d:
+        for comando in ("gws gmail +reply --message-id 18c --body 'va bene'",
+                        "gws gmail +reply-all --message-id 18c --body ok",
+                        "gws gmail +forward --message-id 18c --to a@esempio.org",
+                        "G=gws; $G gmail +reply --message-id 18c --body ok",
+                        "gws chat +send --space spaces/AAA --text ciao",
+                        "gws chat spaces messages create --params '{\"parent\":\"spaces/AAA\"}' --json '{\"text\":\"x\"}'"):
+            assert chiede(repo, "comms-guard.py", comando, d), f"R12 invio di gws che passa nella guardia: {comando}"
+            assert dispatcher(repo, comando, d, d) == "ask", f"R12 invio di gws che passa nel dispatcher: {comando}"
+        for comando in ("gws gmail +read --message-id 18c", "gws gmail +triage", "gws gmail +reply --help",
+                        "gws chat spaces messages list --params '{\"parent\":\"spaces/AAA\"}'"):
+            assert not chiede(repo, "comms-guard.py", comando, d), f"R12 lettura di gws fermata: {comando}"
+
+
+def test_r13(repo: Path) -> None:
+    """I segreti sono composti qui, a pezzi: scritti interi farebbero chiedere il gate su questo file."""
+    a = "A1b2C3d4E5f6G7h8J9k0"
+    forme = {
+        "webhook di Slack": "https://hooks.slack.com/" + "services/T0" + "ABCDEFG/B0ABCDEFG/" + a + "Zz9x",
+        "chiave ristretta di Stripe": "rk_" + "live_" + a + "Zz9x",
+        "token di GitLab": "glp" + "at-" + a,
+        "token di npm": "np" + "m_" + a + a[:16],
+        "chiave di SendGrid": "S" + "G." + a + "Zz." + a + a + "Zz9",
+        "token di Hugging Face": "h" + "f_" + "aBcDeFgHiJkLmNoPqRsTuVwXyZaBcDeFgH",
+        "connection string di MySQL": "mysql" + "://app:" + "Sup3rSegreta9@db.example:3306/x",
+        "connection string di MongoDB": "mongodb+srv" + "://app:" + "Sup3rSegreta9@cl.example/x",
+        "connection string di Redis": "redis" + "://:" + "Sup3rSegreta9@cache.example:6379",
+        "connection string di AMQP": "amqps" + "://app:" + "Sup3rSegreta9@coda.example/vh",
+    }
+    puliti = {"connection string senza password": "mongodb" + "://db.example:27017/x"}
+    for nome, valore in {**forme, **puliti}.items():
+        with tempfile.TemporaryDirectory() as d:
+            env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull)
+            for argomenti in (["init", "-q"], ["config", "user.email", "r13@esempio.org"], ["config", "user.name", "R13"]):
+                subprocess.run(["git", "-C", d, *argomenti], check=True, capture_output=True, env=env)
+            (Path(d) / "config.txt").write_text(f"VALORE={valore}\n", encoding="utf-8")
+            subprocess.run(["git", "-C", d, "add", "config.txt"], check=True, capture_output=True, env=env)
+            ferma = chiede(repo, "commit-secret-gate.py", "git commit -m prova", d)
+            if nome in forme:
+                assert ferma, f"R13 il gate dei commit non vede: {nome}"
+            else:
+                assert not ferma, f"R13 il gate dei commit chiede su: {nome}"
+
+
 TESTS = {"R01": test_r01, "R02": test_r02, "R03": test_r03, "R04": test_r04, "R05": test_r05, "R06": test_r06,
-         "R07": test_r07, "R08": test_r08, "R09": test_r09, "R10": test_r10, "R11": test_r11}
+         "R07": test_r07, "R08": test_r08, "R09": test_r09, "R10": test_r10, "R11": test_r11, "R12": test_r12,
+         "R13": test_r13}
 
 
 def main() -> int:
