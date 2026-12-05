@@ -40,10 +40,12 @@ bash ~/.claude/bin/bgjob.sh stop <nome>
 - La sveglia vale solo finché la sessione è viva. Claude Code non spegne le shell in background quando la
   sessione si chiude: un ciclo d'attesa resta acceso per ore e nessuno ne legge l'esito (24/11/2026: 23 shell
   così in 11 giorni su un Mac). Un'attesa che deve sopravvivere alla sessione diventa un todo con la data
-  (`tasks.py wait` o `arturo todo`) oppure un job di `bgjob.sh`, mai una shell `run_in_background`.
+  (`arturo todo`) oppure un job di `bgjob.sh`, mai una shell `run_in_background`.
 - Prima di chiudere la sessione (`/fine`), ferma con `TaskStop` le shell in background che hai lanciato e non
   servono più. Quelle rimaste le chiude `bin/shell-orfane.py` all'avvio di sessione dopo, e le scrive in
   `data/logs/shell-orfane.log`. Una shell che deve restare accesa porta nel comando il segno `arturo:tieni`.
+- Eccezione: la coda e l'inventario di `/fine` restano in primo piano, col parametro `timeout` del tool Bash a
+  600000. La fase dopo legge la loro uscita (`rc=` e la riga `coda:`), e in background non la trova.
 - Mai `pgrep -f` per sapere se il job gira: trova anche il comando che cerca. Usa `status`.
 - Su macOS il job tiene sveglio il computer finché gira (`caffeinate`). Con il coperchio chiuso
   un portatile va comunque in stop: un lavoro di ore va su una macchina che resta accesa.

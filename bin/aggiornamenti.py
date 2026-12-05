@@ -54,6 +54,7 @@ verifica all'avvio e a ogni controllo (tag firmato, sha del catalogo, mai più v
 from __future__ import annotations
 
 import contextlib
+import importlib.util
 import io
 import json
 import os
@@ -79,6 +80,9 @@ FIRME = "firme/rilasci.allowed_signers"
 # Il messaggio di una firma che manca o non torna, uguale ovunque compare (avvio, barra, /aggiorna).
 COMPROMISSIONE = "possibile compromissione: non aggiornare, segnala a chi mantiene Arturo"
 RIATTIVA = "claude plugin enable arturo@arturo"
+# La riga che installa Arturo da zero verificando la firma (README, sezione Installazione): mai `claude plugin
+# install` a mano, che la salta (rilievo n. 32 del 4/12/2026).
+INSTALLA = "curl -fsSL https://raw.githubusercontent.com/stellakamikaze/arturo/landing-v2/sito/installa.sh | bash"
 BARRA_FERMA = Path("arturo") / "barra-ferma"  # sotto la cartella della config: lo legge il comando statusLine
 # Solo questi errori dicono che la firma c'è stata verificata e non torna. Ogni altro errore (git prima
 # della 2.34 che non conosce gpg.format=ssh, OpenSSH prima della 8.2 senza `ssh-keygen -Y`, un timeout)
@@ -941,22 +945,27 @@ def programma_claude(attesa: float = ATTESA_CLAUDE) -> str:
         time.sleep(0.2)
 
 
-def _claude(*argomenti, timeout: int = 300) -> subprocess.CompletedProcess:
+def _claude(*argomenti, timeout: int = 300, env_extra: dict = None) -> subprocess.CompletedProcess:
+    """`claude plugin <argomenti>`. env_extra aggiunge variabili all'ambiente, anche nel ripiego via HTTPS: la usa
+    `arturo migra`, che lancia la CLI da qui per avere lo stesso ripiego (revisione del 4/12/2026, rilievo n. 18)."""
     comando = [programma_claude(), "plugin", *argomenti]
     # `claude plugin update` chiude con gli hook di Arturo, e session-end.sh lancia un altro `applica` staccato:
     # lo ferma il lucchetto di cmd_applica (PC09). Niente ARTURO_AGGIORNAMENTI=manuali qui: un processo di
     # servizio di Claude Code nato da questo comando la erediterebbe, e spegnerebbe gli aggiornamenti delle
-    # sessioni dopo senza dirlo (review dell'11/11/2026).
+    # sessioni dopo senza dirlo (review dell'11/11/2026). La migrazione la passa con env_extra: lì Claude Code
+    # è chiuso e i file di Arturo stanno uscendo da ~/.claude.
+    base = dict(os.environ, **env_extra) if env_extra else None
+
     def lancia(env: dict = None) -> subprocess.CompletedProcess:
         try:
             return subprocess.run(comando, capture_output=True, text=True, encoding="utf-8", errors="replace",
                                   timeout=timeout, stdin=subprocess.DEVNULL, env=env)
         except (OSError, subprocess.SubprocessError) as errore:
             return subprocess.CompletedProcess(comando, 1, "", str(errore))
-    esito = lancia()
+    esito = lancia(base)
     # Senza chiave SSH su GitHub install e update falliscono su git@github.com: si riprova una volta via HTTPS.
     if argomenti[:1] in (("install",), ("update",), ("marketplace",)) and errore_ssh(esito):
-        esito = lancia(env_https(dict(os.environ, GIT_TERMINAL_PROMPT="0")))
+        esito = lancia(env_https(dict(base or os.environ, GIT_TERMINAL_PROMPT="0")))
     return esito
 
 
@@ -1049,6 +1058,9 @@ def _indietro(orsa: Path, prima: dict, compromesso: bool, tag: str = "", motivo:
         return esito
     if _claude("disable", NOME_PLUGIN, timeout=120).returncode == 0:
         esito = "disattivata"
+    # Col plugin spento, o con una copia non verificata, allow e modalità auto non hanno più le guardie di Arturo
+    # dietro: escono da settings.json (revisione del 4/12/2026, rilievo n. 30).
+    print(togli_impostazioni(orsa), file=sys.stderr)
     stato = {"stato": "bloccato", "plugin": True, "chiusura": True, "compromesso": True, "motivo": motivo[:200],
              "versione": ".".join(str(x) for x in numero(tag)), "sha_prima": str(prima.get("gitCommitSha") or ""),
              "controllato": time.time()}
@@ -1060,6 +1072,27 @@ def _indietro(orsa: Path, prima: dict, compromesso: bool, tag: str = "", motivo:
     except OSError:
         pass
     return esito
+
+
+def togli_impostazioni(orsa: Path) -> str:
+    """`arturo impostazioni togli` sull'Orsa, col codice di questa copia, quella verificata di prima: mai con
+    quello della copia appena scartata. La riga da dire."""
+    uscita = io.StringIO()
+    try:
+        spec = importlib.util.spec_from_file_location("impostazioni_togli",
+                                                      str(Path(__file__).resolve().parent / "impostazioni.py"))
+        modulo = importlib.util.module_from_spec(spec)
+        with contextlib.redirect_stdout(uscita), contextlib.redirect_stderr(uscita):
+            spec.loader.exec_module(modulo)
+            rc = modulo.togli(orsa)
+    except Exception as errore:  # noqa: BLE001 - la cartella di questa copia può non esserci più
+        rc = 1
+        uscita.write(f"{type(errore).__name__}: {str(errore)[:160]}")
+    righe = [x.strip() for x in uscita.getvalue().splitlines() if x.strip()]
+    if rc == 0:
+        return righe[0] if righe else "IMPOSTAZIONI: niente da togliere."
+    return (f"PERMESSI NON TOLTI ({(righe[-1] if righe else 'motivo sconosciuto')[:160]}): in settings.json togli "
+            "a mano permissions.allow e permissions.defaultMode che ha scritto Arturo, finché non torna acceso.")
 
 
 def plugin_acceso(orsa: Path) -> bool:
@@ -1537,20 +1570,78 @@ def _rimetti(orsa: Path, motivo: str, solo_verifica: bool) -> int:
         return 0
     acceso = plugin_acceso(orsa)
     _rinnova_lucchetto()
+    # La copia di adesso e la sua voce si mettono da parte prima dell'uninstall: se install poi fallisce (rete,
+    # GitHub giù) si rimettono, e Arturo non resta tolto (revisione del 4/12/2026, rilievo n. 32).
+    riserva = _riserva(orsa)
     tolto = _claude("uninstall", "--keep-data", NOME_PLUGIN, timeout=120)
     if tolto.returncode != 0:
+        _via_riserva(riserva)
         print(f"APPLICAZIONE NON PARTITA: claude plugin uninstall non è riuscito "
               f"({(tolto.stderr or tolto.stdout).strip()[:200]}). Non ho toccato niente.")
         return 1
     messo = _claude("install", NOME_PLUGIN)
     if messo.returncode != 0:
-        print(f"APPLICAZIONE NON PARTITA: ho tolto la copia cambiata, ma claude plugin install non è riuscito "
-              f"({(messo.stderr or messo.stdout).strip()[:200]}). Arturo adesso non è installato: rilancia /aggiorna, "
-              f"o nel terminale claude plugin install {NOME_PLUGIN}.")
+        messo = _claude("install", NOME_PLUGIN)
+    if messo.returncode != 0:
+        errore = (messo.stderr or messo.stdout).strip()[:200]
+        if _rimetti_riserva(orsa, riserva, acceso):
+            print(f"APPLICAZIONE NON PARTITA: claude plugin install non è riuscito due volte ({errore}). Ho rimesso "
+                  "la copia di prima, con i file cambiati: Arturo è ancora installato. Rilancia /aggiorna più tardi.")
+        else:
+            print(f"APPLICAZIONE NON PARTITA: claude plugin install non è riuscito due volte ({errore}), e non sono "
+                  f"riuscito a rimettere la copia di prima: Arturo adesso non è installato. {togli_impostazioni(orsa)} "
+                  f"Per installarlo di nuovo, con la verifica della firma, da un terminale: {INSTALLA}")
         return 1
+    _via_riserva(riserva)
     if not acceso:
         _claude("disable", NOME_PLUGIN, timeout=120)
     return _controlla_installata(orsa, {}, tag, sha, rimessa=True)
+
+
+def _riserva(orsa: Path) -> dict:
+    """La copia installata e le voci di Arturo in installed_plugins.json, messe da parte; {} se non si può."""
+    voci = (leggi(orsa / "plugins" / "installed_plugins.json").get("plugins") or {}).get(NOME_PLUGIN)
+    percorso = Path(str(installato(orsa).get("installPath") or ""))
+    if not isinstance(voci, list) or not str(percorso) or not percorso.is_dir():
+        return {}
+    try:
+        cartella = Path(tempfile.mkdtemp(prefix=".arturo-riserva-", dir=str(orsa / "plugins")))
+        shutil.copytree(str(percorso), str(cartella / "copia"), symlinks=True)
+    except (OSError, shutil.Error):
+        return {}
+    return {"voci": voci, "percorso": percorso, "cartella": cartella}
+
+
+def _via_riserva(riserva: dict) -> None:
+    if riserva.get("cartella"):
+        shutil.rmtree(str(riserva["cartella"]), ignore_errors=True)
+
+
+def _rimetti_riserva(orsa: Path, riserva: dict, acceso: bool) -> bool:
+    """Rimette cartella e voce della copia di prima dopo un install fallito, e riaccende il plugin se era acceso.
+    Vero se Arturo è di nuovo installato."""
+    if not riserva:
+        return False
+    try:
+        if not riserva["percorso"].exists():
+            shutil.copytree(str(riserva["cartella"] / "copia"), str(riserva["percorso"]), symlinks=True)
+        f = orsa / "plugins" / "installed_plugins.json"
+        dati = leggi(f)
+        dati.setdefault("plugins", {})[NOME_PLUGIN] = riserva["voci"]
+        scrivi(f, dati)
+    except (OSError, shutil.Error):
+        return False
+    if acceso and NOME_PLUGIN not in _accesi(orsa):  # uninstall toglie anche la voce in enabledPlugins
+        _claude("enable", NOME_PLUGIN, timeout=120)
+    elif not acceso and plugin_acceso(orsa):
+        _claude("disable", NOME_PLUGIN, timeout=120)
+    _via_riserva(riserva)
+    return str(installato(orsa).get("installPath") or "") == str(riserva["percorso"])
+
+
+def _accesi(orsa: Path) -> set:
+    """I plugin che settings.json dice accesi (enabledPlugins a true)."""
+    return {k for k, v in (leggi(orsa / "settings.json").get("enabledPlugins") or {}).items() if v is True}
 
 
 ESITI_PLUGIN = re.compile(r"(APPLICATO|GIÀ AGGIORNATO|POSSIBILE COMPROMISSIONE|FIRMA NON VERIFICABILE|NESSUN RILASCIO|"

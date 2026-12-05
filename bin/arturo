@@ -672,7 +672,7 @@ COMANDI = {
     "diagnosi": ("diagnosi", "percorsi spariti e file sparsi di un progetto, in sola lettura (/diagnosi)"),
     "profili": ("profili", "avvisa quando questa config di Claude Code usa file di un'altra config (personale e azienda): controlla"),
     "sandbox": ("sandbox", "la sandbox di Claude Code, spenta di default: i comandi leggono e scrivono solo dove serve, le chiavi restano fuori: stato, accendi, spegni"),
-    "impostazioni": ("impostazioni","col plugin, le voci di Arturo in settings.json (permessi, barra, stile): stato, applica, adotta"),
+    "impostazioni": ("impostazioni","col plugin, le voci di Arturo in settings.json (permessi, barra, stile): stato, applica, adotta, togli"),
     "migra": ("migra", "porta Arturo dal clone in ~/.claude al plugin: --prova (il rapporto), la migrazione, indietro"),
     "aggiornamenti": ("aggiornamenti", "Arturo si aggiorna da solo alla chiusura, solo coi rilasci firmati: stato, controlla, applica, manuali, automatici"),
 }
