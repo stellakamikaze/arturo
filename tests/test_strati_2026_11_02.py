@@ -76,9 +76,10 @@ AMMESSI_ST08 = {
     "bin/aggiornamenti.py": None,
     "bin/personale.py": None,  # lo lancia l'aggiornamento a metà: autonomo come lui
     # Le guardie non importano radici.py (un import fallito le spegnerebbe): il loro .local sta
-    # nella home vera, ~/.claude/arturo, col vecchio ~/.claude/hooks come ripiego (#4531).
-    "hooks/exfil-guard.py": r'claude = Path\.home\(\) / "\.claude"$',
-    "hooks/web-egress-guard.py": r'claude = Path\.home\(\) / "\.claude"$',
+    # nella cartella della persona, ~/.claude/arturo o quella di CLAUDE_CONFIG_DIR (rilievo n. 35), col vecchio
+    # ~/.claude/hooks come ripiego (#4531).
+    "hooks/exfil-guard.py": r'claude = Path\(os\.environ\.get\("CLAUDE_CONFIG_DIR"\) or Path\.home\(\) / "\.claude"\)$',
+    "hooks/web-egress-guard.py": r'claude = Path\(os\.environ\.get\("CLAUDE_CONFIG_DIR"\) or Path\.home\(\) / "\.claude"\)$',
 }
 
 

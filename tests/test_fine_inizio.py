@@ -115,6 +115,8 @@ F45 revisione del 4/12/2026, rilievo n. 27 e doppione 4: /fine fa suo un salvata
 sessione, o della sessione chiusa prima di questa nello stesso progetto. Uno scritto a sessione aperta, di un
 altro progetto o senza la trascrizione di questa sessione si legge e basta. La regola sta solo in
 bin/fine-assorbi.py, che il blocco di "Dove va l'handoff" lancia.
+F46 revisione del 4/12/2026, rilievo n. 35: con CLAUDE_CONFIG_DIR bin/inventario-sessione.py cerca la trascrizione
+nella cartella di Claude Code, non in ~/.claude/projects.
 
 Dal 3/11/2026 (#4190) /fine tiene in shared/ i blocchi di un caso solo: il modello dell'handoff
 (shared/fine-handoff.md) e il passo del worktree (shared/fine-worktree.md). F08, F13, F16 e F19 leggono
@@ -2103,6 +2105,24 @@ def test_f45(repo: Path) -> None:
     con_lab(repo, prova)
 
 
+def test_f46(repo: Path) -> None:
+    """Con CLAUDE_CONFIG_DIR l'inventario trova la trascrizione lì (rilievo n. 35)."""
+    script = serve(repo, "bin/inventario-sessione.py", "F46")
+    with tempfile.TemporaryDirectory() as d:
+        casa, config = Path(d) / "casa", Path(d) / "config"
+        cartella = config / "projects" / "p"
+        cartella.mkdir(parents=True)
+        casa.mkdir()
+        riga = {"timestamp": "2026-12-04T09:00:00.000Z", "cwd": str(casa), "message": {"content": [
+            {"type": "tool_use", "id": "t1", "name": "Write", "input": {"file_path": str(casa / "nota.txt")}}]}}
+        (cartella / "s-config.jsonl").write_text(json.dumps(riga) + "\n", encoding="utf-8")
+        env = {k: v for k, v in os.environ.items() if k not in ("ARTURO_RADICE", "CLAUDE_CODE_SESSION_ID")}
+        env.update(HOME=str(casa), USERPROFILE=str(casa), CLAUDE_CONFIG_DIR=str(config))
+        r = subprocess.run([sys.executable, "-B", str(script), "--session", "s-config", "--json"], cwd=str(casa),
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, timeout=60)
+        assert r.returncode == 0, f"F46 con CLAUDE_CONFIG_DIR l'inventario non trova la trascrizione: {r.stderr!r}"
+
+
 TESTS = {"F01": test_f01, "F02": test_f02, "F03": test_f03, "F04": test_f04, "F05": test_f05,
          "F06": test_f06, "F07": test_f07, "F08": test_f08, "F09": test_f09, "F10": test_f10,
          "F11": test_f11, "F12": test_f12, "F13": test_f13, "F14": test_f14, "F15": test_f15,
@@ -2112,7 +2132,7 @@ TESTS = {"F01": test_f01, "F02": test_f02, "F03": test_f03, "F04": test_f04, "F0
          "F29": test_f29, "F30": test_f30, "F31": test_f31, "F32": test_f32,
          "F33": test_f33, "F34": test_f34, "F35": test_f35, "F36": test_f36, "F37": test_f37,
          "F38": test_f38, "F39": test_f39, "F40": test_f40, "F41": test_f41, "F42": test_f42,
-         "F43": test_f43, "F44": test_f44, "F45": test_f45}
+         "F43": test_f43, "F44": test_f44, "F45": test_f45, "F46": test_f46}
 
 
 def main() -> int:
