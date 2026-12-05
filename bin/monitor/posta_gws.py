@@ -172,6 +172,16 @@ def autenticata(risultati, mittente):
     if not risultati:
         return False
     primo = re.sub(r"\s+", " ", risultati[0]).strip()
+    # Le stringhe tra virgolette e i commenti tra parentesi li sceglie chi manda (smtp.mailfrom="a; dmarc=pass"@x):
+    # si tolgono prima di leggere i risultati, come vuole la grammatica dell'intestazione (RFC 8601).
+    primo = re.sub(r'"(?:[^"\\]|\\.)*"', '""', primo)
+    while True:
+        senza = re.sub(r"\((?:[^()\\]|\\.)*\)", " ", primo)
+        if senza == primo:
+            break
+        primo = senza
+    if re.search(r'["()]', primo.replace('""', "")):
+        return False
     if primo.split(";", 1)[0].strip().lower() != SERVER_GOOGLE:
         return False
     if re.search(r"(?:^|;)\s*dmarc=pass\b", primo, re.I):
