@@ -1629,9 +1629,14 @@ def _dentro_la_cartella(cmd0, toks, base_cwd, ignote=None):
     out = []
     for sorgente in sorgenti:
         nome_scritto = os.path.basename(sorgente.rstrip("/\\"))
-        if ignote is not None and (sorgente in (".", "..") or sorgente.endswith(("/", "\\", "/.", "\\."))
-                                   or _GLOB_RE.search(nome_scritto) or "$" in nome_scritto or "`" in nome_scritto):
-            ignote.append(cartella)
+        if ignote is not None:
+            # Il nome che arriva nella cartella: None se non si legge affatto (contenuto copiato, variabile),
+            # il glob se arriva da un glob (`stuff/conf*`).
+            if (sorgente in (".", "..") or sorgente.endswith(("/", "\\", "/.", "\\."))
+                    or "$" in nome_scritto or "`" in nome_scritto):
+                ignote.append((cartella, None))
+            elif _GLOB_RE.search(nome_scritto):
+                ignote.append((cartella, nome_scritto))
         # `cp -R src/. dest/` e `rsync src/ dest/` copiano il contenuto: contano i nomi dentro la sorgente.
         if sorgente in (".", "..") or sorgente.endswith(("/.", "\\.")) or (
                 cmd0 == "rsync" and sorgente.endswith(("/", "\\"))):
@@ -1803,11 +1808,23 @@ def _writes_config(command, cwd, protetto=None, sed=True, cancella=False, crea=F
         dell'utente."""
         return colpisce(parola, base) or (larga and any(_settings_di_progetto(q) for q in _risolti(parola, base, link)))
 
-    def cartella_ignota(parola, base):
+    def cartella_ignota(parola, schema, base):
         """True se una cartella che riceve nomi ignoti sta in un albero protetto o, per la config, contiene
-        o è sopra ~/.claude."""
-        return any(protetto(q) or protetto(os.path.join(q, "x")) or (larga and _contiene_protetti(q, True))
-                   for q in _risolti(parola, base, link))
+        o è sopra ~/.claude. Sopra ~/.claude un glob conta solo se può trovare il nome che porta lì: `cp *.pdf
+        ~/` non crea `~/.claude`, `cp -R proj/ ~/` sì (revisione della PR del rilievo 1)."""
+        claude = _piega(os.path.normpath(os.path.join(_home(), ".claude")))
+        punto = bool(_PUNTO_NEI_GLOB.search(command))
+        for q in _risolti(parola, base, link):
+            if protetto(q) or protetto(os.path.join(q, "x")) or (larga and _contiene_protetti(q, False)):
+                return True
+            if not (larga and _contiene_protetti(q, True)):
+                continue
+            if schema is None:
+                return True
+            figlio = os.path.relpath(claude, _piega(os.path.normpath(q))).split(os.sep)[0]
+            if _combacia(figlio, _piega(schema), punto):
+                return True
+        return False
 
     def cartella_colpita(parola, base, sopra=False):
         return any(protetto(q) or protetto(os.path.join(q, "x")) or _contiene_protetti(q, sopra)
@@ -1918,7 +1935,7 @@ def _writes_config(command, cwd, protetto=None, sed=True, cancella=False, crea=F
                 return True
             # Nomi che non si leggono verso una cartella protetta: chiede senza guardare il disco, che può
             # cambiare prima della copia (`cp -R src/ ~/.claude`, `cp stuff/conf* ~/.claude/`; rilievo 1).
-            if any(cartella_ignota(c, base_cwd) for c in dict.fromkeys(ignote)):
+            if any(cartella_ignota(c, schema, base_cwd) for c, schema in dict.fromkeys(ignote)):
                 return True
         if crea and cmd0 == "mkdir":
             if any(colpisce(t, base_cwd) for t in toks[1:] if not t.startswith("-")):

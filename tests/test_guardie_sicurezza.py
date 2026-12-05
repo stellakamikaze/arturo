@@ -237,8 +237,11 @@ def test_gs07(repo: Path) -> None:
             "cp stuff/conf* ~/.claude/",
             "mkdir -p s9 && printf x > s9/settings.json && cp -R s9/. ~/.claude/",
             "rsync -a s9/ ~/.claude/",
+            # Sopra ~/.claude chiede il glob che può trovare `.claude`, e il contenuto di una cartella.
+            "cp -R stuff/.c* ~/", "cp -R src/ ~/",
         ], [
             "cp -R src/ dist/", "cp *.txt backup/", "cp -R template/. nuovo/", "cp stuff/conf* altrove/",
+            "cp src/*.txt ~/", "mv src/*.txt ~/",
         ])
     con_banco(repo, prova)
 
