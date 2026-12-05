@@ -20,12 +20,13 @@ successivo.
 """
 from __future__ import annotations
 
+import contextlib
 import os
 import tempfile
 import time
 import uuid
 from pathlib import Path
-from typing import Callable, NamedTuple, Optional
+from typing import Callable, Iterator, NamedTuple, Optional
 
 
 def scrivi_atomico(path, testo: str) -> None:
@@ -53,8 +54,8 @@ def scrivi_atomico(path, testo: str) -> None:
 # Un file creato con O_EXCL (o una cartella, per aggiornamento.lock) che dentro ha il pid di chi lo tiene e un
 # segno a caso. Fino al 4/12/2026 fine-coda e sync_transito avevano ognuno la sua copia, e un lucchetto morto si
 # toglieva con unlink: due processi che lo vedevano morto insieme lo toglievano tutti e due, e il secondo toglieva
-# quello appena preso dal primo (rilievo n. 17). Ora si toglie con togli_se_uguale, lo schema del bug 14 di
-# todo_store.Lucchetto e di bin/gate-lucchetto.sh.
+# quello appena preso dal primo (rilievo n. 17). Ora si toglie con togli_se_uguale, che confronta e toglie dentro
+# una guardia del sistema (5/12/2026). Lo usa anche todo_store.Lucchetto.
 
 _OCCUPATO = (FileExistsError, PermissionError) if os.name == "nt" else (FileExistsError,)
 
@@ -119,56 +120,95 @@ def leggi_lucchetto(percorso) -> Optional[str]:
         return None
 
 
-def _rimetti(preso: Path, percorso: Path) -> None:
-    """Rimette al suo posto un lucchetto spostato, senza mai coprire uno più nuovo."""
+@contextlib.contextmanager
+def _guardia(percorso: Path) -> Iterator[None]:
+    """Un solo processo alla volta toglie i lucchetti di questa cartella (5/12/2026).
+
+    È un lucchetto del sistema: lo tiene il processo, e se il processo muore il sistema lo lascia. Fuori da
+    Windows è flock sulla cartella, che non lascia file. Su Windows è msvcrt.locking su `<lucchetto>.togli`,
+    che si cancella all'uscita se nessun altro lo tiene aperto. Se il sistema non lo dà, si va avanti senza."""
+    if os.name == "nt":
+        import msvcrt
+        guardia = percorso.with_name(percorso.name + ".togli")
+        try:
+            fd = os.open(str(guardia), os.O_RDWR | os.O_CREAT, 0o600)
+        except OSError:
+            yield
+            return
+        preso, limite = False, time.time() + 5
+        try:
+            while not preso:
+                try:
+                    msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                    preso = True
+                except OSError:
+                    if time.time() > limite:
+                        break
+                    time.sleep(0.01)
+            yield
+        finally:
+            if preso:
+                try:
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+                except OSError:
+                    pass
+            os.close(fd)
+            try:
+                os.unlink(str(guardia))  # aperto da un altro: resta, e lo toglie l'ultimo
+            except OSError:
+                pass
+        return
+    import fcntl
     try:
-        if preso.is_dir():
-            os.mkdir(str(percorso))  # esclusivo: se c'è già un lucchetto nuovo, resta quello
-            for figlio in preso.iterdir():
-                os.rename(str(figlio), str(percorso / figlio.name))
-            os.rmdir(str(preso))
-        else:
-            os.link(str(preso), str(percorso))  # esclusivo come O_EXCL
-            os.unlink(str(preso))
+        fd = os.open(str(percorso.parent), os.O_RDONLY)
     except OSError:
-        _butta(preso)
+        yield
+        return
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+        except OSError:
+            pass
+        yield
+    finally:
+        os.close(fd)  # chiudere lascia il flock
 
 
-def _butta(preso: Path) -> None:
-    try:
-        if preso.is_dir():
-            for figlio in preso.iterdir():
-                figlio.unlink()
-            preso.rmdir()
-        else:
-            preso.unlink()
-    except OSError:
-        pass
+def _togli(percorso: Path) -> None:
+    """Toglie il lucchetto: il file, o la cartella coi suoi file."""
+    if percorso.is_dir():
+        for figlio in percorso.iterdir():
+            figlio.unlink()
+        percorso.rmdir()
+    else:
+        percorso.unlink()
 
 
 def togli_se_uguale(percorso, letto: str) -> bool:
     """Toglie il lucchetto `percorso` solo se dentro c'è ancora `letto`. True se il posto è libero.
 
-    Il rename sposta su un nome unico: fra due processi che vedono lo stesso lucchetto morto, uno solo lo prende.
-    Se nel file spostato c'è un altro contenuto, fra la lettura e lo spostamento un altro processo ha preso il
-    lucchetto: torna al suo posto, e la funzione dà False."""
+    Il confronto e la cancellazione stanno dentro la guardia della cartella: due processi non tolgono mai insieme.
+    Fino al 5/12/2026 il lucchetto si spostava su un nome unico e si rileggeva lì. Con tre processi il posto
+    restava libero mentre il lucchetto di un altro era spostato: un terzo lo prendeva, il lucchetto spostato non
+    tornava più al suo posto e si perdeva, e due processi stavano dentro insieme (CZ12)."""
     percorso = Path(percorso)
-    preso = percorso.with_name(f"{percorso.name}.{os.getpid()}-{uuid.uuid4().hex[:12]}.vecchio")
-    try:
-        os.rename(str(percorso), str(preso))
-    except FileNotFoundError:
+    with _guardia(percorso):
+        try:
+            ora = leggi_lucchetto(percorso)
+        except OSError:
+            return False
+        if ora is None:
+            return True
+        if ora != letto:
+            return False
+        try:
+            _togli(percorso)
+        except FileNotFoundError:
+            return True
+        except OSError:
+            return False  # Windows: il file è aperto da un altro, vale come occupato
         return True
-    except OSError:
-        return False  # Windows: il file è aperto da un altro, vale come occupato
-    try:
-        ora = leggi_lucchetto(preso)
-    except OSError:
-        ora = None
-    if ora != letto:
-        _rimetti(preso, percorso)
-        return False
-    _butta(preso)
-    return True
 
 
 def prendi_lucchetto(percorso, vecchio: float, attesa: float = 0.0,

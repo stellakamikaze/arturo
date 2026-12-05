@@ -31,7 +31,7 @@ import time
 import uuid
 from pathlib import Path
 sys.path.append(str(Path(os.path.realpath(__file__)).parent.parent / "hooks"))
-from radici import _corto, file_locale, radice_orsa  # noqa: E402
+from radici import _corto, file_locale, radice_orsa, togli_se_uguale  # noqa: E402
 
 VERSIONE_EVENTI = 1
 VERSIONE_VISTA = 1
@@ -496,8 +496,8 @@ class Lucchetto:
     Dentro il file c'e' un segno di chi lo tiene (pid e un numero a caso). Fino al 22/11/2026 il file era
     vuoto (revisione del 20/11, bug 14): due processi che vedevano lo stesso lucchetto vecchio lo toglievano
     tutti e due, e il secondo toglieva quello appena preso dal primo. In piu' chi usciva cancellava il
-    lucchetto anche se nel frattempo era di un altro. Ora un lucchetto vecchio si sposta su un nome unico
-    prima di toglierlo, e si toglie solo se e' ancora vecchio; all'uscita si cancella solo il proprio.
+    lucchetto anche se nel frattempo era di un altro. Ora un lucchetto vecchio si toglie con
+    radici.togli_se_uguale, solo se dentro c'e' ancora il segno letto; all'uscita si cancella solo il proprio.
     """
 
     # I lucchetti che questo thread tiene gia': chi lo riprende dentro il suo blocco (aggiungi, che
@@ -541,44 +541,28 @@ class Lucchetto:
         return time.time() - p.stat().st_mtime > self.VECCHIO
 
     def _togli_se_vecchio(self, segno: str) -> bool:
-        """True se il lucchetto non c'e' piu' e conviene riprovare subito."""
+        """True se il lucchetto non c'e' piu' e conviene riprovare subito.
+
+        Prima si legge il segno e poi l'eta': un lucchetto vecchio al momento dello stat e' vecchio anche al
+        momento della lettura. Poi radici.togli_se_uguale lo toglie solo se dentro c'e' ancora quel segno.
+        Fino al 5/12/2026 il lucchetto si spostava su un nome unico: con tre processi quello spostato si
+        perdeva (CZ12)."""
         try:
+            letto = self.file.read_text(encoding="ascii", errors="replace")
             if not self._vecchio(self.file):
                 return False
         except FileNotFoundError:
             return True
         except _IN_CANCELLAZIONE:
             return False  # Windows: il lucchetto e' appena stato cancellato e non e' ancora sparito (#6622)
-        # Il rename sposta un file solo: fra due processi che vedono lo stesso lucchetto vecchio, uno solo lo prende.
-        preso = self.file.with_name(f"{self.file.name}.{segno}.vecchio")
-        try:
-            os.rename(str(self.file), str(preso))
-        except FileNotFoundError:
-            return True
-        except OSError:
-            return False  # Windows: il file e' aperto da un altro, vale come occupato
-        try:
-            if not self._vecchio(preso):
-                # Fra il controllo e lo spostamento un altro processo l'ha preso: torna al suo posto, senza
-                # sovrascrivere un lucchetto ancora piu' nuovo.
-                try:
-                    os.link(str(preso), str(self.file))
-                except OSError:
-                    pass
-            preso.unlink()
-        except FileNotFoundError:
-            pass
-        return True
+        return togli_se_uguale(self.file, letto)
 
     def __exit__(self, *_):
         if self.dentro:
             return
         Lucchetto._tenuti.__dict__.get("file", set()).discard(str(self.file))
-        try:
-            if self.file.read_text(encoding="ascii", errors="replace") == self.segno:
-                self.file.unlink()
-        except (FileNotFoundError, PermissionError):
-            pass
+        # Solo il proprio, e dentro la stessa guardia di chi toglie i lucchetti vecchi.
+        togli_se_uguale(self.file, self.segno)
 
 
 # Su Windows un .lock appena cancellato da un altro processo risponde PermissionError finche' il

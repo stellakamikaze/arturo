@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CZ01-CZ11: la concorrenza in bin/, dalla revisione di Arturo del 4/12/2026 (rilievi n. 17, 31, 38-42).
+"""CZ01-CZ12: la concorrenza in bin/, dalla revisione di Arturo del 4/12/2026 (rilievi n. 17, 31, 38-42).
 
 Ogni caso lancia processi veri insieme. Un ritardo messo in mezzo al codice (dopo la lettura, prima della
 scrittura) apre la finestra della corsa sempre allo stesso modo: sulla base il caso è rosso a ogni giro.
@@ -25,8 +25,13 @@ CZ10 bin/rotazione.py, intervista.py, spazi.py, storico.py, fascicolo.py, nome.p
      stesso file non usano lo stesso temporaneo (radici.scrivi_atomico, "cosa togliere" del referto).
 CZ11 bin/personale.py hook-precedenti --applica: un disco pieno a metà della scrittura lascia settings.json
      com'era (rilievo n. 42).
+CZ12 hooks/radici.togli_se_uguale e bin/todo_store.Lucchetto con tre processi (5/12/2026): B toglie un lucchetto
+     che ha letto morto, ma intanto A ne ha preso uno nuovo; mentre B lavora, D prova a prendere il posto. Il
+     lucchetto di A resta al suo posto, e D non entra. Prima B spostava il lucchetto di A su un altro nome: D
+     prendeva il posto libero, il lucchetto di A non tornava più e A e D stavano dentro insieme. Il caso gira
+     in un processo solo, con le mosse di A e D messe dentro le letture di B.
 
-Sulla base be7c688 sono rossi tutti e undici.
+Sulla base be7c688 sono rossi tutti e dodici.
 """
 from __future__ import annotations
 
@@ -47,7 +52,7 @@ QUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(QUI))
 from salti_windows import attesi_senza_salti, dichiara  # noqa: E402
 
-CASI = ["CZ01", "CZ02", "CZ03", "CZ04", "CZ05", "CZ06", "CZ07", "CZ08", "CZ09", "CZ10", "CZ11"]
+CASI = ["CZ01", "CZ02", "CZ03", "CZ04", "CZ05", "CZ06", "CZ07", "CZ08", "CZ09", "CZ10", "CZ11", "CZ12"]
 
 
 # --- attrezzi -----------------------------------------------------------------------------------------------
@@ -534,8 +539,67 @@ def cz11(repo: Path, tmp: Path) -> list:
     return []
 
 
+def _prova_a_prendere(percorso: Path, segno: str) -> None:
+    """D: prende il lucchetto solo se il posto è libero (O_EXCL), come fanno i lucchetti veri."""
+    try:
+        fd = os.open(str(percorso), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except OSError:
+        return
+    os.write(fd, segno.encode("ascii"))
+    os.close(fd)
+
+
+def cz12(repo: Path, tmp: Path) -> list:
+    rossi = []
+    radici = modulo(repo, "hooks/radici.py", "radici")
+    # radici.togli_se_uguale: B ha letto "morto", A tiene ora "A-vivo". D prova a entrare mentre B rilegge.
+    cartella = tmp / "r"
+    cartella.mkdir()
+    percorso = cartella / "coda.lock"
+    percorso.write_text("A-vivo\n", encoding="ascii")
+    originale = radici.leggi_lucchetto
+
+    def leggi_con_d(p):
+        _prova_a_prendere(percorso, "D\n")
+        return originale(p)
+    radici.leggi_lucchetto = leggi_con_d
+    try:
+        tolto = radici.togli_se_uguale(percorso, "morto\n")
+    finally:
+        radici.leggi_lucchetto = originale
+    resti = sorted(p.name for p in cartella.iterdir())
+    ora = percorso.read_text(encoding="ascii") if percorso.exists() else None
+    if tolto or ora != "A-vivo\n" or resti != ["coda.lock"]:
+        rossi.append(f"CZ12 togli_se_uguale perde il lucchetto vivo di A: tolto={tolto}, nel posto {ora!r}, file {resti}")
+    # todo_store.Lucchetto: B vede vecchio il lucchetto morto; prima che lo tolga, A ne prende uno nuovo.
+    ts = modulo(repo, "bin/todo_store.py", "todo_store")
+    archivio = tmp / "t" / "eventi.jsonl"
+    archivio.parent.mkdir()
+    blocco = ts.Lucchetto(archivio)
+    blocco.file.write_text("morto", encoding="ascii")
+    vecchio = time.time() - 60
+    os.utime(str(blocco.file), (vecchio, vecchio))
+    chiamate = []
+
+    def vecchio_con_a_e_d(p):
+        chiamate.append(p.name)
+        if len(chiamate) == 1:
+            blocco.file.unlink()          # C toglie il lucchetto morto
+            blocco.file.write_text("A-vivo", encoding="ascii")  # e A prende il posto
+            return True                   # B l'aveva visto vecchio
+        _prova_a_prendere(blocco.file, "D")
+        return False
+    blocco._vecchio = vecchio_con_a_e_d
+    blocco._togli_se_vecchio("B-segno")
+    resti = sorted(p.name for p in archivio.parent.iterdir())
+    ora = blocco.file.read_text(encoding="ascii") if blocco.file.exists() else None
+    if ora != "A-vivo" or resti != ["eventi.jsonl.lock"]:
+        rossi.append(f"CZ12 todo_store.Lucchetto perde il lucchetto vivo di A: nel posto {ora!r}, file {resti}")
+    return rossi
+
+
 FUNZIONI = {"CZ01": cz01, "CZ02": cz02, "CZ03": cz03, "CZ04": cz04, "CZ05": cz05, "CZ06": cz06, "CZ07": cz07,
-            "CZ08": cz08, "CZ09": cz09, "CZ10": cz10, "CZ11": cz11}
+            "CZ08": cz08, "CZ09": cz09, "CZ10": cz10, "CZ11": cz11, "CZ12": cz12}
 
 
 def prova(repo: Path, solo: list | None = None) -> list:
