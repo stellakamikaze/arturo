@@ -13,6 +13,21 @@ modo di lavorare.
 
 ---
 
+## 2026-12-05 — Due sessioni che scrivono insieme non si cancellano più il lavoro
+
+**Cosa cambia**:
+- Due /fine dello stesso progetto che aggiungono insieme una decisione alla scheda la tengono tutte e due.
+- Le note ricordate, le proposte di /scoperta e i file cambiati a mano non perdono voci quando due sessioni
+  scrivono nello stesso momento. Un registro delle note rotto ferma la nota, invece di essere riscritto vuoto.
+- La coda di /fine, il sync e l'aggiornamento alla chiusura usano un lucchetto solo. Due processi che trovano lo
+  stesso lucchetto abbandonato non entrano più insieme.
+- Un'unione di progetti che si ferma a metà rimette i todo al loro posto e non cancella i todo chiusi intanto.
+- Un todo chiuso dopo mezzanotte porta la data del giorno italiano, non quella del giorno prima.
+- `arturo personale hook-precedenti --applica` si ferma con un settings.json di forma sbagliata, prima di copiare
+  i file, e un disco pieno non lascia settings.json a metà.
+
+**Il principio dietro**: chi legge un file per riscriverlo lo tiene chiuso agli altri finché non ha finito.
+
 ## 2026-12-04 — L'avviso di contesto pieno non scatta più all'avvio
 
 **Cosa cambia**: con Claude Code 2.1.336 e successivi la barra dava il contesto quasi pieno a sessione appena aperta, e l'avviso chiedeva di ruotare subito. Ora la barra conta i token che la sessione usa davvero: una sessione nuova parte intorno al 20%.

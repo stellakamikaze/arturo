@@ -7,6 +7,7 @@ fallire per conto suo.
 from __future__ import annotations
 
 import argparse
+import datetime
 import os
 import shutil
 import subprocess
@@ -57,12 +58,15 @@ testo
 """
 
 
-def avviso_novita(repo: Path, viste: str | None, vecchia: str | None) -> str:
+def avviso_novita(repo: Path, viste: str | None, vecchia: str | None, ricordata: str | None = None) -> str:
     with tempfile.TemporaryDirectory(prefix="arturo-l03-") as tmp:
+        if ricordata is not None:
+            (Path(tmp) / "home" / ".claude" / "session-env").mkdir(parents=True)
+            (Path(tmp) / "home" / ".claude" / "session-env" / "novita-ricordata").write_text(ricordata, encoding="utf-8")
         home = Path(tmp) / "home"
         config = home / ".claude"
         (config / "hooks").mkdir(parents=True)
-        (config / "session-env").mkdir()
+        (config / "session-env").mkdir(exist_ok=True)
         shutil.copy(repo / "hooks" / "session-start.sh", config / "hooks" / "session-start.sh")
         (config / "NOVITA.md").write_text(NOVITA_FIXTURE, encoding="utf-8")
         if viste is not None:
@@ -89,6 +93,12 @@ def test_l03(repo: Path) -> None:
     assert got == "", f"L03 controllo: tutte viste, nessun avviso atteso, avviso={got!r}"
     got = avviso_novita(repo, None, "2026-09-02")
     assert "2 aggiornamenti" in got, f"L03 il vecchio segnalibro deve valere come viste fino a quella data, avviso={got!r}"
+    # 5/12/2026: la riga esce una volta a settimana, non a ogni avvio.
+    settimana = datetime.date.today().strftime("%G-W%V")
+    got = avviso_novita(repo, "2026-09-13 — Terza\n", None, settimana + "\n")
+    assert got == "", f"L03 già ricordata questa settimana, nessun avviso atteso, avviso={got!r}"
+    got = avviso_novita(repo, "2026-09-13 — Terza\n", None, "2020-W01\n")
+    assert "3 aggiornamenti" in got, f"L03 ricordata una settimana fa, l'avviso torna, avviso={got!r}"
     novita = read(repo / "commands" / "novita.md")
     assert '>> ~/.claude/session-env/novita-viste' in novita, "L03 /novita non segna le entry una per una"
     assert "novità AAAA-MM-GG — Titolo" in novita, "L03 /novita non passa allo sparring l'intestazione dell'entry"

@@ -73,6 +73,25 @@ mkdir -p "$HOME/.claude/session-env"   # dir gitignored: non esiste su un clone 
 # (docs/strati.md). I comandi scrivono ${ARTURO_CODICE:-$HOME/.claude}/bin/..., mai ~/.claude/bin/...
 ARTURO_CODICE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." 2>/dev/null && pwd)"
 [ -n "$ARTURO_CODICE" ] || ARTURO_CODICE="$HOME/.claude"
+# I passi Python dell'avvio girano in un solo processo (hooks/avvio_passi.py, 5/12/2026): `passo` li mette in coda,
+# `passi_esegui` li lancia e svuota la coda. Su Windows ogni python3 costava 0,07-0,3 s solo per partire, e l'avvio
+# superava il tetto di 7,5 s in più di metà delle sessioni su un PC Windows. Opzioni di un passo: hooks/avvio_passi.py.
+PASSI=()
+passo() { PASSI+=(--passo "$@"); }
+passi_esegui() {
+  local rc=0
+  [ "${#PASSI[@]}" -gt 0 ] || return 0
+  if [ -f "$ARTURO_CODICE/hooks/avvio_passi.py" ]; then
+    printf '%s' "${1:-}" | python3 "$ARTURO_CODICE/hooks/avvio_passi.py" "${PASSI[@]}" 2>/dev/null || rc=$?
+  else
+    rc=1
+  fi
+  PASSI=()
+  return $rc
+}
+# Il git di ~/.claude si chiede una volta: prima lo chiedevano cinque blocchi, un processo git ciascuno.
+CONFIG_GIT=0
+git -C "$HOME/.claude" rev-parse --git-dir >/dev/null 2>&1 && CONFIG_GIT=1
 if [ -n "${CLAUDE_ENV_FILE:-}" ] && [ -n "$ARTURO_CODICE" ] && ! grep -qs 'arturo-bin-nel-path' "$CLAUDE_ENV_FILE"; then
   printf 'export ARTURO_CODICE="%s"; export PATH="%s/bin:$PATH"  # arturo-bin-nel-path\n' \
     "$ARTURO_CODICE" "$ARTURO_CODICE" >> "$CLAUDE_ENV_FILE" 2>/dev/null || true
@@ -155,15 +174,21 @@ echo "DIRECTORY: $PROJECT_ROOT"
 MACCHINA=$(scutil --get ComputerName 2>/dev/null || hostname 2>/dev/null)
 [ -n "$MACCHINA" ] && echo "MACCHINA: $MACCHINA"
 
+# Una sessione sotto .claude/worktrees/ è isolata: la regola dei comandi torna a ogni avvio e dopo un compact
+# (#7254, 5/12/2026). Prima la dava solo /inizio, e si perdeva. Dopo EnterWorktree la dà hub.py post.
+case "$PWD" in
+  */.claude/worktrees/*) passo "$ARTURO_CODICE/hooks/regola-worktree.py" riga ;;
+esac
+
 # Il nome scelto dalla persona per Arturo (bin/nome.py, Fase F3 del piano della catena, #5711): sta
 # nell'Orsa, in personale/nome.txt. Senza il file non stampa niente. Anche dopo un compact.
 if [ -f "$ORSA_RADICE/personale/nome.txt" ] && [ -f "$ARTURO_CODICE/bin/nome.py" ]; then
-  python3 "$ARTURO_CODICE/bin/nome.py" riga 2>/dev/null || true
+  passo "$ARTURO_CODICE/bin/nome.py" riga
 fi
 
 # Una config che usa file di un'altra config (bin/profili.py, #7120): con due account sullo stesso computer
 # i testi personali entravano nelle sessioni dell'azienda. Senza collegamenti verso un'altra config tace.
-[ -f "$ARTURO_CODICE/bin/profili.py" ] && { python3 "$ARTURO_CODICE/bin/profili.py" riga 2>/dev/null || true; }
+[ -f "$ARTURO_CODICE/bin/profili.py" ] && passo "$ARTURO_CODICE/bin/profili.py" riga
 
 # La barra in basso (statusline.js) gira con node, e scrive le metriche che legge l'avviso sul contesto
 # (context-monitor.py, dentro hub.py post dal 23/11/2026).
@@ -174,8 +199,8 @@ command -v node >/dev/null 2>&1 \
 # Le guardie leggono il comando con python3. `command -v` non basta: su Windows il python3 del
 # Microsoft Store esiste ed esce 49 senza eseguire niente. Allora il dispatcher chiede conferma a ogni
 # comando, e qui si dice perché (revisione del 10/11/2026, HK-2).
-python3 -c '' >/dev/null 2>&1 \
-  || echo "PYTHON: manca un python3 che funziona: ogni comando della shell chiede conferma. Dillo a Claude: installa Python da python.org, poi riapri Claude Code."
+# Il controllo gira solo se il primo lotto di passi fallisce: un python3 in più a ogni avvio costava 0,1 s.
+PYTHON_RIGA="PYTHON: manca un python3 che funziona: ogni comando della shell chiede conferma. Dillo a Claude: installa Python da python.org, poi riapri Claude Code."
 
 # Dopo un compact il contesto e' stato riassunto: un riepilogo che la persona puo' controllare,
 # poi il lavoro riprende da solo, come nella rotazione (segnalazione n. 100, #6555, 27/11/2026):
@@ -189,23 +214,25 @@ if printf '%s' "$HOOK_INPUT" | grep -qE '"source"[[:space:]]*:[[:space:]]*"compa
   echo "COMPACT APPENA AVVENUTO: il riassunto può aver perso dettagli. Riepiloga in poche righe file modificati, comandi di test e build, decisioni, task pendenti e ultimo errore. Poi riprendi da solo il lavoro in corso, come nella rotazione, senza chiedere un via. Ti fermi solo se prima del compact aspettavi una risposta della persona o eri a un freno."
   # Il riassunto può perdere una correzione della persona: torna intera da qui (#4099).
   if [ -f "$ARTURO_CODICE/bin/correzioni.py" ]; then
-    printf '%s' "$HOOK_INPUT" | python3 "$ARTURO_CODICE/bin/correzioni.py" blocco 2>/dev/null || true
+    passo --stdin "$ARTURO_CODICE/bin/correzioni.py" blocco
   fi
 fi
 
 # Reminder context management
 # La soglia vera viene da bin/rotazione.py (arturo rotazione N, 23/11/2026), che stampa anche, una volta,
 # l'avviso della rotazione nuova per chi usava già Arturo. Senza python3 resta la riga di Arturo.
-CONTEXT_RIGA=$([ -f "$ARTURO_CODICE/bin/rotazione.py" ] && python3 "$ARTURO_CODICE/bin/rotazione.py" riga 2>/dev/null)
-if [ -n "$CONTEXT_RIGA" ]; then
-  printf '%s\n' "$CONTEXT_RIGA"
-else
-  echo "CONTEXT: a compito chiuso con una traccia (commit, file, decisione, todo) Arturo fa commit, push e chiude il todo, poi parte col passo dopo nello stesso contesto. /fine --rotazione parte solo dopo l'avviso CONTEXT WARNING (contesto oltre il 50%) o dalle 18. Il tool ruota (mod rotazione) segue sempre: una domanda alla persona viaggia con la rotazione. Senza il mod, all'avviso il compito si chiude e si salva con /fine."
-fi
+CONTEXT_RISERVA="CONTEXT: a compito chiuso con una traccia (commit, file, decisione, todo) Arturo fa commit, push e chiude il todo, poi parte col passo dopo nello stesso contesto. /fine --rotazione parte solo dopo l'avviso CONTEXT WARNING (contesto oltre il 50%) o dalle 18. Il tool ruota (mod rotazione) segue sempre: una domanda alla persona viaggia con la rotazione. Senza il mod, all'avviso il compito si chiude e si salva con /fine."
+passo --riserva="$CONTEXT_RISERVA" "$ARTURO_CODICE/bin/rotazione.py" riga
 
 # La mappa dei ruoli (strati F6, #4536): quale skill fa quale lavoro, dalla riga `ruolo:` delle skill di
 # Arturo e dell'Orsa. Senza ruoli la riga non esce.
-[ -f "$ARTURO_CODICE/bin/ruoli.py" ] && python3 "$ARTURO_CODICE/bin/ruoli.py" riga 2>/dev/null
+[ -f "$ARTURO_CODICE/bin/ruoli.py" ] && passo "$ARTURO_CODICE/bin/ruoli.py" riga
+# Primo lotto. Se fallisce, python3 non parte: la riga PYTHON se il controllo lo conferma, e la riga CONTEXT di
+# riserva, che prima usciva anche quando rotazione.py non stampava niente.
+if ! passi_esegui "$HOOK_INPUT"; then
+  python3 -c '' >/dev/null 2>&1 || echo "$PYTHON_RIGA"
+  printf '%s\n' "$CONTEXT_RISERVA"
+fi
 
 # Avvisi Git locali: nessuna rete, nessun comando in background.
 if git -C "$PROJECT_ROOT" rev-parse --git-dir >/dev/null 2>&1; then
@@ -220,7 +247,7 @@ fi
 # Lo stesso controllo su ~/.claude: un aggiornamento o un /fine fermi a metà rebase lasciano la config
 # in uno stato che ogni sessione legge (30/10/2026).
 if [[ "$(cd "$PROJECT_ROOT" 2>/dev/null && pwd -P)" != "$(cd "$HOME/.claude" 2>/dev/null && pwd -P)" ]] \
-   && git -C "$HOME/.claude" rev-parse --git-dir >/dev/null 2>&1; then
+   && [ "$CONFIG_GIT" = 1 ]; then
   REBASE_MERGE=$(git -C "$HOME/.claude" rev-parse --git-path rebase-merge 2>/dev/null)
   REBASE_APPLY=$(git -C "$HOME/.claude" rev-parse --git-path rebase-apply 2>/dev/null)
   case "$REBASE_MERGE" in /*|?:*) ;; *) REBASE_MERGE="$HOME/.claude/$REBASE_MERGE" ;; esac
@@ -238,19 +265,17 @@ fi
 # Config integra: un settings.json rotto spegne tutte le guardie senza avvisare.
 # L'esito passa a deriva.py più sotto, che prima rifaceva gli stessi sei git (#6370): solo con un'uscita
 # 0 o 1, cioè un controllo arrivato in fondo.
-CONFIG_ESITO=""
+# Il controllo gira nel secondo lotto di passi (--config), che passa da solo l'esito al passo --deriva.
 if [ -f "$ARTURO_CODICE/hooks/controlla-config.py" ]; then
-  CONFIG_RIGHE=$(python3 "$ARTURO_CODICE/hooks/controlla-config.py" --quiet "$HOME/.claude" 2>/dev/null)
-  case $? in 0|1) CONFIG_ESITO=fatto ;; esac
-  [ -n "$CONFIG_RIGHE" ] && printf '%s\n' "$CONFIG_RIGHE"
+  passo --config "$ARTURO_CODICE/hooks/controlla-config.py" --quiet "$HOME/.claude"
 fi
-if git -C "$HOME/.claude" rev-parse --git-dir >/dev/null 2>&1 && ! git -C "$HOME/.claude" symbolic-ref -q HEAD >/dev/null 2>&1; then
+if [ "$CONFIG_GIT" = 1 ] && ! git -C "$HOME/.claude" symbolic-ref -q HEAD >/dev/null 2>&1; then
   echo "CONFIG: ~/.claude non sta su un branch (HEAD scollegato): i commit di /fine non finirebbero su main. Chiedi a Claude di riportarla su main."
 fi
 # File della config cambiati e non salvati in git: lavoro di un'altra sessione o rimasto da
 # ieri. I file nuovi non contano: molti sono dati locali che git ignora o non deve vedere. Non
 # contano neanche gli archivi della persona, che non fermano l'aggiornamento (bin/aggiorna-applica.sh).
-if git -C "$HOME/.claude" rev-parse --git-dir >/dev/null 2>&1; then
+if [ "$CONFIG_GIT" = 1 ]; then
   SPORCHI=$(git -C "$HOME/.claude" status --porcelain --untracked-files=no -- . ':!data/handoffs' ':!data/todo' ':!data/memory' 2>/dev/null | wc -l | tr -d ' ')
   if [ "${SPORCHI:-0}" -gt 0 ]; then
     echo "CONFIG: $SPORCHI file di ~/.claude modificati e non salvati in git (lavoro di un'altra sessione o rimasto da ieri). Chiedi a Claude cosa sono prima di aggiornare."
@@ -273,7 +298,7 @@ if [ -f "$BANCHI_ESITO" ] && [ "$(sed -n '1p' "$BANCHI_ESITO" 2>/dev/null)" = "R
   BANCHI_RILANCIO=1
 fi
 if [ "${ARTURO_BANCHI_AVVIO:-1}" != "0" ] && [ -f "$HOME/.claude/tests/banchi-avvio.sh" ] \
-   && git -C "$HOME/.claude" rev-parse --git-dir >/dev/null 2>&1; then
+   && [ "$CONFIG_GIT" = 1 ]; then
   if [ ! -f "$BANCHI_ESITO" ] || [ "$BANCHI_RILANCIO" = 1 ] || [ -n "$(find "$BANCHI_ESITO" -mmin +720 2>/dev/null)" ]; then
     BANCHI_LOCK="$HOME/.claude/cache/banchi.lock"
     mkdir -p "$HOME/.claude/cache" 2>/dev/null
@@ -298,7 +323,7 @@ if [ "${ARTURO_BANCHI_AVVIO:-1}" != "0" ] && [ -f "$HOME/.claude/tests/banchi-av
   fi
 fi
 
-if git -C "$HOME/.claude" rev-parse --git-dir >/dev/null 2>&1; then
+if [ "$CONFIG_GIT" = 1 ]; then
   MARCATORE="$HOME/.claude/session-env/ultimo-fetch"            # ultimo tentativo
   RIUSCITO="$HOME/.claude/session-env/ultimo-fetch-riuscito"     # ultimo fetch riuscito
   PRIMO="$HOME/.claude/session-env/primo-fetch-tentato"          # primo tentativo senza un riuscito
@@ -370,7 +395,7 @@ if git -C "$HOME/.claude" rev-parse --git-dir >/dev/null 2>&1; then
     # ARTURO_AVVIO: il "source" dell'hook. Il rinvio si installa solo con "startup", mai dopo /clear,
     # /compact o una ripresa, col processo di prima vivo (#4732, 4/11/2026).
     ARTURO_AVVIO="$(printf '%s' "$HOOK_INPUT" | sed -n 's/.*"source"[[:space:]]*:[[:space:]]*"\([a-z]*\)".*/\1/p' | head -n 1)"
-    ARTURO_AVVIO="$ARTURO_AVVIO" ARTURO_BASH="$BASH" python3 "$ARTURO_CODICE/bin/aggiornamenti.py" stato 2>/dev/null || true
+    passo ARTURO_AVVIO="$ARTURO_AVVIO" ARTURO_BASH="$BASH" "$ARTURO_CODICE/bin/aggiornamenti.py" stato
   elif [ "${BEHIND:-0}" -gt 0 ]; then
     # Senza la verifica della firma /aggiorna non applica niente (17/10/2026, #3504): main non si applica mai.
     echo "ARTURO: manca bin/aggiornamenti.py, che verifica la firma dei rilasci: finche' non torna, nessun aggiornamento si installa. Si rimette con: git -C ~/.claude restore bin/aggiornamenti.py"
@@ -379,8 +404,8 @@ elif [ -f "$ARTURO_CODICE/bin/aggiornamenti.py" ] && [ ! -e "$ARTURO_CODICE/.git
   # Col plugin ~/.claude di solito non è un repository, e l'avvio deve dire lo stesso che c'è un rilascio
   # nuovo (#4897, 6/11/2026). Senza .git accanto al codice gira solo il ramo del plugin di aggiornamenti.py.
   # ARTURO_SESSIONE: l'id della sessione, per il segno della versione che la barra confronta con quella installata.
-  ARTURO_SESSIONE="$(printf '%s' "$HOOK_INPUT" | sed -n 's/.*"session_id"[[:space:]]*:[[:space:]]*"\([A-Za-z0-9_-]*\)".*/\1/p' | head -n 1)" \
-    python3 "$ARTURO_CODICE/bin/aggiornamenti.py" stato 2>/dev/null || true
+  passo ARTURO_SESSIONE="$(printf '%s' "$HOOK_INPUT" | sed -n 's/.*"session_id"[[:space:]]*:[[:space:]]*"\([A-Za-z0-9_-]*\)".*/\1/p' | head -n 1)" \
+    "$ARTURO_CODICE/bin/aggiornamenti.py" stato
 fi
 
 # Canale novità: se NOVITA.md ha una entry più recente dell'ultima vista, segnala.
@@ -426,43 +451,47 @@ if [ -f "$NOVITA_FILE" ]; then
       if (!(voce in vista)) n++
     }
     END { print n + 0 }' "$NOVITA_FILE" 2>/dev/null)
-  if [ "${NON_VISTE:-0}" -gt 0 ]; then
+  # Una volta a settimana (5/12/2026, revisione delle notifiche): la stessa riga a ogni avvio era rumore, con
+  # 263 voci ripetute per giorni. La settimana dell'ultima volta sta in session-env/novita-ricordata.
+  NOVITA_SETTIMANA=$(date +%G-W%V)
+  NOVITA_RICORDATA="$HOME/.claude/session-env/novita-ricordata"
+  if [ "${NON_VISTE:-0}" -gt 0 ] && [ "$(cat "$NOVITA_RICORDATA" 2>/dev/null)" != "$NOVITA_SETTIMANA" ]; then
+    mkdir -p "$HOME/.claude/session-env" 2>/dev/null
+    echo "$NOVITA_SETTIMANA" > "$NOVITA_RICORDATA" 2>/dev/null
     echo "NOVITA': $NON_VISTE aggiornamenti dell'harness non ancora letti (ultimo: $ULTIMA_NOVITA) — digita /novita per fartelo raccontare"
   fi
 fi
 
 # Auto-load selettivo memory (just-in-time: mostra indice, non carica contenuti)
 if [ -x /usr/bin/python3 ] || command -v python3 >/dev/null 2>&1; then
-    python3 "$ARTURO_CODICE/hooks/memory-autoload.py" 2>/dev/null || true
+    passo "$ARTURO_CODICE/hooks/memory-autoload.py"
 fi
 # Il progetto della cartella (segnalazione n. 70, #5599): una sessione aperta senza /inizio si fidava di una
 # riga di stato vecchia nel CLAUDE.md, e non vedeva l'handoff del giorno né un todo di Claude fermo da cinque
 # giorni. arturo contesto --avvio li nomina, senza rete; senza handoff recente e senza todo fermi tace.
-[ -f "$ARTURO_CODICE/bin/contesto.py" ] && { python3 "$ARTURO_CODICE/bin/contesto.py" --avvio 2>/dev/null || true; }
+[ -f "$ARTURO_CODICE/bin/contesto.py" ] && passo "$ARTURO_CODICE/bin/contesto.py" --avvio
 
 # Deriva (hooks/deriva.py): file e hook di Arturo cambiati o spenti, config rotta. Una riga solo se
 # c'è da fare; registra per la telemetria l'elenco quando cambia. Prima dell'avvio della telemetria,
 # così una config rotta parte con l'invio di questa sessione.
+# L'esito di controlla-config.py gli arriva dal passo --config (#6370: prima rifaceva gli stessi sei git).
 if [ -f "$ARTURO_CODICE/hooks/deriva.py" ]; then
-  if [ "$CONFIG_ESITO" = fatto ]; then
-    ARTURO_CONFIG_CONTROLLATA=1 ARTURO_CONFIG_RIGHE="$CONFIG_RIGHE" \
-      python3 "$ARTURO_CODICE/hooks/deriva.py" "$HOME/.claude" 2>/dev/null || true
-  else
-    python3 "$ARTURO_CODICE/hooks/deriva.py" "$HOME/.claude" 2>/dev/null || true
-  fi
+  passo --deriva "$ARTURO_CODICE/hooks/deriva.py" "$HOME/.claude"
 fi
 
 # Chi ha ancora il clone in ~/.claude (strati F4, 5/11/2026): una riga al giorno su come passare al plugin.
 # Col plugin migra.py non stampa niente.
 if [ -f "$ARTURO_CODICE/bin/migra.py" ]; then
-  python3 "$ARTURO_CODICE/bin/migra.py" avviso 2>/dev/null || true
+  passo "$ARTURO_CODICE/bin/migra.py" avviso
 fi
 
 # Telemetria (bin/telemetria.py): registra la sessione senza rete, avvisa la persona una
 # volta sola e lancia l'invio in background al massimo ogni 6 ore. Non ferma mai l'avvio.
 if [ -f "$ARTURO_CODICE/bin/telemetria.py" ]; then
-  python3 "$ARTURO_CODICE/bin/telemetria.py" avvio 2>/dev/null || true
+  passo "$ARTURO_CODICE/bin/telemetria.py" avvio
 fi
+# Secondo lotto: controllo della config, aggiornamenti, memoria, contesto, deriva, migrazione e telemetria.
+passi_esegui || true
 
 # Invito a finire /setup (23/10/2026): nella telemetria una persona ha installato e non l'ha mai lanciato,
 # un'altra si è fermata prima della fase 9. Una volta al giorno, solo in un'installazione vera senza il

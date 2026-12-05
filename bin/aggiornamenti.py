@@ -686,10 +686,16 @@ def cmd_applica(r: Path, ammesse: int = 0, fare=None, occupato: int = 0) -> int:
         blocco.mkdir()
     except FileExistsError:
         try:
+            letto = _testo_lucchetto(blocco)
             if not _lucchetto_orfano(blocco) and time.time() - blocco.stat().st_mtime < 900:
                 return occupato  # un'altra applicazione è in corso
-            shutil.rmtree(str(blocco), ignore_errors=True)
+            # Un lucchetto orfano si toglie solo se è ancora quello letto: prima lo toglieva con rmtree chiunque
+            # lo vedesse orfano, anche il lucchetto appena preso da un'altra chiusura (rilievo n. 38).
+            if not _togli_orfano(blocco, letto):
+                return occupato
             blocco.mkdir()
+        except FileExistsError:
+            return occupato
         except OSError:
             return 1
     except OSError:
@@ -697,6 +703,8 @@ def cmd_applica(r: Path, ammesse: int = 0, fare=None, occupato: int = 0) -> int:
     senza_pid = False
     try:
         (blocco / "pid").write_text(str(os.getpid()), encoding="utf-8")
+    except FileNotFoundError:
+        return occupato  # un'altra chiusura ha appena spostato la cartella per controllarla: resta sua
     except OSError:
         senza_pid = True
     # Due processi possono aver visto lo stesso lucchetto orfano: resta quello che rilegge il proprio pid.
@@ -708,6 +716,24 @@ def cmd_applica(r: Path, ammesse: int = 0, fare=None, occupato: int = 0) -> int:
         # Solo il lucchetto proprio: dopo 900 secondi un altro processo può averlo preso (review del 10/11/2026).
         if _pid_lucchetto(blocco) == os.getpid() or (senza_pid and not (blocco / "pid").exists()):
             shutil.rmtree(str(blocco), ignore_errors=True)
+
+
+def _testo_lucchetto(blocco: Path) -> str:
+    try:
+        return (blocco / "pid").read_text(encoding="ascii", errors="replace")
+    except FileNotFoundError:
+        return ""
+
+
+def _togli_orfano(blocco: Path, letto: str) -> bool:
+    """Toglie il lucchetto orfano con radici.togli_se_uguale: rename su un nome unico e rilettura del pid.
+    Una copia vecchia riceve questo script prima di hooks/radici.py (_moduli): lì, per quel giro, il modo di prima."""
+    try:
+        from radici import togli_se_uguale  # noqa: PLC0415
+    except ImportError:
+        shutil.rmtree(str(blocco), ignore_errors=True)
+        return True
+    return togli_se_uguale(blocco, letto)
 
 
 def _pid_lucchetto(blocco: Path) -> int:

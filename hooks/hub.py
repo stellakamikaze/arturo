@@ -83,6 +83,8 @@ TABELLA = {
         (EDIT + "|Bash", None, "hooks/memory-write-scanner.py", [], 6, None),
         # context-monitor.py (ex context-monitor.js, #6492 B5): un processo node in meno dopo ogni Bash e Edit.
         (EDIT + "|Bash", None, "hooks/context-monitor.py", [], 5, None),
+        # La regola dei comandi nel worktree, appena la sessione si isola (#7254): la dava solo /inizio.
+        ("EnterWorktree", None, "hooks/regola-worktree.py", [], 5, None),
     ],
     "postfail": [
         ("", None, "bin/telemetria.py", ["esito"], 10, "telemetria-attese"),
