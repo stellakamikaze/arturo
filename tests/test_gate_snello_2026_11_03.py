@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GS01-GS16: il gate snello (3/11/2026), cioè tests/esegui_gate.py che fa girare i lavori del gate in parallelo.
+"""GS01-GS17: il gate snello (3/11/2026), cioè tests/esegui_gate.py che fa girare i lavori del gate in parallelo.
 
 GS01 un lavoro rosso non ferma gli altri: due rossi in liste diverse (un banco e una controprova) escono
      tutti e due nel rapporto, i verdi girano lo stesso e l'esecutore esce 1.
@@ -36,6 +36,9 @@ GS15 le parti seguono tests/gate-pesi.json: il lavoro pesante sta da solo nella 
      elenchi gira solo nella parte 1: nelle altre un elenco incompleto non fa rosso due volte.
 GS16 con --toccati un veleno oltre VELENO_PESANTE secondi nei pesi aspetta il rilascio, e la riga lo dice; il
      suo banco e i veleni leggeri girano. Con --rilascio gira anche il veleno pesante (1/12/2026).
+GS17 con la cartella del gate dentro un repository git, git lanciato da un banco non risale fino a quel
+     repository: le fixture prendevano il suo nome e il gate dava rossi che non venivano dal codice
+     (revisione del 4/12/2026, rilievo n. 52).
 
 Ogni caso gira su un repository finto con banchi finti, così misura l'esecutore e non i banchi veri.
 Con --avvelena girano tre esecutori rotti. Uno ignora il codice d'uscita dei lavori: GS01 e GS04 devono
@@ -43,7 +46,8 @@ essere rossi. Uno salta sempre le controprove: rossi GS05, GS06 e GS07. Uno non 
 Uno non confronta gli elenchi: rosso GS09. Uno dà a ogni parte tutti i lavori: rossi GS14 e GS15. Uno ignora
 i pesi: rosso GS15. Uno confronta gli elenchi in ogni parte: rosso GS15. Uno passa ai banchi l'ambiente intero: rosso GS10. Uno non passa
 la base del sito utente: rosso GS11. Uno confronta sempre da HEAD: rosso GS12. Uno non rimanda mai i veleni
-pesanti: rosso GS16. Uno li rimanda anche al rilascio: rosso GS16.
+pesanti: rosso GS16. Uno li rimanda anche al rilascio: rosso GS16. Uno non ferma git alla cartella dei worker:
+rosso GS17.
 
 Sulla base 177852f ogni controllo deve fallire con un AssertionError che comincia con il suo codice.
 """
@@ -89,6 +93,10 @@ BANCHI["sito.py"] = (
     "try:\n    import gs11_modulo  # noqa: F401\n    visto = True\nexcept ImportError:\n    visto = False\n"
     "Path(os.environ['GS_OUT'], 'sito.json').write_text(json.dumps("
     "{'visto': visto, 'base': os.environ.get('PYTHONUSERBASE'), 'vera': os.environ.get('ARTURO_GATE_HOME_VERA')}))\n")
+BANCHI["risale.py"] = (
+    "import json, os, subprocess, tempfile\nfrom pathlib import Path\n"
+    "p = subprocess.run(['git', 'rev-parse', '--show-toplevel'], cwd=tempfile.mkdtemp(), capture_output=True, text=True)\n"
+    "Path(os.environ['GS_OUT'], 'risale.json').write_text(json.dumps({'rc': p.returncode, 'cima': p.stdout.strip()}))\n")
 BANCHI["aiuto.py"] = "VALORE = 1\n"
 BANCHI["usa_aiuto.py"] = "import aiuto\nprint('PASS', aiuto.VALORE)\n"
 SALTO = "        if not rilascio and x.impronta and impronte.get(x.id) == x.impronta:\n"
@@ -105,6 +113,7 @@ VELENI = (
     (("GS15",), "if a.elenchi and parte == 1 and not", "if a.elenchi and not"),
     (("GS16",), 'x.tipo == "veleno" and v_pesi.get(x.id, 0.0) > VELENO_PESANTE]', "False]"),
     (("GS16",), "        if not rilascio:\n            v_pesi", "        if True:\n            v_pesi"),
+    (("GS17",), '        e["GIT_CEILING_DIRECTORIES"] = str(self.dir.parent)\n', "        pass\n"),
 )
 
 
@@ -447,10 +456,23 @@ def test_gs16(esecutore: Path) -> None:
             f"GS16 al rilascio il veleno pesante non gira: rc {r.returncode} {fatti} {r.stdout[-300:]!r}"
 
 
+def test_gs17(esecutore: Path) -> None:
+    with tempfile.TemporaryDirectory() as t:
+        # La cartella che contiene repository finto e fixture è a sua volta un repository: come un TMPDIR sotto ~/.claude.
+        subprocess.run(["git", "init", "-q", t], env=dict(os.environ, **GIT_ENV), check=True, capture_output=True)
+        lab = Lab(Path(t), esecutore)
+        uscite = Path(t) / "uscite"
+        uscite.mkdir()
+        r = lab.esegui("--banchi", "risale.py", env={"GS_OUT": str(uscite)})
+        assert r.returncode == 0, f"GS17 l'esecutore esce {r.returncode}: {(r.stdout + r.stderr)[-400:]}"
+        visto = json.loads((uscite / "risale.json").read_text(encoding="utf-8"))
+        assert visto["rc"] != 0, f"GS17 git lanciato da un banco risale al repository che contiene il gate: {visto}"
+
+
 TESTS = {"GS01": test_gs01, "GS02": test_gs02, "GS03": test_gs03, "GS04": test_gs04, "GS05": test_gs05,
          "GS06": test_gs06, "GS07": test_gs07, "GS08": test_gs08, "GS09": test_gs09, "GS10": test_gs10,
          "GS11": test_gs11, "GS12": test_gs12, "GS13": test_gs13, "GS14": test_gs14, "GS15": test_gs15,
-         "GS16": test_gs16}
+         "GS16": test_gs16, "GS17": test_gs17}
 
 
 def avvelena(repo: Path) -> None:

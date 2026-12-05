@@ -150,6 +150,9 @@ class Worker:
         # cartelle dei banchi finivano nella Temp vera (22/11/2026, #6443, GS02).
         e = dict(ambiente_pulito(), HOME=str(self.home), USERPROFILE=str(self.home), TMPDIR=str(self.tmp),
                  TEMP=str(self.tmp), TMP=str(self.tmp), XDG_CACHE_HOME=str(self.dir / "cache"), ARTURO_SALTI=str(self.salti))
+        # Git non risale oltre la cartella dei worker: con TMPDIR dentro un repository le fixture dei banchi
+        # trovavano quel repository e ne prendevano il nome (revisione del 4/12/2026, rilievo n. 52, GS17).
+        e["GIT_CEILING_DIRECTORIES"] = str(self.dir.parent)
         e.update(base_utente())
         return e
 

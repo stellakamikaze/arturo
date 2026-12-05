@@ -76,6 +76,9 @@ HOME="$FIXTURE/home"
 # cartelle dei banchi restavano nella Temp vera (9.055 voci su un PC Windows il 22/11/2026, #6443).
 export HOME USERPROFILE="$HOME" XDG_CACHE_HOME="$FIXTURE/cache" TMPDIR="$FIXTURE/tmp" PYTHONDONTWRITEBYTECODE=1
 export TEMP="$TMPDIR" TMP="$TMPDIR"
+# Git non risale oltre la cartella di prova: con TMPDIR dentro un repository git le fixture prendevano il nome
+# di quel repository e il gate dava rossi che non venivano dal codice (revisione del 4/12/2026, rilievo n. 52).
+export GIT_CEILING_DIRECTORIES="$FIXTURE"
 # W13: nel gate la prova nel browser non salta. Senza Chrome o node 22 il gate è rosso.
 export ARTURO_PROVA_BROWSER=obbligatoria
 # Il gate non manda mai niente al server vero della telemetria. I banchi M la riaccendono verso un
