@@ -425,7 +425,7 @@ mkdir -p ~/.claude/data && date +%Y-%m-%d > ~/.claude/data/setup-fatto && rm -f 
 
 ## FASE 10 — Il primo lavoro vero
 
-Volta, la finestra di Arturo, si installa a parte con la sua distribuzione: se la persona la chiede, dillo in una riga.
+Volta, la finestra di Arturo, si installa a parte: se la persona la chiede, dillo in una riga.
 Con il ritratto proponi tre lavori da dieci minuti sul suo materiale vero, uno per riga,
 il primo consigliato: lo stato di un progetto trovato, letto dai suoi file, poi /inizio col sì;
 /guidami se ci sono sessioni recenti; una bozza nella sua voce di una cosa che il ritratto mostra

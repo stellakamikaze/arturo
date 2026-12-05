@@ -185,6 +185,7 @@ def test_tp11(repo: Path) -> None:
 
 def test_tp12(repo: Path) -> None:
     readme, setup = read(repo / "README.md"), read(repo / "commands" / "setup.md")
+    assert "## Installazione" in readme and "## FASE 10" in setup, "TP12 mancano README.md o commands/setup.md"
     assert "| **jq** |" not in readme and "for t in git node jq" not in setup and "`jq` è consigliato" not in setup, \
         "TP12 jq è ancora fra i requisiti"
     assert "setup-herdr" not in setup and not (repo / "shared" / "setup-herdr.md").exists(), \
