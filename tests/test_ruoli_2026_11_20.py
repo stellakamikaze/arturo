@@ -22,6 +22,8 @@ RL09 una skill della persona (21/11/2026, #6277): l'hook la segna in data/correz
      Arturo non risulta della persona. Un id di sessione con un percorso non scrive niente.
 RL10 tests/scelta_skill.py fa tre giri di serie e conta una richiesta come giusta solo se è giusta in
      tutti (pass^k), con la media per giro e le richieste instabili a parte (21/11/2026, #6332).
+RL11 revisione del 4/12/2026, rilievo n. 55: una skill del brief della persona (prompt-master), aperta col tool
+     Skill o scritta a mano, non lascia il segno .skill, e la skill di lavoro aperta dopo resta quella segnata.
 
 Sulla base 0c1daea ogni controllo deve fallire con un AssertionError che comincia con il suo codice.
 """
@@ -319,8 +321,30 @@ def test_rl10(repo: Path) -> None:
         f"RL10 quota o media per giro sbagliate: {conto['quota']}, {conto['media_giro']}"
 
 
+def test_rl11(repo: Path) -> None:
+    script = repo / "hooks" / "estensione-skill.py"
+    radice = casa()
+    try:
+        skill(radice, "prompt-master", "description: il brief della persona\n")
+        skill(radice, "lettera-cliente", "description: x\n")
+        (radice / "skills" / "lettera-cliente" / "SKILL.md").write_text(LETTERA, encoding="utf-8")
+        brief = {"tool_name": "Skill", "tool_input": {"skill": "prompt-master"}, "session_id": "s-brief"}
+        apre(script, radice, "RL11", brief)
+        assert not in_uso(radice, "s-brief"), "RL11 il brief lascia il segno .skill della sessione"
+        apre(script, radice, "RL11", {"prompt": "/prompt-master scrivi la lettera", "session_id": "s-brief"}, "--prompt")
+        assert not in_uso(radice, "s-brief"), "RL11 il brief scritto a mano lascia il segno .skill"
+        lavoro = {"tool_name": "Skill", "tool_input": {"skill": "lettera-cliente"}, "session_id": "s-brief"}
+        apre(script, radice, "RL11", lavoro)
+        apre(script, radice, "RL11", brief)
+        assert in_uso(radice, "s-brief") == "lettera-cliente", \
+            f"RL11 il brief toglie il segno della skill di lavoro: {in_uso(radice, 's-brief')!r}"
+    finally:
+        pulisci(radice)
+
+
 TESTS = {"RL01": test_rl01, "RL02": test_rl02, "RL03": test_rl03, "RL04": test_rl04, "RL05": test_rl05,
-         "RL06": test_rl06, "RL07": test_rl07, "RL08": test_rl08, "RL09": test_rl09, "RL10": test_rl10}
+         "RL06": test_rl06, "RL07": test_rl07, "RL08": test_rl08, "RL09": test_rl09, "RL10": test_rl10,
+         "RL11": test_rl11}
 
 
 def main() -> int:

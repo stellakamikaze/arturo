@@ -28,6 +28,10 @@ CC14 la correzione ricorda la skill in uso (21/11/2026, #6277): dopo l'apertura 
      lasciano il campo. Sulla base 9641c7c è rosso.
 CC15 /proponi non chiama "tue" tutte le skill quando git non risponde (ALT-3, revisione del 10/11/2026): in una
      config senza git il blocco del Passo 1 esce con NON SO e non elenca nessuna skill.
+CC16 la correzione ripetuta fra sessioni (revisione del 4/12/2026, rilievo n. 29): `arturo correzione aggiungi`
+     conta le altre sessioni con una correzione dalle stesse parole e, da due in su, dice RIPETUTA e chiede di
+     proporre la regola fissa. Una sola sessione prima, una correzione diversa o un file più vecchio dei giorni
+     tenuti non bastano.
 
 Sulla base 5bdec48 ogni controllo deve fallire con un AssertionError che comincia con il suo codice.
 """
@@ -363,9 +367,35 @@ def test_cc15(repo: Path) -> None:
     assert r.returncode != 0 and "NON SO" in r.stderr, f"CC15 senza git il blocco non dice NON SO: {r.returncode} {r.stderr!r}"
 
 
+def test_cc16(repo: Path) -> None:
+    lab = banco_telemetria().Lab(repo)
+    correzioni = lab.home / ".claude" / "data" / "correzioni"
+    regola = "Le date in forma 4/11, mai 04/11"
+
+    def aggiungi(sessione: str, testo: str) -> str:
+        lab.env["CLAUDE_CODE_SESSION_ID"] = sessione
+        r = lab.arturo("correzione", "aggiungi", testo)
+        assert r.returncode == 0, f"CC16 la correzione non si scrive: {r.returncode} {r.stdout!r} {r.stderr!r}"
+        return r.stdout
+
+    assert "RIPETUTA" not in aggiungi("s-lunedi", regola), "CC16 la prima volta risulta già ripetuta"
+    assert "RIPETUTA" not in aggiungi("s-martedi", "le date sempre in forma 4/11 e mai 04/11"), \
+        "CC16 una sola sessione prima basta per dire RIPETUTA"
+    assert "RIPETUTA" not in aggiungi("s-diversa", "Il saluto è Gentile, mai Egregio"), \
+        "CC16 una correzione diversa risulta ripetuta"
+    uscita = aggiungi("s-mercoledi", "Date in forma 4/11, mai 04/11!")
+    assert "RIPETUTA" in uscita and "2 altre sessioni" in uscita and "regola fissa" in uscita, \
+        f"CC16 la terza volta in tre sessioni non chiede la regola fissa: {uscita!r}"
+    # Un file oltre i giorni tenuti non conta.
+    vecchio = correzioni / "s-lunedi.json"
+    os.utime(vecchio, (vecchio.stat().st_atime, vecchio.stat().st_mtime - 30 * 86400))
+    os.utime(correzioni / "s-martedi.json", (0, 0))
+    assert "RIPETUTA" not in aggiungi("s-giovedi", regola), "CC16 contano anche correzioni più vecchie dei giorni tenuti"
+
+
 TESTS = {"CC06": test_cc06, "CC07": test_cc07, "CC08": test_cc08, "CC09": test_cc09, "CC10": test_cc10,
          "CC11": test_cc11, "CC12": test_cc12, "CC13": test_cc13, "CC14": test_cc14,
-         "CC15": test_cc15}
+         "CC15": test_cc15, "CC16": test_cc16}
 
 
 def main() -> int:
