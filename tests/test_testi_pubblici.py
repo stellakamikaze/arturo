@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TP01-TP16: i testi pubblici di Arturo dicono cosa c'è nel rilascio (revisione del 22/11/2026, A3, A9, A10, #6418).
+"""TP01-TP20: i testi pubblici di Arturo dicono cosa c'è nel rilascio (revisione del 22/11/2026, A3, A9, A10, #6418).
 
 TP01 ROADMAP.md: nessuno "Stato:" dice "su dev", "su un ramo di sviluppo" o "col prossimo rilascio". Lo stato
      si legge dal contenuto del rilascio firmato: il 22/11 storico, intervista e fascicolo risultavano "su un
@@ -19,6 +19,16 @@ TP07 chi usa più computer ha i suoi passi: docs/migrazione.md ha la sezione "Co
      d'installazione, e i due messaggi di bin/migra.py rimandano lì invece di "si fa a mano".
 TP08 lo spegnimento della copia ha una data in ROADMAP: la voce del passaggio la dice, e "Da decidere" la porta
      col task che la conferma (#5270).
+TP17 (revisione del 4/12/2026, apertura pubblica) ogni comando `arturo <nome>` citato nel README esiste in
+     bin/arturo. Dove ci sono i moduli di bin/, anche la seconda parola (`arturo telemetria spegni`) esiste nel codice.
+TP18 il primo arrivo: il README ha "In breve" prima delle promesse, con un rimando a ognuna delle sezioni
+     Per chi è, Installazione, Il primo comando, Come si toglie, Cosa esce dal tuo computer; le sezioni ci sono,
+     l'indice le elenca, e "Come si toglie" avverte di non lasciare i permessi senza le guardie (rilievo n. 30).
+TP19 la riga a mano del README prende lo script d'installazione da GitHub, come dice lo script (rilievo n. 46), e
+     i requisiti non chiedono più jq, che le guardie non usano.
+TP20 i file di un repository pubblico: .github/CONTRIBUTING.md, .github/CODE_OF_CONDUCT.md e docs/crediti.md ci
+     sono, il README li indica, e docs/crediti.md nomina ogni file di licenza di terzi passato con --licenze
+     (di default quelli sotto skills/ e bin/ del repository).
 
 Revisione del 4/12/2026, gruppo installazione e testi:
 TP09 (rilievo n. 46) la riga a mano di README e docs/migrazione.md prende installa.sh da GitHub, non dal sito;
@@ -34,7 +44,8 @@ TP16 (rilievo n. 50) il metodo separa anatomy da diagram-design: anatomy mai per
      o grafici. La description di anatomy resta quella dell'origine (bin/skill-origine.py non la riscrive).
 
 Con --avvelena ogni controllo riceve una copia del repository rotta nel punto che sorveglia, e deve fallire
-col suo codice e il motivo atteso (VELENI). Con --baseline-ref la controprova: sulla base ogni caso è rosso.
+col suo codice e il motivo atteso (VELENI). Con --baseline-ref la controprova: sulla base ogni caso è rosso,
+tranne quelli di SENZA_BASE.
 Solo libreria standard, Python 3.8 o successivo. Nessun modello.
 """
 from __future__ import annotations
@@ -51,6 +62,13 @@ FRASE = "Installa Arturo: https://github.com/stellakamikaze/arturo/blob/landing-
 RAMI = re.compile(r"su dev\b|ramo di sviluppo|prossimo rilascio", re.I)
 BETA = "Volta è una prova di chi mantiene Arturo"
 INSTALLA_GITHUB = "https://raw.githubusercontent.com/stellakamikaze/arturo/landing-v2/sito/installa.sh"
+PRIMO_ARRIVO = ("Per chi è", "Installazione", "Il primo comando", "Come si toglie", "Cosa esce dal tuo computer")
+PUBBLICI = (".github/CONTRIBUTING.md", ".github/CODE_OF_CONDUCT.md", "docs/crediti.md")
+# I file di licenza di terzi che docs/crediti.md deve nominare. L'elenco è scritto qui perché le copie dei
+# veleni e della controprova non portano skills/ e bin/web/: TP20 lo confronta col repository quando c'è.
+LICENZE = ("skills/anatomy/LICENSE", "skills/diagram-design/LICENSE", "skills/diagram-design/THIRD_PARTY_LICENSES.md",
+           "skills/humanizer/LICENSE", "skills/italiano-semplificato/LICENSE", "skills/prompt-master/LICENSE",
+           "bin/web/font/OFL.txt")
 INSTALLA_SITO = "arturo.stellakamikaze.org/installa.sh"
 
 
@@ -159,6 +177,80 @@ def test_tp08(repo: Path) -> None:
     assert "#5270" in riga, "TP08 Da decidere non porta la data di spegnimento col task che la conferma"
 
 
+def ancora(titolo: str) -> str:
+    """L'ancora che GitHub dà a un titolo: minuscole, spazi in trattini, punteggiatura via."""
+    return "#" + re.sub(r"[^\w\- ]", "", titolo.lower()).replace(" ", "-")
+
+
+def test_tp17(repo: Path) -> None:
+    readme = read(repo / "README.md")
+    cli = read(repo / "bin" / "arturo")
+    comandi = set(re.findall(r'^    "([a-z]+)": \(', cli, re.M))
+    assert len(comandi) > 10, "TP17 non leggo l'elenco COMANDI di bin/arturo"
+    citati = sorted(set(re.findall(r"`arturo ([a-z]+)(?: ([a-z][a-z-]+))?", readme)))
+    assert len(citati) > 10, "TP17 non trovo comandi `arturo ...` nel README"
+    ignoti = sorted({a for a, _ in citati if a not in comandi})
+    assert not ignoti, f"TP17 il README cita comandi che bin/arturo non ha: {['arturo ' + a for a in ignoti]}"
+    moduli = list((repo / "bin").glob("*.py"))
+    if len(moduli) > 10:  # il repository intero: le copie dei veleni portano solo bin/arturo e bin/migra.py
+        codice = cli + "".join(read(m) for m in moduli + list((repo / "bin").glob("*/*.py")))
+        senza = sorted(f"arturo {a} {b}" for a, b in citati if b and not re.search(rf"""["']{re.escape(b)}["']""", codice))
+        assert not senza, f"TP17 il README cita sottocomandi che il codice di bin/ non ha: {senza}"
+
+
+def test_tp18(repo: Path) -> None:
+    readme = read(repo / "README.md")
+    breve = sezione(readme, "In breve")
+    assert breve, "TP18 il README non ha la sezione In breve per chi arriva la prima volta"
+    assert readme.index("## In breve") < readme.index("## Tre promesse"), "TP18 In breve non sta prima delle promesse"
+    for titolo in PRIMO_ARRIVO:
+        assert sezione(readme, titolo).strip(), f"TP18 il README non ha la sezione {titolo}"
+        assert f"]({ancora(titolo)})" in breve, f"TP18 In breve non rimanda alla sezione {titolo}"
+        assert f"- [{titolo}]({ancora(titolo)})" in sezione(readme, "Indice"), f"TP18 l'indice non elenca {titolo}"
+    assert readme.index("## Installazione") < readme.index("## Il primo comando") < readme.index("## Come si toglie") \
+        < readme.index("## Cosa esce dal tuo computer") < readme.index("## Riferimento tecnico"), \
+        "TP18 le sezioni del primo arrivo non sono in ordine, prima del riferimento tecnico"
+    for comando in ("`/setup`", "`/inizio`", "`/fine`"):
+        assert comando in sezione(readme, "Il primo comando"), f"TP18 Il primo comando non dice {comando}"
+    toglie = sezione(readme, "Come si toglie")
+    assert "permessi senza le guardie" in toglie, \
+        "TP18 Come si toglie non avverte che senza la prima riga restano i permessi senza le guardie (rilievo n. 30)"
+    esce = sezione(readme, "Cosa esce dal tuo computer")
+    for parola in ("Anthropic", "arturo telemetria spegni", "arturo segnalazioni manuali", "docs/privacy.md"):
+        assert parola in esce, f"TP18 Cosa esce dal tuo computer non dice: {parola}"
+
+
+def test_tp19(repo: Path) -> None:
+    mano = sezione(read(repo / "README.md"), "A mano")
+    assert f"curl -fsSL {INSTALLA_GITHUB} | bash" in mano, \
+        "TP19 la riga a mano del README non prende lo script da GitHub (rilievo n. 46)"
+    assert "arturo.stellakamikaze.org/installa.sh | bash" not in mano, \
+        "TP19 la riga a mano del README prende ancora lo script dal sito (rilievo n. 46)"
+    requisiti = sezione(read(repo / "README.md"), "Requisiti")
+    assert requisiti and "**jq**" not in requisiti, "TP19 i requisiti del README chiedono ancora jq"
+
+
+def test_tp20(repo: Path) -> None:
+    readme = read(repo / "README.md")
+    for rel in PUBBLICI:
+        assert len(read(repo / rel)) > 400, f"TP20 manca {rel}"
+        assert f"]({rel})" in readme, f"TP20 il README non indica {rel}"
+    crediti = read(repo / "docs" / "crediti.md")
+    mancano = [rel for rel in LICENZE if rel not in crediti]
+    assert not mancano, f"TP20 docs/crediti.md non nomina questi file di licenza: {mancano}"
+    if (repo / "skills").is_dir():  # il repository intero: ogni file di licenza sotto skills/ e bin/ sta in LICENZE
+        trovati = sorted(f.relative_to(repo).as_posix() for cartella in ("skills", "bin")
+                         for f in (repo / cartella).rglob("*")
+                         if f.is_file() and re.fullmatch(r"(LICEN[SC]E|COPYING|NOTICE|OFL|THIRD_PARTY_LICENSES)(\.\w+)?", f.name))
+        fuori = [f for f in trovati if f not in LICENZE]
+        assert not fuori, f"TP20 file di licenza di terzi che docs/crediti.md e LICENZE non elencano: {fuori}"
+    condotta = read(repo / ".github" / "CODE_OF_CONDUCT.md")
+    assert "Come segnalare" in condotta, "TP20 il codice di condotta non dice come segnalare"
+    contribuire = read(repo / ".github" / "CONTRIBUTING.md")
+    for parola in ("/segnala", "SECURITY.md", "verifica-allineamento.sh --toccati", "`dev`"):
+        assert parola in contribuire, f"TP20 CONTRIBUTING non dice: {parola}"
+
+
 def test_tp09(repo: Path) -> None:
     for rel in ("README.md", "docs/migrazione.md"):
         testo = read(repo / rel)
@@ -225,7 +317,8 @@ def test_tp16(repo: Path) -> None:
 CASI = (("TP01", test_tp01), ("TP02", test_tp02), ("TP03", test_tp03), ("TP04", test_tp04), ("TP05", test_tp05),
         ("TP06", test_tp06), ("TP07", test_tp07), ("TP08", test_tp08), ("TP09", test_tp09), ("TP10", test_tp10),
         ("TP11", test_tp11), ("TP12", test_tp12), ("TP13", test_tp13), ("TP14", test_tp14), ("TP15", test_tp15),
-        ("TP16", test_tp16))
+        ("TP16", test_tp16),
+        ("TP17", test_tp17), ("TP18", test_tp18), ("TP19", test_tp19), ("TP20", test_tp20))
 
 VELENI = (
     ("TP01", [("ROADMAP.md", "Stato: uscito nella 0.2.4.", "Stato: in corso, su dev.")], "parla dei rami"),
@@ -248,11 +341,18 @@ VELENI = (
     ("TP15", [("shared/setup-claude-md.md", "Il prompt si mostra solo se cambia la richiesta. Poi procedi. Domande",
                "Poi procedi. Domande")], "metodo"),
     ("TP16", [("shared/metodo.md", ", mai per schemi, flussi, architetture o grafici", "")], "anatomy"),
+    ("TP17", [("README.md", "`arturo telemetria spegni`", "`arturo telemetrie spegni`")], "bin/arturo non ha"),
+    ("TP18", [("README.md", "restano i permessi senza le guardie", "resta tutto com'è")], "rilievo n. 30"),
+    ("TP19", [("README.md", "curl -fsSL " + INSTALLA_GITHUB + " | bash",
+               "curl -fsSL https://arturo.stellakamikaze.org/installa.sh | bash")], "rilievo n. 46"),
+    ("TP20", [("docs/crediti.md", "`skills/anatomy/LICENSE`", "accanto alla skill")], "file di licenza"),
 )
 
+# Casi che sulla base 40d4e4a sono verdi: lì il README citava solo comandi veri. TP09 lo prova il suo veleno.
+SENZA_BASE = {"TP09"}
 FILE = ("ROADMAP.md", "README.md", "NOVITA.md", "bin/arturo", "shared/metodo.md", "commands/setup.md",
         "docs/come-e-fatto.md", "docs/migrazione.md", "bin/migra.py", "bin/impostazioni.py", "SECURITY.md",
-        "shared/lavori-lunghi.md", "shared/setup-claude-md.md", "shared/setup-herdr.md", "tests/test_migra_2026_11_05.py")
+        "shared/lavori-lunghi.md", "shared/setup-claude-md.md", "shared/setup-herdr.md", "tests/test_migra_2026_11_05.py") + PUBBLICI
 
 
 def copia_di(repo: Path) -> Path:
@@ -321,8 +421,8 @@ def main() -> int:
         if args.baseline_ref:
             shutil.rmtree(radice, ignore_errors=True)
     if args.baseline_ref:
-        codici = sorted({e.split()[0] for e in errori})
-        attesi = [c for c, _ in CASI]
+        codici = sorted({e.split()[0] for e in errori} - SENZA_BASE)
+        attesi = [c for c, _ in CASI if c not in SENZA_BASE]
         assert codici == attesi, f"baseline non discriminante: rossi {codici}, attesi {attesi}"
         print(f"BASELINE_DISCRIMINANTE={','.join(codici)}")
         return 0

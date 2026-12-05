@@ -10,9 +10,22 @@ Un harness è l'insieme di regole e strumenti che sta intorno a un'intelligenza 
 
 Claude Code è l'IA di Anthropic che lavora sui file del tuo computer: legge e scrive i tuoi documenti, cerca sul web, prepara le bozze delle email e riprende il lavoro dal punto in cui l'avevi lasciato. Arturo te lo consegna già configurato, in italiano, con regole che chiedono una conferma prima di ogni gesto che non si annulla, come cancellare una cartella, mandare un messaggio o mettere una password in un commit. Arturo è gratuito e open source, con licenza MIT; Claude Code richiede un abbonamento a pagamento ad Anthropic.
 
-La guida passo per passo sta su [arturo.stellakamikaze.org](https://arturo.stellakamikaze.org): ci vuole circa un'ora, e ogni comando è già scritto: lo copi e lo incolli. Funziona su Mac e su Windows.
+La guida passo per passo sta su [arturo.stellakamikaze.org](https://arturo.stellakamikaze.org): ci vuole circa un'ora, e ogni comando è già scritto: lo copi e lo incolli. Funziona su Mac, Windows e Linux. Su Linux lo provano i banchi automatici a ogni rilascio; l'uso di ogni giorno, finora, è su Mac e Windows.
 
 Arturo nasce dalla configurazione con cui lavoro in Claude Code, ripulita dai miei dati, dalle credenziali e dai riferimenti alle mie macchine. Lo sviluppo ogni giorno, e gli aggiornamenti arrivano a chi lo usa in automatico, con una firma che prova che vengono da me.
+
+---
+
+## In breve
+
+Se arrivi qui per la prima volta, queste sei righe bastano per decidere. Ognuna rimanda alla sua sezione.
+
+- **Cos'è.** Un insieme di regole, comandi e memoria che si aggiunge a Claude Code. Claude lavora nelle tue cartelle e ti chiede un sì prima di un gesto che non si annulla.
+- **Per chi è.** Per chi scrive, cerca, organizza e consegna lavori fatti di parole e documenti, e non programma ([Per chi è](#per-chi-è)).
+- **Come si installa.** Apri Claude Code e incolla una frase. Claude fa il resto e chiede un sì a ogni passo ([Installazione](#installazione)).
+- **Il primo comando.** `/setup`, una volta sola. Poi `/inizio` quando cominci a lavorare e `/fine` quando smetti ([Il primo comando](#il-primo-comando)).
+- **Come si toglie.** Con tre comandi. I tuoi file restano sul tuo computer ([Come si toglie](#come-si-toglie)).
+- **Cosa esce dal tuo computer.** La conversazione va ad Anthropic, come sempre con Claude Code. A chi mantiene Arturo arrivano nomi di comandi e numeri, mai i tuoi testi, e si spegne con un comando ([Cosa esce dal tuo computer](#cosa-esce-dal-tuo-computer)).
 
 ---
 
@@ -91,7 +104,7 @@ Facoltativi: **`gitleaks`** (audit segreti), **`bw`** (Bitwarden CLI, per le cre
 
 ### A mano
 
-Nel Terminale (macOS e Linux) o in Git Bash (Windows). La riga lancia lo stesso script:
+Nel Terminale (macOS e Linux) o in Git Bash (Windows). La riga lancia lo stesso script, preso da GitHub:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/stellakamikaze/arturo/landing-v2/sito/installa.sh | bash
@@ -108,7 +121,7 @@ Poi apri un terminale nuovo, scrivi `claude` e poi `/setup`.
 
 ### Togliere Arturo
 
-`/setup` scrive in `settings.json` permessi larghi, come la modalità auto, che valgono solo con le guardie di Arturo accese. Prima di spegnere o togliere il plugin, lancia `arturo impostazioni togli`: toglie quei permessi e lascia le regole di blocco e le tue voci. Poi `claude plugin uninstall arturo@arturo`. I passi stanno in [`docs/migrazione.md`](docs/migrazione.md#togliere-arturo).
+`/setup` scrive in `settings.json` permessi larghi, come la modalità auto, che valgono solo con le guardie di Arturo accese. Prima di spegnere o togliere il plugin, lancia `arturo impostazioni togli`: toglie quei permessi e lascia le regole di blocco e le tue voci. Poi `claude plugin uninstall arturo@arturo`. I passi stanno in [`docs/migrazione.md`](docs/migrazione.md#togliere-arturo), e cosa resta sul computer in [Come si toglie](#come-si-toglie).
 
 ### Arturo dentro `~/.claude` (la forma di prima)
 
@@ -123,6 +136,61 @@ python3 "$(cat ~/.claude/arturo/radice 2>/dev/null || echo ~/.claude)/bin/arturo
 ```
 
 seguito dal resto del comando, per esempio `telemetria spegni`. La stessa riga vale con Arturo dentro `~/.claude` e col plugin: col plugin l'avvio scrive in `~/.claude/arturo/radice` la cartella della versione installata. Se in `/setup` hai detto sì al comando breve (FASE 7c), la riga sta già in un alias, e nel terminale basta `arturo`.
+
+---
+
+## Il primo comando
+
+Dopo l'installazione chiudi Claude Code con `/exit` e riaprilo con `claude`. Poi:
+
+1. Scrivi **`/setup`**. Ti fa una domanda per volta: controlla i programmi, aggiunge permessi e regole di blocco col tuo sì, e ti propone un file con le tue istruzioni. Si fa una volta sola.
+2. Da quel momento apri ogni giornata di lavoro con **`/inizio`**, seguito dal nome del progetto. Claude ti dice dove eri rimasto.
+3. Quando smetti, scrivi **`/fine`**. Claude salva un riepilogo e le cose da fare.
+
+Se non sai cosa chiedere, scrivi `/guidami`. Se qualcosa non funziona, scrivi `/diagnosi`. Se vuoi dirlo a chi mantiene Arturo, scrivi `/segnala`. Gli altri comandi stanno in [I comandi](#i-comandi-commands).
+
+---
+
+## Come si toglie
+
+Chiudi Claude Code. Poi scrivi queste tre righe nel Terminale (macOS e Linux) o in Git Bash (Windows):
+
+```bash
+cp ~/.claude/settings.json.prima-di-arturo ~/.claude/settings.json
+claude plugin uninstall arturo@arturo
+claude plugin marketplace remove arturo
+```
+
+1. La prima riga rimette le impostazioni di Claude Code com'erano prima di `/setup`. Toglie i permessi, le regole di blocco e la barra in basso di Arturo.
+2. La seconda riga toglie Arturo. La terza toglie l'indirizzo da cui Claude Code lo scaricava.
+
+Tre cose da sapere:
+
+- **Non saltare la prima riga.** `/setup` dà a Claude permessi larghi, perché le guardie di Arturo li controllano. Se togli Arturo e lasci i permessi, restano i permessi senza le guardie.
+- La prima riga cancella le modifiche che hai fatto tu a `settings.json` dopo `/setup`. Per tenerle, prima di chiudere Claude Code chiedigli di lanciare `arturo impostazioni togli`, e salta la prima riga: toglie solo i permessi larghi e lascia le regole di blocco e le tue voci.
+- Se non hai mai lanciato `/setup`, il file `settings.json.prima-di-arturo` non c'è: salta la prima riga.
+
+**Cosa resta.** Restano i file che sono tuoi: i todo, la memoria e i riepiloghi in `~/.claude/data`, le tue aggiunte in `~/.claude/personale`, il tuo `~/.claude/CLAUDE.md` e le skill che hai creato in `~/.claude/skills`. Claude Code continua a funzionare, senza Arturo. Se non ti servono, cancella queste cartelle a mano, insieme a `~/.claude/arturo`. Se in `/setup` hai detto sì al comando breve, nel profilo della shell resta una riga `alias arturo=`: toglila con un editor di testo.
+
+**I dati sul server.** Prima di togliere Arturo puoi far cancellare gli eventi d'uso e le segnalazioni che ha mandato: chiedi a Claude "cancella i miei dati dal server di Arturo", e lui lancia `arturo telemetria dimentica`. Dopo, scrivi a federico@stellakamikaze.org.
+
+Se hai ancora la forma di prima, con Arturo copiato dentro `~/.claude`, questi comandi non valgono: i passi stanno in [`docs/migrazione.md`](docs/migrazione.md).
+
+---
+
+## Cosa esce dal tuo computer
+
+Con Arturo installato, dal tuo computer escono cinque cose. Tutto il resto resta sul disco: memoria, todo, riepiloghi delle sessioni e file di lavoro.
+
+| Cosa esce | A chi arriva | Come si ferma |
+|---|---|---|
+| La conversazione con Claude, compresi i file che Claude legge | Anthropic, come sempre con Claude Code | non si ferma: è il servizio che usi |
+| Gli eventi d'uso di Arturo: nomi di comandi, skill e guardie, esiti e numeri. Mai i tuoi testi, i tuoi file o i percorsi del tuo computer | chi mantiene Arturo | chiedi a Claude "spegni la telemetria di Arturo" (`arturo telemetria spegni`) |
+| Le segnalazioni: un testo che Claude scrive quando qualcosa di Arturo si inceppa, senza nomi né contenuti del tuo lavoro. Claude ti dice subito cosa è partito e come ritirarlo | chi mantiene Arturo | chiedi a Claude "manda le segnalazioni solo dopo il mio sì" (`arturo segnalazioni manuali`) |
+| Il controllo degli aggiornamenti: una richiesta a GitHub, senza dati tuoi | GitHub | `arturo aggiornamenti manuali` ferma l'installazione automatica; il controllo resta |
+| Il tuo nome e la tua email, solo se li dai in `/setup`. Partono con le segnalazioni | chi mantiene Arturo | `arturo contatto` li mostra e li toglie |
+
+Per vedere gli eventi che partono, chiedi a Claude "mostrami la telemetria di Arturo" (`arturo telemetria mostra`). L'elenco completo degli eventi sta nell'[Impegno 3](#impegni). Chi tiene i dati, per quanto tempo e come farli cancellare sta in [`docs/privacy.md`](docs/privacy.md). Le condizioni che non dipendono da Arturo stanno in [Cosa non è neutro](#cosa-non-è-neutro).
 
 ---
 
@@ -205,9 +273,13 @@ Arturo cambia ogni giorno. Chi lo usa ha diritto di sapere cosa aspettarsi:
 
 ## Indice
 
+- [In breve](#in-breve)
 - [Tre promesse](#tre-promesse)
 - [Per chi è](#per-chi-è)
 - [Installazione](#installazione)
+- [Il primo comando](#il-primo-comando)
+- [Come si toglie](#come-si-toglie)
+- [Cosa esce dal tuo computer](#cosa-esce-dal-tuo-computer)
 - [I sei strati](#i-sei-strati)
 - [Il ciclo dell'Orsa](#il-ciclo-dellorsa)
 - [Perché usare il terminale anche se non scrivi codice](#perché-usare-il-terminale-anche-se-non-scrivi-codice)
@@ -715,8 +787,10 @@ le novità arrivano a chi lo usa con `/aggiorna`. Gli impegni verso chi lo usa s
 versione — branch, gate, novità, cosa succede se lo sviluppo si ferma — sta in
 [`docs/manutenzione.md`](docs/manutenzione.md).
 
+Per segnalare un problema, proporre una skill o mandare una modifica, leggi [come contribuire](.github/CONTRIBUTING.md). Chi partecipa segue il [codice di condotta](.github/CODE_OF_CONDUCT.md).
+
 ---
 
 ## Licenza
 
-Arturo è distribuito con licenza **MIT** (vedi [`LICENSE`](LICENSE)): usalo, forkalo, adattalo, anche per lavoro, mantenendo l'avviso di copyright. Tre skill adattate da progetti aperti restano sotto la loro licenza MIT originale, con il file accanto: `skills/humanizer/` (`skills/humanizer/LICENSE`, di blader/humanizer), `skills/italiano-semplificato/` (`skills/italiano-semplificato/LICENSE`, di AminBlg/SimpleEnglish) e `skills/prompt-master/` (`skills/prompt-master/LICENSE`). Due skill copiate così come sono restano dei loro autori, con licenza MIT e il file accanto: `skills/diagram-design/` (`skills/diagram-design/LICENSE`, di Cathryn Lavery, con le icone di terzi in `THIRD_PARTY_LICENSES.md`) e `skills/anatomy/` (`skills/anatomy/LICENSE`, di Ryan, wheresryan22/anatomy). L'elenco completo, coi progetti consigliati, sta in [`docs/come-e-fatto.md`](docs/come-e-fatto.md). Se ci trovi dentro qualcosa che non dovrebbe esserci, segnalalo in privato secondo [`SECURITY.md`](SECURITY.md).
+Arturo è distribuito con licenza **MIT** (vedi [`LICENSE`](LICENSE)): usalo, forkalo, adattalo, anche per lavoro, mantenendo l'avviso di copyright. Tre skill adattate da progetti aperti restano sotto la loro licenza MIT originale, con il file accanto: `skills/humanizer/` (`skills/humanizer/LICENSE`, di blader/humanizer), `skills/italiano-semplificato/` (`skills/italiano-semplificato/LICENSE`, di AminBlg/SimpleEnglish) e `skills/prompt-master/` (`skills/prompt-master/LICENSE`). Due skill copiate così come sono restano dei loro autori, con licenza MIT e il file accanto: `skills/diagram-design/` (`skills/diagram-design/LICENSE`, di Cathryn Lavery, con le icone di terzi in `THIRD_PARTY_LICENSES.md`) e `skills/anatomy/` (`skills/anatomy/LICENSE`, di Ryan, wheresryan22/anatomy). L'elenco completo di ciò che Arturo prende da altri, coi font e le icone, sta in [`docs/crediti.md`](docs/crediti.md); chi aggiorna ogni progetto sta in [`docs/come-e-fatto.md`](docs/come-e-fatto.md). Se ci trovi dentro qualcosa che non dovrebbe esserci, segnalalo in privato secondo [`SECURITY.md`](SECURITY.md).

@@ -94,6 +94,19 @@ Una modifica è pronta per il rilascio quando passano tutte e quattro le cose:
    `PATTERN_*` del pre-filtro che la chiama (`hooks/prefiltro_bash.py`, poi `genera`), il docstring della guardia e la sua riga nel README. Il ritardo si
    era ripetuto su due commit di fila (#5261 e #5262); GC08 e GC10 di `test_guardie_cieche_2026_11_11.py`
    controllano la parte che si può controllare (#5361).
+   **Il profilo pulito** (revisione del 4/12/2026, mossa 4). `tests/test_profilo_pulito.py` fa il giro di una
+   persona nuova con la CLI vera di Claude Code: `CLAUDE_CONFIG_DIR` vuota e fuori da `~/.claude`, HOME finta,
+   TMPDIR dentro un repository git, sandbox accesa. Installa il plugin generato dal repository, fa il primo
+   avvio, applica le impostazioni, aggiorna e toglie Arturo coi comandi della sezione "Come si toglie" del
+   README, presi dal README così come sono scritti. Gira in fila nel gate (PP01-PP07, coi veleni), quindi a
+   ogni rilascio sui tre sistemi, e su Linux a ogni push su `dev` e a ogni pull request
+   (`.github/workflows/profilo-pulito.yml`, con la versione di Claude Code fissata). Un difetto che la prova
+   trova fuori dal suo componente entra in `APERTI` col numero del rilievo: esce come riga `APERTO` e non fa
+   rosso. Quando la correzione arriva la riga dice `CHIUSO`: allora la voce si toglie da `APERTI` e il
+   controllo diventa obbligatorio. `--severo` li vuole tutti verdi. Chi mantiene Arturo lavora in un profilo
+   pulito una sessione a settimana: `CLAUDE_CONFIG_DIR=<cartella vuota> claude`, senza le sue sostituzioni.
+   L'igiene (I05, IG11) ferma anche la cartella di casa di una macchina vera in un file, per esempio
+   `/Users/<nome>`: negli esempi si usa un nome finto dell'elenco `NOMI_FINTI` di `tests/igiene.py`.
 2. **Entry nuova in `NOVITA.md`**: in cima, con data ISO nell'intestazione, nel formato delle
    altre (Cosa cambia, Il principio dietro, Da sapere). Gli utenti imparano la novità da lì.
 3. **Prova su un clone pulito**: clona il repo in una cartella temporanea e verifica che i
@@ -189,7 +202,9 @@ Una modifica è pronta per il rilascio quando passano tutte e quattro le cose:
 ## I progetti da cui Arturo prende
 
 Arturo adatta alcuni progetti aperti e ne consiglia altri: l'elenco, con licenze e chi aggiorna cosa,
-sta in [`docs/come-e-fatto.md`](come-e-fatto.md). Quelli adattati si seguono a mano, perché la copia
+sta in [`docs/come-e-fatto.md`](come-e-fatto.md). L'elenco dei file di licenza di terzi sta in
+[`docs/crediti.md`](crediti.md): una skill, un font o un file nuovo di altri entra lì e in `LICENZE` di
+`tests/test_testi_pubblici.py` (TP20) nello stesso commit. Quelli adattati si seguono a mano, perché la copia
 in Arturo è riscritta.
 
 **humanizer** (blader/humanizer, MIT). `skills/humanizer/ORIGINE` fissa repository, commit e versione;

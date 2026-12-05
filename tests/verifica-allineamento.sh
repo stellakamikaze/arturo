@@ -386,6 +386,9 @@ IN_FILA=(
   test_shell_orfane.py
   # Il dispatcher di Bash in Python dentro hub (23/11/2026, #6492): DP02 misura il tetto di 25 s, gira in fila.
   test_dispatcher.py
+  # Il profilo pulito (revisione del 4/12/2026, mossa 4): una persona nuova con la CLI vera di Claude Code, in una
+  # CLAUDE_CONFIG_DIR vuota, HOME finta, sandbox accesa e TMPDIR dentro un repository. Installa, avvia, aggiorna, toglie.
+  test_profilo_pulito.py
   # La concorrenza in bin/ (revisione del 4/12/2026, rilievi n. 17, 31, 38-42): processi veri che partono
   # insieme e pause misurate in mezzo al codice, gira in fila.
   test_concorrenza.py
@@ -863,6 +866,9 @@ VELENI=(
   test_fine_avvisi_2026_11_22.py
   # I testi pubblici (#6418): ogni rottura di roadmap, README, metodo o disegno fa rosso il suo caso TP.
   test_testi_pubblici.py
+  # Il profilo pulito (4/12/2026): un avvio che esce con errore, un file lasciato nel repository di lavoro, la copia
+  # dei settings che manca, la sandbox che non si accende o il README senza il comando che toglie Arturo fanno rosso.
+  test_profilo_pulito.py
 )
 
 # Banchi, controprove e veleni girano in parallelo e tutti, anche dopo un rosso: un giro dice ogni rosso

@@ -18,6 +18,10 @@ I04 (revisione del 22/11/2026, A8): un banco datato nuovo, tests/test_<cosa>_AAA
 23/11/2026, fa rosso. Un caso nuovo va nel banco del suo componente (docs/manutenzione.md, regola del 3/11/2026).
 Fanno eccezione guardie, segreti e gate dei commit: il nome lo dice (guardie, segreti, gate, commit).
 
+I05 (revisione del 4/12/2026, apertura pubblica): nessun file porta la cartella di casa di una macchina vera,
+/Users/<nome>, /home/<nome> o la stessa cartella di Windows sotto C:. Un esempio usa un nome finto dell'elenco NOMI_FINTI (x, mario,
+anna, prova): un nome fuori elenco fa rosso, perché dice chi ha scritto il file e come si chiama il suo computer.
+
   python3 tests/igiene.py --repo . [--intervallo A..B] [--commit SHA]
   python3 tests/igiene.py --impronta < termine.txt     l'impronta di un termine nuovo, letto da stdin
 
@@ -146,6 +150,23 @@ def banchi_datati(nomi: Iterable[str]) -> List[str]:
     return fuori
 
 
+# I05: la cartella di casa di una macchina vera. Dopo /Users/, /home/ o Users di Windows passa solo un nome finto.
+CASA = re.compile(r"(?:(?<![\w.])/Users/|(?<![\w.])/home/|\b[A-Za-z]:[\\/]+Users[\\/]+)([A-Za-z][A-Za-z0-9._-]*)")
+NOMI_FINTI = frozenset((
+    "x", "tu", "me", "nome", "utente", "persona", "user", "you", "qualcuno", "nessuno", "prova", "finta", "esempio",
+    "mario", "mrossi", "anna", "ann", "bob", "runner", "shared", "public", "documents", "wildcard",
+))
+
+
+def case_vere(nome: str, testo: str) -> List[str]:
+    """Le righe di un file con la cartella di casa di una persona vera: il rapporto dice la riga, mai il nome."""
+    fuori = []
+    for n, riga in enumerate(testo.splitlines(), 1):
+        if any(m.group(1).rstrip(".").lower() not in NOMI_FINTI for m in CASA.finditer(riga)):
+            fuori.append(f"{nome}:{n} (cartella di casa di una macchina vera: usa un nome finto, per esempio /Users/x)")
+    return fuori
+
+
 def normalizza(testo: str) -> str:
     t = unicodedata.normalize("NFKC", testo).translate(CONFUSABILI).lower()
     return "".join(c for c in t if c.isalnum())
@@ -265,8 +286,10 @@ def controlla(repo: Path, intervallo: Optional[str] = None, impronte: Iterable[s
         # come testo davano finestre per caso. Il suo percorso si controlla lo stesso.
         if b"\0" in dati[:8192]:
             continue
-        for riga, h in trova(dati.decode("utf-8", errors="replace"), impronte):
+        testo = dati.decode("utf-8", errors="replace")
+        for riga, h in trova(testo, impronte):
             problemi.append(f"{nome}:{riga} ({h})")
+        problemi.extend(case_vere(nome, testo))
     for commit, testo in (messaggi(repo, intervallo) if (repo / ".git").exists() else []):
         for riga, h in trova(testo, impronte):
             problemi.append(f"commit {commit}, riga {riga} del messaggio ({h})")
@@ -293,7 +316,7 @@ def main() -> int:
     extra = {h.strip() for h in os.environ.get("ARTURO_IGIENE_IMPRONTE_EXTRA", "").split(",") if h.strip()}
     problemi = controlla(args.repo.resolve(), args.intervallo, GLOBALE | extra, args.commit)
     if problemi:
-        print("I03 igiene: nomi della config privata o banchi datati nuovi nel repository pubblico:\n  "
+        print("I03 igiene: nomi della config privata, cartelle di casa vere o banchi datati nuovi nel repository pubblico:\n  "
               + "\n  ".join(problemi), file=sys.stderr)
         return 1
     print("I03 igiene: pulito")

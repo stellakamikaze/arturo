@@ -28,6 +28,8 @@ IG09 (22/11/2026, #6425) l'hook pre-push toglie, come il workflow, i commit che 
      sopra resta bloccato, e così un commit che solo un altro remoto conosce.
 IG10 (revisione del 22/11/2026, A8, #6419) un banco datato nuovo, tests/test_<cosa>_AAAA_MM_GG.py dal 23/11/2026, fa
      rosso; i banchi datati di prima, i banchi senza data e quelli di guardie, segreti e gate passano.
+IG11 (revisione del 4/12/2026, apertura pubblica) la cartella di casa di una macchina vera fa rosso, in ogni forma
+     (/Users/, /home/, C:\\Users\\), e il rapporto dice la riga senza ripetere il nome; un nome finto passa.
 
 Sulla base 93f323e ogni controllo deve fallire con un AssertionError che comincia con il suo codice.
 """
@@ -369,9 +371,26 @@ def test_ig10(repo: Path) -> None:
         f"IG10 i banchi datati che igiene boccia non sono i nuovi fuori da guardie, segreti e gate: {datati} {problemi}"
 
 
+def test_ig11(repo: Path) -> None:
+    ig = modulo(repo / "tests" / "igiene.py", "IG11")
+    assert hasattr(ig, "case_vere"), "IG11 igiene non cerca la cartella di casa di una macchina vera"
+    vero = PROVA
+    righe = (f"log in /Users/{vero}/Documents/x", f"cd /home/{vero}/lavoro", f"C:\\Users\\{vero}\\AppData",
+             f"C:/Users/{vero}/x", "finto: /Users/x/a, /home/anna/b, C:\\Users\\Mario Rossi\\c, /Users/mario.",
+             "niente casa: https://example.org/home/pagina, https://example.org/Users e /usr/home")
+    with tempfile.TemporaryDirectory() as d:
+        r = Path(d)
+        (r / "nota.md").write_text("\n".join(righe) + "\n", encoding="utf-8")
+        problemi = ig.controlla(r, None, set())
+    trovate = sorted(p.split()[0] for p in problemi)
+    assert trovate == ["nota.md:1", "nota.md:2", "nota.md:3", "nota.md:4"], \
+        f"IG11 le cartelle di casa vere che igiene trova non sono le quattro della prova: {problemi}"
+    assert not any(vero in p for p in problemi), f"IG11 il rapporto ripete il nome: {problemi}"
+
+
 TESTS = {"IG01": test_ig01, "IG02": test_ig02, "IG03": test_ig03, "IG04": test_ig04, "IG05": test_ig05,
          "IG06": test_ig06, "IG07": test_ig07, "IG08": test_ig08,
-         "IG09": test_ig09, "IG10": test_ig10}
+         "IG09": test_ig09, "IG10": test_ig10, "IG11": test_ig11}
 
 
 def main() -> int:
