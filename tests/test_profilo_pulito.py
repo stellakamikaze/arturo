@@ -269,6 +269,12 @@ def pp05(p: Profilo) -> None:
     r = p.arturo("sandbox", "accendi")
     assert r.returncode == 0, f"PP05 arturo sandbox accendi esce con {r.returncode}: {coda(r)}"
     sandbox = p.settings().get("sandbox") or {}
+    if sys.platform == "win32":
+        # Claude Code non ha la sandbox su Windows: accendi non scrive niente e lo dice (#6322, bin/sandbox.py).
+        assert sandbox.get("enabled") is not True and "Windows" in r.stdout, \
+            f"PP05 su Windows accendi scrive una sandbox che Claude Code non ha: {sandbox} {coda(r)}"
+        salti_windows.dichiara("PP05", "su Windows Claude Code non ha la sandbox: accendi non scrive niente")
+        return
     assert sandbox.get("enabled") is True, f"PP05 dopo accendi la sandbox non è accesa in settings.json: {sandbox}"
     aperte = scrivibili(p)
     assert len(aperte) > 1, "PP05 la sandbox accesa non ha cartelle di allowWrite sotto ~/.claude"
@@ -416,6 +422,9 @@ VELENI = (
 def avvelena(repo: Path) -> int:
     inerti = []
     for codice, rel, vecchio, nuovo, motivo in VELENI:
+        if codice == "PP05" and sys.platform == "win32":
+            salti_windows.dichiara("veleno PP05", "su Windows accendi non arriva a scrivere enabled: niente da rompere")
+            continue
         copia = Path(tempfile.mkdtemp(prefix="arturo-profilo-veleno.")) / "repo"
         try:
             shutil.copytree(repo, copia, symlinks=True,
@@ -434,7 +443,8 @@ def avvelena(repo: Path) -> int:
         finally:
             shutil.rmtree(copia.parent, ignore_errors=True)
     assert not inerti, "veleni che non attaccano:\n" + "\n".join(inerti)
-    print(f"VELENI_ROSSI={','.join(v[0] for v in VELENI)} veleni={len(VELENI)}")
+    fatti = [v[0] for v in VELENI if not (v[0] == "PP05" and sys.platform == "win32")]
+    print(f"VELENI_ROSSI={','.join(fatti)} veleni={len(fatti)}")
     return 0
 
 
