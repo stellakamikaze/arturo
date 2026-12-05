@@ -65,22 +65,22 @@ describe('un programma citato non parte', () => {
   test('documenti e cartelle si aprono', () => {
     expect(rifiuto('/home/anna/export/v3.pdf', file)).toBeNull()
     expect(rifiuto('~/Documenti/deck/v3.key', cartella)).toBeNull()
-    expect(rifiuto('/Users/anna/Progetti', cartella)).toBeNull()
+    expect(rifiuto('/home/anna/Progetti', cartella)).toBeNull()
     expect(rifiuto('C:\\Lavoro\\foto.JPG', file)).toBeNull()
     expect(rifiuto('https://x.it/setup.exe', undefined)).toBeNull()
   })
   test('programmi, script e collegamenti no, su ogni sistema', () => {
-    for (const v of ['/Users/anna/Downloads/Aggiorna.app', '/Users/anna/Downloads/via.command', '~/x.tool',
+    for (const v of ['/home/anna/Downloads/Aggiorna.app', '/home/anna/Downloads/via.command', '~/x.tool',
       'C:\\Users\\anna\\Downloads\\fattura.exe', 'C:\\x\\avvia.bat', 'C:\\x\\a.ps1', 'C:\\x\\a.lnk', 'C:\\x\\a.js',
-      '/home/anna/avvia.desktop', '/home/anna/a.sh', '/Users/anna/a.py', '/Users/anna/a.fileloc', '/Users/anna/a.docm'])
+      '/home/anna/avvia.desktop', '/home/anna/a.sh', '/home/anna/a.py', '/home/anna/a.fileloc', '/home/anna/a.docm'])
       expect(rifiuto(v, v.endsWith('.app') ? cartella : file)).toContain('non programmi')
   })
   test('un file senza estensione è un programma possibile; una cartella con estensione un pacchetto', () => {
-    expect(rifiuto('/Users/anna/Downloads/aggiorna', file)).toContain('non programmi')
-    expect(rifiuto('/Users/anna/Downloads/Aggiorna.app/', cartella)).toContain('non programmi')
+    expect(rifiuto('/home/anna/Downloads/aggiorna', file)).toContain('non programmi')
+    expect(rifiuto('/home/anna/Downloads/Aggiorna.app/', cartella)).toContain('non programmi')
   })
   test('conta anche dove porta un collegamento simbolico', () => {
-    expect(rifiuto('/Users/anna/report.pdf', { kind: 'file', realPath: '/Users/anna/.x/avvia.command' })).toContain('non programmi')
+    expect(rifiuto('/home/anna/report.pdf', { kind: 'file', realPath: '/home/anna/.x/avvia.command' })).toContain('non programmi')
   })
   test('nomi che Windows legge in un altro modo', () => {
     expect(estensione('C:\\x\\fattura.exe.')).toBeNull()
@@ -88,14 +88,14 @@ describe('un programma citato non parte', () => {
     expect(rifiuto('C:\\x\\report.pdf ', file)).toContain('non programmi')
   })
   test('un file che non c\'è, o che non è un file', () => {
-    expect(rifiuto('/Users/anna/via.pdf', undefined)).toContain('non lo trovo')
-    expect(rifiuto('/Users/anna/via.pdf', { kind: 'other' })).toContain('non è un file')
+    expect(rifiuto('/home/anna/via.pdf', undefined)).toContain('non lo trovo')
+    expect(rifiuto('/home/anna/via.pdf', { kind: 'other' })).toContain('non è un file')
   })
 })
 
 function motore(on: On, ultima: string, tipo: { kind: string; realPath?: string } | undefined) {
   const aperti: string[][] = []
-  on('env.get', (_, e) => ({ value: ({ ARTURO_PARTI: 'apri', HOME: '/Users/anna' } as Record<string, string>)[(e as { name: string }).name] }))
+  on('env.get', (_, e) => ({ value: ({ ARTURO_PARTI: 'apri', HOME: '/home/anna' } as Record<string, string>)[(e as { name: string }).name] }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('command.register', async (_$, e) => ({ value: { command: e.name } }) as never)
   on('session.messages', () => ({ value: [{ role: 'assistant', text: ultima }] }) as never)
@@ -113,16 +113,16 @@ function motore(on: On, ultima: string, tipo: { kind: string; realPath?: string 
 
 describe('/apri dal comando', () => {
   test('un eseguibile citato non arriva a open', async ($, on) => {
-    const aperti = motore(on, 'Ho scaricato /Users/anna/Downloads/aggiorna.command', { kind: 'file' })
+    const aperti = motore(on, 'Ho scaricato /home/anna/Downloads/aggiorna.command', { kind: 'file' })
     await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true } as never)
     const r = await $.command.run({ command: 'apri', args: '' } as never)
     expect(JSON.stringify(r)).toContain('non programmi')
     expect(aperti.filter(a => a[0] === 'open')).toEqual([])
   })
   test('un documento si apre', async ($, on) => {
-    const aperti = motore(on, 'Il report: ~/export/v3.pdf', { kind: 'file', realPath: '/Users/anna/export/v3.pdf' })
+    const aperti = motore(on, 'Il report: ~/export/v3.pdf', { kind: 'file', realPath: '/home/anna/export/v3.pdf' })
     await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true } as never)
     await $.command.run({ command: 'apri', args: '' } as never)
-    expect(aperti.filter(a => a[0] === 'open')).toEqual([['open', '/Users/anna/export/v3.pdf']])
+    expect(aperti.filter(a => a[0] === 'open')).toEqual([['open', '/home/anna/export/v3.pdf']])
   })
 })
