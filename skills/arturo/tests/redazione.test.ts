@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { redigi } from '../hooks/redazione-segreti/register'
+import { esente, redigi } from '../hooks/redazione-segreti/register'
 
 // Token finti, costruiti a pezzi: nessun valore vero nel sorgente.
 const FINTI: ReadonlyArray<readonly [string, string]> = [
@@ -130,5 +130,19 @@ describe('redigi', () => {
     const { text } = await redigi(`> Authorization: Bearer ${V}\n`)
     expect(text.includes(V)).toBe(false)
     expect(text).toContain('Authorization: Bearer [REDATTO:bearer-token len=38 ')
+  })
+})
+
+// Revisione del 4/12/2026: un Read esente non passa dalla redazione. Il nome di una cartella di fixture seguito
+// da .. porta fuori, sul file vero.
+describe('Read esenti', () => {
+  test('le fixture dei test restano esenti', () => {
+    expect(esente('/home/anna/progetto/tests/fixtures/token.txt')).toBe(true)
+    expect(esente('/home/anna/arturo/skills/arturo/tests/redazione.test.ts')).toBe(true)
+  })
+  test('un .. dopo la cartella delle fixture non è esente', () => {
+    expect(esente('/home/anna/progetto/tests/fixtures/../../.env')).toBe(false)
+    expect(esente('/home/anna/arturo/skills/arturo/tests/../../../.netrc')).toBe(false)
+    expect(esente('/home/anna/.env')).toBe(false)
   })
 })
