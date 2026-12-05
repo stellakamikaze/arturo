@@ -331,7 +331,7 @@ def test_r12(repo: Path) -> None:
 def test_r13(repo: Path) -> None:
     """Rilievo n. 43: _MENZIONE riconosceva il percorso assoluto della config solo sotto /Users/."""
     with tempfile.TemporaryDirectory() as d:
-        casa = "/home/arturo-prova"  # come su Linux; il file non si apre, il percorso basta
+        casa = "/home/x"  # come su Linux; il file non si apre, il percorso basta
         env = {k: v for k, v in os.environ.items() if k != "CLAUDE_CONFIG_DIR"}
         env.update(HOME=casa, USERPROFILE=casa)
         comando = f"python3 -c \"open('{casa}/.claude/settings.json', 'w').write('x')\""
