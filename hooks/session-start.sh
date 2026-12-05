@@ -5,6 +5,9 @@
 # Claude Code legge l'uscita dell'hook in UTF-8. Su Windows python3 scrive in cp1252 quando lo stdout è
 # una pipe: la riga DERIVA arrivava con "pu\xf2" al posto di "può" (5/11/2026, #4790).
 export PYTHONIOENCODING=utf-8
+# La config in uso: CLAUDE_CONFIG_DIR se c'è, come radice_orsa() di hooks/radici.py. Con una seconda config
+# l'avvio scriveva ancora in ~/.claude (revisione del 4/12/2026, rilievo n. 35, PP08 di tests/test_profilo_pulito.py).
+ORSA_RADICE="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 
 # Tetto di tempo (#6370, 22/11/2026). Claude Code annulla questo hook dopo 10 secondi e, quando lo annulla,
 # butta tutto quello che ha stampato e chiude i processi figli. Su un Windows succedeva in 10 avvii su 11 dal
@@ -18,10 +21,10 @@ if [ -z "${ARTURO_AVVIO_CORPO:-}" ] && [ "${ARTURO_AVVIO_TETTO_MS:-7500}" != 0 ]
   _tetto_ms=${ARTURO_AVVIO_TETTO_MS:-7500}
   case "$_tetto_ms" in (*[!0-9]*|"") _tetto_ms=7500 ;; esac
   _inizio_us=${EPOCHREALTIME//[.,]/}
-  mkdir -p "$HOME/.claude/session-env" 2>/dev/null
+  mkdir -p "$ORSA_RADICE/session-env" 2>/dev/null
   # exec: bash 3.2 (macOS) non sostituisce la subshell col comando e la lascia viva con lo stderr dell'hook
   # aperto fino alla fine del lavoro, e Claude Code aspetta (#6454, 23/11/2026).
-  exec 3< <(export ARTURO_AVVIO_CORPO=1; exec "$BASH" "${BASH_SOURCE[0]}" 2>"$HOME/.claude/session-env/avvio-errori.log")
+  exec 3< <(export ARTURO_AVVIO_CORPO=1; exec "$BASH" "${BASH_SOURCE[0]}" 2>"$ORSA_RADICE/session-env/avvio-errori.log")
   _tagliato=0
   while :; do
     if [ -n "$_inizio_us" ]; then
@@ -52,7 +55,7 @@ if [ -z "${ARTURO_AVVIO_CORPO:-}" ] && [ "${ARTURO_AVVIO_TETTO_MS:-7500}" != 0 ]
     fi
   done
   if [ "$_tagliato" = 1 ]; then
-    printf '%s\n' "${_inizio_us:-$SECONDS}" >> "$HOME/.claude/session-env/avvio-tagli.log" 2>/dev/null
+    printf '%s\n' "${_inizio_us:-$SECONDS}" >> "$ORSA_RADICE/session-env/avvio-tagli.log" 2>/dev/null
     echo "AVVIO: il computer è lento in questo momento e il controllo di avvio si è fermato a $(( _tetto_ms / 1000 )) secondi, prima del limite di Claude Code. Mancano gli avvisi che venivano dopo le righe qui sopra: ripartono alla prossima sessione."
   fi
   exit 0
@@ -64,7 +67,7 @@ PROJECT_NAME="$(basename "$PROJECT_ROOT")"   # lo legge personale/session-start.
 # Il titolo della scheda lo scrive scheda-terminale.py a ogni evento, anche nel Terminale di macOS
 # (dal 19/10/2026). Il titolo della finestra via osascript è uscito il 20/10: lo sovrascriveva già il
 # primo evento, e osascript poteva far chiedere a macOS il permesso di Automazione (#3587).
-mkdir -p "$HOME/.claude/session-env"   # dir gitignored: non esiste su un clone fresco
+mkdir -p "$ORSA_RADICE/session-env"   # dir gitignored: non esiste su un clone fresco
 
 # Il comando arturo per nome anche nei comandi di Claude (segnalazione n. 33, 29/10/2026): Claude Code
 # applica ai comandi Bash della sessione le righe export che un hook di avvio scrive in $CLAUDE_ENV_FILE.
@@ -72,7 +75,7 @@ mkdir -p "$HOME/.claude/session-env"   # dir gitignored: non esiste su un clone 
 # ARTURO_CODICE dice dove sta il codice di Arturo: ~/.claude oggi, la cartella del plugin domani
 # (docs/strati.md). I comandi scrivono ${ARTURO_CODICE:-$HOME/.claude}/bin/..., mai ~/.claude/bin/...
 ARTURO_CODICE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." 2>/dev/null && pwd)"
-[ -n "$ARTURO_CODICE" ] || ARTURO_CODICE="$HOME/.claude"
+[ -n "$ARTURO_CODICE" ] || ARTURO_CODICE="$ORSA_RADICE"
 # I passi Python dell'avvio girano in un solo processo (hooks/avvio_passi.py, 5/12/2026): `passo` li mette in coda,
 # `passi_esegui` li lancia e svuota la coda. Su Windows ogni python3 costava 0,07-0,3 s solo per partire, e l'avvio
 # superava il tetto di 7,5 s in più di metà delle sessioni su un PC Windows. Opzioni di un passo: hooks/avvio_passi.py.
@@ -91,7 +94,7 @@ passi_esegui() {
 }
 # Il git di ~/.claude si chiede una volta: prima lo chiedevano cinque blocchi, un processo git ciascuno.
 CONFIG_GIT=0
-git -C "$HOME/.claude" rev-parse --git-dir >/dev/null 2>&1 && CONFIG_GIT=1
+git -C "$ORSA_RADICE" rev-parse --git-dir >/dev/null 2>&1 && CONFIG_GIT=1
 if [ -n "${CLAUDE_ENV_FILE:-}" ] && [ -n "$ARTURO_CODICE" ] && ! grep -qs 'arturo-bin-nel-path' "$CLAUDE_ENV_FILE"; then
   printf 'export ARTURO_CODICE="%s"; export PATH="%s/bin:$PATH"  # arturo-bin-nel-path\n' \
     "$ARTURO_CODICE" "$ARTURO_CODICE" >> "$CLAUDE_ENV_FILE" 2>/dev/null || true
@@ -129,8 +132,7 @@ if [ -n "${CLAUDE_ENV_FILE:-}" ] && ! grep -qs 'arturo-zsh-come-bash' "$CLAUDE_E
 fi
 # Col plugin il codice sta in una cartella che cambia a ogni versione. La barra in basso la legge da
 # ~/.claude/arturo/radice, e il modello la riceve qui: Read non espande $ARTURO_CODICE (docs/prove-plugin.md).
-# Il puntatore sta dove lo leggono la barra e il lanciatore di scrape: ${CLAUDE_CONFIG_DIR:-~/.claude} (lotto L10).
-ORSA_RADICE="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+# Il puntatore sta dove lo leggono la barra e il lanciatore di scrape: ORSA_RADICE, definita in testa (lotto L10).
 # Una sessione aperta prima di un aggiornamento gira ancora dalla cartella della versione vecchia, e a
 # ogni /clear riportava radice indietro (27/11/2026: 0.2.26 installata, radice di nuovo a 0.2.25). radice_si_scrive dice no solo se la radice indicata esiste, sta nella stessa cartella dei
 # plugin e ha una versione più nuova. Un clone, una cartella sparita o un nome senza versione si scrivono.
@@ -246,12 +248,12 @@ if git -C "$PROJECT_ROOT" rev-parse --git-dir >/dev/null 2>&1; then
 fi
 # Lo stesso controllo su ~/.claude: un aggiornamento o un /fine fermi a metà rebase lasciano la config
 # in uno stato che ogni sessione legge (30/10/2026).
-if [[ "$(cd "$PROJECT_ROOT" 2>/dev/null && pwd -P)" != "$(cd "$HOME/.claude" 2>/dev/null && pwd -P)" ]] \
+if [[ "$(cd "$PROJECT_ROOT" 2>/dev/null && pwd -P)" != "$(cd "$ORSA_RADICE" 2>/dev/null && pwd -P)" ]] \
    && [ "$CONFIG_GIT" = 1 ]; then
-  REBASE_MERGE=$(git -C "$HOME/.claude" rev-parse --git-path rebase-merge 2>/dev/null)
-  REBASE_APPLY=$(git -C "$HOME/.claude" rev-parse --git-path rebase-apply 2>/dev/null)
-  case "$REBASE_MERGE" in /*|?:*) ;; *) REBASE_MERGE="$HOME/.claude/$REBASE_MERGE" ;; esac
-  case "$REBASE_APPLY" in /*|?:*) ;; *) REBASE_APPLY="$HOME/.claude/$REBASE_APPLY" ;; esac
+  REBASE_MERGE=$(git -C "$ORSA_RADICE" rev-parse --git-path rebase-merge 2>/dev/null)
+  REBASE_APPLY=$(git -C "$ORSA_RADICE" rev-parse --git-path rebase-apply 2>/dev/null)
+  case "$REBASE_MERGE" in /*|?:*) ;; *) REBASE_MERGE="$ORSA_RADICE/$REBASE_MERGE" ;; esac
+  case "$REBASE_APPLY" in /*|?:*) ;; *) REBASE_APPLY="$ORSA_RADICE/$REBASE_APPLY" ;; esac
   if [[ -d "$REBASE_MERGE" || -d "$REBASE_APPLY" ]]; then
     echo "CONFIG: ~/.claude è a metà rebase — chiudilo (git -C ~/.claude status) prima di lavorare"
   fi
@@ -267,16 +269,16 @@ fi
 # 0 o 1, cioè un controllo arrivato in fondo.
 # Il controllo gira nel secondo lotto di passi (--config), che passa da solo l'esito al passo --deriva.
 if [ -f "$ARTURO_CODICE/hooks/controlla-config.py" ]; then
-  passo --config "$ARTURO_CODICE/hooks/controlla-config.py" --quiet "$HOME/.claude"
+  passo --config "$ARTURO_CODICE/hooks/controlla-config.py" --quiet "$ORSA_RADICE"
 fi
-if [ "$CONFIG_GIT" = 1 ] && ! git -C "$HOME/.claude" symbolic-ref -q HEAD >/dev/null 2>&1; then
+if [ "$CONFIG_GIT" = 1 ] && ! git -C "$ORSA_RADICE" symbolic-ref -q HEAD >/dev/null 2>&1; then
   echo "CONFIG: ~/.claude non sta su un branch (HEAD scollegato): i commit di /fine non finirebbero su main. Chiedi a Claude di riportarla su main."
 fi
 # File della config cambiati e non salvati in git: lavoro di un'altra sessione o rimasto da
 # ieri. I file nuovi non contano: molti sono dati locali che git ignora o non deve vedere. Non
 # contano neanche gli archivi della persona, che non fermano l'aggiornamento (bin/aggiorna-applica.sh).
 if [ "$CONFIG_GIT" = 1 ]; then
-  SPORCHI=$(git -C "$HOME/.claude" status --porcelain --untracked-files=no -- . ':!data/handoffs' ':!data/todo' ':!data/memory' 2>/dev/null | wc -l | tr -d ' ')
+  SPORCHI=$(git -C "$ORSA_RADICE" status --porcelain --untracked-files=no -- . ':!data/handoffs' ':!data/todo' ':!data/memory' 2>/dev/null | wc -l | tr -d ' ')
   if [ "${SPORCHI:-0}" -gt 0 ]; then
     echo "CONFIG: $SPORCHI file di ~/.claude modificati e non salvati in git (lavoro di un'altra sessione o rimasto da ieri). Chiedi a Claude cosa sono prima di aggiornare."
   fi
@@ -291,17 +293,17 @@ fi
 # il PID di chi lo tiene; un lock col PID morto (kill -9, riavvio) e' orfano e si riprende,
 # altrimenti un solo processo ucciso male spegnerebbe i banchi per sempre.
 # Solo in un'installazione vera (~/.claude e' un repository git); ARTURO_BANCHI_AVVIO=0 li spegne.
-BANCHI_ESITO="$HOME/.claude/cache/banchi-ultimo-esito.txt"
+BANCHI_ESITO="$ORSA_RADICE/cache/banchi-ultimo-esito.txt"
 BANCHI_RILANCIO=0
 if [ -f "$BANCHI_ESITO" ] && [ "$(sed -n '1p' "$BANCHI_ESITO" 2>/dev/null)" = "ROSSO" ] \
    && [ -n "$(find "$BANCHI_ESITO" -mmin +30 2>/dev/null)" ]; then
   BANCHI_RILANCIO=1
 fi
-if [ "${ARTURO_BANCHI_AVVIO:-1}" != "0" ] && [ -f "$HOME/.claude/tests/banchi-avvio.sh" ] \
+if [ "${ARTURO_BANCHI_AVVIO:-1}" != "0" ] && [ -f "$ORSA_RADICE/tests/banchi-avvio.sh" ] \
    && [ "$CONFIG_GIT" = 1 ]; then
   if [ ! -f "$BANCHI_ESITO" ] || [ "$BANCHI_RILANCIO" = 1 ] || [ -n "$(find "$BANCHI_ESITO" -mmin +720 2>/dev/null)" ]; then
-    BANCHI_LOCK="$HOME/.claude/cache/banchi.lock"
-    mkdir -p "$HOME/.claude/cache" 2>/dev/null
+    BANCHI_LOCK="$ORSA_RADICE/cache/banchi.lock"
+    mkdir -p "$ORSA_RADICE/cache" 2>/dev/null
     if [ -d "$BANCHI_LOCK" ]; then
       TENUTO_DA=$(cat "$BANCHI_LOCK/pid" 2>/dev/null)
       if [ -z "$TENUTO_DA" ] || ! kill -0 "$TENUTO_DA" 2>/dev/null; then
@@ -317,16 +319,16 @@ if [ "${ARTURO_BANCHI_AVVIO:-1}" != "0" ] && [ -f "$HOME/.claude/tests/banchi-av
         # Di notte macOS sospende i processi in background: caffeinate li tiene svegli.
         SVEGLIO=""
         command -v caffeinate >/dev/null 2>&1 && SVEGLIO="caffeinate -i"
-        $SVEGLIO bash "$HOME/.claude/tests/banchi-avvio.sh"
+        $SVEGLIO bash "$ORSA_RADICE/tests/banchi-avvio.sh"
       ) >/dev/null 2>&1 &
     fi
   fi
 fi
 
 if [ "$CONFIG_GIT" = 1 ]; then
-  MARCATORE="$HOME/.claude/session-env/ultimo-fetch"            # ultimo tentativo
-  RIUSCITO="$HOME/.claude/session-env/ultimo-fetch-riuscito"     # ultimo fetch riuscito
-  PRIMO="$HOME/.claude/session-env/primo-fetch-tentato"          # primo tentativo senza un riuscito
+  MARCATORE="$ORSA_RADICE/session-env/ultimo-fetch"            # ultimo tentativo
+  RIUSCITO="$ORSA_RADICE/session-env/ultimo-fetch-riuscito"     # ultimo fetch riuscito
+  PRIMO="$ORSA_RADICE/session-env/primo-fetch-tentato"          # primo tentativo senza un riuscito
   ADESSO=$(date +%s)
   SCORSO=$(cat "$MARCATORE" 2>/dev/null || echo 0)
   case "$SCORSO" in (*[!0-9]*|"") SCORSO=0 ;; esac
@@ -336,7 +338,7 @@ if [ "$CONFIG_GIT" = 1 ]; then
   # del tentativo fermava i nuovi per 6 ore anche quando il fetch era morto con l'hook (#6370). I 30
   # minuti bastano a un fetch lento per finire senza che ne parta un secondo.
   if [ $((ADESSO - RIUSCITO_T)) -gt 21600 ] && [ $((ADESSO - SCORSO)) -gt 1800 ]; then
-    mkdir -p "$HOME/.claude/session-env" 2>/dev/null
+    mkdir -p "$ORSA_RADICE/session-env" 2>/dev/null
     printf '%s' "$ADESSO" > "$MARCATORE" 2>/dev/null
     [ "$RIUSCITO_T" -gt 0 ] || [ -s "$PRIMO" ] || printf '%s' "$ADESSO" > "$PRIMO" 2>/dev/null
     # Il fetch lo fa hooks/avvio-fetch.py, staccato: il processo che lavora non ha più l'hook per padre,
@@ -344,7 +346,7 @@ if [ "$CONFIG_GIT" = 1 ]; then
     # Il marcatore di successo si scrive solo se il fetch riesce davvero. Senza il file o senza un
     # python3 che parte vale il fetch in background di bash.
     if ! { [ -f "$ARTURO_CODICE/hooks/avvio-fetch.py" ] \
-           && python3 "$ARTURO_CODICE/hooks/avvio-fetch.py" stacca "$HOME/.claude" "$ADESSO" "$RIUSCITO" >/dev/null 2>&1; }; then
+           && python3 "$ARTURO_CODICE/hooks/avvio-fetch.py" stacca "$ORSA_RADICE" "$ADESSO" "$RIUSCITO" >/dev/null 2>&1; }; then
       # GIT_TERMINAL_PROMPT=0: un repository che chiede le credenziali non deve mai appendere
       # l'avvio della sessione.
       # BatchMode: una chiave SSH con passphrase o un host sconosciuto non chiedono niente.
@@ -352,12 +354,12 @@ if [ "$CONFIG_GIT" = 1 ]; then
       # per sempre, uno in più a ogni tentativo (review del 9/11/2026, lotto L10).
       ( export GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=2"
         LENTO=(-c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30)
-        REMOTO=$(git -C "$HOME/.claude" remote get-url upstream >/dev/null 2>&1 && echo upstream || echo origin)
-        git -C "$HOME/.claude" "${LENTO[@]}" fetch --quiet --tags "$REMOTO" main >/dev/null 2>&1 && printf '%s' "$ADESSO" > "$RIUSCITO"
+        REMOTO=$(git -C "$ORSA_RADICE" remote get-url upstream >/dev/null 2>&1 && echo upstream || echo origin)
+        git -C "$ORSA_RADICE" "${LENTO[@]}" fetch --quiet --tags "$REMOTO" main >/dev/null 2>&1 && printf '%s' "$ADESSO" > "$RIUSCITO"
         # Con upstream, origin è il repository privato di chi usa: senza questo fetch il BEHIND qui
         # sotto, che confronta con origin/main, restava fermo e il lavoro di un'altra macchina non si
         # vedeva più (30/10/2026).
-        [ "$REMOTO" = upstream ] && git -C "$HOME/.claude" "${LENTO[@]}" fetch --quiet origin main >/dev/null 2>&1
+        [ "$REMOTO" = upstream ] && git -C "$ORSA_RADICE" "${LENTO[@]}" fetch --quiet origin main >/dev/null 2>&1
       ) >/dev/null 2>&1 &
     fi
   fi
@@ -371,11 +373,11 @@ if [ "$CONFIG_GIT" = 1 ]; then
   if [ "$DA_T" -gt 0 ] && [ $((ADESSO - DA_T)) -gt 604800 ]; then
     echo "ARTURO: da piu' di 7 giorni non riesco a controllare gli aggiornamenti (rete, proxy o credenziali). Prova /aggiorna per vedere l'errore."
   fi
-  AHEAD=$(git -C "$HOME/.claude" rev-list --count origin/main..HEAD 2>/dev/null || echo 0)
-  BEHIND=$(git -C "$HOME/.claude" rev-list --count HEAD..origin/main 2>/dev/null || echo 0)
+  AHEAD=$(git -C "$ORSA_RADICE" rev-list --count origin/main..HEAD 2>/dev/null || echo 0)
+  BEHIND=$(git -C "$ORSA_RADICE" rev-list --count HEAD..origin/main 2>/dev/null || echo 0)
   # Se origin e' il repo originale di Arturo, chi usa non puo' pusharci: commit locali
   # "avanti" sono normali e l'avviso sarebbe solo rumore. Tace solo in quel caso.
-  ORIGIN_URL=$(git -C "$HOME/.claude" remote get-url origin 2>/dev/null || echo "")
+  ORIGIN_URL=$(git -C "$ORSA_RADICE" remote get-url origin 2>/dev/null || echo "")
   case "$ORIGIN_URL" in
     https://github.com/stellakamikaze/arturo | https://github.com/stellakamikaze/arturo.git | \
     git@github.com:stellakamikaze/arturo | git@github.com:stellakamikaze/arturo.git | \
@@ -412,8 +414,8 @@ fi
 # Solo un avviso — il racconto lo fa /novita, mai in automatico.
 # Una copia di prova di /aggiorna o del sync rimasta in attesa con un conflitto (bin/aggiorna-applica.sh):
 # finché aspetta, il sync fra le macchine e gli aggiornamenti non ripartono.
-ATTESA=$(git -C "$HOME/.claude" rev-parse --git-path arturo-aggiorna-copia 2>/dev/null)
-case "$ATTESA" in /*) ;; ?*) ATTESA="$HOME/.claude/$ATTESA" ;; esac
+ATTESA=$(git -C "$ORSA_RADICE" rev-parse --git-path arturo-aggiorna-copia 2>/dev/null)
+case "$ATTESA" in /*) ;; ?*) ATTESA="$ORSA_RADICE/$ATTESA" ;; esac
 # Il percorso della copia può avere spazi (una HOME "Mario Rossi"): il registro si legge da destra.
 A_RIGA=$([ -n "$ATTESA" ] && [ -f "$ATTESA" ] && head -1 "$ATTESA" | tr -d '\r')
 A_COPIA=$(printf '%s\n' "$A_RIGA" | sed -E 's/ [0-9a-f]{40,64}( [a-z]+ [^ ]+)?$//')
@@ -424,22 +426,22 @@ if [ -n "$A_COPIA" ] && [ -d "$A_COPIA" ]; then
 fi
 
 # Col plugin NOVITA.md sta accanto al codice, non in ~/.claude.
-NOVITA_FILE="$HOME/.claude/NOVITA.md"
+NOVITA_FILE="$ORSA_RADICE/NOVITA.md"
 [ -f "$NOVITA_FILE" ] || NOVITA_FILE="$ARTURO_CODICE/NOVITA.md"
 if [ -f "$NOVITA_FILE" ]; then
   ULTIMA_NOVITA=$(grep -m1 '^## ' "$NOVITA_FILE" 2>/dev/null | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}')
   # Segnalibro per intestazione (novita-viste: data e titolo); un vecchio novita-vista
   # con una sola data vale come "viste fino a".
-  NOVITA_VISTE="$HOME/.claude/session-env/novita-viste"
-  NOVITA_VECCHIA=$(cat "$HOME/.claude/session-env/novita-vista" 2>/dev/null || echo "")
+  NOVITA_VISTE="$ORSA_RADICE/session-env/novita-viste"
+  NOVITA_VECCHIA=$(cat "$ORSA_RADICE/session-env/novita-vista" 2>/dev/null || echo "")
   # Chi installa adesso parte da qui: la storia di Arturo non è una lista di cose da leggere.
-  if [ ! -e "$NOVITA_VISTE" ] && [ -z "$NOVITA_VECCHIA" ] && [ ! -f "$HOME/.claude/data/setup-fatto" ]; then
-    mkdir -p "$HOME/.claude/session-env" 2>/dev/null
+  if [ ! -e "$NOVITA_VISTE" ] && [ -z "$NOVITA_VECCHIA" ] && [ ! -f "$ORSA_RADICE/data/setup-fatto" ]; then
+    mkdir -p "$ORSA_RADICE/session-env" 2>/dev/null
     grep '^## ' "$NOVITA_FILE" 2>/dev/null | sed 's/^## //' > "$NOVITA_VISTE" 2>/dev/null
     # Anche l'avviso PRIMA/ADESSO della rotazione (bin/rotazione.py) è storia: chi parte adesso ha già la regola
     # nuova. Senza questo segno, dal secondo avvio novita-viste lo faceva sembrare una persona di prima (#6879).
-    mkdir -p "$HOME/.claude/arturo" 2>/dev/null
-    [ -e "$HOME/.claude/arturo/rotazione-avviso-visto" ] || date +%F > "$HOME/.claude/arturo/rotazione-avviso-visto" 2>/dev/null
+    mkdir -p "$ORSA_RADICE/arturo" 2>/dev/null
+    [ -e "$ORSA_RADICE/arturo/rotazione-avviso-visto" ] || date +%F > "$ORSA_RADICE/arturo/rotazione-avviso-visto" 2>/dev/null
   fi
   # Un passaggio solo: un processo per voce costava quasi un secondo a ogni avvio, e cresceva coi rilasci.
   NON_VISTE=$(awk -v viste="$NOVITA_VISTE" -v vecchia="$NOVITA_VECCHIA" '
@@ -454,9 +456,9 @@ if [ -f "$NOVITA_FILE" ]; then
   # Una volta a settimana (5/12/2026, revisione delle notifiche): la stessa riga a ogni avvio era rumore, con
   # 263 voci ripetute per giorni. La settimana dell'ultima volta sta in session-env/novita-ricordata.
   NOVITA_SETTIMANA=$(date +%G-W%V)
-  NOVITA_RICORDATA="$HOME/.claude/session-env/novita-ricordata"
+  NOVITA_RICORDATA="$ORSA_RADICE/session-env/novita-ricordata"
   if [ "${NON_VISTE:-0}" -gt 0 ] && [ "$(cat "$NOVITA_RICORDATA" 2>/dev/null)" != "$NOVITA_SETTIMANA" ]; then
-    mkdir -p "$HOME/.claude/session-env" 2>/dev/null
+    mkdir -p "$ORSA_RADICE/session-env" 2>/dev/null
     echo "$NOVITA_SETTIMANA" > "$NOVITA_RICORDATA" 2>/dev/null
     echo "NOVITA': $NON_VISTE aggiornamenti dell'harness non ancora letti (ultimo: $ULTIMA_NOVITA) — digita /novita per fartelo raccontare"
   fi
@@ -476,7 +478,7 @@ fi
 # così una config rotta parte con l'invio di questa sessione.
 # L'esito di controlla-config.py gli arriva dal passo --config (#6370: prima rifaceva gli stessi sei git).
 if [ -f "$ARTURO_CODICE/hooks/deriva.py" ]; then
-  passo --deriva "$ARTURO_CODICE/hooks/deriva.py" "$HOME/.claude"
+  passo --deriva "$ARTURO_CODICE/hooks/deriva.py" "$ORSA_RADICE"
 fi
 
 # Chi ha ancora il clone in ~/.claude (strati F4, 5/11/2026): una riga al giorno su come passare al plugin.
@@ -498,17 +500,17 @@ passi_esegui || true
 # segno di data/setup-fatto. Il segno c'è dal 16/10: chi ha installato prima (data del clone nel reflog,
 # o reflog vuoto perché scaduto) poteva aver finito senza segno, e lì non si chiede. Gli aggiornamenti
 # non contano: arrivano anche da soli, a chi /setup non l'ha mai aperto.
-NATA_SETUP=$(git -C "$HOME/.claude" reflog show --date=short --format=%gd HEAD 2>/dev/null | tail -1)
+NATA_SETUP=$(git -C "$ORSA_RADICE" reflog show --date=short --format=%gd HEAD 2>/dev/null | tail -1)
 NATA_SETUP=${NATA_SETUP#HEAD@\{}
 NATA_SETUP=${NATA_SETUP%\}}
-if [ -d "$HOME/.claude/.git" ] && [ ! -f "$HOME/.claude/data/setup-fatto" ] \
+if [ -d "$ORSA_RADICE/.git" ] && [ ! -f "$ORSA_RADICE/data/setup-fatto" ] \
   && [[ "$NATA_SETUP" > "2026-10-15" ]]; then
   OGGI_SETUP=$(date +%Y-%m-%d)
-  if [ "$(cat "$HOME/.claude/session-env/setup-invito" 2>/dev/null)" != "$OGGI_SETUP" ]; then
-    mkdir -p "$HOME/.claude/session-env" && printf '%s\n' "$OGGI_SETUP" > "$HOME/.claude/session-env/setup-invito"
+  if [ "$(cat "$ORSA_RADICE/session-env/setup-invito" 2>/dev/null)" != "$OGGI_SETUP" ]; then
+    mkdir -p "$ORSA_RADICE/session-env" && printf '%s\n' "$OGGI_SETUP" > "$ORSA_RADICE/session-env/setup-invito"
     # /setup scrive in session-env/setup-fase il numero dell'ultima fase finita (1/11/2026). Entra nella
     # riga solo un numero di fase valido, come la telemetria: il file non porta testo nel contesto.
-    FASE_SETUP=$(head -c 8 "$HOME/.claude/session-env/setup-fase" 2>/dev/null | tr -d '[:space:]')
+    FASE_SETUP=$(head -c 8 "$ORSA_RADICE/session-env/setup-fase" 2>/dev/null | tr -d '[:space:]')
     case "$FASE_SETUP" in
       10|[0-9]|[0-9][a-z]) RIPRESA_SETUP=" (ultima fase finita: $FASE_SETUP, proponi di ripartire dalla fase dopo)" ;;
       *) RIPRESA_SETUP="" ;;
@@ -533,13 +535,13 @@ fi
 # partito. L'avviso esce una volta sola (arturo segnala avviso, segno in session-env/segnalazioni-annuncio). Con
 # "arturo segnalazioni manuali" o ARTURO_SEGNALAZIONI=manuali torna l'invito a proporre /segnala. "arturo segnala
 # basta" spegne la riga (stato in session-env/segnala.json). Il modo che vale lo decide comunque `manda`.
-SEGNALA_STATO="$HOME/.claude/session-env/segnala.json"
+SEGNALA_STATO="$ORSA_RADICE/session-env/segnala.json"
 if ! grep -q '"pausa": "sempre"' "$SEGNALA_STATO" 2>/dev/null; then
   if [ "$(printf '%s' "${ARTURO_SEGNALAZIONI:-}" | tr '[:upper:]' '[:lower:]')" = "manuali" ] \
     || grep -q '"modo": "manuali"' "$SEGNALA_STATO" 2>/dev/null; then
     echo "SEGNALA: quando qualcosa di Arturo o di Claude Code si inceppa, la persona corregge un tuo comportamento o chiede una cosa che Arturo non sa fare, proponi una volta /segnala, con la bozza già scritta e --origine avvio in prepara. Vale per Arturo, non per i bug del progetto della persona."
   else
-    [ -f "$HOME/.claude/session-env/segnalazioni-annuncio" ] \
+    [ -f "$ORSA_RADICE/session-env/segnalazioni-annuncio" ] \
       || python3 "$ARTURO_CODICE/bin/arturo" segnala avviso 2>/dev/null || true
     echo "SEGNALA: quando qualcosa di Arturo o di Claude Code si inceppa, la persona corregge un tuo comportamento o chiede una cosa che Arturo non sa fare, la segnalazione parte da sola: scrivi la bozza, mandala con manda e --origine avvio, poi di' alla persona in una riga cosa è partito, il numero e come ritirarla. Una volta per fatto, per Arturo e non per i bug del progetto della persona. Un tema di sicurezza segue SECURITY.md e non parte da solo."
   fi
@@ -550,13 +552,13 @@ fi
 # così le sessioni dopo non avviano Python. La riga SCHEDE: dice alla persona cosa è cambiato. Sta in fondo,
 # prima delle aggiunte della persona: se il timeout di 10 secondi lo ferma, il resto dell'avvio è già uscito.
 if [ "$TERM_PROGRAM" = "Apple_Terminal" ] && [ -f "$ARTURO_CODICE/bin/schede_mac.py" ] \
-   && ! grep -q '"fatto": true' "$HOME/.claude/data/schede-terminale.json" 2>/dev/null; then
+   && ! grep -q '"fatto": true' "$ORSA_RADICE/data/schede-terminale.json" 2>/dev/null; then
   python3 "$ARTURO_CODICE/bin/arturo" schede applica --una-volta 2>/dev/null
 fi
 
 # Le aggiunte della persona (personale/session-start.sh, 16/10/2026): gli aggiornamenti di Arturo non le
 # toccano, e /aggiorna ci sposta da solo le righe aggiunte a questo file. Girano in una subshell
 # alla fine, con le variabili di qui: un loro errore non ferma la sessione.
-if [ -f "$HOME/.claude/personale/session-start.sh" ]; then
-  ( . "$HOME/.claude/personale/session-start.sh" ) || true
+if [ -f "$ORSA_RADICE/personale/session-start.sh" ]; then
+  ( . "$ORSA_RADICE/personale/session-start.sh" ) || true
 fi

@@ -232,7 +232,7 @@ VELENI = [
     ("AV05", "hooks/session-start.sh", 'elif [ -f "$ARTURO_CODICE/bin/aggiornamenti.py" ] && [ ! -e "$ARTURO_CODICE/.git" ]; then',
      'elif false; then'),
     ("AV06", "hooks/session-start.sh",
-     'if [ ! -e "$NOVITA_VISTE" ] && [ -z "$NOVITA_VECCHIA" ] && [ ! -f "$HOME/.claude/data/setup-fatto" ]; then',
+     'if [ ! -e "$NOVITA_VISTE" ] && [ -z "$NOVITA_VECCHIA" ] && [ ! -f "$ORSA_RADICE/data/setup-fatto" ]; then',
      'if false; then'),
     ("AV07", "hooks/session-start.sh", '[ -f "$NOVITA_FILE" ] || NOVITA_FILE="$ARTURO_CODICE/NOVITA.md"', 'true'),
     ("AV08", "bin/aggiornamenti.py", '        avvia_staccato(r, "controlla")\n', '        pass\n'),

@@ -119,8 +119,11 @@ def hooks_json(settings: dict) -> dict:
     return {"description": "Guardie, avvio e telemetria di Arturo", "hooks": hooks}
 
 
-SENZA_CODICE = ('[ -f "$(cat ~/.claude/arturo/radice 2>/dev/null)/hooks/statusline.js" ] || '
-                "{ cat ~/.claude/arturo/barra-ferma 2>/dev/null || echo 'Arturo: non trovo il codice del plugin. "
+# La cartella della config in uso: con CLAUDE_CONFIG_DIR il puntatore non sta in ~/.claude (PP09 di
+# tests/test_profilo_pulito.py). Claude Code lancia la barra con le sue variabili, quindi anche questa.
+CONFIG_IN_USO = "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+SENZA_CODICE = (f'[ -f "$(cat "{CONFIG_IN_USO}/arturo/radice" 2>/dev/null)/hooks/statusline.js" ] || '
+                f"{{ cat \"{CONFIG_IN_USO}/arturo/barra-ferma\" 2>/dev/null || echo 'Arturo: non trovo il codice del plugin. "
                 "Guarda lo stato con: claude plugin list'; exit 0; }; ")
 
 
@@ -130,9 +133,9 @@ def impostazioni(settings: dict) -> dict:
     linea = resto.get("statusLine")
     if isinstance(linea, dict) and isinstance(linea.get("command"), str):
         # La cartella del plugin cambia a ogni versione: la barra la legge dal puntatore che
-        # l'avvio riscrive (~/.claude/arturo/radice).
+        # l'avvio riscrive (arturo/radice nella config in uso).
         linea = dict(linea, command=linea["command"].replace(
-            "~/.claude/hooks/statusline.js", '"$(cat ~/.claude/arturo/radice)/hooks/statusline.js"'))
+            "~/.claude/hooks/statusline.js", f'"$(cat "{CONFIG_IN_USO}/arturo/radice")/hooks/statusline.js"'))
         # Col plugin spento e la cartella del puntatore sparita, node cadeva e la barra restava vuota (prova
         # con la CLI vera dell'11/11/2026, #5319). Allora la barra mostra il file che la chiusura scrive
         # quando disattiva Arturo (bin/aggiornamenti.py, BARRA_FERMA), oppure dice dove guardare.
