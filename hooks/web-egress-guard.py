@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import os
 import re
 import signal
 import sys
@@ -109,8 +110,9 @@ def _leggi_host_locali(path: Path):
 def _preferenza(nome: str) -> Path:
     """~/.claude/arturo/<nome>, o il vecchio ~/.claude/hooks/<nome> finché il nuovo manca (strati F1, #4531).
     La guardia non importa radici.py: un import fallito la spegnerebbe, perché un errore diverso
-    dall'uscita 2 non blocca. Legge la home vera, come le altre guardie."""
-    claude = Path.home() / ".claude"
+    dall'uscita 2 non blocca. Con CLAUDE_CONFIG_DIR la cartella è quella, come radice_orsa() (revisione del
+    4/12/2026, rilievo n. 35): prima le voci della persona restavano in una ~/.claude che Claude Code non usa."""
+    claude = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
     nuovo, vecchio = claude / "arturo" / nome, claude / "hooks" / nome
     return vecchio if not nuovo.exists() and vecchio.exists() else nuovo
 

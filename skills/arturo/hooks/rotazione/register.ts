@@ -54,8 +54,8 @@ export async function avvio($: EngineInterface, e: Evento<'session.start'>, next
       'Rotazione della sessione a fine milestone (uno step del piano o un compito chiuso). Chiamalo DOPO ' +
       '/fine --rotazione andato a buon fine, come ultima azione del turno. A fine turno /clear, poi ' +
       '/inizio <progetto> -- --rotazione <compito>: il lavoro riparte da solo con il contesto pulito. ' +
-      'Il /fine --rotazione parte solo a contesto oltre la soglia (50% di default, avviso CONTEXT ' +
-      'WARNING) o dalle 18: sotto, a compito chiuso fai commit e todo e continua nello stesso contesto. ' +
+      "Il /fine --rotazione parte solo dopo l'avviso CONTEXT WARNING, che dice la soglia, o dalle 18: " +
+      'prima, a compito chiuso fai commit e todo e continua nello stesso contesto. ' +
       "All'avviso ruota sempre, anche se la persona ha scritto nel turno e anche se il prossimo step chiede " +
       'lei (una decisione, un invio, un pagamento, un accesso): chiudi il turno con la domanda nell\'ultima ' +
       'riga, e il mod la porta nella sessione nuova con --in-attesa, che si ferma lì e la rifà. Non ' +

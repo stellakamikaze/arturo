@@ -16,6 +16,9 @@ FA06 dopo l'anteprima l'indice vero resta com'era (niente in stage) e la copia d
 FA07 remote non privato: un file nuovo in hooks/, scritto da una sessione viva e visibile in git status, non
      entra nel commit di sync (è della persona), quindi niente avviso (exit 3). Le regole sono quelle del
      passo 6, non quelle di git status.
+FA08 revisione del 4/12/2026, rilievo n. 28: con .git in sola lettura (la sandbox di Claude Code dà da scrivere solo
+     su ~/.claude/data) --avvisi non esce con un traceback e fa l'anteprima lo stesso. La copia dell'indice sta
+     nella cartella temporanea del sistema. Su Windows e da root i permessi non fermano la scrittura: SALTO.
 
 Sulla base e1a03e6 --avvisi non esiste (exit 5): rossi tutti i casi. Con --avvelena ogni rottura di VELENI
 (pid sempre vivo, sessione propria inclusa, comando di Bash non letto, anteprima da git status invece che dal
@@ -33,7 +36,7 @@ import tempfile
 from pathlib import Path
 
 QUI = Path(__file__).resolve().parent
-CASI = ["FA01", "FA02", "FA03", "FA04", "FA05", "FA06", "FA07"]
+CASI = ["FA01", "FA02", "FA03", "FA04", "FA05", "FA06", "FA07", "FA08"]
 FILE_ARTURO = "bin/index-rigenera.py"
 
 
@@ -160,10 +163,32 @@ def fa07(lab):
         return f"{esito(r)} stato {stato.strip()!r}"
 
 
+def fa08(lab):
+    if os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0):
+        return None   # dichiarato in prova(): i permessi non fermano la scrittura
+    a = Avvisi(lab)
+    f = a.modifica_arturo()
+    a.sessione("s-vive-8", "guardie al lavoro", VIVO, [("Edit", {"file_path": str(f), "old_string": "a"})])
+    git = lab.cl / ".git"
+    modo = git.stat().st_mode
+    git.chmod(0o555)
+    try:
+        r = a.avvisi()
+    finally:
+        git.chmod(modo)
+    if "Traceback" in r.stderr or r.returncode != 0 or "AVVISA guardie al lavoro" not in r.stdout:
+        return esito(r)
+
+
 def prova(repo, ref):
     rossi = []
     for codice, fn, k in (("FA01", fa01, {}), ("FA02", fa02, {}), ("FA03", fa03, {}), ("FA04", fa04, {}),
-                          ("FA05", fa05, {}), ("FA06", fa06, {}), ("FA07", fa07, {"visibilita": "PUBLIC"})):
+                          ("FA05", fa05, {}), ("FA06", fa06, {}), ("FA07", fa07, {"visibilita": "PUBLIC"}),
+                          ("FA08", fa08, {})):
+        if codice == "FA08" and (os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0)):
+            from salti_windows import dichiara
+            dichiara("FA08", "su Windows e da root una cartella in sola lettura si scrive lo stesso")
+            continue
         e = FC.con_lab(repo, ref, fn, **k)
         if e:
             rossi.append(f"{codice} {e}")
@@ -177,6 +202,8 @@ VELENI = {
              "    return True\n    try:"),
     "FA04": ("sid == mia or ", ""),
     "FA05": ("                    for ago, r in aghi.items():", "                    for ago, r in {}.items():"),
+    "FA08": ('        fd, nome = tempfile.mkstemp(prefix="index.fine-avvisi-")\n',
+             '        fd, nome = tempfile.mkstemp(prefix="index.fine-avvisi-", dir=str(indice.parent))\n'),
     "FA07": ("        if aggiungi_per_percorso()[\"falliti\"]:\n            return None\n"
              "        rc, out, _ = git(\"diff\", \"--cached\", \"--name-only\", \"--no-renames\", \"-z\")",
              "        rc, out, _ = git(\"ls-files\", \"-z\", \"-m\", \"-o\", \"--exclude-standard\")"),

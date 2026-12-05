@@ -40,6 +40,10 @@ LIMITE_SEZIONE = 1500
 NOME = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
 SESSIONE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}")
 COMANDO = re.compile(r"\s*/([a-z0-9][a-z0-9-]{0,63})(?:\s|$)")
+# Le skill del brief si aprono a ogni richiesta di lavoro, prima della skill che fa il lavoro: segnate, davano a
+# quasi ogni correzione l'etichetta del brief, e /fine la portava nella skill sbagliata (revisione del 4/12/2026,
+# rilievo n. 55: 159 correzioni su 233).
+BRIEF = {"prompt-master"}
 
 
 def nome_di_arturo(skill: str) -> str | None:
@@ -134,7 +138,8 @@ def in_uso(skill: str, sessione: str) -> str:
     file = skill_della_persona(skill)
     if file is None:
         return ""
-    segna(sessione, skill)
+    if skill not in BRIEF:
+        segna(sessione, skill)
     return promemoria(skill, file)
 
 

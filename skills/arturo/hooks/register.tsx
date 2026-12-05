@@ -4,7 +4,7 @@
 // cache-fredda: sotto il prompt, solo quando serve, la cache scaduta e i token gws in errore.
 // dafare: il pannello /dafare con le cose da fare.
 // redazione-segreti: i segreti nei risultati dei tool diventano la loro forma prima che Claude li legga.
-// rotazione: il tool ruota, /clear e /inizio da soli a ogni passo chiuso.
+// rotazione: il tool ruota, /clear e /inizio da soli a passo chiuso, dopo l'avviso del contesto.
 // testata: il blocco di Arturo sotto l'intestazione di Claude Code, /versione.
 //
 // Una parte si spegne in ~/.claude/arturo/parti.json: {"spente": ["dafare"]}.

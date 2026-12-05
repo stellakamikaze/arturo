@@ -13,6 +13,24 @@ modo di lavorare.
 
 ---
 
+## 2026-12-05 — /fine, la rotazione e le correzioni: meno copie, meno sorprese
+
+**Cosa cambia**:
+- Il terzo /fine di fila senza un tuo messaggio in mezzo ora si ferma anche se la sessione non ha un handoff, e dice di usare `/fine --forza`. Prima ripartiva a ogni giro.
+- Il "Modo rotazione" sta in `shared/fine-rotazione.md`, che /fine legge solo con `--rotazione`. I testi fissi non ripetono più la soglia in percentuale: la dice l'avviso.
+- In rotazione /inizio non carica prompt-master: il brief l'ha avuto il passo di prima.
+- Il metodo non si ricarica quando riprendi una sessione con `--resume`: c'è già nel contesto.
+- Un salvataggio automatico diventa l'handoff di /fine solo se è di questa sessione o di quella chiusa subito prima nello stesso progetto. Lo decide `bin/fine-assorbi.py`. Quello di un'altra sessione aperta o di un altro progetto si legge e basta.
+- Il salvataggio automatico sceglie il progetto dall'ultimo /inizio della sessione, non dalla cartella.
+- La coda di /fine funziona anche quando la cartella del repository non è scrivibile.
+- La stessa correzione detta in due altre sessioni degli ultimi 14 giorni fa dire a Claude "proponi la regola fissa".
+- Con `CLAUDE_CONFIG_DIR` le guardie di rete, lo scanner della memoria e l'inventario di /fine usano quella cartella.
+- Lo stile conciso non copia più la regola di autonomia: rimanda al metodo.
+
+**Il principio dietro**: una regola sta in un posto solo, e chi chiude una sessione non prende il lavoro di un'altra.
+
+**Da sapere**: niente da fare. Se usi `CLAUDE_CONFIG_DIR`, il file `hosts-interni.local` va in `arturo/` dentro quella cartella.
+
 ## 2026-12-05 — Le guardie chiedono per altre letture di segreti e per altri avvii automatici
 
 **Cosa cambia**:

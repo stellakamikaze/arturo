@@ -901,6 +901,8 @@ def test_aa38(repo: Path) -> None:
             "AA38 con gli aggiornamenti a mano riapri ferma la rotazione"
     con_lab(repo, "AA38", prova)
     fine = read(repo / "commands" / "fine.md")
+    if "shared/fine-rotazione.md" in fine:   # dal 4/12/2026 il Modo rotazione sta lì (rilievo n. 56)
+        fine += read(repo / "shared" / "fine-rotazione.md")
     assert "aggiornamenti riapri" in fine, "AA38 /fine --rotazione non chiede riapri prima di ruotare"
 
 

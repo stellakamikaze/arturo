@@ -679,8 +679,14 @@ def da_salvare_fuori_data():
         return None
     indice = Path(git("rev-parse", "--git-path", "index")[1].strip())
     indice = indice if indice.is_absolute() else CL / indice
-    fd, nome = tempfile.mkstemp(prefix="index.fine-avvisi-", dir=str(indice.parent))
-    os.close(fd)
+    # La copia sta nella cartella temporanea del sistema, non in .git: con la sandbox accesa ~/.claude/.git non si
+    # scrive, e mkstemp lì usciva con un traceback (revisione del 4/12/2026, rilievo n. 28). git scrive il suo
+    # .lock accanto a GIT_INDEX_FILE, quindi anche quello resta fuori da .git.
+    try:
+        fd, nome = tempfile.mkstemp(prefix="index.fine-avvisi-")
+        os.close(fd)
+    except OSError:
+        return None
     copia = Path(nome)
     try:
         if indice.is_file():
@@ -1068,7 +1074,8 @@ def coda(a, ap, suoi):
         if paths is memoria and resto:
             # Una copia col nome unico: con un nome fisso la coda di un'altra sessione la toglieva, e git legge
             # un indice assente come vuoto, quindi committava un albero senza file (review del 7/11, finding 27).
-            fd, nome_copia = tempfile.mkstemp(prefix="index.fine-coda-", dir=str(indice.parent))
+            # Nella cartella temporanea del sistema, come in da_salvare_fuori_data (rilievo n. 28).
+            fd, nome_copia = tempfile.mkstemp(prefix="index.fine-coda-")
             os.close(fd)
             copia = Path(nome_copia)
             env = dict(os.environ, GIT_INDEX_FILE=str(copia))
