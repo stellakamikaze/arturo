@@ -372,6 +372,9 @@ IN_FILA=(
   test_shell_orfane.py
   # Il dispatcher di Bash in Python dentro hub (23/11/2026, #6492): DP02 misura il tetto di 25 s, gira in fila.
   test_dispatcher.py
+  # La concorrenza in bin/ (revisione del 4/12/2026, rilievi n. 17, 31, 38-42): processi veri che partono
+  # insieme e pause misurate in mezzo al codice, gira in fila.
+  test_concorrenza.py
 )
 
 # Il minimo dichiarato è Python 3.8: la CLI e la pagina girano anche con quello. I banchi
@@ -699,6 +702,8 @@ BASELINE=(
   "test_segreti_push_oltre_tetto_2026_12_01.py df8298c"
   # La matrice del gate in CI (1/12/2026): sistemi e parti da tests/matrice_gate.py. b5b6312, il dev prima.
   "test_matrice_gate_2026_12_01.py b5b6312"
+  # La concorrenza in bin/ (revisione del 4/12/2026): rossi tutti e undici. be7c688, il dev prima.
+  "test_concorrenza.py be7c688"
 )
 
 # I veleni dei banchi che li hanno: una copia del repository rotta nel punto sorvegliato deve far

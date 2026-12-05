@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import List, Optional, Tuple
 
 sys.path.insert(0, str(Path(os.path.realpath(__file__)).parent.parent / "hooks"))
-from radici import comando_arturo, radice_orsa  # noqa: E402
+from radici import comando_arturo, radice_orsa, scrivi_atomico  # noqa: E402
 
 sys.path.insert(0, str(Path(os.path.realpath(__file__)).parent))
 from disegno import a_capo, barra, riquadro, segno_sotto  # noqa: E402
@@ -148,10 +148,8 @@ def riga() -> str:
 
 
 def scrivi(percorso: Path, testo: str) -> None:
-    percorso.parent.mkdir(parents=True, exist_ok=True)
-    nuovo = percorso.with_name(percorso.name + ".nuovo")
-    nuovo.write_text(testo, encoding="utf-8")
-    os.replace(str(nuovo), str(percorso))
+    """Col temporaneo dal nome unico di radici: prima era "<file>.nuovo" per tutte le sessioni (4/12/2026)."""
+    scrivi_atomico(percorso, testo)
 
 
 def stato() -> str:

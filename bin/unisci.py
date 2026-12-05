@@ -17,7 +17,9 @@ e volta-celeste, e l'unione si faceva a mano. Il comando porta dal perdente al v
   - nella fonte esterna dei task, se c'è, il verbo facoltativo `unisci` (docs/fonte-task.md).
 
 Prima di scrivere il comando copia tutto quello che cambia in data/progetti/unioni/<ora>-<perdente>-in-<vincitore>/,
-rilegge la copia e conta i file: se la copia non torna, si ferma senza scrivere. --prova stampa
+rilegge la copia e conta i file: se la copia non torna, si ferma senza scrivere. Il registro dei todo, le righe
+di stato e INDEX.md non entrano nella copia, perché li scrivono anche le altre sessioni: dopo un guasto todo e
+stato tornano con eventi nuovi in coda, e INDEX.md si rigenera (rilievo n. 31 della revisione del 4/12/2026). --prova stampa
 l'anteprima e non scrive niente; --json dà l'anteprima o l'esito in JSON, per Volta.
 Si rifiuta se i due progetti hanno due cartelle di codice con repo diversi: due codici non si uniscono qui.
 
@@ -438,11 +440,10 @@ def copia(perdente: str, vincitore: str, r: dict) -> Path:
     """Copia ogni file che l'unione cambia, scrive il manifesto, rilegge e conta. Ferma se non torna."""
     ora = dt.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
     dest = cx.radice_orsa() / "data" / "progetti" / "unioni" / f"{ora}-{perdente}-in-{vincitore}"
+    # Il registro dei todo, le righe di stato e INDEX.md non entrano nella copia: li scrivono anche le altre
+    # sessioni, e rimetterli dalla copia cancellava i loro passi (rilievo n. 31). Un guasto li corregge con eventi
+    # inversi in coda (annulla_condivisi), e INDEX.md si rigenera.
     file = [p for p, _ in r["handoff"]] + list(r["testi"]) + list(r["link"]) + list(r["terminali"])
-    index = cx.handoff_dir() / "INDEX.md"
-    for extra in (index, ts.percorso(), ts.percorso_stati()):
-        if extra.is_file():
-            file.append(extra)
     manifesto = []
     n = 1
     while dest.exists():  # due giri nello stesso secondo: il secondo prende un suffisso
@@ -499,22 +500,63 @@ def ripristina(backup: Path, creati: list) -> list:
     return mancati
 
 
-def scrivi(perdente: str, vincitore: str, r: dict, avvisi: list, creati: list | None = None) -> None:
-    """`creati` riceve ogni file che non c'era prima, prima di crearlo: ripristina() li toglie."""
+def annulla_condivisi(fatti: dict, perdente: str, vincitore: str, r: dict) -> list:
+    """Dopo un guasto, rimette todo e righe di stato con eventi nuovi in coda, mai con la copia: i passi scritti
+    intanto dalle altre sessioni restano (rilievo n. 31). Un todo che un'altra sessione ha già spostato altrove,
+    o una riga di stato riscritta, non si tocca. Torna le parti non rimesse."""
+    mancati = []
+    if fatti.get("todo"):
+        try:
+            todo, _ = ts.carica()
+            eventi = [ts._evento("modifica", t["uid"], ts.normalizza({"progetto": t["progetto"]})) for t in r["todo"]
+                      if cx.slug((todo.get(t["uid"]) or {}).get("progetto") or "") == vincitore]
+            if eventi:
+                ts._scrivi_molti(eventi, ts.percorso())
+        except (OSError, ts.ErroreTodo):
+            mancati.append(str(ts.percorso()))
+    try:
+        if "stato_v_prima" in fatti and (ts.stati().get(vincitore) or {}).get("riga") == r["stato_p"]["riga"]:
+            prima = fatti["stato_v_prima"]
+            if prima:
+                ts.scrivi_stato(vincitore, prima["riga"])
+            else:
+                ts.togli_stato(vincitore)
+        if fatti.get("stato_p_tolto") and perdente not in ts.stati():
+            ts.scrivi_stato(perdente, r["stato_p"]["riga"])
+    except (OSError, ts.ErroreTodo):
+        mancati.append(str(ts.percorso_stati()))
+    return mancati
+
+
+def rigenera_index(avvisi: list) -> None:
+    g = subprocess.run([sys.executable, str(QUI / "index-rigenera.py"), "--scrivi"],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if g.returncode != 0:
+        avvisi.append("INDEX.md non rigenerato: " + (g.stderr.strip().splitlines() or ["errore"])[-1])
+
+
+def scrivi(perdente: str, vincitore: str, r: dict, avvisi: list, creati: list | None = None,
+           fatti: dict | None = None) -> None:
+    """`creati` riceve ogni file che non c'era prima, prima di crearlo: ripristina() li toglie. `fatti` dice
+    cosa è già scritto nel registro dei todo e nelle righe di stato: annulla_condivisi() lo rimette."""
     creati = [] if creati is None else creati
+    fatti = {} if fatti is None else fatti
     oggi = ts.oggi()
     giorno = f"{oggi.day}/{oggi.month}/{oggi.year}"
     if r["todo"]:
         eventi = [ts._evento("modifica", t["uid"], ts.normalizza({"progetto": vincitore})) for t in r["todo"]]
+        fatti["todo"] = True
         ts._scrivi_molti(eventi, ts.percorso())
         rimasti = rn.todo_del(perdente)
         if rimasti:
             raise Ferma(2, f"rileggendo il registro {len(rimasti)} todo hanno ancora {perdente}: mi fermo qui",
                         "riparabile")
     if r["porta_stato"]:
+        fatti["stato_v_prima"] = ts.stati().get(vincitore)
         ts.scrivi_stato(vincitore, r["stato_p"]["riga"])
     if r["stato_p"]:
         # la riga del perdente teneva vivo il suo nome in arturo progetti, e un secondo giro passava a zero (#6213)
+        fatti["stato_p_tolto"] = True
         ts.togli_stato(perdente)
     hd_p, hd_v = cx.handoff_dir() / perdente, cx.handoff_dir() / vincitore
     if r["handoff"]:
@@ -541,10 +583,7 @@ def scrivi(perdente: str, vincitore: str, r: dict, avvisi: list, creati: list | 
         except (OSError, UnicodeDecodeError) as e:
             avvisi.append(f"INDEX.md non letto: {e}")
     if r["handoff"] or index.exists():
-        g = subprocess.run([sys.executable, str(QUI / "index-rigenera.py"), "--scrivi"],
-                           capture_output=True, text=True, encoding="utf-8", errors="replace")
-        if g.returncode != 0:
-            avvisi.append("INDEX.md non rigenerato: " + (g.stderr.strip().splitlines() or ["errore"])[-1])
+        rigenera_index(avvisi)
     sch_p, sch_v, testi = r["sch_p"], r["sch_v"], r["testi"]
     if sch_p and sch_v:
         nuovo_v = scheda_vincitrice(testi[sch_v], testi[sch_p], perdente, vincitore, giorno, r.get("archivio", False))
@@ -619,16 +658,19 @@ def unisci(perdente_nome: str, vincitore_nome: str, prova: bool = False, come_js
     # indietro. Fino al 22/11/2026 l'ordine era l'opposto e senza ritorno: un errore in scrivi() lasciava i task
     # della fonte già uniti, i todo spostati e gli handoff a metà (revisione del 20/11, bug 16).
     creati: list = []
+    fatti: dict = {}
     try:
         fase("scrittura")
-        scrivi(perdente, vincitore, r, avvisi, creati)
+        scrivi(perdente, vincitore, r, avvisi, creati, fatti)
         if fonte is not None:
             fase("fonte")
             fatto = esito_fonte(chiama_fonte(["unisci", perdente, vincitore, "--backup", str(backup / "fonte"),
                                               "--json"]), avvisi, perdente, dopo_copia=True)
             a["fonte"] = fatto
     except BaseException as e:
-        mancati = ripristina(backup, creati)
+        mancati = ripristina(backup, creati) + annulla_condivisi(fatti, perdente, vincitore, r)
+        if (cx.handoff_dir() / "INDEX.md").exists():
+            rigenera_index([])
         stato = (f"non ho potuto rimettere {len(mancati)} file, li trovi in {backup}: {', '.join(mancati[:3])}"
                  if mancati else f"ho rimesso tutto com'era dalla copia {backup}")
         if isinstance(e, Ferma):

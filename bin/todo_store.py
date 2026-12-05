@@ -103,6 +103,20 @@ def _adesso() -> str:
     return dt.datetime.now(dt.timezone.utc).isoformat(timespec="microseconds")
 
 
+def giorno_locale(ts) -> dt.date:
+    """Il giorno, nell'ora di questo computer, di un istante scritto da _adesso() (in UTC) o da una fonte esterna.
+
+    Fino al 4/12/2026 si prendevano i primi 10 caratteri: un todo chiuso alle 00:30 ora italiana risultava del
+    giorno prima, e /inizio lo saltava fra i chiusi dall'ultimo handoff (rilievo n. 40). Una data senza ora vale
+    com'è. ValueError se il testo non è una data."""
+    testo = str(ts or "").strip()
+    try:
+        quando = dt.datetime.fromisoformat(testo[:-1] + "+00:00" if testo.endswith("Z") else testo)
+    except ValueError:
+        return dt.date.fromisoformat(testo[:10])
+    return quando.astimezone().date() if quando.tzinfo else quando.date()
+
+
 # --- valori chiusi e date -----------------------------------------------------
 
 def scelta(valore: str, ammessi: tuple, nome: str) -> str:
@@ -586,9 +600,6 @@ class _Libero:
         pass
 
 
-_Lucchetto = Lucchetto  # il nome di prima, per chi lo usa gia'
-
-
 def _evento(tipo: str, uid: str, dati: dict, **altro) -> dict:
     return {"v": VERSIONE_EVENTI, "ts": _adesso(), "ev": uuid.uuid4().hex, "todo": uid, "tipo": tipo, "dati": dati, **altro}
 
@@ -833,7 +844,7 @@ def fermi_da(todo: dict, progetto: str, soglia: int = 3) -> list:
         if any(per_uid[u]["stato"] in APERTI for u in t["dopo"] if u in per_uid):
             continue
         try:
-            dal = dt.date.fromisoformat(str(t.get("mosso") or t["creato"])[:10])
+            dal = giorno_locale(t.get("mosso") or t["creato"])
         except ValueError:
             continue  # un ts illeggibile non fa un'età
         g = (oggi() - dal).days
@@ -987,7 +998,7 @@ def vista_progetti(todo: dict, righe_stato: dict | None = None, progetto: str | 
         eta = None
         if scritto:
             try:
-                eta = (oggi() - dt.date.fromisoformat(scritto["ts"][:10])).days
+                eta = (oggi() - giorno_locale(scritto["ts"])).days
             except ValueError:
                 eta = None
         partenza = da_dove(todo, progetto=nome)

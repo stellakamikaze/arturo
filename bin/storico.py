@@ -109,9 +109,9 @@ def scrivi_indice(dati: dict) -> None:
     if not (cartella / ".sincronizza").exists():
         (cartella / ".gitignore").write_text("# Lo storico delle chat resta fuori da ogni repository: "
                                              "arturo storico sincronizza lo fa entrare.\n*\n", encoding="utf-8")
-    nuovo = file_indice().with_suffix(".json.nuovo")
-    nuovo.write_text(json.dumps(dati, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    os.replace(str(nuovo), str(file_indice()))
+    sys.path.insert(0, str(Path(os.path.realpath(__file__)).parent.parent / "hooks"))
+    from radici import scrivi_atomico  # noqa: PLC0415  temporaneo dal nome unico, non più fisso (4/12/2026)
+    scrivi_atomico(file_indice(), json.dumps(dati, ensure_ascii=False, indent=1) + "\n")
 
 
 # --- Le fonti: zip o cartella, mai estratti ---------------------------------------------------------
