@@ -253,11 +253,34 @@ togli_ancora() {
   return 0
 }
 
+# I segni di un errore di SSH verso GitHub, in minuscolo: gli stessi di SEGNI_SSH in bin/aggiornamenti.py.
+SEGNI_SSH='publickey|host key verification failed|could not read from remote repository|correct access rights|privilegi d.accesso|git@github\.com|ssh: '
+
 # `claude plugin …` col claude trovato da main(). ARTURO_AGGIORNAMENTI=manuali: anche `claude plugin`
 # chiude con gli hook di sessione, e senza lancerebbe l'aggiornamento automatico (come _claude di
-# bin/migra.py).
+# bin/aggiornamenti.py). Su un computer con una chiave SSH che GitHub non accetta, install, update e
+# marketplace falliscono su git@github.com: si riprova una volta con GitHub via HTTPS, per quel solo
+# comando, senza scrivere in ~/.gitconfig (#5880; revisione del 4/12/2026, rilievo n. 18).
 claude_plugin() {
-  ARTURO_AGGIORNAMENTI=manuali "$claude_bin" plugin "$@" </dev/null
+  local uscita esito n
+  uscita=$(ARTURO_AGGIORNAMENTI=manuali "$claude_bin" plugin "$@" </dev/null 2>&1)
+  esito=$?
+  case "${1:-}" in
+    install | update | marketplace)
+      if [ "$esito" -ne 0 ] && printf '%s' "$uscita" | tr '[:upper:]' '[:lower:]' | grep -Eq "$SEGNI_SSH"; then
+        n="${GIT_CONFIG_COUNT:-0}"
+        case "$n" in '' | *[!0-9]*) n=0 ;; esac
+        uscita=$(env GIT_TERMINAL_PROMPT=0 GIT_CONFIG_COUNT=$((n + 2)) \
+          "GIT_CONFIG_KEY_$n=url.https://github.com/.insteadOf" "GIT_CONFIG_VALUE_$n=git@github.com:" \
+          "GIT_CONFIG_KEY_$((n + 1))=url.https://github.com/.insteadOf" \
+          "GIT_CONFIG_VALUE_$((n + 1))=ssh://git@github.com/" \
+          ARTURO_AGGIORNAMENTI=manuali "$claude_bin" plugin "$@" </dev/null 2>&1)
+        esito=$?
+      fi
+      ;;
+  esac
+  [ -n "$uscita" ] && printf '%s\n' "$uscita"
+  return "$esito"
 }
 
 main() {

@@ -87,6 +87,14 @@ def voce_settings(chiave, nome, valore=None):
     impostazioni.write_text(json.dumps(d, indent=2), encoding="utf-8")
 comando = a[1:3] if a[1:2] == ["marketplace"] else a[1:2]
 nome = {"marketplace add": "add", "marketplace update": "update", "marketplace remove": "remove"}.get(" ".join(comando), comando[0])
+# FINTO_SSH: i comandi che falliscono come GitHub senza chiave SSH, salvo con git@github.com riscritto in HTTPS.
+if nome in os.environ.get("FINTO_SSH", "").split(","):
+    riscritti = [os.environ.get(f"GIT_CONFIG_VALUE_{i}") for i in range(int(os.environ.get("GIT_CONFIG_COUNT") or 0))
+                 if os.environ.get(f"GIT_CONFIG_KEY_{i}") == "url.https://github.com/.insteadOf"]
+    if "git@github.com:" not in riscritti:
+        print("git@github.com: Permission denied (publickey).\nfatal: Could not read from remote repository.",
+              file=sys.stderr)
+        sys.exit(1)
 if nome in os.environ.get("FINTO_FALLISCE", "").split(","):
     print(f"Error: {nome} finto non riuscito", file=sys.stderr)
     sys.exit(1)
@@ -789,6 +797,18 @@ def caso_installazione_fallita(lab):
                  extra={"FINTO_FALLISCE": "install"})
     assert not lab.ancora().exists(), "installazione fallita lascia resti: l'ancora"
     assert "Claude Code dice:" in out, out
+    installi = [r for r in lab.chiamate() if r.startswith("plugin install")]
+    assert len(installi) == 1, f"un errore che non è di SSH si riprova: install lanciato {len(installi)} volte"
+
+
+def caso_install_via_https(lab):
+    # Rilievo n. 18 del 4/12/2026: con una chiave SSH che GitHub non accetta, install fallisce su git@github.com.
+    # Lo script riprova una volta via HTTPS, come aggiornamenti.py e arturo migra.
+    lab.claude_nel_path()
+    rc, out = lab.lancia(extra={"FINTO_SSH": "install"})
+    installi = [r for r in lab.chiamate() if r.startswith("plugin install")]
+    assert rc == 0 and lab.installato().get("gitCommitSha") == CHIAVE["sha"] and len(installi) == 2, \
+        f"install senza ripiego HTTPS: rc {rc}, install lanciato {len(installi)} volte\n{out}"
 
 
 def caso_sha_installato_diverso(lab):
@@ -855,11 +875,12 @@ CASI = [caso_nuova, caso_senza_cartella, caso_catalogo_gia_presente, caso_ancora
         caso_sha_catalogo_diverso, caso_catalogo_senza_arturo,
         caso_catalogo_non_plugin, caso_versione_diversa, caso_sorgente_estranea, caso_firma_non_verificabile,
         caso_scaricamento_fallito, caso_catalogo_non_si_aggiunge, caso_installazione_fallita,
-        caso_sha_installato_diverso, caso_chiave_come_main, caso_nomi_come_migra, caso_guida]
+        caso_install_via_https, caso_sha_installato_diverso, caso_chiave_come_main, caso_nomi_come_migra, caso_guida]
 
 # (caso, testo dello script di oggi, testo che toglie la correzione, motivo atteso, solo su Windows).
 # Il testo da togliere deve comparire una volta sola.
 VELENI = [
+    (caso_install_via_https, "    install | update | marketplace)\n", "    nessuno)\n", "install senza ripiego HTTPS", False),
     (caso_sha_installato_diverso, 'if [ "$installato" != "$sha" ]; then', "if false; then",
      "installata una copia diversa", False),
     (caso_firma_altra_chiave, 'verifica_rilascio "$tmp/t" "$tmp/firme" || esito_firma=$?',
