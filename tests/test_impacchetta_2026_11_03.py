@@ -42,6 +42,9 @@ IP22 nel pacchetto creaskill è chiamabile dal modello: senza disable-model-invo
      sul lavoro che torna, col percorso del pacchetto (21/11/2026, #6277);
 IP23 il pacchetto porta data/transito.paths uguale al repository: bin/sync_transito.py lo legge accanto a sé, e
      senza il ramo sync non trova nessun path (plugin 0.2.24, #6621, 24/11/2026);
+IP24 arturo impostazioni togli (revisione del 4/12/2026, rilievo n. 30): dopo applica toglie allow, defaultMode e
+     autoMode.allow di Arturo, tiene il permesso che la persona aveva prima di Arturo e quello aggiunto dopo, le
+     regole deny e soft_deny e la barra, lascia settings.json.prima-di-togli; un applica dopo rimette tutto;
 IP10 un hook di Arturo rimasto nei settings della persona (un clone di prima) è doppio: applica si ferma con
      rc 1 e il file intatto, applica --togli-doppi lo toglie e tiene l'hook proprio della persona.
 
@@ -62,7 +65,7 @@ import tempfile
 from pathlib import Path
 
 CASI = ["IP01", "IP02", "IP03", "IP04", "IP05", "IP06", "IP07", "IP08", "IP09", "IP10", "IP11", "IP12", "IP13", "IP14", "IP15",
-        "IP16", "IP17", "IP18", "IP19", "IP20", "IP21", "IP22", "IP23"]
+        "IP16", "IP17", "IP18", "IP19", "IP20", "IP21", "IP22", "IP23", "IP24"]
 DISCRIMINANTI = list(CASI)
 BASH = shutil.which("bash") or "bash"
 
@@ -414,6 +417,36 @@ def prova(repo: Path) -> list[str]:
         if fermo5.returncode != 1 or "due volte" not in fermo5.stderr \
                 or (orsa5 / "data" / "arturo-impostazioni.lock").exists():
             rossi.append(f"IP13 hook doppio: rc {fermo5.returncode}, {(fermo5.stdout + fermo5.stderr)[-200:]!r}")
+
+        orsa6 = tmp / "orsa6"
+        orsa6.mkdir()
+        env6 = {**env, "CLAUDE_CONFIG_DIR": str(orsa6)}
+        gia_mio = imp["permissions"]["allow"][0]  # la persona l'aveva già prima di Arturo
+        (orsa6 / "settings.json").write_text(json.dumps({"permissions": {"allow": [gia_mio]}}), encoding="utf-8")
+        applicato = esegui(arturo + ["applica"], env=env6)
+        dati6 = json.loads((orsa6 / "settings.json").read_text(encoding="utf-8"))
+        dati6["permissions"]["allow"].append("Bash(mio-dopo:*)")
+        (orsa6 / "settings.json").write_text(json.dumps(dati6), encoding="utf-8")
+        tolto6 = esegui(arturo + ["togli"], env=env6)
+        senza = json.loads((orsa6 / "settings.json").read_text(encoding="utf-8"))
+        di_nuovo6 = esegui(arturo + ["togli"], env=env6)
+        rimesso6 = esegui(arturo + ["applica"], env=env6)
+        dopo6 = json.loads((orsa6 / "settings.json").read_text(encoding="utf-8"))
+        permessi = senza.get("permissions") or {}
+        if applicato.returncode != 0 or tolto6.returncode != 0 \
+                or sorted(permessi.get("allow") or []) != sorted([gia_mio, "Bash(mio-dopo:*)"]) \
+                or "defaultMode" in permessi or (senza.get("autoMode") or {}).get("allow") \
+                or permessi.get("deny") != imp["permissions"]["deny"] \
+                or (senza.get("autoMode") or {}).get("soft_deny") != imp["autoMode"]["soft_deny"] \
+                or "statusLine" not in senza or not (orsa6 / "settings.json.prima-di-togli").exists() \
+                or "niente da togliere" not in di_nuovo6.stdout or rimesso6.returncode != 0 \
+                or not set(imp["permissions"]["allow"]) <= set(dopo6["permissions"]["allow"]) \
+                or dopo6["permissions"].get("defaultMode") != imp["permissions"]["defaultMode"] \
+                or "Bash(mio-dopo:*)" not in dopo6["permissions"]["allow"]:
+            rossi.append(f"IP24 impostazioni togli: rc {applicato.returncode}/{tolto6.returncode}/{rimesso6.returncode}, "
+                         f"allow {(permessi.get('allow') or [])[:3]}, defaultMode {permessi.get('defaultMode')!r}, "
+                         f"rimesso {dopo6['permissions'].get('defaultMode')!r}, "
+                         f"{(tolto6.stdout + tolto6.stderr + rimesso6.stderr)[-200:]!r}")
     return rossi
 
 
@@ -454,6 +487,9 @@ VELENI = [
     ("IP12", "bin/impostazioni.py", "    if mancano and not forza:\n", "    if False:\n"),
     ("IP13", "bin/impostazioni.py", "    trovati = doppi(settings)\n", "    trovati = []\n"),
     ("IP23", "bin/impacchetta.py", '\n        "data/transito.paths"]', "]"),
+    ("IP24", "bin/impostazioni.py", 'LARGHI = (("permissions", "allow"), ("permissions", "defaultMode"), ', "LARGHI = ("),
+    ("IP24", "bin/impostazioni.py", "            mie = gia if isinstance(gia, list) else []\n", "            mie = []\n"),
+    ("IP24", "bin/impostazioni.py", "    _scrivi(blocco_file, dict(blocco, frammento=base))\n", ""),
 ]
 
 
