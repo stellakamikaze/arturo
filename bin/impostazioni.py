@@ -44,13 +44,25 @@ import sys
 import tempfile
 from pathlib import Path
 sys.path.append(str(Path(os.path.realpath(__file__)).parent.parent / "hooks"))
-from radici import radice_orsa  # noqa: E402
+from radici import in_orsa, radice_orsa  # noqa: E402
 
 CODICE = Path(__file__).resolve().parent.parent
 
 
 def orsa() -> Path:
     return radice_orsa()
+
+
+def locale(frammento):
+    """Il frammento con le cartelle di allowWrite della sandbox nella config in uso. Il frammento dice
+    ~/.claude/data, e la sandbox non espande CLAUDE_CONFIG_DIR (PP10 di tests/test_profilo_pulito.py).
+    Il file di blocco tiene il frammento com'è nel plugin: il confronto all'avvio (aggiornamenti.py) non cambia."""
+    voci = _prendi(frammento, ("sandbox", "filesystem", "allowWrite"))
+    if not isinstance(voci, list):
+        return frammento
+    copia = json.loads(json.dumps(frammento))
+    _metti(copia, ("sandbox", "filesystem", "allowWrite"), [in_orsa(v) for v in voci])
+    return copia
 
 
 def _unione():
@@ -186,11 +198,12 @@ def calcola(togli_doppi: bool = False):
     attuale = _leggi(settings_file)
     unisci = _unione()
     base = blocco.get("frammento", unisci.MANCA)
+    base = base if base is unisci.MANCA else locale(base)
     nostro = senza_ripetuti(senza_doppi(attuale) if togli_doppi else attuale)
     try:
-        unito = unisci.unisci(base, nostro, frammento)
+        unito = unisci.unisci(base, nostro, locale(frammento))
     except unisci.Conflitto as errore:
-        return attuale, None, frammento, f"{_dove(unisci, base, nostro, frammento) or 'settings.json'}: {errore}"
+        return attuale, None, frammento, f"{_dove(unisci, base, nostro, locale(frammento)) or 'settings.json'}: {errore}"
     return attuale, unito, frammento, None
 
 
@@ -338,7 +351,7 @@ def togli(cartella: Path = None) -> int:
     if not isinstance(blocco.get("frammento"), dict):
         print("IMPOSTAZIONI: Arturo non ha scritto voci in settings.json (manca il blocco): niente da togliere.")
         return 0
-    nuovi, base = senza_larghi(settings, blocco["frammento"], prima)
+    nuovi, base = senza_larghi(settings, locale(blocco["frammento"]), prima)
     righe = _differenze(settings, nuovi)
     if not righe:
         print("IMPOSTAZIONI: nessun permesso largo di Arturo in settings.json: niente da togliere.")

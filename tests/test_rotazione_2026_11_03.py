@@ -135,7 +135,7 @@ VELENI = [
     (["RT17"], "shared/fine-rotazione.md", "Un messaggio della persona nel turno non ferma la rotazione.",
      "La persona ha scritto durante il turno: niente rotazione."),
     (["RT17"], "hooks/context-monitor.py", '"/inizio alla persona. Solo se il tool manca: ")', '"/inizio alla persona. Altrimenti: ")'),
-    (["RT14"], "hooks/session-start.sh", 'date +%F > "$HOME/.claude/arturo/rotazione-avviso-visto"', "true"),
+    (["RT14"], "hooks/session-start.sh", 'date +%F > "$ORSA_RADICE/arturo/rotazione-avviso-visto"', "true"),
     (["RT14"], "bin/rotazione.py", "if not file_visto().exists() and persona_di_prima():", "if not file_visto().exists():"),
 ]
 

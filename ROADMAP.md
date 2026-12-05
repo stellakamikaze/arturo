@@ -42,7 +42,7 @@ Una revisione ha riletto i comandi, le skill e le guardie di Arturo. Ha trovato 
 
 ### Le correzioni della revisione di dicembre {#revisione-dicembre}
 
-Stato: in corso. Le correzioni dei nove gruppi sono pronte per la versione 0.2.29, non ancora firmata. Restano aperti i tre difetti con una seconda configurazione di Claude Code.
+Stato: in corso. Le correzioni dei nove gruppi sono pronte per la versione 0.2.29, non ancora firmata. I tre difetti con una seconda configurazione di Claude Code (PP08-PP10) sono chiusi dal secondo giro del 5/12.
 
 Strato: Protezione, Ingresso e Misura.
 

@@ -413,7 +413,9 @@ def test_p16(repo: Path) -> None:
             f"P16 dopo lo spostamento l'aggiornamento dell'hook non applica: {uscita[-300:]!r}"
         # L'hook vero di Arturo esegue il file personale in fondo, e un suo errore non ferma l'avvio.
         coda = read(repo / "hooks" / "session-start.sh")
-        coda = coda[coda.index("# Le aggiunte della persona"):]
+        # La config in uso (ORSA_RADICE) l'hook la definisce in testa: la riga va davanti alla coda.
+        definizione = next(r for r in coda.splitlines() if r.startswith("ORSA_RADICE="))
+        coda = definizione + "\n" + coda[coda.index("# Le aggiunte della persona"):]
         (lab.utente / "personale" / "session-start.sh").write_text('echo "mio: $PROJECT_NAME"\nfalse\n', encoding="utf-8")
         r = subprocess.run([BASH, "-c", 'PROJECT_NAME=romanzo\n' + coda + '\necho "dopo"'], env=lab.env,
                            capture_output=True, text=True, timeout=60)

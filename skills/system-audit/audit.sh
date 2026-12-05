@@ -108,7 +108,9 @@ try:
         puntatore = src.read().strip()
 except OSError:
     puntatore = os.path.join(orsa, "arturo", "radice (puntatore mancante)")
-comando = re.sub(r"""\$\(cat\s+["']?(?:~|\$HOME|\$\{HOME\})/\.claude/arturo/radice["']?(?:\s+2>\s*/dev/null)?\s*\)""",
+# Il puntatore sta nella config in uso: dal 5/12/2026 la barra lo cerca in ${CLAUDE_CONFIG_DIR:-$HOME/.claude}.
+comando = re.sub(r"""\$\(cat\s+["']?(?:~|\$HOME|\$\{HOME\}|\$\{CLAUDE_CONFIG_DIR:-\$HOME/\.claude\})"""
+                 r"""(?:/\.claude)?/arturo/radice["']?(?:\s+2>\s*/dev/null)?\s*\)""",
                  lambda _: puntatore, comando)
 # shlex toglie le virgolette e tiene insieme i path con spazi. punctuation_chars stacca ; && | dal
 # path: con `... statusline.js; echo ...` (barra senza node, 19/10/2026) il token era "statusline.js;"
