@@ -48,7 +48,7 @@ def main(argv) -> int:
             print(REGOLA)
         return 0
     try:
-        dati = json.loads(sys.stdin.read() or "{}")
+        dati = json.loads(sys.stdin.buffer.read().decode("utf-8") or "{}")
     except ValueError:
         return 0
     if not isinstance(dati, dict) or dati.get("tool_name") != "EnterWorktree":
