@@ -1318,8 +1318,10 @@ _SCRITTURA_INLINE = re.compile(
     r"|writeFileSync|appendFileSync|renameSync|copyFileSync|\.touch\(")
 # Un percorso assoluto alla config vale con qualunque cartella sopra, non solo /Users/<nome> del Mac: su Linux
 # e WSL la home sta in /home o in /mnt/c/Users (revisione del 4/12/2026, rilievo n. 43). Se è config lo dice e_config.
+# La cartella sopra /.claude ha al massimo 255 caratteri: senza tetto ogni barra di un token lungo ripercorreva tutto
+# il resto, e D6 lavorava per decine di secondi su un base64 da 160 KB (R15 di tests/test_guardie_minori.py).
 _MENZIONE = re.compile(
-    r"(?:~|\$HOME|\$\{HOME\}|(?:[A-Za-z]:)?/[^\s\x27\x22();,=:`]*?)/\.claude/[\w./-]+"
+    r"(?:~|\$HOME|\$\{HOME\}|(?:[A-Za-z]:)?/[^\s\x27\x22();,=:`]{0,255}?)/\.claude/[\w./-]+"
     r"|(?<![\w/.~-])(?:settings[\w.-]*\.json|CLAUDE\.md|INSTANCE\.md"
     r"|(?:hooks|mods|scripts|skills|agents|commands|output-styles|pm)/[\w./-]+)")
 

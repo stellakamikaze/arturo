@@ -22,6 +22,8 @@ R13 revisione del 4/12/2026, rilievo n. 43: D6 (forma_comando.py script-claude) 
 config anche con la home fuori da /Users, come su Linux e WSL.
 R14 controllo di completezza del 5/12/2026: `git apply` sotto un GIT_CEILING_DIRECTORIES non scrive nel repo che
 sta sopra il limite, e D6 non chiede per quel repo. Senza il limite chiede, come prima.
+R15 revisione della PR del 5/12/2026: la regex del rilievo n. 43 provava ogni barra come inizio di un percorso, e su
+un codice inline con un token lungo pieno di barre (un base64 da 160 KB) D6 lavorava per decine di secondi.
 
 Sulla base 69d7365 ogni controllo deve fallire con un AssertionError che comincia con il suo codice.
 
@@ -356,9 +358,31 @@ def test_r14(repo: Path) -> None:
             f"R14 con GIT_CEILING_DIRECTORIES la guardia chiede per il repo sopra il limite: {r.stdout!r}"
 
 
+def test_r15(repo: Path) -> None:
+    """Un token lungo con molte barre e nessun ~/.claude: D6 deve rispondere in tempo lineare."""
+    import time
+    with tempfile.TemporaryDirectory() as d:
+        casa = "/home/x"
+        env = {k: v for k, v in os.environ.items() if k != "CLAUDE_CONFIG_DIR"}
+        env.update(HOME=casa, USERPROFILE=casa)
+        lungo = "a/" * 80000
+        comando = f"python3 -c \"open('{casa}/.claude/settings.json', 'w').write('{lungo}')\""
+        dati = {"tool_name": "Bash", "tool_input": {"command": comando}, "cwd": d}
+        inizio = time.monotonic()
+        try:
+            r = subprocess.run([sys.executable, "-B", str(repo / "hooks" / "forma_comando.py"), "script-claude"],
+                               input=json.dumps(dati), capture_output=True, text=True, encoding="utf-8",
+                               errors="replace", cwd=d, env=env, timeout=40)
+        except subprocess.TimeoutExpired:
+            raise AssertionError("R15 D6 oltre 40 secondi su un token lungo con molte barre")
+        durata = time.monotonic() - inizio
+        assert durata < 15, f"R15 D6 impiega {durata:.1f} s su un token lungo con molte barre"
+        assert '"ask"' in r.stdout, f"R15 D6 non vede la scrittura su {casa}/.claude accanto al token lungo"
+
+
 TESTS = {"R01": test_r01, "R02": test_r02, "R03": test_r03, "R04": test_r04, "R05": test_r05, "R06": test_r06,
          "R07": test_r07, "R08": test_r08, "R09": test_r09, "R10": test_r10, "R11": test_r11,
-         "R12": test_r12, "R13": test_r13, "R14": test_r14}
+         "R12": test_r12, "R13": test_r13, "R14": test_r14, "R15": test_r15}
 
 
 def main() -> int:
