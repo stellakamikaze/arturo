@@ -426,7 +426,13 @@ if [ -f "$NOVITA_FILE" ]; then
       if (!(voce in vista)) n++
     }
     END { print n + 0 }' "$NOVITA_FILE" 2>/dev/null)
-  if [ "${NON_VISTE:-0}" -gt 0 ]; then
+  # Una volta a settimana (5/12/2026, revisione delle notifiche): la stessa riga a ogni avvio era rumore, con
+  # 263 voci ripetute per giorni. La settimana dell'ultima volta sta in session-env/novita-ricordata.
+  NOVITA_SETTIMANA=$(date +%G-W%V)
+  NOVITA_RICORDATA="$HOME/.claude/session-env/novita-ricordata"
+  if [ "${NON_VISTE:-0}" -gt 0 ] && [ "$(cat "$NOVITA_RICORDATA" 2>/dev/null)" != "$NOVITA_SETTIMANA" ]; then
+    mkdir -p "$HOME/.claude/session-env" 2>/dev/null
+    echo "$NOVITA_SETTIMANA" > "$NOVITA_RICORDATA" 2>/dev/null
     echo "NOVITA': $NON_VISTE aggiornamenti dell'harness non ancora letti (ultimo: $ULTIMA_NOVITA) — digita /novita per fartelo raccontare"
   fi
 fi
