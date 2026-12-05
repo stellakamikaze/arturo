@@ -842,7 +842,8 @@ def main():
     ap.add_argument("--home", help=argparse.SUPPRESS)
     a = ap.parse_args()
     home = os.path.normpath(a.home or os.path.expanduser("~"))
-    projects = a.projects or os.path.join(home, ".claude", "projects")
+    # Con CLAUDE_CONFIG_DIR le trascrizioni stanno lì (revisione del 4/12/2026, rilievo n. 35): --home resta per i banchi.
+    projects = a.projects or (os.path.join(home, ".claude", "projects") if a.home else str(radice_orsa() / "projects"))
     if not a.session:
         print("INVENTARIO: manca l'id di sessione: passa --session o imposta CLAUDE_CODE_SESSION_ID", file=sys.stderr)
         return 2

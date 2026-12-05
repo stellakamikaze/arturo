@@ -16,7 +16,9 @@ IP07 col codice fuori da ~/.claude l'avvio scrive ~/.claude/arturo/radice e dice
 IP08 il marketplace elenca Arturo, e il plugin Arturo porta il modulo del suo mod (skills/arturo/hooks/register.tsx
      sotto "modules" in hooks.json, mod passo 3 del 3/11/2026): nel pacchetto skills/arturo non è un plugin a sé;
 IP09 col plugin il metodo (shared/metodo.md) entra all'avvio da un hook suo, sotto i 9.000 caratteri e col
-     percorso al codice già risolto; il settings.json del clone non lo registra (strati F2, 5/11/2026);
+     percorso al codice già risolto; il settings.json del clone non lo registra (strati F2, 5/11/2026). Su resume
+     non entra una seconda volta: matcher startup|clear|compact e uscita vuota con source resume (revisione del
+     4/12/2026, rilievo n. 21);
 IP11 arturo impostazioni adotta: settings della persona intatti, blocco col frammento di oggi; un
      applica dopo porta solo il cambio nuovo di Arturo e tiene le voci della persona; un blocco con un
      frammento diverso non si sostituisce senza --forza (strati F5, la config di Federico);
@@ -32,7 +34,8 @@ IP17 gli stili della persona e il venv di scrape restano in ~/.claude, /setup di
      dà occupato il nome di una skill di Arturo anche col plugin (finding 78);
 IP18 senza un repository in ~/.claude l'identità di Git di /setup vale nei progetti: identita-git.sh la scrive e
      la copia, /inizio e /fine la usano, e col plugin /setup salta la FASE 7 (finding 79 e 80);
-IP19 metodo, Conciso e la regola 1 del CLAUDE.md dicono la stessa cosa sul passo bloccato (finding 81);
+IP19 metodo e la regola 1 del CLAUDE.md dicono la stessa cosa sul passo bloccato (finding 81); lo stile Conciso
+     rimanda al metodo e non ne tiene una copia (revisione del 4/12/2026, doppione 6);
 IP20 i testi per il subagente e per il login di gws danno i percorsi veri del codice (finding 56);
 IP21 senza identità di Arturo né email nella config, identita-git.sh CARTELLA accetta l'identità automatica di
      Git con un AVVISO e rc 0, e /fine e /inizio lo dicono; con useConfigOnly, che fa fallire anche il commit, resta MANCA
@@ -42,6 +45,9 @@ IP22 nel pacchetto creaskill è chiamabile dal modello: senza disable-model-invo
      sul lavoro che torna, col percorso del pacchetto (21/11/2026, #6277);
 IP23 il pacchetto porta data/transito.paths uguale al repository: bin/sync_transito.py lo legge accanto a sé, e
      senza il ramo sync non trova nessun path (plugin 0.2.24, #6621, 24/11/2026);
+IP24 arturo impostazioni togli (revisione del 4/12/2026, rilievo n. 30): dopo applica toglie allow, defaultMode e
+     autoMode.allow di Arturo, tiene il permesso che la persona aveva prima di Arturo e quello aggiunto dopo, le
+     regole deny e soft_deny e la barra, lascia settings.json.prima-di-togli; un applica dopo rimette tutto;
 IP10 un hook di Arturo rimasto nei settings della persona (un clone di prima) è doppio: applica si ferma con
      rc 1 e il file intatto, applica --togli-doppi lo toglie e tiene l'hook proprio della persona.
 
@@ -62,7 +68,7 @@ import tempfile
 from pathlib import Path
 
 CASI = ["IP01", "IP02", "IP03", "IP04", "IP05", "IP06", "IP07", "IP08", "IP09", "IP10", "IP11", "IP12", "IP13", "IP14", "IP15",
-        "IP16", "IP17", "IP18", "IP19", "IP20", "IP21", "IP22", "IP23"]
+        "IP16", "IP17", "IP18", "IP19", "IP20", "IP21", "IP22", "IP23", "IP24"]
 DISCRIMINANTI = list(CASI)
 BASH = shutil.which("bash") or "bash"
 
@@ -299,10 +305,14 @@ def prova(repo: Path) -> list[str]:
 
         eccezione = "L'eccezione è il classificatore della modalità auto"
         regole = {f: (repo / f).read_text(encoding="utf-8") for f in
-                  ("shared/metodo.md", "shared/setup-claude-md.md", "output-styles/conciso.md")}
+                  ("shared/metodo.md", "shared/setup-claude-md.md")}
         regole = {f: " ".join(x.split()) for f, x in regole.items()}
         if any(eccezione not in testo or "cerca un'altra via" not in testo for testo in regole.values()):
             rossi.append(f"IP19 regola del passo bloccato diversa: {[f for f, x in regole.items() if eccezione not in x]}")
+        # Lo stile Conciso rimanda al metodo e non ne tiene una copia (revisione del 4/12/2026, doppione 6).
+        conciso = " ".join((repo / "output-styles" / "conciso.md").read_text(encoding="utf-8").split())
+        if "shared/metodo.md` (Autonomia)" not in conciso or eccezione in conciso or "cerca un'altra via" in conciso:
+            rossi.append("IP19 lo stile Conciso copia la regola del passo bloccato invece di rimandare al metodo")
 
         for nome in ("radici", "melchior_match", "correzioni"):
             sys.modules.pop(nome, None)  # migra.py sopra ha caricato quelli del repository
@@ -335,7 +345,17 @@ def prova(repo: Path) -> list[str]:
 
         avvii = comandi_hook({"SessionStart": json.loads((pacchetto / "hooks" / "hooks.json").read_text(
             encoding="utf-8"))["hooks"].get("SessionStart", [])})
-        metodo = esegui([BASH, str(pacchetto / "hooks" / "metodo.sh")], cwd=progetto)
+        metodo = esegui([BASH, str(pacchetto / "hooks" / "metodo.sh")], cwd=progetto,
+                        input='{"hook_event_name":"SessionStart","source":"startup"}')
+        ripresa = esegui([BASH, str(pacchetto / "hooks" / "metodo.sh")], cwd=progetto,
+                         input='{"hook_event_name":"SessionStart","source": "resume"}')
+        gruppi_metodo = [g for g in json.loads((pacchetto / "hooks" / "hooks.json").read_text(encoding="utf-8"))
+                         ["hooks"].get("SessionStart", []) if any("metodo.sh" in h.get("command", "")
+                                                                  for h in g.get("hooks", []))]
+        if ripresa.returncode != 0 or ripresa.stdout.strip() or \
+                [g.get("matcher") for g in gruppi_metodo] != ["startup|clear|compact"]:
+            rossi.append(f"IP09 il metodo entra di nuovo su resume: {len(ripresa.stdout)} caratteri, matcher "
+                         f"{[g.get('matcher') for g in gruppi_metodo]}")
         nel_clone = any("metodo.sh" in c for c in comandi_hook(settings.get("hooks", {})))
         if sum("hooks/metodo.sh" in c for c in avvii) != 1 or nel_clone or metodo.returncode != 0 \
                 or "# Il metodo di Arturo" not in metodo.stdout or "$ARTURO_CODICE" in metodo.stdout \
@@ -414,6 +434,36 @@ def prova(repo: Path) -> list[str]:
         if fermo5.returncode != 1 or "due volte" not in fermo5.stderr \
                 or (orsa5 / "data" / "arturo-impostazioni.lock").exists():
             rossi.append(f"IP13 hook doppio: rc {fermo5.returncode}, {(fermo5.stdout + fermo5.stderr)[-200:]!r}")
+
+        orsa6 = tmp / "orsa6"
+        orsa6.mkdir()
+        env6 = {**env, "CLAUDE_CONFIG_DIR": str(orsa6)}
+        gia_mio = imp["permissions"]["allow"][0]  # la persona l'aveva già prima di Arturo
+        (orsa6 / "settings.json").write_text(json.dumps({"permissions": {"allow": [gia_mio]}}), encoding="utf-8")
+        applicato = esegui(arturo + ["applica"], env=env6)
+        dati6 = json.loads((orsa6 / "settings.json").read_text(encoding="utf-8"))
+        dati6["permissions"]["allow"].append("Bash(mio-dopo:*)")
+        (orsa6 / "settings.json").write_text(json.dumps(dati6), encoding="utf-8")
+        tolto6 = esegui(arturo + ["togli"], env=env6)
+        senza = json.loads((orsa6 / "settings.json").read_text(encoding="utf-8"))
+        di_nuovo6 = esegui(arturo + ["togli"], env=env6)
+        rimesso6 = esegui(arturo + ["applica"], env=env6)
+        dopo6 = json.loads((orsa6 / "settings.json").read_text(encoding="utf-8"))
+        permessi = senza.get("permissions") or {}
+        if applicato.returncode != 0 or tolto6.returncode != 0 \
+                or sorted(permessi.get("allow") or []) != sorted([gia_mio, "Bash(mio-dopo:*)"]) \
+                or "defaultMode" in permessi or (senza.get("autoMode") or {}).get("allow") \
+                or permessi.get("deny") != imp["permissions"]["deny"] \
+                or (senza.get("autoMode") or {}).get("soft_deny") != imp["autoMode"]["soft_deny"] \
+                or "statusLine" not in senza or not (orsa6 / "settings.json.prima-di-togli").exists() \
+                or "niente da togliere" not in di_nuovo6.stdout or rimesso6.returncode != 0 \
+                or not set(imp["permissions"]["allow"]) <= set(dopo6["permissions"]["allow"]) \
+                or dopo6["permissions"].get("defaultMode") != imp["permissions"]["defaultMode"] \
+                or "Bash(mio-dopo:*)" not in dopo6["permissions"]["allow"]:
+            rossi.append(f"IP24 impostazioni togli: rc {applicato.returncode}/{tolto6.returncode}/{rimesso6.returncode}, "
+                         f"allow {(permessi.get('allow') or [])[:3]}, defaultMode {permessi.get('defaultMode')!r}, "
+                         f"rimesso {dopo6['permissions'].get('defaultMode')!r}, "
+                         f"{(tolto6.stdout + tolto6.stderr + rimesso6.stderr)[-200:]!r}")
     return rossi
 
 
@@ -430,6 +480,8 @@ VELENI = [
     ("IP06", "bin/impostazioni.py", "        return attuale, None, frammento, f\"{_dove(", "        return attuale, frammento, frammento, None and f\"{_dove("),
     ("IP07", "hooks/session-start.sh", '|| printf \'%s\' "$_codice_nativo" > "$ORSA_RADICE/arturo/radice"', "|| true"),
     ("IP08", "bin/impacchetta.py", '        dati_hooks["modules"] = [f"../skills/{NOME}/hooks/register.tsx"]', "        pass"),
+    ("IP09", "hooks/metodo.sh", '[[ "$entrata" =~ \\"source\\"', '[[ "$entrata" =~ \\"nessuna\\"'),
+    ("IP09", "bin/impacchetta.py", '{"matcher": MATCHER_METODO, "hooks"', '{"hooks"'),
     ("IP09", "hooks/metodo.sh", 'printf \'%s\\n\' "${testo//\\$ARTURO_CODICE/$CODICE}"', 'printf \'%s\\n\' "$testo"'),
     ("IP10", "bin/impostazioni.py", "                if any(u in registrati for u in usati):", "                if False:"),
     ("IP15", "bin/sync-config.sh", '!= "$(cd ~/.claude 2>/dev/null && pwd -P)" ] && PLUGIN=1', '] && PLUGIN=0'),
@@ -445,6 +497,8 @@ VELENI = [
      'NOME="$(leggi name)"; EMAIL="$(leggi email)"; INDIRIZZO="$EMAIL"'),
     ("IP21", "commands/fine.md", "Se lo script stampa `AVVISO`", "Se lo script stampa qualcosa"),
     ("IP21", "commands/inizio.md", "Se lo script stampa `AVVISO`", "Se lo script stampa qualcosa"),
+    ("IP19", "output-styles/conciso.md", "vale la regola di `~/.claude/shared/metodo.md` (Autonomia), senza copie qui.",
+     "cerca un'altra via (`~/.claude/shared/metodo.md` (Autonomia)). L'eccezione è il classificatore della modalità auto."),
     ("IP19", "shared/metodo.md", "L'eccezione è il classificatore della modalità auto, quando ferma un passo che la persona ha già approvato: lì non cercare un'altra via, prepara un solo comando da lanciare con `!`.", ""),
     ("IP20", "hooks/subagent-memory-context.py", '"cerca prima di agire: " + radici.comando_arturo() + " memoria cerca \\"parole chiave\\" "',
      '"cerca prima di agire: python3 ~/.claude/scripts/melchior_recall.py \\"parole chiave\\" "'),
@@ -454,6 +508,9 @@ VELENI = [
     ("IP12", "bin/impostazioni.py", "    if mancano and not forza:\n", "    if False:\n"),
     ("IP13", "bin/impostazioni.py", "    trovati = doppi(settings)\n", "    trovati = []\n"),
     ("IP23", "bin/impacchetta.py", '\n        "data/transito.paths"]', "]"),
+    ("IP24", "bin/impostazioni.py", 'LARGHI = (("permissions", "allow"), ("permissions", "defaultMode"), ', "LARGHI = ("),
+    ("IP24", "bin/impostazioni.py", "            mie = gia if isinstance(gia, list) else []\n", "            mie = []\n"),
+    ("IP24", "bin/impostazioni.py", "    _scrivi(blocco_file, dict(blocco, frammento=base))\n", ""),
 ]
 
 

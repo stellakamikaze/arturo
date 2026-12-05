@@ -16,8 +16,17 @@ HU07 un hook rotto non ferma gli altri e finisce nel registro.
 HU08 ogni hook trova argv e path suoi, anche dopo uno che li ha cambiati.
 HU09 la voce `prompt` (UserPromptSubmit, B4): il testo semplice diventa additionalContext, un codice 2 ferma gli
      hook dopo, e coi veri hook il contesto porta l'ora e le righe di inject-now.sh lanciato da solo.
+HU10 la cartella corrente che non si legge (revisione del 4/12/2026, rilievo n. 12): coi veri hook la voce `prompt`
+     porta ancora ora e BRIEF, la voce `pre` non chiede su `echo ciao`, e il registro non scrive errori.
+     La cartella si cancella sotto al processo; su Windows una cartella in uso non si cancella (salto dichiarato).
+HU11 nella voce `pre` una guardia che sfora il suo tetto chiede conferma (rilievo n. 9): prima tacere lasciava
+     passare lo strumento. Un deny di un'altra guardia vince ancora. Nelle altre voci lo scaduto resta muto (HU03).
+HU12 nella voce `pre` l'uscita forzata al tetto complessivo, con una guardia ancora in corso, chiede conferma.
+HU13 ogni tetto della TABELLA sta sotto il tetto complessivo della sua voce meno il margine: un tetto più
+     lungo non scatta mai (il 30 del dispatcher, "Cosa togliere" della revisione del 4/12/2026).
 
-Sulla base 9cbb926 (dev prima di hub) sono tutti rossi: hub.py non c'è.
+Sulla base 9cbb926 (dev prima di hub) sono tutti rossi: hub.py non c'è. Sulla base be7c688 (il dev prima della
+revisione del 4/12/2026) sono rossi HU10-HU13.
 """
 from __future__ import annotations
 
@@ -31,8 +40,8 @@ import tempfile
 import time
 from pathlib import Path
 
-CASI = ["HU01", "HU02", "HU03", "HU04", "HU05", "HU06", "HU07", "HU08", "HU09"]
-DISCRIMINANTI = list(CASI)
+CASI = ["HU01", "HU02", "HU03", "HU04", "HU05", "HU06", "HU07", "HU08", "HU09", "HU10", "HU11", "HU12", "HU13"]
+DISCRIMINANTI = {"9cbb926": list(CASI), "be7c688": ["HU10", "HU11", "HU12", "HU13"]}
 
 FINTI = {
     "allow.py": 'import json,sys; sys.stdin.read(); print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow", "permissionDecisionReason": "va"}}))',
@@ -45,6 +54,8 @@ FINTI = {
     "rotto.py": 'raise RuntimeError("guasto finto")',
     "sporca.py": 'import sys; sys.argv[:] = ["x", "sporco"]; sys.path.insert(0, "/sporco"); print("")',
     "testo.py": 'import sys; sys.stdin.read(); print("riga semplice")',
+    # Un deny che arriva dopo il tetto: la sleep non si interrompe, e il deny va perso.
+    "deny_tardi.py": 'import json,sys,time; sys.stdin.read(); time.sleep(3); print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "tardi"}}))',
     "segna.py": 'import os, sys; sys.stdin.read(); open(os.path.join(os.path.dirname(__file__), "segnato"), "w").write("x")',
     "argomenti.py": 'import json,sys; print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": "A=" + ",".join(sys.argv[1:]) + ";P=" + str("/sporco" in sys.path)}}))',
 }
@@ -220,7 +231,78 @@ def prova(repo: Path) -> list[str]:
                 any(r not in ctx for r in righe):
             rossi.append(f"HU09 voce prompt coi veri hook: rc={rc}, contesto {ctx[:160]!r}, inject-now.sh da solo "
                          f"{len(righe)} righe")
+
+        r = _hu10(repo, tmp)
+        if r:
+            rossi.append(r)
+
+        t = _tabella(tmp, {"pre": [["Bash", None, f("deny_tardi.py"), [], 1, None], ["Bash", None, f("allow.py"), [], 5, None]]})
+        rc, out, err, durata = _hub(repo, "pre", bash, t, casa)
+        hso = _json(out).get("hookSpecificOutput") or {}
+        if rc != 0 or hso.get("permissionDecision") not in ("ask", "deny") or "deny_tardi.py" not in str(hso.get("permissionDecisionReason")):
+            rossi.append(f"HU11 guardia oltre il tetto: atteso ask che la nomina, avuto rc={rc} {out[:200]!r}")
+        else:
+            t = _tabella(tmp, {"pre": [["Bash", None, f("deny_tardi.py"), [], 1, None], ["Bash", None, f("deny.py"), [], 5, None]]})
+            rc, out, err, _ = _hub(repo, "pre", bash, t, casa)
+            if (_json(out).get("hookSpecificOutput") or {}).get("permissionDecision") != "deny":
+                rossi.append(f"HU11 col deny di un'altra guardia vince l'ask: {out[:200]!r}")
+
+        t = _tabella(tmp, {"pre": [["Bash", None, f("allow.py"), [], 5, None], ["Bash", None, f("fermo.py"), [], 30, None]]})
+        rc, out, err, durata = _hub(repo, "pre", bash, t, casa, {"ARTURO_HUB_TETTO": "3"})
+        hso = _json(out).get("hookSpecificOutput") or {}
+        if hso.get("permissionDecision") != "ask" or "fermo.py" not in str(hso.get("permissionDecisionReason")) or durata > 6:
+            rossi.append(f"HU12 uscita forzata con una guardia in corso: atteso ask entro 6 s, avuto {out[:200]!r} "
+                         f"in {durata:.1f} s")
+
+        oltre = [f"{voce} {os.path.basename(r[2])} {r[4]}" for voce, righe in hub.TABELLA.items() for r in righe
+                 if float(r[4]) > hub.TETTO_VOCE[voce] - hub.MARGINE]
+        if oltre:
+            rossi.append(f"HU13 tetti che non scattano mai, oltre il tetto complessivo meno il margine: {oltre}")
     return sorted(rossi)
+
+
+# Lancia hub da una cartella cancellata: il figlio eredita una cartella corrente che getcwd non legge più.
+CARTELLA_VIA = """
+import os, shutil, subprocess, sys
+via, hub, voce, dati = sys.argv[1:5]
+os.makedirs(via)
+os.chdir(via)
+shutil.rmtree(via)
+p = subprocess.run([sys.executable, hub, voce], input=dati.encode("utf-8"), capture_output=True)
+sys.stdout.write(p.stdout.decode("utf-8", "replace"))
+sys.exit(p.returncode)
+"""
+
+
+def _hu10(repo, tmp):
+    if os.name == "nt":
+        from salti_windows import dichiara
+        dichiara("HU10", "Windows non cancella una cartella in uso: la cartella corrente non può sparire")
+        return None
+    casa = os.path.join(tmp, "casa10")
+    os.makedirs(os.path.join(casa, ".claude"))
+    env = dict(os.environ, ARTURO_TELEMETRIA="0", ARTURO_MEMORIA="0", PYTHONIOENCODING="utf-8", HOME=casa,
+               USERPROFILE=casa)
+    env.pop("ARTURO_HUB_TABELLA", None)
+    hub = str(repo / "hooks" / "hub.py")
+    uscite = {}
+    eventi = {"prompt": {"session_id": "hu10", "hook_event_name": "UserPromptSubmit", "prompt": "rifai la tabella"},
+              "pre": {"session_id": "hu10", "hook_event_name": "PreToolUse", "tool_name": "Bash",
+                      "tool_input": {"command": "echo ciao"}}}
+    for i, (voce, dati) in enumerate(eventi.items()):
+        p = subprocess.run([sys.executable, "-c", CARTELLA_VIA, os.path.join(tmp, f"via{i}"), hub, voce, json.dumps(dati)],
+                           capture_output=True, timeout=60, env=env, cwd=tmp)
+        uscite[voce] = (p.returncode, p.stdout.decode("utf-8", "replace"))
+    rc, out = uscite["prompt"]
+    ctx = (_json(out).get("hookSpecificOutput") or {}).get("additionalContext", "")
+    log = Path(casa, ".claude", "session-env", "hub.log")
+    errori = log.read_text(encoding="utf-8") if log.is_file() else ""
+    if rc != 0 or not ctx.startswith("Ora corrente: ") or "BRIEF:" not in ctx or "codice" in errori:
+        return f"HU10 voce prompt senza cartella corrente: rc={rc} contesto {ctx[:120]!r} registro {errori[:200]!r}"
+    rc, out = uscite["pre"]
+    if rc != 0 or (_json(out).get("hookSpecificOutput") or {}).get("permissionDecision") in ("ask", "deny"):
+        return f"HU10 voce pre senza cartella corrente: echo ciao chiede, rc={rc} {out[:200]!r}"
+    return None
 
 
 def main() -> int:
@@ -234,7 +316,11 @@ def main() -> int:
     rossi = prova(Path(a.repo).resolve())
     if a.baseline_ref:
         codici = [r.split()[0] for r in rossi]
-        assert codici == DISCRIMINANTI, f"baseline non discriminante: rossi {codici}, attesi {DISCRIMINANTI}"
+        attesi = DISCRIMINANTI.get(a.baseline_ref[:7])
+        assert attesi is not None, f"base {a.baseline_ref} senza casi attesi in DISCRIMINANTI"
+        from salti_windows import attesi_senza_salti
+        attesi = attesi_senza_salti(attesi)
+        assert codici == attesi, f"baseline non discriminante: rossi {codici}, attesi {attesi}"
         print(f"BASELINE_DISCRIMINANTE={','.join(codici)}")
         return 0
     for r in rossi:

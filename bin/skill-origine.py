@@ -36,8 +36,9 @@ GIT_ENV = dict(os.environ, GIT_TERMINAL_PROMPT="0", LANGUAGE="en")
 # in_piu: file della radice dell'origine che vengono accanto (licenza, crediti, privacy).
 # fuori: i file dell'origine che restano fuori, con fnmatch sul percorso relativo alla skill. Per anatomy: le
 # cartelle del repository (CI, banchi, eval) e le uscite generate degli esempi (HTML e PDF, circa 25 MB), che
-# `node examples/<nome>/build.mjs` rifà. Fuori anche i banchi scripts/*.test.mjs (revisione del 4/12/2026): girano
-# solo dalla cartella della skill, con esbuild, typescript e Chrome dell'origine, e il gate non li fa girare.
+# `node examples/<nome>/build.mjs` rifà. Il CHANGELOG e i banchi degli script (*.test.mjs, circa 45 file che
+# Arturo non lancia) restano fuori anche loro: pesano nel pacchetto e non servono a usare la skill (revisione del
+# 4/12/2026, "Peso di terzi nel pacchetto"). La licenza resta in LICENSE.
 ORIGINI = {
     "diagram-design": {
         "url": "https://github.com/cathrynlavery/diagram-design",
@@ -51,7 +52,7 @@ ORIGINI = {
         "in_piu": (),
         "fuori": (".github/*", ".gitignore", ".gitattributes", "tests/*", "evals/*", "agents/*", "README.md",
                   "CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "SECURITY.md", "examples/*/*.html", "examples/*/*.pdf",
-                  "scripts/*.test.mjs"),
+                  "CHANGELOG.md", "scripts/*.test.mjs"),
     },
 }
 

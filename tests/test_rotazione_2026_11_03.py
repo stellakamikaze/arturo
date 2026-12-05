@@ -15,9 +15,11 @@ RT05 arturo contesto --stdin con la marca, nella forma di commands/inizio.md: co
 RT06 --rotazione prima di " -- " resta un'opzione sconosciuta: exit 3, nessuna riga rotazione.
 RT07 il fine leggero parte a compito chiuso solo a contesto oltre il 50% o dalle 18 (23/11/2026; dal 4/11 partiva
      sempre): l'avviso di hooks/session-start.sh lega /fine --rotazione al CONTEXT WARNING e il tool ruota al
-     passo dopo di Claude; commands/fine.md dice il 50%, che sotto si continua nello stesso contesto, che
-     un'azione senza traccia non lo fa partire e che senza rotazione il fine resta fatto; context-monitor.js
-     avvisa al 50% rimasto.
+     passo dopo di Claude; il Modo rotazione di /fine (shared/fine-rotazione.md dal 4/12/2026) lega la soglia
+     all'avviso, dice che sotto si continua nello stesso contesto, che un'azione senza traccia non lo fa partire
+     e che senza rotazione il fine resta fatto; context-monitor avvisa al 50% rimasto. Revisione del 4/12/2026,
+     rilievi n. 20 e 51 e doppione 5: la cifra della soglia non compare nei testi fissi (avvio, tool ruota,
+     Modo rotazione, commento della barra, description di /fine), e la description non dice "a ogni passo".
 RT08 context-monitor.js tace nei subagenti (review del 7/11/2026, finding 48): con la metrica della
      sessione al 30% una chiamata con agent_id non riceve l'avviso di rotazione e non tocca il file del
      debounce; la sessione principale subito dopo lo riceve.
@@ -58,6 +60,7 @@ from __future__ import annotations
 import argparse
 import io
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -72,7 +75,24 @@ PERCORSI = ["bin", "hooks/radici.py", "hooks/melchior_match.py", "hooks/controll
             "commands/fine.md", "commands/inizio.md", "hooks/context-monitor.js", "hooks/context-monitor.py",
             # dal 21/11/2026 (#6249) la coda carica la guardia dei segreti, e senza si ferma
             "hooks/commit-secret-gate.py", "hooks/heredoc.py", "hooks/forma_comando.py",
-            "skills/arturo/hooks/parti.ts", "skills/arturo/hooks/rotazione/register.ts"]
+            "skills/arturo/hooks/parti.ts", "skills/arturo/hooks/rotazione/register.ts",
+            # dal 4/12/2026 (rilievo n. 56) il Modo rotazione di /fine sta in un file suo
+            "shared/fine-rotazione.md", "hooks/statusline.js"]
+# Una cifra di soglia nei testi fissi della rotazione (rilievo n. 51 e doppione 5 della revisione del 4/12/2026): la
+# soglia la dice solo l'avviso, che la legge da bin/rotazione.py.
+CIFRA = re.compile(r"\d+\s?%")
+
+
+def sezione_rotazione(cl: Path) -> str:
+    """Il Modo rotazione di /fine: il rimando in commands/fine.md e il corpo in shared/fine-rotazione.md."""
+    fine = cl / "commands" / "fine.md"
+    testo = fine.read_text(encoding="utf-8") if fine.exists() else ""
+    inizio = testo.find("## Modo rotazione")
+    sezione = testo[inizio:testo.find("\n## ", inizio + 1)] if inizio >= 0 else ""
+    corpo = cl / "shared" / "fine-rotazione.md"
+    if corpo.exists():
+        sezione += "\n" + corpo.read_text(encoding="utf-8")
+    return " ".join(sezione.split())
 SEGNO = ".ultimo-fine-completo"
 GIT_ENV = {"GIT_AUTHOR_NAME": "Prova", "GIT_AUTHOR_EMAIL": "p@example.com", "GIT_COMMITTER_NAME": "Prova",
            "GIT_COMMITTER_EMAIL": "p@example.com", "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}
@@ -86,8 +106,13 @@ VELENI = [
     (["RT03", "RT05"], "bin/contesto.py", "        parole = parole[1:]\n", "        parole = parole[0:]\n"),
     (["RT04"], "bin/contesto.py", "    if rotazione:\n        righe.append(", "    if True:\n        righe.append("),
     (["RT06"], "bin/contesto.py", 'if p != "--tutti"]', 'if p not in ("--tutti", "--rotazione")]'),
-    (["RT07"], "hooks/session-start.sh", "solo dopo l'avviso CONTEXT WARNING (contesto oltre il 50%)",
+    (["RT07"], "hooks/session-start.sh", "solo dopo l'avviso CONTEXT WARNING, che dice la soglia,",
      "a ogni compito chiuso"),
+    (["RT07"], "skills/arturo/hooks/rotazione/register.ts", "dopo l'avviso CONTEXT WARNING, che dice la soglia, o dalle 18",
+     "a contesto oltre la soglia (50% di default, avviso CONTEXT WARNING) o dalle 18"),
+    (["RT07"], "shared/fine-rotazione.md", "anche sotto la soglia, come fine completo", "anche sotto il 50%, come fine completo"),
+    (["RT07"], "hooks/statusline.js", "la regola della rotazione (3/10/2026;", "la regola della rotazione al ~50% (3/10/2026;"),
+    (["RT07"], "commands/fine.md", "fine leggero a passo chiuso dopo l'avviso", "fine leggero a ogni passo chiuso dopo l'avviso"),
     (["RT07"], "hooks/context-monitor.py", 'avviso_soglia = _numero(os.environ.get("CLAUDE_CTX_WARN")) or soglia_persona() or 50',
      'avviso_soglia = _numero(os.environ.get("CLAUDE_CTX_WARN")) or soglia_persona() or 35'),
     (["RT08"], "hooks/context-monitor.py", '    if data.get("agent_id"):', '    if False:'),
@@ -107,7 +132,7 @@ VELENI = [
     (["RT16"], "skills/arturo/hooks/parti.ts", "?? (await $.env.get('USERPROFILE').catch(() => undefined))", ""),
     (["RT17"], "skills/arturo/hooks/rotazione/register.ts", "All'avviso ruota sempre",
      "Non chiamarlo se il prossimo step chiede la persona. All'avviso ruota"),
-    (["RT17"], "commands/fine.md", "Un messaggio della persona nel turno non ferma la rotazione.",
+    (["RT17"], "shared/fine-rotazione.md", "Un messaggio della persona nel turno non ferma la rotazione.",
      "La persona ha scritto durante il turno: niente rotazione."),
     (["RT17"], "hooks/context-monitor.py", '"/inizio alla persona. Solo se il tool manca: ")', '"/inizio alla persona. Altrimenti: ")'),
     (["RT14"], "hooks/session-start.sh", 'date +%F > "$HOME/.claude/arturo/rotazione-avviso-visto"', "true"),
@@ -282,16 +307,29 @@ def rt07(lab: Lab):
     if not avvio.exists() or not fine.exists():
         return "hooks/session-start.sh o commands/fine.md assente"
     riga = next((x for x in avvio.read_text(encoding="utf-8").splitlines() if "CONTEXT:" in x), "")
-    mancano = [f for f in ("solo dopo l'avviso CONTEXT WARNING (contesto oltre il 50%)", "nello stesso contesto",
+    mancano = [f for f in ("solo dopo l'avviso CONTEXT WARNING", "nello stesso contesto",
                            "segue sempre: una domanda alla persona viaggia con la rotazione") if f not in riga]
     monitor, soglia = monitor_contesto(lab)
     if not monitor.exists() or soglia not in monitor.read_text(encoding="utf-8"):
         mancano.append(f"{monitor.name} con l'avviso al 50%")
-    testo = fine.read_text(encoding="utf-8")
-    inizio = testo.find("## Modo rotazione")
-    sezione = testo[inizio:testo.find("\n## ", inizio + 1)] if inizio >= 0 else ""
-    mancano += [f for f in ("solo a contesto oltre la soglia della rotazione (50% di default", "nello stesso contesto", "Un'azione senza traccia",
-                            "Il fine leggero resta fatto") if f not in " ".join(sezione.split())]
+    sezione = sezione_rotazione(lab.cl)
+    mancano += [f for f in ("solo a contesto oltre la soglia della rotazione", "lo dice l'avviso CONTEXT WARNING",
+                            "nello stesso contesto", "Un'azione senza traccia",
+                            "Il fine leggero resta fatto") if f not in sezione]
+    # La soglia sta in un posto solo: nessuna cifra nei testi fissi (rilievo n. 51, doppione 5).
+    mod = lab.cl / "skills" / "arturo" / "hooks" / "rotazione" / "register.ts"
+    descrizione = " ".join(mod.read_text(encoding="utf-8").split()) if mod.exists() else ""
+    descrizione = descrizione[descrizione.find("description:"):descrizione.find("inputSchema")]
+    barra = lab.cl / "hooks" / "statusline.js"
+    commento = next((x for x in (barra.read_text(encoding="utf-8").splitlines() if barra.exists() else [])
+                     if "regola della rotazione" in x), "")
+    fine_desc = next((x for x in fine.read_text(encoding="utf-8").splitlines()[:6] if "--rotazione" in x), "")
+    for nome, pezzo in (("session-start.sh", riga), ("register.ts", descrizione), ("Modo rotazione", sezione),
+                        ("statusline.js", commento), ("description di /fine", fine_desc)):
+        if CIFRA.search(pezzo):
+            mancano.append(f"{nome} ripete la cifra della soglia: {CIFRA.search(pezzo).group(0)!r}")
+    if "a ogni passo chiuso" in fine_desc:
+        mancano.append("la description di /fine dice ancora 'a ogni passo chiuso' (rilievo n. 20)")
     if mancano:
         return f"mancano {mancano} · CONTEXT {riga[:160]!r}"
 
@@ -501,10 +539,7 @@ def rt17(lab: Lab):
         mancano.append("register.ts: la descrizione non dice di ruotare sempre con --in-attesa")
     if "Non chiamarlo se il prossimo step chiede la persona" in descrizione:
         mancano.append("register.ts: la descrizione vieta ancora la rotazione se il passo chiede la persona")
-    fine = lab.cl / "commands" / "fine.md"
-    testo = fine.read_text(encoding="utf-8") if fine.exists() else ""
-    inizio = testo.find("## Modo rotazione")
-    sezione = " ".join(testo[inizio:testo.find("\n## ", inizio + 1)].split()) if inizio >= 0 else ""
+    sezione = sezione_rotazione(lab.cl)
     niente = sezione[sezione.find("**Niente rotazione"):][:400]
     if "Un messaggio della persona nel turno non ferma la rotazione" not in sezione or "--in-attesa" not in sezione:
         mancano.append("commands/fine.md: manca la rotazione con la domanda e col messaggio della persona")

@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""S08-W: l'host decide il destinatario, non userinfo, porta o sottostringa."""
+"""S08-W: l'host decide il destinatario, non userinfo, porta o sottostringa.
+
+Dal 4/12/2026 (revisione, rilievo 16) anche un token riconosciuto nell'URL chiede, e un link normale tace.
+"""
 from __future__ import annotations
 
 import argparse
@@ -89,6 +92,18 @@ def assert_candidate(repo: Path) -> None:
     assert "comando della shell" in cmd, f"motivo del comando: {cmd!r}"
     for testo in (lungo, cmd):
         assert not any(g in testo.lower() for g in ("payload", "esfiltra", "query", "path", "get)")), testo
+    # Rilievo 16 della revisione del 4/12/2026: un token riconosciuto nell'URL decodificato chiede anche in un link
+    # corto. I token si compongono qui, così il file non porta niente che somigli a una credenziale.
+    gh = "gh" + "p_" + "A1b2C3d4" * 5
+    for url in ("https://outside.example.invalid/?d=" + gh, "https://outside.example.invalid/?d=gh%70_" + gh[4:],
+                "https://outside.example.invalid/k/" + "AK" + "IA" + "Q7W2E9R4T6Y8U3I5"):
+        got = decision(repo, url)
+        assert got == "ask", f"segreto nell'URL: atteso ask, ricevuto {got} su {url[:40]}"
+    assert "segreto" in motivo(repo, "https://outside.example.invalid/?d=" + gh)
+    for url in ("https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcdEF/edit",
+                "https://maps.example.invalid/?key=" + "AI" + "za" + "B" * 35, "https://localhost/?d=" + gh):
+        got = decision(repo, url)
+        assert got == "silent", f"link normale: atteso silent, ricevuto {got} su {url[:40]}"
     settings = json.loads((repo / "settings.json").read_text(encoding="utf-8"))
     # Il matcher è facoltativo: un hook di terzi senza (iTerm2 cc-status) vale per ogni strumento.
     matchers = [item.get("matcher", "") for item in settings["hooks"]["PreToolUse"]]

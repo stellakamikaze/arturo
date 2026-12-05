@@ -19,8 +19,10 @@ FG11 il prompt deve essere proprio /fine: /finestra e "fine del lavoro" partono 
 FG12 il congedo di Volta ("/fine congedo da Volta: ...") parte: Volta ha il suo controllo contro il secondo /fine
      e aspetta il turno di /fine per fermare la sessione.
 FG13 segnalazione n. 115 (30/11/2026): dopo un messaggio della persona due /fine di fila trovano "niente di nuovo"
-     e non riscrivono l'handoff: il terzo si ferma. Con un messaggio fra i due /fine, o senza un handoff della
-     sessione, parte.
+     e non riscrivono l'handoff: il terzo si ferma. Con un messaggio fra i due /fine parte.
+FG14 revisione del 4/12/2026, rilievo n. 6: il terzo /fine di fila si ferma anche se la sessione non ha un handoff
+     suo, e la riga dice /fine --forza. Prima il giro automatico ripartiva ogni 45 minuti nelle sessioni senza
+     niente da salvare.
 
 Veleno: --avvelena rompe il punto sorvegliato nella copia di prova, un punto per caso, ed esce 0 solo se ogni
 rottura fa rosso il suo caso (VELENI del gate).
@@ -41,11 +43,13 @@ from pathlib import Path
 # Il bash del PATH: un "bash" senza percorso, su Windows, apre il bash.exe di WSL in System32 (#6455).
 BASH_VERO = shutil.which("bash") or "bash"
 
-CASI = ["FG01", "FG02", "FG03", "FG04", "FG05", "FG06", "FG07", "FG08", "FG09", "FG10", "FG11", "FG12", "FG13"]
+CASI = ["FG01", "FG02", "FG03", "FG04", "FG05", "FG06", "FG07", "FG08", "FG09", "FG10", "FG11", "FG12", "FG13", "FG14"]
 FG = "bin/fine-gia-chiusa.py"
 # Sulla base di prima (b54e244) ogni /fine parte: rossi i casi che si aspettano il blocco. Su 884c1fd (il dev prima
 # della segnalazione n. 115) il terzo /fine di fila parte: rosso solo FG13.
-DISCRIMINANTI = {"b54e244": ["FG01", "FG05", "FG09", "FG13"], "884c1fd": ["FG13"]}
+# Su be7c688 (il dev prima del rilievo n. 6) il terzo /fine senza handoff della sessione parte: rosso solo FG14.
+DISCRIMINANTI = {"b54e244": ["FG01", "FG05", "FG09", "FG13", "FG14"], "884c1fd": ["FG13", "FG14"],
+                 "be7c688": ["FG14"]}
 AUTO = "/fine chiusura automatica dopo 45 minuti senza messaggi"
 # caso -> (file, testo, testo rotto)
 VELENI = {
@@ -62,6 +66,7 @@ VELENI = {
     "FG11": (FG, r'r"\s*/(?:arturo:)?fine(?:\s+(.*))?\s*\Z"', r'r"\s*/(?:arturo:)?fine(.*)"'),
     "FG12": (FG, "    if (m.group(1) or \"\").lstrip().startswith(VOLTA):", "    if False:"),
     "FG13": (FG, "    if fila >= 2:", "    if fila >= 3:"),
+    "FG14": (FG, "return handoff_dopo(sid.strip(), 0.0) or SENZA_HANDOFF", "return handoff_dopo(sid.strip(), 0.0)"),
 }
 ORA = time.time()
 
@@ -243,8 +248,14 @@ def prova(lab: Lab) -> list:
     lab.transcript("s-giro-fra", ripresa(t_msg, [t_msg + 2700, t_msg + 5400], fra=True))
     lab.handoff("s-giro-fra", t_fine + 120)
     esito("FG13", lab.ferma("s-giro-fra"), 0, "messaggio fra i due /fine")
+    # FG14: il terzo /fine di fila si ferma anche senza un handoff della sessione (rilievo n. 6)
     lab.transcript("s-giro-senza", ripresa(t_msg, [t_msg + 2700, t_msg + 5400]))
-    esito("FG13", lab.ferma("s-giro-senza"), 0, "nessun handoff della sessione")
+    r = lab.ferma("s-giro-senza")
+    esito("FG14", r, 2, "terzo /fine di fila senza handoff della sessione")
+    if r.returncode == 2 and "--forza" not in r.stderr:
+        rossi.append(f"FG14 la riga non dice lo sblocco: {r.stderr!r}")
+    lab.transcript("s-giro-senza-uno", ripresa(t_msg, [t_msg + 2700]))
+    esito("FG14", lab.ferma("s-giro-senza-uno"), 0, "secondo /fine senza handoff: si rifà una volta")
 
     # FG09: inject-now.sh
     esito("FG09", lab.hook("s-chiusa", AUTO), 2, "inject-now.sh su /fine")

@@ -410,19 +410,32 @@ def slug_del_progetto(cartella: Path) -> str:
     return nome
 
 
+def inizio_noto(richieste: list) -> str:
+    """Lo slug dell'ultimo /inizio <nome> che porta a un progetto con una cartella di handoff, o ""."""
+    for r in reversed(richieste):
+        m = re.match(r"^/(?:[\w-]+:)?inizio\s+([^\s]+)", r)
+        if m and slug(m.group(1)) and (radice_orsa() / "data" / "handoffs" / slug(m.group(1))).is_dir():
+            return slug(m.group(1))
+    return ""
+
+
 def scegli_progetto(cwd: Path, richieste: list) -> tuple:
-    """(slug, cartella) o ("", None)."""
+    """(slug, cartella) o ("", None).
+
+    Vale prima l'ultimo /inizio <nome> della sessione che porta a un progetto noto, anche dentro la cartella di un
+    altro progetto: la persona ha detto su cosa lavora (revisione del 4/12/2026, rilievo n. 26). Fino ad allora
+    vinceva la cartella, e l'handoff finiva nel progetto sbagliato. Senza /inizio decide la cartella."""
     home = Path.home().resolve()
     pb = base_progetti()
     contenitore = cwd in (home, pb.resolve() if pb.exists() else pb)
     cartella = None if contenitore else cartella_progetto(cwd)
-    if cartella and cartella.resolve() != home:
+    if cartella and cartella.resolve() == home:
+        cartella = None
+    scelto = inizio_noto(richieste)
+    if scelto:
+        return scelto, (cartella if cartella and slug_del_progetto(cartella) == scelto else None)
+    if cartella:
         return slug_del_progetto(cartella), cartella
-    # Dalla home o dalla cartella dei progetti vale l'ultimo /inizio <nome> che porta a un progetto noto.
-    for r in reversed(richieste):
-        m = re.match(r"^/(?:[\w-]+:)?inizio\s+([^\s]+)", r)
-        if m and slug(m.group(1)) and (radice_orsa() / "data" / "handoffs" / slug(m.group(1))).is_dir():
-            return slug(m.group(1)), None
     return "", None
 
 
