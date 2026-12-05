@@ -13,6 +13,29 @@ modo di lavorare.
 
 ---
 
+## 2026-12-05 — Versione 0.2.29: le correzioni della revisione di dicembre
+
+**Cosa cambia**: una revisione del 4/12 ha riletto tutto Arturo. Le sue correzioni escono insieme in questa
+versione. Le quattro voci qui sotto raccontano le guardie, la chiusura delle sessioni, la concorrenza fra
+sessioni e il modo di togliere Arturo. Le altre stanno qui:
+- Una guardia che non finisce in tempo ora chiede conferma, invece di lasciar passare il comando in silenzio.
+- La ripresa da sola di una sessione conta solo i tuoi messaggi: la fine di un job, il report di un subagent o il
+  messaggio di un'altra sessione non azzerano più il conto dei giri.
+- Chiedono conferma anche `FLUSHALL` e `FLUSHDB` di redis, `dropDatabase` di mongo, `dropdb`, `mysqladmin drop`,
+  e `gh issue`, `gist`, `codespace`, `label` e `project delete`.
+- `/monitor` crea un todo da solo solo per un mittente che Google ha autenticato davvero. Un From scritto a mano,
+  o un indirizzo che sta solo nel nome visibile, resta una proposta.
+- Il README ha in testa le sezioni per chi arriva: cos'è, il primo comando, come si toglie, cosa esce dal tuo
+  computer. Il repository ha le pagine per contribuire, il codice di condotta e i crediti dei lavori di altri.
+- A ogni modifica una prova fa il giro di una persona nuova su un computer pulito, anche su Linux.
+- Escono anche un solo suono dentro Volta, un avvio più veloce (i passi Python in due processi invece di una
+  dozzina) e la regola del worktree nel contesto di una sessione isolata.
+
+**Il principio dietro**: chi parte da zero deve trovare lo stesso Arturo di chi lo usa da mesi.
+
+**Da sapere**: questa voce apre la versione 0.2.29. Le altre novità della stessa versione stanno nelle
+cinque voci qui sotto, fino a "L'avviso di contesto pieno non scatta più all'avvio".
+
 ## 2026-12-05 — Togliere Arturo, e un'installazione che non resta a metà
 
 **Cosa cambia**: `arturo impostazioni togli` toglie da settings.json i permessi larghi e la modalità auto che Arturo
