@@ -13,6 +13,17 @@ modo di lavorare.
 
 ---
 
+## 2026-12-05 — Togliere Arturo, e un'installazione che non resta a metà
+
+**Cosa cambia**: `arturo impostazioni togli` toglie da settings.json i permessi larghi e la modalità auto che Arturo
+ha scritto, e lascia le tue voci. README e guida alla migrazione dicono come togliere Arturo del tutto. Se un
+aggiornamento trova una copia non verificata e spegne Arturo, toglie da solo quei permessi. Se /aggiorna non
+riesce a reinstallare Arturo, rimette la copia di prima: Arturo non resta tolto. `arturo migra` riprova via HTTPS
+quando GitHub rifiuta la chiave SSH, come gli aggiornamenti. La riga di installazione a mano prende lo script da
+GitHub. Il pacchetto perde jq fra i requisiti, una guida di installazione vecchia e i test interni di anatomy.
+
+**Il principio dietro**: i permessi larghi valgono solo con le guardie di Arturo accese. Senza Arturo, escono.
+
 ## 2026-12-04 — L'avviso di contesto pieno non scatta più all'avvio
 
 **Cosa cambia**: con Claude Code 2.1.336 e successivi la barra dava il contesto quasi pieno a sessione appena aperta, e l'avviso chiedeva di ruotare subito. Ora la barra conta i token che la sessione usa davvero: una sessione nuova parte intorno al 20%.
