@@ -181,6 +181,17 @@ def pp01(p: Profilo) -> None:
     assert not p.in_casa(), f"PP01 l'installazione scrive nella HOME, fuori dalla config scelta: {p.in_casa()[:5]}"
 
 
+RE_CODICE = re.compile(r"il codice di Arturo sta in (.+?) \(\$ARTURO_CODICE")
+
+
+def stessa_cartella(detta: str, vera: Path) -> bool:
+    """Vero se il percorso detto apre la stessa cartella di quello vero, in qualunque forma sia scritto."""
+    try:
+        return os.path.samefile(detta, str(vera))
+    except (OSError, ValueError):
+        return False
+
+
 def pp02(p: Profilo) -> None:
     esiti = p.avvio("profilo-pulito-1")
     assert esiti, "PP02 hooks/hooks.json del plugin non ha hook SessionStart"
@@ -190,10 +201,13 @@ def pp02(p: Profilo) -> None:
         assert "Traceback" not in (r.stderr or ""), f"PP02 al primo avvio {nome} si rompe: {r.stderr[-600:]}"
     avvio = next(r.stdout for c, r in esiti.items() if "session-start.sh" in c)
     assert "SETUP:" in avvio and "/setup" in avvio, f"PP02 il primo avvio non invita a /setup: {avvio[-400:]}"
-    assert str(p.radice) in avvio.replace("\\\\", "\\") or p.radice.as_posix() in avvio, \
-        "PP02 il primo avvio non dice dove sta il codice di Arturo"
+    # Su Windows lo stesso percorso ha più forme: C:/... di pwd -W, C:\..., e il nome corto 8.3 di TEMP
+    # (RUNNER~1) accanto a quello lungo che scrive claude. Conta la cartella, non la stringa.
+    detto = RE_CODICE.search(avvio)
+    assert detto and stessa_cartella(detto.group(1), p.radice), \
+        f"PP02 il primo avvio non dice dove sta il codice di Arturo ({p.radice}): {avvio[-600:]}"
     radice = p.config / "arturo" / "radice"
-    assert radice.is_file() and Path(radice.read_text(encoding="utf-8").strip()) == p.radice, \
+    assert radice.is_file() and stessa_cartella(radice.read_text(encoding="utf-8").strip(), p.radice), \
         "PP02 il primo avvio non scrive arturo/radice nella config in uso"
     metodo = next((r.stdout for c, r in esiti.items() if "metodo.sh" in c), "")
     assert len(metodo) > 1000, "PP02 hooks/metodo.sh non porta il metodo all'avvio del plugin"

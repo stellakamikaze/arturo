@@ -450,7 +450,10 @@ def sintassi(repo: Path, cartella: Path) -> int:
     if not shell or not js or not py:
         print(f"FAIL: sintassi senza file (shell={len(shell)} py={len(py)} js={len(js)})")
         return 1
-    lavori = [(["bash", "-n", str(repo / f)], f) for f in shell]
+    # Il bash del PATH, quello che lancia il gate. Un "bash" senza percorso, su Windows, apre il bash.exe di WSL in
+    # System32 prima del PATH (#6455): senza distribuzioni ogni .sh era rosso (gate di rilascio del 5/12/2026).
+    bash = shutil.which("bash") or "bash"
+    lavori = [([bash, "-n", str(repo / f)], f) for f in shell]
     for f in js:
         if f.endswith(".workflow.js"):
             # Uno script del tool Workflow gira come corpo di una funzione async: "export const meta", await e return
