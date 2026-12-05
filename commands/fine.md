@@ -1,7 +1,7 @@
 ---
 description: >-
   Chiude la sessione: destino dei file, commit, handoff coi todo e chi agisce, memoria e sync della config.
-  Si può rilanciare. Con --rotazione è il fine leggero a ogni passo chiuso, seguito dal tool ruota.
+  Si può rilanciare. Con --rotazione è il fine leggero a passo chiuso dopo l'avviso CONTEXT WARNING, seguito dal tool ruota.
 argument-hint: "[--full] [salva] [--rotazione] [--forza] [note opzionali]"
 ruolo: chiudere la sessione o un compito con commit, handoff e todo
 ---
@@ -24,55 +24,9 @@ fa ripartire le fasi anche su una sessione chiusa.
 
 ## Modo rotazione (`--rotazione`)
 
-Lo lancia Claude, mai la persona, a compito chiuso (uno step del piano compiuto o un incarico finito, con i
-test verdi e la sonda fatta) e solo a contesto oltre la soglia della rotazione (50% di default; la persona la
-cambia con `arturo rotazione N`, da 30 a 70): lo dice l'avviso CONTEXT WARNING. Dalle 18 parte
-anche sotto il 50%, come fine completo del giorno. È la raccolta dei risultati (handoff del giorno, todo,
-memoria, commit). Sotto la soglia il compito chiuso lascia commit, push e todo chiuso, e la sessione parte col
-passo dopo nello stesso contesto (23/11/2026: prima partiva a ogni compito chiuso, e sul Mac di chi mantiene
-Arturo 136 rotazioni a settimana costavano circa 6 ore). Un compito conta quando ha
-lasciato una traccia da salvare: un commit, un file, un documento, una decisione, un todo cambiato.
-Un'azione senza traccia (accendere la musica, leggere uno stato) non lo fa partire.
-La rotazione è il secondo tempo, e solo se il passo dopo è di Claude: dopo la coda il tool `ruota` del mod
-`rotazione` fa `/clear` e `/inizio` da solo, e il lavoro riparte sul passo dopo.
-
-- **Una volta al giorno è completo.** Se `~/.claude/data/handoffs/<slug>/.ultimo-fine-completo` non porta la
-  data di oggi e sono passate le 18, questo giro segue tutte le fasi, con la coda
-  `python3 ~/.claude/bin/fine-coda.py --rotazione`, poi ruota. Il `/fine` scritto dalla
-  persona è sempre completo e non ruota.
-- **Fasi del fine leggero:** FASE 1, poi 2, 3 senza `structural-completeness-reviewer`, 4, 5, 7 solo se è
-  cambiato un fatto durevole del progetto o se il progetto non ha ancora la scheda, 8, e la 9 con `python3 ~/.claude/bin/fine-coda.py --leggero`.
-  Saltano la FASE 6 (la retention aspetta il fine completo) e la FASE 10.
-- **Un handoff per giornata.** Prima del blocco della FASE 4 cerca nel mirror l'ultimo handoff con
-  `- Rotazione: <oggi>`: se c'è, riscrivi quello e aggiorna la sua riga `- Sessione:`. Se non c'è, il
-  nuovo handoff porta `- Rotazione: <AAAA-MM-GG>` sotto `- Sessione:`.
-- **Il piano sopravvive al /clear.** Se la sessione lavora su un piano, l'handoff porta
-  `- Piano: <percorso in ~/.claude/plans/> · step <N> di <M> fatto`, e la Ripartenza nomina lo step dopo.
-- **Le note si salvano anche qui, e si annunciano dopo.** Nel fine leggero la FASE 8 salva le note nuove
-  con `arturo memoria nota` come sempre, ma non lancia `ricordate --annuncia`: le annuncia la prima chiusura
-  che la persona legge. Solo le righe del `CLAUDE.md` personale vanno nella sezione `## Note in attesa del
-  sì` dell'handoff, col testo. Il prossimo `/fine` scritto dalla persona le propone.
-- **Poi la rotazione.** Con la coda a `rc=0` scegli il passo dopo. Se è un passo di Claude (Chi `io`), la
-  chiusura è una riga ("ruoto: step N fatto · commit abc1234 · riparto da <passo>") e subito la chiamata
-  `mcp__arturo__ruota` con `progetto` (lo slug), `compito` (il passo dopo in una frase) e `traccia` (cosa
-  ha lasciato lo step chiuso: commit, task chiuso, file; vuota se niente di nuovo). È l'ultima
-  azione del turno. Mai chiudere con "scrivi /clear e poi /inizio": quel passo lo fa `ruota`.
-- **Il mod tiene il conto dei giri.** Dopo due giri di fila senza una traccia nuova, o oltre 10 giri senza un
-  messaggio della persona (`ARTURO_ROTAZIONE_GIRI` cambia il tetto), `ruota` risponde "Rotazione fermata".
-  Lì non richiami il tool: chiudi con la raccolta dei risultati. Il conto riparte al messaggio dopo.
-- **Un rilascio pronto vuole una riapertura vera.** Prima di `ruota` lancia
-  `python3 ~/.claude/bin/arturo aggiornamenti riapri`. Con uscita 0 non ruotare: il `/clear` non chiude Claude
-  Code, e il rilascio resta fermo. Chiudi con la riga che stampa e con "chiudi e riapri Claude Code, poi
-  scrivi **/inizio <slug>**".
-- **Una domanda alla persona viaggia con la rotazione.** Se il passo dopo chiede la persona (una decisione, un
-  invio, un pagamento, un accesso, un gesto fisico), ruoti lo stesso: `compito` è quel passo, e dopo `ruota`
-  la chiusura finisce con la domanda nell'ultima riga. Il mod la porta in `/inizio` con `--in-attesa`, e la
-  sessione nuova si ferma lì e la rifà. Un messaggio della persona nel turno non ferma la rotazione.
-- **Niente rotazione, chiusura normale**, se: la coda esce con un codice diverso da 0; non ci sono passi; il
-  tool risponde "Rotazione spenta" o "Rotazione fermata". Il fine leggero resta fatto:
-  la chiusura alla persona è la raccolta dei risultati, cioè l'esito, una riga per materiale con la sua
-  posizione e il prossimo passo con chi lo fa. Se il tool non c'è (mod spento),
-  chiudi con "scrivi **/clear** e poi **/inizio <slug>**".
+Con `--rotazione` leggi prima `~/.claude/shared/fine-rotazione.md` e seguilo: dice quando parte, quali fasi
+fa il fine leggero, l'handoff della giornata e la chiamata al tool `ruota`. Senza `--rotazione` non leggerlo.
+Il `/fine` scritto dalla persona è sempre completo e non ruota.
 
 ## FASE 0 · Sessione di prova
 
@@ -224,16 +178,17 @@ if [ -n "${CLAUDE_CODE_SESSION_ID:-}" ]; then   # /fine rilanciato riscrive l'ha
 fi
 ULTIMO=$(ls "$HDIR"/HANDOFF_*.md 2>/dev/null | sort -r | head -1)   # una sessione chiusa senza /fine
 if [ -z "$GIA" ] && [ -n "$ULTIMO" ] && grep -qx -- "- Salvato: in automatico" "$ULTIMO"; then
-  echo "Salvato in automatico, da completare: $ULTIMO"
+  python3 ~/.claude/bin/fine-assorbi.py --handoff "$ULTIMO" --slug "$SLUG"   # ASSORBI o SOLO LETTURA
 fi
 echo "Handoff: $HANDOFF_FILE"
 ```
 
-**Salvato in automatico.** La riga `Salvato in automatico, da completare:` nomina l'handoff che
-`bin/salva-automatico.py` ha scritto quando l'ultima sessione si è chiusa senza `/fine`. Leggilo e porta
-nel nuovo handoff ciò che vale ancora: richieste, file, lavoro aperto. Poi lancia
-`mv "<quel file>" "<file stampato dopo Handoff:>"` e scrivi lì il modello: il salvataggio diventa
-l'handoff di questa sessione, senza doppione. La retention lo contava già come un handoff normale.
+**Salvato in automatico.** Le righe `ASSORBI:` e `SOLO LETTURA:` nominano l'handoff che
+`bin/salva-automatico.py` ha scritto per una sessione chiusa senza `/fine`. Leggilo in ogni caso e porta nel
+nuovo handoff ciò che vale ancora: richieste, file, lavoro aperto. Solo con `ASSORBI:` lancia
+`mv "<quel file>" "<file stampato dopo Handoff:>"` e scrivi lì il modello: il salvataggio diventa l'handoff di
+questa sessione, senza doppione. Con `SOLO LETTURA:` il file resta com'è: è di un'altra sessione o di un altro
+progetto, e la regola sta solo in `bin/fine-assorbi.py`.
 
 **Sessione senza progetto** (`cartella: nessuna` o NON TROVATO; proposta n. 23, #4071). Se il lavoro
 riprende nei giorni dopo, lascia un handoff breve: senza, la persona non ritrova più dove stava. Lo slug

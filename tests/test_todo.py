@@ -615,7 +615,6 @@ def test_t18(repo: Path) -> None:
 
 def test_t19(repo: Path) -> None:
     ts = store(repo)
-    assert ts._Lucchetto is ts.Lucchetto, "T19 _Lucchetto non è più l'alias di Lucchetto"
     with tempfile.TemporaryDirectory() as tmp:
         base = Path(tmp)
         file = base / "stato.json"

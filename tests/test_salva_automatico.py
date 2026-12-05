@@ -19,6 +19,8 @@ SV13 le correzioni della sessione (arturo correzione) entrano nell'handoff nella
      skill in uso; una correzione con un segreto non entra; /inizio le riporta; il gate resta verde (21/11/2026, #6277).
 SV14 tre salvataggi insieme della stessa sessione, dopo un /fine a metà: un handoff automatico solo. Il 16/11 un
      congedo da Volta ne ha scritti tre uguali alle 12:46, 12:47 e 12:48, uno per minuto libero (#5784).
+SV16 revisione del 4/12/2026, rilievo n. 26: dentro la cartella di un progetto, con /inizio <altro progetto noto>,
+     l'handoff va nel progetto di /inizio; un /inizio verso un nome senza handoff non sposta niente.
 SV15 un /fine --rotazione (tool Skill) che poi scrive fase1.sh e coda.sh in ~/.claude/jobs/<id>/tmp e chiama ruota:
      nessun handoff automatico. Un file del progetto scritto dopo il /fine entra, gli script del job no. Il 27/11
      alle 11:28 quei due script hanno fatto salvare da solo la sessione 6de74ba6 (#6759).
@@ -43,7 +45,7 @@ from pathlib import Path
 BASH_VERO = shutil.which("bash") or "bash"
 
 CASI = ["SV01", "SV02", "SV03", "SV04", "SV05", "SV06", "SV07", "SV08", "SV09", "SV10", "SV11", "SV12", "SV13", "SV14",
-        "SV15"]
+        "SV15", "SV16"]
 SA = "bin/salva-automatico.py"
 # caso -> (file, testo, testo rotto)
 VELENI = {
@@ -58,8 +60,9 @@ VELENI = {
              "true \"$ARTURO_CODICE/bin/salva-automatico.py\""),
     "SV09": ("bin/contesto.py", "        if n == 0 and SALVATO_AUTO in testo.splitlines():", "        if False:"),
     "SV10": (SA, "and not mm.memoria_accesa():", "and False:"),
-    "SV11": (SA, "            return slug(m.group(1)), None", "            return \"\", None"),
+    "SV11": (SA, "            return slug(m.group(1))\n", "            return \"\"\n"),
     "SV12": (SA, "        return slug_del_progetto(cartella), cartella", "        return slug(cartella.name), cartella"),
+    "SV16": (SA, "    scelto = inizio_noto(richieste)\n    if scelto:", "    scelto = inizio_noto(richieste)\n    if scelto and not cartella:"),
     "SV13": (SA, "                    correzioni_della_sessione(sid, scanner), dopo)", "                    [], dopo)"),
     "SV14": (SA, "    with chiave_sessione(sid):", "    with contextlib.nullcontext():"),
     "SV15": (SA, "vero[len(job):].split(os.sep)[1:2] == [\"tmp\"]:", "False:"),
@@ -279,6 +282,22 @@ def prova(lab: Lab) -> list:
     r = lab.salva("s-home", lab.home)
     if len([p for p in lab.handoff() if "- Sessione: s-home" in p.read_text(encoding="utf-8")]) != 1:
         rossi.append(f"SV11 dalla home: {r.stdout.strip()!r} {r.stderr.strip()[-200:]!r}")
+
+    # SV16: dentro la cartella di un progetto vale l'ultimo /inizio verso un altro progetto noto (rilievo n. 26)
+    (lab.h / "saggio").mkdir(parents=True, exist_ok=True)
+    lab.transcript("s-altro", [utente("<command-name>/inizio</command-name>\n<command-args>saggio</command-args>"),
+                               utente("scrivi l'introduzione del saggio")])
+    r = lab.salva("s-altro", lab.progetto)
+    nel_saggio = [p for p in lab.handoff("saggio") if "- Sessione: s-altro" in p.read_text(encoding="utf-8")]
+    nel_libro = [p for p in lab.handoff() if "- Sessione: s-altro" in p.read_text(encoding="utf-8")]
+    if len(nel_saggio) != 1 or nel_libro:
+        rossi.append(f"SV16 /inizio verso un altro progetto: saggio={len(nel_saggio)} cartella={len(nel_libro)} "
+                     f"{r.stdout.strip()!r} {r.stderr.strip()[-200:]!r}")
+    lab.transcript("s-ignoto", [utente("<command-name>/inizio</command-name>\n<command-args>sconosciuto</command-args>"),
+                                utente("scrivi la scaletta")])
+    r = lab.salva("s-ignoto", lab.progetto)
+    if len([p for p in lab.handoff() if "- Sessione: s-ignoto" in p.read_text(encoding="utf-8")]) != 1:
+        rossi.append(f"SV16 /inizio verso un nome senza handoff sposta l'handoff: {r.stdout.strip()!r}")
 
     # SV12: la scheda con la cartella fra gli alias decide lo slug
     schede = lab.cl / "data" / "memory" / "progetti"

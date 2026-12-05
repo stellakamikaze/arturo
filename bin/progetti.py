@@ -382,9 +382,9 @@ def scrivi_titolo(slug: str, titolo: str) -> int:
     else:
         dopo = next((i for i in range(1, fine) if righe[i].startswith("name:")), 0)
         righe.insert(dopo + 1, nuova)
-    tmp = f.with_name(f".{f.name}.tmp")
-    tmp.write_text("".join(righe), encoding="utf-8")
-    os.replace(tmp, f)
+    sys.path.insert(0, str(QUI.parent / "hooks"))
+    from radici import scrivi_atomico  # noqa: PLC0415  temporaneo dal nome unico, non più fisso (4/12/2026)
+    scrivi_atomico(f, "".join(righe))
     print(f"{s}: {titolo}")
     return 0
 

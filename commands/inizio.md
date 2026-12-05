@@ -36,8 +36,8 @@ Il contesto stampa `rotazione: sì` quando la sessione l'ha aperta il mod `rotaz
   Nemmeno la domanda dell'intervista o la proposta di uno spazio: in rotazione nessuno risponde, e
   `arturo contesto` non le stampa.
 - Se l'handoff ha la riga `- Piano: <percorso>`, leggi il piano e prendi lo step dopo quello fatto.
-- `prompt-master` si carica come in ogni sessione nuova, ma il brief è una riga, "Brief: <compito>": il
-  brief pieno l'ha avuto lo step prima. Poi parti subito.
+- `prompt-master` in rotazione non si carica: il brief pieno l'ha avuto lo step prima, e la skill si carica al
+  primo messaggio vero della persona. La ripartenza porta solo la riga "Brief: <compito>". Poi parti subito.
 - A compito chiuso vale di nuovo `/fine --rotazione`, e il giro riparte se il passo dopo è di Claude.
 - Con la riga `in attesa: <domanda>` non parti: la sessione di prima ha fatto una domanda alla persona dopo
   la rotazione, e la risposta non è arrivata (segnalazione n. 65). La ripartenza è la riga "Ripreso…" e

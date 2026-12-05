@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TP01-TP05: i testi pubblici di Arturo dicono cosa c'è nel rilascio (revisione del 22/11/2026, A3, A9, A10, #6418).
+"""TP01-TP16: i testi pubblici di Arturo dicono cosa c'è nel rilascio (revisione del 22/11/2026, A3, A9, A10, #6418).
 
 TP01 ROADMAP.md: nessuno "Stato:" dice "su dev", "su un ramo di sviluppo" o "col prossimo rilascio". Lo stato
      si legge dal contenuto del rilascio firmato: il 22/11 storico, intervista e fascicolo risultavano "su un
@@ -20,6 +20,19 @@ TP07 chi usa più computer ha i suoi passi: docs/migrazione.md ha la sezione "Co
 TP08 lo spegnimento della copia ha una data in ROADMAP: la voce del passaggio la dice, e "Da decidere" la porta
      col task che la conferma (#5270).
 
+Revisione del 4/12/2026, gruppo installazione e testi:
+TP09 (rilievo n. 46) la riga a mano di README e docs/migrazione.md prende installa.sh da GitHub, non dal sito;
+TP10 (rilievo n. 44) docs/migrazione.md dice le uscite 1, 3 e 4 di migra e i casi del banco fino all'ultimo;
+TP11 (rilievo n. 30) README e docs/migrazione.md dicono come togliere Arturo, con `arturo impostazioni togli`;
+TP12 (Cosa togliere) jq non è più fra i requisiti, /setup non rimanda a setup-herdr.md, e il README non dà a
+     inject-now.sh il lavoro di inject-now.py;
+TP13 (Cosa togliere) SECURITY.md dice che la chiave è l'ancora in ~/.claude/arturo, non "la copia già
+     installata", e non parla più della punta di main senza firma;
+TP14 (rilievi n. 47 e 48) lavori-lunghi.md non cita `tasks.py`, e dice l'eccezione di coda e inventario di /fine;
+TP15 (rilievo n. 49) la regola 2 che /setup propone per il CLAUDE.md è quella del metodo, con inject-now.py;
+TP16 (rilievo n. 50) il metodo separa anatomy da diagram-design: anatomy mai per schemi, flussi, architetture
+     o grafici. La description di anatomy resta quella dell'origine (bin/skill-origine.py non la riscrive).
+
 Con --avvelena ogni controllo riceve una copia del repository rotta nel punto che sorveglia, e deve fallire
 col suo codice e il motivo atteso (VELENI). Con --baseline-ref la controprova: sulla base ogni caso è rosso.
 Solo libreria standard, Python 3.8 o successivo. Nessun modello.
@@ -37,6 +50,8 @@ from pathlib import Path
 FRASE = "Installa Arturo: https://github.com/stellakamikaze/arturo/blob/landing-v2/INIZIA.md"
 RAMI = re.compile(r"su dev\b|ramo di sviluppo|prossimo rilascio", re.I)
 BETA = "Volta è una prova di chi mantiene Arturo"
+INSTALLA_GITHUB = "https://raw.githubusercontent.com/stellakamikaze/arturo/landing-v2/sito/installa.sh"
+INSTALLA_SITO = "arturo.stellakamikaze.org/installa.sh"
 
 
 def read(p: Path) -> str:
@@ -124,7 +139,7 @@ def test_tp06(repo: Path) -> None:
 def test_tp07(repo: Path) -> None:
     piu = sezione(read(repo / "docs" / "migrazione.md"), "Con più computer")
     assert piu, "TP07 docs/migrazione.md non ha la sezione Con più computer"
-    for riga in ("git -C ~/.claude pull --ff-only", "curl -fsSL https://arturo.stellakamikaze.org/installa.sh | bash",
+    for riga in ("git -C ~/.claude pull --ff-only", f"curl -fsSL {INSTALLA_GITHUB} | bash",
                  "arturo migra --unica-macchina"):
         assert riga in piu, f"TP07 i passi per più computer non dicono {riga}"
     migra = read(repo / "bin" / "migra.py")
@@ -144,8 +159,73 @@ def test_tp08(repo: Path) -> None:
     assert "#5270" in riga, "TP08 Da decidere non porta la data di spegnimento col task che la conferma"
 
 
+def test_tp09(repo: Path) -> None:
+    for rel in ("README.md", "docs/migrazione.md"):
+        testo = read(repo / rel)
+        assert INSTALLA_SITO not in testo and f"curl -fsSL {INSTALLA_GITHUB} | bash" in testo, \
+            f"TP09 {rel} dà installa.sh dal sito e non da GitHub"
+
+
+def test_tp10(repo: Path) -> None:
+    doc = read(repo / "docs" / "migrazione.md")
+    assert "3 per una possibile" in doc and "4 se il computer non sa verificare la firma" in doc, \
+        "TP10 docs/migrazione.md non dice le uscite 3 e 4 di migra"
+    banco = read(repo / "tests" / "test_migra_2026_11_05.py")
+    ultimo = max(re.findall(r'"(MG\d\d)"', banco) or ["MG00"])
+    assert f"MG01-{ultimo}" in doc, f"TP10 docs/migrazione.md non arriva a {ultimo}, l'ultimo caso del banco"
+
+
+def test_tp11(repo: Path) -> None:
+    for rel in ("README.md", "docs/migrazione.md"):
+        togli = sezione(read(repo / rel), "Togliere Arturo")
+        assert "impostazioni togli" in togli and "claude plugin uninstall" in togli, \
+            f"TP11 {rel} non dice come togliere Arturo con arturo impostazioni togli"
+    assert '"togli"' in read(repo / "bin" / "impostazioni.py"), "TP11 bin/impostazioni.py non ha il comando togli"
+
+
+def test_tp12(repo: Path) -> None:
+    readme, setup = read(repo / "README.md"), read(repo / "commands" / "setup.md")
+    assert "## Installazione" in readme and "## FASE 10" in setup, "TP12 mancano README.md o commands/setup.md"
+    assert "| **jq** |" not in readme and "for t in git node jq" not in setup and "`jq` è consigliato" not in setup, \
+        "TP12 jq è ancora fra i requisiti"
+    assert "setup-herdr" not in setup and not (repo / "shared" / "setup-herdr.md").exists(), \
+        "TP12 /setup rimanda ancora a shared/setup-herdr.md"
+    for frase in ("lo fa `inject-now.sh`", "lo lancia `inject-now.sh`", "`inject-now.sh` lo ricorda"):
+        assert frase not in readme, f"TP12 il README dà a inject-now.sh il lavoro di inject-now.py: {frase}"
+
+
+def test_tp13(repo: Path) -> None:
+    sicurezza = read(repo / "SECURITY.md")
+    assert "letta dalla copia già installata" not in sicurezza and "~/.claude/arturo/rilasci.allowed_signers" in sicurezza, \
+        "TP13 SECURITY.md non dice che la chiave è l'ancora in ~/.claude/arturo"
+    assert "punta di `main`" not in sicurezza, "TP13 SECURITY.md parla ancora della punta di main senza firma"
+
+
+def test_tp14(repo: Path) -> None:
+    lunghi = read(repo / "shared" / "lavori-lunghi.md")
+    assert "tasks.py" not in lunghi, "TP14 lavori-lunghi.md cita tasks.py, che Arturo non ha"
+    assert "Eccezione: la coda e l'inventario di `/fine`" in lunghi, \
+        "TP14 lavori-lunghi.md non dice l'eccezione di coda e inventario di /fine"
+
+
+def test_tp15(repo: Path) -> None:
+    regola = next((r for r in read(repo / "shared" / "setup-claude-md.md").splitlines() if r.startswith('2. "')), "")
+    metodo = read(repo / "shared" / "metodo.md")
+    for frase in ("Il prompt si mostra solo se cambia la richiesta.", "più skill"):
+        assert frase in metodo and frase in regola, f"TP15 la regola 2 di /setup non dice come il metodo: {frase}"
+    assert "inject-now.sh" not in regola and "inject-now.py" in regola, "TP15 la regola 2 di /setup cita inject-now.sh"
+
+
+def test_tp16(repo: Path) -> None:
+    riga = next((r for r in read(repo / "shared" / "metodo.md").splitlines() if "`anatomy`" in r), "")
+    assert "mai per schemi, flussi, architetture o grafici" in riga, \
+        "TP16 il metodo non separa anatomy da diagram-design"
+
+
 CASI = (("TP01", test_tp01), ("TP02", test_tp02), ("TP03", test_tp03), ("TP04", test_tp04), ("TP05", test_tp05),
-        ("TP06", test_tp06), ("TP07", test_tp07), ("TP08", test_tp08))
+        ("TP06", test_tp06), ("TP07", test_tp07), ("TP08", test_tp08), ("TP09", test_tp09), ("TP10", test_tp10),
+        ("TP11", test_tp11), ("TP12", test_tp12), ("TP13", test_tp13), ("TP14", test_tp14), ("TP15", test_tp15),
+        ("TP16", test_tp16))
 
 VELENI = (
     ("TP01", [("ROADMAP.md", "Stato: uscito nella 0.2.4.", "Stato: in corso, su dev.")], "parla dei rami"),
@@ -159,10 +239,20 @@ VELENI = (
      "installa"),
     ("TP07", [("bin/migra.py", "docs/migrazione.md, sezione Con più computer", "si fa a mano")], "più computer"),
     ("TP08", [("ROADMAP.md", "<!-- task: #5270 -->", "")], "Da decidere"),
+    ("TP09", [("README.md", INSTALLA_GITHUB, "https://" + INSTALLA_SITO)], "da GitHub"),
+    ("TP10", [("docs/migrazione.md", "4 se il computer non sa verificare la firma", "o 3 per il catalogo")], "uscite"),
+    ("TP11", [("README.md", "lancia `arturo impostazioni togli`", "togli i permessi a mano")], "togliere"),
+    ("TP12", [("commands/setup.md", "for t in git node; do", "for t in git node jq; do")], "jq"),
+    ("TP13", [("SECURITY.md", "~/.claude/arturo/rilasci.allowed_signers", "letta dalla copia già installata")], "ancora"),
+    ("TP14", [("shared/lavori-lunghi.md", "(`arturo todo`)", "(`tasks.py wait` o `arturo todo`)")], "tasks.py"),
+    ("TP15", [("shared/setup-claude-md.md", "Il prompt si mostra solo se cambia la richiesta. Poi procedi. Domande",
+               "Poi procedi. Domande")], "metodo"),
+    ("TP16", [("shared/metodo.md", ", mai per schemi, flussi, architetture o grafici", "")], "anatomy"),
 )
 
 FILE = ("ROADMAP.md", "README.md", "NOVITA.md", "bin/arturo", "shared/metodo.md", "commands/setup.md",
-        "docs/come-e-fatto.md", "docs/migrazione.md", "bin/migra.py")
+        "docs/come-e-fatto.md", "docs/migrazione.md", "bin/migra.py", "bin/impostazioni.py", "SECURITY.md",
+        "shared/lavori-lunghi.md", "shared/setup-claude-md.md", "shared/setup-herdr.md", "tests/test_migra_2026_11_05.py")
 
 
 def copia_di(repo: Path) -> Path:

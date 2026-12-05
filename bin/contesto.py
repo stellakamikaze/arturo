@@ -383,6 +383,15 @@ def riga_todo(t: dict, con_progetto: bool = False) -> str:
     return "    " + " · ".join(pezzi)
 
 
+def giorno(quando) -> str:
+    """Il giorno di un istante dei todo nell'ora di questo computer (todo_store.giorno_locale), "" se non è una
+    data. Prima erano i primi 10 caratteri dell'ora UTC, un giorno indietro fra mezzanotte e l'una (rilievo n. 40)."""
+    try:
+        return ts.giorno_locale(quando).isoformat() if quando else ""
+    except ValueError:
+        return ""
+
+
 def sezione_todo(todo: dict, progetto: str, dal: str | None) -> list:
     v = ts.vista(todo, [], progetto=progetto)
     aperti = sum(len(g["todo"]) for g in v["gruppi"])
@@ -390,7 +399,7 @@ def sezione_todo(todo: dict, progetto: str, dal: str | None) -> list:
     # La riga di stato scritta dall'ultima /fine (arturo todo stato), prima dei todo.
     stato = ts.stati().get(progetto)
     if stato:
-        righe += [f"STATO DEL PROGETTO (scritto il {stato['ts'][:10]})", f"    {stato['riga']}", ""]
+        righe += [f"STATO DEL PROGETTO (scritto il {giorno(stato['ts'])})", f"    {stato['riga']}", ""]
     righe.append(f'TODO APERTI DEL PROGETTO "{progetto}" ({aperti})')
     if not aperti:
         righe.append("  nessuno")
@@ -407,10 +416,10 @@ def sezione_todo(todo: dict, progetto: str, dal: str | None) -> list:
 
     if dal:
         chiusi = sorted((t for t in todo.values() if t["progetto"] == progetto and t["chiuso"]
-                         and t["chiuso"][:10] >= dal), key=lambda t: t["chiuso"])
+                         and giorno(t["chiuso"]) >= dal), key=lambda t: t["chiuso"])
         if chiusi:
             righe += ["", f"CHIUSI DAL GIORNO DELL'ULTIMO HANDOFF ({dal})"]
-            righe += [f"    #{t['id']} {t['titolo']} · {t['stato']} il {t['chiuso'][:10]}" for t in chiusi]
+            righe += [f"    #{t['id']} {t['titolo']} · {t['stato']} il {giorno(t['chiuso'])}" for t in chiusi]
 
     vicine = []
     for t in todo.values():
@@ -460,10 +469,10 @@ def sezione_esterna(v: dict, progetto: str, dal: str | None) -> list:
             righe.append(f"  {ETICHETTE.get(g.get('tipo'), g.get('titolo') or g.get('tipo') or '')}")
             righe += [riga_todo(t) for t in g["todo"] if isinstance(t, dict)]
     chiusi = [t for t in v.get("chiusi_todo") or []
-              if isinstance(t, dict) and dal and str(t.get("chiuso") or "")[:10] >= dal]
+              if isinstance(t, dict) and dal and giorno(t.get("chiuso")) >= dal]
     if chiusi:
         righe += ["", f"CHIUSI DAL GIORNO DELL'ULTIMO HANDOFF ({dal})"]
-        righe += [f"    #{t.get('id')} {t.get('titolo', '')} · {t.get('stato', '')} il {str(t.get('chiuso'))[:10]}"
+        righe += [f"    #{t.get('id')} {t.get('titolo', '')} · {t.get('stato', '')} il {giorno(t.get('chiuso'))}"
                   for t in chiusi]
     return righe
 

@@ -244,6 +244,13 @@ def test_k11(repo: Path) -> None:
         assert voce not in p["allow"], f"K11 {voce} salta ancora il classificatore della modalità auto"
     for voce in ("Bash(git status:*)", "Bash(cat:*)", "Bash(grep:*)"):
         assert voce in p["allow"], f"K11 manca il comando di sola lettura {voce}"
+    # Revisione del 4/12/2026, rilievo 15 e voci da togliere: `bw list items` stampa tutte le password, e
+    # `git fetch --upload-pack=…` esegue un comando. bw list chiede come bw get; i deny fermano upload-pack.
+    for voce in ("Bash(bw list:*)", "Bash(git fetch:*)"):
+        assert voce not in p["allow"], f"K11 {voce} sta ancora in allow"
+    assert "Bash(bw list:*)" in p["ask"], "K11 bw list non chiede conferma"
+    for voce in ("Bash(git fetch *--upload-pack*)", "Bash(git push *--receive-pack*)"):
+        assert voce in p["deny"], f"K11 manca il deny {voce}"
     # I deny `Bash(format C:\\*)` & co. erano confronti esatti e non scattavano mai (1/11/2026, F35):
     # il disco intero lo blocca block-dangerous, e K15 lo prova lanciando la guardia.
     for voce in p["deny"]:

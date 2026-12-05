@@ -602,6 +602,9 @@ def hook_precedenti(applica: bool) -> int:
     except (OSError, ValueError) as errore:
         print(f"Errore: non leggo {copia} o il settings.json di Arturo: {errore}", file=sys.stderr)
         return 2
+    if not isinstance(vecchie, dict) or not isinstance(attuali, dict):
+        print(f"Errore: {copia} o il settings.json di Arturo non è un oggetto JSON", file=sys.stderr)
+        return 2
     gia = comandi(attuali)
     nuovi = sorted((c for c in comandi(vecchie) if c not in gia), key=lambda c: (c[0], c[1] or "", c[2]))
     assoluto = re.compile(re.escape(str(r)) + r"/([A-Za-z0-9_./-]+)")  # /Users/x/.claude/x
@@ -626,6 +629,20 @@ def hook_precedenti(applica: bool) -> int:
         if da_fare:
             print("Per riportarli: python3 ~/.claude/bin/arturo personale hook-precedenti --applica")
         return 0
+    # I tipi si controllano prima di toccare qualcosa: una chiave che c'è e non è un dizionario faceva cadere
+    # update() a metà, coi file già copiati e settings.json no (rilievo n. 42).
+    storti = [chiave for chiave, valori in extra["unisci"].items()
+              if isinstance(valori, dict) and chiave in attuali and not isinstance(attuali[chiave], dict)]
+    if not isinstance(attuali.get("hooks", {}), dict):
+        storti.append("hooks")
+    else:
+        vecchi_hook = vecchie.get("hooks") if isinstance(vecchie.get("hooks"), dict) else {}
+        storti += [f"hooks.{evento}" for evento in vecchi_hook
+                   if evento in (attuali.get("hooks") or {}) and not isinstance(attuali["hooks"][evento], list)]
+    if storti:
+        print(f"Errore: nel settings.json di Arturo {', '.join(storti)} non ha la forma attesa: non riporto niente. "
+              "Controlla il file, poi rilancia.", file=sys.stderr)
+        return 2
     for chiave, valori in extra["unisci"].items():
         if isinstance(valori, dict):
             attuali.setdefault(chiave, {}).update(valori)
@@ -650,7 +667,11 @@ def hook_precedenti(applica: bool) -> int:
                 stesso = {"matcher": matcher, "hooks": []} if matcher is not None else {"hooks": []}
                 lista.append(stesso)
             stesso.setdefault("hooks", []).extend(da_aggiungere)
-    (r / "settings.json").write_text(json.dumps(attuali, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    # Tutto o niente: un'interruzione a metà di write_text lasciava settings.json troncato, e Claude Code
+    # senza un JSON valido spegne tutte le guardie (rilievo n. 42).
+    sys.path.append(str(Path(os.path.realpath(__file__)).parent.parent / "hooks"))
+    from radici import scrivi_atomico  # noqa: PLC0415
+    scrivi_atomico(r / "settings.json", json.dumps(attuali, indent=2, ensure_ascii=False) + "\n")
     parti = [f"{len(nuovi)} hook"]
     if extra["plugin"]:
         parti.append(f"{extra['plugin']} plugin")

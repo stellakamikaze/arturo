@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AH01-AH07: /arturo:aggiorna passa dal classificatore e ripiega da solo su HTTPS (17/11/2026, #5880).
+"""AH01-AH10: /arturo:aggiorna passa dal classificatore e ripiega da solo su HTTPS (17/11/2026, #5880).
 
 Il 13/11 sul MacBook la chiave SSH non entrava su GitHub: Claude Code scaricava il catalogo via HTTPS da solo,
 ma `claude plugin install` e `update` usano git@github.com e fallivano (riprodotto il 17/11 con Claude Code
@@ -16,13 +16,24 @@ AH06 la copia in ~/.claude (scarica) ripete il fetch via HTTPS quando quello via
 AH07 la regola autoMode sull'aggiornatore c'è in settings.json, quindi anche nel frammento del plugin, e dice
      cosa non copre.
 
+Revisione del 4/12/2026, sul codice di una copia del plugin (bin/, hooks/ e un frammento impostazioni/arturo.json):
+AH08 (rilievo n. 30) una copia non verificata che si disattiva toglie anche da settings.json allow e defaultMode
+     di Arturo: le regole deny restano;
+AH09 (rilievo n. 32) `_rimetti` con `claude plugin install` che fallisce: lo riprova una volta, poi rimette la
+     cartella della copia, la sua voce in installed_plugins.json e il plugin acceso, e non dice di lanciare
+     `claude plugin install` a mano;
+AH10 (rilievo n. 32) se la copia di prima non si può rimettere, toglie i permessi larghi e indica installa.sh da
+     GitHub, che verifica la firma.
+
 Niente rete, niente CLI vera: la CLI finta registra argomenti e ambiente. AH02 e AH03 sono verdi anche sulla
 base 8e287e4: sorvegliano che il ripiego non si allarghi. --avvelena: ogni copia rotta fa rosso il caso suo.
 """
 from __future__ import annotations
 
 import argparse
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import shutil
@@ -31,8 +42,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-CASI = ["AH01", "AH02", "AH03", "AH04", "AH05", "AH06", "AH07"]
-DISCRIMINANTI = ["AH01", "AH04", "AH05", "AH06", "AH07"]
+CASI = ["AH01", "AH02", "AH03", "AH04", "AH05", "AH06", "AH07", "AH08", "AH09", "AH10"]
+DISCRIMINANTI = ["AH01", "AH04", "AH05", "AH06", "AH07", "AH08", "AH09", "AH10"]
+# Il frammento di prova di AH08 e AH10: due permessi larghi e una regola di blocco.
+FRAMMENTO = {"permissions": {"allow": ["Write", "Bash(cp:*)"], "defaultMode": "auto", "deny": ["Read(~/.ssh/**)"]}}
 REGOLA = "Arturo's own updater, unmodified"
 
 # FINTO_MODO: ssh = fallisce come GitHub senza chiave, salvo con git@github.com riscritto in HTTPS;
@@ -220,7 +233,102 @@ def prova(repo: Path, solo: str = None) -> list:
                 return "la regola non arriva nel frammento del plugin (impostazioni/arturo.json)"
             return ""
 
-        for codice, funzione in zip(CASI, (ah01, ah02, ah03, ah04, ah05, ah06, ah07)):
+        def copia_plugin(nome: str):
+            """bin/ e hooks/ del repository con un frammento: col frammento impostazioni.py lavora come nel plugin."""
+            codice = base / nome
+            for cartella in ("bin", "hooks"):
+                shutil.copytree(repo / cartella, codice / cartella, ignore=shutil.ignore_patterns("__pycache__"))
+            (codice / "impostazioni").mkdir()
+            (codice / "impostazioni" / "arturo.json").write_text(json.dumps(FRAMMENTO), encoding="utf-8")
+            spec = importlib.util.spec_from_file_location(f"aggiornamenti_{nome}", str(codice / "bin" / "aggiornamenti.py"))
+            modulo = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(modulo)
+            return modulo
+
+        def orsa_con_arturo(nome: str) -> Path:
+            orsa = base / nome
+            (orsa / "data").mkdir(parents=True)
+            settings = json.loads(json.dumps(FRAMMENTO))
+            settings["permissions"]["allow"].append("Bash(mio:*)")
+            settings["enabledPlugins"] = {"arturo@arturo": True}
+            (orsa / "settings.json").write_text(json.dumps(settings), encoding="utf-8")
+            (orsa / "data" / "arturo-impostazioni.lock").write_text(json.dumps({"frammento": FRAMMENTO}), encoding="utf-8")
+            return orsa
+
+        def larghi(orsa: Path) -> list:
+            permessi = json.loads((orsa / "settings.json").read_text(encoding="utf-8")).get("permissions") or {}
+            return [x for x in permessi.get("allow") or [] if x != "Bash(mio:*)"] + \
+                ([permessi["defaultMode"]] if "defaultMode" in permessi else []) + \
+                (["SENZA deny"] if not permessi.get("deny") else [])
+
+        def ah08():
+            agg8 = copia_plugin("codice8")
+            orsa = orsa_con_arturo("orsa8")
+            uscita = io.StringIO()
+            with Ambiente(ARTURO_CLAUDE=str(finto), FINTO_LOG=str(base / "AH08.log"), FINTO_MODO="ok",
+                          ARTURO_RADICE=str(base / "radice8"), PATH=senza_gh(base)), contextlib.redirect_stderr(uscita):
+                esito = agg8._indietro(orsa, {}, True, "plugin-v9.9.9", "MANIFEST")
+            if esito != "disattivata" or larghi(orsa):
+                return f"copia disattivata, permessi larghi rimasti: esito {esito}, {larghi(orsa)}, {uscita.getvalue()[-160:]!r}"
+            return ""
+
+        def rimetti(nome: str, copia_presente: bool):
+            """_rimetti con install che fallisce sempre: (rc, uscita, orsa, cartella della copia, chiamate)."""
+            agg_r = copia_plugin(f"codice-{nome}")
+            orsa = orsa_con_arturo(f"orsa-{nome}")
+            copia = base / f"cache-{nome}" / "arturo" / "1.0.0"
+            if copia_presente:
+                (copia / "bin").mkdir(parents=True)
+                (copia / "bin" / "x.py").write_text("print('x')\n", encoding="utf-8")
+            voce = {"scope": "user", "installPath": str(copia), "version": "1.0.0", "gitCommitSha": "a" * 40}
+            (orsa / "plugins").mkdir()
+            elenco = orsa / "plugins" / "installed_plugins.json"
+            elenco.write_text(json.dumps({"version": 2, "plugins": {"arturo@arturo": [voce]}}), encoding="utf-8")
+            fatte = []
+
+            def claude_finto(*argomenti, timeout=300, env_extra=None):
+                fatte.append(argomenti[0])
+                settings = json.loads((orsa / "settings.json").read_text(encoding="utf-8"))
+                if argomenti[0] == "uninstall":
+                    shutil.rmtree(copia, ignore_errors=True)
+                    elenco.write_text(json.dumps({"version": 2, "plugins": {}}), encoding="utf-8")
+                    settings.get("enabledPlugins", {}).pop("arturo@arturo", None)
+                elif argomenti[0] == "enable":
+                    settings.setdefault("enabledPlugins", {})["arturo@arturo"] = True
+                elif argomenti[0] == "install":
+                    return subprocess.CompletedProcess(argomenti, 1, "", "unable to access github.com: rete giù")
+                (orsa / "settings.json").write_text(json.dumps(settings), encoding="utf-8")
+                return subprocess.CompletedProcess(argomenti, 0, "", "")
+            agg_r._claude = claude_finto
+            agg_r.verifica_catalogo = lambda *x, **k: (0, "plugin-v1.0.0", "a" * 40)
+            agg_r._rinnova_lucchetto = lambda: None
+            uscita = io.StringIO()
+            with Ambiente(ARTURO_RADICE=str(base / f"radice-{nome}"), PATH=senza_gh(base)), \
+                    contextlib.redirect_stdout(uscita), contextlib.redirect_stderr(uscita):
+                rc = agg_r._rimetti(orsa, "un file cambiato", False)
+            return rc, uscita.getvalue(), orsa, copia, fatte
+
+        def ah09():
+            rc, testo, orsa, copia, fatte = rimetti("ah09", True)
+            voce = ((json.loads((orsa / "plugins" / "installed_plugins.json").read_text(encoding="utf-8"))
+                     .get("plugins") or {}).get("arturo@arturo") or [{}])[0]
+            acceso = (json.loads((orsa / "settings.json").read_text(encoding="utf-8")).get("enabledPlugins") or {})
+            riserve = list((orsa / "plugins").glob(".arturo-riserva-*"))
+            if rc != 1 or fatte.count("install") != 2 or not (copia / "bin" / "x.py").is_file() \
+                    or voce.get("installPath") != str(copia) or acceso.get("arturo@arturo") is not True or riserve \
+                    or "claude plugin install arturo" in testo or "Ho rimesso" not in testo:
+                return (f"install fallito: rc {rc}, chiamate {fatte}, copia {(copia / 'bin' / 'x.py').is_file()}, voce "
+                        f"{voce.get('installPath') == str(copia)}, acceso {acceso}, riserve {len(riserve)}, {testo[-200:]!r}")
+            return ""
+
+        def ah10():
+            rc, testo, orsa, copia, fatte = rimetti("ah10", False)
+            if rc != 1 or "raw.githubusercontent.com/stellakamikaze/arturo/landing-v2/sito/installa.sh" not in testo \
+                    or "claude plugin install arturo" in testo or "rilancia /aggiorna" in testo.lower() or larghi(orsa):
+                return f"copia di prima non rimessa: rc {rc}, permessi {larghi(orsa)}, {testo[-240:]!r}"
+            return ""
+
+        for codice, funzione in zip(CASI, (ah01, ah02, ah03, ah04, ah05, ah06, ah07, ah08, ah09, ah10)):
             caso(codice, funzione)
     return rossi
 
@@ -235,6 +343,13 @@ VELENI = [
     ("AH06", "bin/aggiornamenti.py", '        git(r, "fetch", "--quiet", "--tags", src, "main", timeout=90, https=True)\n',
      "        pass\n"),
     ("AH07", "settings.json", '"Arturo\'s own updater, unmodified', '"Arturo updater'),
+    ("AH08", "bin/aggiornamenti.py", "    print(togli_impostazioni(orsa), file=sys.stderr)\n", ""),
+    ("AH09", "bin/aggiornamenti.py", '    if messo.returncode != 0:\n        messo = _claude("install", NOME_PLUGIN)\n', ""),
+    ("AH09", "bin/aggiornamenti.py", "        if _rimetti_riserva(orsa, riserva, acceso):\n",
+     "        if False:\n"),
+    ("AH10", "bin/aggiornamenti.py", "Per installarlo di nuovo, con la verifica della firma, da un terminale: {INSTALLA}",
+     "Rilancia /aggiorna, o claude plugin install arturo@arturo."),
+    ("AH10", "bin/aggiornamenti.py", 'Arturo adesso non è installato. {togli_impostazioni(orsa)} ', "Arturo adesso non è installato. "),
 ]
 
 
