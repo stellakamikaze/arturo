@@ -60,6 +60,7 @@ import melchior_match as mm  # noqa: E402
 import melchior_recall as mr  # noqa: E402
 from radici import radice_arturo, scrivi_atomico  # noqa: E402
 from disegno import a_capo  # noqa: E402
+import todo_store as ts  # noqa: E402  il lucchetto fra processi (rilievo n. 39)
 
 AIUTO = __doc__.split("\n\n")[3] if __doc__ else ""
 
@@ -561,25 +562,31 @@ def comando_scheda(argv: list) -> int:
     if motivi:
         print(f"scheda di {s} non scritta: " + "; ".join(motivi), file=sys.stderr)
         return 5
-    if esistente:
-        f = esistente
-        prima = leggi(f)
-        try:
-            testo, aggiunte = aggiorna_scheda(prima, cosa, titolo, cartella, alias, voci)
-        except ValueError as e:
-            print(f"{breve(f)}: {e}", file=sys.stderr)
-            return 2
-        esito = "aggiornata" if testo != prima else "invariata"
-    else:
-        if not cosa:
-            print(f"la scheda di {s} non c'è ancora: la prima volta serve --cosa \"di cosa si tratta, in una riga\"",
-                  file=sys.stderr)
-            return 3
-        f = mm.MEMORY_DIR / "progetti" / f"progetto-{s}.md"
-        testo, aggiunte = aggiorna_scheda(testo_nuova_scheda(s, cosa, titolo, cartella, alias), "", "", "", [], voci)
-        esito = "creata"
-    if esito != "invariata":
-        scrivi_atomico(f, testo)
+    f = esistente or mm.MEMORY_DIR / "progetti" / f"progetto-{s}.md"
+    # Lettura e scrittura sotto lo stesso lucchetto: due /fine dello stesso progetto che aggiungono una decisione
+    # insieme leggevano la stessa scheda, e la seconda scrittura toglieva la decisione della prima (rilievo n. 39).
+    try:
+        with ts.Lucchetto(f):
+            if f.is_file():
+                prima = leggi(f)
+                try:
+                    testo, aggiunte = aggiorna_scheda(prima, cosa, titolo, cartella, alias, voci)
+                except ValueError as e:
+                    print(f"{breve(f)}: {e}", file=sys.stderr)
+                    return 2
+                esito = "aggiornata" if testo != prima else "invariata"
+            else:
+                if not cosa:
+                    print(f"la scheda di {s} non c'è ancora: la prima volta serve --cosa \"di cosa si tratta, in una riga\"",
+                          file=sys.stderr)
+                    return 3
+                testo, aggiunte = aggiorna_scheda(testo_nuova_scheda(s, cosa, titolo, cartella, alias), "", "", "", [], voci)
+                esito = "creata"
+            if esito != "invariata":
+                scrivi_atomico(f, testo)
+    except ts.ErroreTodo as e:
+        print(f"scheda di {s} non scritta: {e}", file=sys.stderr)
+        return 2
     print(f"scheda {esito}: {breve(f)} · decisioni nuove {aggiunte['decisione']} · errori nuovi {aggiunte['errore']}")
     return 0
 
@@ -597,12 +604,24 @@ def file_registro() -> Path:
     return mm.IMPOSTAZIONI.parent / "ricordate.json"
 
 
-def leggi_registro() -> dict:
+class RegistroRotto(Exception):
+    """ricordate.json c'è ma non si legge: chi scrive si ferma invece di riscriverlo vuoto (rilievo n. 39)."""
+
+
+def leggi_registro(rigido: bool = False) -> dict:
+    """Il registro delle note ricordate. Con `rigido` un file che c'è e non si legge solleva RegistroRotto: chi
+    poi lo riscrive cancellerebbe tutte le voci. Senza, vale come vuoto, per chi legge e basta."""
     try:
         dati = json.loads(file_registro().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except FileNotFoundError:
+        return {"voci": [], "annuncio": 0}
+    except (OSError, ValueError) as e:
+        if rigido:
+            raise RegistroRotto(f"{breve(file_registro())} non si legge ({type(e).__name__})") from None
         return {"voci": [], "annuncio": 0}
     if not isinstance(dati, dict) or not isinstance(dati.get("voci"), list):
+        if rigido:
+            raise RegistroRotto(f"{breve(file_registro())} non ha la forma del registro")
         return {"voci": [], "annuncio": 0}
     dati["voci"] = [v for v in dati["voci"] if isinstance(v, dict) and isinstance(v.get("file"), str)]
     if not isinstance(dati.get("annuncio"), int):
@@ -612,6 +631,12 @@ def leggi_registro() -> dict:
 
 def scrivi_registro(dati: dict) -> None:
     scrivi_atomico(file_registro(), json.dumps(dati, ensure_ascii=False, indent=1) + "\n")
+
+
+def registro_rotto(e: Exception) -> int:
+    print(f"{e}: non lo riscrivo, perderei le voci delle note ricordate. Correggilo o spostalo, poi rilancia.",
+          file=sys.stderr)
+    return 2
 
 
 def oggi() -> str:
@@ -673,11 +698,20 @@ def comando_nota(argv: list) -> int:
     f = mm.MEMORY_DIR / mm.CARTELLA_TIPO[a.tipo] / f"{nome}.md"
     corpo = "\n".join(["---", f"name: {nome}", f"description: {_valore_fm(descrizione)}", f"type: {a.tipo}",
                        f"created: {oggi()}", "---", testo]) + "\n"
-    scrivi_atomico(f, corpo)
-    dati = leggi_registro()
-    dati["voci"].append({"nome": nome, "file": f.relative_to(mm.MEMORY_DIR).as_posix(), "descrizione": descrizione,
-                         "giorno": oggi(), "annuncio": None, "tolta": False})
-    scrivi_registro(dati)
+    # Il registro si rilegge e si riscrive sotto lucchetto: una nota salvata da un'altra sessione nello stesso
+    # momento non perde la sua voce (rilievo n. 39).
+    try:
+        with ts.Lucchetto(file_registro()):
+            dati = leggi_registro(rigido=True)
+            scrivi_atomico(f, corpo)
+            dati["voci"].append({"nome": nome, "file": f.relative_to(mm.MEMORY_DIR).as_posix(),
+                                 "descrizione": descrizione, "giorno": oggi(), "annuncio": None, "tolta": False})
+            scrivi_registro(dati)
+    except RegistroRotto as e:
+        return registro_rotto(e)
+    except ts.ErroreTodo as e:
+        print(f"nota {nome} non salvata: {e}", file=sys.stderr)
+        return 2
     print(f"nota salvata: {breve(f)} · la annuncia la chiusura di /fine")
     return 0
 
@@ -686,8 +720,25 @@ def _ultimo_annuncio(dati: dict) -> list:
     return [v for v in dati["voci"] if dati["annuncio"] and v.get("annuncio") == dati["annuncio"]]
 
 
+def sotto_lucchetto(fare) -> int:
+    """`fare(dati)` col registro letto e riscritto sotto lucchetto (rilievo n. 39)."""
+    try:
+        with ts.Lucchetto(file_registro()):
+            return fare(leggi_registro(rigido=True))
+    except RegistroRotto as e:
+        return registro_rotto(e)
+    except ts.ErroreTodo as e:
+        print(f"registro delle note ricordate occupato: {e}", file=sys.stderr)
+        return 2
+
+
 def comando_ricordate(argv: list) -> int:
-    dati = leggi_registro()
+    if "--annuncia" in argv:
+        return sotto_lucchetto(lambda dati: _ricordate(argv, dati))
+    return _ricordate(argv, leggi_registro())
+
+
+def _ricordate(argv: list, dati: dict) -> int:
     attesa = [v for v in dati["voci"] if v.get("annuncio") is None and not v.get("tolta")
               and (mm.MEMORY_DIR / v["file"]).is_file()]
     if "--json" in argv:
@@ -714,7 +765,10 @@ def comando_togli(argv: list) -> int:
         print("uso: arturo memoria togli N | nome-della-nota", file=sys.stderr)
         return 3
     chiave = argv[0].strip()
-    dati = leggi_registro()
+    return sotto_lucchetto(lambda dati: _togli(chiave, dati))
+
+
+def _togli(chiave: str, dati: dict) -> int:
     voce, f = None, None
     if chiave.isdigit():
         ultime = _ultimo_annuncio(dati)

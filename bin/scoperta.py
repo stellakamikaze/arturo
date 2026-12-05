@@ -53,7 +53,8 @@ from pathlib import Path
 
 sys.path.append(str(Path(os.path.realpath(__file__)).parent.parent / "hooks"))
 sys.path.insert(0, str(Path(os.path.realpath(__file__)).parent))
-from radici import radice_orsa  # noqa: E402
+from radici import radice_orsa, scrivi_atomico  # noqa: E402
+import todo_store as ts  # noqa: E402  il lucchetto fra processi (rilievo n. 41)
 import scoperta_forme as forme  # noqa: E402  le forme sintesi e pagina e i lavori dello storico (Fase D)
 
 for _flusso in (sys.stdout, sys.stderr):
@@ -115,10 +116,7 @@ def _leggi_json(percorso: Path, vuoto):
 
 
 def _scrivi_json(percorso: Path, dati) -> None:
-    percorso.parent.mkdir(parents=True, exist_ok=True)
-    tmp = percorso.with_name(percorso.name + f".{os.getpid()}.tmp")
-    tmp.write_text(json.dumps(dati, ensure_ascii=False, indent=1), encoding="utf-8")
-    os.replace(tmp, percorso)
+    scrivi_atomico(percorso, json.dumps(dati, ensure_ascii=False, indent=1))
 
 
 def _aggiungi_riga(percorso: Path, dati: dict) -> None:
@@ -679,10 +677,20 @@ def proponi(sessione: str, giorni: int = 90, adesso: dt.datetime | None = None, 
     """La proposta di questa chiusura, o None. Una proposta già fatta non torna: un no tace per
     sempre, e una senza risposta resta in `stato` finché la persona non risponde."""
     adesso = adesso or dt.datetime.now()
+    if not limiti_permettono(leggi_proposte(), sessione, adesso):
+        return None
+    candidati_ora = tutti(volte if volte is not None else raccogli(giorni))
+    # proposte.json si rilegge e si riscrive sotto lucchetto, come manuali.jsonl: due chiusure insieme non si
+    # tolgono le proposte a vicenda (rilievo n. 41).
+    with ts.Lucchetto(_file("proposte.json")):
+        return _proponi(sessione, adesso, candidati_ora)
+
+
+def _proponi(sessione: str, adesso: dt.datetime, candidati_ora: list):
     proposte = leggi_proposte()
     if not limiti_permettono(proposte, sessione, adesso):
         return None
-    for c in tutti(volte if volte is not None else raccogli(giorni)):
+    for c in candidati_ora:
         if c["id"] in proposte:
             continue
         testo = bozza(c)
@@ -713,6 +721,11 @@ def blocco_proposta(c: dict) -> str:
 
 
 def rispondi(ident: str, risposta: str) -> int:
+    with ts.Lucchetto(_file("proposte.json")):
+        return _rispondi(ident, risposta)
+
+
+def _rispondi(ident: str, risposta: str) -> int:
     proposte = leggi_proposte()
     voce = proposte.get(ident)
     if not isinstance(voce, dict):
@@ -736,6 +749,11 @@ def rispondi(ident: str, risposta: str) -> int:
 
 
 def creata(ident: str, percorso: str) -> int:
+    with ts.Lucchetto(_file("proposte.json")):
+        return _creata(ident, percorso)
+
+
+def _creata(ident: str, percorso: str) -> int:
     proposte = leggi_proposte()
     voce = proposte.get(ident)
     if not isinstance(voce, dict) or voce.get("stato") != "accettata":
@@ -752,6 +770,11 @@ def creata(ident: str, percorso: str) -> int:
 
 
 def annulla(ident: str) -> int:
+    with ts.Lucchetto(_file("proposte.json")):
+        return _annulla(ident)
+
+
+def _annulla(ident: str) -> int:
     proposte = leggi_proposte()
     voce = proposte.get(ident)
     if not isinstance(voce, dict) or not voce.get("creata"):
@@ -923,12 +946,12 @@ def confronta(sessione: str) -> int:
         campi, piu, meno = etichette(vecchio, nuovo, titoli=os.path.splitext(percorso)[1].lower() in TITOLI)
         nuove.append({"ora": adesso, "sessione": sessione, "percorso": percorso, "campi": campi, "piu": piu,
                       "meno": meno, "diff": pezzo_di_diff(vecchio, nuovo, 12)[:MAX_DIFF]})
+    # Lettura e sostituzione sotto lo stesso lucchetto: due /fine insieme leggevano lo stesso file, e la seconda
+    # sostituzione toglieva le righe appena scritte dalla prima (rilievo n. 41).
     file_manuali = _file("manuali.jsonl")
-    tenute = [r for r in _righe(file_manuali) if r.get("sessione") != sessione]
-    file_manuali.parent.mkdir(parents=True, exist_ok=True)
-    tmp = file_manuali.with_name(file_manuali.name + f".{os.getpid()}.tmp")
-    tmp.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in tenute + nuove), encoding="utf-8")
-    os.replace(tmp, file_manuali)
+    with ts.Lucchetto(file_manuali):
+        tenute = [r for r in _righe(file_manuali) if r.get("sessione") != sessione]
+        scrivi_atomico(file_manuali, "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in tenute + nuove))
     return len(nuove)
 
 
