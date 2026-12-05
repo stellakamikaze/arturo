@@ -18,11 +18,13 @@ Sulla base dbaefa1 ogni controllo deve fallire (NA03 sulla base fcda2d1) con un 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import shutil
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 from salti_windows import SaltoWindows, dichiara, link
@@ -98,12 +100,28 @@ def per_bash(percorsi: str) -> str:
     return ":".join(fuori)
 
 
+@contextlib.contextmanager
+def cartella_temporanea():
+    """Come tempfile.TemporaryDirectory, ma la pulizia riprova per 5 s. La barra lancia in background un processo
+    staccato che scrive in session-env/ anche dopo che il comando è uscito: TemporaryDirectory falliva a caso con
+    "Directory not empty" (revisione del 4/12/2026, gate in parallelo)."""
+    t = tempfile.mkdtemp()
+    try:
+        yield t
+    finally:
+        for _ in range(20):
+            shutil.rmtree(t, ignore_errors=True)
+            if not os.path.exists(t):
+                break
+            time.sleep(0.25)
+
+
 def comando_barra(repo: Path) -> str:
     return json.loads((repo / "settings.json").read_text(encoding="utf-8"))["statusLine"]["command"]
 
 
 def test_na01(repo: Path) -> None:
-    with tempfile.TemporaryDirectory() as t:
+    with cartella_temporanea() as t:
         radice = Path(t)
         home = casa_finta(repo, radice)
         # ARTURO_NODE_DIRS vuota: anche Homebrew e ~/.local/bin senza node, come su una macchina che non l'ha
@@ -123,7 +141,7 @@ def test_na01(repo: Path) -> None:
 
 
 def test_na02(repo: Path) -> None:
-    with tempfile.TemporaryDirectory() as t:
+    with cartella_temporanea() as t:
         radice = Path(t)
         home = casa_finta(repo, radice)
         env = {"HOME": str(home), "USERPROFILE": str(home), "PATH": senza_node(radice), "ARTURO_BANCHI_AVVIO": "0",
@@ -135,7 +153,7 @@ def test_na02(repo: Path) -> None:
 
 
 def test_na03(repo: Path) -> None:
-    with tempfile.TemporaryDirectory() as t:
+    with cartella_temporanea() as t:
         radice = Path(t)
         home = casa_finta(repo, radice)
         brew = radice / "brew-bin"
