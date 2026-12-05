@@ -258,7 +258,7 @@ BANCHI=(
   # La sessione continua da sola quando il passo dopo è di Claude: hooks/continua.py su Stop (24/11/2026).
   test_continua.py
   # La regola dei comandi nel worktree: all'avvio, dopo un compact e dopo EnterWorktree (5/12/2026, #7254).
-  test_regola_worktree_2026_12_05.py
+  test_regola_worktree.py
   # Il salvataggio automatico di una sessione chiusa senza /fine (M4, #5672).
   test_salva_automatico.py
   # Gli eventi della memoria nella telemetria: memoria, richiamo, salvataggio, inizio (M7, #5672).
@@ -812,7 +812,7 @@ VELENI=(
   # fa rosso il suo caso CN; PASSO_MIO sempre vero senza filtri fa rossi CN01-CN04.
   test_continua.py
   # La regola del worktree (#7254): ogni rottura di regola-worktree.py, di hub.py, settings.json o dell'avvio fa rosso il suo caso RW.
-  test_regola_worktree_2026_12_05.py
+  test_regola_worktree.py
   # Il salvataggio automatico (M4, #5672): ogni rottura di salva-automatico.py, dell'hook o di contesto.py fa rosso il suo caso SV.
   test_salva_automatico.py
   # La telemetria della memoria (M7, #5672): ogni rottura di telemetria.py, inject-now.sh o salva-automatico.py fa rosso il suo caso TM.
