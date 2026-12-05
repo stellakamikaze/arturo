@@ -358,7 +358,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "Edit|MultiEdit|Write|NotebookEdit|Bash|WebFetch|WebSearch|mcp__.*|Monitor|Skill",
+        "matcher": "Edit|MultiEdit|Write|NotebookEdit|Bash|WebFetch|WebSearch|mcp__.*|Monitor|Skill|EnterWorktree",
         "hooks": [
           {
             "type": "command",
