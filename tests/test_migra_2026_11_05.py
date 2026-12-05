@@ -668,7 +668,7 @@ def prova(repo: Path, solo: str | None = None) -> list:
         if os.name == "nt":  # qui l'avviso non parte: il resto di MG08 vale solo dove il passaggio è provato
             return rossi
         avvio = (repo / "hooks" / "session-start.sh").read_text(encoding="utf-8")
-        if 'python3 "$ARTURO_CODICE/bin/migra.py" avviso' not in avvio:
+        if 'passo "$ARTURO_CODICE/bin/migra.py" avviso' not in avvio:
             rossi.append("MG08 avviso: hooks/session-start.sh non lancia migra.py avviso")
         if "ARTURO PLUGIN" not in primo or "migra --prova" not in primo or "migra indietro" not in primo \
                 or secondo.strip() or "sezione Con più computer" not in con_upstream or fuori.strip():
