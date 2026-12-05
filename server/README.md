@@ -122,6 +122,11 @@ feedback e le segnalazioni più vecchi di 12 mesi si cancellano il lunedì (le s
   no. Il limite per IP sta nei binding `LIMITE_EVENTI` (60 al minuto) e `LIMITE_MODULI` (10 al
   minuto) di `wrangler.toml`, con `LIMITE_SITO` (30 al minuto) per i soli download dal sito; l'IP non si salva. Il modulo e i download rifiutano un invio da un
   altro sito (`Sec-Fetch-Site: cross-site`).
+- **Le segnalazioni hanno un tetto per mittente (5/12/2026).** Al giorno 20 per rete (un IPv4, o un /64 di IPv6) e 10
+  per installazione. Chi non ha un'installazione già vista dal server ne usa al massimo 150 delle 200 del giorno: le
+  altre 50 restano a chi Arturo lo usa. Prima un solo IP riempiva le 200 in 20 minuti. La rete si conta su
+  un'impronta del giorno salata con `RIEPILOGO_TOKEN`, mai sull'indirizzo, e il cron del mattino dopo la cancella
+  (casi V70 e QP1). Senza `RIEPILOGO_TOKEN` l'impronta non ha sale.
 - **Ogni mattina alle 7 ora italiana** (06:00 UTC, alle 8 con l'ora legale) arriva il recap del giorno prima, solo se
   quel giorno ci sono stati eventi, segnalazioni, feedback o download dal sito. Ha anche le config rotte e la deriva cambiata.
   Conta gli eventi arrivati prima del cron: le sessioni della sera spesso arrivano dopo, e le conta il lunedì.

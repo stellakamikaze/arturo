@@ -639,6 +639,19 @@ const casi = {
     nuovo.db.exec(segna);
     const fatte = nuovo.db.prepare("SELECT name FROM d1_migrations ORDER BY name").all().map((r) => r.name);
     assert.deepEqual(fatte, file, "QM2 segna-migrazioni.sql non segna le migrazioni una volta ciascuna");
+  },  // Il tetto per IP delle segnalazioni (revisione di sicurezza del 5/12/2026): le impronte dei giorni passati se ne vanno
+  // col cron del mattino, quelle di oggi restano, e gli altri contatori non si toccano.
+  async QP1() {
+    const base = d1();
+    const a = archivio(base);
+    await a.incrementa("2026-10-12", "segnala-ip:abc");
+    await a.incrementa(AL, "segnala-ip:def");
+    await a.incrementa("2026-10-12", "segnala:1b2c3d4e-aaaa-bbbb");
+    await a.incrementa("2026-10-12", "eventi");
+    await a.dimenticaMittenti(AL);
+    const resto = (await base.prepare("SELECT giorno || ' ' || chiave AS k FROM contatori ORDER BY 1").all()).results.map((r) => r.k);
+    assert.deepEqual(resto, ["2026-10-12 eventi", "2026-10-12 segnala:1b2c3d4e-aaaa-bbbb", `${AL} segnala-ip:def`],
+      "QP1 le impronte di ieri restano, o se ne va un altro contatore");
   },
 };
 

@@ -25,6 +25,13 @@ sessioni e il modo di togliere Arturo. Le altre stanno qui:
   e `gh issue`, `gist`, `codespace`, `label` e `project delete`.
 - `/monitor` crea un todo da solo solo per un mittente che Google ha autenticato davvero. Un From scritto a mano,
   o un indirizzo che sta solo nel nome visibile, resta una proposta.
+- La posta letta coi connettori di claude.ai non ha le intestazioni: lì `/monitor` non crea più todo da soli, e
+  ogni email resta una proposta.
+- Chiedono conferma anche le risposte e gli inoltri con `gws gmail` (`+reply`, `+reply-all`, `+forward`) e i
+  messaggi di Google Chat. Il gate dei commit vede anche i webhook di Slack, i token di GitLab, npm, SendGrid e
+  Hugging Face, le chiavi ristrette di Stripe e le password nelle connection string di MySQL, MongoDB, Redis e AMQP.
+- Il server accetta al massimo 20 segnalazioni al giorno da una rete e 10 da un'installazione. Prima una sola rete
+  riempiva le 200 del giorno, e nessuno poteva più segnalare.
 - Il README ha in testa le sezioni per chi arriva: cos'è, il primo comando, come si toglie, cosa esce dal tuo
   computer. Il repository ha le pagine per contribuire, il codice di condotta e i crediti dei lavori di altri.
 - A ogni modifica una prova fa il giro di una persona nuova su un computer pulito, anche su Linux.

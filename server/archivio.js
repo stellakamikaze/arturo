@@ -431,6 +431,10 @@ export function archivio(db, { interne = [] } = {}) {
         uso: settimana ? await this.uso(dal, al) : null,
       };
     },
+    // Le impronte del tetto per IP delle segnalazioni (5/12/2026): valgono un giorno, poi se ne vanno.
+    async dimenticaMittenti(oggi) {
+      await db.prepare("DELETE FROM contatori WHERE chiave LIKE 'segnala-ip:%' AND giorno < ?").bind(oggi).run();
+    },
     async pulisci(prima) {
       await db.batch([
         db.prepare("DELETE FROM eventi WHERE giorno < ?").bind(prima),
