@@ -74,6 +74,11 @@ RIGA_LAVORO = re.compile(r"(?:^|\s)(?:OK|ROSSO)\s+([\d.]+)s\s+((?:banco|py38|con
 RIGHE_ROSSO = 40
 PAROLA = re.compile(r"[\w.\-]+")
 IMPORT = re.compile(r"^\s*(?:from|import)\s+([\w.]+)", re.M)
+# Le righe di COMANDI in bin/arturo: "note": ("note_finestra", "aiuto..."). Un comando con una funzione non ha modulo.
+COMANDO_ARTURO = re.compile(r"""^\s*"([\w-]+)":\s*\("(\w+)",""", re.M)
+# Il sottocomando dopo la parola arturo: `arturo note`, `"arturo", "note"`, `"bin" / "arturo"), "note"`.
+DOPO_ARTURO = re.compile(r"""\barturo\b["')\]]*[\s,(]*["']?([a-z][\w-]*)""")
+STRINGA = re.compile(r"""["']([a-z][\w-]*)["']""")
 
 
 def _socket(cartella: str, nomi: List[str]) -> List[str]:  # fsmonitor--daemon.ipc: un socket non si copia
@@ -150,9 +155,6 @@ class Worker:
         # cartelle dei banchi finivano nella Temp vera (22/11/2026, #6443, GS02).
         e = dict(ambiente_pulito(), HOME=str(self.home), USERPROFILE=str(self.home), TMPDIR=str(self.tmp),
                  TEMP=str(self.tmp), TMP=str(self.tmp), XDG_CACHE_HOME=str(self.dir / "cache"), ARTURO_SALTI=str(self.salti))
-        # Git non risale oltre la cartella dei worker: con TMPDIR dentro un repository le fixture dei banchi
-        # trovavano quel repository e ne prendevano il nome (revisione del 4/12/2026, rilievo n. 52, GS17).
-        e["GIT_CEILING_DIRECTORIES"] = str(self.dir.parent)
         e.update(base_utente())
         return e
 
@@ -269,20 +271,79 @@ class Fonti:
             self.per_nome.setdefault(rel.rsplit("/", 1)[-1], []).append(rel)
         self.fatte: Dict[str, Set[str]] = {}
         self.commit: Dict[str, str] = {}
+        self.testi: Dict[str, str] = {}
+        self.dirette: Dict[str, Set[str]] = {}
+        self._comandi: Optional[Dict[str, str]] = None
+
+    def testo(self, rel: str) -> str:
+        if rel not in self.testi:
+            try:
+                self.testi[rel] = (self.root / rel).read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                self.testi[rel] = ""
+        return self.testi[rel]
+
+    def risolvi(self, nome: str, da: str) -> List[str]:
+        """I file tracciati con quel nome; se sono più d'uno, quelli nella cartella di chi li usa."""
+        files = self.per_nome.get(nome, [])
+        stessa = [f for f in files if os.path.dirname(f) == os.path.dirname(da)]
+        return stessa if len(files) > 1 and stessa else files
+
+    def comandi(self) -> Dict[str, str]:
+        """I sottocomandi di bin/arturo che vivono in un modulo: nome -> bin/<modulo>.py (dal dizionario COMANDI)."""
+        if self._comandi is None:
+            self._comandi = {}
+            for nome, modulo in COMANDO_ARTURO.findall(self.testo("bin/arturo")):
+                if f"bin/{modulo}.py" in self.per_nome.get(f"{modulo}.py", []):
+                    self._comandi[nome] = f"bin/{modulo}.py"
+        return self._comandi
+
+    def sottocomandi(self, testo: str) -> Set[str]:
+        """I moduli dei sottocomandi che un testo lancia: `arturo note`, `"arturo", "note"` o la sola stringa "note"."""
+        nomi = set(DOPO_ARTURO.findall(testo)) | set(STRINGA.findall(testo))
+        return {f for n, f in self.comandi().items() if n in nomi}
+
+    def usati(self, rel: str) -> Set[str]:
+        """I file tracciati che un file di codice usa direttamente (revisione del 4/12/2026, rilievo n. 33): gli
+        import di un .py, anche dentro le funzioni; i .py, i .sh e bin/arturo nominati da uno script .sh di hooks/
+        o di bin/; i moduli
+        dei sottocomandi di bin/arturo che il file lancia. Un testo (.md, .json) non usa niente."""
+        if rel not in self.dirette:
+            testo, usati = self.testo(rel), set()
+            python = rel.endswith(".py") or ("." not in rel.rsplit("/", 1)[-1] and "python" in testo[:80])
+            if python:
+                for m in IMPORT.findall(testo):
+                    for nome in {m.split(".")[0] + ".py", m.split(".")[-1] + ".py"}:
+                        usati.update(self.risolvi(nome, rel))
+            elif rel.endswith(".sh") and rel.startswith(("hooks/", "bin/")):
+                for parola in set(PAROLA.findall(testo)):
+                    if parola.endswith((".py", ".sh")) or parola == "arturo":
+                        usati.update(self.risolvi(parola, rel))
+            if "bin/arturo" in usati and rel != "bin/arturo":
+                usati |= self.sottocomandi(testo)
+            usati.discard(rel)
+            self.dirette[rel] = usati
+        return self.dirette[rel]
 
     def di(self, banco: str) -> Set[str]:
         rel = f"tests/{banco}"
         if rel not in self.fatte:
             fonti = {rel}
-            try:
-                testo = (self.root / rel).read_text(encoding="utf-8", errors="replace")
-            except OSError:
-                testo = ""
+            testo = self.testo(rel)
             parole = set(PAROLA.findall(testo)) | {m.split(".")[-1] + ".py" for m in IMPORT.findall(testo)}
             for nome in parole & self.per_nome.keys():
                 files = self.per_nome[nome]
                 citati = [f for f in files if f"{os.path.basename(os.path.dirname(f))}/{nome}" in testo]
                 fonti.update(citati if len(files) > 1 and citati else files)
+            if "bin/arturo" in fonti:
+                fonti |= self.sottocomandi(testo)
+            # La chiusura: anche i file che le fonti usano, a catena. Prima un cambio a hooks/evento_bash.py non
+            # faceva girare i banchi delle guardie, che lo usano attraverso block-dangerous.py (rilievo n. 33).
+            coda = sorted(fonti)
+            while coda:
+                for f in self.usati(coda.pop()) - fonti:
+                    fonti.add(f)
+                    coda.append(f)
             self.fatte[rel] = fonti
         return self.fatte[rel]
 
@@ -315,6 +376,7 @@ VELENO_FUORI = {
     "test_guardie_involucri.py": "nomina --avvelena solo per lanciare il veleno di test_pattern_segreti_allineati.py",
 }
 AVVELENA = re.compile(r"""["']--avvelena["']""")
+SALTO_STAMPATO = re.compile(r"""print\(\s*f?["'][^"'\n]*\b(?:SALTO|SALTATO|saltato)\b""")
 
 
 def elenchi_incompleti(root: Path, a: argparse.Namespace) -> List[str]:
@@ -339,7 +401,86 @@ def elenchi_incompleti(root: Path, a: argparse.Namespace) -> List[str]:
     for eccezioni, dentro in ((FUORI_ELENCO, elencati), (VELENO_FUORI, set(a.veleni))):
         errori += [f"{n}: eccezione del controllo degli elenchi da togliere (il file non c'è o è già in lista)"
                    for n in sorted(eccezioni) if n not in su_disco or n in dentro]
+    # Un salto stampato con print non arriva al file dei salti, e la riga finale del gate non lo conta
+    # (revisione del 4/12/2026, rilievo n. 53): un salto si dichiara con salti_windows.dichiara().
+    for f in sorted(cartella.glob("*.py")):
+        if f.name != "salti_windows.py" and SALTO_STAMPATO.search(f.read_text(encoding="utf-8", errors="replace")):
+            errori.append(f"{f.name}: un salto stampato con print, che il gate non conta: usa salti_windows.dichiara()")
     return errori
+
+
+def repo_sopra(cartella: Path) -> Optional[Path]:
+    """Il primo repository git che contiene la cartella, cercato come lo cercano le guardie: risalendo il disco fino
+    a una .git. Le guardie non leggono GIT_CEILING_DIRECTORIES, quindi quel limite non basta."""
+    p = Path(os.path.abspath(str(cartella)))
+    try:
+        p = p.resolve()
+    except OSError:
+        pass
+    for d in (p, *p.parents):
+        if (d / ".git").exists():
+            return d
+    return None
+
+
+def fuori_da_git(cartella: Path) -> int:
+    """Esce 1 e stampa il repository se la cartella sta dentro un repository git (rilievo n. 52)."""
+    sopra = repo_sopra(cartella)
+    if sopra is None:
+        return 0
+    print(sopra)
+    return 1
+
+
+def _sintassi_uno(comando: List[str], nome: str) -> Optional[str]:
+    p = subprocess.run(comando, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return None if p.returncode == 0 else f"{nome}: {(p.stdout + p.stderr).strip()[-600:]}"
+
+
+def sintassi(repo: Path, cartella: Path) -> int:
+    """bash -n sui .sh, py_compile sui .py, node --check sui .js e .mjs del repository, in parallelo.
+    Gira nel gate completo e con --toccati (rilievo n. 23): prima il push su dev usciva prima di questi controlli.
+    Stampa SINTASSI shell=N py=N js=N; esce 1 se un file non si legge, dopo averli provati tutti."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    cartella.mkdir(parents=True, exist_ok=True)
+    shell = git_z(repo, "ls-files", "-z", "--", "*.sh")
+    js = git_z(repo, "ls-files", "-z", "--", "*.js", "*.mjs")
+    py = [str(f.relative_to(repo)) for f in repo.glob("**/*.py")]
+    if not shell or not js or not py:
+        print(f"FAIL: sintassi senza file (shell={len(shell)} py={len(py)} js={len(js)})")
+        return 1
+    lavori = [(["bash", "-n", str(repo / f)], f) for f in shell]
+    for f in js:
+        if f.endswith(".workflow.js"):
+            # Uno script del tool Workflow gira come corpo di una funzione async: "export const meta", await e return
+            # stanno al primo livello. node --check lo legge avvolto allo stesso modo.
+            testo = (repo / f).read_text(encoding="utf-8", errors="replace").replace("\nexport const meta", "\nconst meta")
+            if testo.startswith("export const meta"):
+                testo = testo[len("export "):]
+            avvolto = cartella / f"workflow-{len(lavori)}.js"
+            avvolto.write_text("(async () => {\n" + testo + "\n})()\n", encoding="utf-8")
+            lavori.append((["node", "--check", str(avvolto)], f))
+        elif f.startswith("shared/volta/mods/"):
+            # I mod di Herdr sono moduli ES (import da "gpui-kit" e "herdr"): node li legge come .mjs.
+            modulo = cartella / f"herdr-{len(lavori)}.mjs"
+            shutil.copy2(repo / f, modulo)
+            lavori.append((["node", "--check", str(modulo)], f))
+        else:
+            lavori.append((["node", "--check", str(repo / f)], f))
+    codice = ("import py_compile, sys\nerrori = []\nfor i, f in enumerate(sys.argv[2:]):\n"
+              "    try:\n        py_compile.compile(f, cfile=sys.argv[1] + '/%d.pyc' % i, doraise=True)\n"
+              "    except py_compile.PyCompileError as e:\n        errori.append(f + ': ' + ' '.join(str(e).split()))\n"
+              "print('\\n'.join(errori)); sys.exit(1 if errori else 0)\n")
+    for i in range(0, len(py), 200):
+        lavori.append(([sys.executable, "-c", codice, str(cartella / f"py{i}"), *[str(repo / f) for f in py[i:i + 200]]],
+                       f"py_compile {i // 200 + 1}"))
+    with ThreadPoolExecutor(max_workers=max(2, min(8, os.cpu_count() or 2))) as pool:
+        errori = [e for e in pool.map(lambda x: _sintassi_uno(*x), lavori) if e]
+    for e in errori:
+        print(f"=== ROSSO sintassi {e}")
+    print(f"SINTASSI shell={len(shell)} py={len(py)} js={len(js)}")
+    return 1 if errori else 0
 
 
 def parte_di(testo: str) -> "tuple[int, int]":
@@ -409,6 +550,19 @@ def esegui(a: argparse.Namespace) -> int:
     rilascio = a.rilascio or os.environ.get("ARTURO_GATE_RILASCIO") == "1"
     paralleli, in_fila = lavori_da(a), [Lavoro("banco", b) for b in a.in_fila]
     fonti = Fonti(root)
+    # I banchi girano nella cartella del gate: dentro un repository git le guardie la credono un progetto, e
+    # GC04, GC08, AT03, AT08 e PR03 davano rossi falsi (revisione del 4/12/2026, rilievo n. 52).
+    sopra = repo_sopra(fixture)
+    if sopra is not None:
+        print(f"=== ROSSO cartella del gate dentro un repository git: {fixture} sta in {sopra}. Le guardie la "
+              "credono un progetto e i banchi danno rossi falsi: lancia il gate con TMPDIR fuori da ogni repository")
+        return 1
+    parte, parti = parte_di(a.parte) if a.parte else (1, 1)
+    # Il controllo degli elenchi gira anche con --toccati (rilievo n. 23): un banco nuovo fuori elenco
+    # arrivava su dev senza che il gate del push lo vedesse. Con --rossi no: rifà solo i lavori.
+    incompleti = elenchi_incompleti(root, a) if a.elenchi and parte == 1 and not a.rossi else []
+    for riga in incompleti:
+        print(f"=== ROSSO elenchi del gate: {riga}")
     if a.rossi:
         prima = set(f_rossi.read_text(encoding="utf-8").split()) if f_rossi.is_file() else set()
         if not prima:
@@ -429,15 +583,11 @@ def esegui(a: argparse.Namespace) -> int:
                       + ", ".join(x.banco for x in rimandati) + ")", flush=True)
         if not paralleli and not in_fila:
             print(f"PARZIALE: nessun lavoro ha una fonte fra i {len(mossi)} file cambiati, niente da fare")
-            return 0
-    parte, parti = parte_di(a.parte) if a.parte else (1, 1)
+            return 1 if incompleti else 0
     if parti > 1:
         p_pesi = leggi_pesi(root)
         paralleli = dividi(paralleli, parte, parti, p_pesi)
         in_fila = dividi(in_fila, parte, parti, p_pesi)
-    incompleti = elenchi_incompleti(root, a) if a.elenchi and parte == 1 and not (a.rossi or a.toccati) else []
-    for riga in incompleti:
-        print(f"=== ROSSO elenchi del gate: {riga}")
     impronte = leggi_impronte(f_impronte)
     saltate = 0
     for x in [x for x in paralleli if x.tipo == "controprova"]:
@@ -538,12 +688,21 @@ def main(argv: Optional[List[str]] = None) -> int:
     e.add_argument("--parte", default="", help="I/N: solo la parte I di N")
     for lista in ("--banchi", "--in-fila", "--banchi-py38", "--controprove", "--veleni"):
         e.add_argument(lista, nargs="*", default=[])
+    s = sub.add_parser("sintassi")
+    s.add_argument("--root", required=True)
+    s.add_argument("--cartella", required=True, help="dove scrivere i .pyc e le copie avvolte")
+    g = sub.add_parser("fuori-da-git")
+    g.add_argument("cartella")
     w = sub.add_parser("pesi")
     w.add_argument("--root", required=True)
     w.add_argument("log", nargs="+")
     a = p.parse_args(argv)
     if a.cmd == "pesi":
         return pesi(Path(a.root).resolve(), a.log)
+    if a.cmd == "sintassi":
+        return sintassi(Path(a.root).resolve(), Path(a.cartella))
+    if a.cmd == "fuori-da-git":
+        return fuori_da_git(Path(a.cartella))
     if a.cmd == "copia":
         copia(a.sorgente, a.dest)
         return 0

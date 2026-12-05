@@ -20,7 +20,9 @@ Gli esiti di un item (raccogli):
   agenda      un evento del calendario: si mostra, non diventa un todo
   tracciato   un todo con la stessa impronta c'è già (aperto o chiuso): silenzio
   visto       proposto in un giro di prima e non accolto: si conta, salvo che sia intoccabile
-  auto        da un mittente accolto (appreso.json): diventa todo da solo
+  auto        da un mittente accolto (appreso.json): diventa todo da solo. Con posta.jsonl, un'email solo se quel
+              mittente ha scritto nel thread col From autenticato, e nessun messaggio ricevuto del thread ha un
+              From non autenticato o frasi da prompt injection: altrimenti resta proposta
   respinto    da un mittente rifiutato due volte: si conta in una riga, salvo che sia intoccabile
   proposta    il resto: la persona dice "aggiungi N"
 Intoccabile: urgenza rosso, una promessa, o una scadenza entro 7 giorni. Non si declassa mai.
@@ -40,6 +42,7 @@ import re
 import subprocess
 import sys
 from datetime import date, datetime, timedelta
+from email.utils import parseaddr
 from pathlib import Path
 
 QUI = Path(os.path.realpath(__file__)).parent
@@ -340,6 +343,36 @@ def attese(giro: dict) -> list:
     return fuori
 
 
+def mittenti_fidati(posta: Path):
+    """Per thread, gli indirizzi che hanno scritto con un From autenticato e senza frasi da prompt injection, letti
+    dalla posta scaricata (posta_gws.py). Revisione del 4/12/2026, parti mai lette: chiunque scrive un From col nome
+    di un collega, quindi un mittente accolto fa nascere da solo il todo solo se ha scritto lui nel thread, col
+    From autenticato. Un thread con un messaggio ricevuto dubbio non ha fidati. L'indirizzo si prende dal From,
+    non dal nome visibile: '"marta@esempio.it" <altro@x.example>' è di altro@x.example.
+    None senza il file: la posta letta dai connettori non ha le intestazioni."""
+    if not posta.is_file():
+        return None
+    fidati, dubbi = {}, set()
+    for r in jsonl(posta):
+        tid = r.get("threadId")
+        if r.get("verso") != "ricevuto" or not tid:
+            continue
+        indirizzo = parseaddr(str(r.get("from") or ""))[1].strip().lower()
+        if r.get("autenticata") is not True or r.get("sospetto") != 0 or not indirizzo:
+            dubbi.add(tid)
+        else:
+            fidati.setdefault(tid, set()).add(indirizzo)
+    return {tid: chi for tid, chi in fidati.items() if tid not in dubbi}
+
+
+def da_mittente_fidato(r: dict, mittente: str, fidati) -> bool:
+    """Vero se l'item può diventare todo da solo per il suo mittente accolto. Con la posta scaricata, un'email vale
+    solo se il mittente ha scritto nel thread col From autenticato: un thread assente dal file non vale."""
+    if r["fonte"] != "email" or fidati is None:
+        return True
+    return mittente in fidati.get(r.get("id_sorgente"), ())
+
+
 def intoccabile(r: dict) -> bool:
     if r.get("urgenza") == "rosso" or r.get("promessa"):
         return True
@@ -379,6 +412,7 @@ def cmd_raccogli(argv) -> int:
     visti = {r.get("hash") for r in jsonl(VISTI)}
     appreso = impara.carica_appreso() or impara.vuoto()
     mittenti = appreso.get("mittenti") or {}
+    fidati = mittenti_fidati(cartella / "posta.jsonl")
     items, conti, coperture = [], {}, []
     for r in valide:
         if r["tipo"] == "copertura":
@@ -394,7 +428,7 @@ def cmd_raccogli(argv) -> int:
             esito = "tracciato"
         elif r["hash"] in visti and not intoccabile(r):
             esito = "visto"
-        elif stato_m == "si":
+        elif stato_m == "si" and da_mittente_fidato(r, mittente, fidati):
             esito = "auto"
         elif stato_m == "no" and not intoccabile(r):
             esito = "respinto"

@@ -40,9 +40,12 @@ def _t(*_):
 if hasattr(signal, "SIGALRM"):
     signal.signal(signal.SIGALRM, _t)
 
-MEMORY_DIR = os.path.realpath(os.path.expanduser("~/.claude/data/memory"))
-HANDOFF_DIR = os.path.realpath(os.path.expanduser("~/.claude/data/handoffs"))
-PROJECTS_DIR = os.path.realpath(os.path.expanduser("~/.claude/projects"))
+# La cartella della persona, come radice_orsa(): con CLAUDE_CONFIG_DIR memoria e handoff stanno lì, e lo scanner
+# guardava una ~/.claude che Claude Code non usa (revisione del 4/12/2026, rilievo n. 35).
+CONFIG_DIR = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+MEMORY_DIR = os.path.realpath(os.path.join(CONFIG_DIR, "data", "memory"))
+HANDOFF_DIR = os.path.realpath(os.path.join(CONFIG_DIR, "data", "handoffs"))
+PROJECTS_DIR = os.path.realpath(os.path.join(CONFIG_DIR, "projects"))
 
 INJECTION = "frase tipo prompt-injection o istruzione nascosta"
 # URL con un carico lungo nella query: il gruppo 1 e' l'host, giudicato da _host_interno.
@@ -89,7 +92,7 @@ def _nomi_propri():
     except Exception:
         pass
     try:
-        with open(os.path.expanduser("~/.claude/data/contatto.json"), encoding="utf-8") as f:
+        with open(os.path.join(CONFIG_DIR, "data", "contatto.json"), encoding="utf-8") as f:
             nomi.update(str(json.load(f).get("nome") or "").lower().split())
     except Exception:
         pass

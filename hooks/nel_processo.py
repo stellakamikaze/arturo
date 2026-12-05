@@ -106,7 +106,14 @@ def lancia(percorso, argomenti, payload, ambiente=None):
     modifiche. `ambiente` si aggiunge a os.environ solo per questo script. Torna (codice, stdout, stderr,
     scaduto)."""
     prima_env = dict(os.environ)
-    prima_cwd = os.getcwd()
+    # La cartella corrente può non leggersi: TCC di macOS su ~/Documents, una sessione avviata da un
+    # LaunchAgent, una cartella cancellata. Fino al 4/12/2026 l'errore usciva di qui: inject-now perdeva tutto il
+    # contesto e ogni comando Bash chiedeva conferma (revisione del 4/12, rilievo n. 12). Senza cartella lo
+    # script gira lo stesso e il ripristino si salta.
+    try:
+        prima_cwd = os.getcwd()
+    except OSError:
+        prima_cwd = None
     if ambiente:
         os.environ.update(ambiente)
     st = stato()
@@ -117,8 +124,12 @@ def lancia(percorso, argomenti, payload, ambiente=None):
         if dict(os.environ) != prima_env:
             os.environ.clear()
             os.environ.update(prima_env)
-        try:
-            if os.getcwd() != prima_cwd:
-                os.chdir(prima_cwd)
-        except OSError:
-            pass
+        if prima_cwd is not None:
+            try:
+                if os.getcwd() != prima_cwd:
+                    os.chdir(prima_cwd)
+            except OSError:
+                try:
+                    os.chdir(prima_cwd)
+                except OSError:
+                    pass

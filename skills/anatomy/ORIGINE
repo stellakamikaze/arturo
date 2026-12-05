@@ -13,3 +13,5 @@ fuori CONTRIBUTING.md
 fuori SECURITY.md
 fuori examples/*/*.html
 fuori examples/*/*.pdf
+fuori CHANGELOG.md
+fuori scripts/*.test.mjs

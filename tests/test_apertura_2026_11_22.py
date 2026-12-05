@@ -22,6 +22,8 @@ import sys
 import tarfile
 import tempfile
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from salti_windows import dichiara  # noqa: E402
 
 CASI = ["AP01", "AP02"]
 DISCRIMINANTI = ["AP01", "AP02"]
@@ -129,7 +131,7 @@ def main() -> int:
     parser.add_argument("--baseline-ref")
     argomenti = parser.parse_args()
     if os.name == "nt":
-        print("letture dell'apertura insieme: saltato su Windows")
+        dichiara("letture dell'apertura insieme", "su Windows i processi insieme non si provano")
         return 0
     with tempfile.TemporaryDirectory(prefix="arturo-ap-") as tmp:
         rossi = prova(Lab(Path(argomenti.repo), argomenti.baseline_ref, Path(tmp)))

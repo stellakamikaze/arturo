@@ -25,16 +25,15 @@ QUI = os.path.dirname(os.path.abspath(__file__))
 if QUI not in sys.path:
     sys.path.insert(0, QUI)
 import nel_processo  # noqa: E402
+import fine_turno  # noqa: E402  la regex BUSTA, comune con memory-retrieve.py e hub.py
 
 # Il codice sta accanto a questo file (docs/strati.md).
 A = os.path.dirname(QUI)
 GIORNI = ("lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica")
 
 # Il hook scatta anche sui report dei subagent e sui messaggi fra sessioni (hooks.md, UserPromptSubmit): lì il
-# promemoria non serve e finiva attaccato a ogni report (19/10/2026). Stesso filtro di SYSTEM_ENVELOPE in
-# memory-retrieve.py.
-BUSTA = (r"\s*(?:Another Claude session sent a message:\s*)?<(task-notification|agent-message|"
-         r"cross-session-message|teammate-message|bash-stdout|local-command-stdout)\b")
+# promemoria non serve e finiva attaccato a ogni report (19/10/2026). Il filtro è fine_turno.BUSTA, lo stesso di
+# memory-retrieve.py e dell'azzeramento di continua.py in hub.py.
 # Le espressioni girano sul JSON grezzo dell'hook, come le [[ =~ ]] di inject-now.sh.
 RE_FINE = r'"prompt"\s*:\s*"\s*/(arturo:)?fine([^a-z0-9:-])'
 # Col plugin il comando si scrive anche /arturo:fine: il nome è quello dopo il prefisso. Fino al 22/11/2026 il
@@ -108,7 +107,7 @@ def busta(entrata):
         p = json.loads(entrata.decode("utf-8")).get("prompt", "")
     except Exception:
         return False
-    return isinstance(p, str) and re.match(BUSTA, p) is not None
+    return fine_turno.busta(p)
 
 
 def script(relativo, argomenti, entrata, uscita=True, errori=False):

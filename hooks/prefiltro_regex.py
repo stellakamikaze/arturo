@@ -2,7 +2,7 @@
 
 Le regex Python dei pattern del pre-filtro, già tradotte. Valgono solo con l'impronta del sorgente.
 """
-IMPRONTA = 'bd8b80a72acc37af11fdab77b7bc78c720ee046bb2d2032c730f9b355227e7a2'
+IMPRONTA = 'a07380d40915db580fc597099bc79a4768c46ab9cf132065bcdd2393d8cf4f01'
 REGEX = {
     # PATTERN_API_GITHUB
     'E:api\\.github\\.com': [
@@ -62,7 +62,7 @@ REGEX = {
         'tg://msg',
     ],
     # PATTERN_DANGER
-    'L::\\(\\)|/dev/(sd|nvme|disk|hd)|chmod[[:space:]]+-R[[:space:]]+0*777|chown[[:space:]]+-R|\\|&?[[:space:]]*(#.*)?([({][[:space:]]*([^|]*[;&[:cntrl:]][[:space:]]*)?)?((sudo|doas)[[:space:]][^|;&]*)?(bash|sh|zsh|fish|python3?|perl|ruby|node|php|powershell|pwsh)([^[:alnum:]_.-]|$)|<\\([[:space:]]*(curl|wget|fetch)|eval[[:space:]]|mkfs\\.|(^|[^[:alnum:]_.-])(del|erase|rd|rmdir|format(\\.com)?)[[:space:]]|rm[[:space:]][^|;&]*(-[a-zA-Z]*[rR][a-zA-Z]*|--recursive)|find[[:space:]].*(-delete|-(exec|execdir|ok|okdir)[[:space:]].*(rm|unlink|shred)|xargs[^|;&]*(rm|unlink|shred))|bw[[:space:]].*export|unlock|\\.claude|(^|[;&|(){[:cntrl:]])[[:space:]]*\\$[{A-Za-z_]|CLAUDE(\\.local)?\\.md|firme/|rilasci\\.allowed_signers|aggiornamenti\\.py|aggiorna-applica\\.sh|arturo/radice|\\.git/hooks|LaunchAgents|\\.config/(systemd/user|autostart)|Start[[:space:]]+Menu|profile\\.ps1|schtasks|(^|[^[:alnum:]_.-])reg(\\.exe)?[[:space:]]+(add|import|restore|load)|(^|[^[:alnum:]_.-])sc(\\.exe)?[[:space:]]+create|Register-ScheduledTask|New-Service|\\.ssh([/[:space:]\\"\';&|)]|$)|id_(rsa|ed25519|ecdsa|dsa)|\\.aws([/[:space:]\\"\';&|)]|$)|\\.gnupg([/[:space:]\\"\';&|)]|$)|\\.secrets([/[:space:]\\"\';&|)]|$)|\\.netrc|security[[:space:]]+(find-(generic|internet)-password|dump-keychain)|\\.[^[:space:]/]*[]*?[][^[:space:]/]*/|(^|[[:space:]/=:({,<])\\.[^[:space:]/]*[]*?[{}][^[:space:]/]*|\\.(config|docker|kube)/[^[:space:];&|]*[]*?[{]|dotglob|[Gg][Ll][Oo][Bb]_?[Dd][Oo][Tt][Ss]|\\.git-credentials|\\.pem|service-account|credentials\\.json|client_secret|token_cache|\\.pypirc|secrets\\.env|\\.secrets/|\\.config/gh/hosts|\\.npmrc|\\.docker/config|\\.kube/config|docker[[:space:]]+(volume[[:space:]]+rm|system[[:space:]]+prune)|(^|[^[:alnum:]_.-])sed[[:space:]]|\\.env([^[:alnum:]_]|$)|rmtree|rm(dir)?Sync|\\.rm[[:space:]]*\\(|[Rr]emove-[Ii]tem|(^|[^[:alnum:]_.-])(powershell|pwsh)(\\.exe)?[[:space:]]|-[a-zA-Z]*c[[:space:]]+\\$\\([[:space:]]*(curl|wget|fetch)|curl[[:space:]][^;&|]*(-[a-zA-Z]*[oOJ]|--output|--remote-name)[^;&|]*[;&[:cntrl:]]|wget[[:space:]][^;&|]*[;&[:cntrl:]]|base64[[:space:]][^|;&]*(-[a-zA-Z]*[dD]|--decode)|xxd[[:space:]][^|;&]*-[a-zA-Z]*r|openssl[[:space:]]+(enc|base64)|find[[:space:]].*-i?(name|path|wholename|regex)[[:space:]].*(-(exec|execdir|ok|okdir)[[:space:]]|xargs)|git[[:space:]]([^|;&]*[[:space:]])?credential(-[a-z]+)?[[:space:]]|git-credential|_history|\\.zhistory|remove_tree|FileUtils|rm_rf|(^|[^[:alnum:]_.-])(docker|podman|nerdctl)[[:space:]].*(-v|--volume|--mount)|(^|[^[:alnum:]_.-])(diskutil|newfs(_[a-z0-9]+)?)[[:space:]]': [
+    'L::\\(\\)|/dev/(sd|nvme|disk|hd)|chmod[[:space:]]+-R[[:space:]]+0*777|chown[[:space:]]+-R|\\|&?[[:space:]]*(#.*)?([({][[:space:]]*([^|]*[;&[:cntrl:]][[:space:]]*)?)?((sudo|doas)[[:space:]][^|;&]*)?(bash|sh|zsh|fish|python3?|perl|ruby|node|php|powershell|pwsh)([^[:alnum:]_.-]|$)|<\\([[:space:]]*(curl|wget|fetch)|eval[[:space:]]|mkfs\\.|(^|[^[:alnum:]_.-])(del|erase|rd|rmdir|format(\\.com)?)[[:space:]]|rm[[:space:]][^|;&]*(-[a-zA-Z]*[rR][a-zA-Z]*|--recursive)|find[[:space:]].*(-delete|-(exec|execdir|ok|okdir)[[:space:]].*(rm|unlink|shred)|xargs[^|;&]*(rm|unlink|shred))|bw[[:space:]].*export|unlock|\\.claude|(^|[;&|(){[:cntrl:]])[[:space:]]*\\$[{A-Za-z_]|CLAUDE(\\.local)?\\.md|firme/|rilasci\\.allowed_signers|aggiornamenti\\.py|aggiorna-applica\\.sh|arturo/radice|\\.git/hooks|LaunchAgents|\\.config/(systemd/user|autostart)|Start[[:space:]]+Menu|profile\\.ps1|schtasks|(^|[^[:alnum:]_.-])reg(\\.exe)?[[:space:]]+(add|import|restore|load)|(^|[^[:alnum:]_.-])sc(\\.exe)?[[:space:]]+create|Register-ScheduledTask|New-Service|\\.ssh([/[:space:]\\"\';&|)]|$)|id_(rsa|ed25519|ecdsa|dsa)|\\.aws([/[:space:]\\"\';&|)]|$)|\\.gnupg([/[:space:]\\"\';&|)]|$)|\\.secrets([/[:space:]\\"\';&|)]|$)|\\.netrc|security[[:space:]]+(find-(generic|internet)-password|dump-keychain)|\\.[^[:space:]/]*[]*?[][^[:space:]/]*/|(^|[[:space:]/=:({,<])\\.[^[:space:]/]*[]*?[{}][^[:space:]/]*|\\.(config|docker|kube)/[^[:space:];&|]*[]*?[{]|dotglob|[Gg][Ll][Oo][Bb]_?[Dd][Oo][Tt][Ss]|\\.git-credentials|\\.pem|service-account|credentials\\.json|client_secret|token_cache|\\.pypirc|secrets\\.env|\\.secrets/|\\.config/gh/hosts|\\.npmrc|\\.docker/config|\\.kube/config|docker[[:space:]]+(volume[[:space:]]+rm|system[[:space:]]+prune)|(^|[^[:alnum:]_.-])sed[[:space:]]|\\.env([^[:alnum:]_]|$)|rmtree|rm(dir)?Sync|\\.rm[[:space:]]*\\(|[Rr]emove-[Ii]tem|(^|[^[:alnum:]_.-])(powershell|pwsh)(\\.exe)?[[:space:]]|-[a-zA-Z]*c[[:space:]]+\\$\\([[:space:]]*(curl|wget|fetch)|curl[[:space:]][^;&|]*(-[a-zA-Z]*[oOJ]|--output|--remote-name)[^;&|]*[;&[:cntrl:]]|wget[[:space:]][^;&|]*[;&[:cntrl:]]|base64[[:space:]][^|;&]*(-[a-zA-Z]*[dD]|--decode)|xxd[[:space:]][^|;&]*-[a-zA-Z]*r|openssl[[:space:]]+(enc|base64)|find[[:space:]].*-i?(name|path|wholename|regex)[[:space:]].*(-(exec|execdir|ok|okdir)[[:space:]]|xargs)|git[[:space:]]([^|;&]*[[:space:]])?credential(-[a-z]+)?[[:space:]]|git-credential|_history|\\.zhistory|remove_tree|FileUtils|rm_rf|(^|[^[:alnum:]_.-])(docker|podman|nerdctl)[[:space:]].*(-v|--volume|--mount)|(^|[^[:alnum:]_.-])(diskutil|newfs(_[a-z0-9]+)?)[[:space:]]|(^|[^[:alnum:]_.-])(crontab|launchctl|systemctl|systemd-run)([[:space:]]|$)|(^|[;&|(`[:cntrl:]])[[:space:]]*(at|batch)([[:space:]]|$)|rclone\\.conf|\\.config/gcloud|(^|[^[:alnum:]_.-])(grep|egrep|fgrep|rg|ag|ack)[[:space:]]([^|;&]*[[:space:]])?[\\"\']?(/|\\.\\.?/?)[\\"\']?([[:space:];&|)]|$)|(^|[^[:alnum:]_.-])(grep|egrep|fgrep|rg|ag|ack)[[:space:]][^|;&]*(~|HOME|/Users|/home|/root)|\\$\\{?[A-Za-z0-9_]*(TOKEN|KEY|SECRET|PASSWORD|PASSWD|SESSION)|(^|[^[:alnum:]_.-])jq[[:space:]][^|;&]*env': [
         ':\\(\\)',
         '/dev/(sd|nvme|disk|hd)',
         'chmod[ \\t\\n\\r\\f\\v]+-R[ \\t\\n\\r\\f\\v]+0*777',
@@ -143,9 +143,17 @@ REGEX = {
         'rm_rf',
         '(^|[^A-Za-z0-9_\\.\\-])(docker|podman|nerdctl)[ \\t\\n\\r\\f\\v](?:(?!(^|[^A-Za-z0-9_\\.\\-])(docker|podman|nerdctl)[ \\t\\n\\r\\f\\v]).)*(-v|--volume|--mount)',
         '(^|[^A-Za-z0-9_\\.\\-])(diskutil|newfs(_[a-z0-9]+)?)[ \\t\\n\\r\\f\\v]',
+        '(^|[^A-Za-z0-9_\\.\\-])(crontab|launchctl|systemctl|systemd-run)([ \\t\\n\\r\\f\\v]|\\Z)',
+        '(^|[;\\&\\|\\(`\\x00-\\x1f\\x7f])[ \\t\\n\\r\\f\\v]*(at|batch)([ \\t\\n\\r\\f\\v]|\\Z)',
+        'rclone\\.conf',
+        '\\.config/gcloud',
+        '(^|[^A-Za-z0-9_\\.\\-])(grep|egrep|fgrep|rg|ag|ack)[ \\t\\n\\r\\f\\v]((?:(?!(^|[^A-Za-z0-9_\\.\\-])(grep|egrep|fgrep|rg|ag|ack)[ \\t\\n\\r\\f\\v])[^\\|;\\&])*[ \\t\\n\\r\\f\\v])?[\\\\"\']?(/|\\.\\.?/?)[\\\\"\']?([ \\t\\n\\r\\f\\v;\\&\\|\\)]|\\Z)',
+        '(^|[^A-Za-z0-9_\\.\\-])(grep|egrep|fgrep|rg|ag|ack)[ \\t\\n\\r\\f\\v](?:(?!(^|[^A-Za-z0-9_\\.\\-])(grep|egrep|fgrep|rg|ag|ack)[ \\t\\n\\r\\f\\v])[^\\|;\\&])*(~|HOME|/Users|/home|/root)',
+        '\\$\\{?[A-Za-z0-9_]*(TOKEN|KEY|SECRET|PASSWORD|PASSWD|SESSION)',
+        '(^|[^A-Za-z0-9_\\.\\-])jq[ \\t\\n\\r\\f\\v](?:(?!(^|[^A-Za-z0-9_\\.\\-])jq[ \\t\\n\\r\\f\\v])[^\\|;\\&])*env',
     ],
     # PATTERN_DATA
-    'L:[Rr][Oo][Bb][Oo][Cc][Oo][Pp][Yy][^|&;]*[[:space:]]["\']?/+([Mm][Ii][Rr]|[Pp][Uu][Rr][Gg][Ee])|(^|[^[:alnum:]_.-])[Rr][Ee][Gg][[:space:]]+[Dd][Ee][Ll][Ee][Tt][Ee]|[Dd][Rr][Oo][Pp][[:space:]]+([Tt][Aa][Bb][Ll][Ee]|[Dd][Aa][Tt][Aa][Bb][Aa][Ss][Ee]|[Ss][Cc][Hh][Ee][Mm][Aa])|[Tt][Rr][Uu][Nn][Cc][Aa][Tt][Ee]|[Dd][Ee][Ll][Ee][Tt][Ee][[:space:]]+[Ff][Rr][Oo][Mm]|docker([[:space:]]+compose|-compose)[^|&;]*[[:space:]]down[^|&;]*(-v|--volumes)|rsync[^|&;]*--del(ete)?([^[:alnum:]_]|$)|>[[:space:]]*[^>[:space:]|&;]*\\.(db|sqlite|sqlite3|sql|dump)': [
+    'L:[Rr][Oo][Bb][Oo][Cc][Oo][Pp][Yy][^|&;]*[[:space:]]["\']?/+([Mm][Ii][Rr]|[Pp][Uu][Rr][Gg][Ee])|(^|[^[:alnum:]_.-])[Rr][Ee][Gg][[:space:]]+[Dd][Ee][Ll][Ee][Tt][Ee]|[Dd][Rr][Oo][Pp][[:space:]]+([Tt][Aa][Bb][Ll][Ee]|[Dd][Aa][Tt][Aa][Bb][Aa][Ss][Ee]|[Ss][Cc][Hh][Ee][Mm][Aa])|[Tt][Rr][Uu][Nn][Cc][Aa][Tt][Ee]|[Dd][Ee][Ll][Ee][Tt][Ee][[:space:]]+[Ff][Rr][Oo][Mm]|docker([[:space:]]+compose|-compose)[^|&;]*[[:space:]]down[^|&;]*(-v|--volumes)|rsync[^|&;]*--del(ete)?([^[:alnum:]_]|$)|>[[:space:]]*[^>[:space:]|&;]*\\.(db|sqlite|sqlite3|sql|dump)|[Ff][Ll][Uu][Ss][Hh]([Aa][Ll][Ll]|[Dd][Bb])|[Dd][Rr][Oo][Pp][Dd][Aa][Tt][Aa][Bb][Aa][Ss][Ee]|(^|[^[:alnum:]_.-])[Dd][Rr][Oo][Pp][Dd][Bb]([^[:alnum:]_]|$)|[Mm][Yy][Ss][Qq][Ll][Aa][Dd][Mm][Ii][Nn][^|&;]*[[:space:]][Dd][Rr][Oo][Pp]': [
         '[Rr][Oo][Bb][Oo][Cc][Oo][Pp][Yy](?:(?![Rr][Oo][Bb][Oo][Cc][Oo][Pp][Yy])[^\\|\\&;])*[ \\t\\n\\r\\f\\v]["\']?/+([Mm][Ii][Rr]|[Pp][Uu][Rr][Gg][Ee])',
         '(^|[^A-Za-z0-9_\\.\\-])[Rr][Ee][Gg][ \\t\\n\\r\\f\\v]+[Dd][Ee][Ll][Ee][Tt][Ee]',
         '[Dd][Rr][Oo][Pp][ \\t\\n\\r\\f\\v]+([Tt][Aa][Bb][Ll][Ee]|[Dd][Aa][Tt][Aa][Bb][Aa][Ss][Ee]|[Ss][Cc][Hh][Ee][Mm][Aa])',
@@ -154,6 +162,10 @@ REGEX = {
         'docker([ \\t\\n\\r\\f\\v]+compose|-compose)(?:(?!docker([ \\t\\n\\r\\f\\v]+compose|-compose))[^\\|\\&;])*[ \\t\\n\\r\\f\\v]down(?:(?![ \\t\\n\\r\\f\\v]down)[^\\|\\&;])*(-v|--volumes)',
         'rsync(?:(?!rsync)[^\\|\\&;])*--del(ete)?([^A-Za-z0-9_]|\\Z)',
         '>[ \\t\\n\\r\\f\\v]*(?:(?!>[ \\t\\n\\r\\f\\v]*)[^> \\t\\n\\r\\f\\v\\|\\&;])*\\.(db|sqlite|sqlite3|sql|dump)',
+        '[Ff][Ll][Uu][Ss][Hh]([Aa][Ll][Ll]|[Dd][Bb])',
+        '[Dd][Rr][Oo][Pp][Dd][Aa][Tt][Aa][Bb][Aa][Ss][Ee]',
+        '(^|[^A-Za-z0-9_\\.\\-])[Dd][Rr][Oo][Pp][Dd][Bb]([^A-Za-z0-9_]|\\Z)',
+        '[Mm][Yy][Ss][Qq][Ll][Aa][Dd][Mm][Ii][Nn](?:(?![Mm][Yy][Ss][Qq][Ll][Aa][Dd][Mm][Ii][Nn])[^\\|\\&;])*[ \\t\\n\\r\\f\\v][Dd][Rr][Oo][Pp]',
     ],
     # PATTERN_DEV_TCP
     'E:[<>]&?[[:space:]]*/dev/(tcp|udp)/': [
@@ -173,9 +185,10 @@ REGEX = {
         '(^|[^A-Za-z0-9_\\.\\-])gh[ \\t\\n\\r\\f\\v]',
     ],
     # PATTERN_GIT_ALTRI
-    'L:(^|[^[:alnum:]_.-])git[[:space:]]([^|;&]*[[:space:]])?(config|reset|checkout|restore|credential(-[a-z]+)?)([[:space:]]|$)|(^|[^[:alnum:]_.-])git[[:space:]]([^|;&]*[[:space:]])?(-c[[:space:]]|--config-env)': [
+    'L:(^|[^[:alnum:]_.-])git[[:space:]]([^|;&]*[[:space:]])?(config|reset|checkout|restore|credential(-[a-z]+)?)([[:space:]]|$)|(^|[^[:alnum:]_.-])git[[:space:]]([^|;&]*[[:space:]])?(-c[[:space:]]|--config-env)|(^|[^[:alnum:]_.-])git[[:space:]][^|;&]*[[:space:]]-(-u|-r|-e|[[:alpha:]]*u)': [
         '(^|[^A-Za-z0-9_\\.\\-])git[ \\t\\n\\r\\f\\v]((?:(?!(^|[^A-Za-z0-9_\\.\\-])git[ \\t\\n\\r\\f\\v])[^\\|;\\&])*[ \\t\\n\\r\\f\\v])?(config|reset|checkout|restore|credential(-[a-z]+)?)([ \\t\\n\\r\\f\\v]|\\Z)',
         '(^|[^A-Za-z0-9_\\.\\-])git[ \\t\\n\\r\\f\\v]((?:(?!(^|[^A-Za-z0-9_\\.\\-])git[ \\t\\n\\r\\f\\v])[^\\|;\\&])*[ \\t\\n\\r\\f\\v])?(-c[ \\t\\n\\r\\f\\v]|--config-env)',
+        '(^|[^A-Za-z0-9_\\.\\-])git[ \\t\\n\\r\\f\\v](?:(?!(^|[^A-Za-z0-9_\\.\\-])git[ \\t\\n\\r\\f\\v])[^\\|;\\&])*[ \\t\\n\\r\\f\\v]-(-u|-r|-e|[A-Za-z]*u)',
     ],
     # PATTERN_GIT_AMEND
     'L:(^|[^[:alnum:]_.-])git[[:space:]]([^|;&]*[[:space:]])?commit[[:space:]]([^|;&]*[[:space:]])?--am': [

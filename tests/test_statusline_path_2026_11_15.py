@@ -31,6 +31,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from salti_windows import dichiara  # noqa: E402
 
 
 def comando(repo: Path) -> str:
@@ -157,7 +159,7 @@ def main() -> int:
     args = ap.parse_args()
     casi = dict(TESTS)
     if os.name == "nt":
-        print("SALTO SP01 SP02 la shell di ssh col PATH minimo è di Mac e Linux")
+        dichiara("SP01 SP02", "la shell di ssh col PATH minimo è di Mac e Linux")
         casi = {"SP03": test_sp03}
     rossi = []
     for nome, test in casi.items():

@@ -525,8 +525,8 @@ process.stdin.on('end', () => {
     const session = data.session_id || '';
     const remaining = data.context_window?.remaining_percentage;
 
-    // Context usato: una scala sola per statusline, context-monitor e la regola della rotazione al ~50%
-    // (3/10/2026; in Arturo dal 20/10/2026; 50% dal 23/11/2026). Prima la barra normalizzava sul context
+    // Context usato: una scala sola per statusline, context-monitor e la regola della rotazione (3/10/2026; in
+    // Arturo dal 20/10/2026; la soglia sta solo in bin/rotazione.py). Prima la barra normalizzava sul context
     // utile (tolto il 16,5% di autocompact) e mostrava ~7 punti in più di quanto dicesse la regola.
     // Con autoCompactWindow più piccola della finestra del modello la scala è quella finestra (#6492, B5).
     let ctx = '';

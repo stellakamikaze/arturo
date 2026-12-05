@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GS01-GS17: il gate snello (3/11/2026), cioè tests/esegui_gate.py che fa girare i lavori del gate in parallelo.
+"""GS01-GS22: il gate snello (3/11/2026), cioè tests/esegui_gate.py che fa girare i lavori del gate in parallelo.
 
 GS01 un lavoro rosso non ferma gli altri: due rossi in liste diverse (un banco e una controprova) escono
      tutti e due nel rapporto, i verdi girano lo stesso e l'esecutore esce 1.
@@ -28,7 +28,10 @@ GS12 con ARTURO_GATE_BASE=<commit> --toccati confronta da quel commit: un cambio
 GS13 .github/workflows/gate.yml fa girare il gate solo nel repository pubblico, in sola lettura e senza segreti:
      --toccati con ARTURO_GATE_BASE sul push a dev, --rilascio sul tag e a mano. Il nome della run dice il modo
      ("gate rilascio"), perché la firma del rilascio lo cerca. Azioni fissate a un commit. Sistemi e parti
-     (ARTURO_GATE_PARTE) li sceglie il job scelta con tests/matrice_gate.py (1/12/2026).
+     (ARTURO_GATE_PARTE) li sceglie il job scelta con tests/matrice_gate.py (1/12/2026). Dal 4/12/2026
+     (rilievi n. 24 e 54): la base di --toccati è l'ultima run verde (matrice_gate.py --solo-base, coi soli
+     permessi actions: read nel job scelta), Claude Code e PyYAML hanno una versione fissata, e ogni notte un giro
+     "gate notturno" prova l'ultima Claude Code. setup-bun non c'è più.
 
 GS14 --parte I/N (24/11/2026): le N parti insieme fanno ogni lavoro una volta sola, anche quelli di --in-fila,
      e due lanci della stessa parte scelgono gli stessi lavori. Una parte fuori da 1..N ferma il gate.
@@ -36,9 +39,20 @@ GS15 le parti seguono tests/gate-pesi.json: il lavoro pesante sta da solo nella 
      elenchi gira solo nella parte 1: nelle altre un elenco incompleto non fa rosso due volte.
 GS16 con --toccati un veleno oltre VELENO_PESANTE secondi nei pesi aspetta il rilascio, e la riga lo dice; il
      suo banco e i veleni leggeri girano. Con --rilascio gira anche il veleno pesante (1/12/2026).
-GS17 con la cartella del gate dentro un repository git, git lanciato da un banco non risale fino a quel
-     repository: le fixture prendevano il suo nome e il gate dava rossi che non venivano dal codice
-     (revisione del 4/12/2026, rilievo n. 52).
+GS17 --toccati segue le fonti a catena (revisione del 4/12/2026, rilievo n. 33): un modulo importato da un
+     modulo che il banco nomina, un .py nominato da uno script .sh di hooks/, e il modulo di un sottocomando di
+     bin/arturo che il banco lancia ("note" porta a bin/note_finestra.py). Un banco che non li usa non gira.
+GS18 la cartella del gate dentro un repository git ferma il gate prima dei lavori (rilievo n. 52): le guardie la
+     credevano un progetto e GC04, GC08, AT03, AT08 e PR03 davano rossi falsi. `fuori-da-git` esce 1 e dice il
+     repository; fuori da ogni repository esce 0.
+GS19 con --toccati il controllo degli elenchi gira lo stesso (rilievo n. 23): un banco nuovo fuori elenco fa rosso
+     anche senza file cambiati. Con --rossi non gira.
+GS20 `sintassi` prova bash -n, py_compile e node --check su tutti i file del repository (rilievo n. 23): un file
+     rotto per tipo esce col suo nome e il codice 1; i file buoni, anche uno script del tool Workflow, escono 0.
+GS21 tests/verifica-allineamento.sh sceglie la cartella delle prove con `fuori-da-git` prima di crearla, e con
+     --toccati lancia sintassi e i test del server prima dell'uscita PARZIALE (rilievi n. 52 e 23).
+GS22 un banco che stampa un salto con print invece di salti_windows.dichiara() fa rosso il controllo degli
+     elenchi (rilievo n. 53): quel salto non arrivava alla riga finale del gate.
 
 Ogni caso gira su un repository finto con banchi finti, così misura l'esecutore e non i banchi veri.
 Con --avvelena girano tre esecutori rotti. Uno ignora il codice d'uscita dei lavori: GS01 e GS04 devono
@@ -46,8 +60,10 @@ essere rossi. Uno salta sempre le controprove: rossi GS05, GS06 e GS07. Uno non 
 Uno non confronta gli elenchi: rosso GS09. Uno dà a ogni parte tutti i lavori: rossi GS14 e GS15. Uno ignora
 i pesi: rosso GS15. Uno confronta gli elenchi in ogni parte: rosso GS15. Uno passa ai banchi l'ambiente intero: rosso GS10. Uno non passa
 la base del sito utente: rosso GS11. Uno confronta sempre da HEAD: rosso GS12. Uno non rimanda mai i veleni
-pesanti: rosso GS16. Uno li rimanda anche al rilascio: rosso GS16. Uno non ferma git alla cartella dei worker:
-rosso GS17.
+pesanti: rosso GS16. Uno li rimanda anche al rilascio: rosso GS16. Uno senza catena delle fonti, uno senza
+sottocomandi: rosso GS17. Uno che non guarda la cartella: rosso GS18. Due che saltano gli elenchi con --toccati:
+rosso GS19. Uno che non legge l'esito della sintassi: rosso GS20. Uno che non cerca i salti stampati: rosso GS22.
+Due copie rotte di verifica-allineamento.sh: rosso GS21.
 
 Sulla base 177852f ogni controllo deve fallire con un AssertionError che comincia con il suo codice.
 """
@@ -56,6 +72,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -93,10 +110,6 @@ BANCHI["sito.py"] = (
     "try:\n    import gs11_modulo  # noqa: F401\n    visto = True\nexcept ImportError:\n    visto = False\n"
     "Path(os.environ['GS_OUT'], 'sito.json').write_text(json.dumps("
     "{'visto': visto, 'base': os.environ.get('PYTHONUSERBASE'), 'vera': os.environ.get('ARTURO_GATE_HOME_VERA')}))\n")
-BANCHI["risale.py"] = (
-    "import json, os, subprocess, tempfile\nfrom pathlib import Path\n"
-    "p = subprocess.run(['git', 'rev-parse', '--show-toplevel'], cwd=tempfile.mkdtemp(), capture_output=True, text=True)\n"
-    "Path(os.environ['GS_OUT'], 'risale.json').write_text(json.dumps({'rc': p.returncode, 'cima': p.stdout.strip()}))\n")
 BANCHI["aiuto.py"] = "VALORE = 1\n"
 BANCHI["usa_aiuto.py"] = "import aiuto\nprint('PASS', aiuto.VALORE)\n"
 SALTO = "        if not rilascio and x.impronta and impronte.get(x.id) == x.impronta:\n"
@@ -113,7 +126,22 @@ VELENI = (
     (("GS15",), "if a.elenchi and parte == 1 and not", "if a.elenchi and not"),
     (("GS16",), 'x.tipo == "veleno" and v_pesi.get(x.id, 0.0) > VELENO_PESANTE]', "False]"),
     (("GS16",), "        if not rilascio:\n            v_pesi", "        if True:\n            v_pesi"),
-    (("GS17",), '        e["GIT_CEILING_DIRECTORIES"] = str(self.dir.parent)\n', "        pass\n"),
+    (("GS17",), "            coda = sorted(fonti)\n", "            coda = []\n"),
+    (("GS17",), "        return {f for n, f in self.comandi().items() if n in nomi}\n", "        return set()\n"),
+    (("GS18",), "    sopra = repo_sopra(fixture)\n    if sopra is not None:\n",
+     "    sopra = repo_sopra(fixture)\n    if False:\n"),
+    (("GS19",), "and parte == 1 and not a.rossi else []", "and parte == 1 and not (a.rossi or a.toccati) else []"),
+    (("GS19",), "            return 1 if incompleti else 0\n", "            return 0\n"),
+    (("GS20",), "    return None if p.returncode == 0 else", "    return None if True else"),
+    (("GS22",), '        if f.name != "salti_windows.py" and SALTO_STAMPATO.search(',
+     '        if False and SALTO_STAMPATO.search('),
+)
+# Veleni su verifica-allineamento.sh: GS21 lo legge accanto all'esecutore.
+VELENI_SCRIPT = (
+    (("GS21",), 'if ! sopra=$(python3 -B "$ROOT/tests/esegui_gate.py" fuori-da-git "$BASE_PROVE"); then',
+     'if ! sopra=$(true); then'),
+    (("GS21",), '    python3 -B "$ROOT/tests/esegui_gate.py" sintassi --root "$REPO" --cartella "$FIXTURE/sintassi" || ESITO=1\n',
+     '    true\n'),
 )
 
 
@@ -378,26 +406,44 @@ def test_gs13(esecutore: Path) -> None:
     push = quando.get("push") or {}
     assert push.get("branches") == ["dev"] and push.get("tags") == ["v*"] and "workflow_dispatch" in quando \
         and "pull_request" not in quando, f"GS13 non parte sul push a dev, sul tag v* e a mano: {quando}"
+    notte = [x.get("cron") for x in quando.get("schedule") or []]
+    assert len(notte) == 1 and "gate notturno" in str(dati.get("run-name")), \
+        f"GS13 manca il giro notturno con l'ultima Claude Code, col suo nome: {notte} {dati.get('run-name')}"
     assert dati.get("permissions") == {"contents": "read"} and "secrets." not in testo, \
         "GS13 il workflow non è in sola lettura o usa un segreto"
     assert "gate rilascio" in str(dati.get("run-name")) and "gate toccati" in str(dati.get("run-name")), \
         f"GS13 il nome della run non dice il modo: {dati.get('run-name')}"
     lavoro = (dati.get("jobs") or {}).get("gate") or {}
-    assert lavoro.get("if") == "github.repository == 'stellakamikaze/arturo'", \
-        f"GS13 il gate parte anche fuori dal repository pubblico: {lavoro.get('if')}"
+    pubblico = "github.repository == 'stellakamikaze/arturo'"
+    # Di notte, con l'ultima Claude Code uguale a quella fissata, la matrice è vuota e il gate non parte.
+    assert lavoro.get("if") == pubblico + " && needs.scelta.outputs.matrice != '{\"include\":[]}'", \
+        f"GS13 il gate parte anche fuori dal repository pubblico, o con la matrice vuota: {lavoro.get('if')}"
     strategia = lavoro.get("strategy") or {}
     scelta = (dati.get("jobs") or {}).get("scelta") or {}
     passi_scelta = "\n".join(p.get("run", "") for p in scelta.get("steps") or [])
     # Sistemi e parti li sceglie tests/matrice_gate.py (1/12/2026): la sua regola la prova test_matrice_gate.
     assert strategia.get("fail-fast") is False and lavoro.get("needs") == "scelta" \
         and strategia.get("matrix") == "${{ fromJSON(needs.scelta.outputs.matrice) }}" \
-        and scelta.get("if") == lavoro.get("if") and "python3 tests/matrice_gate.py" in passi_scelta \
+        and scelta.get("if") == pubblico and "python3 tests/matrice_gate.py" in passi_scelta \
         and "ARTURO_GATE_PARTE: ${{ matrix.parte }}" in testo, \
         f"GS13 la matrice non viene da tests/matrice_gate.py, o la parte non arriva al gate: {strategia}"
     passi = lavoro.get("steps") or []
     azioni = [p["uses"] for p in passi if "uses" in p]
     assert azioni and all(len(a.split("@")[1].split()[0]) == 40 for a in azioni), f"GS13 azioni non fissate a un commit: {azioni}"
     comandi = "\n".join(p.get("run", "") for p in passi)
+    # La base di --toccati è l'ultima run verde (rilievo n. 24): il job scelta legge le run con actions: read, solo lui.
+    assert scelta.get("permissions") == {"contents": "read", "actions": "read"} \
+        and "--solo-base" in passi_scelta and "status=success" in passi_scelta \
+        and "PRIMA: ${{ needs.scelta.outputs.base }}" in testo, \
+        f"GS13 la base di --toccati non è l'ultima run verde: {scelta.get('permissions')} {passi_scelta[-400:]}"
+    # Versioni fissate (rilievo n. 54); l'ultima Claude Code solo di notte, dalla matrice.
+    ambiente = dati.get("env") or {}
+    fissata = str(ambiente.get("CLAUDE_CODE_FISSATA", ""))
+    assert re.fullmatch(r"\d+\.\d+\.\d+", fissata) and re.fullmatch(r"\d+\.\d+\.\d+", str(ambiente.get("PYYAML_FISSATA", ""))) \
+        and '"pyyaml==$PYYAML_FISSATA"' in comandi and '"@anthropic-ai/claude-code@$CLAUDE_CODE"' in comandi \
+        and "${{ matrix.claude || env.CLAUDE_CODE_FISSATA }}" in testo and "--claude-ultima" in passi_scelta, \
+        f"GS13 Claude Code o PyYAML senza versione fissata, o la notte non prova l'ultima: {ambiente}"
+    assert "setup-bun" not in " ".join(azioni), "GS13 setup-bun è tornato: nessun banco usa bun"
     assert "ARTURO_GATE_BASE=$PRIMA" in comandi and "MODO=--toccati" in comandi and "MODO=--rilascio" in comandi \
         and 'bash tests/verifica-allineamento.sh "$MODO"' in comandi, f"GS13 il modo del gate non segue l'evento: {comandi[-600:]}"
     assert "core.autocrlf false" in comandi, "GS13 su Windows il checkout converte gli a capo e bash non legge gli script"
@@ -456,23 +502,151 @@ def test_gs16(esecutore: Path) -> None:
             f"GS16 al rilascio il veleno pesante non gira: rc {r.returncode} {fatti} {r.stdout[-300:]!r}"
 
 
+def _lab_catena(lab: "Lab") -> None:
+    """Il repository finto di GS17: catena di import, uno script .sh e bin/arturo con un sottocomando."""
+    file = {
+        "hooks/primo.py": "import secondo\n",
+        "hooks/secondo.py": "VALORE = 1\n",
+        "hooks/avvio.sh": '#!/bin/bash\npython3 "$(dirname "$0")/terzo.py"\n',
+        "hooks/terzo.py": "VALORE = 1\n",
+        "bin/arturo": ('#!/usr/bin/env python3\nimport importlib\nCOMANDI = {\n'
+                       '    "note": ("note_finestra", "le note"),\n    "nome": ("nome", "il nome"),\n}\n'),
+        "bin/note_finestra.py": "VALORE = 1\n",
+        "bin/nome.py": "VALORE = 1\n",
+        "tests/usa_catena.py": "# usa hooks/primo.py\nprint('PASS')\n",
+        "tests/usa_avvio.py": "# lancia hooks/avvio.sh\nprint('PASS')\n",
+        "tests/usa_note.py": "# lancia bin/arturo note elenco\nARGOMENTI = ['note', 'elenco']\nprint('PASS')\n",
+    }
+    for rel, testo in file.items():
+        (lab.root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (lab.root / rel).write_text(testo, encoding="utf-8")
+    lab.commit("catena")
+
+
 def test_gs17(esecutore: Path) -> None:
     with tempfile.TemporaryDirectory() as t:
-        # La cartella che contiene repository finto e fixture è a sua volta un repository: come un TMPDIR sotto ~/.claude.
-        subprocess.run(["git", "init", "-q", t], env=dict(os.environ, **GIT_ENV), check=True, capture_output=True)
         lab = Lab(Path(t), esecutore)
-        uscite = Path(t) / "uscite"
-        uscite.mkdir()
-        r = lab.esegui("--banchi", "risale.py", env={"GS_OUT": str(uscite)})
-        assert r.returncode == 0, f"GS17 l'esecutore esce {r.returncode}: {(r.stdout + r.stderr)[-400:]}"
-        visto = json.loads((uscite / "risale.json").read_text(encoding="utf-8"))
-        assert visto["rc"] != 0, f"GS17 git lanciato da un banco risale al repository che contiene il gate: {visto}"
+        _lab_catena(lab)
+        liste = ("--lavori", "1", "--banchi", "usa_catena.py", "usa_avvio.py", "usa_note.py", "ok_a.py")
+        visti = {}
+        for rel in ("hooks/secondo.py", "hooks/terzo.py", "bin/note_finestra.py", "bin/nome.py"):
+            f = lab.root / rel
+            f.write_text("VALORE = 2\n", encoding="utf-8")
+            visti[rel] = sorted(ordine(lab.esegui("--toccati", *liste).stdout))
+            f.write_text("VALORE = 1\n", encoding="utf-8")
+        attesi = {"hooks/secondo.py": ["banco:usa_catena.py"], "hooks/terzo.py": ["banco:usa_avvio.py"],
+                  "bin/note_finestra.py": ["banco:usa_note.py"], "bin/nome.py": []}
+        assert visti == attesi, f"GS17 --toccati non segue le fonti a catena: {visti}, attesi {attesi}"
+
+
+def _dentro_git(p: Path) -> bool:
+    p = p.resolve()
+    return any((d / ".git").exists() for d in (p, *p.parents))
+
+
+def test_gs18(esecutore: Path) -> None:
+    with tempfile.TemporaryDirectory() as t:
+        if _dentro_git(Path(t)):
+            raise Salto(f"la cartella temporanea {t} sta già dentro un repository git")
+        lab = Lab(Path(t), esecutore)
+        progetto = Path(t) / "progetto"
+        (progetto / ".git").mkdir(parents=True)
+        lab.giro += 1
+        r = subprocess.run([sys.executable, "-B", str(lab.root / "tests" / "esegui_gate.py"), "esegui", "--root",
+                            str(lab.root), "--fixture", str(progetto / "fx"), "--banchi", "ok_a.py"],
+                           capture_output=True, text=True, encoding="utf-8", timeout=300, env=lab._ambiente())
+        assert r.returncode == 1 and "dentro un repository git" in r.stdout and not ordine(r.stdout), \
+            f"GS18 la cartella del gate dentro un repository git non ferma il gate: rc {r.returncode} {r.stdout[-300:]!r}"
+        fuori = lab.esegui("--banchi", "ok_a.py")
+        assert fuori.returncode == 0 and ordine(fuori.stdout) == ["banco:ok_a.py"], \
+            f"GS18 fuori da ogni repository il gate non gira: rc {fuori.returncode} {fuori.stdout[-300:]!r}"
+        prova = [subprocess.run([sys.executable, "-B", str(esecutore), "fuori-da-git", str(c)], capture_output=True,
+                                text=True, encoding="utf-8", timeout=60) for c in (progetto / "a" / "b", Path(t))]
+        esiti = [(p.returncode, p.stdout.strip()) for p in prova]
+        assert esiti == [(1, str(progetto.resolve())), (0, "")], f"GS18 fuori-da-git non dice il repository: {esiti}"
+
+
+def test_gs19(esecutore: Path) -> None:
+    with tempfile.TemporaryDirectory() as t:
+        lab = Lab(Path(t), esecutore)
+        for nome in ("test_gate_run.sh", "test_pattern_segreti_allineati.py", "test_guardie_involucri.py"):
+            lab.scrivi(nome, "print('PASS')\n")
+        lab.commit("eccezioni")
+        lab.scrivi("test_nuovo.py", "print('PASS')\n")
+        liste = ("--elenchi", "--banchi", "ok_a.py", "test_guardie_involucri.py")
+        r = lab.esegui("--toccati", *liste)
+        assert r.returncode == 1 and "test_nuovo.py: in tests/ ma in nessun elenco" in r.stdout, \
+            f"GS19 con --toccati un banco fuori elenco non fa rosso: rc {r.returncode} {r.stdout[-300:]!r}"
+        r = lab.esegui("--toccati", *liste, "test_nuovo.py")
+        assert r.returncode == 0 and "elenchi del gate" not in r.stdout, \
+            f"GS19 con --toccati elenchi completi danno rosso: rc {r.returncode} {r.stdout[-300:]!r}"
+
+
+def test_gs20(esecutore: Path) -> None:
+    buoni = {
+        "a.sh": "#!/bin/bash\necho ok\n",
+        "b.py": "VALORE = 1\n",
+        "c.js": "const a = 1;\n",
+        "d.mjs": "export const b = 2;\n",
+        "e.workflow.js": "export const meta = {name: 'x'}\nconst r = await Promise.resolve(1)\nreturn r\n",
+    }
+    rotti = {"a.sh": "if then\n", "b.py": "def (:\n", "c.js": "const = ;\n"}
+    with tempfile.TemporaryDirectory() as t:
+        lab = Lab(Path(t), esecutore)
+        for nome, testo in buoni.items():
+            (lab.root / nome).write_text(testo, encoding="utf-8")
+        lab.commit("sintassi")
+
+        def sintassi() -> subprocess.CompletedProcess:
+            lab.giro += 1
+            return subprocess.run([sys.executable, "-B", str(esecutore), "sintassi", "--root", str(lab.root),
+                                   "--cartella", str(Path(t) / f"sintassi{lab.giro}")], capture_output=True, text=True,
+                                  encoding="utf-8", timeout=300)
+        r = sintassi()
+        assert r.returncode == 0 and "SINTASSI shell=1" in r.stdout and " js=3" in r.stdout, \
+            f"GS20 file buoni danno rosso: rc {r.returncode} {(r.stdout + r.stderr)[-400:]!r}"
+        for nome, testo in rotti.items():
+            (lab.root / nome).write_text(testo, encoding="utf-8")
+            r = sintassi()
+            (lab.root / nome).write_text(buoni[nome], encoding="utf-8")
+            righe = [x for x in r.stdout.splitlines() if x.startswith("=== ROSSO sintassi") and nome in x]
+            assert r.returncode == 1 and righe, \
+                f"GS20 {nome} rotto non fa rosso col suo nome: rc {r.returncode} {(r.stdout + r.stderr)[-400:]!r}"
+
+
+def test_gs21(esecutore: Path) -> None:
+    f = esecutore.resolve().parent / "verifica-allineamento.sh"
+    assert f.is_file(), "GS21 manca tests/verifica-allineamento.sh"
+    testo = f.read_text(encoding="utf-8")
+    guardia = testo.find('if ! sopra=$(python3 -B "$ROOT/tests/esegui_gate.py" fuori-da-git "$BASE_PROVE"); then')
+    cartella = testo.find('FIXTURE=$(mktemp -d "$BASE_PROVE/')
+    assert 0 <= guardia < cartella, "GS21 la cartella delle prove non passa da fuori-da-git prima di nascere"
+    uscita = testo.find('echo "PARZIALE ($PARZIALE_MODO)')
+    blocco = testo[testo.rfind('if [[ -n "$PARZIALE_MODO" ]]; then', 0, uscita):uscita]
+    assert uscita > 0 and 'esegui_gate.py" sintassi --root "$REPO"' in blocco and "|| ESITO=1" in blocco \
+        and "server_test" in blocco, "GS21 con --toccati sintassi e server non girano prima dell'uscita PARZIALE"
+
+
+def test_gs22(esecutore: Path) -> None:
+    with tempfile.TemporaryDirectory() as t:
+        lab = Lab(Path(t), esecutore)
+        for nome in ("test_gate_run.sh", "test_pattern_segreti_allineati.py", "test_guardie_involucri.py"):
+            lab.scrivi(nome, "print('PASS')\n")
+        # La riga stampata si compone qui: scritta intera, il controllo la troverebbe in questo file.
+        lab.scrivi("test_stampa.py", "print('SAL" + "TO XX01: qui non si prova')\n")
+        lab.scrivi("test_dichiara.py", "def dichiara(*a):\n    pass\ndichiara('XX02', 'qui non si prova')\n")
+        liste = ("--elenchi", "--banchi", "test_stampa.py", "test_dichiara.py", "test_guardie_involucri.py")
+        r = lab.esegui(*liste)
+        assert r.returncode == 1 and "test_stampa.py: un salto stampato con print" in r.stdout \
+            and "test_dichiara.py: un salto" not in r.stdout, \
+            f"GS22 un salto stampato con print non fa rosso gli elenchi: rc {r.returncode} {r.stdout[-300:]!r}"
 
 
 TESTS = {"GS01": test_gs01, "GS02": test_gs02, "GS03": test_gs03, "GS04": test_gs04, "GS05": test_gs05,
          "GS06": test_gs06, "GS07": test_gs07, "GS08": test_gs08, "GS09": test_gs09, "GS10": test_gs10,
          "GS11": test_gs11, "GS12": test_gs12, "GS13": test_gs13, "GS14": test_gs14, "GS15": test_gs15,
-         "GS16": test_gs16, "GS17": test_gs17}
+         "GS16": test_gs16, "GS17": test_gs17, "GS18": test_gs18, "GS19": test_gs19, "GS20": test_gs20,
+         "GS21": test_gs21, "GS22": test_gs22}
 
 
 def avvelena(repo: Path) -> None:
@@ -494,6 +668,21 @@ def avvelena(repo: Path) -> None:
                     print(f"VELENO {codice} ROSSO ({rotta.strip()}): {str(e)[:120]}")
                     continue
                 raise AssertionError(f"VELENO {codice} verde con l'esecutore rotto da {rotta.strip()!r}")
+    script = vero.parent / "verifica-allineamento.sh"
+    for codici, giusta, rotta in VELENI_SCRIPT:
+        testo = script.read_text(encoding="utf-8")
+        assert testo.count(giusta) == 1, f"VELENO la riga {giusta.strip()!r} non c'è più: aggiorna VELENI_SCRIPT"
+        with tempfile.TemporaryDirectory() as t:
+            (Path(t) / "verifica-allineamento.sh").write_text(testo.replace(giusta, rotta), encoding="utf-8")
+            (Path(t) / "esegui_gate.py").write_bytes(vero.read_bytes())
+            for codice in codici:
+                try:
+                    TESTS[codice](Path(t) / "esegui_gate.py")
+                except AssertionError as e:
+                    assert str(e).startswith(codice), f"VELENO {codice} rosso per un altro motivo: {e}"
+                    print(f"VELENO {codice} ROSSO ({rotta.strip()[:60]}): {str(e)[:120]}")
+                    continue
+                raise AssertionError(f"VELENO {codice} verde con verifica-allineamento.sh rotto da {rotta.strip()!r}")
 
 
 def main() -> int:

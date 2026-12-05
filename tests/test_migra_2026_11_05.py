@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MG01-MG19: arturo migra, dal clone in ~/.claude al plugin (strati F4, #4534, docs/migrazione.md).
+"""MG01-MG20: arturo migra, dal clone in ~/.claude al plugin (strati F4, #4534, docs/migrazione.md).
 
 Un clone di prova con le modifiche tipiche di chi usa Arturo da settimane: una riga aggiunta a /inizio,
 una guardia cambiata, un hook e un permesso suoi in settings.json, CLAUDE.md, todo e una skill sua.
@@ -28,7 +28,8 @@ MG18 la forma upstream con --unica-macchina (segnalazione n. 62, 9/11/2026): il 
      il plugin c'è; `migra indietro` annulla quel commit con un revert e rimette i file com'erano;
 MG08 l'avviso dell'avvio: dal clone una riga che nomina `migra --prova` e `migra indietro`, una volta al giorno;
      con Arturo come upstream la riga rimanda ai passi per più computer di docs/migrazione.md (22/11/2026); dal codice fuori dall'Orsa (il plugin) niente; su un sistema
-     dove il passaggio non è provato, oggi Windows, niente (review del 7/11/2026, finding 99).
+     dove il passaggio non è provato, oggi Windows e Linux, niente (review del 7/11/2026, finding 99; revisione del
+     4/12/2026, rilievo n. 45: con sys.platform "linux" l'avviso è vuoto).
 
 I casi della review del 7/11/2026 (finding 14, 23, 84, 86) chiamano le funzioni di migra.py su un clone piccolo,
 senza la CLI:
@@ -45,11 +46,14 @@ MG17 dopo `claude plugin install` uno sha diverso da quello verificato, un file 
      che non torna fermano con uscita 3 (4 se la firma non si può verificare), con la CLI e la fiducia finte (85, 86).
 MG19 la CLI di Claude Code si lancia col percorso di shutil.which: su Windows npm installa claude.cmd, e il nome
      nudo "claude" fa WinError 2 in CreateProcess (gate 45247537994, 23/11/2026). which e run sono finti.
+MG20 `claude plugin install` che fallisce su SSH riprova una volta via HTTPS, con ARTURO_AGGIORNAMENTI=manuali in
+     tutti e due i lanci, e la CLI si trova anche in ~/.local/bin senza PATH (revisione del 4/12/2026, rilievo n. 18:
+     migra.py aveva un _claude suo, senza il ripiego di #5880). which e run sono finti.
 
 Sulla base 53450c6 (il dev prima di F4) sono tutti rossi: arturo migra non c'è. Su a442b38 (prima del lotto L4)
 sono rossi MG09, MG11, MG15 e MG16. Con --avvelena una copia
 del repository rotta in un punto alla volta deve far fallire il caso che lo sorveglia. Due veleni di MG03 rompono le
-barre di Windows e sugli altri sistemi escono come SALTO; su Windows escono come SALTO i due di MG08 sull'avviso.
+barre di Windows e sugli altri sistemi escono come SALTO; fuori da macOS escono come SALTO i due di MG08 sull'avviso.
 """
 from __future__ import annotations
 
@@ -65,8 +69,8 @@ import tempfile
 from pathlib import Path
 
 CASI = ["MG01", "MG02", "MG03", "MG04", "MG05", "MG06", "MG07", "MG08",
-        "MG09", "MG10", "MG11", "MG12", "MG13", "MG14", "MG15", "MG16", "MG17", "MG18", "MG19"]
-UNITA = CASI[8:17] + ["MG19"]
+        "MG09", "MG10", "MG11", "MG12", "MG13", "MG14", "MG15", "MG16", "MG17", "MG18", "MG19", "MG20"]
+UNITA = CASI[8:17] + ["MG19", "MG20"]
 DISCRIMINANTI = list(CASI)
 CLAUDE = shutil.which("claude")
 RIGA_MIA = "Riga mia della prova: i miei progetti stanno in ~/lavoro.\n"
@@ -437,6 +441,37 @@ def prova_unita(repo: Path, solo: str | None = None) -> list:
                         m.shutil.which, m.subprocess.run = which_vero, run_vero
                     if not lanciati or lanciati[0][:2] != ["C:/npm/claude.cmd", "plugin"]:
                         rossi.append(f"MG19 la CLI senza il percorso di shutil.which: lanciati {lanciati}")
+                elif caso == "MG20":
+                    # Primo lancio rifiutato da GitHub su SSH, secondo riuscito: migra deve rilanciare via HTTPS.
+                    lanciati, which_vero, run_vero = [], m.shutil.which, m.subprocess.run
+
+                    def finto(comando, *x, **k):
+                        lanciati.append((list(comando), dict(k.get("env") or os.environ)))
+                        if len(lanciati) == 1:
+                            return subprocess.CompletedProcess(comando, 128, "",
+                                                               "git@github.com: Permission denied (publickey).")
+                        return subprocess.CompletedProcess(comando, 0, "", "")
+                    casa = tmp / "casa-finta"
+                    nome = "claude.exe" if os.name == "nt" else "claude"
+                    (casa / ".local" / "bin").mkdir(parents=True)
+                    (casa / ".local" / "bin" / nome).write_text("", encoding="utf-8")
+                    m.shutil.which = lambda *x, **k: None
+                    m.subprocess.run = finto
+                    os.environ.pop("ARTURO_CLAUDE", None)
+                    os.environ.update({"HOME": str(casa), "USERPROFILE": str(casa)})
+                    try:
+                        esito = m._claude("install", "arturo@arturo")
+                    finally:
+                        m.shutil.which, m.subprocess.run = which_vero, run_vero
+                    https = [e for _, e in lanciati
+                             if "url.https://github.com/.insteadOf" in [e.get(f"GIT_CONFIG_KEY_{i}") for i in range(8)]]
+                    programmi = {Path(c[0]).parent.name + "/" + Path(c[0]).name for c, _ in lanciati}
+                    if len(lanciati) != 2 or esito.returncode != 0 or len(https) != 1 \
+                            or any(e.get("ARTURO_AGGIORNAMENTI") != "manuali" for _, e in lanciati) \
+                            or programmi != {f"bin/{nome}"}:
+                        rossi.append(f"MG20 ripiego HTTPS di migra: {len(lanciati)} lanci, rc {esito.returncode}, "
+                                     f"via HTTPS {len(https)}, programmi {sorted(programmi)}, manuali "
+                                     f"{[e.get('ARTURO_AGGIORNAMENTI') for _, e in lanciati]}")
                 elif caso == "MG17":
                     import types
                     cartella = tmp / "copia-di-prova"
@@ -665,10 +700,16 @@ def prova(repo: Path, solo: str | None = None) -> list:
                               "migra.SISTEMI_PROVATI = (); print(migra.avviso())", b.orsa / "bin"], env=b.env).stdout
         if non_provato.strip():
             rossi.append(f"MG08 avviso su un sistema non provato: {non_provato[:80]!r}")
-        if os.name == "nt":  # qui l'avviso non parte: il resto di MG08 vale solo dove il passaggio è provato
+        # Linux non è provato (rilievo n. 45 del 4/12/2026): con sys.platform "linux" l'avviso resta vuoto.
+        su_linux = esegui([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); import migra; "
+                           "sys.platform = 'linux'; print(migra.avviso())", b.orsa / "bin"], env=b.env).stdout
+        (b.orsa / "session-env" / "migra-avviso.json").unlink(missing_ok=True)
+        if su_linux.strip():
+            rossi.append(f"MG08 avviso su Linux, dove il passaggio non è provato: {su_linux[:80]!r}")
+        if sys.platform != "darwin":  # qui l'avviso non parte: il resto di MG08 vale solo dove il passaggio è provato
             return rossi
         avvio = (repo / "hooks" / "session-start.sh").read_text(encoding="utf-8")
-        if 'python3 "$ARTURO_CODICE/bin/migra.py" avviso' not in avvio:
+        if 'passo "$ARTURO_CODICE/bin/migra.py" avviso' not in avvio:
             rossi.append("MG08 avviso: hooks/session-start.sh non lancia migra.py avviso")
         if "ARTURO PLUGIN" not in primo or "migra --prova" not in primo or "migra indietro" not in primo \
                 or secondo.strip() or "sezione Con più computer" not in con_upstream or fuori.strip():
@@ -696,8 +737,9 @@ VELENI = [
      '    voci = [".git", *registro["albero"]]\n'),
     ("MG18", "bin/migra.py", '        problemi += ritorno_upstream(orsa, registro.get("commit") or "", list(registro.get("toccati") or {}))\n',
      '        pass\n'),
-    ("MG08", "bin/migra.py", "    if os.name not in SISTEMI_PROVATI:\n        return \"\"\n", ""),
-    ("MG08", "hooks/session-start.sh", 'python3 "$ARTURO_CODICE/bin/migra.py" avviso', 'true'),
+    ("MG08", "bin/migra.py", "    if sys.platform not in SISTEMI_PROVATI:\n        return \"\"\n", ""),
+    ("MG08", "bin/migra.py", 'SISTEMI_PROVATI = ("darwin",)\n', 'SISTEMI_PROVATI = ("darwin", "linux")\n'),
+    ("MG08", "hooks/session-start.sh", 'passo "$ARTURO_CODICE/bin/migra.py" avviso', 'true'),
     ("MG09", "bin/migra.py", "        togli(cartella)\n        raise\n", "        raise\n"),
     ("MG09", "bin/migra.py", 'if "copia" in (leggi_json(p / "migra.json").get("passi") or [])',
      'if (p / "migra.json").is_file()'),
@@ -712,7 +754,14 @@ VELENI = [
     ("MG17", "bin/migra.py", '    if controllo["firma"] != "ok" or controllo["cambiati"] or controllo["mancano"]:\n',
      '    if controllo["firma"] != "ok":\n'),
     ("MG16", "bin/migra.py", "personale.regole_consigliate(radice_arturo()))[0])", "personale.regole_consigliate(radice_arturo())))"),
-    ("MG19", "bin/migra.py", "    comando = [shutil.which(nome) or nome, \"plugin\", *argomenti]", "    comando = [nome, \"plugin\", *argomenti]"),
+    ("MG19", "bin/aggiornamenti.py", '    scelto = (shutil.which(dato) if dato else None) or shutil.which("claude")\n',
+     '    scelto = None\n'),
+    ("MG20", "bin/migra.py", 'env_extra={"ARTURO_AGGIORNAMENTI": "manuali"}', "env_extra={}"),
+    ("MG20", "bin/aggiornamenti.py",
+     '    if argomenti[:1] in (("install",), ("update",), ("marketplace",)) and errore_ssh(esito):\n',
+     "    if False:\n"),
+    ("MG20", "bin/aggiornamenti.py", '    for cartella in (Path.home() / ".local" / "bin", Path.home() / ".claude" / "local"):\n',
+     "    for cartella in ():\n"),
 ]
 
 
@@ -727,7 +776,7 @@ SOLO_WINDOWS = {
 def veleno_uno(repo: Path, i: int) -> "tuple[str, str, bool]":
     """Il veleno i: (caso, riga, morde), con riga vuota se qui non ha cosa rompere. Gira in un processo suo."""
     caso, rel, giusto, rotto = VELENI[i]
-    if (os.name == "nt" and caso == "MG08" and "SISTEMI_PROVATI" not in giusto) or \
+    if (sys.platform != "darwin" and caso == "MG08" and "SISTEMI_PROVATI" not in giusto) or \
             (os.name != "nt" and giusto in SOLO_WINDOWS):
         return caso, "", True
     with tempfile.TemporaryDirectory() as tmp:
@@ -749,10 +798,10 @@ def avvelena(repo: Path) -> int:
     from salti_windows import dichiara  # noqa: PLC0415
     from veleni_paralleli import in_parallelo  # noqa: PLC0415 - le copie rotte in più processi (1/12/2026)
     for i, (caso, rel, giusto, rotto) in enumerate(VELENI):
-        if os.name == "nt" and caso == "MG08" and "SISTEMI_PROVATI" not in giusto:
-            # Su Windows l'avviso non parte e MG08 si ferma al controllo del sistema non provato: questi due
+        if sys.platform != "darwin" and caso == "MG08" and "SISTEMI_PROVATI" not in giusto:
+            # Fuori da macOS l'avviso non parte e MG08 si ferma al controllo del sistema non provato: questi due
             # veleni rompono la parte che lì non gira.
-            dichiara(f"veleno MG08 ({rel})", "l'avviso dell'avvio su Windows è spento, il veleno non ha cosa rompere")
+            dichiara(f"veleno MG08 ({rel})", "l'avviso dell'avvio fuori da macOS è spento, il veleno non ha cosa rompere")
         elif os.name != "nt" and giusto in SOLO_WINDOWS:
             dichiara(f"veleno {caso} ({giusto[:40]})", "le barre rovesciate ci sono solo su Windows, il veleno non ha cosa rompere")
     for caso, riga, morde in in_parallelo(functools.partial(veleno_uno, repo), len(VELENI)):

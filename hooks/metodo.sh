@@ -5,6 +5,14 @@
 # l'uscita di ogni hook e quella dell'avvio cresce con handoff e memoria.
 # Col clone il metodo non scatta: settings.json non registra questo hook, e le regole stanno nel CLAUDE.md
 # che la persona ha scritto con /setup (shared/setup-claude-md.md).
+# Su resume il metodo è già nella trascrizione ripresa: una seconda copia costava circa 10.000 caratteri a ogni
+# ripresa (revisione del 4/12/2026, rilievo n. 21). hooks.json registra l'hook solo per startup, clear e compact;
+# il controllo sullo stdin vale anche se una versione di Claude Code ignora il matcher.
+entrata=""
+[ -t 0 ] || entrata="$(cat)"
+if [[ "$entrata" =~ \"source\"[[:space:]]*:[[:space:]]*\"resume\" ]]; then
+  exit 0
+fi
 CODICE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." 2>/dev/null && pwd)" || exit 0
 [ -f "$CODICE/shared/metodo.md" ] || exit 0
 testo="$(cat "$CODICE/shared/metodo.md")"

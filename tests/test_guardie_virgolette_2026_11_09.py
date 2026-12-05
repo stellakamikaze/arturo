@@ -668,7 +668,7 @@ def avvelena(repo: Path, ref: str) -> int:
         if codice in SENZA_VELENO:
             continue
         if WINDOWS and codice in SENZA_VELENO_WINDOWS:
-            print(f"VELENO {codice} SALTATO su Windows: {SENZA_VELENO_WINDOWS[codice]}")
+            salti_windows.dichiara(f"veleno {codice}", f"su Windows: {SENZA_VELENO_WINDOWS[codice]}")
             continue
         copia = Path(tempfile.mkdtemp(prefix="arturo-veleno."))
         try:
