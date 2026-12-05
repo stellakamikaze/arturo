@@ -170,9 +170,11 @@ def prova(repo, ref):
     return rossi
 
 
-# Ogni veleno rompe in bin/fine-coda.py il punto che il suo caso sorveglia.
+# Ogni veleno rompe in bin/fine-coda.py il punto che il suo caso sorveglia. FA03 sta in hooks/radici.py: dal
+# 4/12/2026 la coda chiede lì se un processo è vivo (rilievo n. 17, lucchetto unico).
 VELENI = {
-    "FA03": ("    if os.name == \"nt\":\n        return _viva_windows(pid)\n    try:", "    return True\n    try:"),
+    "FA03": ("hooks/radici.py", "    if os.name == \"nt\":\n        return _vivo_windows(pid)\n    try:",
+             "    return True\n    try:"),
     "FA04": ("sid == mia or ", ""),
     "FA05": ("                    for ago, r in aghi.items():", "                    for ago, r in {}.items():"),
     "FA07": ("        if aggiungi_per_percorso()[\"falliti\"]:\n            return None\n"
@@ -183,14 +185,15 @@ VELENI = {
 
 def avvelena(repo):
     inerti = []
-    for caso, (vecchio, rotto) in VELENI.items():
+    for caso, veleno in VELENI.items():
+        dove, vecchio, rotto = veleno if len(veleno) == 3 else ("bin/fine-coda.py",) + veleno
         with tempfile.TemporaryDirectory(prefix="arturo-fa-") as tmp:
             copia = Path(tmp) / "repo"
             for rel in FC.FILE:
                 if (repo / rel).is_file():
                     (copia / rel).parent.mkdir(parents=True, exist_ok=True)
                     (copia / rel).write_bytes((repo / rel).read_bytes())
-            f = copia / "bin" / "fine-coda.py"
+            f = copia / dove
             testo = f.read_text(encoding="utf-8")
             if testo.count(vecchio) != 1:
                 inerti.append(f"{caso}: il punto da rompere compare {testo.count(vecchio)} volte")

@@ -18,8 +18,9 @@ Cosa è una correzione lo decide Claude: questo modulo conserva e ristampa, non 
 
 La sessione è quella di CLAUDE_CODE_SESSION_ID, che Claude Code passa ai comandi della sessione e
 che gli hook ricevono come session_id. Un file per sessione in ~/.claude/data/correzioni/, tolto
-dopo 14 giorni. Sta in data/ perché il sandbox dei comandi lascia scrivere solo lì (segnalazione n. 88);
-fino al 18/11/2026 stava in cache/correzioni/, che leggi() legge ancora per la sessione in corso: /clear apre una sessione nuova e parte senza correzioni. Una correzione che vale
+dopo 14 giorni. Sta in data/ perché il sandbox dei comandi lascia scrivere solo lì (segnalazione n. 88).
+Fino al 18/11/2026 stava in cache/correzioni/: quei file hanno più di 14 giorni, e scrivi() toglie anche
+loro (revisione del 4/12/2026). /clear apre una sessione nuova e parte senza correzioni. Una correzione che vale
 sempre va nel CLAUDE.md o in memoria con /fine (FASE 8). Solo libreria standard, Python 3.8 o
 successivo.
 """
@@ -52,19 +53,12 @@ def cartella() -> Path:
     return Path(os.environ.get("ARTURO_RADICE") or radice_orsa()) / "data" / "correzioni"
 
 
-def cartella_vecchia() -> Path:
-    # Fino al 18/11/2026 (segnalazione n. 88): fuori dal sandbox dei comandi. Si legge, non si scrive più.
-    return Path(os.environ.get("ARTURO_RADICE") or radice_orsa()) / "cache" / "correzioni"
-
-
 def file_di(sessione: str) -> Path:
     return cartella() / f"{sessione}.json"
 
 
 def leggi(sessione: str) -> list:
     f = file_di(sessione)
-    if not f.exists():
-        f = cartella_vecchia() / f"{sessione}.json"
     try:
         voci = json.loads(f.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -96,12 +90,19 @@ def scrivi(sessione: str, voci: list) -> None:
     f = file_di(sessione)
     scrivi_atomico(f, json.dumps(voci, ensure_ascii=False, indent=1))
     limite = time.time() - GIORNI * 86400
-    for vecchio in list(f.parent.glob("*.json")) + list(f.parent.glob("*.skill")):
-        try:
-            if vecchio != f and vecchio.stat().st_mtime < limite:
-                vecchio.unlink()
-        except OSError:
-            pass
+    # Anche cache/correzioni/, la cartella di prima del 18/11/2026, finché ha file: dopo 14 giorni nessuno li legge.
+    prima = Path(os.environ.get("ARTURO_RADICE") or radice_orsa()) / "cache" / "correzioni"
+    for cartella_file in (f.parent, prima):
+        for vecchio in list(cartella_file.glob("*.json")) + list(cartella_file.glob("*.skill")):
+            try:
+                if vecchio != f and vecchio.stat().st_mtime < limite:
+                    vecchio.unlink()
+            except OSError:
+                pass
+    try:
+        prima.rmdir()  # solo se è vuota
+    except OSError:
+        pass
 
 
 def blocco(voci: list) -> str:

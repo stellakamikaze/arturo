@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import List, Optional
 
 sys.path.insert(0, str(Path(os.path.realpath(__file__)).parent.parent / "hooks"))
-from radici import radice_orsa  # noqa: E402
+from radici import radice_orsa, scrivi_atomico  # noqa: E402
 
 LUNGHEZZA = 30
 PREDEFINITO = "Arturo"
@@ -94,11 +94,7 @@ def main(argv: Optional[List[str]] = None) -> int:
               f"{LUNGHEZZA} caratteri", file=sys.stderr)
         return 3
     f = file_nome()
-    f.parent.mkdir(parents=True, exist_ok=True)
-    nuovo = f.with_suffix(".txt.nuovo")
-    nuovo.write_text(f"# Il nome con cui chiami Arturo (arturo nome). Gli aggiornamenti non lo toccano.\n{nome}\n",
-                     encoding="utf-8")
-    os.replace(str(nuovo), str(f))
+    scrivi_atomico(f, f"# Il nome con cui chiami Arturo (arturo nome). Gli aggiornamenti non lo toccano.\n{nome}\n")
     print(f"nome: {nome}, dal prossimo avvio. In questa sessione lo uso già." if nome.lower() != PREDEFINITO.lower()
           else f"nome: {PREDEFINITO}")
     return 0
