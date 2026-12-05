@@ -43,7 +43,7 @@ Chi usa Arturo su più computer ha `~/.claude` come repository suo, con Arturo c
 
    ```bash
    git -C ~/.claude pull --ff-only
-   curl -fsSL https://arturo.stellakamikaze.org/installa.sh | bash
+   curl -fsSL https://raw.githubusercontent.com/stellakamikaze/arturo/landing-v2/sito/installa.sh | bash
    ```
 
    Il primo comando scarica il commit: i file di Arturo escono, e `settings.json` arriva col plugin acceso e senza gli hook della copia. Fra i due comandi quel computer non ha le guardie: lanciali uno dopo l'altro. Lo script vede un repository tuo senza i file di Arturo, controlla la firma del rilascio e fa installare il plugin a Claude Code. Il catalogo, la copia del plugin e l'ancora della chiave stanno in `plugins/` e in `arturo/`, che `.gitignore` tiene fuori dal repository: ogni computer ha i suoi.
