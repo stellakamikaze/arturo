@@ -2,7 +2,7 @@
 
 Le regex Python dei pattern del pre-filtro, già tradotte. Valgono solo con l'impronta del sorgente.
 """
-IMPRONTA = '264a913bec8e386c95837dd46ebd0a7bc0ef2e026d1b2f447f24a8197ce67194'
+IMPRONTA = '72fcc47d35cb9f7276ec756d729d00813cd1700ff02107c8b50d128a98f3b56d'
 REGEX = {
     # PATTERN_API_GITHUB
     'E:api\\.github\\.com': [
@@ -13,7 +13,7 @@ REGEX = {
         '(^|[;\\&\\|\\(`\'"\\\n])[ \\t\\r\\f\\v]*((env|command|exec|nohup|time|xargs|sudo|then|else|elif|do|if|while|until|!|\\{)[ \\t\\r\\f\\v]+)*([A-Za-z_][A-Za-z0-9_]*=[^ \\t\\n\\r\\f\\v]*[ \\t\\r\\f\\v]+)*(([^ \\t\\n\\r\\f\\v;\\&\\|]*/)?git([ \\t\\n\\r\\f\\v]+-[^ \\t\\n\\r\\f\\v]+([ \\t\\n\\r\\f\\v]+[^\\- \\t\\n\\r\\f\\v][^ \\t\\n\\r\\f\\v]*)?)*[ \\t\\n\\r\\f\\v]+commit|gh[ \\t\\n\\r\\f\\v]+pr[ \\t\\n\\r\\f\\v]+create)',
     ],
     # PATTERN_COMMS
-    'L:(^|[[:space:];|&("\'`])(sendmail|mailx|mutt|msmtp|swaks|mail)([[:space:];|&)"\'`,]|$)|mailto:|smtps?://|gws[[:space:]].*(messages[[:space:]]+send|send[[:space:]]+message|gmail[[:space:]].*(\\+send|drafts[[:space:]]+send|forwardingAddresses|updateAutoForwarding|delegates|filters))|osascript.*(Mail|Messages)|api\\.telegram\\.org|hooks\\.slack\\.com|slack\\.com/api/chat|api\\.sendgrid|api\\.mailgun|api\\.postmarkapp|api\\.resend|api\\.mailjet|api\\.brevo|smtp2go|api\\.sparkpost|api\\.elasticemail|zeptomail|mailchannels|email[.-][a-z0-9-]*\\.amazonaws|hooks\\.zapier|hook\\.[a-z0-9.]*make\\.com|integromat|graph\\.microsoft\\.com.*sendmail|gmail\\.googleapis\\.com.*messages/send|discord(app)?\\.com/api/webhooks|api\\.twilio\\.com|graph\\.facebook\\.com.*messages|whatsapp[_/-]?send|telegram[_/-]?send|smtplib|SMTP_SSL|http\\.client|git[[:space:]]+(send-email|imap-send)|\\+send([[:space:]]|$)|drafts[[:space:]]+send|sendUpdates|sendNotifications|permissions[[:space:]]+(create|update)|mailgun\\.net|nodemailer|wa\\.me/|whatsapp\\.com/send|whatsapp://|t\\.me/share|tg://msg|\\+(reply|forward)|spaces[[:space:]]+messages[[:space:]]+create': [
+    'L:(^|[[:space:];|&("\'`])(sendmail|mailx|mutt|msmtp|swaks|mail)([[:space:];|&)"\'`,]|$)|mailto:|smtps?://|gws[[:space:]].*(messages[[:space:]]+send|send[[:space:]]+message|gmail[[:space:]].*(\\+send|drafts[[:space:]]+send|forwardingAddresses|updateAutoForwarding|delegates|filters))|osascript.*(Mail|Messages)|api\\.telegram\\.org|hooks\\.slack\\.com|slack\\.com/api/chat|api\\.sendgrid|api\\.mailgun|api\\.postmarkapp|api\\.resend|api\\.mailjet|api\\.brevo|smtp2go|api\\.sparkpost|api\\.elasticemail|zeptomail|mailchannels|email[.-][a-z0-9-]*\\.amazonaws|hooks\\.zapier|hook\\.[a-z0-9.]*make\\.com|integromat|graph\\.microsoft\\.com.*sendmail|googleapis\\.com.*(messages|drafts)/send|chat\\.googleapis\\.com|discord(app)?\\.com/api/webhooks|api\\.twilio\\.com|graph\\.facebook\\.com.*messages|whatsapp[_/-]?send|telegram[_/-]?send|smtplib|SMTP_SSL|http\\.client|git[[:space:]]+(send-email|imap-send)|\\+send([[:space:]]|$)|drafts[[:space:]]+send|sendUpdates|sendNotifications|permissions[[:space:]]+(create|update)|mailgun\\.net|nodemailer|wa\\.me/|whatsapp\\.com/send|whatsapp://|t\\.me/share|tg://msg|\\+(reply|forward)|spaces[[:space:]]+messages[[:space:]]+create': [
         '(^|[ \\t\\n\\r\\f\\v;\\|\\&\\("\'`])(sendmail|mailx|mutt|msmtp|swaks|mail)([ \\t\\n\\r\\f\\v;\\|\\&\\)"\'`,]|\\Z)',
         'mailto:',
         'smtps?://',
@@ -38,7 +38,8 @@ REGEX = {
         'hook\\.[a-z0-9\\.]*make\\.com',
         'integromat',
         'graph\\.microsoft\\.com(?:(?!graph\\.microsoft\\.com).)*sendmail',
-        'gmail\\.googleapis\\.com(?:(?!gmail\\.googleapis\\.com).)*messages/send',
+        'googleapis\\.com(?:(?!googleapis\\.com).)*(messages|drafts)/send',
+        'chat\\.googleapis\\.com',
         'discord(app)?\\.com/api/webhooks',
         'api\\.twilio\\.com',
         'graph\\.facebook\\.com(?:(?!graph\\.facebook\\.com).)*messages',

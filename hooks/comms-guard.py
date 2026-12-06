@@ -4,7 +4,8 @@
 Chiede conferma (ask) sui comandi che invierebbero email o messaggi. Backstop
 concreto per la policy draft-first: nessun invio parte senza un si' della persona.
 Con gws contano +send, +reply, +reply-all, +forward, drafts send e i messaggi di Google Chat
-(chat +send, spaces messages create), dal 5/12/2026.
+(chat +send, spaces messages create), dal 5/12/2026. Con curl anche l'API di Gmail su
+www.googleapis.com, drafts/send e l'API di Google Chat.
 
 Fino al 15/10/2026 bloccava (exit 2). Il blocco insegnava al modello ad aggirare
 la regex: riscriveva il comando finché passava. Con ask la persona vede il
@@ -132,7 +133,10 @@ SEND_ENDPOINTS = re.compile(
     r"api\.elasticemail\.com|[a-z0-9.-]*\.zeptomail\.[a-z]+|api\.mailchannels\.net|"
     r"email[.-][a-z0-9-]*\.amazonaws\.com|"
     r"graph\.microsoft\.com/(?:(?!graph\.microsoft\.com/)\S)*/sendmail|"
-    r"gmail\.googleapis\.com/(?:(?!gmail\.googleapis\.com/)\S)*/messages/send|"
+    # 5/12/2026: l'API di Gmail risponde anche su www.googleapis.com, e drafts/send spedisce una bozza. Google Chat
+    # scrive in uno spazio con un POST su .../messages.
+    r"(?:gmail|www)\.googleapis\.com/(?:(?!googleapis\.com/)\S)*/(?:messages|drafts)/send|"
+    r"chat\.googleapis\.com/(?:(?!chat\.googleapis\.com/)\S)*/messages\b|"
     r"discord\.com/api/webhooks|discordapp\.com/api/webhooks|"
     r"api\.twilio\.com/(?:(?!api\.twilio\.com/)\S)*/Messages|"
     r"graph\.facebook\.com/(?:(?!graph\.facebook\.com/)\S)*/messages|"

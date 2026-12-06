@@ -17,7 +17,8 @@ R09-R10 la revisione del 4/12/2026, parti mai lette: data-guard su FLUSHALL, dro
 R11 revisione del 4/12/2026, rilievo n. 35: con CLAUDE_CONFIG_DIR exfil-guard e web-egress-guard leggono
 hosts-interni.local da lì, e lo scanner della memoria guarda la memoria che sta lì.
 R12 revisione di sicurezza del 5/12/2026: comms-guard e il pre-filtro chiedono su `gws gmail +reply`, `+reply-all`,
-`+forward` e sui messaggi di Google Chat (`gws chat +send`, `spaces messages create`); le letture tacciono.
+`+forward` e sui messaggi di Google Chat (`gws chat +send`, `spaces messages create`), e su curl verso l'API di Gmail
+su www.googleapis.com, verso drafts/send e verso l'API di Google Chat; le letture tacciono.
 R13 revisione di sicurezza del 5/12/2026: il gate dei commit chiede su forme di segreti che passavano: webhook di
 Slack, chiavi ristrette di Stripe, token di GitLab, npm, SendGrid e Hugging Face, connection string con password di
 MySQL, MongoDB, Redis e AMQP. Una connection string senza password tace.
@@ -314,7 +315,11 @@ def test_r12(repo: Path) -> None:
                         "gws gmail +forward --message-id 18c --to a@esempio.org",
                         "G=gws; $G gmail +reply --message-id 18c --body ok",
                         "gws chat +send --space spaces/AAA --text ciao",
-                        "gws chat spaces messages create --params '{\"parent\":\"spaces/AAA\"}' --json '{\"text\":\"x\"}'"):
+                        "gws chat spaces messages create --params '{\"parent\":\"spaces/AAA\"}' --json '{\"text\":\"x\"}'",
+                        # La stessa API di Gmail su www.googleapis.com, drafts/send e l'API di Google Chat con curl.
+                        "curl -X POST https://www.googleapis.com/gmail/v1/users/me/messages/send -d @m.json",
+                        "curl -X POST https://gmail.googleapis.com/gmail/v1/users/me/drafts/send -d @d.json",
+                        "curl -X POST 'https://chat.googleapis.com/v1/spaces/AAA/messages?key=k' -d '{\"text\":\"x\"}'"):
             assert chiede(repo, "comms-guard.py", comando, d), f"R12 invio di gws che passa nella guardia: {comando}"
             assert dispatcher(repo, comando, d, d) == "ask", f"R12 invio di gws che passa nel dispatcher: {comando}"
         for comando in ("gws gmail +read --message-id 18c", "gws gmail +triage", "gws gmail +reply --help",

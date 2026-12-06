@@ -28,7 +28,7 @@ sessioni e il modo di togliere Arturo. Le altre stanno qui:
 - La posta letta coi connettori di claude.ai non ha le intestazioni: lì `/monitor` non crea più todo da soli, e
   ogni email resta una proposta.
 - Chiedono conferma anche le risposte e gli inoltri con `gws gmail` (`+reply`, `+reply-all`, `+forward`) e i
-  messaggi di Google Chat. Il gate dei commit vede anche i webhook di Slack, i token di GitLab, npm, SendGrid e
+  messaggi di Google Chat, anche quando arrivano con curl alle API di Google. Il gate dei commit vede anche i webhook di Slack, i token di GitLab, npm, SendGrid e
   Hugging Face, le chiavi ristrette di Stripe e le password nelle connection string di MySQL, MongoDB, Redis e AMQP.
 - Il server accetta al massimo 20 segnalazioni al giorno da una rete e 10 da un'installazione. Prima una sola rete
   riempiva le 200 del giorno, e nessuno poteva più segnalare.
