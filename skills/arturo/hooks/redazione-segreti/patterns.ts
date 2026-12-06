@@ -41,6 +41,13 @@ export const PATTERNS: ReadonlyArray<readonly [RegExp, string]> = [
   [/authorization["']?\s*[:=]\s*["']?(?:bearer|basic|token)\s+([A-Za-z0-9\-_.~+/]{20,}=*)/gi, 'bearer-token'],
 ]
 
+// Link presigned (S3, R2, GCS): con la firma nella query, il link è il permesso a tempo che uno strumento
+// consegna per il caricamento. Passa intero: redatti, X-Amz-Credential (aws-key) e X-Amz-Security-Token
+// (generic-secret) rompevano il PUT dopo media_upload (segnalazione n. 118, #7053). La & può arrivare
+// come & dentro un JSON. Senza la firma il link non è presigned, e le regole sotto valgono.
+export const PRESIGNED =
+  /https?:\/\/[^\s"'<>]*?(?:[?&]|\\u0026)(?:X-Amz-Signature|X-Goog-Signature)=[0-9a-f]{32,}[^\s"'<>]*/gi
+
 // Stringa di connessione: si redige solo la password, utente e host restano leggibili. L'utente può
 // mancare (redis://:pw@host), e la password arriva all'ultima @ prima dell'host, così una @ dentro la
 // password non lascia fuori il resto (review del 7/11/2026, finding 66).
