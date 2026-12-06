@@ -36,6 +36,7 @@ R19 secondo giro della revisione, 6/12/2026: il ramo memoria approva un handoff 
 CLAUDE_CONFIG_DIR che non si chiama .claude, scritta per intero. Prima chiedeva sempre.
 R20 secondo giro della revisione, 6/12/2026: _MENZIONE_MEMORIA risponde in tempo lineare su un token con molte barre
 (5,5 secondi su 'a/' * 20000 prima del tetto).
+R21 gate su windows-latest, 6/12/2026: la config di CLAUDE_CONFIG_DIR con le \ si riconosce anche scritta con le /.
 
 Sulla base 69d7365 ogni controllo deve fallire con un AssertionError che comincia con il suo codice.
 
@@ -497,10 +498,27 @@ def test_r20(repo: Path) -> None:
         assert r.returncode == 0, f"R20 il ramo memoria non approva l'handoff accanto al token lungo: {r.stderr[-300:]!r}"
 
 
+def test_r21(repo: Path) -> None:
+    """Su windows-latest R18 era rosso: CLAUDE_CONFIG_DIR arriva con le \\ e il comando scrive la config con le /,
+    e la regex della config scritta per intero cercava solo la forma con le \\ (6/12/2026)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("forma_comando_r21", repo / "hooks" / "forma_comando.py")
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    scritta = getattr(modulo, "_config_scritta", None)
+    config = "C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\tmp3y\\config-lavoro"
+    comando = "open('C:/Users/RUNNER~1/AppData/Local/Temp/tmp3y/config-lavoro/settings.json', 'w')"
+    assert scritta is not None and re.search(scritta(config) + r"/[\w./-]+", comando), \
+        "R21 la config scritta per intero con le / non si riconosce se CLAUDE_CONFIG_DIR ha le \\"
+    assert not re.search(scritta(config) + r"/[\w./-]+", "C:/Users/RUNNER~1/AppData/Local/Temp/tmp3y/config-lavoroX/a"), \
+        "R21 una cartella col nome più lungo conta come la config"
+
+
 TESTS = {"R01": test_r01, "R02": test_r02, "R03": test_r03, "R04": test_r04, "R05": test_r05, "R06": test_r06,
          "R07": test_r07, "R08": test_r08, "R09": test_r09, "R10": test_r10, "R11": test_r11,
          "R12": test_r12, "R13": test_r13, "R14": test_r14, "R15": test_r15,
-         "R16": test_r16, "R17": test_r17, "R18": test_r18, "R19": test_r19, "R20": test_r20}
+         "R16": test_r16, "R17": test_r17, "R18": test_r18, "R19": test_r19, "R20": test_r20,
+         "R21": test_r21}
 
 
 def main() -> int:
