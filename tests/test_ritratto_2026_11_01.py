@@ -535,10 +535,31 @@ def caso_rt07(b: Banco) -> None:
     assert "MARCATORE-GRANDE" not in scan, "RT07 letto il file da 6 MB"
 
 
+# Il python3 di Apple (Command Line Tools) ha sys.pycache_prefix in ~/Library/Caches/com.apple.python: lì compila
+# la libreria standard, che sta in una cartella non scrivibile, prima che ritratto.py spenga il bytecode. È
+# l'interprete, non lo script (gate del 6/12/2026: RT08 rosso anche su dev). Il bytecode dei file della HOME
+# finta finisce nella stessa cartella, sotto il percorso della HOME: quello resta visibile.
+CACHE_APPLE = "Library/Caches/com.apple.python"
+
+
+def _cache_apple(k: str, home: Path) -> bool:
+    """Vero per la cache di Apple della libreria standard: fuori dal ramo che rispecchia la HOME finta."""
+    if not (k == CACHE_APPLE or k.startswith(CACHE_APPLE + "/")):
+        return False
+    for h in {home.as_posix(), Path(os.path.realpath(home)).as_posix()}:
+        specchio = f"{CACHE_APPLE}/{h.lstrip('/')}"
+        if k == specchio or k.startswith(specchio + "/"):
+            return False
+    return True
+
+
 def caso_rt08(b: Banco) -> None:
     nuovi = sorted(set(b.dopo) - set(b.prima))
     spariti = sorted(set(b.prima) - set(b.dopo))
     cambiati = sorted(k for k in set(b.prima) & set(b.dopo) if b.prima[k] != b.dopo[k])
+    if any(_cache_apple(k, b.home) for k in nuovi + cambiati):
+        nuovi = [k for k in nuovi if not _cache_apple(k, b.home) and k != "Library/Caches"]
+        cambiati = [k for k in cambiati if not _cache_apple(k, b.home) and k not in ("Library", "Library/Caches")]
     assert not (nuovi or spariti or cambiati), \
         f"RT08 HOME cambiata: nuovi {nuovi[:5]}, spariti {spariti[:5]}, cambiati {cambiati[:5]}"
 
