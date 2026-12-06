@@ -17,6 +17,8 @@ HS09 radice a 0.2.9, la sessione gira da 0.2.10: il confronto è numerico, radic
 HS10-HS11 (revisione del 10/11/2026, FIN-10), rossi sulla base 985856f e sulle basi più vecchie:
 HS10 la chiusura da una sottocartella di un repo senza CLAUDE.md mostra il promemoria (radice da rev-parse);
 HS11 la chiusura fuori da un progetto lancia lo stesso le aggiunte personali (personale/session-end.sh).
+HS12 (revisione del 4/12/2026, rilievo n. 21) su resume l'avvio non ripete le regole fisse (CONTEXT, SEGNALA),
+     che la trascrizione ripresa ha già; all'avvio normale le dà. Rosso su tutte le basi qui sotto.
 
 Invariante (verde su ogni base): HS01.
 Sulla base 749e18d sono rossi HS02, HS03, HS04 e HS06-HS09 (radice non c'era ancora).
@@ -34,13 +36,13 @@ import tempfile
 import time
 from pathlib import Path
 
-CASI = ["HS01", "HS02", "HS03", "HS04", "HS05", "HS06", "HS07", "HS08", "HS09", "HS10", "HS11"]
-DISCRIMINANTI = {"749e18d": ["HS02", "HS03", "HS04", "HS06", "HS07", "HS08", "HS09", "HS10", "HS11"],
-                 "c8b3a55": ["HS05", "HS10", "HS11"], "985856f": ["HS10", "HS11"]}
+CASI = ["HS01", "HS02", "HS03", "HS04", "HS05", "HS06", "HS07", "HS08", "HS09", "HS10", "HS11", "HS12"]
+DISCRIMINANTI = {"749e18d": ["HS02", "HS03", "HS04", "HS06", "HS07", "HS08", "HS09", "HS10", "HS11", "HS12"],
+                 "c8b3a55": ["HS05", "HS10", "HS11", "HS12"], "985856f": ["HS10", "HS11", "HS12"]}
 if os.name == "nt":
     # Prima dell'1/12/2026 (#6455) su Windows il puntatore usciva nella forma di Git Bash (/tmp/...): sulla
     # base c8b3a55 sono rossi tutti i casi della radice, non solo HS05.
-    DISCRIMINANTI["c8b3a55"] = ["HS05", "HS06", "HS07", "HS08", "HS09", "HS10", "HS11"]
+    DISCRIMINANTI["c8b3a55"] = ["HS05", "HS06", "HS07", "HS08", "HS09", "HS10", "HS11", "HS12"]
 BASH = shutil.which("bash") or "bash"
 
 
@@ -156,6 +158,23 @@ def prova_fuori(fine: str) -> list[str]:
     return rossi
 
 
+def prova_ripresa(avvio: str) -> list[str]:
+    """HS12: le righe CONTEXT e SEGNALA escono all'avvio e non su resume."""
+    with tempfile.TemporaryDirectory() as tmp:
+        home, progetto = Path(tmp, "home"), Path(tmp, "progetto")
+        (home / ".claude" / "session-env").mkdir(parents=True)
+        progetto.mkdir()
+        fisse = ("CONTEXT:", "SEGNALA:")
+        primo = lancia("session-start.sh", avvio, home, progetto, {"source": "startup", "session_id": "hs12"}).stdout
+        ripresa = lancia("session-start.sh", avvio, home, progetto, {"source": "resume", "session_id": "hs12"}).stdout
+        mancano = [f for f in fisse if f not in primo]
+        ripetute = [f for f in fisse if f in ripresa]
+        if mancano or ripetute or "DIRECTORY:" not in ripresa:
+            return [f"HS12 all'avvio mancano {mancano}, su resume tornano {ripetute}, DIRECTORY su resume "
+                    f"{'DIRECTORY:' in ripresa}"]
+    return []
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--repo", default=str(Path(__file__).resolve().parents[1]))
@@ -170,7 +189,7 @@ def main() -> int:
         return (repo / "hooks" / nome).read_text(encoding="utf-8")
 
     rossi = (prova(testo("session-end.sh"), testo("session-start.sh")) + prova_radice(testo("session-start.sh"))
-             + prova_fuori(testo("session-end.sh")))
+             + prova_fuori(testo("session-end.sh")) + prova_ripresa(testo("session-start.sh")))
     if argomenti.baseline_ref:
         codici = [r.split()[0] for r in rossi]
         attesi = DISCRIMINANTI.get(argomenti.baseline_ref[:7])

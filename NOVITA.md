@@ -30,6 +30,11 @@ sessioni e il modo di togliere Arturo. Le altre stanno qui:
 - A ogni modifica una prova fa il giro di una persona nuova su un computer pulito, anche su Linux.
 - Escono anche un solo suono dentro Volta, un avvio più veloce (i passi Python in due processi invece di una
   dozzina) e la regola del worktree nel contesto di una sessione isolata.
+- Con una seconda config di Claude Code (`CLAUDE_CONFIG_DIR`) Arturo resta in quella cartella: l'avvio non
+  scrive più in `~/.claude`, la barra in basso trova il codice e la sandbox apre le cartelle della config in uso.
+- Su resume l'avvio non ripete le regole fisse che la conversazione ripresa ha già. La guardia sulle scritture
+  della config vede anche i percorsi di Linux e WSL, e si ferma dove si ferma git (`GIT_CEILING_DIRECTORIES`).
+- Il README dice quali sistemi provano i banchi automatici, e quali no.
 
 **Il principio dietro**: chi parte da zero deve trovare lo stesso Arturo di chi lo usa da mesi.
 

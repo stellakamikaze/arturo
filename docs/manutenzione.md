@@ -100,7 +100,7 @@ Una modifica è pronta per il rilascio quando passano tutte e quattro le cose:
    persona nuova con la CLI vera di Claude Code: `CLAUDE_CONFIG_DIR` vuota e fuori da `~/.claude`, HOME finta,
    TMPDIR dentro un repository git, sandbox accesa. Installa il plugin generato dal repository, fa il primo
    avvio, applica le impostazioni, aggiorna e toglie Arturo coi comandi della sezione "Come si toglie" del
-   README, presi dal README così come sono scritti. Gira in fila nel gate (PP01-PP07, coi veleni), quindi a
+   README, presi dal README così come sono scritti. Gira in fila nel gate (PP01-PP10, coi veleni), quindi a
    ogni rilascio sui tre sistemi, e su Linux a ogni push su `dev` e a ogni pull request
    (`.github/workflows/profilo-pulito.yml`, con la versione di Claude Code fissata). Un difetto che la prova
    trova fuori dal suo componente entra in `APERTI` col numero del rilievo: esce come riga `APERTO` e non fa

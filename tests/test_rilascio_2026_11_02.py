@@ -260,7 +260,17 @@ def test_rl09(repo: Path) -> None:
     with cartella_prova() as d:
         env = {**ambiente(Path(d) / "home"), "TMPDIR": d, "TEMP": d, "TMP": d}
         avvisi = []
-        for _ in range(7):  # primo avviso, poi 5 giri di attesa, poi il secondo
+        # Il numero di giri segue DEBOUNCE_CALLS di context-monitor.py: era 5, dal 6/12/2026 è 15 (#7257).
+        # Su una base vecchia la costante sta ancora in context-monitor.js.
+        attesa = 5
+        for nome in ("context-monitor.py", "context-monitor.js"):
+            sorgente = repo / "hooks" / nome
+            trovata = sorgente.is_file() and re.search(r"DEBOUNCE_CALLS = (\d+)", sorgente.read_text(encoding="utf-8"))
+            if trovata:
+                attesa = int(trovata.group(1))
+                break
+        giri = attesa + 2
+        for _ in range(giri):  # primo avviso, poi i giri di attesa, poi il secondo
             (Path(d) / "claude-ctx-s9.json").write_text(json.dumps(
                 {"session_id": "s9", "remaining_percentage": 30, "used_pct": 70,
                  "timestamp": int(time.time())}), encoding="utf-8")
@@ -268,7 +278,7 @@ def test_rl09(repo: Path) -> None:
                                text=True, encoding="utf-8", capture_output=True, env=env, timeout=30)
             if r.stdout.strip():
                 avvisi.append(json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"])
-        assert len(avvisi) == 2, f"RL09 attesi due avvisi in sette giri, arrivati {len(avvisi)}: {avvisi}"
+        assert len(avvisi) == 2, f"RL09 attesi due avvisi in {giri} giri, arrivati {len(avvisi)}: {avvisi}"
         assert all("/fine" in a for a in avvisi) and "/clear" in avvisi[0] and "non ripeterli" not in avvisi[0], \
             f"RL09 il primo avviso non propone /fine con /clear e /inizio: {avvisi[0]!r}"
         assert "non ripeterli" in avvisi[1] and "proponi /fine" in avvisi[1], \

@@ -27,13 +27,13 @@ PP06 l'aggiornamento: `claude plugin update` porta la versione nuova, l'avvio do
 PP07 la disinstallazione: i comandi della sezione "Come si toglie" del README, eseguiti così come sono scritti,
      tolgono plugin, catalogo, permessi, hook e barra; i todo della persona restano.
 
-Tre controlli sono rilievi aperti di questa revisione, fuori dal perimetro di questo banco (hooks/, bin/,
-settings.json). Finché sono in APERTI escono come riga "APERTO" e non fanno rosso; quando la correzione arriva
-la riga dice "CHIUSO": allora la voce si toglie da APERTI e il controllo diventa obbligatorio. Con --severo
-sono obbligatori da subito.
 PP08 con CLAUDE_CONFIG_DIR l'avvio non scrive niente in ~/.claude (rilievo n. 35).
 PP09 la barra in basso, lanciata come la lancia Claude Code, trova il codice di Arturo anche con CLAUDE_CONFIG_DIR.
 PP10 le cartelle di allowWrite della sandbox stanno nella config in uso, non in ~/.claude (rilievi n. 28 e 35).
+
+PP08-PP10 sono nati come rilievi aperti e sono chiusi dal 5/12/2026 (secondo giro della revisione). Un rilievo
+nuovo può entrare in APERTI: lì esce come riga "APERTO" e non fa rosso, finché la riga dice "CHIUSO". Con
+--severo anche APERTI è obbligatorio.
 
 Con --avvelena una copia del repository rotta in un punto alla volta deve far fallire il caso che lo sorveglia.
 Solo libreria standard, Python 3.8 o successivo. Nessun modello, nessuna rete.
@@ -58,13 +58,9 @@ import salti_windows  # noqa: E402
 CLAUDE = shutil.which("claude")
 # Il bash del PATH: un "bash" senza percorso, su Windows, apre il bash.exe di WSL in System32 (#6455).
 BASH = shutil.which("bash") or "bash"
-OBBLIGATORI = ("PP01", "PP02", "PP03", "PP04", "PP05", "PP06", "PP07")
+OBBLIGATORI = ("PP01", "PP02", "PP03", "PP04", "PP05", "PP06", "PP07", "PP08", "PP09", "PP10")
 # Rilievi aperti: codice -> perché non è ancora obbligatorio. Una voce si toglie quando la riga dice CHIUSO.
-APERTI = {
-    "PP08": "rilievo n. 35: con CLAUDE_CONFIG_DIR l'avvio scrive ancora in ~/.claude (hooks/session-start.sh)",
-    "PP09": "rilievo nuovo: la barra in basso legge ~/.claude/arturo/radice anche con CLAUDE_CONFIG_DIR (settings.json)",
-    "PP10": "rilievi n. 28 e 35: allowWrite della sandbox indica ~/.claude anche con CLAUDE_CONFIG_DIR (bin/sandbox.py)",
-}
+APERTI: Dict[str, str] = {}
 # Le variabili di una sessione aperta puntano alla config vera: ai processi della prova non arrivano.
 VIA = ("CLAUDE_CONFIG_DIR", "CLAUDE_PLUGIN_ROOT", "CLAUDE_PLUGIN_DATA", "CLAUDE_ENV_FILE", "CLAUDE_PROJECT_DIR",
        "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "ARTURO_CODICE", "ARTURO_RADICE", "ARTURO_SESSIONE")
@@ -239,14 +235,19 @@ def pp04(p: Profilo) -> None:
 
 
 def scrivibili(p: Profilo) -> List[Path]:
-    """Dove un comando può scrivere con la sandbox accesa: lavoro, TMPDIR e allowWrite. Qui ~/.claude vale la
-    config in uso: che allowWrite la indichi davvero lo controlla PP10."""
+    """Dove un comando può scrivere con la sandbox accesa: lavoro, TMPDIR e allowWrite. Conta solo una voce
+    dentro la config in uso; un ~/.claude rimasto vale la config, ma PP10 lo boccia."""
     voci = ((p.settings().get("sandbox") or {}).get("filesystem") or {}).get("allowWrite") or []
     fuori = [p.lavoro]
+    config = p.config.resolve()
     for v in voci:
         v = v.replace("\\", "/")
         if v.startswith("~/.claude"):
             fuori.append(p.config / v[len("~/.claude"):].lstrip("/"))
+            continue
+        voce = Path(str(p.casa) + v[1:]) if v.startswith("~/") else Path(v)
+        if voce.is_absolute() and (voce.resolve() == config or config in voce.resolve().parents):
+            fuori.append(voce)
     return fuori
 
 
@@ -416,6 +417,11 @@ VELENI = (
     ("PP04", "bin/impostazioni.py", 'copia = orsa() / "settings.json.prima-di-arturo"',
      'copia = orsa() / "settings.json.copia"', "copia di prima"),
     ("PP05", "bin/sandbox.py", '    "enabled": True,\n', '    "enabled": False,\n', "non è accesa"),
+    ("PP08", "hooks/session-start.sh", 'date +%F > "$ORSA_RADICE/arturo/rotazione-avviso-visto"',
+     'mkdir -p "$HOME/.claude/arturo" && date +%F > "$HOME/.claude/arturo/rotazione-avviso-visto"', "scrive in ~/.claude"),
+    ("PP09", "bin/impacchetta.py", 'CONFIG_IN_USO = "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"', 'CONFIG_IN_USO = "$HOME/.claude"',
+     "non trova il codice"),
+    ("PP10", "bin/sandbox.py", "            valore = in_orsa(valore)\n", "            pass\n", "indica ~/.claude"),
     ("PP07", "README.md", "claude plugin uninstall arturo@arturo\nclaude plugin marketplace remove arturo\n",
      "claude plugin marketplace remove arturo\n", "non dice"),
 )

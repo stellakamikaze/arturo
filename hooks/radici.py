@@ -6,6 +6,8 @@ proprio codice in ~/.claude/bin o ~/.claude/hooks funziona solo col clone: passa
 
   radice_arturo()   la cartella del codice: quella sopra questo file (hooks/..), in tutti e due i layout.
   radice_orsa()     la cartella della persona: CLAUDE_CONFIG_DIR se c'è, altrimenti ~/.claude.
+  in_orsa(testo)    un percorso scritto "~/.claude/..." portato nella config in uso, per i file che
+                    Claude Code legge senza espandere variabili (allowWrite della sandbox).
   comando_arturo()  "python3 ~/.claude/bin/arturo" col clone, il percorso vero col plugin: per i
                     messaggi che dicono alla persona quale comando lanciare.
   file_locale(nome) una preferenza della persona (*.local): ~/.claude/arturo/<nome>, o il vecchio
@@ -288,6 +290,18 @@ def _corto(percorso: Path) -> str:
         if testo == casa or testo.startswith(casa + os.sep):
             return "~" + testo[len(casa):].replace(os.sep, "/")
     return testo.replace(os.sep, "/")
+
+
+def in_orsa(testo: str) -> str:
+    """Il percorso "~/.claude/x" nella config in uso: uguale senza CLAUDE_CONFIG_DIR, "~/altra/x" o "/dove/x" con.
+    Un testo che non comincia con ~/.claude resta com'è, quindi rifarlo non cambia niente."""
+    if not isinstance(testo, str):
+        return testo
+    normale = testo.replace("\\", "/")
+    if normale != "~/.claude" and not normale.startswith("~/.claude/"):
+        return testo
+    resto = normale[len("~/.claude"):].lstrip("/")
+    return _corto(radice_orsa() / resto if resto else radice_orsa())
 
 
 def comando_arturo() -> str:

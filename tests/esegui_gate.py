@@ -435,7 +435,8 @@ def elenchi_incompleti(root: Path, a: argparse.Namespace) -> List[str]:
 
 def repo_sopra(cartella: Path) -> Optional[Path]:
     """Il primo repository git che contiene la cartella, cercato come lo cercano le guardie: risalendo il disco fino
-    a una .git. Le guardie non leggono GIT_CEILING_DIRECTORIES, quindi quel limite non basta."""
+    a una .git. Dal 5/12/2026 forma_comando.py rispetta GIT_CEILING_DIRECTORIES (R14 di test_guardie_minori), ma
+    i banchi non lo impostano tutti: la cartella fuori da git resta la regola."""
     p = Path(os.path.abspath(str(cartella)))
     try:
         p = p.resolve()
