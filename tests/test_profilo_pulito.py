@@ -427,11 +427,17 @@ VELENI = (
 )
 
 
+# Su Windows `arturo sandbox accendi` non scrive la sandbox: i veleni di bin/sandbox.py non hanno cosa rompere.
+# PP10 resta provato sulle voci di allowWrite che scrive `arturo impostazioni applica` (gate di rilascio del 6/12/2026).
+SENZA_WINDOWS = {"PP05": "su Windows accendi non arriva a scrivere enabled: niente da rompere",
+                 "PP10": "su Windows accendi non scrive la sandbox: bin/sandbox.py non arriva a in_orsa"}
+
+
 def avvelena(repo: Path) -> int:
     inerti = []
     for codice, rel, vecchio, nuovo, motivo in VELENI:
-        if codice == "PP05" and sys.platform == "win32":
-            salti_windows.dichiara("veleno PP05", "su Windows accendi non arriva a scrivere enabled: niente da rompere")
+        if codice in SENZA_WINDOWS and sys.platform == "win32":
+            salti_windows.dichiara(f"veleno {codice}", SENZA_WINDOWS[codice])
             continue
         copia = Path(tempfile.mkdtemp(prefix="arturo-profilo-veleno.")) / "repo"
         try:
@@ -451,7 +457,7 @@ def avvelena(repo: Path) -> int:
         finally:
             shutil.rmtree(copia.parent, ignore_errors=True)
     assert not inerti, "veleni che non attaccano:\n" + "\n".join(inerti)
-    fatti = [v[0] for v in VELENI if not (v[0] == "PP05" and sys.platform == "win32")]
+    fatti = [v[0] for v in VELENI if not (v[0] in SENZA_WINDOWS and sys.platform == "win32")]
     print(f"VELENI_ROSSI={','.join(fatti)} veleni={len(fatti)}")
     return 0
 

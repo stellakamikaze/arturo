@@ -9,12 +9,15 @@ AP01 i git lanciati dall'hook stesso sono al massimo 6 (erano 14);
 AP02 cat, sed, grep, tr, wc, head, tail, basename, dirname e date lanciati dall'hook sono al massimo 2;
 AP03 gli avvisi restano: HEAD scollegato, file della config modificati contati giusti, rebase a metà nel
      progetto e nella config, commit avanti, righe del file dei comandi scritte una volta sola, compact.
+AP04 la cartella dell'hook si ricava anche da un percorso con le barre rovesciate, come arriva su Windows
+     (C:\\...\\hooks\\session-start.sh). Senza, il gate di rilascio del 6/12/2026 era rosso su Windows in molti banchi:
+     l'avvio prendeva come codice di Arturo la cartella sopra il progetto.
 
 Il conto passa da piccoli involucri sh nel PATH, che scrivono il proprio nome in un registro. La HOME di prova ha
 solo l'hook, senza passi Python e senza personale/session-start.sh: ogni riga del registro è un processo
 dell'hook. Su Windows AP01 e AP02 si saltano: lì gli involucri sh al posto dei .exe non sono provati.
 
-Invariante (verde anche sulla base): AP03.
+Invarianti (verdi anche sulla base): AP03 e AP04. Sulla base la riga del case non c'è, e AP04 non ha cosa provare.
 Sulla base 2aa044a sono rossi AP01 e AP02.
 """
 from __future__ import annotations
@@ -32,7 +35,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from salti_windows import attesi_senza_salti, dichiara  # noqa: E402
 
-CASI = ["AP01", "AP02", "AP03"]
+CASI = ["AP01", "AP02", "AP03", "AP04"]
 DISCRIMINANTI = ["AP01", "AP02"]
 BASH = shutil.which("bash") or "bash"
 GIT = shutil.which("git") or "git"
@@ -217,8 +220,35 @@ def caso_avvisi(repo: Path) -> list:
     return rossi
 
 
+def caso_cartella(repo: Path) -> list:
+    """La riga del case che ricava la cartella dell'hook, provata con i percorsi di Windows e di macOS.
+
+    Codice e percorsi stanno in uno script, non sulla riga di comando: su Windows la riga di comando di bash
+    riscrive le barre rovesciate e i percorsi /c/..., e il caso provava un'altra cosa."""
+    riga = next((r for r in (repo / "hooks" / "session-start.sh").read_text(encoding="utf-8").splitlines()
+                 if r.startswith('case "${BASH_SOURCE[0]}"')), None)
+    if riga is None:
+        return []
+    codice = riga.replace('"${BASH_SOURCE[0]}"', '"$p"').replace("${BASH_SOURCE[0]%", "${p%")
+    attesi = [("C:\\a b\\arturo\\hooks\\session-start.sh", "C:\\a b\\arturo\\hooks"),
+              ("/c/a b/arturo/hooks/session-start.sh", "/c/a b/arturo/hooks"),
+              ("session-start.sh", "."), ("/session-start.sh", "/")]
+    corpo = "".join(f"p='{percorso}'\n{codice}\nprintf '%s\\n' \"${{_qui:-/}}\"\n" for percorso, _ in attesi)
+    rossi = []
+    with tempfile.TemporaryDirectory() as d:
+        script = Path(d) / "cartella.sh"
+        script.write_bytes(corpo.encode("utf-8"))
+        r = subprocess.run([BASH, str(script)], capture_output=True, text=True, encoding="utf-8")
+    uscite = r.stdout.splitlines()
+    for i, (percorso, attesa) in enumerate(attesi):
+        trovata = uscite[i] if i < len(uscite) else None
+        if trovata != attesa:
+            rossi.append(f"AP04 da {percorso!r} la cartella dell'hook è {trovata!r}, attesa {attesa!r} {r.stderr[-200:]!r}")
+    return rossi
+
+
 def prova(repo: Path) -> list:
-    return caso_processi(repo) + caso_avvisi(repo)
+    return caso_processi(repo) + caso_avvisi(repo) + caso_cartella(repo)
 
 
 def main() -> int:

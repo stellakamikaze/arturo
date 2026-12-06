@@ -503,11 +503,15 @@ def rb21(repo: Path, tmp: Path) -> list:
 def prova(repo: Path) -> list:
     rossi = []
     for caso in (rb11, rb12, rb13, rb14, rb15, rb16, rb17, rb18, rb19, rb20, rb21):
-        with tempfile.TemporaryDirectory(prefix="arturo-rb-") as tmp:
-            try:
-                rossi += caso(repo, Path(tmp))
-            except (FileNotFoundError, subprocess.CalledProcessError, AssertionError) as e:
-                rossi.append(f"{caso.__name__.upper()} il banco si è fermato: {type(e).__name__}: {str(e)[-300:]}")
+        # La cartella si toglie ignorando gli errori: su Windows un processo lanciato in background da session-end.sh
+        # (RB21) può tenerla ancora come cartella di lavoro, e la pulizia fermava il banco (gate del 6/12/2026).
+        tmp = tempfile.mkdtemp(prefix="arturo-rb-")
+        try:
+            rossi += caso(repo, Path(tmp))
+        except (FileNotFoundError, subprocess.CalledProcessError, AssertionError) as e:
+            rossi.append(f"{caso.__name__.upper()} il banco si è fermato: {type(e).__name__}: {str(e)[-300:]}")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
     return rossi
 
 
