@@ -36,7 +36,8 @@ R19 secondo giro della revisione, 6/12/2026: il ramo memoria approva un handoff 
 CLAUDE_CONFIG_DIR che non si chiama .claude, scritta per intero. Prima chiedeva sempre.
 R20 secondo giro della revisione, 6/12/2026: _MENZIONE_MEMORIA risponde in tempo lineare su un token con molte barre
 (5,5 secondi su 'a/' * 20000 prima del tetto).
-R21 gate su windows-latest, 6/12/2026: la config di CLAUDE_CONFIG_DIR con le \ si riconosce anche scritta con le /.
+R21 gate su windows-latest, 6/12/2026: la config di CLAUDE_CONFIG_DIR con le barre rovesciate si riconosce anche
+scritta con le barre in avanti.
 
 Sulla base 69d7365 ogni controllo deve fallire con un AssertionError che comincia con il suo codice.
 
@@ -504,7 +505,11 @@ def test_r21(repo: Path) -> None:
     import importlib.util
     spec = importlib.util.spec_from_file_location("forma_comando_r21", repo / "hooks" / "forma_comando.py")
     modulo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modulo)
+    # Sulla base della controprova il modulo non si carica da solo: senza la funzione, R21 è rosso col suo codice.
+    try:
+        spec.loader.exec_module(modulo)
+    except Exception:
+        pass
     scritta = getattr(modulo, "_config_scritta", None)
     config = "C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\tmp3y\\config-lavoro"
     comando = "open('C:/Users/RUNNER~1/AppData/Local/Temp/tmp3y/config-lavoro/settings.json', 'w')"
