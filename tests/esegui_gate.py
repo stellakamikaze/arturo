@@ -19,11 +19,16 @@ un giro solo dice ogni rosso.
       più lunghi, coi tempi dell'ultimo giro. I banchi di --in-fila girano dopo, uno alla volta: sotto
       carico danno rossi che da soli passano (T22, SM04: per questo c'è il lucchetto, #4360).
       Con --rossi rifà solo i lavori rossi dell'ultimo giro e stampa PARZIALE: non vale per un rilascio.
-      Con --toccati fa girare solo i lavori con una fonte fra i file cambiati (git diff HEAD più i nuovi
+      Con --toccati fa girare solo i lavori con una fonte fra i file cambiati (git diff dalla base più i nuovi
       non ignorati) e stampa PARZIALE allo stesso modo. Senza --rilascio i veleni oltre VELENO_PESANTE secondi in
       tests/gate-pesi.json non girano: li rifà il gate del tag (1/12/2026). Con ARTURO_GATE_BASE=<commit> il confronto parte da
       quel commit e non da HEAD: la CI lo usa sul push a dev, dove i cambi sono già in commit (revisione
       del 22/11/2026, A1). Un commit che non esiste ferma il gate: senza base il giro sarebbe vuoto e verde.
+      Senza la variabile la base è `git merge-base origin/dev HEAD` (5/12/2026): con HEAD un ramo coi cambi
+      già in commit dava un giro vuoto e verde. Senza origin/dev il gate si ferma e chiede la variabile.
+
+  esegui_gate.py base --root R
+      Stampa la base di --toccati con la stessa regola: verifica-allineamento.sh la usa per i test del server.
       Esce 1 se un lavoro è rosso, dopo averli fatti girare tutti.
       Con --parte I/N fa girare solo la parte I di N (24/11/2026): la CI divide il gate su più computer
       per sistema. Ogni parte sceglie i suoi lavori con la stessa regola (dividi), così le N parti
@@ -250,13 +255,32 @@ def git_z(root: Path, *args: str) -> List[str]:
     return [r for r in p.stdout.decode("utf-8", "replace").split("\0") if r] if p.returncode == 0 else []
 
 
-def cambiati(root: Path) -> Set[str]:
-    """I file cambiati rispetto a HEAD, o al commit di ARTURO_GATE_BASE, coi nuovi non ignorati: path relativi
-    alla radice, con "/"."""
-    base = os.environ.get(BASE_TOCCATI, "").strip() or "HEAD"
+# Senza ARTURO_GATE_BASE la base è il punto in cui il ramo si stacca da qui (revisione del 4/12/2026, secondo giro).
+RAMO_BASE = "origin/dev"
+
+
+def base_toccati(root: Path) -> str:
+    """Il commit da cui --toccati confronta: ARTURO_GATE_BASE, oppure `git merge-base origin/dev HEAD`.
+
+    Fino al 5/12/2026 senza la variabile la base era HEAD: su un ramo coi cambi già in commit il diff era vuoto,
+    nessun lavoro girava e il gate diceva verde. Senza la variabile e senza origin/dev il gate si ferma."""
+    base = os.environ.get(BASE_TOCCATI, "").strip()
+    if not base:
+        mb = subprocess.run(["git", "-C", str(root), "merge-base", RAMO_BASE, "HEAD"], capture_output=True,
+                            text=True, encoding="utf-8", errors="replace")
+        base = mb.stdout.strip() if mb.returncode == 0 else ""
+        if not base:
+            raise SystemExit(f"FAIL: --toccati senza {BASE_TOCCATI} e senza {RAMO_BASE} in {root}: non so da quale "
+                             f"commit partono i tuoi cambi. Lancia con {BASE_TOCCATI}=<commit> ({BASE_TOCCATI}=HEAD "
+                             "se i cambi non sono ancora in commit)")
     if subprocess.run(["git", "-C", str(root), "rev-parse", "-q", "--verify", f"{base}^{{commit}}"],
                       capture_output=True).returncode != 0:
         raise SystemExit(f"FAIL: {BASE_TOCCATI}={base} non è un commit di {root}: --toccati non sa cosa è cambiato")
+    return base
+
+
+def cambiati(root: Path, base: str) -> Set[str]:
+    """I file cambiati rispetto al commit `base`, coi nuovi non ignorati: path relativi alla radice, con "/"."""
     return set(git_z(root, "diff", base, "--name-only")) | set(git_z(root, "ls-files", "--others",
                                                                        "--exclude-standard"))
 
@@ -450,7 +474,10 @@ def sintassi(repo: Path, cartella: Path) -> int:
     if not shell or not js or not py:
         print(f"FAIL: sintassi senza file (shell={len(shell)} py={len(py)} js={len(js)})")
         return 1
-    lavori = [(["bash", "-n", str(repo / f)], f) for f in shell]
+    # Il bash del PATH, quello che lancia il gate. Un "bash" senza percorso, su Windows, apre il bash.exe di WSL in
+    # System32 prima del PATH (#6455): senza distribuzioni ogni .sh era rosso (gate di rilascio del 5/12/2026).
+    bash = shutil.which("bash") or "bash"
+    lavori = [([bash, "-n", str(repo / f)], f) for f in shell]
     for f in js:
         if f.endswith(".workflow.js"):
             # Uno script del tool Workflow gira come corpo di una funzione async: "export const meta", await e return
@@ -571,7 +598,10 @@ def esegui(a: argparse.Namespace) -> int:
         paralleli = [x for x in paralleli if x.id in prima]
         in_fila = [x for x in in_fila if x.id in prima]
     if a.toccati:
-        mossi = cambiati(root)
+        base = base_toccati(root)
+        print(f"BASE DI --toccati: {base}" + ("" if os.environ.get(BASE_TOCCATI, "").strip()
+                                              else f" (merge-base con {RAMO_BASE})"), flush=True)
+        mossi = cambiati(root, base)
         paralleli = [x for x in paralleli if fonti.di(x.banco) & mossi]
         in_fila = [x for x in in_fila if fonti.di(x.banco) & mossi]
         if not rilascio:
@@ -693,6 +723,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     s.add_argument("--cartella", required=True, help="dove scrivere i .pyc e le copie avvolte")
     g = sub.add_parser("fuori-da-git")
     g.add_argument("cartella")
+    b = sub.add_parser("base")
+    b.add_argument("--root", required=True)
     w = sub.add_parser("pesi")
     w.add_argument("--root", required=True)
     w.add_argument("log", nargs="+")
@@ -703,6 +735,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         return sintassi(Path(a.root).resolve(), Path(a.cartella))
     if a.cmd == "fuori-da-git":
         return fuori_da_git(Path(a.cartella))
+    if a.cmd == "base":
+        print(base_toccati(Path(a.root).resolve()))
+        return 0
     if a.cmd == "copia":
         copia(a.sorgente, a.dest)
         return 0

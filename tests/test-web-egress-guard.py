@@ -108,6 +108,14 @@ def assert_candidate(repo: Path) -> None:
     # Il matcher è facoltativo: un hook di terzi senza (iTerm2 cc-status) vale per ogni strumento.
     matchers = [item.get("matcher", "") for item in settings["hooks"]["PreToolUse"]]
     assert any("mcp__playwright-ff__browser_navigate" in matcher for matcher in matchers), "matcher Firefox assente"
+    # Il docstring dice i canali veri (revisione del 4/12/2026, codice morto 6): exfil-guard non guarda più i POST
+    # generici, e il matcher in hooks/hub.py ha anche Firefox.
+    import ast
+    doc = ast.get_docstring(ast.parse((repo / "hooks" / "web-egress-guard.py").read_text(encoding="utf-8"))) or ""
+    assert "curl/wget POST" not in doc, "docstring: exfil-guard non guarda più i POST generici di curl e wget"
+    for canale in ("WebFetch", "jina", "tavily", "browser_navigate", "playwright-ff", "Claude in Chrome",
+                   "browser_batch", "WEB_EGRESS"):
+        assert canale in doc, f"docstring: manca il canale {canale}"
 
 
 def assert_baseline(repo: Path, ref: str) -> None:
