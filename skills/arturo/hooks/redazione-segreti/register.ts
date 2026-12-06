@@ -1,7 +1,7 @@
 import type { Register } from 'claude-code'
 
 import { parteSpenta } from '../parti'
-import { DB_URL, PATTERNS } from './patterns'
+import { DB_URL, PATTERNS, PRESIGNED } from './patterns'
 
 // I fixture dei test contengono token finti per mestiere: redatti, un Edit su quei file fallirebbe.
 // Vale anche per i test dei mod in skills/ e in mods/ (i mod personali accanto ad Arturo): il test di questo
@@ -56,7 +56,11 @@ const INTERPOLAZIONE = /^(?:\$\{[^}]*\}|\$[A-Za-z_][A-Za-z0-9_]*|%s|\{[^}]*\})$/
 
 export async function redigi(text: string): Promise<{ text: string; count: number }> {
   let count = 0
-  let out = await replaceAsync(text, DB_URL, async m => {
+  // I link presigned escono dal testo prima delle regole e rientrano alla fine (patterns.ts, PRESIGNED).
+  // Il segnaposto non contiene niente che una regola riconosca.
+  const presigned: string[] = []
+  let out = text.replace(PRESIGNED, link => `\u0000P${presigned.push(link) - 1}\u0000`)
+  out = await replaceAsync(out, DB_URL, async m => {
     // Una password fatta solo di interpolazione (${pw}, $PW, %s, {pw}) è codice, non un segreto:
     // redigerla faceva leggere a Claude sorgenti falsati, compreso il test di questo mod (3/10/2026).
     if (INTERPOLAZIONE.test(m[3] ?? '')) return m[0]
@@ -72,6 +76,7 @@ export async function redigi(text: string): Promise<{ text: string; count: numbe
       return m[0].slice(0, m[0].length - valore.length) + (await forma(tipo, valore))
     })
   }
+  if (presigned.length > 0) out = out.replace(/\u0000P(\d+)\u0000/g, (s, i: string) => presigned[Number(i)] ?? s)
   return { text: out, count }
 }
 

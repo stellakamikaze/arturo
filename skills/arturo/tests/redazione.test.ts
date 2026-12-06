@@ -131,6 +131,37 @@ describe('redigi', () => {
     expect(text.includes(V)).toBe(false)
     expect(text).toContain('Authorization: Bearer [REDATTO:bearer-token len=38 ')
   })
+
+  // Segnalazione n. 118 (#7053): il link presigned di un caricamento è il lavoro da fare, non un segreto
+  // da nascondere. Redatto, il PUT dopo media_upload non poteva partire.
+  const CRED = 'AS' + 'IA' + 'Q'.repeat(16)
+  const STS = 'IQoJb3JpZ2luX2Vj' + 'k'.repeat(40) + '%2F' + 'm'.repeat(20) + '%3D'
+  const FIRMA = 'a1'.repeat(32)
+  const s3 = (sep: string) =>
+    `https://bucket.s3.amazonaws.com/up/file.png?X-Amz-Algorithm=AWS4-HMAC-SHA256${sep}` +
+    `X-Amz-Credential=${CRED}%2F20261201%2Fus-east-1%2Fs3%2Faws4_request${sep}X-Amz-Date=20261201T100000Z${sep}` +
+    `X-Amz-Expires=3600${sep}X-Amz-Security-Token=${STS}${sep}X-Amz-SignedHeaders=host${sep}X-Amz-Signature=${FIRMA}`
+
+  test('n. 118: il link presigned S3 passa intero, anche dentro un JSON', async () => {
+    for (const src of [s3('&'), `{"upload_url":"${s3('&')}","id":7}`, `{"upload_url":"${s3('\\u0026')}"}`]) {
+      const { text, count } = await redigi(src)
+      expect(text).toBe(src)
+      expect(count).toBe(0)
+    }
+  })
+
+  test('n. 118: accanto al link presigned un segreto vero resta redatto', async () => {
+    const { text, count } = await redigi(`url: ${s3('&')}\ntoken: ${V}`)
+    expect(text).toContain(s3('&'))
+    expect(text.includes(V)).toBe(false)
+    expect(count).toBe(1)
+  })
+
+  test('n. 118: senza la firma un link con token non è presigned, e si redige', async () => {
+    const { text } = await redigi(`https://x.example/a?X-Amz-Security-Token=${STS}&X-Amz-Credential=${CRED}`)
+    expect(text.includes(CRED)).toBe(false)
+    expect(text).toContain('[REDATTO:generic-secret')
+  })
 })
 
 // Revisione del 4/12/2026: un Read esente non passa dalla redazione. Il nome di una cartella di fixture seguito
