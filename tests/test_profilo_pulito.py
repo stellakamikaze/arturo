@@ -181,6 +181,17 @@ def pp01(p: Profilo) -> None:
     assert not p.in_casa(), f"PP01 l'installazione scrive nella HOME, fuori dalla config scelta: {p.in_casa()[:5]}"
 
 
+RE_CODICE = re.compile(r"il codice di Arturo sta in (.+?) \(\$ARTURO_CODICE")
+
+
+def stessa_cartella(detta: str, vera: Path) -> bool:
+    """Vero se il percorso detto apre la stessa cartella di quello vero, in qualunque forma sia scritto."""
+    try:
+        return os.path.samefile(detta, str(vera))
+    except (OSError, ValueError):
+        return False
+
+
 def pp02(p: Profilo) -> None:
     esiti = p.avvio("profilo-pulito-1")
     assert esiti, "PP02 hooks/hooks.json del plugin non ha hook SessionStart"
@@ -190,10 +201,13 @@ def pp02(p: Profilo) -> None:
         assert "Traceback" not in (r.stderr or ""), f"PP02 al primo avvio {nome} si rompe: {r.stderr[-600:]}"
     avvio = next(r.stdout for c, r in esiti.items() if "session-start.sh" in c)
     assert "SETUP:" in avvio and "/setup" in avvio, f"PP02 il primo avvio non invita a /setup: {avvio[-400:]}"
-    assert str(p.radice) in avvio.replace("\\\\", "\\") or p.radice.as_posix() in avvio, \
-        "PP02 il primo avvio non dice dove sta il codice di Arturo"
+    # Su Windows lo stesso percorso ha più forme: C:/... di pwd -W, C:\..., e il nome corto 8.3 di TEMP
+    # (RUNNER~1) accanto a quello lungo che scrive claude. Conta la cartella, non la stringa.
+    detto = RE_CODICE.search(avvio)
+    assert detto and stessa_cartella(detto.group(1), p.radice), \
+        f"PP02 il primo avvio non dice dove sta il codice di Arturo ({p.radice}): {avvio[-600:]}"
     radice = p.config / "arturo" / "radice"
-    assert radice.is_file() and Path(radice.read_text(encoding="utf-8").strip()) == p.radice, \
+    assert radice.is_file() and stessa_cartella(radice.read_text(encoding="utf-8").strip(), p.radice), \
         "PP02 il primo avvio non scrive arturo/radice nella config in uso"
     metodo = next((r.stdout for c, r in esiti.items() if "metodo.sh" in c), "")
     assert len(metodo) > 1000, "PP02 hooks/metodo.sh non porta il metodo all'avvio del plugin"
@@ -255,6 +269,12 @@ def pp05(p: Profilo) -> None:
     r = p.arturo("sandbox", "accendi")
     assert r.returncode == 0, f"PP05 arturo sandbox accendi esce con {r.returncode}: {coda(r)}"
     sandbox = p.settings().get("sandbox") or {}
+    if sys.platform == "win32":
+        # Claude Code non ha la sandbox su Windows: accendi non scrive niente e lo dice (#6322, bin/sandbox.py).
+        assert sandbox.get("enabled") is not True and "Windows" in r.stdout, \
+            f"PP05 su Windows accendi scrive una sandbox che Claude Code non ha: {sandbox} {coda(r)}"
+        salti_windows.dichiara("PP05", "su Windows Claude Code non ha la sandbox: accendi non scrive niente")
+        return
     assert sandbox.get("enabled") is True, f"PP05 dopo accendi la sandbox non è accesa in settings.json: {sandbox}"
     aperte = scrivibili(p)
     assert len(aperte) > 1, "PP05 la sandbox accesa non ha cartelle di allowWrite sotto ~/.claude"
@@ -301,8 +321,10 @@ def pp06(p: Profilo) -> None:
         nome = comando.split("/hooks/")[-1].split('"')[0]
         assert r.returncode == 0 and "Traceback" not in (r.stderr or ""), \
             f"PP06 dopo l'aggiornamento {nome} esce con {r.returncode}: {coda(r)}"
-    scritta = Path((p.config / "arturo" / "radice").read_text(encoding="utf-8").strip())
-    assert scritta == p.radice, f"PP06 dopo l'aggiornamento arturo/radice indica ancora la versione di prima: {scritta}"
+    # Per cartella, come in PP02: su Windows il nome corto 8.3 di TEMP e quello lungo sono la stessa cartella.
+    scritta = (p.config / "arturo" / "radice").read_text(encoding="utf-8").strip()
+    assert stessa_cartella(scritta, p.radice), \
+        f"PP06 dopo l'aggiornamento arturo/radice indica ancora la versione di prima: {scritta} (installata: {p.radice})"
     r = p.arturo("impostazioni", "applica")
     assert r.returncode == 0, f"PP06 dopo l'aggiornamento impostazioni applica esce con {r.returncode}: {coda(r)}"
     assert p.settings().get("language") == "english", "PP06 l'aggiornamento riscrive una voce di settings.json cambiata dalla persona"
@@ -402,6 +424,9 @@ VELENI = (
 def avvelena(repo: Path) -> int:
     inerti = []
     for codice, rel, vecchio, nuovo, motivo in VELENI:
+        if codice == "PP05" and sys.platform == "win32":
+            salti_windows.dichiara("veleno PP05", "su Windows accendi non arriva a scrivere enabled: niente da rompere")
+            continue
         copia = Path(tempfile.mkdtemp(prefix="arturo-profilo-veleno.")) / "repo"
         try:
             shutil.copytree(repo, copia, symlinks=True,
@@ -420,7 +445,8 @@ def avvelena(repo: Path) -> int:
         finally:
             shutil.rmtree(copia.parent, ignore_errors=True)
     assert not inerti, "veleni che non attaccano:\n" + "\n".join(inerti)
-    print(f"VELENI_ROSSI={','.join(v[0] for v in VELENI)} veleni={len(VELENI)}")
+    fatti = [v[0] for v in VELENI if not (v[0] == "PP05" and sys.platform == "win32")]
+    print(f"VELENI_ROSSI={','.join(fatti)} veleni={len(fatti)}")
     return 0
 
 

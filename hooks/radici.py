@@ -194,7 +194,7 @@ def togli_se_uguale(percorso, letto: str, eta_minima: Optional[float] = None) ->
     Il confronto e la cancellazione stanno dentro la guardia della cartella: due processi non tolgono mai insieme.
     Fino al 5/12/2026 il lucchetto si spostava su un nome unico e si rileggeva lì. Con tre processi il posto
     restava libero mentre il lucchetto di un altro era spostato: un terzo lo prendeva, il lucchetto spostato non
-    tornava più al suo posto e si perdeva, e due processi stavano dentro insieme (CZ12)."""
+    tornava più al suo posto e si perdeva, e due processi stavano dentro insieme (CZ12, CZ13)."""
     percorso = Path(percorso)
     with _guardia(percorso):
         try:

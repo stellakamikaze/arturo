@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CZ01-CZ12: la concorrenza in bin/, dalla revisione di Arturo del 4/12/2026 (rilievi n. 17, 31, 38-42).
+"""CZ01-CZ13: la concorrenza in bin/, dalla revisione di Arturo del 4/12/2026 (rilievi n. 17, 31, 38-42).
 
 Ogni caso lancia processi veri insieme. Un ritardo messo in mezzo al codice (dopo la lettura, prima della
 scrittura) apre la finestra della corsa sempre allo stesso modo: sulla base il caso è rosso a ogni giro.
@@ -30,8 +30,13 @@ CZ12 hooks/radici.togli_se_uguale e bin/todo_store.Lucchetto con tre processi (5
      lucchetto di A resta al suo posto, e D non entra. Prima B spostava il lucchetto di A su un altro nome: D
      prendeva il posto libero, il lucchetto di A non tornava più e A e D stavano dentro insieme. Il caso gira
      in un processo solo, con le mosse di A e D messe dentro le letture di B.
+CZ13 hooks/radici.py togli_se_uguale su un lucchetto vivo, con un contenuto letto prima che non c'è più: il lucchetto
+     non resta mai assente, quindi un terzo processo non lo crea nel frattempo, e il lucchetto vivo resta com'era.
+     Senza un processo: il terzo che crea il lucchetto entra dentro os.rename, sempre allo stesso punto. Prima
+     togli_se_uguale spostava il lucchetto e poi lo rileggeva: in quella finestra due code lo tenevano insieme
+     (CZ01 rosso sul gate macOS del 5/12/2026, una volta su molte).
 
-Sulla base be7c688 sono rossi tutti e dodici.
+Sulla base be7c688 sono rossi tutti e tredici.
 """
 from __future__ import annotations
 
@@ -52,7 +57,7 @@ QUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(QUI))
 from salti_windows import attesi_senza_salti, dichiara  # noqa: E402
 
-CASI = ["CZ01", "CZ02", "CZ03", "CZ04", "CZ05", "CZ06", "CZ07", "CZ08", "CZ09", "CZ10", "CZ11", "CZ12"]
+CASI = ["CZ01", "CZ02", "CZ03", "CZ04", "CZ05", "CZ06", "CZ07", "CZ08", "CZ09", "CZ10", "CZ11", "CZ12", "CZ13"]
 
 
 # --- attrezzi -----------------------------------------------------------------------------------------------
@@ -596,10 +601,40 @@ def cz12(repo: Path, tmp: Path) -> list:
     if ora != "A-vivo" or resti != ["eventi.jsonl.lock"]:
         rossi.append(f"CZ12 todo_store.Lucchetto perde il lucchetto vivo di A: nel posto {ora!r}, file {resti}")
     return rossi
+def cz13(repo: Path, tmp: Path) -> list:
+    rd = modulo(repo, "hooks/radici.py", "radici_cz13")
+    lucchetto = tmp / "fine-coda.lock"
+    vivo = f"{os.getpid()} vivo\n"
+    lucchetto.write_text(vivo, encoding="ascii")
+    intrusi = []
+    rename_vero = os.rename
+
+    def rename_con_intruso(da, a):
+        rename_vero(da, a)
+        if str(da) == str(lucchetto):  # il lucchetto è assente: il terzo processo prova a crearlo adesso
+            try:
+                fd = os.open(str(lucchetto), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            except OSError:
+                return
+            os.write(fd, b"99999 intruso\n")
+            os.close(fd)
+            intrusi.append("intruso")
+
+    os.rename = rename_con_intruso
+    try:
+        tolto = rd.togli_se_uguale(lucchetto, "12345 morto\n")
+    finally:
+        os.rename = rename_vero
+    ora = lucchetto.read_text(encoding="ascii") if lucchetto.exists() else None
+    resti = sorted(f.name for f in tmp.iterdir() if f.name != "fine-coda.lock")
+    if tolto or intrusi or ora != vivo or resti:
+        return [f"CZ13 togli_se_uguale su un lucchetto vivo: tolto={tolto}, entrati nel frattempo={intrusi}, "
+                f"lucchetto ora {ora!r} (era {vivo!r}), file lasciati {resti}"]
+    return []
 
 
 FUNZIONI = {"CZ01": cz01, "CZ02": cz02, "CZ03": cz03, "CZ04": cz04, "CZ05": cz05, "CZ06": cz06, "CZ07": cz07,
-            "CZ08": cz08, "CZ09": cz09, "CZ10": cz10, "CZ11": cz11, "CZ12": cz12}
+            "CZ08": cz08, "CZ09": cz09, "CZ10": cz10, "CZ11": cz11, "CZ12": cz12, "CZ13": cz13}
 
 
 def prova(repo: Path, solo: list | None = None) -> list:
