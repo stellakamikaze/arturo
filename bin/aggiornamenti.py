@@ -66,6 +66,20 @@ import tempfile
 import time
 from pathlib import Path
 
+# Su Windows un programma da console (claude, git, ssh, powershell) lanciato da un processo senza console
+# apre una finestra sua. Il controllo orario di Volta gira con pythonw e chiama "applica": il 6/12/2026
+# "claude plugin marketplace update" apriva due finestre di Terminal sullo schermo della persona, una volta
+# all'ora. Ogni figlio di questo script parte con CREATE_NO_WINDOW; DETACHED_PROCESS si toglie perché
+# annulla CREATE_NO_WINDOW e lascia i figli del figlio senza console (AA40).
+if os.name == "nt":
+    class _SenzaFinestra(subprocess.Popen):
+        def __init__(self, *args, **kw):
+            flag = (kw.get("creationflags") or 0) & ~0x00000008  # DETACHED_PROCESS
+            kw["creationflags"] = flag | 0x08000000  # CREATE_NO_WINDOW
+            super().__init__(*args, **kw)
+
+    subprocess.Popen = _SenzaFinestra
+
 sys.path.insert(0, str(Path(os.path.realpath(__file__)).parent.parent / "hooks"))
 
 AIUTO = __doc__.split("\n\n")[2] if __doc__ else ""
