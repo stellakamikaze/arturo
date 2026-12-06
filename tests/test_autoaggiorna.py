@@ -65,6 +65,8 @@ AA38 `riapri` esce con 0 solo con un rilascio pronto e aggiornamenti automatici,
 Dalla revisione del 10/11/2026 (AGG-1, 1/12/2026):
 AA39 col segno della storia riscritta `firmato` esce con 6 e dice STORIA RISCRITTA, anche se il controllo ha già
      scaricato; `storia-vista` cancella il segno, e dopo `firmato` stampa il rilascio firmato. /aggiorna legge rc 6.
+AA40 su Windows ogni figlio di aggiornamenti.py parte con CREATE_NO_WINDOW e senza DETACHED_PROCESS (6/12/2026):
+     il controllo orario gira con pythonw, e "claude plugin marketplace update" apriva due Terminal all'ora.
 Su 5bef5f7 sono rossi AA35, AA36, AA37 e AA38. Le seconde metà di AA35 (segreto) e di AA36 (tag senza firma) coprono
 codice già fermo su 5bef5f7: sono rosse coi mutanti senza segreto_in_settings e senza la verifica in avvia_dal_tag.
 
@@ -930,6 +932,38 @@ def test_aa39(repo: Path) -> None:
     assert "uscita 6" in testo and "storia-vista" in testo, "AA39 /aggiorna non legge l'uscita 6 né cancella il segno"
 
 
+def test_aa40(repo: Path) -> None:
+    # Su Windows ogni figlio di aggiornamenti.py parte con CREATE_NO_WINDOW e senza DETACHED_PROCESS: il
+    # controllo orario gira con pythonw, e "claude plugin marketplace update" apriva finestre di Terminal.
+    # Legge i flag veri che Windows riceve da _winapi.CreateProcess. Fuori da Windows il caso passa.
+    if os.name != "nt":
+        return
+    import importlib.util
+    import _winapi
+    spec = importlib.util.spec_from_file_location("aggiornamenti_aa40", repo / "bin" / "aggiornamenti.py")
+    modulo = importlib.util.module_from_spec(spec)
+    originale = subprocess.Popen
+    visti = []
+    vero = _winapi.CreateProcess
+
+    def spia(*args):
+        visti.append(args[5])
+        return vero(*args)
+
+    try:
+        spec.loader.exec_module(modulo)
+        _winapi.CreateProcess = spia
+        subprocess.run(["cmd", "/c", "exit"], capture_output=True, timeout=30)
+        subprocess.run(["cmd", "/c", "exit"], capture_output=True, timeout=30, creationflags=0x00000008)
+    finally:
+        _winapi.CreateProcess = vero
+        subprocess.Popen = originale
+    assert len(visti) == 2, f"AA40 attesi 2 processi, visti {len(visti)}"
+    for flag in visti:
+        assert flag & 0x08000000 and not flag & 0x00000008, \
+            f"AA40 un figlio di aggiornamenti.py parte con una finestra (flag {flag:#x})"
+
+
 TESTS = {"AA01": test_aa01, "AA02": test_aa02, "AA03": test_aa03, "AA04": test_aa04, "AA05": test_aa05,
          "AA06": test_aa06, "AA07": test_aa07, "AA08": test_aa08, "AA09": test_aa09, "AA10": test_aa10, "AA11": test_aa11,
          "AA12": test_aa12, "AA13": test_aa13, "AA14": test_aa14, "AA15": test_aa15, "AA16": test_aa16,
@@ -937,7 +971,8 @@ TESTS = {"AA01": test_aa01, "AA02": test_aa02, "AA03": test_aa03, "AA04": test_a
          "AA20": test_aa20, "AA21": test_aa21, "AA22": test_aa22, "AA23": test_aa23, "AA24": test_aa24,
          "AA25": test_aa25, "AA26": test_aa26, "AA27": test_aa27, "AA28": test_aa28, "AA29": test_aa29,
          "AA30": test_aa30, "AA31": test_aa31, "AA32": test_aa32, "AA33": test_aa33, "AA34": test_aa34,
-         "AA35": test_aa35, "AA36": test_aa36, "AA37": test_aa37, "AA38": test_aa38, "AA39": test_aa39}
+         "AA35": test_aa35, "AA36": test_aa36, "AA37": test_aa37, "AA38": test_aa38, "AA39": test_aa39,
+         "AA40": test_aa40}
 
 
 def main() -> int:
