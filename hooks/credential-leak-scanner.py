@@ -25,9 +25,11 @@ CREDENTIAL_PATTERNS = [
     (r'(?i)(?:api[_-]?key|apikey|secret[_-]?key)["\']?\]?\s*[:=]\s*["\']?[A-Za-z0-9\-_]{20,}', "API Key"),
     # Slack
     (r'xox[bporas]-[A-Za-z0-9\-]{10,}', "Slack Token"),
+    (r'hooks\.slack\.com/services/T[A-Za-z0-9]+/B[A-Za-z0-9]+/[A-Za-z0-9]{20,}', "Slack Webhook"),
     # Stripe
     (r'sk_(?:live|test)_[A-Za-z0-9]{20,}', "Stripe Secret Key"),
     (r'pk_(?:live|test)_[A-Za-z0-9]{20,}', "Stripe Publishable Key"),
+    (r'rk_live_[A-Za-z0-9]{20,}', "Stripe Restricted Key"),
     # Supabase
     (r'(?i)supabase[_-]?(?:key|secret|anon)["\']?\s*[:=]\s*["\']?eyJ[A-Za-z0-9\-_]+', "Supabase Key"),
     # JWT (non tutti sono leak, ma in output tool sono sospetti)
@@ -37,7 +39,7 @@ CREDENTIAL_PATTERNS = [
     # Anthropic
     (r'sk-ant-[A-Za-z0-9\-]{20,}', "Anthropic API Key"),
     # OpenAI (project keys: sk-proj-, org keys: sk-org-, legacy: sk- + 48 chars)
-    (r'sk-(?:proj|org)-[A-Za-z0-9\-_]{20,}', "OpenAI Project/Org Key"),
+    (r'sk-(?:proj|org|svcacct|admin)-[A-Za-z0-9\-_]{20,}', "OpenAI Project/Org Key"),
     (r'sk-[A-Za-z0-9]{48,}', "OpenAI Legacy API Key"),
     # Neon
     # Redis senza utente (redis://:pw@host), rediss, amqp e https con password (finding 66).
@@ -52,6 +54,11 @@ CREDENTIAL_PATTERNS = [
     (r'[MN][A-Za-z\d]{23,}\.[\w-]{6}\.[\w-]{27,}', "Discord Bot Token"),
     # Firebase
     (r'AIza[A-Za-z0-9\-_]{35}', "Firebase/Google API Key"),
+    # Le forme del gate dei commit (hooks/commit-secret-gate.py) che qui mancavano (revisione del 4/12/2026).
+    (r'glpat-[A-Za-z0-9_-]{20,}', "GitLab Token"),
+    (r'npm_[A-Za-z0-9]{36}', "npm Token"),
+    (r'SG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}', "SendGrid API Key"),
+    (r'hf_[A-Za-z]{34}', "Hugging Face Token"),
     # Generic long secret (32+ alphanum in env-like context)
     (r'(?i)(?:password|passwd|secret|token)["\']?\]?\s*[:=]\s*["\']?(?![./])[A-Za-z0-9\-_/+]{32,}', "Generic Secret"),
     # Intestazione di autorizzazione con token opaco, come nei log di curl -v (finding 67).

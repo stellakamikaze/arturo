@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GL01-GL10: un solo gate completo per macchina (bin/gate-lucchetto.sh, 31/10/2026, #4360).
+"""GL01-GL11: un solo gate completo per macchina (bin/gate-lucchetto.sh, 31/10/2026, #4360).
 
 Il 30-31/10 sul MacBook Air due tests/verifica-allineamento.sh in parallelo hanno dato rossi che da
 soli passano. Il gate prende un lucchetto all'avvio: il secondo aspetta in fila e dice chi lo tiene.
@@ -21,6 +21,8 @@ GL09 tre gate insieme (27/11/2026, #4427, F02 della review del 1/11): uno tiene 
 GL10 la fila (5/12/2026): un gate tiene il lucchetto, A arriva e riprova ogni 1,5 secondi, B arriva dopo e
      riprova ogni 0,1. Entra prima A. Senza la fila entrava B, che riprova più spesso: il lucchetto non era
      equo.
+GL11 la fila non si può creare (un file al suo posto, 6/12/2026): il gate esce rosso col motivo. Sul lucchetto
+     di b2d4d82 girava all'infinito in silenzio.
 
 Veleno interno: GL02 e GL04 girano anche contro un lucchetto finto che non blocca, e devono dare
 rosso col loro codice. GL07 gira contro il lucchetto senza la condizione dell'età, e GL08 contro
@@ -38,7 +40,7 @@ import tempfile
 import time
 from pathlib import Path
 
-CASI = [f"GL{n:02d}" for n in range(1, 11)]
+CASI = [f"GL{n:02d}" for n in range(1, 12)]
 DISCRIMINANTI = ["GL06"]
 BASH = shutil.which("bash") or "bash"
 FINTO = """
@@ -232,6 +234,19 @@ def caso_gl10(script: Path, tmp: Path) -> str | None:
     return None
 
 
+def caso_gl11(script: Path, tmp: Path) -> str | None:
+    """Una fila che non si può creare (un file al suo posto): rosso col motivo, mai un giro infinito."""
+    lucchetto = tmp / "gl11.lucchetto"
+    Path(f"{lucchetto}.fila").write_text("non una cartella\n", encoding="utf-8")
+    try:
+        r = bash(script, f'gate_lucchetto_prendi "{lucchetto.as_posix()}" bloccato', timeout=40)
+    except subprocess.TimeoutExpired:
+        return "GL11 con la fila impossibile il gate gira senza fine"
+    if r.returncode == 0 or "fila" not in r.stderr:
+        return f"GL11 con la fila impossibile: rc={r.returncode} {r.stderr[-200:]!r}"
+    return None
+
+
 def prova_script(script: Path) -> list[str]:
     rossi: list[str] = []
     with tempfile.TemporaryDirectory() as t:
@@ -269,7 +284,7 @@ def prova_script(script: Path) -> list[str]:
         r = bash(script, f'GATE_LUCCHETTO_DIR="{l5.as_posix()}"\ngate_lucchetto_lascia')
         if not (l5 / "chi").exists():
             rossi.append("GL05 lasciare ha tolto il lucchetto di un altro gate")
-        for caso in (caso_gl07, caso_gl08, caso_gl09, caso_gl10):
+        for caso in (caso_gl07, caso_gl08, caso_gl09, caso_gl10, caso_gl11):
             e = caso(script, tmp)
             if e:
                 rossi.append(e)

@@ -12,6 +12,8 @@ RN06 --prova non scrive niente: l'albero della HOME di prova è identico prima e
 RN07 un progetto con la sua cartella nella base dei progetti esce 2 e non scrive niente.
 RN08 "fenice_blu" e "fenice-blu" sono lo stesso nome: exit 3.
 RN09 la rinomina all'indietro rimette i todo sul nome vecchio, e la scheda non ha più il proprio nome fra gli alias.
+RN10 (revisione del 4/12/2026) un /fine parallelo tiene il lucchetto della scheda e ci aggiunge una riga: la rinomina
+     aspetta e la riga resta nella scheda nuova. Su b2d4d82 la riga finiva in una scheda vecchia rinata.
 
 Veleno: --avvelena rompe bin/rinomina.py (o contesto.py per RN05) nella copia di prova, un punto per caso,
 ed esce 0 solo se ogni rottura fa rosso il suo caso.
@@ -28,7 +30,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-CASI = ["RN01", "RN02", "RN03", "RN04", "RN05", "RN06", "RN07", "RN08", "RN09"]
+CASI = ["RN01", "RN02", "RN03", "RN04", "RN05", "RN06", "RN07", "RN08", "RN09", "RN10"]
 # caso -> (file in bin/, testo, testo rotto)
 VELENI = {
     "RN01": ("rinomina.py", 'ts.normalizza({"progetto": nuovo})', 'ts.normalizza({"titolo": "x"})'),
@@ -40,6 +42,7 @@ VELENI = {
     "RN07": ("rinomina.py", "    if cartella is not None:\n", "    if False:\n"),
     "RN08": ("rinomina.py", "    if vecchio == nuovo:\n", "    if False:\n"),
     "RN09": ("rinomina.py", "        voci = [v for v in voci if cx.slug(v) != nuovo]\n", ""),
+    "RN10": ("rinomina.py", "    with ts.Lucchetto(f):\n", "    if True:\n"),
 }
 
 HANDOFF = ("# Session Handoff - 2026-11-18 10:00\n## Progetto\n- Nome: fenice-vecchia / Branch: nessuno / Status: in progress\n"
@@ -177,6 +180,26 @@ def prova(repo: Path, rompi=None) -> list:
         if (r.returncode != 0 or sorted(indietro) != ["Chiamare la tipografia", "Mandare le bozze"]
                 or "alias: [fenice, fenice-blu]\n" not in sch):
             rossi.append(f"RN09 indietro: rc={r.returncode} todo={indietro} scheda={sch!r} {r.stderr[-200:]}")
+
+        # RN10: un altro processo tiene il lucchetto della scheda, come memoria.py, e ci scrive dopo 1,5 s.
+        tiene = subprocess.Popen(
+            [sys.executable, "-B", "-c",
+             "import sys, time; sys.path.insert(0, sys.argv[1]); import todo_store as ts\n"
+             "with ts.Lucchetto(sys.argv[2]):\n"
+             "    print('PRESO', flush=True); time.sleep(1.5)\n"
+             "    open(sys.argv[2], 'a', encoding='utf-8').write('decisione parallela\\n')\n",
+             str(lab.cl / "bin"), str(f)],
+            stdout=subprocess.PIPE, text=True, env=lab.env())
+        try:
+            pronto = tiene.stdout.readline().strip()
+            r = lab.arturo("progetti", "rinomina", "fenice-vecchia", "fenice-rossa")
+        finally:
+            tiene.wait(timeout=30)
+        rossa = lab.mem / "progetti" / "progetto-fenice-rossa.md"
+        sch = rossa.read_text(encoding="utf-8") if rossa.exists() else ""
+        if pronto != "PRESO" or r.returncode != 0 or "decisione parallela" not in sch or f.exists():
+            rossi.append(f"RN10 lucchetto: pronto={pronto!r} rc={r.returncode} vecchia rinata={f.exists()} "
+                         f"scheda={sch[-120:]!r} {r.stderr[-200:]}")
     return rossi
 
 

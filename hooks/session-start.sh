@@ -11,6 +11,9 @@ ORSA_RADICE="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 # Su Windows bash riscrive HOME come /c/..., ma CLAUDE_CONFIG_DIR arriva com'è, con le barre rovesciate: awk -v
 # leggeva "\U" e "\A" del percorso come sequenze e non trovava novita-viste (AV06 e AV07 sul gate del 6/12/2026).
 ORSA_RADICE="${ORSA_RADICE//\\//}"
+# Il nome della config negli avvisi: ~/.claude per quella di sempre, altrimenti il percorso vero. Con
+# CLAUDE_CONFIG_DIR gli avvisi CONFIG dicevano ~/.claude, che non è la config in uso (revisione del 4/12/2026).
+if [ "$ORSA_RADICE" = "$HOME/.claude" ]; then ORSA_MOSTRA="~/.claude"; else ORSA_MOSTRA="$ORSA_RADICE"; fi
 
 # Tetto di tempo (#6370, 22/11/2026). Claude Code annulla questo hook dopo 10 secondi e, quando lo annulla,
 # butta tutto quello che ha stampato e chiude i processi figli. Su un Windows succedeva in 10 avvii su 11 dal
@@ -313,7 +316,7 @@ fisica _progetto_fisico "$PROJECT_ROOT"
 fisica _config_fisica "$ORSA_RADICE"
 if [[ "$_progetto_fisico" != "$_config_fisica" ]] && [ "$CONFIG_GIT" = 1 ]; then
   if [[ -d "$CONFIG_REBASE_MERGE" || -d "$CONFIG_REBASE_APPLY" ]]; then
-    echo "CONFIG: ~/.claude è a metà rebase — chiudilo (git -C ~/.claude status) prima di lavorare"
+    echo "CONFIG: $ORSA_MOSTRA è a metà rebase — chiudilo (git -C $ORSA_MOSTRA status) prima di lavorare"
   fi
 fi
 
@@ -332,7 +335,7 @@ fi
 # HEAD scollegato: il file HEAD non punta a un ramo ("ref: ..."). Si legge senza git (#7256).
 leggi _config_head "$CONFIG_GIT_DIR/HEAD"
 if [ "$CONFIG_GIT" = 1 ] && [ -n "$_config_head" ] && [[ "$_config_head" != "ref: "* ]]; then
-  echo "CONFIG: ~/.claude non sta su un branch (HEAD scollegato): i commit di /fine non finirebbero su main. Chiedi a Claude di riportarla su main."
+  echo "CONFIG: $ORSA_MOSTRA non sta su un branch (HEAD scollegato): i commit di /fine non finirebbero su main. Chiedi a Claude di riportarla su main."
 fi
 # File della config cambiati e non salvati in git: lavoro di un'altra sessione o rimasto da
 # ieri. I file nuovi non contano: molti sono dati locali che git ignora o non deve vedere. Non
@@ -343,7 +346,7 @@ if [ "$CONFIG_GIT" = 1 ]; then
   SPORCHI=0
   if [ -n "$_righe" ]; then _a_capo="${_righe//[!$'\n']/}"; SPORCHI=$(( ${#_a_capo} + 1 )); fi
   if [ "${SPORCHI:-0}" -gt 0 ]; then
-    echo "CONFIG: $SPORCHI file di ~/.claude modificati e non salvati in git (lavoro di un'altra sessione o rimasto da ieri). Chiedi a Claude cosa sono prima di aggiornare."
+    echo "CONFIG: $SPORCHI file di $ORSA_MOSTRA modificati e non salvati in git (lavoro di un'altra sessione o rimasto da ieri). Chiedi a Claude cosa sono prima di aggiornare."
   fi
 fi
 
@@ -458,7 +461,7 @@ if [ "$CONFIG_GIT" = 1 ]; then
       ORIGIN_ARTURO=0 ;;
   esac
   if [ "${AHEAD:-0}" -gt 0 ] && [ "$ORIGIN_ARTURO" -eq 0 ]; then
-    echo "CONFIG: ~/.claude e' AVANTI di $AHEAD commit non pushati"
+    echo "CONFIG: $ORSA_MOSTRA e' AVANTI di $AHEAD commit non pushati"
   fi
   # Gli aggiornamenti di Arturo (bin/aggiornamenti.py, 16/10/2026): si installano da soli alla
   # chiusura, solo i rilasci con tag firmati. Qui, senza rete, l'annuncio una volta, l'esito
@@ -470,7 +473,7 @@ if [ "$CONFIG_GIT" = 1 ]; then
     passo ARTURO_AVVIO="$AVVIO_SOURCE" ARTURO_BASH="$BASH" "$ARTURO_CODICE/bin/aggiornamenti.py" stato
   elif [ "${BEHIND:-0}" -gt 0 ]; then
     # Senza la verifica della firma /aggiorna non applica niente (17/10/2026, #3504): main non si applica mai.
-    echo "ARTURO: manca bin/aggiornamenti.py, che verifica la firma dei rilasci: finche' non torna, nessun aggiornamento si installa. Si rimette con: git -C ~/.claude restore bin/aggiornamenti.py"
+    echo "ARTURO: manca bin/aggiornamenti.py, che verifica la firma dei rilasci: finche' non torna, nessun aggiornamento si installa. Si rimette con: git -C $ORSA_MOSTRA restore bin/aggiornamenti.py"
   fi
 elif [ -f "$ARTURO_CODICE/bin/aggiornamenti.py" ] && [ ! -e "$ARTURO_CODICE/.git" ]; then
   # Col plugin ~/.claude di solito non è un repository, e l'avvio deve dire lo stesso che c'è un rilascio

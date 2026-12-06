@@ -27,9 +27,12 @@ GATE_LUCCHETTO_DIR=""
 GATE_LUCCHETTO_BIGLIETTO=""
 
 # Un biglietto nuovo in fondo alla fila: il numero dopo il più alto. Stampa il percorso.
+# Tetto di 200 tentativi, circa 10 secondi: se la fila non si può creare (un file al suo posto, una cartella
+# senza permessi) il gate esce rosso col motivo. Prima girava all'infinito in silenzio (revisione del 4/12/2026).
 _gate_lucchetto_biglietto() {
-  local fila="$1" n
-  while :; do
+  local fila="$1" n tentativi=0
+  while (( tentativi < 200 )); do
+    tentativi=$(( tentativi + 1 ))
     mkdir -p "$fila" 2>/dev/null
     n=$(ls "$fila" 2>/dev/null | grep -E '^[0-9]+$' | sort -n | tail -1)
     n=$(( ${n:-0} + 1 ))
@@ -39,6 +42,8 @@ _gate_lucchetto_biglietto() {
     fi
     sleep 0.05
   done
+  echo "FAIL: non riesco a prendere un biglietto nella fila $fila: controlla che sia una cartella scrivibile" >&2
+  return 1
 }
 
 # Il primo biglietto vivo della fila. I biglietti dei gate che non girano più si tolgono.
@@ -87,10 +92,12 @@ gate_lucchetto_prendi() {
   local dir="$1" descrizione="${2:-}" attesa="${ARTURO_GATE_ATTESA:-5400}" passo="${ARTURO_GATE_PASSO:-15}"
   local inizio=$SECONDS detto="" chi pid primo
   mkdir -p "$(dirname "$dir")"
-  GATE_LUCCHETTO_BIGLIETTO=$(_gate_lucchetto_biglietto "$dir.fila")
+  GATE_LUCCHETTO_BIGLIETTO=$(_gate_lucchetto_biglietto "$dir.fila") || return 1
   while :; do
     # Il biglietto tolto da un altro (un numero riusato dopo un gate morto): si torna in fondo alla fila.
-    [[ -f "$GATE_LUCCHETTO_BIGLIETTO" ]] || GATE_LUCCHETTO_BIGLIETTO=$(_gate_lucchetto_biglietto "$dir.fila")
+    if [[ ! -f "$GATE_LUCCHETTO_BIGLIETTO" ]]; then
+      GATE_LUCCHETTO_BIGLIETTO=$(_gate_lucchetto_biglietto "$dir.fila") || return 1
+    fi
     primo=$(_gate_lucchetto_primo "$dir.fila")
     if [[ "$primo" == "$GATE_LUCCHETTO_BIGLIETTO" ]] && mkdir "$dir" 2>/dev/null; then
       break

@@ -18,7 +18,9 @@ MAPPA = {
     "Brave Search API Key": "brave-key", "Vercel Token": "vercel-token",
     "Discord Bot Token": "discord-token", "Firebase/Google API Key": "google-api-key",
     "Generic Secret": "generic-secret", "Database Connection String": "DB_URL",
-    "Authorization Header": "bearer-token",
+    "Authorization Header": "bearer-token", "Slack Webhook": "slack-webhook",
+    "Stripe Restricted Key": "stripe-restricted", "GitLab Token": "gitlab-token", "npm Token": "npm-token",
+    "SendGrid API Key": "sendgrid-key", "Hugging Face Token": "hf-token",
 }
 VOLUTE = {"Stripe Publishable Key": "chiave pubblicabile, non un segreto: il mod non la redige"}
 
@@ -46,6 +48,11 @@ FORME = [
     ('{"password":"%s"}' % V, "Generic Secret"), ('{"api_key": "%s"}' % V, "API Key"),
     ('h["token"] = "%s"' % V, "Generic Secret"), ("redis://:" + "Sup3rSegreta9@cache.example:6379", "Database Connection String"),
     ("-----BEGIN " + "ENCRYPTED PRIVATE KEY-----", "Private Key"), ("Authorization: Bearer " + V, "Authorization Header"),
+    # Le forme del gate dei commit (hooks/commit-secret-gate.py), assenti nello scanner fino al 6/12/2026.
+    ("glpat-" + "a" * 20, "GitLab Token"), ("npm_" + "A" * 36, "npm Token"),
+    ("SG." + "a" * 22 + "." + "b" * 43, "SendGrid API Key"), ("hf_" + "a" * 34, "Hugging Face Token"),
+    ("https://hooks.slack.com/services/T" + "ABC/B" + "DEF/" + "x" * 24, "Slack Webhook"),
+    ("rk_" + "live_" + "a" * 20, "Stripe Restricted Key"), ("sk-" + "svcacct-" + "a" * 20, "OpenAI Project/Org Key"),
 ]
 for testo, atteso in FORME:
     trovati = [n for r, n in sc.COMPILED if r.search(testo)]
