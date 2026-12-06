@@ -23,6 +23,8 @@ HS12 (revisione del 4/12/2026, rilievo n. 21) su resume l'avvio non ripete le re
 Invariante (verde su ogni base): HS01.
 Sulla base 749e18d sono rossi HS02, HS03, HS04 e HS06-HS09 (radice non c'era ancora).
 Sulla base c8b3a55 è rosso HS05.
+HS13 (revisione del 4/12/2026, nota minore) con CLAUDE_CONFIG_DIR l'avviso dei file non salvati nomina la
+     config in uso: prima diceva ~/.claude. Rosso su 749e18d, c8b3a55 e 985856f.
 """
 from __future__ import annotations
 
@@ -36,23 +38,25 @@ import tempfile
 import time
 from pathlib import Path
 
-CASI = ["HS01", "HS02", "HS03", "HS04", "HS05", "HS06", "HS07", "HS08", "HS09", "HS10", "HS11", "HS12"]
-DISCRIMINANTI = {"749e18d": ["HS02", "HS03", "HS04", "HS06", "HS07", "HS08", "HS09", "HS10", "HS11", "HS12"],
-                 "c8b3a55": ["HS05", "HS10", "HS11", "HS12"], "985856f": ["HS10", "HS11", "HS12"]}
+CASI = ["HS01", "HS02", "HS03", "HS04", "HS05", "HS06", "HS07", "HS08", "HS09", "HS10", "HS11", "HS12", "HS13"]
+DISCRIMINANTI = {"749e18d": ["HS02", "HS03", "HS04", "HS06", "HS07", "HS08", "HS09", "HS10", "HS11", "HS12", "HS13"],
+                 "c8b3a55": ["HS05", "HS10", "HS11", "HS12", "HS13"],
+                 "985856f": ["HS10", "HS11", "HS12", "HS13"]}
 if os.name == "nt":
     # Prima dell'1/12/2026 (#6455) su Windows il puntatore usciva nella forma di Git Bash (/tmp/...): sulla
     # base c8b3a55 sono rossi tutti i casi della radice, non solo HS05.
-    DISCRIMINANTI["c8b3a55"] = ["HS05", "HS06", "HS07", "HS08", "HS09", "HS10", "HS11", "HS12"]
+    DISCRIMINANTI["c8b3a55"] = ["HS05", "HS06", "HS07", "HS08", "HS09", "HS10", "HS11", "HS12", "HS13"]
 BASH = shutil.which("bash") or "bash"
 
 
-def lancia(hook: str, testo: str, home: Path, progetto: Path, dati: dict) -> subprocess.CompletedProcess:
+def lancia(hook: str, testo: str, home: Path, progetto: Path, dati: dict,
+           env_extra: dict | None = None) -> subprocess.CompletedProcess:
     script = home / ".claude" / "hooks" / hook
     script.parent.mkdir(parents=True, exist_ok=True)
     with open(str(script), "w", encoding="utf-8", newline="\n") as uscita:  # write_text(newline=) vuole Python 3.10
         uscita.write(testo)
     env = {**os.environ, "HOME": str(home), "USERPROFILE": str(home), "ARTURO_TELEMETRIA": "0",
-           "ARTURO_AGGIORNAMENTI": "manuali", "GIT_TERMINAL_PROMPT": "0"}
+           "ARTURO_AGGIORNAMENTI": "manuali", "GIT_TERMINAL_PROMPT": "0", **(env_extra or {})}
     return subprocess.run([BASH, str(script)], input=json.dumps(dati), cwd=progetto, capture_output=True,
                           text=True, encoding="utf-8", errors="replace", env=env, timeout=120)
 
@@ -175,6 +179,28 @@ def prova_ripresa(avvio: str) -> list[str]:
     return []
 
 
+def prova_config_altrove(avvio: str) -> list[str]:
+    """HS13: con CLAUDE_CONFIG_DIR l'avviso dei file non salvati nomina la config in uso, non ~/.claude."""
+    with tempfile.TemporaryDirectory() as tmp:
+        home, progetto, altra = Path(tmp, "home"), Path(tmp, "progetto"), Path(tmp, "config-lavoro")
+        (home / ".claude" / "session-env").mkdir(parents=True)
+        progetto.mkdir()
+        (altra / "session-env").mkdir(parents=True)
+        git_env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+        for comando in (["init", "-q"], ["add", "CLAUDE.md"],
+                        ["-c", "user.name=t", "-c", "user.email=t@x", "commit", "-q", "-m", "x"]):
+            if comando[-1] == "CLAUDE.md":
+                (altra / "CLAUDE.md").write_text("uno\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(altra), *comando], check=True, capture_output=True, env=git_env)
+        (altra / "CLAUDE.md").write_text("due\n", encoding="utf-8")
+        uscita = lancia("session-start.sh", avvio, home, progetto, {"source": "startup", "session_id": "hs13"},
+                        {"CLAUDE_CONFIG_DIR": str(altra)}).stdout
+        riga = next((r for r in uscita.splitlines() if "modificati e non salvati" in r), "")
+        if altra.as_posix() not in riga.replace("\\", "/") or "~/.claude" in riga:
+            return [f"HS13 con CLAUDE_CONFIG_DIR l'avviso non nomina la config in uso: {riga!r}"]
+    return []
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--repo", default=str(Path(__file__).resolve().parents[1]))
@@ -189,7 +215,8 @@ def main() -> int:
         return (repo / "hooks" / nome).read_text(encoding="utf-8")
 
     rossi = (prova(testo("session-end.sh"), testo("session-start.sh")) + prova_radice(testo("session-start.sh"))
-             + prova_fuori(testo("session-end.sh")) + prova_ripresa(testo("session-start.sh")))
+             + prova_fuori(testo("session-end.sh")) + prova_ripresa(testo("session-start.sh"))
+             + prova_config_altrove(testo("session-start.sh")))
     if argomenti.baseline_ref:
         codici = [r.split()[0] for r in rossi]
         attesi = DISCRIMINANTI.get(argomenti.baseline_ref[:7])
