@@ -165,8 +165,25 @@ function gitVivo(pidFile) {
   }
 }
 
+// Come git, la ricerca del repository non sale dentro una cartella di GIT_CEILING_DIRECTORIES: oltre quel
+// limite git non vede il repo, e la barra mostrava il ramo di un repository che git ignora (revisione del 4/12/2026).
+function soffittiGit() {
+  const fuori = new Set();
+  for (const s of (process.env.GIT_CEILING_DIRECTORIES || '').split(path.delimiter)) {
+    if (!s || !path.isAbsolute(s)) continue;
+    fuori.add(path.resolve(s));
+    fuori.add(realeO(s));
+  }
+  return fuori;
+}
+
+function realeO(p) {
+  try { return fs.realpathSync(p); } catch (e) { return p; }
+}
+
 function gitInfo(dir) {
   try {
+    const soffitti = soffittiGit();
     let cur = path.resolve(dir);
     for (let i = 0; i < 40; i += 1) {
       const candidato = path.join(cur, '.git');
@@ -186,7 +203,7 @@ function gitInfo(dir) {
         return { root: cur, principale: wt ? wt[1] : cur, ramo: gitRamo(gitDir), sporco: stato.fresca && stato.sporco };
       }
       const su = path.dirname(cur);
-      if (su === cur) return null;
+      if (su === cur || (soffitti.size && (soffitti.has(su) || soffitti.has(realeO(su))))) return null;
       cur = su;
     }
     return null;

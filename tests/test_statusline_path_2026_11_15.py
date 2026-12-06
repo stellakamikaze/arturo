@@ -20,6 +20,8 @@ Sulla base 8f62532 (il dev prima di questo passo) SP01 è rosso: il comando non 
 Sulla base fe199ff SP02 è rosso: l'hook dell'avviso sul contesto non allarga il PATH.
 Sulla base 015041d SP03 è rosso: la barra dice 27%.
 SP04 (dentro SP03) con current_usage la scala viene dai token: sulla base a5fc1e3 la barra dice 90%.
+SP05 con GIT_CEILING_DIRECTORIES la barra, come git, non mostra il ramo di un repo sopra il limite (6/12/2026):
+     sulla base b2d4d82 è rosso.
 """
 from __future__ import annotations
 
@@ -149,7 +151,39 @@ def test_sp03(repo: Path) -> None:
         assert ponte["used_pct"] == 8, f"SP04 senza autoCompactWindow i token vanno sulla finestra del modello: {ponte}"
 
 
-TESTS = {"SP01": test_sp01, "SP02": test_sp02, "SP03": test_sp03}
+def test_sp05(repo: Path) -> None:
+    """Come git, la barra non sale dentro una cartella di GIT_CEILING_DIRECTORIES (revisione del 4/12/2026)."""
+    node = shutil.which("node")
+    assert node, "SP05 serve node su questa macchina per la prova"
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp) / "casa"
+        (home / ".claude" / "hooks").mkdir(parents=True)
+        shutil.copy(repo / "hooks" / "statusline.js", home / ".claude" / "hooks" / "statusline.js")
+        sopra = Path(tmp) / "sopra"
+        (sopra / ".git").mkdir(parents=True)
+        (sopra / ".git" / "HEAD").write_text("ref: refs/heads/ramo-sopra\n", encoding="utf-8")
+        sotto = sopra / "sotto"
+        sotto.mkdir()
+        env = {"HOME": str(home), "USERPROFILE": str(home), "PATH": os.environ.get("PATH", ""), "TMPDIR": tmp,
+               "TEMP": tmp, "TMP": tmp}
+        if os.environ.get("SYSTEMROOT"):
+            env["SYSTEMROOT"] = os.environ["SYSTEMROOT"]
+
+        def barra(soffitto):
+            dati = json.dumps({"model": {"display_name": "Opus 5.5"}, "workspace": {"current_dir": str(sotto)},
+                               "session_id": "sp05", "context_window": {"remaining_percentage": 78}})
+            extra = {"GIT_CEILING_DIRECTORIES": soffitto} if soffitto else {}
+            r = subprocess.run([node, str(home / ".claude" / "hooks" / "statusline.js")], input=dati,
+                               capture_output=True, text=True, encoding="utf-8", timeout=30, cwd=str(sotto),
+                               env={**env, **extra})
+            return r.stdout
+
+        assert "ramo-sopra" in barra(None), f"SP05 senza limite la barra non vede il repo sopra: {barra(None)[:160]!r}"
+        out = barra(str(sopra))
+        assert "ramo-sopra" not in out, f"SP05 col limite su {sopra} la barra mostra ancora il ramo: {out[:160]!r}"
+
+
+TESTS = {"SP01": test_sp01, "SP02": test_sp02, "SP03": test_sp03, "SP05": test_sp05}
 
 
 def main() -> int:
@@ -160,7 +194,7 @@ def main() -> int:
     casi = dict(TESTS)
     if os.name == "nt":
         dichiara("SP01 SP02", "la shell di ssh col PATH minimo è di Mac e Linux")
-        casi = {"SP03": test_sp03}
+        casi = {"SP03": test_sp03, "SP05": test_sp05}
     rossi = []
     for nome, test in casi.items():
         try:
