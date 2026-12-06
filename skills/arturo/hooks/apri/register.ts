@@ -1,7 +1,7 @@
 import type { EngineInterface, Register } from 'claude-code'
 
 import { type Avanti, type Evento, parteSpenta } from '../parti'
-import { comando, scegli, sistemaDa } from './apri'
+import { comando, percorso, rifiuto, scegli, sistemaDa } from './apri'
 
 async function sistema($: EngineInterface) {
   const os = await $.env.get('OS')
@@ -35,6 +35,11 @@ export const register: Register = on => {
       return { text: `${premessa}Da aprire con /apri <numero>:\n${righe}` }
     }
     const home = (await $.env.get('HOME')) ?? (await $.env.get('USERPROFILE')) ?? ''
+    // Prima di aprire, il tipo del file: un programma citato in una risposta non parte.
+    const p = percorso(voce, home)
+    const info = /^https?:\/\//.test(voce) ? undefined : await $.fs.stat(p, { resolve: true }).catch(() => undefined)
+    const no = rifiuto(voce, info)
+    if (no !== null) return { text: `Non si apre: ${no}` }
     const argv = comando(voce, home, await sistema($))
     const r = await $.process.run(argv, { timeoutMs: 15_000 }).catch((err: unknown) => ({ exitCode: 1, stdout: '', stderr: String(err) }))
     if (r.exitCode !== 0) return { text: `Non si apre: ${voce} (${r.stderr.trim().split('\n')[0] || 'errore'})` }

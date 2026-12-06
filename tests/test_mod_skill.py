@@ -2,7 +2,8 @@
 """Q01-Q14: mod e skill portati dalla config dell'autore il 15/10/2026.
 
 Q01 il mod apri passa claude plugin validate e claude plugin test, e apre con il programma
-predefinito del sistema (open, start, xdg-open), mai con un browser scelto nel codice.
+predefinito del sistema (open, rundll32 url.dll, xdg-open), mai con un browser scelto nel codice. Su Windows
+niente cmd, che espande %NOME% nel link (revisione del 4/12/2026).
 Q02 l'aiuto per gws è l'hook hooks/gws-esito.py (dal 3/11/2026, prima il mod skills/gws): il mod non c'è
 più, l'hook non nomina email vere e rimanda all'onboarding di docs/onboarding/ invece di ripeterlo. Il
 comportamento lo prova MP01-MP03 (tests/test_mod_passo2_2026_11_03.py).
@@ -122,8 +123,9 @@ def test_q01(repo: Path) -> None:
     esito = prova_mod(repo, "apri", "Q01")
     assert "programma predefinito" in esito and "(pass)" in esito, "Q01 mancano i test sul programma predefinito"
     codice = read(repo / "skills" / "arturo" / "hooks" / "apri" / "apri.ts")
-    for parola in ("'open'", "'start'", "'xdg-open'"):
+    for parola in ("'open'", "'url.dll,FileProtocolHandler'", "'xdg-open'"):
         assert parola in codice, f"Q01 apri non usa {parola} per il suo sistema"
+    assert "'cmd'" not in codice, "Q01 apri passa da cmd: un link con %NOME% porterebbe il valore della variabile al sito"
     assert not re.search(r"-a['\"]?\s*,|Chrome|Safari|Edge", codice) and "firefox" not in codice.lower(), \
         "Q01 apri sceglie un browser invece del programma predefinito"
 
