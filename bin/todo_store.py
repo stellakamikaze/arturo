@@ -547,8 +547,14 @@ class Lucchetto:
         momento della lettura. Poi radici.togli_se_uguale lo toglie solo se dentro c'e' ancora quel segno e se,
         riletto dentro la guardia, e' ancora vecchio (RB14).
         Fino al 5/12/2026 il lucchetto si spostava su un nome unico: con tre processi quello spostato si
-        perdeva (CZ12)."""
+        perdeva (CZ12).
+
+        Prima di leggere, uno stat: un lucchetto fresco non si apre. Su Windows chi aspetta e apre il file ogni 20 ms
+        impedisce a chi lo tiene di cancellarlo all'uscita, e il lucchetto restava fino alla scadenza (T08 rosso sul
+        gate di rilascio del 6/12/2026, 25 scritture in parallelo cadute)."""
         try:
+            if not self._vecchio(self.file):
+                return False
             letto = self.file.read_text(encoding="ascii", errors="replace")
             if not self._vecchio(self.file):
                 return False
@@ -562,8 +568,19 @@ class Lucchetto:
         if self.dentro:
             return
         Lucchetto._tenuti.__dict__.get("file", set()).discard(str(self.file))
-        # Solo il proprio, e dentro la stessa guardia di chi toglie i lucchetti vecchi.
-        togli_se_uguale(self.file, self.segno)
+        # Solo il proprio, e dentro la stessa guardia di chi toglie i lucchetti vecchi. Su Windows la cancellazione
+        # fallisce se un altro processo ha il file aperto in quell'istante: si riprova finché il segno è ancora il
+        # nostro, per al massimo 2 secondi, invece di lasciare il lucchetto fino alla scadenza.
+        limite = time.time() + 2
+        while not togli_se_uguale(self.file, self.segno) and time.time() < limite:
+            try:
+                if self.file.read_text(encoding="ascii", errors="replace") != self.segno:
+                    return
+            except FileNotFoundError:
+                return
+            except OSError:
+                pass
+            time.sleep(0.01)
 
 
 # Su Windows un .lock appena cancellato da un altro processo risponde PermissionError finche' il

@@ -98,7 +98,9 @@ fisica() {
 # Una riga sola per file: /clear e la ripresa rilanciano l'avvio.
 # ARTURO_CODICE dice dove sta il codice di Arturo: ~/.claude oggi, la cartella del plugin domani
 # (docs/strati.md). I comandi scrivono ${ARTURO_CODICE:-$HOME/.claude}/bin/..., mai ~/.claude/bin/...
-case "${BASH_SOURCE[0]}" in */*) _qui="${BASH_SOURCE[0]%/*}" ;; *) _qui=. ;; esac
+# Su Windows il percorso dell'hook arriva con le barre rovesciate (C:\...\hooks\session-start.sh): senza `\\` nel
+# case l'avvio prendeva la cartella sopra quella del progetto come codice di Arturo (gate rilascio del 6/12/2026).
+case "${BASH_SOURCE[0]}" in */*|*\\*) _qui="${BASH_SOURCE[0]%[/\\]*}" ;; *) _qui=. ;; esac
 ARTURO_CODICE=""
 CDPATH= cd "${_qui:-/}/.." >/dev/null 2>&1 && ARTURO_CODICE="$PWD" && CDPATH= cd "$PROJECT_ROOT" >/dev/null 2>&1
 [ -n "$ARTURO_CODICE" ] || ARTURO_CODICE="$ORSA_RADICE"
