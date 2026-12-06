@@ -8,6 +8,9 @@ export PYTHONIOENCODING=utf-8
 # La config in uso: CLAUDE_CONFIG_DIR se c'è, come radice_orsa() di hooks/radici.py. Con una seconda config
 # l'avvio scriveva ancora in ~/.claude (revisione del 4/12/2026, rilievo n. 35, PP08 di tests/test_profilo_pulito.py).
 ORSA_RADICE="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+# Su Windows bash riscrive HOME come /c/..., ma CLAUDE_CONFIG_DIR arriva com'è, con le barre rovesciate: awk -v
+# leggeva "\U" e "\A" del percorso come sequenze e non trovava novita-viste (AV06 e AV07 sul gate del 6/12/2026).
+ORSA_RADICE="${ORSA_RADICE//\\//}"
 
 # Tetto di tempo (#6370, 22/11/2026). Claude Code annulla questo hook dopo 10 secondi e, quando lo annulla,
 # butta tutto quello che ha stampato e chiude i processi figli. Su un Windows succedeva in 10 avvii su 11 dal

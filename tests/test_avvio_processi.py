@@ -221,19 +221,29 @@ def caso_avvisi(repo: Path) -> list:
 
 
 def caso_cartella(repo: Path) -> list:
-    """La riga del case che ricava la cartella dell'hook, provata con i percorsi di Windows e di macOS."""
+    """La riga del case che ricava la cartella dell'hook, provata con i percorsi di Windows e di macOS.
+
+    Codice e percorsi stanno in uno script, non sulla riga di comando: su Windows la riga di comando di bash
+    riscrive le barre rovesciate e i percorsi /c/..., e il caso provava un'altra cosa."""
     riga = next((r for r in (repo / "hooks" / "session-start.sh").read_text(encoding="utf-8").splitlines()
                  if r.startswith('case "${BASH_SOURCE[0]}"')), None)
     if riga is None:
         return []
-    codice = riga.replace('"${BASH_SOURCE[0]}"', '"$1"').replace("${BASH_SOURCE[0]%", "${1%") + '; printf %s "${_qui:-/}"'
+    codice = riga.replace('"${BASH_SOURCE[0]}"', '"$p"').replace("${BASH_SOURCE[0]%", "${p%")
+    attesi = [("C:\\a b\\arturo\\hooks\\session-start.sh", "C:\\a b\\arturo\\hooks"),
+              ("/c/a b/arturo/hooks/session-start.sh", "/c/a b/arturo/hooks"),
+              ("session-start.sh", "."), ("/session-start.sh", "/")]
+    corpo = "".join(f"p='{percorso}'\n{codice}\nprintf '%s\\n' \"${{_qui:-/}}\"\n" for percorso, _ in attesi)
     rossi = []
-    for percorso, attesa in (("C:\\a b\\arturo\\hooks\\session-start.sh", "C:\\a b\\arturo\\hooks"),
-                             ("/c/a b/arturo/hooks/session-start.sh", "/c/a b/arturo/hooks"),
-                             ("session-start.sh", "."), ("/session-start.sh", "/")):
-        r = subprocess.run([BASH, "-c", codice, "_", percorso], capture_output=True, text=True, encoding="utf-8")
-        if r.stdout != attesa:
-            rossi.append(f"AP04 da {percorso!r} la cartella dell'hook è {r.stdout!r}, attesa {attesa!r}")
+    with tempfile.TemporaryDirectory() as d:
+        script = Path(d) / "cartella.sh"
+        script.write_bytes(corpo.encode("utf-8"))
+        r = subprocess.run([BASH, str(script)], capture_output=True, text=True, encoding="utf-8")
+    uscite = r.stdout.splitlines()
+    for i, (percorso, attesa) in enumerate(attesi):
+        trovata = uscite[i] if i < len(uscite) else None
+        if trovata != attesa:
+            rossi.append(f"AP04 da {percorso!r} la cartella dell'hook è {trovata!r}, attesa {attesa!r} {r.stderr[-200:]!r}")
     return rossi
 
 
