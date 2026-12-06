@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""UP01-UP06: bin/skill-origine.py tiene diagram-design e anatomy agganciate alla loro origine (2/12/2026, #4684).
+"""UP01-UP07: bin/skill-origine.py tiene diagram-design e anatomy agganciate alla loro origine (2/12/2026, #4684).
 
 Lavora su due repository finti che fanno da origine (uno con la skill in una sottocartella, come
 cathrynlavery/diagram-design, uno con la skill alla radice, come wheresryan22/anatomy) e su una radice finta di
@@ -13,6 +13,9 @@ UP04 origine che non risponde: controlla esce 0 e non stampa la riga.
 UP05 un uso sbagliato esce 2: un nome che non è delle due skill, --commit con uno sha corto.
 UP06 il repository: le due skill hanno LICENSE MIT con l'autore, ORIGINE col commit intero, nessun file escluso,
      e il metodo le chiede senza "se è installata".
+UP07 l'audit non avvisa sul peso di una SKILL.md copiata così com'è (ORIGINE con la riga "percorso", come anatomy
+     e diagram-design): non la scrive Arturo (rilievo n. 56). Avvisa ancora su una skill sua e su una adattata
+     (ORIGINE senza "percorso", come humanizer).
 
 --avvelena fa girare una copia dello script dove controlla non confronta i commit: UP01 deve diventare
 rosso, perché la riga compare anche con origine e Arturo pari. Esce 0 se il veleno attacca.
@@ -157,7 +160,28 @@ def up06(s: Scena, script: Path, repo: Path) -> None:
         assert "diagram-design" in corpo and "anatomy" in corpo, f"UP06 {lettore} non cita le due skill"
 
 
-TESTS = {"UP01": up01, "UP02": up02, "UP03": up03, "UP04": up04, "UP05": up05, "UP06": up06}
+def up07(s: Scena, script: Path, repo: Path) -> None:
+    codice, home = s.radice / "codice", s.radice / "home"
+    (codice / "skills" / "system-audit").mkdir(parents=True)
+    shutil.copy2(repo / "skills" / "system-audit" / "audit.sh", codice / "skills" / "system-audit" / "audit.sh")
+    corpo = "---\nname: x\n---\n" + "parola " * 5000
+    origini = {"copiata": "repository https://github.com/esempio/copiata\ncommit " + "a" * 40 + "\npercorso .\n",
+               "adattata": "repository https://github.com/esempio/adattata\ncommit " + "b" * 40 + "\nversione 1\n",
+               "mia": None}
+    for nome, origine in origini.items():
+        (codice / "skills" / nome).mkdir()
+        (codice / "skills" / nome / "SKILL.md").write_text(corpo, encoding="utf-8")
+        if origine:
+            (codice / "skills" / nome / "ORIGINE").write_text(origine, encoding="utf-8")
+    (home / ".claude").mkdir(parents=True)
+    r = subprocess.run([shutil.which("bash") or "bash", str(codice / "skills" / "system-audit" / "audit.sh")],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180,
+                       env=dict(os.environ, HOME=str(home), USERPROFILE=str(home)))
+    pesi = sorted(re.findall(r"skills/([\w-]+)/SKILL\.md pesa", r.stdout + r.stderr))
+    assert pesi == ["adattata", "mia"], f"UP07 l'audit avvisa sul peso di {pesi}, attese adattata e mia"
+
+
+TESTS = {"UP01": up01, "UP02": up02, "UP03": up03, "UP04": up04, "UP05": up05, "UP06": up06, "UP07": up07}
 
 
 def prova(script: Path, repo: Path) -> list[str]:

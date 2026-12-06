@@ -246,11 +246,7 @@ chiedi a parte la cartella e, se manca, il nome per Git, ognuno col suo sì, e i
 
 Fase da bozza. Mai nella scansione della 2c.
 
-Solo se l'utente ha **un proprio server** o usa **Tailscale**: un nome `.ts.net` può essere pubblico con Funnel, quindi i nodi della tailnet si scrivono uno per uno. Spiega: verso un host "interno" le guardie anti-esfiltrazione non chiedono conferma.
-
-Se serve, aggiungi l'hostname o la rete del server in `~/.claude/arturo/hosts-interni.local`, una voce per riga (esempio: `mioserver.example.net`, `203.0.113.0/24`, oppure `.example.net` col punto davanti per il dominio e i suoi sottodomini). Le reti locali (`10.x`, `172.16.x`-`172.31.x`, `192.168.x`, gli indirizzi Tailscale `100.64.x`-`100.127.x`, `169.254.x` e le IPv6 locali) sono già fidate: non serve aggiungerle, e una rete più larga di `/8` viene ignorata. Se l'utente manda dati con la sua chiave a un servizio esterno che usa per lavoro (fatturazione, CRM), il nome host esatto di quell'API va in `~/.claude/arturo/api-fidate.local`, una voce per riga: un POST verso quel servizio non chiede più conferma. Crea il file se non c'è. Non modificare i file `.py` delle guardie: questo file tiene i tuoi host fuori dal codice di Arturo, e nessun aggiornamento lo tocca. Le guardie personali le spiega il README in "Le tue guardie".
-
-Prima di scrivere, mostra il file e chiedi conferma. Se una guardia chiede conferma sulla scrittura è normale: il file allenta una guardia, e Arturo vuole il sì dell'utente. Senza un server, salta.
+Solo se l'utente ha **un proprio server** o usa **Tailscale**, segui `~/.claude/shared/setup-host.md`: il file degli host interni (`hosts-interni.local`) e quello delle API fidate. Senza un server, salta quella parte.
 
 Poi le macchine dell'utente: leggi gli alias di `~/.ssh/config`, `tailscale status` e i domini dei file di deploy. Fai confermare host per host che la macchina è sua. Scrivi i soli confermati in `autoMode.environment` di `~/.claude/settings.json`, una riga `Machines and sites of this user: <host>`: backup, nessun doppione, JSON valido prima e dopo, commit locale. Per la tailnet scrivi "MagicDNS names", mai il suffisso del dominio. Se il classificatore la nega, l'utente la lancia con `!`.
 
