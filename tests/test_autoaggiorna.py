@@ -932,12 +932,13 @@ def test_aa39(repo: Path) -> None:
     assert "uscita 6" in testo and "storia-vista" in testo, "AA39 /aggiorna non legge l'uscita 6 né cancella il segno"
 
 
-def test_aa40(repo: Path) -> None:
+def test_aa40(repo: Path) -> str | None:
     # Su Windows ogni figlio di aggiornamenti.py parte con CREATE_NO_WINDOW e senza DETACHED_PROCESS: il
     # controllo orario gira con pythonw, e "claude plugin marketplace update" apriva finestre di Terminal.
     # Legge i flag veri che Windows riceve da _winapi.CreateProcess. Fuori da Windows il caso passa.
     if os.name != "nt":
-        return
+        return "salto"
+    assert (repo / "bin" / "aggiornamenti.py").exists(), "AA40 manca bin/aggiornamenti.py"
     import importlib.util
     import _winapi
     spec = importlib.util.spec_from_file_location("aggiornamenti_aa40", repo / "bin" / "aggiornamenti.py")
@@ -982,15 +983,17 @@ def main() -> int:
     args = parser.parse_args()
     repo = args.repo.resolve()
     if args.baseline_ref:
-        rossi, altro = [], []
+        rossi, altro, saltati = [], [], 0
         for nome, test in TESTS.items():
             try:
-                test(repo)
+                if test(repo) == "salto":
+                    saltati += 1
+                    continue
             except AssertionError as e:
                 (rossi if str(e).startswith(nome) else altro).append(f"{nome}: {e}")
             except Exception as e:  # noqa: BLE001
                 altro.append(f"{nome}: {type(e).__name__} {e}")
-        assert not altro and len(rossi) == len(TESTS), \
+        assert not altro and len(rossi) == len(TESTS) - saltati, \
             "baseline non discriminante: ogni controllo deve fallire col suo codice.\n" + "\n".join(altro + rossi)
         print(f"BASELINE_DISCRIMINANTE={','.join(r.split(':')[0] for r in rossi)}")
         return 0
