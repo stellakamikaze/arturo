@@ -338,6 +338,8 @@ IN_FILA=(
   test_guardie_lineari_2026_11_22.py
   # Il tetto di 7,5 secondi per l'avvio e il fetch staccato (22/11/2026, #6370): misura secondi, gira in fila.
   test_avvio_tetto_2026_11_22.py
+  # FW02 (6/12/2026): su Windows ogni figlio di aggiornamenti.py parte senza finestra di Terminal.
+  test_senza_finestre_2026_12_06.py
 )
 
 # Il minimo dichiarato è Python 3.8: la CLI e la pagina girano anche con quello. I banchi
@@ -632,6 +634,8 @@ BASELINE=(
   "test_guardie_lineari_2026_11_22.py d631aa5"
   # L'avvio annullato al timeout su Windows e il fetch che muore con lui (22/11/2026, #6370). e57fe9f, il dev prima.
   "test_avvio_tetto_2026_11_22.py e57fe9f"
+  # Il controllo orario di Volta apriva due Terminal all'ora su Windows (6/12/2026, FW02). b067528, il dev prima.
+  "test_senza_finestre_2026_12_06.py b067528"
   # I bug medi A4-A10 della revisione del 20/11 (22/11/2026, #6250): rossi tutti e sette. d0f56af, il dev prima.
   "test_revisione_medi_2026_11_22.py d0f56af"
   # I bug bassi 11-21 della revisione del 20/11 (22/11/2026, #6389): rossi tutti e undici. 1e84201, il dev prima.
