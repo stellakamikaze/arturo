@@ -448,7 +448,8 @@ export function reteDi(ip) {
 }
 
 // L'impronta di un mittente per il giorno: SHA-256 di sale, giorno e rete, accorciata. Il sale è il token del
-// riepilogo, un segreto del Worker: senza, dall'impronta non si risale all'IPv4 provando tutti gli indirizzi.
+// riepilogo, un segreto del Worker: chi non lo conosce non risale all'IPv4 provando tutti gli indirizzi. Chi ha il
+// token ci risale, ma l'impronta vive un giorno solo.
 export async function improntaMittente(ip, giorno, sale = "") {
   return (await hashCodice(`mittente:${sale}:${giorno}:${reteDi(ip)}`)).slice(0, 24);
 }
