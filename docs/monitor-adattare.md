@@ -65,7 +65,8 @@ lavoro, le trascrizioni delle call e un gestionale, e scrive i todo in un databa
 regole di scarto le distilla un subagent dai motivi degli scarti. Il motore gli serve per tre cose
 che prima si perdevano:
 - i ripristini di un item declassato, che sospendono la regola sbagliata;
-- i mittenti accolti dalle proposte, che dalla volta dopo entrano da soli;
+- i mittenti accolti dalle proposte, che dalla volta dopo entrano da soli se la posta arriva da `gws` col
+  From autenticato (coi connettori di claude.ai restano proposte);
 - le sezioni del report che nessuno apre, che si riducono a una riga.
 
 Il suo `apprendimento.json` dice `{"modo": "auto", "sempre": ["scadenze", "fonti non lette"]}`.

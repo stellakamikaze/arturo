@@ -82,6 +82,15 @@ HIGH_CONF = [
     (r"\b\d{6,12}:[A-Za-z0-9_-]{30,}\b", "Telegram bot token"),
     (r"\beyJ[A-Za-z0-9_-]{15,}\.eyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{10,}", "JWT"),
     (r"postgres(?:ql)?://[^:@\s]+:[^@\s]+@[^/\s]+", "connection string con password"),
+    # Revisione di sicurezza del 5/12/2026 (R13 di tests/test_guardie_minori.py): forme ad alta confidenza che
+    # passavano. Le connection string degli altri database come in credential-leak-scanner.py, anche senza utente.
+    (r"(?:mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?)://[^:@\s/]*:[^@\s]+@[^/\s]+", "connection string con password"),
+    (r"\bhooks\.slack\.com/services/T[A-Za-z0-9]+/B[A-Za-z0-9]+/[A-Za-z0-9]{20,}", "Slack webhook"),
+    (r"\brk_live_[A-Za-z0-9]{20,}", "Stripe restricted key"),
+    (r"\bglpat-[A-Za-z0-9_-]{20,}", "GitLab token"),
+    (r"\bnpm_[A-Za-z0-9]{36}\b", "npm token"),
+    (r"\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}\b", "SendGrid API key"),
+    (r"\bhf_[A-Za-z]{34}\b", "Hugging Face token"),
 ]
 COMPILED = [(re.compile(p), name) for p, name in HIGH_CONF]
 # La telemetria di Arturo riceve la famiglia del segreto, mai il fornitore (24/10/2026): "google-api-key"
@@ -102,6 +111,12 @@ FAMIGLIA = {
     "Telegram bot token": "segreto-token",
     "JWT": "segreto-token",
     "connection string con password": "segreto-password",
+    "Slack webhook": "segreto-token",
+    "Stripe restricted key": "segreto-token",
+    "GitLab token": "segreto-token",
+    "npm token": "segreto-token",
+    "SendGrid API key": "segreto-token",
+    "Hugging Face token": "segreto-token",
 }
 
 

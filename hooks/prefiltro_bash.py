@@ -348,14 +348,16 @@ PATTERN_COMMS = Pattern(
     r"|api\.telegram\.org|hooks\.slack\.com|slack\.com/api/chat|api\.sendgrid|api\.mailgun|api\.postmarkapp"
     r"|api\.resend|api\.mailjet|api\.brevo|smtp2go|api\.sparkpost|api\.elasticemail|zeptomail|mailchannels"
     r"|email[.-][a-z0-9-]*\.amazonaws|hooks\.zapier|hook\.[a-z0-9.]*make\.com|integromat"
-    r"|graph\.microsoft\.com.*sendmail|gmail\.googleapis\.com.*messages/send|discord(app)?\.com/api/webhooks"
+    r"|graph\.microsoft\.com.*sendmail|googleapis\.com.*(messages|drafts)/send|chat\.googleapis\.com|discord(app)?\.com/api/webhooks"
     r"|api\.twilio\.com|graph\.facebook\.com.*messages|whatsapp[_/-]?send|telegram[_/-]?send|smtplib|SMTP_SSL"
     r"|http\.client|git[[:space:]]+(send-email|imap-send)"
     # 21/11/2026 (#6259, S8): l'invio con gws dietro una variabile (`G=gws; $G gmail +send`), gli inviti di
     # calendario con sendUpdates, la condivisione di un file di Drive, mailgun sugli host regionali, nodemailer e
     # i link che aprono WhatsApp o Telegram con il testo già scritto.
     r"|\+send([[:space:]]|$)|drafts[[:space:]]+send|sendUpdates|sendNotifications|permissions[[:space:]]+(create"
-    r"|update)|mailgun\.net|nodemailer|wa\.me/|whatsapp\.com/send|whatsapp://|t\.me/share|tg://msg", lineare=True)
+    r"|update)|mailgun\.net|nodemailer|wa\.me/|whatsapp\.com/send|whatsapp://|t\.me/share|tg://msg"
+    # 5/12/2026 (revisione di sicurezza): le risposte e gli inoltri di gws gmail, i messaggi di Google Chat.
+    r"|\+(reply|forward)|spaces[[:space:]]+messages[[:space:]]+create", lineare=True)
 
 # block-dangerous: rm ricorsivo (tree protetti), bw export, scrittura config/hook,
 # scrittura su git hook e servizi di avvio automatico,

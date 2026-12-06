@@ -25,10 +25,14 @@ MQ09 il From si scrive a mano (revisione del 4/12/2026, parti mai lette): posta_
      o sospetto, che resta `proposta`. Un thread autenticato e pulito resta `auto`. Il revisore della PR ha
      aggiunto: virgolette nell'intestazione scelte da chi manda, il nome visibile con l'indirizzo di un collega e un
      thread assente da posta.jsonl non fanno `auto`.
+MQ10 la posta letta dai connettori di claude.ai non ha le intestazioni (revisione di sicurezza del 5/12/2026): senza
+     posta.jsonl il From non si può controllare, quindi un'email di un mittente accolto resta `proposta`. Prima
+     diventava todo da sola, e chiunque scrivesse un From col nome di un collega accolto faceva nascere un todo.
 
-Con --avvelena cinque copie rotte del repository fanno rosso il caso che le sorveglia: l'impronta doppia
+Con --avvelena sei copie rotte del repository fanno rosso il caso che le sorveglia: l'impronta doppia
 accettata (MQ01), il ponte che parla a nome di un altro (MQ03), il visto ignorato (MQ04), il cursore che avanza
-su una fonte troncata (MQ05), il testo nascosto che passa (MQ07). Sulla base fc03145 (dev prima del giro) sono
+su una fonte troncata (MQ05), il testo nascosto che passa (MQ07), la posta dei connettori fidata senza
+intestazioni (MQ10). Sulla base fc03145 (dev prima del giro) sono
 rossi tutti i casi.
 """
 from __future__ import annotations
@@ -43,7 +47,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-CASI = ("MQ01", "MQ02", "MQ03", "MQ04", "MQ05", "MQ06", "MQ07", "MQ08", "MQ09")
+CASI = ("MQ01", "MQ02", "MQ03", "MQ04", "MQ05", "MQ06", "MQ07", "MQ08", "MQ09", "MQ10")
 OGGI = "2026-11-20"
 
 
@@ -209,6 +213,10 @@ def prova(lab: Lab) -> list:
     def giro_email(*righe):
         cod, giro, err = apri(lab, c)
         cartella = Path(giro.get("cartella", c))
+        # Dal 5/12/2026 (MQ10) un mittente accolto vale solo col From autenticato di posta.jsonl.
+        (cartella / "posta.jsonl").write_text(json.dumps({"account": "gws", "verso": "ricevuto", "threadId": "t-auto",
+                                                          "from": "marta@esempio.it", "autenticata": True,
+                                                          "sospetto": 0}) + "\n", encoding="utf-8")
         consegna(cartella, "email", *righe)
         r = lab.giro(c, "raccogli")
         return cartella, r
@@ -370,6 +378,21 @@ def prova(lab: Lab) -> list:
             and e9 == {"t-vero": "auto", "t-falso": "proposta", "t-ordine": "proposta", "t-nome": "proposta",
                        "t-assente": "proposta"}):
         rossi.append(f"MQ09 mittente scritto a mano: firme {firme}, esiti {e9}")
+
+    # MQ10
+    c = lab.casa("mq10")
+    (lab.monitor(c) / "appreso.json").write_text(json.dumps({"mittenti": {"marta@esempio.it": {"stato": "si"}}}))
+    fonti(c, "google-connettori")
+    cod, giro, err = apri(lab, c)
+    cartella = Path(giro.get("cartella", c))
+    consegna(cartella, "email", email("t-conn", "marta@esempio.it"), cop("email", 1, 1))
+    lab.giro(c, "raccogli")
+    try:
+        e10 = {k: v["esito"] for k, v in items(cartella).items()}
+    except (OSError, ValueError, KeyError):
+        e10 = {}
+    if e10 != {"t-conn": "proposta"}:
+        rossi.append(f"MQ10 connettori senza intestazioni: esiti {e10}")
     return rossi
 
 
@@ -380,6 +403,7 @@ VELENI = (
     ("MQ05", "bin/monitor/giro.py", [("letta in intere and letta not in troncate", "True")], "cursori"),
     ("MQ07", "bin/monitor/posta_gws.py", [("self.tolti += len(data.strip())", "self.testo.append(data)")],
      "testo nascosto"),
+    ("MQ10", "bin/monitor/giro.py", [("fidati is not None and ", "fidati is None or ")], "connettori senza intestazioni"),
 )
 
 

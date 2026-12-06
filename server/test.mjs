@@ -79,8 +79,11 @@ function finti(riepilogo = null) {
 }
 
 const adesso = new Date("2026-10-13T10:00:00Z");
+// Ogni richiesta ha un IP suo (5/12/2026): il tetto per IP delle segnalazioni lo prova V70, gli altri casi no.
+let richieste = 0;
 const post = (percorso, corpo) => new Request(`https://arturo.example${percorso}`, {
-  method: "POST", body: typeof corpo === "string" ? corpo : JSON.stringify(corpo) });
+  method: "POST", headers: { "cf-connecting-ip": `10.${(++richieste >> 16) & 255}.${(richieste >> 8) & 255}.${richieste & 255}` },
+  body: typeof corpo === "string" ? corpo : JSON.stringify(corpo) });
 const lotto = (eventi, extra = {}) => ({ installazione: "1b2c3d4e-aaaa-bbbb", versione: "v0.1.2", sistema: "Darwin", eventi, ...extra });
 // Dal 24/10/2026 un evento fuori elenco non fa rifiutare il lotto: si scarta, si conta, e non si salva niente.
 async function scartato(evento, valore, marcatore) {
@@ -1320,6 +1323,53 @@ const casi = {
     await gestisci(post("/v1/segnalazioni", { tipo: "problema", titolo: "t", testo: "x" }),
       { ...f, avviso: avvisoTelegram(env, interrotto), adesso });
     assert.equal(f.stato.conteggi["2026-10-13 telegram-ko"], 1, "V69 un Telegram che non risponde in tempo non è contato in telegram-ko");
+  },
+  async V70() {
+    // Il tetto delle segnalazioni per mittente (revisione di sicurezza del 5/12/2026): prima un solo IP, 10 al minuto,
+    // riempiva in 20 minuti le 200 del giorno, e nessuno poteva più segnalare. Ora ogni IP e ogni installazione hanno
+    // LIMITI.segnalazioniPerIp e LIMITI.segnalazioniPerInstallazione al giorno, e chi non ha un'installazione già vista
+    // usa al massimo LIMITI.segnalazioniSconosciutePerGiorno: il resto delle 200 resta a chi Arturo lo usa davvero.
+    const da = (ip, corpo = {}) => new Request("https://arturo.example/v1/segnalazioni", { method: "POST",
+      headers: { "cf-connecting-ip": ip }, body: JSON.stringify({ tipo: "problema", titolo: "t", testo: "x", ...corpo }) });
+    const f = finti();
+    const opz = { ...f, adesso, token: "t".repeat(40) };
+    for (let i = 0; i < LIMITI.segnalazioniPerIp; i++) {
+      assert.equal((await gestisci(da("203.0.113.7"), opz)).status, 201, `V70 la segnalazione ${i + 1} di un IP è rifiutata`);
+    }
+    assert.equal((await gestisci(da("203.0.113.7"), opz)).status, 429, "V70 un IP manda più segnalazioni del suo tetto");
+    assert.equal((await gestisci(da("203.0.113.8"), opz)).status, 201, "V70 il tetto di un IP ferma anche un altro IP");
+    // IPv6: conta il /64, che chi attacca cambia a piacere nella parte bassa.
+    const rete = (k) => `2001:db8:1:2::${k.toString(16)}`;
+    for (let i = 0; i < LIMITI.segnalazioniPerIp; i++) await gestisci(da(rete(i + 1)), opz);
+    assert.equal((await gestisci(da("2001:0db8:0001:0002:ffff::1"), opz)).status, 429, "V70 un /64 di IPv6 aggira il tetto per IP");
+    // L'IP non si salva: la chiave è un'impronta del giorno, e nessun contatore porta l'indirizzo.
+    assert.ok(!Object.keys(f.stato.conteggi).some((k) => k.includes("203.0.113") || k.includes("2001:db8")), "V70 un contatore porta l'IP");
+    // Per installazione, anche da IP diversi.
+    const g = finti();
+    const opzG = { ...g, adesso, token: "t".repeat(40) };
+    const inst = "1b2c3d4e-aaaa-bbbb";
+    for (let i = 0; i < LIMITI.segnalazioniPerInstallazione; i++) await gestisci(da(`198.51.100.${i + 1}`, { installazione: inst }), opzG);
+    assert.equal((await gestisci(da("198.51.100.200", { installazione: inst }), opzG)).status, 429, "V70 un'installazione supera il suo tetto");
+    // Chi non ha un'installazione già vista non consuma le ultime segnalazioni del giorno.
+    const h = finti();
+    const opzH = { ...h, adesso, token: "t".repeat(40) };
+    let ip = 0;
+    const ignoto = () => {
+      const n = ip++;
+      return da(`192.0.2.${Math.floor(n / LIMITI.segnalazioniPerIp)}`);
+    };
+    for (let i = 0; i < LIMITI.segnalazioniSconosciutePerGiorno; i++) {
+      assert.equal((await gestisci(ignoto(), opzH)).status, 201, `V70 la segnalazione anonima ${i + 1} è rifiutata`);
+    }
+    assert.equal((await gestisci(ignoto(), opzH)).status, 429, "V70 le anonime riempiono anche la parte di chi usa Arturo");
+    h.stato.eventi.push({ installazione: inst, ricevuto: "2026-10-13" });
+    assert.equal((await gestisci(da("192.0.2.250", { installazione: inst }), opzH)).status, 201,
+      "V70 un'installazione già vista non può segnalare dopo le anonime");
+    assert.ok(LIMITI.segnalazioniSconosciutePerGiorno < LIMITI.segnalazioniPerGiorno, "V70 nessuna parte resta a chi usa Arturo");
+    // Il cron del mattino cancella le impronte dei giorni prima.
+    let cancellate = null;
+    await programmato({ ...h, archivio: { ...h.archivio, dimenticaMittenti: async (giorno) => { cancellate = giorno; } }, adesso });
+    assert.equal(cancellate, "2026-10-13", "V70 il cron non cancella le impronte degli IP");
   },
 };
 

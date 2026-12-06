@@ -23,7 +23,8 @@
 //   POST /v1/dimentica      eventi, segnalazioni collegate e contatori di quell'id cancellati; il campanello dice i
 //                           numeri delle segnalazioni, perché chi mantiene Arturo tolga a mano le copie su Telegram e Gmail
 // Un codice sbagliato e un numero inesistente danno lo stesso 404: il numero da solo non dice se esiste.
-// L'IP non viene mai salvato. Gli eventi hanno il solo giorno, mai l'ora.
+// L'IP non viene mai salvato. Gli eventi hanno il solo giorno, mai l'ora. Il tetto delle segnalazioni per IP conta su
+// un'impronta del giorno (impronta salata col token, mai l'indirizzo), che il cron del mattino dopo cancella.
 // Telegram ed email sono campanelli (24/10/2026): mai il testo né l'email di chi scrive. Una segnalazione porta
 // numero, tipo, da dove arriva e il link alla pagina privata (27/10/2026), un feedback numero, tipo e origine.
 
@@ -211,6 +212,13 @@ export const LIMITI = {
   taskDerivaPerEmail: 10,
   derivaInstallazioni: 100,
   segnalazioniPerGiorno: 200,
+  // I tetti per mittente (revisione di sicurezza del 5/12/2026): prima un solo IP, al ritmo del limite di Cloudflare
+  // (10 al minuto), riempiva in 20 minuti le 200 del giorno e nessuno poteva più segnalare. Un IPv6 conta per il
+  // suo /64. Chi non ha un'installazione già vista dal server usa al massimo le "sconosciute": il resto delle 200
+  // resta a chi Arturo lo usa. /segnala da solo ne manda al massimo 10 al giorno (docs/privacy.md).
+  segnalazioniPerIp: 20,
+  segnalazioniPerInstallazione: 10,
+  segnalazioniSconosciutePerGiorno: 150,
   segnalazioniInElenco: 50,
   // Il contatto di chi segnala (10/11/2026): il nome come lo scrive la persona, l'email col tetto del feedback.
   contattoNome: 80,
@@ -427,6 +435,25 @@ export function validaSegnalazione(dati) {
 }
 
 // Il codice della ricevuta: 128 bit casuali in esadecimale. Sul server resta solo lo SHA-256.
+// La rete di chi chiama, per il tetto delle segnalazioni: l'IPv4 intero, l'IPv6 per il suo /64 (i primi quattro gruppi),
+// perché chi ha un /64 cambia a piacere la parte bassa. Un valore che non si legge resta com'è.
+export function reteDi(ip) {
+  const v = String(ip || "").trim().toLowerCase();
+  if (!v.includes(":")) return v || "senza-ip";
+  const [testa, coda = ""] = v.split("::");
+  const a = testa ? testa.split(":") : [];
+  const b = v.includes("::") && coda ? coda.split(":") : [];
+  const gruppi = v.includes("::") ? [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill("0"), ...b] : a;
+  return gruppi.slice(0, 4).map((g) => (g.replace(/^0+/, "") || "0")).join(":");
+}
+
+// L'impronta di un mittente per il giorno: SHA-256 di sale, giorno e rete, accorciata. Il sale è il token del
+// riepilogo, un segreto del Worker: chi non lo conosce non risale all'IPv4 provando tutti gli indirizzi. Chi ha il
+// token ci risale, ma l'impronta vive un giorno solo.
+export async function improntaMittente(ip, giorno, sale = "") {
+  return (await hashCodice(`mittente:${sale}:${giorno}:${reteDi(ip)}`)).slice(0, 24);
+}
+
 export function nuovoCodice() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -1182,7 +1209,20 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     if (errore) return errore;
     const { segnalazione, motivo, contatto } = validaSegnalazione(dati);
     if (motivo) return risposta(400, { errore: motivo });
+    // Prima i tetti per mittente, poi quello del giorno (revisione di sicurezza del 5/12/2026, vedi LIMITI).
+    const impronta = await improntaMittente(request.headers.get("cf-connecting-ip"), giorno, token || "");
+    if (await archivio.incrementa(giorno, `segnala-ip:${impronta}`) > LIMITI.segnalazioniPerIp) {
+      return risposta(429, { errore: "troppe segnalazioni da questa rete oggi" });
+    }
+    const inst = segnalazione.installazione;
+    if (inst && await archivio.incrementa(giorno, `segnala:${inst}`) > LIMITI.segnalazioniPerInstallazione) {
+      return risposta(429, { errore: "troppe segnalazioni da questa installazione oggi" });
+    }
     if (await archivio.contaSegnalazioni(giorno) >= LIMITI.segnalazioniPerGiorno) {
+      return risposta(429, { errore: "troppe segnalazioni oggi" });
+    }
+    const conosciuta = Boolean(inst) && !(await archivio.installazioneNuova(inst));
+    if (!conosciuta && await archivio.incrementa(giorno, "segnalazioni-sconosciute") > LIMITI.segnalazioniSconosciutePerGiorno) {
       return risposta(429, { errore: "troppe segnalazioni oggi" });
     }
     // La ricevuta (4/11/2026): il codice torna una volta sola, al client. Il server ne tiene l'hash.
@@ -1338,6 +1378,8 @@ export async function programmato({ archivio, posta, avviso = async () => {}, ad
   const passi = [
     ["recap", () => giornaliero({ archivio, posta, adesso, leggi })],
     ["indietro", () => avvisiIndietro({ archivio, avviso, adesso })],
+    // Le impronte del tetto per IP valgono il loro giorno (5/12/2026): ogni mattina via quelle dei giorni prima.
+    ["mittenti", () => (archivio.dimenticaMittenti ? archivio.dimenticaMittenti(oggi(adesso)) : null)],
   ];
   if (giornoDellaSettimana(giornoRoma(adesso)) === 1) {
     passi.push(["settimana", () => settimanale({ archivio, posta, adesso })], ["pulizia", () => pulizia({ archivio, adesso })]);

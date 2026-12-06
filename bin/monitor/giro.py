@@ -20,9 +20,10 @@ Gli esiti di un item (raccogli):
   agenda      un evento del calendario: si mostra, non diventa un todo
   tracciato   un todo con la stessa impronta c'è già (aperto o chiuso): silenzio
   visto       proposto in un giro di prima e non accolto: si conta, salvo che sia intoccabile
-  auto        da un mittente accolto (appreso.json): diventa todo da solo. Con posta.jsonl, un'email solo se quel
+  auto        da un mittente accolto (appreso.json): diventa todo da solo. Un'email solo se posta.jsonl dice che quel
               mittente ha scritto nel thread col From autenticato, e nessun messaggio ricevuto del thread ha un
-              From non autenticato o frasi da prompt injection: altrimenti resta proposta
+              From non autenticato o frasi da prompt injection: altrimenti resta proposta. La posta dei
+              connettori, senza posta.jsonl, resta sempre proposta
   respinto    da un mittente rifiutato due volte: si conta in una riga, salvo che sia intoccabile
   proposta    il resto: la persona dice "aggiungi N"
 Intoccabile: urgenza rosso, una promessa, o una scadenza entro 7 giorni. Non si declassa mai.
@@ -366,11 +367,13 @@ def mittenti_fidati(posta: Path):
 
 
 def da_mittente_fidato(r: dict, mittente: str, fidati) -> bool:
-    """Vero se l'item può diventare todo da solo per il suo mittente accolto. Con la posta scaricata, un'email vale
-    solo se il mittente ha scritto nel thread col From autenticato: un thread assente dal file non vale."""
-    if r["fonte"] != "email" or fidati is None:
+    """Vero se l'item può diventare todo da solo per il suo mittente accolto. Un'email vale solo se il mittente ha
+    scritto nel thread col From autenticato: un thread assente dal file non vale. Senza posta.jsonl (la posta letta
+    dai connettori di claude.ai, che non danno le intestazioni) nessuna email vale: il From lo scrive chiunque
+    (revisione di sicurezza del 5/12/2026). Prima un From col nome di un collega accolto faceva nascere il todo."""
+    if r["fonte"] != "email":
         return True
-    return mittente in fidati.get(r.get("id_sorgente"), ())
+    return fidati is not None and mittente in fidati.get(r.get("id_sorgente"), ())
 
 
 def intoccabile(r: dict) -> bool:
