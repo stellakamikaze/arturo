@@ -1000,9 +1000,19 @@ def _menzioni_memoria(piatto: str):
         trovati.append(None if sopra is None else os.path.join(sopra, ".claude") + (m.group(2) or ""))
     config = os.path.normpath(str(_rd.radice_orsa()))
     if os.path.basename(config) != ".claude":
-        for m in re.finditer(re.escape(config) + r"(?![\w.-])(/[^\s;&|()<>]*)?", piatto):
+        for m in re.finditer(_config_scritta(config) + r"(?![\w.-])(/[^\s;&|()<>]*)?", piatto, _CASO):
             trovati.append(config + (m.group(1) or ""))
     return trovati
+
+
+# Su Windows la config arriva da CLAUDE_CONFIG_DIR con le \, e il comando la scrive con le /
+# (C:/Users/...): le due forme valgono uguali, e le lettere maiuscole non contano (gate su windows-latest, 6/12/2026).
+_CASO = re.IGNORECASE if os.name == "nt" else 0
+
+
+def _config_scritta(config: str) -> str:
+    """La regex della config scritta per intero, con / o \\ fra le cartelle."""
+    return r"[\\/]".join(re.escape(p) for p in re.split(r"[\\/]", config))
 
 
 def _parti_zona(q: str, radice: str):
@@ -1604,7 +1614,7 @@ def scritture_config(cmd: str, cwd: str):
                 candidati += [(m.group(0), b) for b in basi]
             config = os.path.normpath(str(_rd.radice_orsa()))
             if os.path.basename(config) != ".claude":
-                for m in re.finditer(re.escape(config) + r"/[\w./-]+", c):
+                for m in re.finditer(_config_scritta(config) + r"/[\w./-]+", c, _CASO):
                     candidati += [(m.group(0), b) for b in basi]
         # `python3 - "$F" <<'EOF'` con `open(sys.argv[1], 'w')`: la destinazione è un argomento.
         candidati += [(a, b) for a in argomenti for b in basi]
