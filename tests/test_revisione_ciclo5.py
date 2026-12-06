@@ -449,7 +449,10 @@ def test_x11(repo: Path) -> None:
     aggiunte = [r for r in esempio.splitlines() if "todo aggiungi" in r]
     assert aggiunte and not any("--perche" in r for r in aggiunte), \
         f"X11 l'esempio della skill todo scrive un perché che la persona non ha detto: {aggiunte}"
-    for nome, testo in (("skill todo", skill), ("/fine", read(repo / "commands" / "fine.md"))):
+    fine = read(repo / "commands" / "fine.md")
+    if "~/.claude/shared/fine-handoff.md" in fine and (repo / "shared" / "fine-handoff.md").is_file():
+        fine += "\n" + read(repo / "shared" / "fine-handoff.md")   # dal 5/12/2026 le regole dei todo stanno lì
+    for nome, testo in (("skill todo", skill), ("/fine", fine)):
         piatto = " ".join(testo.split())
         assert "parole sue" in piatto, f"X11 {nome} non dice che il perché lo dice la persona con parole sue"
         assert "quando lo sai dalla" not in piatto, f"X11 {nome} chiede ancora di dedurre il perché"
