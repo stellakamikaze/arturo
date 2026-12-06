@@ -426,11 +426,12 @@ PATTERN_DANGER = Pattern(
     # 4/12/2026 (revisione del 4/12, rilievi 10, 5, 14 e 37): l'avvio automatico di macOS e Linux, le credenziali
     # di rclone e gcloud, un lettore ricorsivo verso la home, la radice o una cartella col punto, una variabile col
     # nome di un token e jq che legge l'ambiente. Banco: GS09 e GS11 di tests/test_guardie_sicurezza.py.
+    # `$ENV` di jq è maiuscolo: su Linux il confronto distingue le maiuscole, e `jq -n '$ENV'` passava (5/12/2026).
     r"|(^|[^[:alnum:]_.-])(crontab|launchctl|systemctl|systemd-run)([[:space:]]|$)"
     r"|(^|[;&|(`[:cntrl:]])[[:space:]]*(at|batch)([[:space:]]|$)|rclone\.conf|\.config/gcloud"
     r"|(^|[^[:alnum:]_.-])(grep|egrep|fgrep|rg|ag|ack)[[:space:]]([^|;&]*[[:space:]])?[\"']?(/|\.\.?/?)[\"']?"
     r"([[:space:];&|)]|$)|(^|[^[:alnum:]_.-])(grep|egrep|fgrep|rg|ag|ack)[[:space:]][^|;&]*(~|HOME|/Users|/home|/root)"
-    r"|\$\{?[A-Za-z0-9_]*(TOKEN|KEY|SECRET|PASSWORD|PASSWD|SESSION)|(^|[^[:alnum:]_.-])jq[[:space:]][^|;&]*env",
+    r"|\$\{?[A-Za-z0-9_]*(TOKEN|KEY|SECRET|PASSWORD|PASSWD|SESSION)|(^|[^[:alnum:]_.-])jq[[:space:]][^|;&]*(env|ENV)",
     lineare=True)
 
 # Commit secret gate: scansiona il diff staged prima di git commit / gh pr create.

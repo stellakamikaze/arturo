@@ -117,6 +117,11 @@ altro progetto o senza la trascrizione di questa sessione si legge e basta. La r
 bin/fine-assorbi.py, che il blocco di "Dove va l'handoff" lancia.
 F46 revisione del 4/12/2026, rilievo n. 35: con CLAUDE_CONFIG_DIR bin/inventario-sessione.py cerca la trascrizione
 nella cartella di Claude Code, non in ~/.claude/projects.
+F47 revisione del 4/12/2026, mossa 5: commands/fine.md resta sotto i 20 KB (20000 byte). Le parti lette in un
+caso solo stanno in shared/ e /fine le fa leggere solo in quel caso: la sessione senza progetto
+(fine-senza-progetto.md), la Scoperta da proporre (fine-scoperta.md), le uscite della coda (fine-coda-casi.md).
+Le regole dei todo stanno in fine-handoff.md, che la FASE 4 fa leggere sempre. Nessuna di queste parti resta
+copiata in commands/fine.md.
 
 Dal 3/11/2026 (#4190) /fine tiene in shared/ i blocchi di un caso solo: il modello dell'handoff
 (shared/fine-handoff.md) e il passo del worktree (shared/fine-worktree.md). F08, F13, F16 e F19 leggono
@@ -867,9 +872,10 @@ def test_f08(repo: Path) -> None:
     coda = read(repo / "bin" / "fine-coda.py")
     assert '"index-rigenera.py"), "--scrivi"' in coda, "F08 la coda di /fine non rigenera l'indice"
     assert "tail -n +6" not in fine, "F08 /fine cancella ancora gli handoff con find | tail | rm"
-    assert "`tu`, `decidi` o `io`" in fine, "F08 /fine non dice i valori di Chi"
-    # Dal 3/11/2026 il modello dell'handoff sta in shared/fine-handoff.md, che la FASE 4 fa leggere (#4190).
+    # Dal 3/11/2026 il modello dell'handoff sta in shared/fine-handoff.md, che la FASE 4 fa leggere (#4190);
+    # dal 5/12/2026 anche le regole dei todo, coi valori di Chi.
     fine = con_condiviso(repo, fine, "fine-handoff.md", "F08")
+    assert "`tu`, `decidi` o `io`" in fine, "F08 /fine non dice i valori di Chi"
     # Gli strumenti della config dell'autore: solo le impronte, in tests/igiene.py (#3505).
     assert not igiene.trova(fine, igiene.FINE), "F08 /fine nomina uno strumento della config dell'autore"
     # Le impronte valgono per ogni pezzo di /fine in shared/, non solo per fine-handoff.md (revisione del 3/11, #4577).
@@ -1280,7 +1286,7 @@ def test_f25(repo: Path) -> None:
     assert "riprende nei giorni dopo" in uscita, "F25 l'uscita breve chiude anche una sessione senza progetto che continua"
     voce = "**Sessione senza progetto**"
     assert voce in fine and "## FASE 5" in fine, "F25 /fine non dice dove va l'handoff di una sessione senza progetto"
-    regola = fine[fine.index(voce):fine.index("## FASE 5")]
+    regola = con_condiviso(repo, fine[fine.index(voce):fine.index("## FASE 5")], "fine-senza-progetto.md", "F25")
     for pezzo in ("non dalla cartella corrente", 'SLUG="<nome>"', "Cartella: nessuna", "## File e materiali",
                   "--progetto <slug>", "/inizio <slug>", "dopo un sì", "arturo contesto <nome>"):
         assert pezzo in regola, f"F25 la regola della sessione senza progetto non nomina {pezzo!r}"
@@ -2123,6 +2129,33 @@ def test_f46(repo: Path) -> None:
         assert r.returncode == 0, f"F46 con CLAUDE_CONFIG_DIR l'inventario non trova la trascrizione: {r.stderr!r}"
 
 
+def test_f47(repo: Path) -> None:
+    """/fine sotto i 20 KB, con le parti di un caso solo in shared/ (revisione del 4/12/2026, mossa 5)."""
+    fine = read(repo / "commands" / "fine.md")
+    peso = len(fine.encode("utf-8"))
+    assert peso < 20000, f"F47 commands/fine.md pesa {peso} byte, oltre i 20 KB"
+    piatto = " ".join(fine.split())
+    # Ogni parte spostata: il file che la tiene, la frase che /fine usa per farla leggere, un pezzo del corpo
+    # che non deve più stare in fine.md, e i pezzi che il file deve dire.
+    parti = (
+        ("fine-senza-progetto.md", "se il lavoro riprende nei giorni dopo, leggi `~/.claude/shared/fine-senza-progetto.md`",
+         "Scegli un nome di due o tre parole", ('SLUG="<nome>"', "Cartella: nessuna", "dopo un sì")),
+        ("fine-scoperta.md", "Con exit 0 leggi `~/.claude/shared/fine-scoperta.md`",
+         "scoperta rispondi <ID> si", ("riga `Forma:`", "/creaskill", "scoperta rispondi <ID> no")),
+        ("fine-coda-casi.md", "Con un `rc=` diverso da 0", "**rc=8**",
+         ("**rc=1**", "**rc=4**", "**rc=5**", "**rc=6**", "**rc=3**", "**rc=7**", "**rc=8**", "**rc=9**",
+          "Operation not permitted")),
+        ("fine-handoff.md", "Poi leggi `~/.claude/shared/fine-handoff.md`", "Lavoraci",
+         ("## Le regole dei todo", "`tu`, `decidi` o `io`", "parole sue", "--titolo-atteso", "--dopo ID")),
+    )
+    for nome, rimando, vecchio, pezzi in parti:
+        corpo = read(serve(repo, f"shared/{nome}", "F47"))
+        assert rimando in piatto, f"F47 /fine non fa leggere shared/{nome} nel suo caso: manca {rimando!r}"
+        assert vecchio not in fine, f"F47 commands/fine.md tiene ancora una copia di shared/{nome}: {vecchio!r}"
+        for pezzo in pezzi:
+            assert pezzo in corpo, f"F47 shared/{nome} non dice {pezzo!r}"
+
+
 TESTS = {"F01": test_f01, "F02": test_f02, "F03": test_f03, "F04": test_f04, "F05": test_f05,
          "F06": test_f06, "F07": test_f07, "F08": test_f08, "F09": test_f09, "F10": test_f10,
          "F11": test_f11, "F12": test_f12, "F13": test_f13, "F14": test_f14, "F15": test_f15,
@@ -2132,7 +2165,8 @@ TESTS = {"F01": test_f01, "F02": test_f02, "F03": test_f03, "F04": test_f04, "F0
          "F29": test_f29, "F30": test_f30, "F31": test_f31, "F32": test_f32,
          "F33": test_f33, "F34": test_f34, "F35": test_f35, "F36": test_f36, "F37": test_f37,
          "F38": test_f38, "F39": test_f39, "F40": test_f40, "F41": test_f41, "F42": test_f42,
-         "F43": test_f43, "F44": test_f44, "F45": test_f45, "F46": test_f46}
+         "F43": test_f43, "F44": test_f44, "F45": test_f45, "F46": test_f46,
+         "F47": test_f47}
 
 
 def main() -> int:

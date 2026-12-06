@@ -20,7 +20,9 @@ Cosa scrive accendi, e perché:
 - excludedCommands per git in rete, ssh, scp, rsync, gh, gws, bw e claude: su macOS git e ssh su SSH
   falliscono dentro la sandbox, e gh, gws e bw devono leggere le loro credenziali. Girano fuori, come oggi.
 - filesystem.allowWrite per data, cache e session-env di ~/.claude: Arturo ci scrive da Bash (todo,
-  correzioni, segnalazioni, ripartenza). La voce per data c'è già nel frammento di Arturo.
+  correzioni, segnalazioni, ripartenza). La voce per data c'è già nel frammento di Arturo. Con
+  CLAUDE_CONFIG_DIR le voci indicano quella cartella: la sandbox non espande le variabili (PP10 di
+  tests/test_profilo_pulito.py).
 - network.allowedDomains per il server di Arturo e i registri dei pacchetti. github.com resta fuori:
   la doc avverte che un dominio largo apre una via per portare fuori i dati, e git e gh girano già fuori.
 allowUnsandboxedCommands resta al default: un comando bloccato può ripartire fuori, col permesso.
@@ -40,7 +42,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.append(str(Path(os.path.realpath(__file__)).parent.parent / "hooks"))
-from radici import radice_orsa  # noqa: E402
+from radici import in_orsa, radice_orsa  # noqa: E402
 
 BLOCCO = {
     "enabled": True,
@@ -112,6 +114,8 @@ def aggiungi(settings: dict) -> tuple:
     sandbox = nuovo.setdefault("sandbox", {})
     aggiunte = []
     for via, valore, in_lista in _foglie(BLOCCO):
+        if via == ("filesystem", "allowWrite"):
+            valore = in_orsa(valore)
         nodo = sandbox
         for chiave in via[:-1]:
             nodo = nodo.setdefault(chiave, {})

@@ -16,10 +16,18 @@ R09-R10 la revisione del 4/12/2026, parti mai lette: data-guard su FLUSHALL, dro
 (R09); gh-destructive-guard sulle cancellazioni che GitHub non annulla, come `gh issue delete` (R10).
 R11 revisione del 4/12/2026, rilievo n. 35: con CLAUDE_CONFIG_DIR exfil-guard e web-egress-guard leggono
 hosts-interni.local da lì, e lo scanner della memoria guarda la memoria che sta lì.
-R12 revisione di sicurezza del 5/12/2026: comms-guard e il pre-filtro chiedono su `gws gmail +reply`, `+reply-all`,
+R12 revisione del 4/12/2026, residuo del rilievo n. 35: con CLAUDE_CONFIG_DIR il ramo memoria del dispatcher
+(forma_comando.py ramo-memoria) approva gli handoff della config in uso, non quelli di ~/.claude.
+R13 revisione del 4/12/2026, rilievo n. 43: D6 (forma_comando.py script-claude) vede la scrittura inline sulla
+config anche con la home fuori da /Users, come su Linux e WSL.
+R14 controllo di completezza del 5/12/2026: `git apply` sotto un GIT_CEILING_DIRECTORIES non scrive nel repo che
+sta sopra il limite, e D6 non chiede per quel repo. Senza il limite chiede, come prima.
+R15 revisione della PR del 5/12/2026: la regex del rilievo n. 43 provava ogni barra come inizio di un percorso, e su
+un codice inline con un token lungo pieno di barre (un base64 da 160 KB) D6 lavorava per decine di secondi.
+R16 revisione di sicurezza del 5/12/2026: comms-guard e il pre-filtro chiedono su `gws gmail +reply`, `+reply-all`,
 `+forward` e sui messaggi di Google Chat (`gws chat +send`, `spaces messages create`), e su curl verso l'API di Gmail
 su www.googleapis.com, verso drafts/send e verso l'API di Google Chat; le letture tacciono.
-R13 revisione di sicurezza del 5/12/2026: il gate dei commit chiede su forme di segreti che passavano: webhook di
+R17 revisione di sicurezza del 5/12/2026: il gate dei commit chiede su forme di segreti che passavano: webhook di
 Slack, chiavi ristrette di Stripe, token di GitLab, npm, SendGrid e Hugging Face, connection string con password di
 MySQL, MongoDB, Redis e AMQP. Una connection string senza password tace.
 
@@ -306,7 +314,79 @@ def test_r11(repo: Path) -> None:
                 f"R11 lo scanner non guarda {nota.relative_to(config)} di CLAUDE_CONFIG_DIR: {r.stdout!r}"
 
 
+def forma(repo: Path, modo: str, comando: str, env: dict, cwd: str) -> subprocess.CompletedProcess:
+    dati = {"tool_name": "Bash", "tool_input": {"command": comando}, "cwd": cwd}
+    return subprocess.run([sys.executable, "-B", str(repo / "hooks" / "forma_comando.py"), modo],
+                          input=json.dumps(dati), capture_output=True, text=True, encoding="utf-8",
+                          errors="replace", cwd=cwd, env=env, timeout=30)
+
+
 def test_r12(repo: Path) -> None:
+    """Rilievo n. 35, residuo: _zona di forma_comando.py guardava solo ~/.claude."""
+    with tempfile.TemporaryDirectory() as d:
+        casa, config = Path(d) / "casa", Path(d) / "altra" / ".claude"
+        casa.mkdir()
+        (config / "data" / "handoffs" / "p").mkdir(parents=True)
+        env = dict(os.environ, HOME=str(casa), USERPROFILE=str(casa), CLAUDE_CONFIG_DIR=str(config))
+        dentro = f"printf x > {config.as_posix()}/data/handoffs/p/HANDOFF.md"
+        r = forma(repo, "ramo-memoria", dentro, env, str(casa))
+        assert r.returncode == 0, f"R12 il ramo memoria non approva un handoff nella config in uso: {dentro}"
+        fuori = "printf x > ~/.claude/data/handoffs/p/HANDOFF.md"
+        r = forma(repo, "ramo-memoria", fuori, env, str(casa))
+        assert r.returncode == 1, f"R12 il ramo memoria approva ~/.claude anche con CLAUDE_CONFIG_DIR: {fuori}"
+
+
+def test_r13(repo: Path) -> None:
+    """Rilievo n. 43: _MENZIONE riconosceva il percorso assoluto della config solo sotto /Users/."""
+    with tempfile.TemporaryDirectory() as d:
+        casa = "/home/x"  # come su Linux; il file non si apre, il percorso basta
+        env = {k: v for k, v in os.environ.items() if k != "CLAUDE_CONFIG_DIR"}
+        env.update(HOME=casa, USERPROFILE=casa)
+        comando = f"python3 -c \"open('{casa}/.claude/settings.json', 'w').write('x')\""
+        r = forma(repo, "script-claude", comando, env, d)
+        assert '"ask"' in r.stdout, f"R13 D6 non vede la scrittura inline su {casa}/.claude: {r.stdout!r} {r.stderr[-300:]!r}"
+
+
+def test_r14(repo: Path) -> None:
+    """GIT_CEILING_DIRECTORIES: _radice_git risaliva il disco fino a una .git anche oltre il limite di git."""
+    with tempfile.TemporaryDirectory() as d:
+        casa = Path(d) / "casa"
+        sotto = casa / ".claude" / "lavori" / "uno"
+        sotto.mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", str(casa / ".claude")], check=True)
+        env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_CONFIG_DIR", "GIT_CEILING_DIRECTORIES")}
+        env.update(HOME=str(casa), USERPROFILE=str(casa))
+        r = forma(repo, "script-claude", "git apply modifica.patch", env, str(sotto))
+        assert '"ask"' in r.stdout, f"R14 senza limite git apply nel repo ~/.claude non chiede: {r.stdout!r}"
+        env["GIT_CEILING_DIRECTORIES"] = str(sotto.parent)
+        r = forma(repo, "script-claude", "git apply modifica.patch", env, str(sotto))
+        assert '"ask"' not in r.stdout, \
+            f"R14 con GIT_CEILING_DIRECTORIES la guardia chiede per il repo sopra il limite: {r.stdout!r}"
+
+
+def test_r15(repo: Path) -> None:
+    """Un token lungo con molte barre e nessun ~/.claude: D6 deve rispondere in tempo lineare."""
+    import time
+    with tempfile.TemporaryDirectory() as d:
+        casa = "/home/x"
+        env = {k: v for k, v in os.environ.items() if k != "CLAUDE_CONFIG_DIR"}
+        env.update(HOME=casa, USERPROFILE=casa)
+        lungo = "a/" * 80000
+        comando = f"python3 -c \"open('{casa}/.claude/settings.json', 'w').write('{lungo}')\""
+        dati = {"tool_name": "Bash", "tool_input": {"command": comando}, "cwd": d}
+        inizio = time.monotonic()
+        try:
+            r = subprocess.run([sys.executable, "-B", str(repo / "hooks" / "forma_comando.py"), "script-claude"],
+                               input=json.dumps(dati), capture_output=True, text=True, encoding="utf-8",
+                               errors="replace", cwd=d, env=env, timeout=40)
+        except subprocess.TimeoutExpired:
+            raise AssertionError("R15 D6 oltre 40 secondi su un token lungo con molte barre")
+        durata = time.monotonic() - inizio
+        assert durata < 15, f"R15 D6 impiega {durata:.1f} s su un token lungo con molte barre"
+        assert '"ask"' in r.stdout, f"R15 D6 non vede la scrittura su {casa}/.claude accanto al token lungo"
+
+
+def test_r16(repo: Path) -> None:
     """Revisione di sicurezza del 5/12/2026: `gws gmail +reply`, `+reply-all` e `+forward` spediscono come `+send`, e
     `gws chat +send` o `spaces messages create` scrivono in uno spazio di Google Chat. Passavano senza conferma."""
     with tempfile.TemporaryDirectory() as d:
@@ -320,14 +400,14 @@ def test_r12(repo: Path) -> None:
                         "curl -X POST https://www.googleapis.com/gmail/v1/users/me/messages/send -d @m.json",
                         "curl -X POST https://gmail.googleapis.com/gmail/v1/users/me/drafts/send -d @d.json",
                         "curl -X POST 'https://chat.googleapis.com/v1/spaces/AAA/messages?key=k' -d '{\"text\":\"x\"}'"):
-            assert chiede(repo, "comms-guard.py", comando, d), f"R12 invio di gws che passa nella guardia: {comando}"
-            assert dispatcher(repo, comando, d, d) == "ask", f"R12 invio di gws che passa nel dispatcher: {comando}"
+            assert chiede(repo, "comms-guard.py", comando, d), f"R16 invio di gws che passa nella guardia: {comando}"
+            assert dispatcher(repo, comando, d, d) == "ask", f"R16 invio di gws che passa nel dispatcher: {comando}"
         for comando in ("gws gmail +read --message-id 18c", "gws gmail +triage", "gws gmail +reply --help",
                         "gws chat spaces messages list --params '{\"parent\":\"spaces/AAA\"}'"):
-            assert not chiede(repo, "comms-guard.py", comando, d), f"R12 lettura di gws fermata: {comando}"
+            assert not chiede(repo, "comms-guard.py", comando, d), f"R16 lettura di gws fermata: {comando}"
 
 
-def test_r13(repo: Path) -> None:
+def test_r17(repo: Path) -> None:
     """I segreti sono composti qui, a pezzi: scritti interi farebbero chiedere il gate su questo file."""
     a = "A1b2C3d4E5f6G7h8J9k0"
     forme = {
@@ -346,20 +426,21 @@ def test_r13(repo: Path) -> None:
     for nome, valore in {**forme, **puliti}.items():
         with tempfile.TemporaryDirectory() as d:
             env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull)
-            for argomenti in (["init", "-q"], ["config", "user.email", "r13@esempio.org"], ["config", "user.name", "R13"]):
+            for argomenti in (["init", "-q"], ["config", "user.email", "r17@esempio.org"], ["config", "user.name", "R17"]):
                 subprocess.run(["git", "-C", d, *argomenti], check=True, capture_output=True, env=env)
             (Path(d) / "config.txt").write_text(f"VALORE={valore}\n", encoding="utf-8")
             subprocess.run(["git", "-C", d, "add", "config.txt"], check=True, capture_output=True, env=env)
             ferma = chiede(repo, "commit-secret-gate.py", "git commit -m prova", d)
             if nome in forme:
-                assert ferma, f"R13 il gate dei commit non vede: {nome}"
+                assert ferma, f"R17 il gate dei commit non vede: {nome}"
             else:
-                assert not ferma, f"R13 il gate dei commit chiede su: {nome}"
+                assert not ferma, f"R17 il gate dei commit chiede su: {nome}"
 
 
 TESTS = {"R01": test_r01, "R02": test_r02, "R03": test_r03, "R04": test_r04, "R05": test_r05, "R06": test_r06,
-         "R07": test_r07, "R08": test_r08, "R09": test_r09, "R10": test_r10, "R11": test_r11, "R12": test_r12,
-         "R13": test_r13}
+         "R07": test_r07, "R08": test_r08, "R09": test_r09, "R10": test_r10, "R11": test_r11,
+         "R12": test_r12, "R13": test_r13, "R14": test_r14, "R15": test_r15,
+         "R16": test_r16, "R17": test_r17}
 
 
 def main() -> int:

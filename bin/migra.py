@@ -526,8 +526,10 @@ def scrivi_settings(a: dict, copia: Path) -> None:
     frammento = leggi_json(copia / "impostazioni" / "arturo.json")
     if not frammento:
         raise Ferma("il plugin installato non porta impostazioni/arturo.json")
-    attuale, unito, tolti = settings_nuovi(orsa, a["base"], a["albero"], frammento)
     impostazioni = _modulo("impostazioni_migra", copia / "bin" / "impostazioni.py")
+    # allowWrite della sandbox nella config in uso (CLAUDE_CONFIG_DIR); il blocco tiene il frammento del plugin.
+    locale = getattr(impostazioni, "locale", lambda f: f)
+    attuale, unito, tolti = settings_nuovi(orsa, a["base"], a["albero"], locale(frammento))
     if impostazioni.doppi(unito) or hook_di_arturo(unito, a["albero"], orsa):
         raise Ferma("dopo l'unione restano hook che lanciano file di Arturo da ~/.claude")
     scrivi_json(orsa / "settings.json", unito)

@@ -52,6 +52,12 @@ def _ricorda(copia=None):
         return ricordata
     return decora
 
+# La config in uso (CLAUDE_CONFIG_DIR o ~/.claude) la dice radici.py, la stessa delle altre guardie.
+_spec_rd = importlib.util.spec_from_file_location(
+    "radici", os.path.join(os.path.dirname(os.path.abspath(__file__)), "radici.py"))
+_rd = importlib.util.module_from_spec(_spec_rd)
+_spec_rd.loader.exec_module(_rd)
+
 # Gli heredoc li riconosce heredoc.py, lo stesso modulo delle altre guardie (15/10/2026).
 # Se manca, nessun corpo sparisce: la guardia controlla tutto il testo.
 try:
@@ -974,9 +980,10 @@ def _parti_zona(q: str, radice: str):
 
 
 def _zona(p: str) -> bool:
-    """True se il path (assoluto) sta in data/handoffs/ o in projects/<p>/memory/ di ~/.claude.
-    Vale sia sul path scritto sia su quello reale: un link simbolico non porta fuori."""
-    claude = os.path.normpath(os.path.join(os.path.expanduser("~"), ".claude"))
+    """True se il path (assoluto) sta in data/handoffs/ o in projects/<p>/memory/ della config in uso
+    (CLAUDE_CONFIG_DIR o ~/.claude: revisione del 4/12/2026, rilievo n. 35). Vale sia sul path scritto sia
+    su quello reale: un link simbolico non porta fuori."""
+    claude = os.path.normpath(str(_rd.radice_orsa()))
 
     def dentro(q: str, radice: str) -> bool:
         parti = _parti_zona(q, radice)
@@ -989,8 +996,8 @@ def _zona(p: str) -> bool:
 
 def _radice_zona(p: str) -> bool:
     """True per la cartella della zona stessa (data/handoffs o projects/<p>/memory): spostarla la svuota."""
-    for q, radice in ((os.path.normpath(p), os.path.normpath(os.path.join(os.path.expanduser("~"), ".claude"))),
-                      (os.path.realpath(p), os.path.realpath(os.path.join(os.path.expanduser("~"), ".claude")))):
+    config = str(_rd.radice_orsa())
+    for q, radice in ((os.path.normpath(p), os.path.normpath(config)), (os.path.realpath(p), os.path.realpath(config))):
         parti = _parti_zona(q, radice)
         if parti == ["data", "handoffs"] or (len(parti) == 3 and parti[0] == "projects" and parti[2] == "memory"):
             return True
@@ -1112,9 +1119,9 @@ def ammesso_ramo_memoria(cmd: str, cwd: str = "") -> bool:
     if not menzioni:
         return False
     for m in menzioni:
-        if m.group(1).startswith("/") and _assoluto(m.group(1), "/") != os.path.normpath(os.path.expanduser("~")):
-            return False
-        if not _zona(os.path.join(os.path.expanduser("~"), ".claude") + (m.group(2) or "")):
+        # La cartella nominata deve essere la config in uso: ~/.claude, o CLAUDE_CONFIG_DIR scritta per intero.
+        sopra = _assoluto(m.group(1), "/") if m.group(1).startswith("/") else os.path.expanduser("~")
+        if sopra is None or not _zona(os.path.join(sopra, ".claude") + (m.group(2) or "")):
             return False
     testo = togli_commenti(testo)
     corrente = cwd
@@ -1309,8 +1316,12 @@ _SCRIVONO_TUTTI = frozenset("mv tee touch truncate chmod chown rm unlink".split(
 _SCRITTURA_INLINE = re.compile(
     r"open\([^\n]*?,\s*[rb]?[\x27\x22][wax+]|write_text|write_bytes|os\.(replace|rename)\(|shutil\.(copy|move)"
     r"|writeFileSync|appendFileSync|renameSync|copyFileSync|\.touch\(")
+# Un percorso assoluto alla config vale con qualunque cartella sopra, non solo /Users/<nome> del Mac: su Linux
+# e WSL la home sta in /home o in /mnt/c/Users (revisione del 4/12/2026, rilievo n. 43). Se è config lo dice e_config.
+# La cartella sopra /.claude ha al massimo 255 caratteri: senza tetto ogni barra di un token lungo ripercorreva tutto
+# il resto, e D6 lavorava per decine di secondi su un base64 da 160 KB (R15 di tests/test_guardie_minori.py).
 _MENZIONE = re.compile(
-    r"(?:~|\$HOME|\$\{HOME\}|/Users/[^/\s\x27\x22]+)/\.claude/[\w./-]+"
+    r"(?:~|\$HOME|\$\{HOME\}|(?:[A-Za-z]:)?/[^\s\x27\x22();,=:`]{0,255}?)/\.claude/[\w./-]+"
     r"|(?<![\w/.~-])(?:settings[\w.-]*\.json|CLAUDE\.md|INSTANCE\.md"
     r"|(?:hooks|mods|scripts|skills|agents|commands|output-styles|pm)/[\w./-]+)")
 
@@ -1399,10 +1410,14 @@ def _git_riscrive(args) -> bool:
 
 def _radice_git(cartella: str) -> str:
     """La cartella del repo git che contiene `cartella`: lì scrivono git apply, git am e
-    git stash pop. Fuori da un repo, `cartella` stessa."""
+    git stash pop. Fuori da un repo, `cartella` stessa. Come git, non sale dentro una cartella di
+    GIT_CEILING_DIRECTORIES: oltre quel limite git non trova il repo, e la guardia chiedeva per un repo
+    che il comando non tocca (revisione del 4/12/2026, nuovo rilievo del controllo di completezza)."""
+    soffitti = {os.path.realpath(s) for s in os.environ.get("GIT_CEILING_DIRECTORIES", "").split(os.pathsep)
+                if s and os.path.isabs(s)}
     c = os.path.realpath(cartella)
     while not os.path.exists(os.path.join(c, ".git")):
-        if os.path.dirname(c) == c:
+        if os.path.dirname(c) == c or os.path.dirname(c) in soffitti:
             return cartella
         c = os.path.dirname(c)
     return c

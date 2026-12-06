@@ -15,7 +15,8 @@ Soglie (percento rimasto):
 Una soglia fissa non regge finestre di misura diversa: CLAUDE_CTX_WARN e CLAUDE_CTX_CRIT (percento rimasto) la
 cambiano. La persona sceglie il punto della rotazione con `arturo rotazione N` (bin/rotazione.py, 23/11/2026): N è
 il percento USATO, da 30 a 70, in personale/rotazione.txt dell'Orsa. La variabile d'ambiente vince.
-Fra due avvisi passano 5 strumenti; il passaggio da WARNING a CRITICAL avvisa subito.
+Fra due avvisi passano 15 strumenti (erano 5 fino al 6/12/2026: 3.690 avvisi in 14 giorni su una macchina, #7257);
+il passaggio da WARNING a CRITICAL avvisa subito.
 
 Solo libreria standard, Python 3.8 o successivo.
 """
@@ -28,7 +29,7 @@ import sys
 import time
 
 STALE_SECONDS = 60     # metriche più vecchie di 60 s: si ignorano
-DEBOUNCE_CALLS = 5     # strumenti minimi fra due avvisi
+DEBOUNCE_CALLS = 15    # strumenti minimi fra due avvisi (#7257)
 
 
 def _casa():

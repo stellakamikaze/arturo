@@ -108,7 +108,9 @@ try:
         puntatore = src.read().strip()
 except OSError:
     puntatore = os.path.join(orsa, "arturo", "radice (puntatore mancante)")
-comando = re.sub(r"""\$\(cat\s+["']?(?:~|\$HOME|\$\{HOME\})/\.claude/arturo/radice["']?(?:\s+2>\s*/dev/null)?\s*\)""",
+# Il puntatore sta nella config in uso: dal 5/12/2026 la barra lo cerca in ${CLAUDE_CONFIG_DIR:-$HOME/.claude}.
+comando = re.sub(r"""\$\(cat\s+["']?(?:~|\$HOME|\$\{HOME\}|\$\{CLAUDE_CONFIG_DIR:-\$HOME/\.claude\})"""
+                 r"""(?:/\.claude)?/arturo/radice["']?(?:\s+2>\s*/dev/null)?\s*\)""",
                  lambda _: puntatore, comando)
 # shlex toglie le virgolette e tiene insieme i path con spazi. punctuation_chars stacca ; && | dal
 # path: con `... statusline.js; echo ...` (barra senza node, 19/10/2026) il token era "statusline.js;"
@@ -457,8 +459,14 @@ fi
 
 # Peso dei corpi: il corpo di una skill o di un comando entra intero nel contesto a ogni uso.
 # Sopra soglia, le parti lette solo in un caso vanno in un file a parte nella stessa skill.
+# Una skill con un ORIGINE che ha la riga "percorso" è una copia di terzi così com'è (bin/skill-origine.py, oggi
+# anatomy e diagram-design): il suo corpo non lo scrive Arturo, e l'avviso non ha cosa chiedere (rilievo n. 56).
 for f in "$CODICE"/skills/*/SKILL.md "$CODICE"/commands/*.md; do
   [[ -f "$f" ]] || continue
+  origine="$(dirname "$f")/ORIGINE"
+  if [[ -f "$origine" ]] && grep -q '^percorso ' "$origine"; then
+    continue
+  fi
   sz=$(wc -c < "$f" | tr -d ' ')
   # 30 KB veri (30720 byte): con 30000 un corpo da 29,3 KB usciva come "pesa 29 KB (tetto 30 KB)" (segnalazione 109).
   if [[ "$sz" -gt 30720 ]]; then
