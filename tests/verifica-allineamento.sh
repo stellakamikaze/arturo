@@ -279,6 +279,8 @@ BANCHI=(
   test_continua.py
   # La regola dei comandi nel worktree: all'avvio, dopo un compact e dopo EnterWorktree (5/12/2026, #7254).
   test_regola_worktree.py
+  # I processi dell'avvio: pochi git, niente cat, sed e grep, gli stessi avvisi (6/12/2026, #7256).
+  test_avvio_processi.py
   # Il salvataggio automatico di una sessione chiusa senza /fine (M4, #5672).
   test_salva_automatico.py
   # Gli eventi della memoria nella telemetria: memoria, richiamo, salvataggio, inizio (M7, #5672).
@@ -736,6 +738,8 @@ BASELINE=(
   "test_continua.py be7c688"
   # La concorrenza in bin/ (revisione del 4/12/2026): rossi tutti e undici. be7c688, il dev prima.
   "test_concorrenza.py be7c688"
+  # I processi dell'avvio (6/12/2026, #7256): 14 git e una ventina di comandi piccoli, rossi AP01 e AP02. 2aa044a, il dev prima.
+  "test_avvio_processi.py 2aa044a"
 )
 
 # I veleni dei banchi che li hanno: una copia del repository rotta nel punto sorvegliato deve far
