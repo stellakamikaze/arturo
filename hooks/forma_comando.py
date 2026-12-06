@@ -58,6 +58,20 @@ _spec_rd = importlib.util.spec_from_file_location(
 _rd = importlib.util.module_from_spec(_spec_rd)
 _spec_rd.loader.exec_module(_rd)
 
+
+def _radice_config() -> str:
+    """La config in uso, risolta: CLAUDE_CONFIG_DIR o ~/.claude. D1, D6 e il ramo memoria guardavano solo
+    ~/.claude, e con CLAUDE_CONFIG_DIR la config vera restava scoperta (secondo giro della revisione, 6/12/2026)."""
+    return os.path.realpath(str(_rd.radice_orsa()))
+
+
+def _voce_config(reale: str) -> str:
+    """Il path come lo legge la persona: ~/.claude/<resto>, oppure la config in uso scritta per intero."""
+    radice = _radice_config()
+    rel = os.path.relpath(reale, radice)
+    testa = "~/.claude" if radice == os.path.realpath(os.path.expanduser("~/.claude")) else radice.replace(os.sep, "/")
+    return testa if rel == "." else testa + "/" + rel.replace(os.sep, "/")
+
 # Gli heredoc li riconosce heredoc.py, lo stesso modulo delle altre guardie (15/10/2026).
 # Se manca, nessun corpo sparisce: la guardia controlla tutto il testo.
 try:
@@ -972,7 +986,23 @@ _LUNGHE_MEMORIA = {"grep": ("--include=", "--exclude=", "--exclude-dir=", "--col
 _PAROLE_VIETATE = re.compile(
     r"settings|hooks|unlock|\.claude\.json|claude(\.local)?\.md|credential|secret|token|personale",
     re.IGNORECASE)
-_MENZIONE_MEMORIA = re.compile(r"(~|\$HOME|\$\{HOME\}|/[^\s;&|()<>]*)/\.claude(?![\w.-])(/[^\s;&|()<>]*)?")
+# La cartella sopra /.claude ha al massimo 255 caratteri: senza tetto ogni barra ripercorreva il resto del token,
+# 5,5 secondi su 'a/' * 20000 (secondo giro della revisione, 6/12/2026; caso R16 di tests/test_guardie_minori.py).
+_MENZIONE_MEMORIA = re.compile(r"(~|\$HOME|\$\{HOME\}|/[^\s;&|()<>/]{0,255}(?:/[^\s;&|()<>/]{0,255}){0,40}?)/\.claude(?![\w.-])(/[^\s;&|()<>]*)?")
+
+
+def _menzioni_memoria(piatto: str):
+    """I path della config nominati nel comando, assoluti. Una config di CLAUDE_CONFIG_DIR che non si chiama
+    .claude conta se è scritta per intero (secondo giro della revisione, 6/12/2026)."""
+    trovati = []
+    for m in _MENZIONE_MEMORIA.finditer(piatto):
+        sopra = _assoluto(m.group(1), "/") if m.group(1).startswith("/") else os.path.expanduser("~")
+        trovati.append(None if sopra is None else os.path.join(sopra, ".claude") + (m.group(2) or ""))
+    config = os.path.normpath(str(_rd.radice_orsa()))
+    if os.path.basename(config) != ".claude":
+        for m in re.finditer(re.escape(config) + r"(?![\w.-])(/[^\s;&|()<>]*)?", piatto):
+            trovati.append(config + (m.group(1) or ""))
+    return trovati
 
 
 def _parti_zona(q: str, radice: str):
@@ -1115,13 +1145,12 @@ def ammesso_ramo_memoria(cmd: str, cwd: str = "") -> bool:
     # Le graffe si espandono dopo: `tee {a.md,/fuori}` scrive due file e qui se ne leggerebbe uno.
     if "{" in piatto.replace("${HOME}", "") or "}" in piatto.replace("${HOME}", ""):
         return False
-    menzioni = list(_MENZIONE_MEMORIA.finditer(piatto))
+    menzioni = _menzioni_memoria(piatto)
     if not menzioni:
         return False
-    for m in menzioni:
+    for percorso in menzioni:
         # La cartella nominata deve essere la config in uso: ~/.claude, o CLAUDE_CONFIG_DIR scritta per intero.
-        sopra = _assoluto(m.group(1), "/") if m.group(1).startswith("/") else os.path.expanduser("~")
-        if sopra is None or not _zona(os.path.join(sopra, ".claude") + (m.group(2) or "")):
+        if percorso is None or not _zona(percorso):
             return False
     testo = togli_commenti(testo)
     corrente = cwd
@@ -1273,13 +1302,14 @@ def _file_eseguiti(cmd: str, cwd: str, assegnate=None):
 
 def script_claude_non_tracciati(cmd: str, cwd: str):
     """File sotto ~/.claude che `cmd` esegue e che non sono tracciati in git, o
-    sono diversi da HEAD. Un path con variabili non espanse conta come non verificato."""
+    sono diversi da HEAD. Un path con variabili non espanse conta come non verificato.
+    La config è quella in uso: CLAUDE_CONFIG_DIR o ~/.claude."""
     import subprocess
-    radice = os.path.realpath(os.path.expanduser("~/.claude"))
+    radice = _radice_config()
     trovati = []
     for path in _file_eseguiti(cmd, cwd, _assegnazioni(cmd)):
         if "$" in path or "`" in path:
-            if ".claude" in path:
+            if ".claude" in path or "CLAUDE_CONFIG_DIR" in path:
                 trovati.append(path)
             continue
         reale = os.path.realpath(path)
@@ -1296,7 +1326,7 @@ def script_claude_non_tracciati(cmd: str, cwd: str):
         except Exception:
             pulito = False
         if not pulito:
-            trovati.append("~/.claude/" + rel)
+            trovati.append(_voce_config(reale))
     return trovati
 
 
@@ -1370,8 +1400,8 @@ def banco(parti) -> bool:
 
 
 def e_config(path: str) -> bool:
-    """Vero se `path` (assoluto) è un file di config sotto ~/.claude."""
-    radice = os.path.realpath(os.path.expanduser("~/.claude"))
+    """Vero se `path` (assoluto) è un file di config sotto la config in uso (CLAUDE_CONFIG_DIR o ~/.claude)."""
+    radice = _radice_config()
     reale = os.path.realpath(path)
     if not reale.startswith(radice + os.sep):
         return False
@@ -1425,8 +1455,8 @@ def _radice_git(cartella: str) -> str:
 
 def _scrive_dentro(cartella: str) -> bool:
     """Vero se un file scritto dentro `cartella` può essere config: la cartella è config o sta in
-    una cartella di config, oppure è ~/.claude o una cartella che la contiene."""
-    radice = os.path.realpath(os.path.expanduser("~/.claude"))
+    una cartella di config, oppure è la config in uso o una cartella che la contiene."""
+    radice = _radice_config()
     reale = os.path.realpath(cartella)
     return (e_config(reale) or e_config(os.path.join(reale, "x")) or reale == radice
             or radice.startswith(reale.rstrip(os.sep) + os.sep))
@@ -1572,14 +1602,17 @@ def scritture_config(cmd: str, cwd: str):
         for c in codici:
             for m in _MENZIONE.finditer(c):
                 candidati += [(m.group(0), b) for b in basi]
+            config = os.path.normpath(str(_rd.radice_orsa()))
+            if os.path.basename(config) != ".claude":
+                for m in re.finditer(re.escape(config) + r"/[\w./-]+", c):
+                    candidati += [(m.group(0), b) for b in basi]
         # `python3 - "$F" <<'EOF'` con `open(sys.argv[1], 'w')`: la destinazione è un argomento.
         candidati += [(a, b) for a in argomenti for b in basi]
         # Codice inline che scrive mentre la cartella corrente è dentro la config: un nome
         # di file nudo (`open('x.py', 'w')` dopo `cd ~/.claude/hooks`) non si vede col path.
-        radice = os.path.realpath(os.path.expanduser("~/.claude"))
         for b in basi:
             if e_config(os.path.join(b, "x")):
-                trovati.append("~/.claude/" + os.path.relpath(os.path.realpath(b), radice) + "/ (codice inline)")
+                trovati.append(_voce_config(os.path.realpath(b)) + "/ (codice inline)")
     for parola, b in candidati:
         parola = parola.strip("\x27\x22")
         if "$" in parola.replace("$HOME", "").replace("${HOME}", ""):
@@ -1588,16 +1621,16 @@ def scritture_config(cmd: str, cwd: str):
                 continue
         path = _espandi(parola, b, assegnate)
         if e_config(path):
-            rel = "~/.claude/" + os.path.relpath(os.path.realpath(path), os.path.realpath(os.path.expanduser("~/.claude")))
+            rel = _voce_config(os.path.realpath(path))
             if rel not in trovati:
                 trovati.append(rel)
     # Le cartelle in cui il comando scrive file che non nomina (24/10/2026, #3575).
-    radice_claude = os.path.realpath(os.path.expanduser("~/.claude"))
+    radice_claude = _radice_config()
     for c in cartelle:
         if "$" in c or "`" in c or not _scrive_dentro(c):
             continue
         reale = os.path.realpath(c)
-        voce = "~/.claude" + reale[len(radice_claude):] if (reale + os.sep).startswith(radice_claude + os.sep) else reale
+        voce = _voce_config(reale) if (reale + os.sep).startswith(radice_claude + os.sep) else reale
         voce += "/ (file che il comando non nomina)"
         if voce not in trovati:
             trovati.append(voce)

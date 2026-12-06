@@ -30,6 +30,12 @@ su www.googleapis.com, verso drafts/send e verso l'API di Google Chat; le lettur
 R17 revisione di sicurezza del 5/12/2026: il gate dei commit chiede su forme di segreti che passavano: webhook di
 Slack, chiavi ristrette di Stripe, token di GitLab, npm, SendGrid e Hugging Face, connection string con password di
 MySQL, MongoDB, Redis e AMQP. Una connection string senza password tace.
+R18 secondo giro della revisione, 6/12/2026: con CLAUDE_CONFIG_DIR, D1 e D6 (forma_comando.py script-claude) proteggono
+la config in uso. Prima e_config, _scrive_dentro e script_claude_non_tracciati guardavano solo ~/.claude.
+R19 secondo giro della revisione, 6/12/2026: il ramo memoria approva un handoff anche in una config di
+CLAUDE_CONFIG_DIR che non si chiama .claude, scritta per intero. Prima chiedeva sempre.
+R20 secondo giro della revisione, 6/12/2026: _MENZIONE_MEMORIA risponde in tempo lineare su un token con molte barre
+(5,5 secondi su 'a/' * 20000 prima del tetto).
 
 Sulla base 69d7365 ogni controllo deve fallire con un AssertionError che comincia con il suo codice.
 
@@ -437,10 +443,64 @@ def test_r17(repo: Path) -> None:
                 assert not ferma, f"R17 il gate dei commit chiede su: {nome}"
 
 
+def _config_lavoro(d: str):
+    """Una casa vuota e una config di CLAUDE_CONFIG_DIR che non si chiama .claude, con l'ambiente che le usa."""
+    casa, config = Path(d) / "casa", Path(d) / "config-lavoro"
+    (casa / ".claude").mkdir(parents=True)
+    for sotto in ("hooks", "scripts", "data/handoffs/p"):
+        (config / sotto).mkdir(parents=True)
+    (config / "scripts" / "nuovo.py").write_text("print(1)\n", encoding="utf-8")
+    env = dict(os.environ, HOME=str(casa), USERPROFILE=str(casa), CLAUDE_CONFIG_DIR=str(config))
+    return casa, config, env
+
+
+def test_r18(repo: Path) -> None:
+    """D1 e D6 guardavano solo ~/.claude: con CLAUDE_CONFIG_DIR la config vera restava scoperta."""
+    with tempfile.TemporaryDirectory() as d:
+        casa, config, env = _config_lavoro(d)
+        c = config.as_posix()
+        for comando in (f"printf x > {c}/settings.json",
+                        f"cp nuovo.json {c}/hooks/",
+                        f"python3 -c \"open('{c}/settings.json', 'w').write('x')\"",
+                        f"python3 {c}/scripts/nuovo.py"):
+            r = forma(repo, "script-claude", comando, env, str(casa))
+            assert '"ask"' in r.stdout, f"R18 D1 o D6 non protegge la config di CLAUDE_CONFIG_DIR: {comando} {r.stderr[-300:]!r}"
+        r = forma(repo, "script-claude", f"printf x > {c}/data/appunti.txt", env, str(casa))
+        assert '"ask"' not in r.stdout, f"R18 D6 chiede su un file di dati della config: {r.stdout!r}"
+
+
+def test_r19(repo: Path) -> None:
+    """_MENZIONE_MEMORIA riconosceva solo una config che finisce in /.claude."""
+    with tempfile.TemporaryDirectory() as d:
+        casa, config, env = _config_lavoro(d)
+        dentro = f"printf x > {config.as_posix()}/data/handoffs/p/HANDOFF.md"
+        r = forma(repo, "ramo-memoria", dentro, env, str(casa))
+        assert r.returncode == 0, f"R19 il ramo memoria non approva un handoff nella config {config.name}: {dentro}"
+        fuori = f"printf x > {config.as_posix()}/hooks/x.py"
+        r = forma(repo, "ramo-memoria", fuori, env, str(casa))
+        assert r.returncode == 1, f"R19 il ramo memoria approva una scrittura fuori dalla zona: {fuori}"
+
+
+def test_r20(repo: Path) -> None:
+    """Il ramo memoria su un token lungo con molte barre: la regex provava ogni barra e ripercorreva il resto."""
+    import time
+    with tempfile.TemporaryDirectory() as d:
+        casa = Path(d) / "casa"
+        (casa / ".claude" / "data" / "handoffs" / "p").mkdir(parents=True)
+        env = {k: v for k, v in os.environ.items() if k != "CLAUDE_CONFIG_DIR"}
+        env.update(HOME=str(casa), USERPROFILE=str(casa))
+        comando = "echo " + "a/" * 20000 + " > ~/.claude/data/handoffs/p/HANDOFF.md"
+        inizio = time.monotonic()
+        r = forma(repo, "ramo-memoria", comando, env, str(casa))
+        durata = time.monotonic() - inizio
+        assert durata < 2.5, f"R20 il ramo memoria impiega {durata:.1f} s su un token con molte barre"
+        assert r.returncode == 0, f"R20 il ramo memoria non approva l'handoff accanto al token lungo: {r.stderr[-300:]!r}"
+
+
 TESTS = {"R01": test_r01, "R02": test_r02, "R03": test_r03, "R04": test_r04, "R05": test_r05, "R06": test_r06,
          "R07": test_r07, "R08": test_r08, "R09": test_r09, "R10": test_r10, "R11": test_r11,
          "R12": test_r12, "R13": test_r13, "R14": test_r14, "R15": test_r15,
-         "R16": test_r16, "R17": test_r17}
+         "R16": test_r16, "R17": test_r17, "R18": test_r18, "R19": test_r19, "R20": test_r20}
 
 
 def main() -> int:
