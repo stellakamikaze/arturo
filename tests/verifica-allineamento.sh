@@ -25,6 +25,12 @@ for arg in "$@"; do
   esac
 done
 [[ "${ARTURO_GATE_RILASCIO:-}" == 1 ]] && RILASCIO=--rilascio
+# La base di --toccati (5/12/2026): ARTURO_GATE_BASE, o il merge-base con origin/dev. Con HEAD un ramo coi cambi
+# già in commit dava un giro vuoto e verde. Senza origin/dev e senza la variabile il gate si ferma qui.
+if [[ "$PARZIALE_MODO" == --toccati ]]; then
+  ARTURO_GATE_BASE=$(python3 -B "$ROOT/tests/esegui_gate.py" base --root "$ROOT") || exit 2
+  export ARTURO_GATE_BASE
+fi
 # ARTURO_GATE_PARTE=I/N (24/11/2026): la CI divide i lavori su N computer per sistema (.github/workflows/gate.yml).
 # La parte I fa girare solo i suoi lavori (tests/esegui_gate.py --parte); server, shell, js e audit girano nella
 # parte 1. Senza la variabile c'è una parte sola, come sul Mac di chi lancia il gate a mano.
@@ -273,6 +279,8 @@ BANCHI=(
   test_continua.py
   # La regola dei comandi nel worktree: all'avvio, dopo un compact e dopo EnterWorktree (5/12/2026, #7254).
   test_regola_worktree.py
+  # I processi dell'avvio: pochi git, niente cat, sed e grep, gli stessi avvisi (6/12/2026, #7256).
+  test_avvio_processi.py
   # Il salvataggio automatico di una sessione chiusa senza /fine (M4, #5672).
   test_salva_automatico.py
   # Gli eventi della memoria nella telemetria: memoria, richiamo, salvataggio, inizio (M7, #5672).
@@ -730,6 +738,8 @@ BASELINE=(
   "test_continua.py be7c688"
   # La concorrenza in bin/ (revisione del 4/12/2026): rossi tutti e undici. be7c688, il dev prima.
   "test_concorrenza.py be7c688"
+  # I processi dell'avvio (6/12/2026, #7256): 14 git e una ventina di comandi piccoli, rossi AP01 e AP02. 2aa044a, il dev prima.
+  "test_avvio_processi.py 2aa044a"
 )
 
 # I veleni dei banchi che li hanno: una copia del repository rotta nel punto sorvegliato deve far
@@ -889,10 +899,13 @@ if [[ -n "$PARZIALE_MODO" ]]; then
     # Sintassi e server girano anche con --toccati (revisione del 4/12/2026, rilievo n. 23): prima il push su dev
     # usciva qui, e un file che non si legge o un server rotto arrivavano su dev col gate verde.
     python3 -B "$ROOT/tests/esegui_gate.py" sintassi --root "$REPO" --cartella "$FIXTURE/sintassi" || ESITO=1
-    if git -C "$ROOT" diff --name-only "${ARTURO_GATE_BASE:-HEAD}" -- server/ | grep -q . \
+    if git -C "$ROOT" diff --name-only "$ARTURO_GATE_BASE" -- server/ | grep -q . \
       || git -C "$ROOT" ls-files --others --exclude-standard -- server/ | grep -q .; then
       server_test || { echo "=== ROSSO server/test.mjs o server/test-sql.mjs"; ESITO=1; }
     fi
+    # Anche l'audit (rilievo n. 23, residuo chiuso il 5/12/2026): un hook senza file o un settings rotto
+    # arrivavano su dev col gate del push verde.
+    bash "$REPO/skills/system-audit/audit.sh" --strict || { echo "=== ROSSO skills/system-audit/audit.sh --strict"; ESITO=1; }
   fi
   echo "PARZIALE ($PARZIALE_MODO): fatti solo una parte dei lavori; per un rilascio serve un giro completo"
   [[ "$ESITO" == 0 ]] || echo "FAIL: lavori rossi, elencati sopra (=== ROSSO)" >&2

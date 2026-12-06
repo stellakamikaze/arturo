@@ -10,7 +10,7 @@ Un harness è l'insieme di regole e strumenti che sta intorno a un'intelligenza 
 
 Claude Code è l'IA di Anthropic che lavora sui file del tuo computer: legge e scrive i tuoi documenti, cerca sul web, prepara le bozze delle email e riprende il lavoro dal punto in cui l'avevi lasciato. Arturo te lo consegna già configurato, in italiano, con regole che chiedono una conferma prima di ogni gesto che non si annulla, come cancellare una cartella, mandare un messaggio o mettere una password in un commit. Arturo è gratuito e open source, con licenza MIT; Claude Code richiede un abbonamento a pagamento ad Anthropic.
 
-La guida passo per passo sta su [arturo.stellakamikaze.org](https://arturo.stellakamikaze.org): ci vuole circa un'ora, e ogni comando è già scritto: lo copi e lo incolli. Funziona su Mac, Windows e Linux. Su Linux lo provano i banchi automatici a ogni rilascio; l'uso di ogni giorno, finora, è su Mac e Windows.
+La guida passo per passo sta su [arturo.stellakamikaze.org](https://arturo.stellakamikaze.org): ci vuole circa un'ora, e ogni comando è già scritto: lo copi e lo incolli. Funziona su Mac, Windows e Linux. Su Linux lo provano i banchi automatici; l'uso di ogni giorno, finora, è su Mac e Windows. Quali sistemi provano i banchi, e quali no, lo dice [Requisiti](#requisiti).
 
 Arturo nasce dalla configurazione con cui lavoro in Claude Code, ripulita dai miei dati, dalle credenziali e dai riferimenti alle mie macchine. Lo sviluppo ogni giorno, e gli aggiornamenti arrivano a chi lo usa in automatico, con una firma che prova che vengono da me.
 
@@ -91,6 +91,8 @@ Ti serve **Claude Code**, con un piano che lo include ([guida ufficiale](https:/
 | **node** ≥ 18 | barra in basso, avviso sul contesto | senza, la barra scrive "Arturo: manca node" e l'avvio lo dice con la riga `NODE` |
 
 **Sistemi.** macOS, Linux e Windows. Su Windows Arturo funziona solo dentro **Git Bash** (Git for Windows): senza, Claude Code esegue i comandi con PowerShell e le guardie di Arturo non li vedono. Il `python3` deve essere quello di python.org, non il rimando del Microsoft Store. Se manca un `python3` che funziona, le guardie non leggono i comandi: allora ogni comando della shell chiede conferma, e l'avvio lo dice con la riga `PYTHON:`. Claude e `/setup` controllano entrambe le cose.
+
+**Sistemi provati.** I banchi di Arturo girano su GitHub Actions su tre sistemi: `macos-latest`, `ubuntu-latest` e `windows-latest`, quest'ultimo con Git Bash (`.github/workflows/gate.yml`). Il giro completo parte a ogni rilascio. A ogni push su `dev` girano Linux e Windows, e il Mac solo se il push tocca un file del Mac. Il profilo pulito (`tests/test_profilo_pulito.py`) installa Arturo come una persona nuova, con una config vuota in `CLAUDE_CONFIG_DIR` e la sandbox accesa. Gira su Linux a ogni push e a ogni pull request, e sui tre sistemi a ogni rilascio. Nessuna prova automatica copre WSL, le distribuzioni Linux diverse da Ubuntu e la sandbox vera di Claude Code: il banco la imita coi permessi dei file. L'uso di ogni giorno, finora, è su Mac e Windows.
 
 Facoltativi: **`gitleaks`** (audit segreti), **`bw`** (Bitwarden CLI, per le credenziali), **`gws`** (Google Workspace CLI, solo per più account Google, vedi [Collegare Gmail, Calendar e Drive](#collegare-gmail-calendar-e-drive-opzionale)).
 

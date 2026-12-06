@@ -62,7 +62,9 @@ Una modifica è pronta per il rilascio quando passano tutte e quattro le cose:
    rossi che da soli passano vanno nella lista `IN_FILA`. Dopo una correzione `--rossi` rifà solo i
    rossi del giro prima, e `--toccati` solo i lavori con una fonte fra i file cambiati (il banco più
    i file tracciati che il banco nomina o importa): stampano `PARZIALE` e non valgono per il tag, che
-   vuole un giro completo verde. Una controprova verde si salta ai giri dopo finché banco, fonti e
+   vuole un giro completo verde. `--toccati` confronta da `ARTURO_GATE_BASE` o, senza, dal merge-base con
+   `origin/dev`: così vede anche i cambi già in commit sul ramo. Senza `origin/dev` si ferma e chiede la
+   variabile. Fa girare anche sintassi, elenchi, audit (`audit.sh --strict`) e, se `server/` cambia, i test del server. Una controprova verde si salta ai giri dopo finché banco, fonti e
    base restano uguali (`controprove saltate=N` nella riga `LAVORI:`). Il gate del tag le rifà tutte:
    per questo gira con `ARTURO_GATE_RILASCIO=1` (o `--rilascio`).
    Un caso nuovo entra nel banco del suo componente, col codice che segue l'ultimo (AM04 dopo
@@ -98,7 +100,7 @@ Una modifica è pronta per il rilascio quando passano tutte e quattro le cose:
    persona nuova con la CLI vera di Claude Code: `CLAUDE_CONFIG_DIR` vuota e fuori da `~/.claude`, HOME finta,
    TMPDIR dentro un repository git, sandbox accesa. Installa il plugin generato dal repository, fa il primo
    avvio, applica le impostazioni, aggiorna e toglie Arturo coi comandi della sezione "Come si toglie" del
-   README, presi dal README così come sono scritti. Gira in fila nel gate (PP01-PP07, coi veleni), quindi a
+   README, presi dal README così come sono scritti. Gira in fila nel gate (PP01-PP10, coi veleni), quindi a
    ogni rilascio sui tre sistemi, e su Linux a ogni push su `dev` e a ogni pull request
    (`.github/workflows/profilo-pulito.yml`, con la versione di Claude Code fissata). Un difetto che la prova
    trova fuori dal suo componente entra in `APERTI` col numero del rilievo: esce come riga `APERTO` e non fa

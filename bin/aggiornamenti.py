@@ -730,7 +730,7 @@ def _testo_lucchetto(blocco: Path) -> str:
 
 
 def _togli_orfano(blocco: Path, letto: str) -> bool:
-    """Toglie il lucchetto orfano con radici.togli_se_uguale: rename su un nome unico e rilettura del pid.
+    """Toglie il lucchetto orfano con radici.togli_se_uguale: rilegge il pid e lo toglie dentro una guardia.
     Una copia vecchia riceve questo script prima di hooks/radici.py (_moduli): lì, per quel giro, il modo di prima."""
     try:
         from radici import togli_se_uguale  # noqa: PLC0415

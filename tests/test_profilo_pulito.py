@@ -27,13 +27,13 @@ PP06 l'aggiornamento: `claude plugin update` porta la versione nuova, l'avvio do
 PP07 la disinstallazione: i comandi della sezione "Come si toglie" del README, eseguiti così come sono scritti,
      tolgono plugin, catalogo, permessi, hook e barra; i todo della persona restano.
 
-Tre controlli sono rilievi aperti di questa revisione, fuori dal perimetro di questo banco (hooks/, bin/,
-settings.json). Finché sono in APERTI escono come riga "APERTO" e non fanno rosso; quando la correzione arriva
-la riga dice "CHIUSO": allora la voce si toglie da APERTI e il controllo diventa obbligatorio. Con --severo
-sono obbligatori da subito.
 PP08 con CLAUDE_CONFIG_DIR l'avvio non scrive niente in ~/.claude (rilievo n. 35).
 PP09 la barra in basso, lanciata come la lancia Claude Code, trova il codice di Arturo anche con CLAUDE_CONFIG_DIR.
 PP10 le cartelle di allowWrite della sandbox stanno nella config in uso, non in ~/.claude (rilievi n. 28 e 35).
+
+PP08-PP10 sono nati come rilievi aperti e sono chiusi dal 5/12/2026 (secondo giro della revisione). Un rilievo
+nuovo può entrare in APERTI: lì esce come riga "APERTO" e non fa rosso, finché la riga dice "CHIUSO". Con
+--severo anche APERTI è obbligatorio.
 
 Con --avvelena una copia del repository rotta in un punto alla volta deve far fallire il caso che lo sorveglia.
 Solo libreria standard, Python 3.8 o successivo. Nessun modello, nessuna rete.
@@ -58,13 +58,9 @@ import salti_windows  # noqa: E402
 CLAUDE = shutil.which("claude")
 # Il bash del PATH: un "bash" senza percorso, su Windows, apre il bash.exe di WSL in System32 (#6455).
 BASH = shutil.which("bash") or "bash"
-OBBLIGATORI = ("PP01", "PP02", "PP03", "PP04", "PP05", "PP06", "PP07")
+OBBLIGATORI = ("PP01", "PP02", "PP03", "PP04", "PP05", "PP06", "PP07", "PP08", "PP09", "PP10")
 # Rilievi aperti: codice -> perché non è ancora obbligatorio. Una voce si toglie quando la riga dice CHIUSO.
-APERTI = {
-    "PP08": "rilievo n. 35: con CLAUDE_CONFIG_DIR l'avvio scrive ancora in ~/.claude (hooks/session-start.sh)",
-    "PP09": "rilievo nuovo: la barra in basso legge ~/.claude/arturo/radice anche con CLAUDE_CONFIG_DIR (settings.json)",
-    "PP10": "rilievi n. 28 e 35: allowWrite della sandbox indica ~/.claude anche con CLAUDE_CONFIG_DIR (bin/sandbox.py)",
-}
+APERTI: Dict[str, str] = {}
 # Le variabili di una sessione aperta puntano alla config vera: ai processi della prova non arrivano.
 VIA = ("CLAUDE_CONFIG_DIR", "CLAUDE_PLUGIN_ROOT", "CLAUDE_PLUGIN_DATA", "CLAUDE_ENV_FILE", "CLAUDE_PROJECT_DIR",
        "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "ARTURO_CODICE", "ARTURO_RADICE", "ARTURO_SESSIONE")
@@ -181,6 +177,17 @@ def pp01(p: Profilo) -> None:
     assert not p.in_casa(), f"PP01 l'installazione scrive nella HOME, fuori dalla config scelta: {p.in_casa()[:5]}"
 
 
+RE_CODICE = re.compile(r"il codice di Arturo sta in (.+?) \(\$ARTURO_CODICE")
+
+
+def stessa_cartella(detta: str, vera: Path) -> bool:
+    """Vero se il percorso detto apre la stessa cartella di quello vero, in qualunque forma sia scritto."""
+    try:
+        return os.path.samefile(detta, str(vera))
+    except (OSError, ValueError):
+        return False
+
+
 def pp02(p: Profilo) -> None:
     esiti = p.avvio("profilo-pulito-1")
     assert esiti, "PP02 hooks/hooks.json del plugin non ha hook SessionStart"
@@ -190,10 +197,13 @@ def pp02(p: Profilo) -> None:
         assert "Traceback" not in (r.stderr or ""), f"PP02 al primo avvio {nome} si rompe: {r.stderr[-600:]}"
     avvio = next(r.stdout for c, r in esiti.items() if "session-start.sh" in c)
     assert "SETUP:" in avvio and "/setup" in avvio, f"PP02 il primo avvio non invita a /setup: {avvio[-400:]}"
-    assert str(p.radice) in avvio.replace("\\\\", "\\") or p.radice.as_posix() in avvio, \
-        "PP02 il primo avvio non dice dove sta il codice di Arturo"
+    # Su Windows lo stesso percorso ha più forme: C:/... di pwd -W, C:\..., e il nome corto 8.3 di TEMP
+    # (RUNNER~1) accanto a quello lungo che scrive claude. Conta la cartella, non la stringa.
+    detto = RE_CODICE.search(avvio)
+    assert detto and stessa_cartella(detto.group(1), p.radice), \
+        f"PP02 il primo avvio non dice dove sta il codice di Arturo ({p.radice}): {avvio[-600:]}"
     radice = p.config / "arturo" / "radice"
-    assert radice.is_file() and Path(radice.read_text(encoding="utf-8").strip()) == p.radice, \
+    assert radice.is_file() and stessa_cartella(radice.read_text(encoding="utf-8").strip(), p.radice), \
         "PP02 il primo avvio non scrive arturo/radice nella config in uso"
     metodo = next((r.stdout for c, r in esiti.items() if "metodo.sh" in c), "")
     assert len(metodo) > 1000, "PP02 hooks/metodo.sh non porta il metodo all'avvio del plugin"
@@ -225,14 +235,19 @@ def pp04(p: Profilo) -> None:
 
 
 def scrivibili(p: Profilo) -> List[Path]:
-    """Dove un comando può scrivere con la sandbox accesa: lavoro, TMPDIR e allowWrite. Qui ~/.claude vale la
-    config in uso: che allowWrite la indichi davvero lo controlla PP10."""
+    """Dove un comando può scrivere con la sandbox accesa: lavoro, TMPDIR e allowWrite. Conta solo una voce
+    dentro la config in uso; un ~/.claude rimasto vale la config, ma PP10 lo boccia."""
     voci = ((p.settings().get("sandbox") or {}).get("filesystem") or {}).get("allowWrite") or []
     fuori = [p.lavoro]
+    config = p.config.resolve()
     for v in voci:
         v = v.replace("\\", "/")
         if v.startswith("~/.claude"):
             fuori.append(p.config / v[len("~/.claude"):].lstrip("/"))
+            continue
+        voce = Path(str(p.casa) + v[1:]) if v.startswith("~/") else Path(v)
+        if voce.is_absolute() and (voce.resolve() == config or config in voce.resolve().parents):
+            fuori.append(voce)
     return fuori
 
 
@@ -255,6 +270,12 @@ def pp05(p: Profilo) -> None:
     r = p.arturo("sandbox", "accendi")
     assert r.returncode == 0, f"PP05 arturo sandbox accendi esce con {r.returncode}: {coda(r)}"
     sandbox = p.settings().get("sandbox") or {}
+    if sys.platform == "win32":
+        # Claude Code non ha la sandbox su Windows: accendi non scrive niente e lo dice (#6322, bin/sandbox.py).
+        assert sandbox.get("enabled") is not True and "Windows" in r.stdout, \
+            f"PP05 su Windows accendi scrive una sandbox che Claude Code non ha: {sandbox} {coda(r)}"
+        salti_windows.dichiara("PP05", "su Windows Claude Code non ha la sandbox: accendi non scrive niente")
+        return
     assert sandbox.get("enabled") is True, f"PP05 dopo accendi la sandbox non è accesa in settings.json: {sandbox}"
     aperte = scrivibili(p)
     assert len(aperte) > 1, "PP05 la sandbox accesa non ha cartelle di allowWrite sotto ~/.claude"
@@ -301,8 +322,10 @@ def pp06(p: Profilo) -> None:
         nome = comando.split("/hooks/")[-1].split('"')[0]
         assert r.returncode == 0 and "Traceback" not in (r.stderr or ""), \
             f"PP06 dopo l'aggiornamento {nome} esce con {r.returncode}: {coda(r)}"
-    scritta = Path((p.config / "arturo" / "radice").read_text(encoding="utf-8").strip())
-    assert scritta == p.radice, f"PP06 dopo l'aggiornamento arturo/radice indica ancora la versione di prima: {scritta}"
+    # Per cartella, come in PP02: su Windows il nome corto 8.3 di TEMP e quello lungo sono la stessa cartella.
+    scritta = (p.config / "arturo" / "radice").read_text(encoding="utf-8").strip()
+    assert stessa_cartella(scritta, p.radice), \
+        f"PP06 dopo l'aggiornamento arturo/radice indica ancora la versione di prima: {scritta} (installata: {p.radice})"
     r = p.arturo("impostazioni", "applica")
     assert r.returncode == 0, f"PP06 dopo l'aggiornamento impostazioni applica esce con {r.returncode}: {coda(r)}"
     assert p.settings().get("language") == "english", "PP06 l'aggiornamento riscrive una voce di settings.json cambiata dalla persona"
@@ -394,6 +417,11 @@ VELENI = (
     ("PP04", "bin/impostazioni.py", 'copia = orsa() / "settings.json.prima-di-arturo"',
      'copia = orsa() / "settings.json.copia"', "copia di prima"),
     ("PP05", "bin/sandbox.py", '    "enabled": True,\n', '    "enabled": False,\n', "non è accesa"),
+    ("PP08", "hooks/session-start.sh", 'date +%F > "$ORSA_RADICE/arturo/rotazione-avviso-visto"',
+     'mkdir -p "$HOME/.claude/arturo" && date +%F > "$HOME/.claude/arturo/rotazione-avviso-visto"', "scrive in ~/.claude"),
+    ("PP09", "bin/impacchetta.py", 'CONFIG_IN_USO = "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"', 'CONFIG_IN_USO = "$HOME/.claude"',
+     "non trova il codice"),
+    ("PP10", "bin/sandbox.py", "            valore = in_orsa(valore)\n", "            pass\n", "indica ~/.claude"),
     ("PP07", "README.md", "claude plugin uninstall arturo@arturo\nclaude plugin marketplace remove arturo\n",
      "claude plugin marketplace remove arturo\n", "non dice"),
 )
@@ -402,6 +430,9 @@ VELENI = (
 def avvelena(repo: Path) -> int:
     inerti = []
     for codice, rel, vecchio, nuovo, motivo in VELENI:
+        if codice == "PP05" and sys.platform == "win32":
+            salti_windows.dichiara("veleno PP05", "su Windows accendi non arriva a scrivere enabled: niente da rompere")
+            continue
         copia = Path(tempfile.mkdtemp(prefix="arturo-profilo-veleno.")) / "repo"
         try:
             shutil.copytree(repo, copia, symlinks=True,
@@ -420,7 +451,8 @@ def avvelena(repo: Path) -> int:
         finally:
             shutil.rmtree(copia.parent, ignore_errors=True)
     assert not inerti, "veleni che non attaccano:\n" + "\n".join(inerti)
-    print(f"VELENI_ROSSI={','.join(v[0] for v in VELENI)} veleni={len(VELENI)}")
+    fatti = [v[0] for v in VELENI if not (v[0] == "PP05" and sys.platform == "win32")]
+    print(f"VELENI_ROSSI={','.join(fatti)} veleni={len(fatti)}")
     return 0
 
 

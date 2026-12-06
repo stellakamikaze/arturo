@@ -1794,7 +1794,9 @@ def _writes_config(command, cwd, protetto=None, sed=True, cancella=False, crea=F
 
     # La stessa parola nella stessa cartella dà lo stesso esito finché i link non cambiano (#6363): `tee ` ripetuto
     # risolveva 22.000 volte lo stesso percorso sul disco, 5 secondi su 90.000 caratteri.
-    visti = {}
+    # Anche scrive tiene il suo esito: la prova del settings*.json di un progetto risolveva di nuovo ogni parola,
+    # e `mv ` ripetuto su 90.000 caratteri passava da 1 a 2 secondi sul Mac e a 15 su Windows (LG05, 5/12/2026).
+    visti, visti_scrive = {}, {}
 
     def colpisce(parola, base):
         if (parola, base) not in visti:
@@ -1806,7 +1808,10 @@ def _writes_config(command, cwd, protetto=None, sed=True, cancella=False, crea=F
         `>` e tee lì chiedevano già dal testo, cp, install e mv no (4/12/2026, revisione, rilievo 11). Una
         cancellazione (`rm .claude/settings.local.json`) resta fuori: il progetto torna alle impostazioni
         dell'utente."""
-        return colpisce(parola, base) or (larga and any(_settings_di_progetto(q) for q in _risolti(parola, base, link)))
+        if (parola, base) not in visti_scrive:
+            visti_scrive[(parola, base)] = colpisce(parola, base) or (
+                larga and any(_settings_di_progetto(q) for q in _risolti(parola, base, link)))
+        return visti_scrive[(parola, base)]
 
     def cartella_ignota(parola, schema, base):
         """True se una cartella che riceve nomi ignoti sta in un albero protetto o, per la config, contiene
@@ -1842,6 +1847,7 @@ def _writes_config(command, cwd, protetto=None, sed=True, cancella=False, crea=F
         if in_arrivo:
             link.update(in_arrivo)
             visti.clear()
+            visti_scrive.clear()
         in_arrivo.clear()
         seg = seg.strip()
         if not seg:

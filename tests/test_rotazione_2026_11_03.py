@@ -47,6 +47,8 @@ RT17 all'avviso del contesto si ruota sempre (#6765, 27/11/2026): sei sessioni c
      prossimo step chiede la persona"; il Modo rotazione di commands/fine.md dice che un messaggio della persona non
      ferma la rotazione e non la ferma più per un passo della persona; l'avviso di context-monitor col tool dice di
      ruotare lo stesso, e il "proponi /fine" vale solo se il tool manca.
+RT18 context-monitor: dopo il primo avviso tace per 14 strumenti e avvisa al quindicesimo (#7257, 6/12/2026). Con 5
+     strumenti fra due avvisi una macchina ne ha ricevuti 3.690 in 14 giorni.
 
 bin/contesto.py non ha un'uscita --json: la chiave "rotazione" non ha dove stare, e RT06 sorveglia la
 marca scritta nel posto sbagliato.
@@ -69,8 +71,8 @@ import tempfile
 from datetime import date
 from pathlib import Path
 
-CASI = ["RT01", "RT02", "RT03", "RT04", "RT05", "RT06", "RT07", "RT08", "RT09", "RT10", "RT11", "RT12", "RT13", "RT14", "RT15", "RT16", "RT17"]
-DISCRIMINANTI = ["RT01", "RT02", "RT03", "RT05", "RT07", "RT08", "RT09", "RT10", "RT11", "RT12", "RT13", "RT14", "RT15", "RT16", "RT17"]
+CASI = ["RT01", "RT02", "RT03", "RT04", "RT05", "RT06", "RT07", "RT08", "RT09", "RT10", "RT11", "RT12", "RT13", "RT14", "RT15", "RT16", "RT17", "RT18"]
+DISCRIMINANTI = ["RT01", "RT02", "RT03", "RT05", "RT07", "RT08", "RT09", "RT10", "RT11", "RT12", "RT13", "RT14", "RT15", "RT16", "RT17", "RT18"]
 PERCORSI = ["bin", "hooks/radici.py", "hooks/melchior_match.py", "hooks/controlla-config.py", ".gitignore", "hooks/session-start.sh",
             "commands/fine.md", "commands/inizio.md", "hooks/context-monitor.js", "hooks/context-monitor.py",
             # dal 21/11/2026 (#6249) la coda carica la guardia dei segreti, e senza si ferma
@@ -135,7 +137,8 @@ VELENI = [
     (["RT17"], "shared/fine-rotazione.md", "Un messaggio della persona nel turno non ferma la rotazione.",
      "La persona ha scritto durante il turno: niente rotazione."),
     (["RT17"], "hooks/context-monitor.py", '"/inizio alla persona. Solo se il tool manca: ")', '"/inizio alla persona. Altrimenti: ")'),
-    (["RT14"], "hooks/session-start.sh", 'date +%F > "$HOME/.claude/arturo/rotazione-avviso-visto"', "true"),
+    (["RT18"], "hooks/context-monitor.py", "DEBOUNCE_CALLS = 15 ", "DEBOUNCE_CALLS = 5 "),
+    (["RT14"], "hooks/session-start.sh", 'date +%F > "$ORSA_RADICE/arturo/rotazione-avviso-visto"', "true"),
     (["RT14"], "bin/rotazione.py", "if not file_visto().exists() and persona_di_prima():", "if not file_visto().exists():"),
 ]
 
@@ -562,9 +565,30 @@ def rt17(lab: Lab):
         return " · ".join(mancano)
 
 
+def rt18(lab: Lab):
+    """Fra due avvisi passano 15 strumenti (#7257): con 5 erano 3.690 avvisi in 14 giorni su una macchina."""
+    import json as _json
+    import time as _time
+    comando = comando_monitor(lab)
+    if comando is None:
+        return "node assente: il banco prova context-monitor"
+    temp = Path(lab.ambiente["TMPDIR"])
+    metriche = temp / "claude-ctx-s-rt18.json"
+    usciti = []
+    for _ in range(16):
+        metriche.write_text(_json.dumps({"timestamp": int(_time.time()), "remaining_percentage": 40, "used_pct": 60}),
+                            encoding="utf-8")
+        uscita = subprocess.run(comando, input=_json.dumps({"session_id": "s-rt18"}), capture_output=True, text=True,
+                                encoding="utf-8", errors="replace", env=lab.ambiente, timeout=30).stdout
+        usciti.append("CONTEXT WARNING" in uscita)
+    avvisi = [i for i, s in enumerate(usciti) if s]
+    if avvisi != [0, 15]:
+        return f"avvisi alle chiamate {avvisi}, attesi [0, 15]"
+
+
 PROVE = {"RT01": rt01, "RT02": rt02, "RT03": rt03, "RT04": rt04, "RT05": rt05, "RT06": rt06, "RT07": rt07, "RT08": rt08,
          "RT09": rt09, "RT10": rt10, "RT11": rt11, "RT12": rt12, "RT13": rt13, "RT14": rt14, "RT15": rt15, "RT16": rt16,
-         "RT17": rt17}
+         "RT17": rt17, "RT18": rt18}
 
 
 def prova(repo: Path, ref: str | None, solo: "list | None" = None) -> list:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GS01-GS22: il gate snello (3/11/2026), cioè tests/esegui_gate.py che fa girare i lavori del gate in parallelo.
+"""GS01-GS23: il gate snello (3/11/2026), cioè tests/esegui_gate.py che fa girare i lavori del gate in parallelo.
 
 GS01 un lavoro rosso non ferma gli altri: due rossi in liste diverse (un banco e una controprova) escono
      tutti e due nel rapporto, i verdi girano lo stesso e l'esecutore esce 1.
@@ -50,9 +50,13 @@ GS19 con --toccati il controllo degli elenchi gira lo stesso (rilievo n. 23): un
 GS20 `sintassi` prova bash -n, py_compile e node --check su tutti i file del repository (rilievo n. 23): un file
      rotto per tipo esce col suo nome e il codice 1; i file buoni, anche uno script del tool Workflow, escono 0.
 GS21 tests/verifica-allineamento.sh sceglie la cartella delle prove con `fuori-da-git` prima di crearla, e con
-     --toccati lancia sintassi e i test del server prima dell'uscita PARZIALE (rilievi n. 52 e 23).
+     --toccati lancia sintassi, i test del server e audit.sh --strict prima dell'uscita PARZIALE (rilievi n. 52 e
+     23). Con --toccati prende la base da `esegui_gate.py base` prima del lucchetto, e i test del server la usano.
 GS22 un banco che stampa un salto con print invece di salti_windows.dichiara() fa rosso il controllo degli
      elenchi (rilievo n. 53): quel salto non arrivava alla riga finale del gate.
+GS23 senza ARTURO_GATE_BASE --toccati parte dal merge-base con origin/dev (5/12/2026): un cambio già in commit
+     sul ramo fa girare il suo banco, e la riga BASE lo dice. Senza origin/dev il gate si ferma e chiede la
+     variabile, senza far girare niente. Con HEAD come base il giro era vuoto e verde.
 
 Ogni caso gira su un repository finto con banchi finti, così misura l'esecutore e non i banchi veri.
 Con --avvelena girano tre esecutori rotti. Uno ignora il codice d'uscita dei lavori: GS01 e GS04 devono
@@ -63,7 +67,7 @@ la base del sito utente: rosso GS11. Uno confronta sempre da HEAD: rosso GS12. U
 pesanti: rosso GS16. Uno li rimanda anche al rilascio: rosso GS16. Uno senza catena delle fonti, uno senza
 sottocomandi: rosso GS17. Uno che non guarda la cartella: rosso GS18. Due che saltano gli elenchi con --toccati:
 rosso GS19. Uno che non legge l'esito della sintassi: rosso GS20. Uno che non cerca i salti stampati: rosso GS22.
-Due copie rotte di verifica-allineamento.sh: rosso GS21.
+Uno che senza la variabile confronta da HEAD: rosso GS23. Quattro copie rotte di verifica-allineamento.sh: rosso GS21.
 
 Sulla base 177852f ogni controllo deve fallire con un AssertionError che comincia con il suo codice.
 """
@@ -120,7 +124,8 @@ VELENI = (
     (("GS09",), "    incompleti = elenchi_incompleti(root, a) if a.elenchi", "    incompleti = [] if a.elenchi"),
     (("GS10",), "        e = dict(ambiente_pulito(), HOME=", "        e = dict(os.environ, HOME="),
     (("GS11",), "        e.update(base_utente())\n", "        pass\n"),
-    (("GS12",), '    base = os.environ.get(BASE_TOCCATI, "").strip() or "HEAD"\n', '    base = "HEAD"\n'),
+    (("GS12",), '    base = os.environ.get(BASE_TOCCATI, "").strip()\n', '    base = "HEAD"\n'),
+    (("GS23",), '        base = mb.stdout.strip() if mb.returncode == 0 else ""\n', '        base = "HEAD"\n'),
     (("GS14", "GS15"), "        if i == parte - 1:\n", "        if True:\n"),
     (("GS15",), "        carico[i] += pesi.get(x.id, mediana)\n", "        carico[i] += 1.0\n"),
     (("GS15",), "if a.elenchi and parte == 1 and not", "if a.elenchi and not"),
@@ -142,6 +147,9 @@ VELENI_SCRIPT = (
      'if ! sopra=$(true); then'),
     (("GS21",), '    python3 -B "$ROOT/tests/esegui_gate.py" sintassi --root "$REPO" --cartella "$FIXTURE/sintassi" || ESITO=1\n',
      '    true\n'),
+    (("GS21",), '    bash "$REPO/skills/system-audit/audit.sh" --strict || { echo', '    true || { echo'),
+    (("GS21",), 'ARTURO_GATE_BASE=$(python3 -B "$ROOT/tests/esegui_gate.py" base --root "$ROOT") || exit 2',
+     'ARTURO_GATE_BASE=HEAD'),
 )
 
 
@@ -157,7 +165,9 @@ class Lab:
         for nome, testo in BANCHI.items():
             (self.root / "tests" / nome).write_text(testo, encoding="utf-8")
         env = dict(os.environ, **GIT_ENV)
-        for c in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "finto"]):
+        # origin/dev sul primo commit, come in un clone: senza ARTURO_GATE_BASE --toccati parte da lì (GS23).
+        for c in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "finto"],
+                  ["update-ref", "refs/remotes/origin/dev", "HEAD"]):
             subprocess.run(["git", "-C", str(self.root), *c], env=env, check=True, capture_output=True)
         self.base = base
         self.giro = 0
@@ -183,9 +193,13 @@ class Lab:
     def scrivi(self, nome: str, testo: str) -> None:
         (self.root / "tests" / nome).write_text(testo, encoding="utf-8")
 
-    def commit(self, messaggio: str) -> str:
+    def commit(self, messaggio: str, ramo: bool = False) -> str:
+        """Un commit. Di norma origin/dev lo segue, come dopo un push; con `ramo` resta indietro (GS23)."""
         env = dict(os.environ, **GIT_ENV)
-        for c in (["add", "-A"], ["commit", "-q", "-m", messaggio]):
+        passi = [["add", "-A"], ["commit", "-q", "-m", messaggio]]
+        if not ramo:
+            passi.append(["update-ref", "refs/remotes/origin/dev", "HEAD"])
+        for c in passi:
             subprocess.run(["git", "-C", str(self.root), *c], env=env, check=True, capture_output=True)
         return subprocess.run(["git", "-C", str(self.root), "rev-parse", "HEAD"], capture_output=True, text=True,
                               check=True).stdout.strip()
@@ -625,6 +639,11 @@ def test_gs21(esecutore: Path) -> None:
     blocco = testo[testo.rfind('if [[ -n "$PARZIALE_MODO" ]]; then', 0, uscita):uscita]
     assert uscita > 0 and 'esegui_gate.py" sintassi --root "$REPO"' in blocco and "|| ESITO=1" in blocco \
         and "server_test" in blocco, "GS21 con --toccati sintassi e server non girano prima dell'uscita PARZIALE"
+    assert 'bash "$REPO/skills/system-audit/audit.sh" --strict || {' in blocco, \
+        "GS21 con --toccati audit.sh --strict non gira prima dell'uscita PARZIALE (rilievo n. 23)"
+    base = testo.find('ARTURO_GATE_BASE=$(python3 -B "$ROOT/tests/esegui_gate.py" base --root "$ROOT") || exit 2')
+    assert 0 <= base < testo.find("gate_lucchetto_prendi ") and '--name-only "$ARTURO_GATE_BASE" -- server/' in blocco, \
+        "GS21 con --toccati la base non viene da esegui_gate.py base, o i test del server non la usano"
 
 
 def test_gs22(esecutore: Path) -> None:
@@ -642,11 +661,28 @@ def test_gs22(esecutore: Path) -> None:
             f"GS22 un salto stampato con print non fa rosso gli elenchi: rc {r.returncode} {r.stdout[-300:]!r}"
 
 
+def test_gs23(esecutore: Path) -> None:
+    with tempfile.TemporaryDirectory() as t:
+        lab = Lab(Path(t), esecutore)
+        lab.scrivi("aiuto.py", "VALORE = 5\n")
+        lab.commit("cambio già in commit sul ramo", ramo=True)
+        liste = ("--lavori", "1", "--banchi", "ok_a.py", "usa_aiuto.py")
+        r = lab.esegui("--toccati", *liste)
+        fatti = sorted(ordine(r.stdout))
+        assert r.returncode == 0 and fatti == ["banco:usa_aiuto.py"] and "merge-base con origin/dev" in r.stdout, \
+            f"GS23 senza ARTURO_GATE_BASE un cambio già in commit non fa girare il suo banco: {fatti} {r.stdout[-300:]!r}"
+        subprocess.run(["git", "-C", str(lab.root), "update-ref", "-d", "refs/remotes/origin/dev"], check=True,
+                       capture_output=True)
+        r = lab.esegui("--toccati", *liste)
+        assert r.returncode != 0 and "ARTURO_GATE_BASE" in r.stderr and not ordine(r.stdout), \
+            f"GS23 senza origin/dev e senza ARTURO_GATE_BASE il gate non si ferma: {r.returncode} {(r.stdout + r.stderr)[-300:]!r}"
+
+
 TESTS = {"GS01": test_gs01, "GS02": test_gs02, "GS03": test_gs03, "GS04": test_gs04, "GS05": test_gs05,
          "GS06": test_gs06, "GS07": test_gs07, "GS08": test_gs08, "GS09": test_gs09, "GS10": test_gs10,
          "GS11": test_gs11, "GS12": test_gs12, "GS13": test_gs13, "GS14": test_gs14, "GS15": test_gs15,
          "GS16": test_gs16, "GS17": test_gs17, "GS18": test_gs18, "GS19": test_gs19, "GS20": test_gs20,
-         "GS21": test_gs21, "GS22": test_gs22}
+         "GS21": test_gs21, "GS22": test_gs22, "GS23": test_gs23}
 
 
 def avvelena(repo: Path) -> None:

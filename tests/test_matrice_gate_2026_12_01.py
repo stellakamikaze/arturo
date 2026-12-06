@@ -16,6 +16,8 @@ MX07 di notte (schedule) il gate prova l'ultima Claude Code: Linux in 4 parti, o
 MX08 --solo-base: la base è la run verde più recente nella storia di HEAD, non uno sha fuori storia; senza run
      verdi resta il commit di prima. Con quella base un push annullato non perde i suoi file: il .sh del
      push annullato tiene il Mac nel giro dopo (rilievo n. 24).
+MX09 il README dice quali sistemi provano i banchi (5/12/2026, verso l'apertura pubblica): il paragrafo
+     "Sistemi provati" nomina i tre runner di matrice_gate.py e dice che WSL non ha una prova automatica.
 
 Ogni caso gira su un repository finto. Sulla base b5b6312 (dev prima della correzione) matrice_gate.py non
 c'è, e ogni caso è rosso col suo codice. Con --avvelena tre copie rotte: una tiene sempre il Mac (rossi MX02),
@@ -28,6 +30,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -35,7 +38,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 RADICE = Path(__file__).resolve().parent.parent
-CASI = ["MX01", "MX02", "MX03", "MX04", "MX05", "MX06", "MX07", "MX08"]
+CASI = ["MX01", "MX02", "MX03", "MX04", "MX05", "MX06", "MX07", "MX08", "MX09"]
 GIT_ENV = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid", "GIT_COMMITTER_NAME": "t",
            "GIT_COMMITTER_EMAIL": "t@example.invalid", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
 VELENI = [
@@ -176,8 +179,21 @@ def mx08(script: Path, base: Path) -> Optional[str]:
     return None if giro == CON_MAC else f"dalla base verde il .sh del push annullato non tiene il Mac: {giro}"
 
 
+def mx09(script: Path, base: Path) -> Optional[str]:
+    readme = (script.resolve().parent.parent / "README.md").read_text(encoding="utf-8")
+    paragrafo = next((r for r in readme.splitlines() if r.startswith("**Sistemi provati.**")), "")
+    if not paragrafo:
+        return 'il README non ha il paragrafo "**Sistemi provati.**"'
+    runner = re.findall(r'^(?:LINUX, MAC, WINDOWS) = "([^"]+)", "([^"]+)", "([^"]+)"', script.read_text(encoding="utf-8"),
+                        re.M)
+    mancano = [n for n in (runner[0] if runner else ("runner di matrice_gate.py",)) if f"`{n}`" not in paragrafo]
+    if mancano or "WSL" not in paragrafo:
+        return f"il paragrafo Sistemi provati non nomina {mancano} o non dice di WSL"
+    return None
+
+
 PROVE = {"MX01": mx01, "MX02": mx02, "MX03": mx03, "MX04": mx04, "MX05": mx05, "MX06": mx06, "MX07": mx07,
-         "MX08": mx08}
+         "MX08": mx08, "MX09": mx09}
 
 
 def prova(script: Path, solo: Optional[List[str]] = None) -> List[str]:
@@ -240,7 +256,7 @@ def main() -> int:
         return 1
     for r in rossi:
         print("ROSSO", r)
-    print(f"MX01-MX08: {len(CASI) - len(rossi)}/{len(CASI)} verdi")
+    print(f"MX01-MX09: {len(CASI) - len(rossi)}/{len(CASI)} verdi")
     return 1 if rossi else 0
 
 
