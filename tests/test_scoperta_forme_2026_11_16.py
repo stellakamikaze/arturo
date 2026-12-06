@@ -204,6 +204,9 @@ def test_sf09(b: Banco) -> None:
 
 def test_sf10(b: Banco) -> None:
     fine = (b.repo / "commands" / "fine.md").read_text(encoding="utf-8")
+    # Dal 5/12/2026 (mossa 5 della revisione del 4/12) il seguito di proponi sta in shared/fine-scoperta.md.
+    if "~/.claude/shared/fine-scoperta.md" in fine and (b.repo / "shared" / "fine-scoperta.md").is_file():
+        fine += "\n" + (b.repo / "shared" / "fine-scoperta.md").read_text(encoding="utf-8")
     assert "riga `Forma:`" in fine and "arturo scoperta\ncreata <ID> <file>" in fine.replace("arturo scoperta creata", "arturo scoperta\ncreata"), \
         "SF10 /fine non racconta la sintesi e la pagina"
     aiuto = b.scoperta("aiuto")
@@ -236,7 +239,7 @@ VELENI = (
                "    except OSError:\n        return []\n    lavori")], "indice rotto"),
     ("SF09", [("bin/scoperta_forme.py", '"archivio": {"nome": "linea del tempo",', '"archivi": {"nome": "linea del tempo",')],
      "senza modello"),
-    ("SF10", [("commands/fine.md", "riga `Forma:`", "riga Forma")], "non racconta"),
+    ("SF10", [("shared/fine-scoperta.md", "riga `Forma:`", "riga Forma")], "non racconta"),
     ("SF11", [("bin/scoperta_forme.py", "import hashlib\n", "import hashlib\nimport socket\n")], "rete o telemetria"),
 )
 

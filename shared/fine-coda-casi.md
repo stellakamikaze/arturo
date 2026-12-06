@@ -1,8 +1,34 @@
-# La coda di /fine: i passi e due casi
+# La coda di /fine: i passi, le uscite e i casi
 
-`/fine` legge questo file nella FASE 9 quando l'uscita della coda (`bin/fine-coda.py`) non è chiara, se
-la coda stampa `SKILL TUE NON SALVATE`, `FILE TUOI NON SALVATI` o `SEGRETO`, o se la persona ha `~/.claude/personale/fine-coda.py` (le sue
-aggiunte).
+`/fine` legge questo file nella FASE 9 quando la coda (`bin/fine-coda.py`) esce con un codice diverso da 0 o
+non è chiara, se stampa `SKILL TUE NON SALVATE`, `FILE TUOI NON SALVATI` o `SEGRETO`, o se la persona ha
+`~/.claude/personale/fine-coda.py` (le sue aggiunte). Dal 5/12/2026 le uscite stanno qui e non in
+`commands/fine.md`, per tenere il comando sotto i 20 KB.
+
+## Le uscite
+
+La coda trova l'handoff dalla riga "- Sessione:" (un altro con `--handoff <percorso>`; attribuzione dei
+commit con `--trailer "<riga>"`). Confronta lo stat di ogni commit (`-- commit <hash> --`) e le righe rimaste
+fuori coi file della sessione. L'ultima riga (`coda: ...`) va nella riga tecnica.
+- **rc=1**: gate rosso, niente commit. In rotazione anche `ROTAZIONE rossa`: l'handoff chiede alla persona
+  `/clear` e `/inizio`. Riscrivi il passo dopo ("io faccio <passo>") e rilancia.
+- **rc=4**: rebase a metà, config rotta, marcatori di conflitto o blocco delle tue aggiunte, niente commit.
+  Con rc=1 e rc=4 leggi la riga, sistema e rilancia.
+- **rc=5**: la coda ha ricevuto un'opzione che non conosce, non ha fatto niente: correggi il comando.
+- **rc=6**: `git add` o `git commit` falliti, la riga dice perché.
+- **rc=3**: le tue aggiunte dicono che un servizio è giù, il resto è fatto.
+- **rc=7**: la guardia dei segreti trova una chiave nello stage (niente commit) o nei commit da spingere
+  (niente push). Non aggirarla: leggi il caso `SEGRETO` qui sotto.
+- **rc=8**: un'altra `/fine` tiene la config da più di cinque minuti, niente commit. Rilancia quando
+  finisce. Se nessuna `/fine` è in corso, cancella il lucchetto che la riga nomina e rilancia.
+- **rc=9**: fatto a metà. I commit ci sono, ma il push, l'indice o la retention non sono riusciti: la riga
+  `fatto a metà:` dice cosa manca. Rilancia la coda una volta; se resta 9, in rotazione non ruotare e dillo.
+
+La coda si può rilanciare senza danni, e un push fallito si ritenta.
+
+**Il sandbox dei comandi.** Un todo o un handoff che il sandbox ferma con `Operation not permitted` vuol dire
+una config di prima dell'aggiornamento: il sandbox lascia scrivere solo `~/.claude/data` (segnalazione n. 81).
+Rilancia quel comando fuori dal sandbox e dillo nella riga tecnica.
 
 ## Cosa fa la coda, in ordine
 

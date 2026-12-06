@@ -29,6 +29,9 @@ SR14 (F6) se la bozza della FASE 5 è rifiutata, cartella dei progetti e nome pe
 SR15 (F2) su Windows python3 segue la riga MANCA di installa.sh, come l'installatore: niente python.org.
 SR16 la FASE 10 propone di fare una skill della bozza ricorrente che piace, con /creaskill e dopo il sì, e
      /setup resta sotto il tetto di SR08 (21/11/2026, #6277).
+SR17 (5/12/2026) la parte della FASE 6 sui server sta in shared/setup-host.md: /setup era a 18 byte dal tetto di
+     SR08, e ogni ritocco lo superava. La FASE 6 rimanda al file, il file ha i due file degli host e il sì
+     prima di scriverli, e /setup non ne tiene una copia.
 
 Con --avvelena ogni controllo riceve una copia di commands/ e shared/ rotta nel punto che sorveglia,
 e deve fallire col suo codice e il motivo atteso.
@@ -241,11 +244,23 @@ def test_sr16(repo: Path) -> None:
     assert len(grezzo) <= TETTO, f"SR16 con la proposta della skill /setup pesa {len(grezzo)} byte, oltre i {TETTO}"
 
 
+def test_sr17(repo: Path) -> None:
+    setup = read(repo / "commands" / "setup.md")
+    sei = fase(setup, "6")
+    assert "`~/.claude/shared/setup-host.md`" in sei, "SR17 la FASE 6 non rimanda a shared/setup-host.md"
+    host = repo / "shared" / "setup-host.md"
+    assert host.is_file(), "SR17 manca shared/setup-host.md"
+    corpo = read(host)
+    for pezzo in ("hosts-interni.local", "api-fidate.local", "chiedi conferma", "`/8`"):
+        assert pezzo in corpo, f"SR17 shared/setup-host.md non dice {pezzo!r}"
+    assert "api-fidate.local" not in setup, "SR17 /setup tiene ancora una copia della parte sui server"
+
+
 TESTS: Dict[str, Callable[[Path], None]] = {
     "SR01": test_sr01, "SR02": test_sr02, "SR03": test_sr03, "SR04": test_sr04, "SR05": test_sr05,
     "SR06": test_sr06, "SR07": test_sr07, "SR08": test_sr08, "SR09": test_sr09, "SR10": test_sr10,
     "SR11": test_sr11, "SR12": test_sr12, "SR13": test_sr13, "SR14": test_sr14, "SR15": test_sr15,
-    "SR16": test_sr16,
+    "SR16": test_sr16, "SR17": test_sr17,
 }
 
 # I veleni: (codice, [(file, testo da cambiare, testo nuovo)], motivo atteso nel rosso).
@@ -262,7 +277,7 @@ VELENI = (
     ("SR06", [("commands/setup.md", "`~/.claude/commands/sparring.md`", "`~/.claude/commands/altro.md`")],
      "sparring.md"),
     ("SR07", [("commands/setup.md", "registra setup fase:N", "registra setup ritratto:12")], "fuori regola"),
-    ("SR08", [("commands/setup.md", "## Riepilogo finale\n", "## Riepilogo finale\n" + "x" * 1200 + "\n")],
+    ("SR08", [("commands/setup.md", "## Riepilogo finale\n", "## Riepilogo finale\n" + "x" * 2000 + "\n")],
      "oltre i 29000"),
     ("SR09", [("commands/setup.md",
                '[ -s ~/.claude/session-env/setup-fase ] && echo "ultima fase finita: '
@@ -282,6 +297,8 @@ VELENI = (
                "Python da python.org con la casella \"Add python.exe to PATH\".")], "installa.sh"),
     ("SR16", [("commands/setup.md", "col sì lancia `/creaskill` su quel lavoro", "poi vai avanti")],
      "non propone la skill"),
+    ("SR17", [("shared/setup-host.md", "`~/.claude/arturo/api-fidate.local`", "il file delle API")],
+     "api-fidate.local"),
 )
 
 

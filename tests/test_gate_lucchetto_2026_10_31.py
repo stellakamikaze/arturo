@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GL01-GL08: un solo gate completo per macchina (bin/gate-lucchetto.sh, 31/10/2026, #4360).
+"""GL01-GL10: un solo gate completo per macchina (bin/gate-lucchetto.sh, 31/10/2026, #4360).
 
 Il 30-31/10 sul MacBook Air due tests/verifica-allineamento.sh in parallelo hanno dato rossi che da
 soli passano. Il gate prende un lucchetto all'avvio: il secondo aspetta in fila e dice chi lo tiene.
@@ -14,17 +14,19 @@ GL07 un lucchetto senza "chi": vecchio di oltre un minuto si toglie e si prende,
      (1/11/2026).
 GL08 una cartella con altri file non è un lucchetto: il gate esce rosso e non la tocca (1/11/2026).
 GL09 tre gate insieme (27/11/2026, #4427, F02 della review del 1/11): uno tiene il lucchetto e muore con
-     kill -9, due aspettano. Tutti e due leggono lo stesso "chi" morto; il primo lo toglie e prende il
-     lucchetto, il secondo arriva dopo a toglierlo. Il secondo non deve togliere il lucchetto vivo del
-     primo: lo rimette al suo posto, aspetta e lo prende dopo. Mai due gate dentro insieme, e alla fine
-     niente lucchetto e niente cartella .morto. La corsa si rende stabile con un `mv` lento solo nel
-     secondo gate, una funzione bash che copre il comando.
+     kill -9, due aspettano. Il primo arrivato toglie il lucchetto morto, con un `mv` lento (una funzione
+     bash che copre il comando); il secondo arriva mentre il primo lo toglie. Dal 5/12/2026 c'è la fila:
+     entra prima il primo arrivato, poi il secondo. Mai due gate dentro insieme, e alla fine niente
+     lucchetto, niente fila e niente cartella .morto.
+GL10 la fila (5/12/2026): un gate tiene il lucchetto, A arriva e riprova ogni 1,5 secondi, B arriva dopo e
+     riprova ogni 0,1. Entra prima A. Senza la fila entrava B, che riprova più spesso: il lucchetto non era
+     equo.
 
 Veleno interno: GL02 e GL04 girano anche contro un lucchetto finto che non blocca, e devono dare
 rosso col loro codice. GL07 gira contro il lucchetto senza la condizione dell'età, e GL08 contro
 il lucchetto di e80e43d, che toglieva le cartelle con rm -rf: devono dare rosso. GL09 gira contro il
-lucchetto che non rilegge "chi" dopo il mv: deve dare rosso. Sulla base 5122a03 è
-rosso GL06: il gate non aveva il lucchetto.
+lucchetto senza fila che non rilegge "chi" dopo il mv, GL10 contro il lucchetto senza fila: devono dare
+rosso. Sulla base 5122a03 è rosso GL06: il gate non aveva il lucchetto.
 """
 from __future__ import annotations
 
@@ -36,7 +38,7 @@ import tempfile
 import time
 from pathlib import Path
 
-CASI = [f"GL{n:02d}" for n in range(1, 10)]
+CASI = [f"GL{n:02d}" for n in range(1, 11)]
 DISCRIMINANTI = ["GL06"]
 BASH = shutil.which("bash") or "bash"
 FINTO = """
@@ -184,12 +186,49 @@ def caso_gl09(script: Path, tmp: Path) -> str | None:
         return (f"GL09 un gate in attesa non ha preso il lucchetto: rc {secondo.returncode} {terzo.returncode} "
                 f"{err2!r} {err3!r}")
     righe = registro.read_text(encoding="utf-8").split() if registro.exists() else []
-    atteso = ["DENTRO", "terzo", "FUORI", "terzo", "DENTRO", "secondo", "FUORI", "secondo"]
+    atteso = ["DENTRO", "secondo", "FUORI", "secondo", "DENTRO", "terzo", "FUORI", "terzo"]
     if righe != atteso:
         return f"GL09 due gate dentro insieme, o nell'ordine sbagliato: {' '.join(righe)!r} ({err2!r})"
     resti = [x.name for x in tmp.iterdir() if x.name.startswith("gl09.lucchetto")]
     if resti:
-        return f"GL09 alla fine restano lucchetti o cartelle .morto: {resti}"
+        return f"GL09 alla fine restano lucchetti, fila o cartelle .morto: {resti}"
+    return None
+
+
+def caso_gl10(script: Path, tmp: Path) -> str | None:
+    """La fila: entra prima chi è arrivato prima, anche se riprova meno spesso (5/12/2026)."""
+    import os
+    lucchetto = tmp / "gl10.lucchetto"
+    registro = tmp / "gl10.registro"
+    L, R = lucchetto.as_posix(), registro.as_posix()
+    p, _pid = tenitore(script, lucchetto, 2.5)
+
+    def gate(nome: str, passo: str):
+        corpo = (f'source "{script.as_posix()}"\ngate_lucchetto_prendi "{L}" {nome} || exit 1\n'
+                 f'echo "DENTRO {nome}" >> "{R}"\nsleep 0.3\ngate_lucchetto_lascia\n')
+        return subprocess.Popen([BASH, "-c", corpo], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                encoding="utf-8", env={**os.environ, "ARTURO_GATE_PASSO": passo,
+                                                       "ARTURO_GATE_ATTESA": "30"})
+    a = b = None
+    try:
+        a = gate("A", "1.5")
+        time.sleep(0.4)
+        b = gate("B", "0.1")
+        _, err_a = a.communicate(timeout=40)
+        _, err_b = b.communicate(timeout=40)
+    finally:
+        for proc in (p, a, b):
+            if proc and proc.poll() is None:
+                proc.kill()
+        p.wait(timeout=30)
+    if a.returncode != 0 or b.returncode != 0:
+        return f"GL10 un gate in fila non ha preso il lucchetto: rc {a.returncode} {b.returncode} {err_a!r} {err_b!r}"
+    righe = registro.read_text(encoding="utf-8").split() if registro.exists() else []
+    if righe != ["DENTRO", "A", "DENTRO", "B"]:
+        return f"GL10 il gate arrivato dopo passa avanti: {' '.join(righe)!r}"
+    resti = [x.name for x in tmp.iterdir() if x.name.startswith("gl10.lucchetto")]
+    if resti:
+        return f"GL10 alla fine restano lucchetti o fila: {resti}"
     return None
 
 
@@ -230,7 +269,7 @@ def prova_script(script: Path) -> list[str]:
         r = bash(script, f'GATE_LUCCHETTO_DIR="{l5.as_posix()}"\ngate_lucchetto_lascia')
         if not (l5 / "chi").exists():
             rossi.append("GL05 lasciare ha tolto il lucchetto di un altro gate")
-        for caso in (caso_gl07, caso_gl08, caso_gl09):
+        for caso in (caso_gl07, caso_gl08, caso_gl09, caso_gl10):
             e = caso(script, tmp)
             if e:
                 rossi.append(e)
@@ -289,13 +328,20 @@ def main() -> int:
         vecchio = Path(t) / "vecchio.sh"
         vecchio.write_bytes(subprocess.run(["git", "-C", str(repo), "show", "e80e43d:bin/gate-lucchetto.sh"],
                                            capture_output=True, check=True).stdout)
-        # GL09: il lucchetto che dopo il mv non rilegge "chi" toglie anche il lucchetto vivo di un altro gate.
+        # GL10: senza fila riprova chiunque, e chi riprova più spesso passa avanti.
+        senza_fila = Path(t) / "senza-fila.sh"
+        turno = ('if [[ "$primo" == "$GATE_LUCCHETTO_BIGLIETTO" ]] && mkdir "$dir" 2>/dev/null; then',
+                 'if [[ "$primo" != "$GATE_LUCCHETTO_BIGLIETTO" ]]; then')
+        assert all(x in vero for x in turno), "GL10 veleno: il lucchetto non controlla più il turno della fila"
+        sf = vero.replace(turno[0], 'if mkdir "$dir" 2>/dev/null; then').replace(turno[1], "if false; then")
+        senza_fila.write_text(sf, encoding="utf-8")
+        # GL09: senza fila e senza rileggere "chi" dopo il mv, il secondo toglie il lucchetto vivo del terzo.
         cieco = Path(t) / "cieco.sh"
         rilegge = 'ora=$(cat "$morto/chi" 2>/dev/null || true)'
         assert rilegge in vero, "GL09 veleno: il lucchetto non rilegge più chi dopo il mv"
-        cieco.write_text(vero.replace(rilegge, 'ora=$letto'), encoding="utf-8")
+        cieco.write_text(sf.replace(rilegge, 'ora=$letto'), encoding="utf-8")
         for codice, caso, rotto in (("GL07", caso_gl07, senza_eta), ("GL08", caso_gl08, vecchio),
-                                    ("GL09", caso_gl09, cieco)):
+                                    ("GL09", caso_gl09, cieco), ("GL10", caso_gl10, senza_fila)):
             prova = Path(t) / f"veleno-{codice}"
             prova.mkdir()
             esito = caso(rotto, prova)

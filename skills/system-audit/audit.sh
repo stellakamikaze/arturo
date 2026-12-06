@@ -459,8 +459,14 @@ fi
 
 # Peso dei corpi: il corpo di una skill o di un comando entra intero nel contesto a ogni uso.
 # Sopra soglia, le parti lette solo in un caso vanno in un file a parte nella stessa skill.
+# Una skill con un ORIGINE che ha la riga "percorso" è una copia di terzi così com'è (bin/skill-origine.py, oggi
+# anatomy e diagram-design): il suo corpo non lo scrive Arturo, e l'avviso non ha cosa chiedere (rilievo n. 56).
 for f in "$CODICE"/skills/*/SKILL.md "$CODICE"/commands/*.md; do
   [[ -f "$f" ]] || continue
+  origine="$(dirname "$f")/ORIGINE"
+  if [[ -f "$origine" ]] && grep -q '^percorso ' "$origine"; then
+    continue
+  fi
   sz=$(wc -c < "$f" | tr -d ' ')
   # 30 KB veri (30720 byte): con 30000 un corpo da 29,3 KB usciva come "pesa 29 KB (tetto 30 KB)" (segnalazione 109).
   if [[ "$sz" -gt 30720 ]]; then
