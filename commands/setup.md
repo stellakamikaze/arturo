@@ -246,7 +246,7 @@ chiedi a parte la cartella e, se manca, il nome per Git, ognuno col suo sì, e i
 
 Fase da bozza. Mai nella scansione della 2c.
 
-Solo se l'utente ha **un proprio server** o usa **Tailscale**, segui `~/.claude/shared/setup-host.md`: il file degli host interni e quello delle API fidate. Senza un server, salta quella parte.
+Solo se l'utente ha **un proprio server** o usa **Tailscale**, segui `~/.claude/shared/setup-host.md`: il file degli host interni (`hosts-interni.local`) e quello delle API fidate. Senza un server, salta quella parte.
 
 Poi le macchine dell'utente: leggi gli alias di `~/.ssh/config`, `tailscale status` e i domini dei file di deploy. Fai confermare host per host che la macchina è sua. Scrivi i soli confermati in `autoMode.environment` di `~/.claude/settings.json`, una riga `Machines and sites of this user: <host>`: backup, nessun doppione, JSON valido prima e dopo, commit locale. Per la tailnet scrivi "MagicDNS names", mai il suffisso del dominio. Se il classificatore la nega, l'utente la lancia con `!`.
 

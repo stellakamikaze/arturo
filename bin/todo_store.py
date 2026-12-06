@@ -544,7 +544,8 @@ class Lucchetto:
         """True se il lucchetto non c'e' piu' e conviene riprovare subito.
 
         Prima si legge il segno e poi l'eta': un lucchetto vecchio al momento dello stat e' vecchio anche al
-        momento della lettura. Poi radici.togli_se_uguale lo toglie solo se dentro c'e' ancora quel segno.
+        momento della lettura. Poi radici.togli_se_uguale lo toglie solo se dentro c'e' ancora quel segno e se,
+        riletto dentro la guardia, e' ancora vecchio (RB14).
         Fino al 5/12/2026 il lucchetto si spostava su un nome unico: con tre processi quello spostato si
         perdeva (CZ12)."""
         try:
@@ -555,7 +556,7 @@ class Lucchetto:
             return True
         except _IN_CANCELLAZIONE:
             return False  # Windows: il lucchetto e' appena stato cancellato e non e' ancora sparito (#6622)
-        return togli_se_uguale(self.file, letto)
+        return togli_se_uguale(self.file, letto, self.VECCHIO)
 
     def __exit__(self, *_):
         if self.dentro:

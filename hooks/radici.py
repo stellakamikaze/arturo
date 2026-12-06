@@ -185,8 +185,11 @@ def _togli(percorso: Path) -> None:
         percorso.unlink()
 
 
-def togli_se_uguale(percorso, letto: str) -> bool:
+def togli_se_uguale(percorso, letto: str, eta_minima: Optional[float] = None) -> bool:
     """Toglie il lucchetto `percorso` solo se dentro c'è ancora `letto`. True se il posto è libero.
+
+    Con `eta_minima` lo toglie solo se, riletto dentro la guardia, ha anche più di quei secondi: uno stat che
+    per un attimo dà un'età sbagliata non basta a togliere un lucchetto fresco (RB14).
 
     Il confronto e la cancellazione stanno dentro la guardia della cartella: due processi non tolgono mai insieme.
     Fino al 5/12/2026 il lucchetto si spostava su un nome unico e si rileggeva lì. Con tre processi il posto
@@ -202,6 +205,14 @@ def togli_se_uguale(percorso, letto: str) -> bool:
             return True
         if ora != letto:
             return False
+        if eta_minima is not None:
+            try:
+                if time.time() - percorso.stat().st_mtime <= eta_minima:
+                    return False
+            except FileNotFoundError:
+                return True
+            except OSError:
+                return False
         try:
             _togli(percorso)
         except FileNotFoundError:
