@@ -1,6 +1,6 @@
 # La strada di Arturo
 
-Aggiornata il 2026-12-05
+Aggiornata il 2026-12-06
 
 Questa pagina dice su cosa lavora Arturo adesso, cosa viene dopo e cosa aspetta una decisione. La aggiorna chi mantiene Arturo, a ogni giro di lavoro. Le versioni uscite e le loro novità stanno in `NOVITA.md`. Ogni blocco ha il numero della versione con cui esce: oggi Arturo è alla 0.2, e la 1.0 sarà il rilascio pubblico. Ogni voce dice il suo strato: Protezione, Metodo, Memoria, Collegamenti, Scoperta e Orsa, oppure Ingresso e Misura, che servono a tutti (`docs/strati.md`).
 
@@ -42,7 +42,7 @@ Una revisione ha riletto i comandi, le skill e le guardie di Arturo. Ha trovato 
 
 ### Le correzioni della revisione di dicembre {#revisione-dicembre}
 
-Stato: in corso. Le correzioni dei nove gruppi sono pronte per la versione 0.2.29, non ancora firmata. Restano aperti i tre difetti con una seconda configurazione di Claude Code.
+Stato: in corso. Le correzioni dei nove gruppi sono uscite nella 0.2.29. Il secondo giro del 6/12 chiude i tre difetti con una seconda configurazione di Claude Code (PP08-PP10), altre falle delle guardie e il gate dei test: è pronto per la versione 0.2.30, non ancora firmata. Resta da provare `/apri` su un Windows vero.
 
 Strato: Protezione, Ingresso e Misura.
 
@@ -52,7 +52,7 @@ Le correzioni sono pronte in nove gruppi. Le guardie chiedono conferma guardando
 
 Per chi arriva adesso cambia l'ingresso. Il README dice in poche righe cos'è Arturo, per chi è, come si installa, qual è il primo comando, come si toglie e cosa esce dal tuo computer. A ogni modifica una prova automatica fa il giro di una persona nuova su un computer pulito, anche su Linux: installa Arturo, lo avvia, accende la sandbox, lo aggiorna e lo toglie con i comandi scritti nel README. Il repository ha anche le pagine per chi vuole contribuire, il codice di condotta e l'elenco dei lavori di altri che Arturo usa, con le loro licenze.
 
-La prova ha già trovato tre difetti con una seconda configurazione di Claude Code: alcuni file finiscono nella cartella sbagliata, la barra in basso non trova Arturo e la sandbox apre le cartelle sbagliate. Sono in lavorazione.
+La prova ha trovato tre difetti con una seconda configurazione di Claude Code: alcuni file finivano nella cartella sbagliata, la barra in basso non trovava Arturo e la sandbox apriva le cartelle sbagliate. Il secondo giro li ha corretti. Lo stesso giro fa chiedere conferma anche per le risposte e gli inoltri di Gmail e per i messaggi di Google Chat, fa vedere al gate dei commit altre forme di segreti e mette un tetto per rete alle segnalazioni.
 
 ### Meno conferme, le stesse guardie {#conferme}
 
@@ -265,6 +265,7 @@ Queste voci aspettano una scelta di chi mantiene Arturo. Il lavoro collegato par
 
 ## Uscito di recente
 
+- 5 dicembre 2026, versione 0.2.29: le correzioni della revisione di dicembre. Le guardie chiedono conferma quando non finiscono in tempo, due sessioni che scrivono insieme non si cancellano il lavoro, `arturo impostazioni togli` toglie i permessi larghi e il README parte da cosa serve a chi arriva.
 - 22 novembre 2026, versione 0.2.23: il messaggio di avvio arriva anche su un computer carico, `/inizio` aspetta la lettura più lenta e non la somma, e un `/fine` su una sessione già chiusa non riparte.
 - 22 novembre 2026, versione 0.2.23: su un computer lento l'avvio si ferma da solo dopo 7,5 secondi e tiene gli avvisi già scritti.
 - 22 novembre 2026, versione 0.2.22: sul Mac `/setup` accende la sandbox, le protezioni chiedono conferma quando un comando nasconde il programma che lancia, e partono più veloci su comandi dieci volte più lunghi.

@@ -50,7 +50,7 @@ Di un file tuo, per esempio una skill che hai scritto tu, esce solo `file:altro`
 Di una guardia che ti chiede conferma esce il nome della regola che ha chiesto, da un elenco chiuso, come `rm-cartella` o `rsync-locale`: mai il comando, il file o l'indirizzo.
 Di un segreto fermato in un commit esce solo la famiglia, come `segreto-cloud`, mai il servizio.
 Di un invio fermato esce solo la famiglia del canale, come `email` o `chat`, mai il servizio né il destinatario.
-Il server non salva il tuo indirizzo IP. Il modulo del sito accetta solo testo scritto, fino a 64 KB per messaggio.
+Il server non salva il tuo indirizzo IP. Per il tetto delle segnalazioni conta, per un giorno, un'impronta della tua rete mescolata a un segreto del server: chi non ha il segreto non risale all'indirizzo, e il server la cancella la mattina dopo. Il modulo del sito accetta solo testo scritto, fino a 64 KB per messaggio.
 
 Sul tuo computer restano la coda degli eventi non ancora partiti (`~/.claude/data/telemetria/coda.jsonl`), lo stato della telemetria (`~/.claude/session-env/telemetria.json`), i codici delle ricevute delle segnalazioni (`~/.claude/data/segnalazioni/ricevute.json`, leggibile solo da te), il contatto che hai dato (`~/.claude/data/contatto.json`, leggibile solo da te) e l'ultima risposta letta per ognuna (`~/.claude/cache/sportello.json`).
 Restano anche le copie degli ultimi 10 lotti partiti, in `~/.claude/data/telemetria/lotti/`: ogni file dice cosa è uscito e quando.

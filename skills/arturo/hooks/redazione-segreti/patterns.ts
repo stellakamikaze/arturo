@@ -16,23 +16,37 @@ export const PATTERNS: ReadonlyArray<readonly [RegExp, string]> = [
   [/github_pat_[A-Za-z0-9_]{22,}/g, 'github-pat'],
   [/(?:api[_-]?key|apikey|secret[_-]?key)["']?\]?\s*[:=]\s*["']?([A-Za-z0-9\-_]{20,})/gi, 'api-key'],
   [/xox[bporas]-[A-Za-z0-9-]{10,}/g, 'slack-token'],
+  [/hooks\.slack\.com\/services\/T[A-Za-z0-9]+\/B[A-Za-z0-9]+\/[A-Za-z0-9]{20,}/g, 'slack-webhook'],
   [/sk_(?:live|test)_[A-Za-z0-9]{20,}/g, 'stripe-secret'],
+  [/rk_live_[A-Za-z0-9]{20,}/g, 'stripe-restricted'],
   [/supabase[_-]?(?:key|secret|anon)["']?\s*[:=]\s*["']?(eyJ[A-Za-z0-9\-_.]+)/gi, 'supabase-key'],
   [/eyJ[A-Za-z0-9\-_]{20,}\.eyJ[A-Za-z0-9\-_]{20,}\.[A-Za-z0-9\-_]{20,}/g, 'jwt'],
   [/-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED |PGP )?PRIVATE KEY(?: BLOCK)?-----[\s\S]*?(?:-----END (?:RSA |EC |DSA |OPENSSH |ENCRYPTED |PGP )?PRIVATE KEY(?: BLOCK)?-----|$)/g, 'private-key'],
   [/sk-ant-[A-Za-z0-9\-_]{20,}/g, 'anthropic-key'],
-  [/sk-(?:proj|org)-[A-Za-z0-9\-_]{20,}/g, 'openai-key'],
+  [/sk-(?:proj|org|svcacct|admin)-[A-Za-z0-9\-_]{20,}/g, 'openai-key'],
   [/sk-[A-Za-z0-9]{48,}/g, 'openai-legacy-key'],
   [/\d{8,10}:[A-Za-z0-9_-]{35}/g, 'telegram-token'],
   [/BSA[A-Za-z0-9]{10,}/g, 'brave-key'],
   [/vercel[_-]?token["']?\s*[:=]\s*["']?([A-Za-z0-9]{24,})/gi, 'vercel-token'],
   [/[MN][A-Za-z\d]{23,}\.[\w-]{6}\.[\w-]{27,}/g, 'discord-token'],
   [/AIza[A-Za-z0-9\-_]{35}/g, 'google-api-key'],
+  // Le forme del gate dei commit che lo scanner ha preso il 6/12/2026 (revisione del 4/12).
+  [/glpat-[A-Za-z0-9_-]{20,}/g, 'gitlab-token'],
+  [/npm_[A-Za-z0-9]{36}/g, 'npm-token'],
+  [/SG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}/g, 'sendgrid-key'],
+  [/hf_[A-Za-z]{34}/g, 'hf-token'],
   // Un valore che comincia con / o . è un percorso (token: /opt/…/app.js, token: ./src/app.js), non un segreto.
   [/(?:password|passwd|secret|token)["']?\]?\s*[:=]\s*["']?(?![./])([A-Za-z0-9\-_/+]{32,})/gi, 'generic-secret'],
   // Intestazione di autorizzazione (curl -v, log HTTP): token opaco di 20 caratteri o più (finding 67).
   [/authorization["']?\s*[:=]\s*["']?(?:bearer|basic|token)\s+([A-Za-z0-9\-_.~+/]{20,}=*)/gi, 'bearer-token'],
 ]
+
+// Link presigned (S3, R2, GCS): con la firma nella query, il link è il permesso a tempo che uno strumento
+// consegna per il caricamento. Passa intero: redatti, X-Amz-Credential (aws-key) e X-Amz-Security-Token
+// (generic-secret) rompevano il PUT dopo media_upload (segnalazione n. 118, #7053). La & può arrivare
+// come & dentro un JSON. Senza la firma il link non è presigned, e le regole sotto valgono.
+export const PRESIGNED =
+  /https?:\/\/[^\s"'<>]*?(?:[?&]|\\u0026)(?:X-Amz-Signature|X-Goog-Signature)=[0-9a-f]{32,}[^\s"'<>]*/gi
 
 // Stringa di connessione: si redige solo la password, utente e host restano leggibili. L'utente può
 // mancare (redis://:pw@host), e la password arriva all'ultima @ prima dell'host, così una @ dentro la

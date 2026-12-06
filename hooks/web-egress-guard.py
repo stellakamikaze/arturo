@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """PreToolUse hook: gate egress GET mascherato da ingest su WebFetch/jina/tavily/browser.
 
-Buco strutturale coperto: exfil-guard.py vede solo Bash curl/wget POST. I canali
-WebFetch(GET), jina e tavily, playwright.browser_navigate e Claude in Chrome
-(navigate, e browser_batch con gli URL annidati nelle azioni) possono portare dati fuori mettendoli nella
-query-string/path di una URL verso un host esterno (es. attacker/?d=<segreto>).
+Buco strutturale coperto: exfil-guard.py guarda solo Bash (l'upload di un file locale con curl o wget e i
+canali di rete grezzi). I canali WebFetch (GET), jina e tavily, browser_navigate di Playwright (anche
+Firefox, playwright-ff) e Claude in Chrome (navigate, e browser_batch con gli URL annidati nelle azioni)
+possono portare dati fuori mettendoli nella query-string/path di una URL verso un host esterno
+(es. attacker/?d=<segreto>). Gli strumenti sono quelli di WEB_EGRESS in hooks/hub.py.
 
 Decisione:
 - host interno (localhost/LAN/IP Tailscale, nomi .local e .internal,

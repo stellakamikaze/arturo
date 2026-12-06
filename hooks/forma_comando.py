@@ -52,6 +52,26 @@ def _ricorda(copia=None):
         return ricordata
     return decora
 
+# La config in uso (CLAUDE_CONFIG_DIR o ~/.claude) la dice radici.py, la stessa delle altre guardie.
+_spec_rd = importlib.util.spec_from_file_location(
+    "radici", os.path.join(os.path.dirname(os.path.abspath(__file__)), "radici.py"))
+_rd = importlib.util.module_from_spec(_spec_rd)
+_spec_rd.loader.exec_module(_rd)
+
+
+def _radice_config() -> str:
+    """La config in uso, risolta: CLAUDE_CONFIG_DIR o ~/.claude. D1, D6 e il ramo memoria guardavano solo
+    ~/.claude, e con CLAUDE_CONFIG_DIR la config vera restava scoperta (secondo giro della revisione, 6/12/2026)."""
+    return os.path.realpath(str(_rd.radice_orsa()))
+
+
+def _voce_config(reale: str) -> str:
+    """Il path come lo legge la persona: ~/.claude/<resto>, oppure la config in uso scritta per intero."""
+    radice = _radice_config()
+    rel = os.path.relpath(reale, radice)
+    testa = "~/.claude" if radice == os.path.realpath(os.path.expanduser("~/.claude")) else radice.replace(os.sep, "/")
+    return testa if rel == "." else testa + "/" + rel.replace(os.sep, "/")
+
 # Gli heredoc li riconosce heredoc.py, lo stesso modulo delle altre guardie (15/10/2026).
 # Se manca, nessun corpo sparisce: la guardia controlla tutto il testo.
 try:
@@ -966,7 +986,33 @@ _LUNGHE_MEMORIA = {"grep": ("--include=", "--exclude=", "--exclude-dir=", "--col
 _PAROLE_VIETATE = re.compile(
     r"settings|hooks|unlock|\.claude\.json|claude(\.local)?\.md|credential|secret|token|personale",
     re.IGNORECASE)
-_MENZIONE_MEMORIA = re.compile(r"(~|\$HOME|\$\{HOME\}|/[^\s;&|()<>]*)/\.claude(?![\w.-])(/[^\s;&|()<>]*)?")
+# La cartella sopra /.claude ha al massimo 255 caratteri: senza tetto ogni barra ripercorreva il resto del token,
+# 5,5 secondi su 'a/' * 20000 (secondo giro della revisione, 6/12/2026; caso R16 di tests/test_guardie_minori.py).
+_MENZIONE_MEMORIA = re.compile(r"(~|\$HOME|\$\{HOME\}|/[^\s;&|()<>/]{0,255}(?:/[^\s;&|()<>/]{0,255}){0,40}?)/\.claude(?![\w.-])(/[^\s;&|()<>]*)?")
+
+
+def _menzioni_memoria(piatto: str):
+    """I path della config nominati nel comando, assoluti. Una config di CLAUDE_CONFIG_DIR che non si chiama
+    .claude conta se è scritta per intero (secondo giro della revisione, 6/12/2026)."""
+    trovati = []
+    for m in _MENZIONE_MEMORIA.finditer(piatto):
+        sopra = _assoluto(m.group(1), "/") if m.group(1).startswith("/") else os.path.expanduser("~")
+        trovati.append(None if sopra is None else os.path.join(sopra, ".claude") + (m.group(2) or ""))
+    config = os.path.normpath(str(_rd.radice_orsa()))
+    if os.path.basename(config) != ".claude":
+        for m in re.finditer(_config_scritta(config) + r"(?![\w.-])(/[^\s;&|()<>]*)?", piatto, _CASO):
+            trovati.append(config + (m.group(1) or ""))
+    return trovati
+
+
+# Su Windows la config arriva da CLAUDE_CONFIG_DIR con le \, e il comando la scrive con le /
+# (C:/Users/...): le due forme valgono uguali, e le lettere maiuscole non contano (gate su windows-latest, 6/12/2026).
+_CASO = re.IGNORECASE if os.name == "nt" else 0
+
+
+def _config_scritta(config: str) -> str:
+    """La regex della config scritta per intero, con / o \\ fra le cartelle."""
+    return r"[\\/]".join(re.escape(p) for p in re.split(r"[\\/]", config))
 
 
 def _parti_zona(q: str, radice: str):
@@ -974,9 +1020,10 @@ def _parti_zona(q: str, radice: str):
 
 
 def _zona(p: str) -> bool:
-    """True se il path (assoluto) sta in data/handoffs/ o in projects/<p>/memory/ di ~/.claude.
-    Vale sia sul path scritto sia su quello reale: un link simbolico non porta fuori."""
-    claude = os.path.normpath(os.path.join(os.path.expanduser("~"), ".claude"))
+    """True se il path (assoluto) sta in data/handoffs/ o in projects/<p>/memory/ della config in uso
+    (CLAUDE_CONFIG_DIR o ~/.claude: revisione del 4/12/2026, rilievo n. 35). Vale sia sul path scritto sia
+    su quello reale: un link simbolico non porta fuori."""
+    claude = os.path.normpath(str(_rd.radice_orsa()))
 
     def dentro(q: str, radice: str) -> bool:
         parti = _parti_zona(q, radice)
@@ -989,8 +1036,8 @@ def _zona(p: str) -> bool:
 
 def _radice_zona(p: str) -> bool:
     """True per la cartella della zona stessa (data/handoffs o projects/<p>/memory): spostarla la svuota."""
-    for q, radice in ((os.path.normpath(p), os.path.normpath(os.path.join(os.path.expanduser("~"), ".claude"))),
-                      (os.path.realpath(p), os.path.realpath(os.path.join(os.path.expanduser("~"), ".claude")))):
+    config = str(_rd.radice_orsa())
+    for q, radice in ((os.path.normpath(p), os.path.normpath(config)), (os.path.realpath(p), os.path.realpath(config))):
         parti = _parti_zona(q, radice)
         if parti == ["data", "handoffs"] or (len(parti) == 3 and parti[0] == "projects" and parti[2] == "memory"):
             return True
@@ -1108,13 +1155,12 @@ def ammesso_ramo_memoria(cmd: str, cwd: str = "") -> bool:
     # Le graffe si espandono dopo: `tee {a.md,/fuori}` scrive due file e qui se ne leggerebbe uno.
     if "{" in piatto.replace("${HOME}", "") or "}" in piatto.replace("${HOME}", ""):
         return False
-    menzioni = list(_MENZIONE_MEMORIA.finditer(piatto))
+    menzioni = _menzioni_memoria(piatto)
     if not menzioni:
         return False
-    for m in menzioni:
-        if m.group(1).startswith("/") and _assoluto(m.group(1), "/") != os.path.normpath(os.path.expanduser("~")):
-            return False
-        if not _zona(os.path.join(os.path.expanduser("~"), ".claude") + (m.group(2) or "")):
+    for percorso in menzioni:
+        # La cartella nominata deve essere la config in uso: ~/.claude, o CLAUDE_CONFIG_DIR scritta per intero.
+        if percorso is None or not _zona(percorso):
             return False
     testo = togli_commenti(testo)
     corrente = cwd
@@ -1266,13 +1312,14 @@ def _file_eseguiti(cmd: str, cwd: str, assegnate=None):
 
 def script_claude_non_tracciati(cmd: str, cwd: str):
     """File sotto ~/.claude che `cmd` esegue e che non sono tracciati in git, o
-    sono diversi da HEAD. Un path con variabili non espanse conta come non verificato."""
+    sono diversi da HEAD. Un path con variabili non espanse conta come non verificato.
+    La config è quella in uso: CLAUDE_CONFIG_DIR o ~/.claude."""
     import subprocess
-    radice = os.path.realpath(os.path.expanduser("~/.claude"))
+    radice = _radice_config()
     trovati = []
     for path in _file_eseguiti(cmd, cwd, _assegnazioni(cmd)):
         if "$" in path or "`" in path:
-            if ".claude" in path:
+            if ".claude" in path or "CLAUDE_CONFIG_DIR" in path:
                 trovati.append(path)
             continue
         reale = os.path.realpath(path)
@@ -1289,7 +1336,7 @@ def script_claude_non_tracciati(cmd: str, cwd: str):
         except Exception:
             pulito = False
         if not pulito:
-            trovati.append("~/.claude/" + rel)
+            trovati.append(_voce_config(reale))
     return trovati
 
 
@@ -1309,8 +1356,12 @@ _SCRIVONO_TUTTI = frozenset("mv tee touch truncate chmod chown rm unlink".split(
 _SCRITTURA_INLINE = re.compile(
     r"open\([^\n]*?,\s*[rb]?[\x27\x22][wax+]|write_text|write_bytes|os\.(replace|rename)\(|shutil\.(copy|move)"
     r"|writeFileSync|appendFileSync|renameSync|copyFileSync|\.touch\(")
+# Un percorso assoluto alla config vale con qualunque cartella sopra, non solo /Users/<nome> del Mac: su Linux
+# e WSL la home sta in /home o in /mnt/c/Users (revisione del 4/12/2026, rilievo n. 43). Se è config lo dice e_config.
+# La cartella sopra /.claude ha al massimo 255 caratteri: senza tetto ogni barra di un token lungo ripercorreva tutto
+# il resto, e D6 lavorava per decine di secondi su un base64 da 160 KB (R15 di tests/test_guardie_minori.py).
 _MENZIONE = re.compile(
-    r"(?:~|\$HOME|\$\{HOME\}|/Users/[^/\s\x27\x22]+)/\.claude/[\w./-]+"
+    r"(?:~|\$HOME|\$\{HOME\}|(?:[A-Za-z]:)?/[^\s\x27\x22();,=:`]{0,255}?)/\.claude/[\w./-]+"
     r"|(?<![\w/.~-])(?:settings[\w.-]*\.json|CLAUDE\.md|INSTANCE\.md"
     r"|(?:hooks|mods|scripts|skills|agents|commands|output-styles|pm)/[\w./-]+)")
 
@@ -1359,8 +1410,8 @@ def banco(parti) -> bool:
 
 
 def e_config(path: str) -> bool:
-    """Vero se `path` (assoluto) è un file di config sotto ~/.claude."""
-    radice = os.path.realpath(os.path.expanduser("~/.claude"))
+    """Vero se `path` (assoluto) è un file di config sotto la config in uso (CLAUDE_CONFIG_DIR o ~/.claude)."""
+    radice = _radice_config()
     reale = os.path.realpath(path)
     if not reale.startswith(radice + os.sep):
         return False
@@ -1399,10 +1450,14 @@ def _git_riscrive(args) -> bool:
 
 def _radice_git(cartella: str) -> str:
     """La cartella del repo git che contiene `cartella`: lì scrivono git apply, git am e
-    git stash pop. Fuori da un repo, `cartella` stessa."""
+    git stash pop. Fuori da un repo, `cartella` stessa. Come git, non sale dentro una cartella di
+    GIT_CEILING_DIRECTORIES: oltre quel limite git non trova il repo, e la guardia chiedeva per un repo
+    che il comando non tocca (revisione del 4/12/2026, nuovo rilievo del controllo di completezza)."""
+    soffitti = {os.path.realpath(s) for s in os.environ.get("GIT_CEILING_DIRECTORIES", "").split(os.pathsep)
+                if s and os.path.isabs(s)}
     c = os.path.realpath(cartella)
     while not os.path.exists(os.path.join(c, ".git")):
-        if os.path.dirname(c) == c:
+        if os.path.dirname(c) == c or os.path.dirname(c) in soffitti:
             return cartella
         c = os.path.dirname(c)
     return c
@@ -1410,8 +1465,8 @@ def _radice_git(cartella: str) -> str:
 
 def _scrive_dentro(cartella: str) -> bool:
     """Vero se un file scritto dentro `cartella` può essere config: la cartella è config o sta in
-    una cartella di config, oppure è ~/.claude o una cartella che la contiene."""
-    radice = os.path.realpath(os.path.expanduser("~/.claude"))
+    una cartella di config, oppure è la config in uso o una cartella che la contiene."""
+    radice = _radice_config()
     reale = os.path.realpath(cartella)
     return (e_config(reale) or e_config(os.path.join(reale, "x")) or reale == radice
             or radice.startswith(reale.rstrip(os.sep) + os.sep))
@@ -1557,14 +1612,17 @@ def scritture_config(cmd: str, cwd: str):
         for c in codici:
             for m in _MENZIONE.finditer(c):
                 candidati += [(m.group(0), b) for b in basi]
+            config = os.path.normpath(str(_rd.radice_orsa()))
+            if os.path.basename(config) != ".claude":
+                for m in re.finditer(_config_scritta(config) + r"/[\w./-]+", c, _CASO):
+                    candidati += [(m.group(0), b) for b in basi]
         # `python3 - "$F" <<'EOF'` con `open(sys.argv[1], 'w')`: la destinazione è un argomento.
         candidati += [(a, b) for a in argomenti for b in basi]
         # Codice inline che scrive mentre la cartella corrente è dentro la config: un nome
         # di file nudo (`open('x.py', 'w')` dopo `cd ~/.claude/hooks`) non si vede col path.
-        radice = os.path.realpath(os.path.expanduser("~/.claude"))
         for b in basi:
             if e_config(os.path.join(b, "x")):
-                trovati.append("~/.claude/" + os.path.relpath(os.path.realpath(b), radice) + "/ (codice inline)")
+                trovati.append(_voce_config(os.path.realpath(b)) + "/ (codice inline)")
     for parola, b in candidati:
         parola = parola.strip("\x27\x22")
         if "$" in parola.replace("$HOME", "").replace("${HOME}", ""):
@@ -1573,16 +1631,16 @@ def scritture_config(cmd: str, cwd: str):
                 continue
         path = _espandi(parola, b, assegnate)
         if e_config(path):
-            rel = "~/.claude/" + os.path.relpath(os.path.realpath(path), os.path.realpath(os.path.expanduser("~/.claude")))
+            rel = _voce_config(os.path.realpath(path))
             if rel not in trovati:
                 trovati.append(rel)
     # Le cartelle in cui il comando scrive file che non nomina (24/10/2026, #3575).
-    radice_claude = os.path.realpath(os.path.expanduser("~/.claude"))
+    radice_claude = _radice_config()
     for c in cartelle:
         if "$" in c or "`" in c or not _scrive_dentro(c):
             continue
         reale = os.path.realpath(c)
-        voce = "~/.claude" + reale[len(radice_claude):] if (reale + os.sep).startswith(radice_claude + os.sep) else reale
+        voce = _voce_config(reale) if (reale + os.sep).startswith(radice_claude + os.sep) else reale
         voce += "/ (file che il comando non nomina)"
         if voce not in trovati:
             trovati.append(voce)

@@ -8,6 +8,12 @@
 # "chi" dice pid, ora di partenza e repository del gate che lo tiene. Un lucchetto il cui pid non
 # gira più (gate ucciso con kill -9, Mac spento) si toglie da solo al primo gate che lo trova.
 #
+# La fila (5/12/2026): chi aspetta prende un biglietto numerato nella cartella "<lucchetto>.fila", e solo
+# il primo biglietto vivo prova a prendere il lucchetto o a togliere quello morto. Prima tutti riprovavano
+# ogni ARTURO_GATE_PASSO secondi, e un gate arrivato dopo poteva passare avanti a uno che aspettava da
+# un'ora. Il biglietto è un file creato con noclobber, quindi due gate non hanno mai lo stesso numero.
+# Un biglietto col pid di un gate che non gira più si toglie.
+#
 # Uso (dentro uno script bash):
 #   source bin/gate-lucchetto.sh
 #   gate_lucchetto_prendi "$percorso" "descrizione di chi lo prende" || exit 1
@@ -18,6 +24,48 @@
 # ARTURO_GATE_PASSO: secondi fra un controllo e l'altro (predefinito 15).
 
 GATE_LUCCHETTO_DIR=""
+GATE_LUCCHETTO_BIGLIETTO=""
+
+# Un biglietto nuovo in fondo alla fila: il numero dopo il più alto. Stampa il percorso.
+# Tetto di 200 tentativi, circa 10 secondi: se la fila non si può creare (un file al suo posto, una cartella
+# senza permessi) il gate esce rosso col motivo. Prima girava all'infinito in silenzio (revisione del 4/12/2026).
+_gate_lucchetto_biglietto() {
+  local fila="$1" n tentativi=0
+  while (( tentativi < 200 )); do
+    tentativi=$(( tentativi + 1 ))
+    mkdir -p "$fila" 2>/dev/null
+    n=$(ls "$fila" 2>/dev/null | grep -E '^[0-9]+$' | sort -n | tail -1)
+    n=$(( ${n:-0} + 1 ))
+    if ( set -C; printf '%s\n' "$$" > "$fila/$n" ) 2>/dev/null; then
+      printf '%s\n' "$fila/$n"
+      return 0
+    fi
+    sleep 0.05
+  done
+  echo "FAIL: non riesco a prendere un biglietto nella fila $fila: controlla che sia una cartella scrivibile" >&2
+  return 1
+}
+
+# Il primo biglietto vivo della fila. I biglietti dei gate che non girano più si tolgono.
+_gate_lucchetto_primo() {
+  local fila="$1" b p
+  for b in $(ls "$fila" 2>/dev/null | grep -E '^[0-9]+$' | sort -n); do
+    p=$(cat "$fila/$b" 2>/dev/null || true)
+    if [[ "$p" =~ ^[0-9]+$ ]] && ! kill -0 "$p" 2>/dev/null; then
+      rm -f "$fila/$b"
+      continue
+    fi
+    printf '%s\n' "$fila/$b"
+    return 0
+  done
+}
+
+_gate_lucchetto_esci_dalla_fila() {
+  [[ -n "$GATE_LUCCHETTO_BIGLIETTO" ]] || return 0
+  rm -f "$GATE_LUCCHETTO_BIGLIETTO"
+  rmdir "$(dirname "$GATE_LUCCHETTO_BIGLIETTO")" 2>/dev/null || true
+  GATE_LUCCHETTO_BIGLIETTO=""
+}
 
 # Toglie un lucchetto rimasto, solo se è ancora quello letto come morto (1/11/2026, F02 F03).
 # La cartella si rinomina prima su un nome solo suo (mv è atomico): se dentro c'è ora un "chi" diverso,
@@ -42,20 +90,30 @@ _gate_lucchetto_togli() {
 
 gate_lucchetto_prendi() {
   local dir="$1" descrizione="${2:-}" attesa="${ARTURO_GATE_ATTESA:-5400}" passo="${ARTURO_GATE_PASSO:-15}"
-  local inizio=$SECONDS detto="" chi pid
+  local inizio=$SECONDS detto="" chi pid primo
   mkdir -p "$(dirname "$dir")"
-  while ! mkdir "$dir" 2>/dev/null; do
+  GATE_LUCCHETTO_BIGLIETTO=$(_gate_lucchetto_biglietto "$dir.fila") || return 1
+  while :; do
+    # Il biglietto tolto da un altro (un numero riusato dopo un gate morto): si torna in fondo alla fila.
+    if [[ ! -f "$GATE_LUCCHETTO_BIGLIETTO" ]]; then
+      GATE_LUCCHETTO_BIGLIETTO=$(_gate_lucchetto_biglietto "$dir.fila") || return 1
+    fi
+    primo=$(_gate_lucchetto_primo "$dir.fila")
+    if [[ "$primo" == "$GATE_LUCCHETTO_BIGLIETTO" ]] && mkdir "$dir" 2>/dev/null; then
+      break
+    fi
     chi=$(cat "$dir/chi" 2>/dev/null || true)
     pid=${chi%%,*}
-    if [[ "$pid" =~ ^[0-9]+$ ]] && ! kill -0 "$pid" 2>/dev/null; then
+    if [[ "$primo" != "$GATE_LUCCHETTO_BIGLIETTO" ]]; then
+      :  # non è il suo turno: aspetta senza toccare il lucchetto
+    elif [[ "$pid" =~ ^[0-9]+$ ]] && ! kill -0 "$pid" 2>/dev/null; then
       echo "LUCCHETTO: il gate che lo teneva non gira più ($chi): tolgo il lucchetto rimasto" >&2
-      _gate_lucchetto_togli "$dir" "$chi" || return 1
+      _gate_lucchetto_togli "$dir" "$chi" || { _gate_lucchetto_esci_dalla_fila; return 1; }
       continue
-    fi
-    if [[ -z "$chi" ]] && [[ -n "$(find "$dir" -maxdepth 0 -mmin +1 2>/dev/null)" ]]; then
+    elif [[ -z "$chi" ]] && [[ -n "$(find "$dir" -maxdepth 0 -mmin +1 2>/dev/null)" ]]; then
       # Una cartella senza "chi" da oltre un minuto: un gate morto fra mkdir e la scrittura.
       echo "LUCCHETTO: lucchetto senza proprietario da oltre un minuto: lo tolgo" >&2
-      _gate_lucchetto_togli "$dir" "" || return 1
+      _gate_lucchetto_togli "$dir" "" || { _gate_lucchetto_esci_dalla_fila; return 1; }
       continue
     fi
     if [[ -n "$chi" && "$chi" != "$detto" ]]; then
@@ -64,12 +122,14 @@ gate_lucchetto_prendi() {
     fi
     if (( SECONDS - inizio >= attesa )); then
       echo "FAIL: dopo ${attesa}s il lucchetto del gate è ancora preso (pid ${chi:-sconosciuto}). Se quel gate è fermo, toglilo: rm -f $dir/chi; rmdir $dir" >&2
+      _gate_lucchetto_esci_dalla_fila
       return 1
     fi
     sleep "$passo"
   done
   printf '%s, dalle %s, %s\n' "$$" "$(date +%H:%M:%S)" "$descrizione" > "$dir/chi"
   GATE_LUCCHETTO_DIR=$dir
+  _gate_lucchetto_esci_dalla_fila
   [[ -z "$detto" ]] || echo "LUCCHETTO: preso dopo $(( SECONDS - inizio ))s di attesa" >&2
   return 0
 }

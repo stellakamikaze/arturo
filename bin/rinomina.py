@@ -76,9 +76,17 @@ def handoff_nuovi(cartella: Path, vecchio: str, nuovo: str) -> dict:
     return fuori
 
 
+def _forma_link(vecchio: str):
+    return re.compile(r"\[\[progetto-" + re.escape(vecchio) + r"(?=[\]|#])")
+
+
+def link_nuovi(testo: str, vecchio: str, nuovo: str) -> str:
+    return _forma_link(vecchio).sub(f"[[progetto-{nuovo}", testo)
+
+
 def link_nelle_note(vecchio: str, nuovo: str, salta: Path | None) -> dict:
     """{nota: testo nuovo} delle note della memoria con [[progetto-<vecchio>]] o [[progetto-<vecchio>|...]]."""
-    forma = re.compile(r"\[\[progetto-" + re.escape(vecchio) + r"(?=[\]|#])")
+    forma = _forma_link(vecchio)
     fuori = {}
     for radice in pg.radici_memoria():
         try:
@@ -93,7 +101,7 @@ def link_nelle_note(vecchio: str, nuovo: str, salta: Path | None) -> dict:
             except (OSError, UnicodeDecodeError):
                 continue
             if forma.search(testo):
-                fuori[f] = forma.sub(f"[[progetto-{nuovo}", testo)
+                fuori[f] = link_nuovi(testo, vecchio, nuovo)
     return fuori
 
 
@@ -141,6 +149,21 @@ def index_nuovo(testo: str, vecchio: str, nuovo: str) -> str:
 
 def scrivi_atomico(f: Path, testo: str) -> None:
     _atomico(f, testo)
+
+
+def riscrivi_sotto_lucchetto(f: Path, trasforma, sposta_in: Path | None = None) -> None:
+    """Rilegge `f`, lo trasforma e lo riscrive sotto il lucchetto di todo_store, lo stesso di memoria.py.
+
+    Prima la scheda, le note e INDEX.md si leggevano all'inizio e si riscrivevano alla fine: una scrittura di
+    un'altra sessione fra le due si perdeva (revisione del 4/12/2026, stesso schema del rilievo n. 39).
+    Con `sposta_in` il file cambia anche nome, dentro lo stesso lucchetto."""
+    with ts.Lucchetto(f):
+        prima = f.read_text(encoding="utf-8")
+        dopo = trasforma(prima)
+        if dopo != prima:
+            scrivi_atomico(f, dopo)
+        if sposta_in is not None:
+            os.replace(f, sposta_in)
 
 
 def rinomina(vecchio_nome: str, nuovo_nome: str, prova: bool = False) -> int:
@@ -222,11 +245,8 @@ def rinomina(vecchio_nome: str, nuovo_nome: str, prova: bool = False) -> int:
         # index-rigenera.py tiene le righe senza file di un progetto che non ha una riga nuova: quelle del nome
         # vecchio restavano come "file non più presente". Prima si riportano al nome nuovo.
         try:
-            testo_index = index.read_text(encoding="utf-8")
-            nuovo_index = index_nuovo(testo_index, vecchio, nuovo)
-            if nuovo_index != testo_index:
-                scrivi_atomico(index, nuovo_index)
-        except (OSError, UnicodeDecodeError) as e:
+            riscrivi_sotto_lucchetto(index, lambda testo: index_nuovo(testo, vecchio, nuovo))
+        except (OSError, UnicodeDecodeError, ts.ErroreTodo) as e:
             avvisi.append(f"INDEX.md non letto: {e}")
     if handoff or index.exists():
         r = subprocess.run([sys.executable, str(QUI / "index-rigenera.py"), "--scrivi"],
@@ -234,10 +254,16 @@ def rinomina(vecchio_nome: str, nuovo_nome: str, prova: bool = False) -> int:
         if r.returncode != 0:
             avvisi.append("INDEX.md non rigenerato: " + (r.stderr.strip().splitlines() or ["errore"])[-1])
     if scheda is not None:
-        scrivi_atomico(scheda, testo_scheda)
-        os.replace(scheda, scheda_dest)
-    for f, testo in link.items():
-        scrivi_atomico(f, testo)
+        # testo_scheda sopra serve alla prova e a fermarsi prima di scrivere; qui la scheda si rilegge.
+        try:
+            riscrivi_sotto_lucchetto(scheda, lambda testo: scheda_nuova(testo, vecchio, nuovo), scheda_dest)
+        except (OSError, UnicodeDecodeError, ValueError, ts.ErroreTodo) as e:
+            avvisi.append(f"scheda {scheda.name} non rinominata: {e}")
+    for f in link:
+        try:
+            riscrivi_sotto_lucchetto(f, lambda testo: link_nuovi(testo, vecchio, nuovo))
+        except (OSError, UnicodeDecodeError, ts.ErroreTodo) as e:
+            avvisi.append(f"link in {f.name} non riscritti: {e}")
     if ts.comando_fonte():
         avvisi.append(f"la fonte esterna dei task ha ancora {vecchio}: rinominalo anche lì")
 

@@ -13,6 +13,34 @@ modo di lavorare.
 
 ---
 
+## 2026-12-06 — Versione 0.2.30: il secondo giro della revisione di dicembre
+
+**Cosa cambia**: un secondo giro ha chiuso i difetti rimasti dalla revisione del 4/12 e quelli trovati
+dalla prova su un computer pulito.
+- Con una seconda config di Claude Code (`CLAUDE_CONFIG_DIR`) Arturo resta in quella cartella: l'avvio non
+  scrive più in `~/.claude`, la barra in basso trova il codice e la sandbox apre le cartelle della config in uso.
+- Su resume l'avvio non ripete le regole fisse che la conversazione ripresa ha già. La guardia sulle scritture
+  della config vede anche i percorsi di Linux e WSL, e si ferma dove si ferma git (`GIT_CEILING_DIRECTORIES`).
+- Chiedono conferma anche le risposte e gli inoltri con `gws gmail` (`+reply`, `+reply-all`, `+forward`) e i
+  messaggi di Google Chat, anche quando arrivano con curl alle API di Google.
+- Il gate dei commit vede anche i webhook di Slack, i token di GitLab, npm, SendGrid e Hugging Face, le chiavi
+  ristrette di Stripe e le password nelle connection string di MySQL, MongoDB, Redis e AMQP.
+- La posta letta coi connettori di claude.ai non ha le intestazioni: lì `/monitor` non crea più todo da soli, e
+  ogni email resta una proposta.
+- Il server accetta al massimo 20 segnalazioni al giorno da una rete e 10 da un'installazione. Prima una sola rete
+  riempiva le 200 del giorno, e nessuno poteva più segnalare.
+- `/apri` apre solo link, documenti, immagini, audio, video e cartelle. Un programma o uno script citato in una
+  risposta non parte più: lo apri a mano. Su Windows un link non passa più da cmd. La redazione dei segreti non
+  si salta più con un `..` nel percorso.
+- `/fine` pesa meno di 20 KB: le parti che servono in un caso solo stanno in file a parte, letti solo in quel caso.
+- L'avvio lancia meno processi, e l'avviso di contesto pieno torna dopo 15 strumenti invece di 5.
+- Il README dice quali sistemi provano i banchi automatici, e quali no.
+
+**Il principio dietro**: chi usa una config diversa da quella di chi mantiene Arturo deve avere le stesse guardie.
+
+**Da sapere**: anche il gate dei test è più affidabile. `--toccati` parte dal punto in cui il ramo si stacca da
+`dev`, e due gate lanciati insieme entrano in fila nell'ordine di arrivo.
+
 ## 2026-12-05 — Versione 0.2.29: le correzioni della revisione di dicembre
 
 **Cosa cambia**: una revisione del 4/12 ha riletto tutto Arturo. Le sue correzioni escono insieme in questa
