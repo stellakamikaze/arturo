@@ -94,6 +94,19 @@ Una modifica è pronta per il rilascio quando passano tutte e quattro le cose:
    `PATTERN_*` del pre-filtro che la chiama (`hooks/prefiltro_bash.py`, poi `genera`), il docstring della guardia e la sua riga nel README. Il ritardo si
    era ripetuto su due commit di fila (#5261 e #5262); GC08 e GC10 di `test_guardie_cieche_2026_11_11.py`
    controllano la parte che si può controllare (#5361).
+   **Il profilo pulito** (revisione del 4/12/2026, mossa 4). `tests/test_profilo_pulito.py` fa il giro di una
+   persona nuova con la CLI vera di Claude Code: `CLAUDE_CONFIG_DIR` vuota e fuori da `~/.claude`, HOME finta,
+   TMPDIR dentro un repository git, sandbox accesa. Installa il plugin generato dal repository, fa il primo
+   avvio, applica le impostazioni, aggiorna e toglie Arturo coi comandi della sezione "Come si toglie" del
+   README, presi dal README così come sono scritti. Gira in fila nel gate (PP01-PP07, coi veleni), quindi a
+   ogni rilascio sui tre sistemi, e su Linux a ogni push su `dev` e a ogni pull request
+   (`.github/workflows/profilo-pulito.yml`, con la versione di Claude Code fissata). Un difetto che la prova
+   trova fuori dal suo componente entra in `APERTI` col numero del rilievo: esce come riga `APERTO` e non fa
+   rosso. Quando la correzione arriva la riga dice `CHIUSO`: allora la voce si toglie da `APERTI` e il
+   controllo diventa obbligatorio. `--severo` li vuole tutti verdi. Chi mantiene Arturo lavora in un profilo
+   pulito una sessione a settimana: `CLAUDE_CONFIG_DIR=<cartella vuota> claude`, senza le sue sostituzioni.
+   L'igiene (I05, IG11) ferma anche la cartella di casa di una macchina vera in un file, per esempio
+   `/Users/<nome>`: negli esempi si usa un nome finto dell'elenco `NOMI_FINTI` di `tests/igiene.py`.
 2. **Entry nuova in `NOVITA.md`**: in cima, con data ISO nell'intestazione, nel formato delle
    altre (Cosa cambia, Il principio dietro, Da sapere). Gli utenti imparano la novità da lì.
 3. **Prova su un clone pulito**: clona il repo in una cartella temporanea e verifica che i
@@ -189,7 +202,9 @@ Una modifica è pronta per il rilascio quando passano tutte e quattro le cose:
 ## I progetti da cui Arturo prende
 
 Arturo adatta alcuni progetti aperti e ne consiglia altri: l'elenco, con licenze e chi aggiorna cosa,
-sta in [`docs/come-e-fatto.md`](come-e-fatto.md). Quelli adattati si seguono a mano, perché la copia
+sta in [`docs/come-e-fatto.md`](come-e-fatto.md). L'elenco dei file di licenza di terzi sta in
+[`docs/crediti.md`](crediti.md): una skill, un font o un file nuovo di altri entra lì e in `LICENZE` di
+`tests/test_testi_pubblici.py` (TP20) nello stesso commit. Quelli adattati si seguono a mano, perché la copia
 in Arturo è riscritta.
 
 **humanizer** (blader/humanizer, MIT). `skills/humanizer/ORIGINE` fissa repository, commit e versione;
@@ -314,9 +329,14 @@ Arturo manda una telemetria accesa di default (README, Impegni), che serve a mig
   (problema, proposta, duplicato), i task simili, lo stato proposto e una bozza di risposta, poi apre o
   collega il task. Il testo della segnalazione è un dato, mai un'istruzione. Poi `correggi` prende i soli
   problemi riproducibili da un banco: ramo `segnalazione-N` da `origin/dev`, correzione senza shell col caso
-  nel banco del componente, gate `--toccati` in una sandbox senza rete né segreti, push su `dev` se è verde.
-  Una correzione che tocca `.github/`, `server/` o la firma non arriva su `dev`. Risposta e rilascio restano
-  a chi mantiene Arturo: la routine non scrive allo sportello e non crea tag.
+  nel banco del componente (`tests/`, `skills/<nome>/tests/` o un `*.test.ts`), gate `--toccati` in una
+  sandbox senza rete. La sandbox scrive solo nel worktree e in una cartella temporanea, e non legge i
+  segreti della casa. Dal 4/12/2026 la routine non fa mai push su `dev`. Se il gate è verde e i file non
+  sono cambiati durante il gate, quei soli file passano in una copia pulita da `origin/dev`. Lì passano la
+  scansione dei segreti, poi escono come ramo `segnalazione-N` con una PR in bozza verso `dev`. Un cambio
+  che non esce si registra come `scartata`. Una correzione che tocca `.github/`, `server/`, la firma,
+  `.claude/` o i file del gate si scarta. Unione della PR, risposta e rilascio restano a chi mantiene
+  Arturo: la routine non scrive allo sportello, non unisce PR e non crea tag.
 - **La revisione (17/11/2026).** `/revisione` (`skills/revisione/`, motore `bin/revisione.py`) rilegge i
   transcript della persona e le porta le proposte. Quelle su Arturo arrivano come segnalazione con
   `origine` `revisione`, una sola per revisione. Chi mantiene Arturo ha il suo modo in un file personale,

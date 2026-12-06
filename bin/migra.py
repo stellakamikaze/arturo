@@ -266,12 +266,13 @@ def analizza(orsa: Path, unica: bool = False) -> dict:
     installati = (leggi_json(orsa / "plugins" / "installed_plugins.json").get("plugins") or {})
     if installati.get(PLUGIN):
         a["ferma"].append("il plugin di Arturo è già installato: la migrazione l'hai già fatta, o va tolto prima")
-    if not shutil.which(os.environ.get("ARTURO_CLAUDE") or "claude"):
+    aggiornamenti = _modulo("aggiornamenti_migra", BIN / "aggiornamenti.py")
+    # Lo stesso programma che _claude lancerà, anche in ~/.local/bin (rilievo n. 18 del 4/12/2026).
+    if not aggiornamenti._cerca_claude():
         a["ferma"].append("non trovo il comando claude: serve per installare il plugin")
     for programma in ("git", "ssh-keygen"):
         if not shutil.which(programma):
             a["ferma"].append(f"non trovo {programma}: serve per verificare la firma del rilascio")
-    aggiornamenti = _modulo("aggiornamenti_migra", BIN / "aggiornamenti.py")
     a["sessioni"] = aggiornamenti.processi_claude()
     # Il frammento che il plugin porterà: per il rapporto vale quello del clone, che è la stessa versione.
     impacchetta = _modulo("impacchetta_migra", radice_arturo() / "bin" / "impacchetta.py")
@@ -318,7 +319,7 @@ def rapporto(a: dict) -> str:
     adesso = dt.datetime.now().strftime("%Y-%m-%d %H:%M")
     # Il percorso che which trova: su Windows è claude.cmd o claude.exe, e "claude" nudo dà FileNotFoundError
     # a CreateProcess, che non prova le estensioni di PATHEXT (sonda #6455, MG01).
-    prog = shutil.which(os.environ.get("ARTURO_CLAUDE") or "claude")
+    prog = _modulo("aggiornamenti_migra", BIN / "aggiornamenti.py")._cerca_claude()
     try:
         cc = subprocess.run([prog, "--version"], capture_output=True, text=True, encoding="utf-8", errors="replace",
                             timeout=30).stdout.strip() if prog else "?"
@@ -480,16 +481,13 @@ def passo(cartella: Path, nome: str) -> None:
 # --- i passi -------------------------------------------------------------------------------------------
 
 def _claude(*argomenti, timeout: int = 300) -> subprocess.CompletedProcess:
-    nome = os.environ.get("ARTURO_CLAUDE") or "claude"
-    comando = [shutil.which(nome) or nome, "plugin", *argomenti]  # claude.cmd su Windows: come in rapporto()
+    """La CLI di Claude Code com'è in aggiornamenti.py: il programma anche in ~/.local/bin, il percorso di
+    shutil.which (claude.cmd su Windows) e il ripiego da SSH a HTTPS di #5880 (revisione del 4/12/2026, rilievo
+    n. 18). Una copia sola, qui solo l'ambiente in più."""
     # Anche `claude plugin` chiude con gli hook del clone: session-end.sh lancerebbe l'aggiornamento automatico
     # staccato, proprio mentre i file di Arturo stanno uscendo da ~/.claude (6/11/2026).
-    env = {**os.environ, "ARTURO_AGGIORNAMENTI": "manuali"}
-    try:
-        return subprocess.run(comando, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                              timeout=timeout, stdin=subprocess.DEVNULL, env=env)
-    except (OSError, subprocess.SubprocessError) as errore:
-        return subprocess.CompletedProcess(comando, 1, "", str(errore))
+    aggiornamenti = _modulo("aggiornamenti_migra", BIN / "aggiornamenti.py")
+    return aggiornamenti._claude(*argomenti, timeout=timeout, env_extra={"ARTURO_AGGIORNAMENTI": "manuali"})
 
 
 def installa_plugin(orsa: Path, cartella: Path) -> Path:
@@ -794,15 +792,17 @@ def ritorno_upstream(orsa: Path, commit: str, toccati: list) -> list:
     return []
 
 
-# I sistemi dove il passaggio al plugin è provato: solo lì l'avvio lo propone.
-SISTEMI_PROVATI = ("posix",)
+# I sistemi (sys.platform) dove il passaggio al plugin è provato: solo lì l'avvio lo propone. Windows è provato
+# ma resta fuori per lo stub di python3 (docs/prove-plugin.md); Linux e WSL non sono mai stati provati
+# (revisione del 4/12/2026, rilievo n. 45).
+SISTEMI_PROVATI = ("darwin",)
 
 
 def avviso() -> str:
     """La riga dell'avvio per chi ha ancora il clone: una volta al giorno, senza git (l'avvio deve essere
-    svelto). Col plugin, o con un ~/.claude che non è il clone, è vuota. Anche su Windows, finché il passaggio
+    svelto). Col plugin, o con un ~/.claude che non è il clone, è vuota. Anche fuori da macOS, finché il passaggio
     non è provato lì (#4873, docs/prove-plugin.md; review del 7/11/2026, finding 99)."""
-    if os.name not in SISTEMI_PROVATI:
+    if sys.platform not in SISTEMI_PROVATI:
         return ""
     orsa = radice_orsa()
     try:

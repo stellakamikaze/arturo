@@ -74,7 +74,7 @@ Poi il contatto, una volta sola. Se `python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo co
 In silenzio: mostra la tabella solo se manca qualcosa.
 
 ```bash
-for t in git node jq; do
+for t in git node; do
   # Su Mac /usr/bin/git c'è anche senza gli strumenti di Apple, e apre una finestra: vale xcode-select.
   if [ "$t" = git ] && [ "$(uname -s)" = Darwin ] && ! xcode-select -p >/dev/null 2>&1; then echo "MANCA git"; continue; fi
   if command -v "$t" >/dev/null 2>&1; then echo "OK   $t → $($t --version 2>&1 | head -1)"; else echo "MANCA $t"; fi
@@ -109,7 +109,7 @@ for t in gh gitleaks bw gws; do
 done
 ```
 
-- **Obbligatori**: `git`, `python3` (≥3.8), `node` (≥18). `jq` è consigliato: c'è un ripiego.
+- **Obbligatori**: `git`, `python3` (≥3.8), `node` (≥18).
 - **Versione di Claude Code.** Non blocca il setup. Con `VECCHIO` di': "La tua versione di Claude Code non ha il pannello `/dafare`; il resto funziona. Per averlo scrivi `claude update` in un terminale e riapri Claude Code." Con `versione di Claude Code non letta`, `claude` non è nel PATH: se `/dafare` non apre il pannello, la persona scrive `claude --version` in un terminale (serve la 2.1.287 o successiva).
 - Se ne manca uno obbligatorio, **installalo tu dopo il sì**, dove si può. Mai `sudo`. Un'attesa lunga va in background.
   - **macOS**: `git` e `python3` con `xcode-select --install`: nella finestra di Apple la persona clicca "Installa". Aspetta in background con `until xcode-select -p >/dev/null 2>&1; do sleep 10; done`. Poi `node`: con Homebrew `brew install node`, senza l'ultima LTS di nodejs.org in `~/.local`:
@@ -427,7 +427,7 @@ mkdir -p ~/.claude/data && date +%Y-%m-%d > ~/.claude/data/setup-fatto && rm -f 
 
 ## FASE 10 — Il primo lavoro vero
 
-Prima segui `${CLAUDE_PLUGIN_ROOT}/shared/setup-herdr.md`.
+Volta, la finestra di Arturo, si installa a parte: se la persona la chiede, dillo in una riga.
 Con il ritratto proponi tre lavori da dieci minuti sul suo materiale vero, uno per riga,
 il primo consigliato: lo stato di un progetto trovato, letto dai suoi file, poi /inizio col sì;
 /guidami se ci sono sessioni recenti; una bozza nella sua voce di una cosa che il ritratto mostra

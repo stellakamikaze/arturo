@@ -23,6 +23,13 @@ com'erano, e una voce cambiata da tutte e due le parti non si scrive: si segnala
                                          di blocco di Arturo o se un hook è doppio. --forza accetta le
                                          regole mancanti e sostituisce un blocco scritto da un frammento
                                          diverso; un hook doppio ferma sempre
+  arturo impostazioni togli              toglie da settings.json i permessi larghi che Arturo ha scritto
+                                         (allow, defaultMode, le regole autoMode che consentono, la
+                                         scrittura della sandbox) e che non hai cambiato. Restano le regole
+                                         di blocco (deny, ask, soft_deny), la barra e le altre scelte. Serve
+                                         quando Arturo è spento o lo togli: quei permessi valgono solo con
+                                         le sue guardie accese. Copia di prima in settings.json.prima-di-togli;
+                                         un `applica` dopo li rimette
 
 Nel clone (Arturo dentro ~/.claude) settings.json è già quello di Arturo: non c'è niente da applicare.
 """
@@ -255,19 +262,112 @@ def adotta(forza: bool = False) -> int:
     return 0
 
 
+# Le voci del frammento che allargano i permessi: valgono solo con le guardie di Arturo accese (revisione del
+# 4/12/2026, rilievo n. 30). Restano deny, ask, autoMode.soft_deny, la barra (dice "Arturo disattivato") e il resto.
+LARGHI = (("permissions", "allow"), ("permissions", "defaultMode"), ("autoMode", "allow"),
+          ("autoMode", "environment"), ("sandbox", "filesystem", "allowWrite"))
+_VUOTO = object()
+
+
+def _prendi(dati, via):
+    for k in via:
+        if not isinstance(dati, dict) or k not in dati:
+            return _VUOTO
+        dati = dati[k]
+    return dati
+
+
+def _metti(dati: dict, via, valore) -> None:
+    """Scrive valore in via; con _VUOTO toglie la chiave e i contenitori rimasti vuoti."""
+    catena = [dati]
+    for k in via[:-1]:
+        if not isinstance(catena[-1].get(k), dict):
+            if valore is _VUOTO:
+                return
+            catena[-1][k] = {}
+        catena.append(catena[-1][k])
+    if valore is not _VUOTO:
+        catena[-1][via[-1]] = valore
+        return
+    catena[-1].pop(via[-1], None)
+    for i in range(len(via) - 1, 0, -1):
+        if catena[i]:
+            break
+        catena[i - 1].pop(via[i - 1], None)
+
+
+def senza_larghi(settings: dict, base: dict, prima: dict) -> tuple:
+    """(settings, base) senza i permessi larghi che Arturo ha scritto (base = il frammento del blocco) e la
+    persona non ha cambiato. Una voce che la persona aveva già prima di Arturo (settings.json.prima-di-arturo)
+    resta. Nella base nuova le voci tolte mancano: un `applica` dopo le vede come nuove e le rimette."""
+    nuovi, nuova_base = json.loads(json.dumps(settings)), json.loads(json.dumps(base))
+    for via in LARGHI:
+        nostro, suo, gia = _prendi(nuovi, via), _prendi(base, via), _prendi(prima, via)
+        if suo is _VUOTO or nostro is _VUOTO:
+            continue
+        if isinstance(suo, list) and isinstance(nostro, list):
+            mie = gia if isinstance(gia, list) else []
+            via_le = [x for x in suo if x not in mie]
+            restano = [x for x in nostro if x not in via_le]
+            _metti(nuovi, via, restano if restano else _VUOTO)
+            _metti(nuova_base, via, [x for x in suo if x not in via_le] or _VUOTO)
+        elif nostro == suo and gia != suo:
+            _metti(nuovi, via, gia)
+            _metti(nuova_base, via, gia)
+    return nuovi, nuova_base
+
+
+def togli(cartella: Path = None) -> int:
+    """I permessi larghi di Arturo escono da settings.json di `cartella` (l'Orsa, se manca). La chiama anche
+    aggiornamenti.py quando spegne una copia non verificata: col plugin spento allow e modalità auto restavano
+    senza guardie (rilievo n. 30)."""
+    if not (CODICE / "impostazioni" / "arturo.json").exists():
+        print("IMPOSTAZIONI: Arturo è installato come clone in ~/.claude: settings.json è il suo, non tolgo niente. "
+              "Per tornare a prima usa la copia settings.json.prima-di-arturo, se c'è.")
+        return 0
+    radice = cartella or orsa()
+    settings_file = radice / "settings.json"
+    blocco_file = radice / "data" / "arturo-impostazioni.lock"
+    try:
+        blocco = _leggi(blocco_file)
+        settings = _leggi(settings_file)
+        prima = _leggi(radice / "settings.json.prima-di-arturo")
+    except (OSError, ValueError) as e:
+        print(f"IMPOSTAZIONI: non leggo i settings o il blocco ({e}): non tolgo niente.", file=sys.stderr)
+        return 1
+    if not isinstance(blocco.get("frammento"), dict):
+        print("IMPOSTAZIONI: Arturo non ha scritto voci in settings.json (manca il blocco): niente da togliere.")
+        return 0
+    nuovi, base = senza_larghi(settings, blocco["frammento"], prima)
+    righe = _differenze(settings, nuovi)
+    if not righe:
+        print("IMPOSTAZIONI: nessun permesso largo di Arturo in settings.json: niente da togliere.")
+        return 0
+    shutil.copy2(settings_file, radice / "settings.json.prima-di-togli")
+    _scrivi(settings_file, nuovi)
+    _scrivi(blocco_file, dict(blocco, frammento=base))
+    print(f"IMPOSTAZIONI: tolte {len(righe)} voci di Arturo che allargano i permessi (copia di prima in "
+          "settings.json.prima-di-togli). Restano le regole di blocco. Con Arturo di nuovo acceso, "
+          "`arturo impostazioni applica` le rimette.")
+    return 0
+
+
 def main(argv: list) -> int:
     azione = argv[0] if argv else "stato"
     if azione in ("-h", "--help", "aiuto"):
         print(__doc__)
         return 0
-    if azione not in ("stato", "applica", "adotta"):
-        print(f"Comando sconosciuto: {azione}. I comandi sono \"stato\", \"applica\" e \"adotta\".", file=sys.stderr)
+    if azione not in ("stato", "applica", "adotta", "togli"):
+        print(f"Comando sconosciuto: {azione}. I comandi sono \"stato\", \"applica\", \"adotta\" e \"togli\".",
+              file=sys.stderr)
         return 2
+    if azione == "togli":
+        return togli()
     if azione == "adotta":
         return adotta("--forza" in argv)
-    togli = "--togli-doppi" in argv
+    togli_doppi = "--togli-doppi" in argv
     try:
-        attuale, unito, frammento, errore = calcola(togli)
+        attuale, unito, frammento, errore = calcola(togli_doppi)
     except (OSError, ValueError) as e:
         print(f"IMPOSTAZIONI: non leggo i settings ({e}): non scrivo niente.", file=sys.stderr)
         return 1

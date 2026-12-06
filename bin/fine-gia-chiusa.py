@@ -13,10 +13,11 @@ Lo lancia hooks/inject-now.sh (UserPromptSubmit) col JSON dell'hook su stdin, so
      né della persona, né di un'altra sessione, né di un lavoro in background. Le righe meta (corpo della
      skill, uscita dei comandi locali) e i risultati dei tool non contano;
   3. un handoff con la riga "- Sessione: <id>" e senza "- Salvato: in automatico" è stato scritto dopo
-     quell'ultimo /fine; oppure, dopo l'ultimo messaggio vero, ci sono già due /fine di fila e la sessione ha
-     un handoff suo (30/11/2026, segnalazione n. 115). Un /fine che trova "niente di nuovo" non riscrive
-     l'handoff: senza questo secondo caso il giro ripartiva ogni 45 minuti per sempre. Un /fine fallito si
-     rifà una volta (FG06), il terzo si ferma.
+     quell'ultimo /fine; oppure, dopo l'ultimo messaggio vero, ci sono già due /fine di fila (30/11/2026,
+     segnalazione n. 115). Un /fine che trova "niente di nuovo" non riscrive l'handoff: senza questo secondo
+     caso il giro ripartiva ogni 45 minuti per sempre. Un /fine fallito si rifà una volta (FG06), il terzo si
+     ferma. Il terzo si ferma anche se la sessione non ha un handoff suo (revisione del 4/12/2026, rilievo
+     n. 6): una sessione senza niente da salvare non scrive mai l'handoff, e il giro ripartiva lo stesso.
 In ogni altro caso, e a ogni errore (trascrizione illeggibile, JSON rotto), esce 0 e il /fine parte.
 
 Uso: python3 bin/fine-gia-chiusa.py < evento-hook.json
@@ -114,8 +115,12 @@ def handoff_dopo(sid: str, dopo: float) -> Path | None:
     return None
 
 
-def da_fermare(dati: dict) -> Path | None:
-    """L'handoff che chiude già la sessione, se il /fine va fermato; altrimenti None."""
+SENZA_HANDOFF = "senza handoff"
+
+
+def da_fermare(dati: dict) -> Path | str | None:
+    """L'handoff che chiude già la sessione, se il /fine va fermato; SENZA_HANDOFF se va fermato e la sessione
+    non ha un handoff suo; altrimenti None."""
     prompt = dati.get("prompt")
     if not isinstance(prompt, str):
         return None
@@ -137,7 +142,7 @@ def da_fermare(dati: dict) -> Path | None:
     if quando is None:
         return None
     if fila >= 2:   # due /fine di fila senza messaggi: il secondo ha già visto che non c'era niente (n. 115)
-        return handoff_dopo(sid.strip(), 0.0)
+        return handoff_dopo(sid.strip(), 0.0) or SENZA_HANDOFF
     return handoff_dopo(sid.strip(), quando)
 
 
@@ -152,6 +157,11 @@ def main() -> int:
         return 0   # nel dubbio il /fine parte: fermarlo per un errore nostro costa più di un giro in più
     if handoff is None:
         return 0
+    if handoff == SENZA_HANDOFF:
+        sys.stderr.write(
+            "/fine saltato: è il terzo /fine di fila senza messaggi, e i due prima non hanno trovato niente da"
+            " salvare. Per rifarlo comunque scrivi /fine --forza.\n")
+        return 2
     ora = time.strftime("%H:%M", time.localtime(handoff.stat().st_mtime))
     sys.stderr.write(
         f"/fine saltato: la sessione è già chiusa con l'handoff delle {ora} ({handoff.parent.name}/{handoff.name}),"

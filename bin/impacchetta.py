@@ -62,7 +62,8 @@ CODICE = ("bin", "hooks", "shared", "tools", "scripts", "docs", "firme", "agents
 # (finding 77). Vale tra i backtick, dove un testo dà un percorso da aprire.
 RELATIVO = re.compile(r"(?<![\w/~$}.-])`(?:shared|docs)/[\w.-]")
 METODO = 'bash "${CLAUDE_PLUGIN_ROOT}/hooks/metodo.sh"'
-# I comandi che lancia anche Claude, come nel clone: /fine --rotazione a contesto oltre il 50% (commands/fine.md),
+MATCHER_METODO = "startup|clear|compact"
+# I comandi che lancia anche Claude, come nel clone: /fine --rotazione dopo l'avviso del contesto (commands/fine.md),
 # /segnala da /fine FASE 10, /diagnosi da /inizio FASE 6, /creaskill dal metodo, dall'intervista e da /setup
 # FASE 10 (21/11/2026, #6277), /voce dallo spazio voce, da humanizer e da /setup FASE 10
 # (27/11/2026, #6815). Gli altri li lancia solo la persona (review del 7/11/2026, finding 74: con
@@ -112,8 +113,9 @@ def hooks_json(settings: dict) -> dict:
                                              r'"${CLAUDE_PLUGIN_ROOT}/\1"', hook["command"])
     # Il metodo (shared/metodo.md) col plugin arriva da un hook di avvio suo: un plugin non porta un
     # CLAUDE.md. Col clone non c'è, perché le regole stanno nel CLAUDE.md scritto da /setup.
+    # Su resume il metodo c'è già nella trascrizione ripresa (revisione del 4/12/2026, rilievo n. 21).
     hooks.setdefault("SessionStart", []).append(
-        {"hooks": [{"type": "command", "command": METODO, "timeout": 10}]})
+        {"matcher": MATCHER_METODO, "hooks": [{"type": "command", "command": METODO, "timeout": 10}]})
     return {"description": "Guardie, avvio e telemetria di Arturo", "hooks": hooks}
 
 

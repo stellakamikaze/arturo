@@ -1,6 +1,6 @@
 # La strada di Arturo
 
-Aggiornata il 2026-11-22
+Aggiornata il 2026-12-05
 
 Questa pagina dice su cosa lavora Arturo adesso, cosa viene dopo e cosa aspetta una decisione. La aggiorna chi mantiene Arturo, a ogni giro di lavoro. Le versioni uscite e le loro novità stanno in `NOVITA.md`. Ogni blocco ha il numero della versione con cui esce: oggi Arturo è alla 0.2, e la 1.0 sarà il rilascio pubblico. Ogni voce dice il suo strato: Protezione, Metodo, Memoria, Collegamenti, Scoperta e Orsa, oppure Ingresso e Misura, che servono a tutti (`docs/strati.md`).
 
@@ -39,6 +39,20 @@ Strato: Protezione.
 Una revisione ha riletto i comandi, le skill e le guardie di Arturo. Ha trovato buchi veri, soprattutto su Windows: un programma scritto con `.exe` passava dalle guardie senza conferma, e una copia poteva smettere di aggiornarsi senza dirlo. Le correzioni escono a gruppi: prima le guardie, poi l'aggiornamento, la chiusura delle sessioni, i comandi, le segnalazioni, il peso dei testi e la forma.
 
 <!-- task: #5123 #5124 -->
+
+### Le correzioni della revisione di dicembre {#revisione-dicembre}
+
+Stato: in corso. Le correzioni dei nove gruppi sono pronte per la versione 0.2.29, non ancora firmata. Restano aperti i tre difetti con una seconda configurazione di Claude Code.
+
+Strato: Protezione, Ingresso e Misura.
+
+A dicembre una revisione ha riletto tutto Arturo: guardie, comandi, aggiornamenti, test e testi. Le basi reggono. Ha trovato però un difetto di fondo: chi mantiene Arturo lo usa con la sua configurazione, su un Mac. Così i guasti di chi parte da zero non si vedevano: una seconda configurazione di Claude Code, la sandbox accesa, Linux.
+
+Le correzioni sono pronte in nove gruppi. Le guardie chiedono conferma guardando dove un comando scrive e cosa legge, non il nome del programma. La chiusura delle sessioni è più leggera, e la correzione automatica delle segnalazioni non pubblica più da sola: apre una richiesta di modifica in bozza, da rivedere. Due sessioni che scrivono insieme non si cancellano più il lavoro, e `arturo impostazioni togli` toglie i permessi larghi di Arturo senza toccare le tue voci. Il gate dei test segue i file a catena e si ferma se gira dentro un repository git.
+
+Per chi arriva adesso cambia l'ingresso. Il README dice in poche righe cos'è Arturo, per chi è, come si installa, qual è il primo comando, come si toglie e cosa esce dal tuo computer. A ogni modifica una prova automatica fa il giro di una persona nuova su un computer pulito, anche su Linux: installa Arturo, lo avvia, accende la sandbox, lo aggiorna e lo toglie con i comandi scritti nel README. Il repository ha anche le pagine per chi vuole contribuire, il codice di condotta e l'elenco dei lavori di altri che Arturo usa, con le loro licenze.
+
+La prova ha già trovato tre difetti con una seconda configurazione di Claude Code: alcuni file finiscono nella cartella sbagliata, la barra in basso non trova Arturo e la sandbox apre le cartelle sbagliate. Sono in lavorazione.
 
 ### Meno conferme, le stesse guardie {#conferme}
 

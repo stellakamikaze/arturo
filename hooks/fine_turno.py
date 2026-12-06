@@ -8,6 +8,8 @@ va avanti da sola quando il passo dopo è di Claude). Prima stava solo in carta-
   ultimo_testo(percorso) l'ultimo testo di Claude nella trascrizione, letto dal fondo (CODA byte).
   chiede(testo)          vero se la fine del testo chiede qualcosa alla persona: le stesse regole di
                          chiede() in sessioni.js di Volta.
+  busta(prompt)          vero se il prompt è una notifica che Claude Code consegna da sé (BUSTA), non un
+                         messaggio della persona.
 
 Solo libreria standard, Python 3.8+.
 """
@@ -28,6 +30,18 @@ CHIEDE = [
     re.compile(r"\b(scrivimi|scrivi|dimmi|dimmelo|rispondi|rispondimi|fammi sapere|conferma|confermi|scegli|decidi|lancia|tocca a te|serve il tuo|il tuo s[iì]|aspetto la tua|attendo la tua)\b", re.I),
     re.compile(r"prossimo passo:[^\n]*(\btu\b|\btuo\b|\btua\b|\(tu\))", re.I),
 ]
+
+# UserPromptSubmit scatta anche sui messaggi che Claude Code consegna come prompt: i report dei subagent, i
+# messaggi fra sessioni, la fine di un job in background, l'output di un `!comando`. Non li scrive la persona.
+# Il report di un subagent arriva con una riga davanti al tag: "Another Claude session sent a message:\n<agent-message".
+# Una regex sola per inject-now.py, memory-retrieve.py e l'azzeramento di continua.py in hub.py (revisione del
+# 4/12/2026, rilievo n. 13): prima stava copiata in due file e hub.py non la usava.
+BUSTA = re.compile(r"\s*(?:Another Claude session sent a message:\s*)?<(task-notification|agent-message|"
+                   r"cross-session-message|teammate-message|bash-stdout|local-command-stdout)\b")
+
+
+def busta(prompt) -> bool:
+    return isinstance(prompt, str) and BUSTA.match(prompt) is not None
 
 
 def chiede(testo: str) -> bool:

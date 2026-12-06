@@ -16,8 +16,8 @@ nuove dello step 9 del piano di novembre 2026 (#5881, #5692).
   diverso. Claude apre un Google Sheet di lavoro nel Chrome già attivo, e Google chiede un nuovo accesso.
   Prima i connettori Google avevano risposto "Permission denied" sui file del dominio di lavoro.
 - **L'uso di chi mantiene Arturo (revisione del 17/11, proposte 4 e 11).** Sette volte in sette giorni ha corretto
-  la macchina: "aprimelo su firefox macbook" (15/11), "Devi aprirli su macbook" (16/11). Il 12/11: "il
-  chrome che devi usare è quello che c'è su questa macchina". Il 13/11: "Non so quale Chrome sia Browser 1".
+  la macchina o il browser: ha chiesto di aprire una pagina su un altro computer, di usare il Chrome della
+  macchina che aveva davanti, e non sapeva dire quale Chrome fosse "Browser 1".
 
 ## Cosa c'è già
 

@@ -13,6 +13,94 @@ modo di lavorare.
 
 ---
 
+## 2026-12-05 — Versione 0.2.29: le correzioni della revisione di dicembre
+
+**Cosa cambia**: una revisione del 4/12 ha riletto tutto Arturo. Le sue correzioni escono insieme in questa
+versione. Le quattro voci qui sotto raccontano le guardie, la chiusura delle sessioni, la concorrenza fra
+sessioni e il modo di togliere Arturo. Le altre stanno qui:
+- Una guardia che non finisce in tempo ora chiede conferma, invece di lasciar passare il comando in silenzio.
+- La ripresa da sola di una sessione conta solo i tuoi messaggi: la fine di un job, il report di un subagent o il
+  messaggio di un'altra sessione non azzerano più il conto dei giri.
+- Chiedono conferma anche `FLUSHALL` e `FLUSHDB` di redis, `dropDatabase` di mongo, `dropdb`, `mysqladmin drop`,
+  e `gh issue`, `gist`, `codespace`, `label` e `project delete`.
+- `/monitor` crea un todo da solo solo per un mittente che Google ha autenticato davvero. Un From scritto a mano,
+  o un indirizzo che sta solo nel nome visibile, resta una proposta.
+- Il README ha in testa le sezioni per chi arriva: cos'è, il primo comando, come si toglie, cosa esce dal tuo
+  computer. Il repository ha le pagine per contribuire, il codice di condotta e i crediti dei lavori di altri.
+- A ogni modifica una prova fa il giro di una persona nuova su un computer pulito, anche su Linux.
+- Escono anche un solo suono dentro Volta, un avvio più veloce (i passi Python in due processi invece di una
+  dozzina) e la regola del worktree nel contesto di una sessione isolata.
+
+**Il principio dietro**: chi parte da zero deve trovare lo stesso Arturo di chi lo usa da mesi.
+
+**Da sapere**: questa voce apre la versione 0.2.29. Le altre novità della stessa versione stanno nelle
+cinque voci qui sotto, fino a "L'avviso di contesto pieno non scatta più all'avvio".
+
+## 2026-12-05 — Togliere Arturo, e un'installazione che non resta a metà
+
+**Cosa cambia**: `arturo impostazioni togli` toglie da settings.json i permessi larghi e la modalità auto che Arturo
+ha scritto, e lascia le tue voci. README e guida alla migrazione dicono come togliere Arturo del tutto. Se un
+aggiornamento trova una copia non verificata e spegne Arturo, toglie da solo quei permessi. Se /aggiorna non
+riesce a reinstallare Arturo, rimette la copia di prima: Arturo non resta tolto. `arturo migra` riprova via HTTPS
+quando GitHub rifiuta la chiave SSH, come gli aggiornamenti. La riga di installazione a mano prende lo script da
+GitHub. Il pacchetto perde jq fra i requisiti, una guida di installazione vecchia e i test interni di anatomy.
+
+**Il principio dietro**: i permessi larghi valgono solo con le guardie di Arturo accese. Senza Arturo, escono.
+
+## 2026-12-05 — /fine, la rotazione e le correzioni: meno copie, meno sorprese
+
+**Cosa cambia**:
+- Il terzo /fine di fila senza un tuo messaggio in mezzo ora si ferma anche se la sessione non ha un handoff, e dice di usare `/fine --forza`. Prima ripartiva a ogni giro.
+- Il "Modo rotazione" sta in `shared/fine-rotazione.md`, che /fine legge solo con `--rotazione`. I testi fissi non ripetono più la soglia in percentuale: la dice l'avviso.
+- In rotazione /inizio non carica prompt-master: il brief l'ha avuto il passo di prima.
+- Il metodo non si ricarica quando riprendi una sessione con `--resume`: c'è già nel contesto.
+- Un salvataggio automatico diventa l'handoff di /fine solo se è di questa sessione o di quella chiusa subito prima nello stesso progetto. Lo decide `bin/fine-assorbi.py`. Quello di un'altra sessione aperta o di un altro progetto si legge e basta.
+- Il salvataggio automatico sceglie il progetto dall'ultimo /inizio della sessione, non dalla cartella.
+- La coda di /fine funziona anche quando la cartella del repository non è scrivibile.
+- La stessa correzione detta in due altre sessioni degli ultimi 14 giorni fa dire a Claude "proponi la regola fissa".
+- Con `CLAUDE_CONFIG_DIR` le guardie di rete, lo scanner della memoria e l'inventario di /fine usano quella cartella.
+- Lo stile conciso non copia più la regola di autonomia: rimanda al metodo.
+
+**Il principio dietro**: una regola sta in un posto solo, e chi chiude una sessione non prende il lavoro di un'altra.
+
+**Da sapere**: niente da fare. Se usi `CLAUDE_CONFIG_DIR`, il file `hosts-interni.local` va in `arturo/` dentro quella cartella.
+
+## 2026-12-05 — Le guardie chiedono per altre letture di segreti e per altri avvii automatici
+
+**Cosa cambia**:
+- Una copia verso `~/.claude` con un glob (`cp cartella/conf* ~/.claude/`) o con la barra in fondo (`cp -R cartella/ ~/.claude`) chiede sempre conferma. Prima la guardia guardava i file sul disco, e una copia così poteva riscrivere le impostazioni.
+- `cp`, `mv` e `install` sul `settings.json` di un progetto chiedono come `>` e `tee`.
+- `crontab`, `launchctl load`, `at`, `systemctl enable` e `systemd-run` con un orario chiedono: registrano un comando che parte da solo.
+- git con `--upload-pack`, `--receive-pack`, `--exec` o `clone -u` chiede: quelle opzioni eseguono un comando.
+- Read, Grep e la shell chiedono anche per `.netrc`, la cronologia dei comandi, `~/.claude.json` e le credenziali di rclone e gcloud. Vale anche dentro `$( )`, per un link verso quei file e per `grep -r`, `rg --hidden` e `ack` sulla home o su `~/.config`.
+- Chiede anche un token dell'ambiente stampato a schermo (`printf %s "$GH_TOKEN"`, `jq -n env`), e un indirizzo web che porta un token riconosciuto.
+- `bw list` chiede conferma come `bw get`, e `git fetch` non è più fra i comandi senza conferma.
+
+**Il principio dietro**: conta dove finisce il dato, non il nome del programma. Una lettura di un segreto chiede con qualunque strumento, e una scrittura verso le impostazioni chiede anche quando i nomi dei file non si leggono dal comando.
+
+**Da sapere**: `rg` senza `--hidden` salta i file col punto, quindi `rg parola ~` resta senza conferma. Per sapere se un token c'è, usa la lunghezza: `echo ${#GH_TOKEN}`.
+
+## 2026-12-05 — Due sessioni che scrivono insieme non si cancellano più il lavoro
+
+**Cosa cambia**:
+- Due /fine dello stesso progetto che aggiungono insieme una decisione alla scheda la tengono tutte e due.
+- Le note ricordate, le proposte di /scoperta e i file cambiati a mano non perdono voci quando due sessioni
+  scrivono nello stesso momento. Un registro delle note rotto ferma la nota, invece di essere riscritto vuoto.
+- La coda di /fine, il sync e l'aggiornamento alla chiusura usano un lucchetto solo. Due processi che trovano lo
+  stesso lucchetto abbandonato non entrano più insieme.
+- Un'unione di progetti che si ferma a metà rimette i todo al loro posto e non cancella i todo chiusi intanto.
+- Un todo chiuso dopo mezzanotte porta la data del giorno italiano, non quella del giorno prima.
+- `arturo personale hook-precedenti --applica` si ferma con un settings.json di forma sbagliata, prima di copiare
+  i file, e un disco pieno non lascia settings.json a metà.
+
+**Il principio dietro**: chi legge un file per riscriverlo lo tiene chiuso agli altri finché non ha finito.
+
+## 2026-12-04 — L'avviso di contesto pieno non scatta più all'avvio
+
+**Cosa cambia**: con Claude Code 2.1.336 e successivi la barra dava il contesto quasi pieno a sessione appena aperta, e l'avviso chiedeva di ruotare subito. Ora la barra conta i token che la sessione usa davvero: una sessione nuova parte intorno al 20%.
+
+**Il principio dietro**: la percentuale che fa scattare la rotazione deve misurare il contesto vero, non un calcolo fatto due volte.
+
 ## 2026-12-02 — Volta non dice più "aspetta" mentre un lavoro in background gira
 
 **Cosa cambia**: quando Claude finisce di rispondere ma un comando in background o un Monitor sono ancora

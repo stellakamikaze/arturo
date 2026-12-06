@@ -47,7 +47,7 @@ from typing import Dict, List, Optional, Tuple
 QUI = Path(os.path.realpath(__file__)).parent
 sys.path.insert(0, str(QUI))
 sys.path.insert(0, str(QUI.parent / "hooks"))
-from radici import radice_orsa  # noqa: E402
+from radici import radice_orsa, scrivi_atomico  # noqa: E402
 
 GIORNI = 42          # sei settimane dopo /setup: la durata è una scelta aperta della roadmap (#5709)
 PROPOSTE_MASSIME = 2  # una domanda proposta due volte senza risposta non torna
@@ -130,9 +130,7 @@ def scrivi_stato(dati: dict) -> None:
     gi = c / ".gitignore"
     if not gi.exists():
         gi.write_text("# Lo stato dell'intervista resta su questo computer.\n*\n", encoding="utf-8")
-    nuovo = file_stato().with_suffix(".json.nuovo")
-    nuovo.write_text(json.dumps(dati, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    os.replace(str(nuovo), str(file_stato()))
+    scrivi_atomico(file_stato(), json.dumps(dati, ensure_ascii=False, indent=1) + "\n")
 
 
 def oggi() -> dt.date:

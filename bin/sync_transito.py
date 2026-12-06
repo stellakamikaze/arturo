@@ -63,6 +63,7 @@ from pathlib import Path
 
 QUI = Path(__file__).resolve().parent
 sys.path.append(str(QUI.parent / "hooks"))
+import radici  # noqa: E402
 from radici import radice_orsa  # noqa: E402
 
 def bash_vero(sistema=os.name, cerca=shutil.which):
@@ -111,7 +112,6 @@ DIFF = ["--no-color", "--no-ext-diff", "--no-textconv", "--unified=0", "--no-ren
 LUCCHETTO_VECCHIO = 600  # secondi: un giro dura pochi secondi, oltre è di un processo morto male
 PULL_VECCHIO = 600  # un segno "pull in corso" più vecchio è di un pull morto a metà: i giri ripartono
 TANTE_CANCELLAZIONI = 25
-_OCCUPATO = (FileExistsError, PermissionError) if os.name == "nt" else (FileExistsError,)
 OCCUPATO = 8  # --subito: un altro giro tiene il lucchetto oltre l'attesa, niente commit
 PUSH_RIFIUTATO = 9  # il push non passa anche dopo il secondo rebase: i commit restano locali
 
@@ -278,78 +278,15 @@ def file_lucchetto():
     return SYNC / "lock"
 
 
-def _viva_windows(pid: int) -> bool:
-    """Come in fine-coda.py: su Windows os.kill(pid, 0) manda un Ctrl+C, e prima un lucchetto di un giro
-    morto restava valido per sempre (ST04, sonda #6455)."""
-    import ctypes
-    from ctypes import wintypes
-    k = ctypes.WinDLL("kernel32", use_last_error=True)
-    k.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
-    k.OpenProcess.restype = wintypes.HANDLE
-    k.GetExitCodeProcess.argtypes = (wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD))
-    k.CloseHandle.argtypes = (wintypes.HANDLE,)
-    h = k.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
-    if not h:
-        return ctypes.get_last_error() == 5  # accesso negato: il processo c'è
-    try:
-        codice = wintypes.DWORD()
-        if not k.GetExitCodeProcess(h, ctypes.byref(codice)):
-            return True
-        return codice.value == 259  # STILL_ACTIVE
-    finally:
-        k.CloseHandle(h)
-
-
-def viva(pid):
-    try:
-        pid = int(pid)
-    except (ValueError, TypeError):
-        return False
-    if os.name == "nt":
-        return _viva_windows(pid)
-    try:
-        os.kill(pid, 0)
-        return True
-    except (ValueError, ProcessLookupError):
-        return False
-    except PermissionError:
-        return True
-
-
 def prendi_lucchetto():
-    """Il lucchetto, o None se un altro giro lo tiene. Non aspetta: il giro dopo (un minuto) riprova."""
-    file = file_lucchetto()
-    for _ in range(2):
-        try:
-            fd = os.open(str(file), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-            os.write(fd, f"{os.getpid()}\n".encode("ascii"))
-            os.close(fd)
-            return file
-        except _OCCUPATO:
-            pass
-        try:
-            eta = time.time() - file.stat().st_mtime
-            pid = (file.read_text(encoding="ascii", errors="replace").split() or [""])[0]
-        except FileNotFoundError:
-            continue
-        except OSError:
-            return None
-        if eta > LUCCHETTO_VECCHIO or (pid.isdigit() and not viva(pid)):
-            try:
-                file.unlink()
-            except OSError:
-                return None
-            continue
-        return None
-    return None
+    """Il lucchetto, o None se un altro giro lo tiene. Non aspetta: il giro dopo (un minuto) riprova.
+    È quello di hooks/radici.py: un lucchetto morto si toglie solo se è ancora quello letto. Prima lo toglievano
+    due giri insieme, e partivano due rebase in .git-sync (rilievo n. 17)."""
+    return radici.prendi_lucchetto(file_lucchetto(), LUCCHETTO_VECCHIO)
 
 
-def lascia_lucchetto(file):
-    try:
-        if file.read_text(encoding="ascii", errors="replace").split()[:1] == [str(os.getpid())]:
-            file.unlink()
-    except (OSError, IndexError):
-        pass
+def lascia_lucchetto(preso):
+    radici.lascia_lucchetto(preso)
 
 
 # --- segreti -----------------------------------------------------------------------------------------------

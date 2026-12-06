@@ -420,7 +420,17 @@ PATTERN_DANGER = Pattern(
     r"|find[[:space:]].*-i?(name|path|wholename|regex)[[:space:]].*(-(exec|execdir|ok|okdir)[[:space:]]|xargs)"
     r"|git[[:space:]]([^|;&]*[[:space:]])?credential(-[a-z]+)?[[:space:]]|git-credential|_history|\.zhistory"
     r"|remove_tree|FileUtils|rm_rf|(^|[^[:alnum:]_.-])(docker|podman|nerdctl)[[:space:]].*(-v|--volume|--mount)"
-    r"|(^|[^[:alnum:]_.-])(diskutil|newfs(_[a-z0-9]+)?)[[:space:]]", lineare=True)
+    r"|(^|[^[:alnum:]_.-])(diskutil|newfs(_[a-z0-9]+)?)[[:space:]]"
+    # 4/12/2026 (revisione del 4/12, rilievi 10, 5, 14 e 37): l'avvio automatico di macOS e Linux, le credenziali
+    # di rclone e gcloud, un lettore ricorsivo verso la home, la radice o una cartella col punto, una variabile col
+    # nome di un token e jq che legge l'ambiente. Banco: GS09 e GS11 di tests/test_guardie_sicurezza.py.
+    # `$ENV` di jq è maiuscolo: su Linux il confronto distingue le maiuscole, e `jq -n '$ENV'` passava (5/12/2026).
+    r"|(^|[^[:alnum:]_.-])(crontab|launchctl|systemctl|systemd-run)([[:space:]]|$)"
+    r"|(^|[;&|(`[:cntrl:]])[[:space:]]*(at|batch)([[:space:]]|$)|rclone\.conf|\.config/gcloud"
+    r"|(^|[^[:alnum:]_.-])(grep|egrep|fgrep|rg|ag|ack)[[:space:]]([^|;&]*[[:space:]])?[\"']?(/|\.\.?/?)[\"']?"
+    r"([[:space:];&|)]|$)|(^|[^[:alnum:]_.-])(grep|egrep|fgrep|rg|ag|ack)[[:space:]][^|;&]*(~|HOME|/Users|/home|/root)"
+    r"|\$\{?[A-Za-z0-9_]*(TOKEN|KEY|SECRET|PASSWORD|PASSWD|SESSION)|(^|[^[:alnum:]_.-])jq[[:space:]][^|;&]*(env|ENV)",
+    lineare=True)
 
 # Commit secret gate: scansiona il diff staged prima di git commit / gh pr create.
 # Dal 15/10/2026 parte anche su un commit a capo, in una subshell o in $( ), dopo `env VAR=… `
@@ -486,7 +496,10 @@ PATTERN_GIT_AMEND = Pattern(r"(^|[^[:alnum:]_.-])git[[:space:]]([^|;&]*[[:space:
 # `git -c core.fsmonitor='sh -c …' status` esegue il valore.
 PATTERN_GIT_ALTRI = Pattern(
     r"(^|[^[:alnum:]_.-])git[[:space:]]([^|;&]*[[:space:]])?(config|reset|checkout|restore|credential(-[a-z]+)?)"
-    r"([[:space:]]|$)|(^|[^[:alnum:]_.-])git[[:space:]]([^|;&]*[[:space:]])?(-c[[:space:]]|--config-env)", lineare=True)
+    r"([[:space:]]|$)|(^|[^[:alnum:]_.-])git[[:space:]]([^|;&]*[[:space:]])?(-c[[:space:]]|--config-env)"
+    # 4/12/2026 (revisione, rilievo 4): --upload-pack, --receive-pack, --exec e `clone -u` eseguono un comando.
+    # Basta l'inizio dell'opzione, come la accetta git (`--upl=`, `-qu`): block-dangerous legge il sottocomando.
+    r"|(^|[^[:alnum:]_.-])git[[:space:]][^|;&]*[[:space:]]-(-u|-r|-e|[[:alpha:]]*u)", lineare=True)
 # git clean -f con opzioni in mezzo (`git -C dir clean -fdx`, `git -c k=v clean --force`). Anche l'inizio di
 # --force (`--forc`, git lo accetta) e `-c clean.requireForce=false`, che cancella senza -f (20/10/2026, #3525).
 PATTERN_GIT_CLEAN = Pattern(
@@ -495,13 +508,18 @@ PATTERN_GIT_CLEAN = Pattern(
 # data-guard: operazioni DATI irreversibili non coperte da block-dangerous
 # (SQL DROP/TRUNCATE/DELETE FROM, docker compose down -v, rsync --delete remoto, overwrite .db).
 # 13/11/2026 (HK-5): su Windows robocopy con /MIR o /PURGE (in Git Bash anche `//MIR`) e reg delete.
+# 4/12/2026: redis FLUSHALL/FLUSHDB, mongo dropDatabase, dropdb, mysqladmin drop.
 PATTERN_DATA = Pattern(
     r"""[Rr][Oo][Bb][Oo][Cc][Oo][Pp][Yy][^|&;]*[[:space:]]["']?/+([Mm][Ii][Rr]|[Pp][Uu][Rr][Gg][Ee])"""
     r"|(^|[^[:alnum:]_.-])[Rr][Ee][Gg][[:space:]]+[Dd][Ee][Ll][Ee][Tt][Ee]"
     r"|[Dd][Rr][Oo][Pp][[:space:]]+([Tt][Aa][Bb][Ll][Ee]|[Dd][Aa][Tt][Aa][Bb][Aa][Ss][Ee]|[Ss][Cc][Hh][Ee][Mm][Aa])"
     r"|[Tt][Rr][Uu][Nn][Cc][Aa][Tt][Ee]|[Dd][Ee][Ll][Ee][Tt][Ee][[:space:]]+[Ff][Rr][Oo][Mm]"
     r"|docker([[:space:]]+compose|-compose)[^|&;]*[[:space:]]down[^|&;]*(-v|--volumes)"
-    r"|rsync[^|&;]*--del(ete)?([^[:alnum:]_]|$)|>[[:space:]]*[^>[:space:]|&;]*\.(db|sqlite|sqlite3|sql|dump)", lineare=True)
+    r"|rsync[^|&;]*--del(ete)?([^[:alnum:]_]|$)|>[[:space:]]*[^>[:space:]|&;]*\.(db|sqlite|sqlite3|sql|dump)"
+    # 4/12/2026 (revisione, parti mai lette): FLUSHALL/FLUSHDB di redis, dropDatabase di mongo, dropdb e mysqladmin drop.
+    r"|[Ff][Ll][Uu][Ss][Hh]([Aa][Ll][Ll]|[Dd][Bb])|[Dd][Rr][Oo][Pp][Dd][Aa][Tt][Aa][Bb][Aa][Ss][Ee]"
+    r"|(^|[^[:alnum:]_.-])[Dd][Rr][Oo][Pp][Dd][Bb]([^[:alnum:]_]|$)"
+    r"|[Mm][Yy][Ss][Qq][Ll][Aa][Dd][Mm][Ii][Nn][^|&;]*[[:space:]][Dd][Rr][Oo][Pp]", lineare=True)
 
 
 def _seconda_corsa(pattern, inizio, corsa, pezzo):
@@ -563,7 +581,7 @@ for _p, _parole in (
         (PATTERN_GIT_CLEAN, ("git",)), (PATTERN_SUBST, ("$(", "`", "<(", ">(")),
         (PATTERN_GIT_OPZIONI, ("--", "-c", ">")), (PATTERN_GIT_INVIA, ("send-email", "imap-send")),
         (RE_CWD_CLAUDE, ('"cwd"',)), (RE_CWD_GIT, ('"cwd"',)), (RE_CWD_SEGRETI, ('"cwd"',)),
-        (PATTERN_DATA, ("robocopy", "reg", "drop", "truncate", "delete", "docker", "rsync", ">")),
+        (PATTERN_DATA, ("robocopy", "reg", "drop", "truncate", "delete", "docker", "rsync", ">", "flush")),
         (PATTERN_PAROLA_PERICOLOSA, ("rm", "unlink", "shred", "push", "reset", "clean", "curl", "wget", "bw", "gh"))):
     _p.serve = _parole
 
