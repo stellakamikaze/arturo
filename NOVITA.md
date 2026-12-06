@@ -13,6 +13,18 @@ modo di lavorare.
 
 ---
 
+## 2026-12-06 — Il link di caricamento di Higgsfield arriva intero
+
+**Cosa cambia**: la redazione dei segreti non tocca più un link presigned, cioè un link già firmato per caricare
+un file. Prima toglieva dal link di `media_upload` di Higgsfield i pezzi `X-Amz-Credential` e
+`X-Amz-Security-Token`, e il caricamento dopo non partiva (segnalazione n. 118). La correzione è già nella
+versione 0.2.30.
+
+**Il principio dietro**: un link con la firma nella query (`X-Amz-Signature` o `X-Goog-Signature`) serve intero
+a chi lo usa. Senza la firma il link non è presigned, e la redazione vale come prima.
+
+**A chi serve**: a chi carica file su Higgsfield o su altri servizi con link S3 o Google Cloud firmati.
+
 ## 2026-12-06 — Versione 0.2.30: il secondo giro della revisione di dicembre
 
 **Cosa cambia**: un secondo giro ha chiuso i difetti rimasti dalla revisione del 4/12 e quelli trovati
