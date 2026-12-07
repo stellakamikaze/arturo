@@ -2185,15 +2185,24 @@ def test_f48(repo: Path) -> None:
         r = lab.run([BASH, "-c", codice], cwd=progetto, CLAUDE_CODE_SESSION_ID="s-mia")
         m = re.search(r"Handoff: (\S+)", r.stdout)
         assert m, f"F48 il blocco di /fine non stampa l'handoff: {r.stdout!r} {r.stderr[-300:]!r}"
-        scelto = Path(m.group(1))
-        assert scelto.parent == hdir and re.fullmatch(r"HANDOFF_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}\.md", scelto.name), \
+        # Bash su Windows stampa il percorso in forma msys (/tmp/...), e la HOME può avere il nome corto
+        # (RUNNER~1): per Python lo traduce cygpath, e la cartella si confronta con samefile.
+        def su_disco(stampato: str) -> Path:
+            if os.name == "nt" and shutil.which("cygpath"):
+                stampato = subprocess.run(["cygpath", "-w", stampato], capture_output=True, text=True,
+                                          check=True).stdout.strip()
+            return Path(stampato)
+        scelto = su_disco(m.group(1))
+        assert os.path.samefile(scelto.parent, hdir) and re.fullmatch(r"HANDOFF_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}\.md", scelto.name), \
             f"F48 nome dell'handoff fuori formato: {scelto}"
-        assert scelto not in altri and not scelto.exists(), \
+        assert scelto.name not in {f.name for f in altri} and not scelto.exists(), \
             f"F48 /fine sceglie l'handoff di un'altra sessione dello stesso minuto: {scelto.name}"
         mio = hdir / "HANDOFF_2026-12-01_09-00.md"
         mio.write_text("# Session Handoff\n- Sessione: s-mia\n", encoding="utf-8")
         r = lab.run([BASH, "-c", codice], cwd=progetto, CLAUDE_CODE_SESSION_ID="s-mia")
-        assert f"Handoff: {mio}" in r.stdout, f"F48 un /fine rilanciato non riprende il suo handoff: {r.stdout!r}"
+        m = re.search(r"Handoff: (\S+)", r.stdout)
+        assert m and su_disco(m.group(1)).exists() and os.path.samefile(su_disco(m.group(1)), mio), \
+            f"F48 un /fine rilanciato non riprende il suo handoff: {r.stdout!r}"
     con_lab(repo, prova)
 
 
