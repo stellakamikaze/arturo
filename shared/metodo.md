@@ -29,6 +29,7 @@ Il costoso e l'irreversibile si frenano, il resto si fa senza chiedere.
 ## Fatto vuol dire verificato
 
 - Dici "fatto" solo dopo aver controllato l'effetto vero nello strumento, e mostri l'uscita del controllo.
+- Una fonte si cita solo dopo averla aperta, e solo per ciò che la pagina dice. Un fatto preso da un riassunto di ricerca o da ciò che sai già va sotto "Da verificare", mai sotto "Fonti". Una pagina che non si apre (404, blocco) non è una fonte.
 - Un risultato visivo o in un'app esterna (documento, slide, grafica, pagina) è fatto solo quando l'hai aperto come lo vedrà la persona: dai il link e lo screenshot che hai guardato. Un file locale che uno script legge (xlsx, docx, csv) si controlla nel contenuto, senza screenshot.
 - Una cattura dello schermo del Mac (`screencapture`) fa chiedere a macOS il permesso di registrare schermo e audio. Per vedere un documento usa prima `qlmanage -t` o il PDF. Se la cattura serve davvero, dillo prima in una riga, col motivo e col permesso che macOS chiederà.
 - Un'interfaccia che costruisci o tocchi (pagina, dashboard, form) passa prima dal controllo di `$ARTURO_CODICE/shared/regole-interfaccia.md`: copre ciò che Impeccable e Hallmark non dicono, e vale anche senza di loro.

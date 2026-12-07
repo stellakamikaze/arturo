@@ -13,6 +13,70 @@ modo di lavorare.
 
 ---
 
+## 2026-12-07 — Una notifica dice quale sessione ti aspetta
+
+**Cosa cambia**: quando Claude aspetta un tuo permesso o una tua risposta, oltre al suono arriva una notifica
+del Mac (su Linux con notify-send). Il titolo porta il nome del progetto, il testo dice cosa aspetta. Dentro
+Volta resta il suo avviso. Per spegnerla: `ARTURO_NOTIFICA=0`.
+
+**Il principio dietro**: con più sessioni aperte, il suono dice che qualcuno aspetta ma non chi. Il permesso
+non visto è il guasto più citato da chi usa Claude Code su più finestre.
+
+**A chi serve**: a chi tiene aperte più sessioni insieme.
+
+---
+
+## 2026-12-07 — Le fonti di una ricerca sono pagine aperte
+
+**Cosa cambia**: in una ricerca web, Claude cita una fonte solo dopo aver aperto la pagina, e solo per
+ciò che la pagina dice. Un fatto preso dal riassunto della ricerca, o da ciò che Claude sa già, va sotto
+"Da verificare". Una pagina che non si apre non è una fonte (segnalazione n. 134).
+
+**Il principio dietro**: una fonte serve a chi legge per controllare. Se la pagina non dice quel fatto, il
+link inganna.
+
+**A chi serve**: a chi usa Claude per ricerche su prezzi, indirizzi, date e nomi.
+
+---
+
+## 2026-12-07 — L'invito a /setup non si perde, e /inizio regge la sandbox
+
+**Cosa cambia**: un `claude -p` lanciato da uno script consumava l'invito del giorno a finire `/setup`, e
+l'avvio vero dopo taceva fino al giorno dopo. Ora un avvio senza persona non invita e non consuma l'invito.
+Con la sandbox dei comandi accesa, la FASE 0 di `/inizio` lancia il controllo degli aggiornamenti fuori dalla
+sandbox, come già faceva `/fine` (segnalazione n. 112). E `arturo aggiornamenti stato`, lanciato a mano, dice
+la versione in uso anche quando non c'è niente da installare.
+
+**Il principio dietro**: un avviso è per una persona, e lo consuma solo una persona che lo legge.
+
+**A chi serve**: a chi non ha ancora finito `/setup`, a chi tiene accesa la sandbox, a chi vuole sapere che
+versione di Arturo usa.
+
+## 2026-12-07 — Due /fine nello stesso minuto scrivono due handoff
+
+**Cosa cambia**: due sessioni dello stesso progetto che chiudevano con `/fine` nello stesso minuto calcolavano
+lo stesso nome di handoff, e la seconda sovrascriveva la prima senza avviso (segnalazione n. 122). Ora la
+seconda prende il primo minuto libero dopo. Un `/fine` rilanciato nella stessa sessione riprende il suo
+handoff, come prima. In più `/fine` legge l'handoff che esiste già prima di riscriverlo: Claude Code rifiutava
+il primo tentativo di scrittura su un file non letto (segnalazione n. 132).
+
+**Il principio dietro**: un handoff è il punto di ripresa di una sessione, e nessuna sessione cancella quello di
+un'altra.
+
+**A chi serve**: a chi lavora con più sessioni sullo stesso progetto.
+
+## 2026-12-06 — Il link di caricamento di Higgsfield arriva intero
+
+**Cosa cambia**: la redazione dei segreti non tocca più un link presigned, cioè un link già firmato per caricare
+un file. Prima toglieva dal link di `media_upload` di Higgsfield i pezzi `X-Amz-Credential` e
+`X-Amz-Security-Token`, e il caricamento dopo non partiva (segnalazione n. 118). La correzione è già nella
+versione 0.2.30.
+
+**Il principio dietro**: un link con la firma nella query (`X-Amz-Signature` o `X-Goog-Signature`) serve intero
+a chi lo usa. Senza la firma il link non è presigned, e la redazione vale come prima.
+
+**A chi serve**: a chi carica file su Higgsfield o su altri servizi con link S3 o Google Cloud firmati.
+
 ## 2026-12-06 — Versione 0.2.30: il secondo giro della revisione di dicembre
 
 **Cosa cambia**: un secondo giro ha chiuso i difetti rimasti dalla revisione del 4/12 e quelli trovati

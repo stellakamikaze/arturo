@@ -142,17 +142,15 @@ cartella in kebab-case (da un worktree, il repository principale). Se la shell t
 partenza ("Shell cwd was reset"), apri il blocco con `cd "<cartella del progetto>" &&`:
 
 ```bash
-SLUG=$(python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo contesto --slug 2>/dev/null)   # il progetto della cartella, come in /inizio
+SLUG=$(python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo contesto --slug 2>/dev/null)
 [ -n "$SLUG" ] || SLUG=$(basename "$(git rev-parse --show-toplevel 2>/dev/null || pwd)" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g')   # senza arturo: il nome della cartella
 HDIR=~/.claude/data/handoffs/"$SLUG"
 mkdir -p "$HDIR"
 HANDOFF_FILE="$HDIR/HANDOFF_$(date +%Y-%m-%d_%H-%M).md"
-GIA=""
-if [ -n "${CLAUDE_CODE_SESSION_ID:-}" ]; then   # /fine rilanciato riscrive l'handoff della sessione
-  GIA=$(grep -l -- "^- Sessione: $CLAUDE_CODE_SESSION_ID\$" "$HDIR"/HANDOFF_*.md 2>/dev/null | sort -r | head -1)
-  [ -n "$GIA" ] && HANDOFF_FILE="$GIA"
-fi
-ULTIMO=$(ls "$HDIR"/HANDOFF_*.md 2>/dev/null | sort -r | head -1)   # una sessione chiusa senza /fine
+GIA=$(grep -lx -- "- Sessione: ${CLAUDE_CODE_SESSION_ID:-?}" "$HDIR"/HANDOFF_*.md 2>/dev/null | sort -r | head -1)
+if [ -n "$GIA" ]; then HANDOFF_FILE="$GIA"   # /fine rilanciato riscrive il suo
+elif [ -e "$HANDOFF_FILE" ]; then N=$(python3 ${CLAUDE_PLUGIN_ROOT}/bin/handoff-nome.py "$HDIR") && HANDOFF_FILE="$HDIR/$N"; fi
+ULTIMO=$(ls "$HDIR"/HANDOFF_*.md 2>/dev/null | sort -r | head -1)
 if [ -z "$GIA" ] && [ -n "$ULTIMO" ] && grep -qx -- "- Salvato: in automatico" "$ULTIMO"; then
   python3 ${CLAUDE_PLUGIN_ROOT}/bin/fine-assorbi.py --handoff "$ULTIMO" --slug "$SLUG"   # ASSORBI o SOLO LETTURA
 fi
@@ -168,8 +166,9 @@ lì il modello, senza doppione. Con `SOLO LETTURA:` il file resta com'è: la reg
 leggi `${CLAUDE_PLUGIN_ROOT}/shared/fine-senza-progetto.md` prima del blocco qui sopra. Dice lo slug e l'handoff breve.
 
 Scrivi il modello nel file stampato dopo "Handoff:", col percorso intero: ogni blocco gira in una shell
-nuova. Una copia nel progetto solo su richiesta, dopo aver mostrato la visibilità del remote
-(`gh repo view --json visibility`) e con un sì esplicito.
+nuova. Se il file esiste già, leggilo con Read prima: Claude Code rifiuta il Write su un file non letto. Una
+copia nel progetto solo su richiesta, dopo aver mostrato la visibilità del remote (`gh repo view --json
+visibility`) e con un sì esplicito.
 
 ## FASE 5 · Gate dell'handoff
 

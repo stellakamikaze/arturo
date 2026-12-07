@@ -298,8 +298,8 @@ def in_volo() -> bool:
     run_in_background, un Monitor, un agente. Il turno finisce, ma Claude lavora ancora e tornerà da solo:
     Herdr deve sentire "working", non "done" (il falso "Aspetta un comando" di Volta del 1/12/2026).
     Una sessione in background ha il conto in state.json del job (inFlight); le altre guardano i figli di
-    claude. Fuori da Herdr non guarda niente."""
-    if not os.environ.get("HC_TERMINAL_ID"):
+    claude. Fuori da Herdr non guarda niente. Una sessione claude --bg ha solo CLAUDE_JOB_DIR (#7335)."""
+    if not (os.environ.get("HC_TERMINAL_ID") or os.environ.get("CLAUDE_JOB_DIR")):
         return False
     job = os.environ.get("CLAUDE_JOB_DIR")
     if job:
@@ -313,8 +313,10 @@ def in_volo() -> bool:
 
 
 def herdr(stato: str) -> None:
-    """Lo stato di fine turno verso Herdr, con herdr-stato.sh accanto a questo file. Fuori da Herdr niente."""
-    if not os.environ.get("HC_TERMINAL_ID") or os.environ.get("ARTURO_TITOLO_FIGLIO"):
+    """Lo stato di fine turno verso Herdr, con herdr-stato.sh accanto a questo file. Fuori da Herdr niente.
+    Una sessione claude --bg ha solo CLAUDE_JOB_DIR, come accetta herdr-stato.sh: senza, dalla 0.2.26 il
+    "done" non partiva e Volta la mostrava sempre al lavoro (7/12/2026)."""
+    if not (os.environ.get("HC_TERMINAL_ID") or os.environ.get("CLAUDE_JOB_DIR")) or os.environ.get("ARTURO_TITOLO_FIGLIO"):
         return
     script = os.path.join(os.path.dirname(os.path.realpath(__file__)), "herdr-stato.sh")
     sh = shutil.which("sh")

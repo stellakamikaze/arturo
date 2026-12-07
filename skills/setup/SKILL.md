@@ -347,7 +347,9 @@ bash ${CLAUDE_PLUGIN_ROOT}/tools/scrapling/setup.sh --controlla
   ```
 
   Se `setup.sh` dice che serve Python 3.10, spiega che il resto di Arturo funziona e che `scrape`
-  si installa dopo un aggiornamento di Python. Istruzioni d'uso: `${CLAUDE_PLUGIN_ROOT}/tools/scrapling/README.md`.
+  si installa con uv, che scarica Python da solo. La modalità auto nega a Claude l'installazione di uv:
+  dai subito alla persona il comando della riga `SERVE_UV:`, da lanciare lei con `!`, poi rilancia
+  `setup.sh` e `banco.sh`. Istruzioni d'uso: `${CLAUDE_PLUGIN_ROOT}/tools/scrapling/README.md`.
 - Se l'utente dice no, salta: si installa anche più tardi con lo stesso comando.
 
 ---
