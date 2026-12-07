@@ -43,6 +43,18 @@ Il contesto stampa `rotazione: sì` quando la sessione l'ha aperta il mod `rotaz
   la rotazione, e la risposta non è arrivata (segnalazione n. 65). La ripartenza è la riga "Ripreso…" e
   sotto la domanda, con le parole di risposta in grassetto. Aspetti la risposta prima di ogni lavoro.
 
+## Partenza rapida
+
+La persona a volte scrive `/inizio` e poi vuole subito altro: rifiuta o interrompe i comandi di avvio, e
+scrive la richiesta vera (revisione del 22/11/2026, tre sessioni chiuse così, #6405).
+- Un comando di avvio rifiutato o interrotto ferma l'avvio. Non rilanciarlo, non passare alla fase dopo
+  e non chiederne il motivo.
+- Il messaggio che la persona scrive dopo il rifiuto è il compito: lavora su quello, senza ripartenza.
+  Se la persona non ha scritto niente, chiedi in una riga cosa vuole fare.
+- Del contesto tieni quello che l'avvio ha già stampato. Prima della prima modifica di file, lancia solo
+  `ListAgents`: con un'altra sessione sullo stesso progetto entra in un worktree (FASE 1).
+- A lavoro finito, una riga ricorda la ripartenza saltata: "Lo stato del progetto: `/inizio <progetto>`".
+
 ## FASE -1: Onboarding speciali
 
 Se `$ARGUMENTS` è `gws`: NON è un progetto. Leggi `~/.claude/docs/onboarding/gws.md`.

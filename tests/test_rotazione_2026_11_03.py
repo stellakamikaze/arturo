@@ -49,6 +49,8 @@ RT17 all'avviso del contesto si ruota sempre (#6765, 27/11/2026): sei sessioni c
      ruotare lo stesso, e il "proponi /fine" vale solo se il tool manca.
 RT18 context-monitor: dopo il primo avviso tace per 14 strumenti e avvisa al quindicesimo (#7257, 6/12/2026). Con 5
      strumenti fra due avvisi una macchina ne ha ricevuti 3.690 in 14 giorni.
+RT19 partenza rapida di /inizio (#6405, 7/12/2026): un comando di avvio rifiutato o interrotto ferma l'avvio, e il
+     messaggio scritto dopo il rifiuto è il compito. Sta qui accanto a RT09, l'altro caso in cui /inizio non parte.
 
 bin/contesto.py non ha un'uscita --json: la chiave "rotazione" non ha dove stare, e RT06 sorveglia la
 marca scritta nel posto sbagliato.
@@ -71,8 +73,8 @@ import tempfile
 from datetime import date
 from pathlib import Path
 
-CASI = ["RT01", "RT02", "RT03", "RT04", "RT05", "RT06", "RT07", "RT08", "RT09", "RT10", "RT11", "RT12", "RT13", "RT14", "RT15", "RT16", "RT17", "RT18"]
-DISCRIMINANTI = ["RT01", "RT02", "RT03", "RT05", "RT07", "RT08", "RT09", "RT10", "RT11", "RT12", "RT13", "RT14", "RT15", "RT16", "RT17", "RT18"]
+CASI = ["RT01", "RT02", "RT03", "RT04", "RT05", "RT06", "RT07", "RT08", "RT09", "RT10", "RT11", "RT12", "RT13", "RT14", "RT15", "RT16", "RT17", "RT18", "RT19"]
+DISCRIMINANTI = ["RT01", "RT02", "RT03", "RT05", "RT07", "RT08", "RT09", "RT10", "RT11", "RT12", "RT13", "RT14", "RT15", "RT16", "RT17", "RT18", "RT19"]
 PERCORSI = ["bin", "hooks/radici.py", "hooks/melchior_match.py", "hooks/controlla-config.py", ".gitignore", "hooks/session-start.sh",
             "commands/fine.md", "commands/inizio.md", "hooks/context-monitor.js", "hooks/context-monitor.py",
             # dal 21/11/2026 (#6249) la coda carica la guardia dei segreti, e senza si ferma
@@ -138,6 +140,10 @@ VELENI = [
      "La persona ha scritto durante il turno: niente rotazione."),
     (["RT17"], "hooks/context-monitor.py", '"/inizio alla persona. Solo se il tool manca: ")', '"/inizio alla persona. Altrimenti: ")'),
     (["RT18"], "hooks/context-monitor.py", "DEBOUNCE_CALLS = 15 ", "DEBOUNCE_CALLS = 5 "),
+    (["RT19"], "commands/inizio.md", "Un comando di avvio rifiutato o interrotto ferma l'avvio.",
+     "Un comando di avvio rifiutato o interrotto si rilancia."),
+    (["RT19"], "commands/inizio.md", "Il messaggio che la persona scrive dopo il rifiuto è il compito",
+     "Il messaggio che la persona scrive dopo il rifiuto aspetta la ripartenza"),
     (["RT14"], "hooks/session-start.sh", 'date +%F > "$ORSA_RADICE/arturo/rotazione-avviso-visto"', "true"),
     (["RT14"], "bin/rotazione.py", "if not file_visto().exists() and persona_di_prima():", "if not file_visto().exists():"),
 ]
@@ -586,9 +592,18 @@ def rt18(lab: Lab):
         return f"avvisi alle chiamate {avvisi}, attesi [0, 15]"
 
 
+def rt19(lab: Lab):
+    inizio = lab.cl / "commands" / "inizio.md"
+    testo = " ".join(inizio.read_text(encoding="utf-8").split()) if inizio.exists() else ""
+    for frase in ("Un comando di avvio rifiutato o interrotto ferma l'avvio. Non rilanciarlo",
+                  "Il messaggio che la persona scrive dopo il rifiuto è il compito"):
+        if frase not in testo:
+            return f"commands/inizio.md non dice {frase!r}"
+
+
 PROVE = {"RT01": rt01, "RT02": rt02, "RT03": rt03, "RT04": rt04, "RT05": rt05, "RT06": rt06, "RT07": rt07, "RT08": rt08,
          "RT09": rt09, "RT10": rt10, "RT11": rt11, "RT12": rt12, "RT13": rt13, "RT14": rt14, "RT15": rt15, "RT16": rt16,
-         "RT17": rt17, "RT18": rt18}
+         "RT17": rt17, "RT18": rt18, "RT19": rt19}
 
 
 def prova(repo: Path, ref: str | None, solo: "list | None" = None) -> list:
