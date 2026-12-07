@@ -114,8 +114,12 @@ EOF
 fi
 
 # 6. Segnali, non azioni: qui decide una persona
-USO=$(con_tetto df -P "$HOME" | awk 'NR==2 {gsub(/%/,"",$5); print $5}')
-if [ "${USO:-0}" -ge 85 ] 2>/dev/null; then echo "[$TS] DISCO QUASI PIENO: ${USO}% usato. Serve una decisione: cosa togliere?"; fi
+if DF=$(con_tetto df -P "$HOME"); then
+  USO=$(printf '%s\n' "$DF" | awk 'NR==2 {gsub(/%/,"",$5); print $5}')
+  if [ "${USO:-0}" -ge 85 ] 2>/dev/null; then echo "[$TS] DISCO QUASI PIENO: ${USO}% usato. Serve una decisione: cosa togliere?"; fi
+elif [ $? -eq 124 ]; then
+  echo "[$TS] NOTA: df non ha risposto entro ${PULIZIA_TETTO_SEGNALI:-15} secondi (forse un disco di rete fermo): spazio libero non controllato"
+fi
 
 if command -v tmutil >/dev/null 2>&1; then
   if ELENCO=$(con_tetto tmutil listlocalsnapshots /); then
@@ -133,7 +137,13 @@ fi
 
 # LaunchAgent con il file .plist ma non caricati: un servizio fermo che nessuno segnala
 if [ -n "${PULIZIA_PREFISSI_LAUNCHAGENT:-}" ] && command -v launchctl >/dev/null 2>&1; then
-  CARICATI=$(con_tetto launchctl list | awk '{print $3}')
+  # Se launchctl list scade, l'elenco vuoto farebbe sembrare non caricati tutti i LaunchAgent: il controllo si salta.
+  if CARICATI=$(con_tetto launchctl list); then
+    CARICATI=$(printf '%s\n' "$CARICATI" | awk '{print $3}')
+  else
+    [ $? -eq 124 ] && echo "[$TS] NOTA: launchctl non ha risposto entro ${PULIZIA_TETTO_SEGNALI:-15} secondi: LaunchAgent non controllati"
+    CARICATI=""; PULIZIA_PREFISSI_LAUNCHAGENT=""
+  fi
   ORFANI=""
   for pref in $PULIZIA_PREFISSI_LAUNCHAGENT; do
     for p in "$HOME/Library/LaunchAgents/$pref"*.plist; do

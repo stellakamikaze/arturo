@@ -116,7 +116,8 @@ def rb12(repo: Path, tmp: Path) -> list:
         (progetti / nome).write_text("x\n", encoding="utf-8")
         os.utime(progetti / nome, (vecchio, vecchio))
     r = lancia([BASH, str(repo / "bin" / "monthly-cleanup.sh"), "--prova"],
-               env_di(home, PULIZIA_CARTELLA_PROGETTI=str(progetti), PULIZIA_CACHE="0", PULIZIA_PREFISSI_LAUNCHAGENT=""),
+               env_di(home, PULIZIA_CARTELLA_PROGETTI=str(progetti), PULIZIA_CACHE="0", PULIZIA_PREFISSI_LAUNCHAGENT="",
+                      PULIZIA_TETTO_SEGNALI="1"),
                timeout=180)
     sposterei = sorted(Path(riga.split("sposterei: ", 1)[1]).name for riga in r.stdout.splitlines() if "sposterei: " in riga)
     if sposterei != ["appunti-vecchi.txt"]:

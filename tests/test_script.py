@@ -278,6 +278,13 @@ def test_z06(repo: Path) -> None:
             (la / "com.bancoprova.servizio.plist").write_text("<plist/>", encoding="utf-8")
             r = lancia([BASH, str(mc), "--prova"], "Z06", env=dict(env, PULIZIA_PREFISSI_LAUNCHAGENT="com.bancoprova."))
             assert "com.bancoprova.servizio" in r.stdout, f"Z06 il prefisso dei LaunchAgent non è configurabile: {r.stdout}"
+            # Un launchctl fermo non deve far sembrare non caricati tutti i LaunchAgent (#6433).
+            stub(lento, "launchctl", "#!/bin/sh\nexec sleep 300\n")
+            r = lancia([BASH, str(mc), "--prova"], "Z06",
+                       env=dict(env, PATH=str(lento) + os.pathsep + env["PATH"], PULIZIA_TETTO_SEGNALI="1",
+                                PULIZIA_PREFISSI_LAUNCHAGENT="com.bancoprova."), timeout=60)
+            assert "launchctl non ha risposto" in r.stdout and "NON CARICATI" not in r.stdout, \
+                f"Z06 un launchctl fermo segnala falsi LaunchAgent non caricati: {r.stdout}"
 
 
 def test_z07(repo: Path) -> None:
