@@ -21,14 +21,20 @@ fi
 # (review del 7/11/2026, finding 113). Si aggiornano a mano, dopo il banco.
 PACCHETTI="scrapling[fetchers]==0.4.15 markdownify==1.2.3"
 mkdir -p "$(dirname "$VENV")"
-if command -v uv >/dev/null 2>&1; then
-  uv venv --clear --python 3.12 "$VENV"  # --clear: un venv già lì, anche a metà, non ferma il rilancio
+# L'installatore di uv lo mette in ~/.local/bin, che la shell di Claude non ha ancora nel PATH (segnalazione n. 85).
+UV=$(command -v uv 2>/dev/null || true)
+for c in "$HOME/.local/bin/uv" "$HOME/.cargo/bin/uv"; do
+  if [ -z "$UV" ] && [ -x "$c" ]; then UV="$c"; fi
+done
+if [ -n "$UV" ]; then
+  "$UV" venv --clear --python 3.12 "$VENV"  # --clear: un venv già lì, anche a metà, non ferma il rilancio
   PY="$VENV/bin/python"; [ -x "$PY" ] || PY="$VENV/Scripts/python.exe"
   # shellcheck disable=SC2086
-  uv pip install --python "$PY" $PACCHETTI
+  "$UV" pip install --python "$PY" $PACCHETTI
 else
   python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' || {
-    echo "Serve Python 3.10 o più recente (oppure uv, che lo scarica da solo)." >&2; exit 1; }
+    echo "Serve Python 3.10 o più recente (oppure uv, che lo scarica da solo)." >&2
+    echo "SERVE_UV: ! curl -LsSf https://astral.sh/uv/install.sh | sh" >&2; exit 1; }
   python3 -m venv "$VENV"
   PY="$VENV/bin/python"; [ -x "$PY" ] || PY="$VENV/Scripts/python.exe"
   # shellcheck disable=SC2086

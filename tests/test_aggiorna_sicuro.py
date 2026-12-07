@@ -475,6 +475,9 @@ def test_a15(repo: Path) -> None:
         assert lab.head() == prima, f"A15 con {lab.shell} la copia e' cambiata: {uscita[-300:]!r}"
         assert "rete?" not in uscita and "sandbox" in uscita, \
             f"A15 con {lab.shell} un fetch che non puo' scrivere in .git da' la colpa alla rete: {uscita[-300:]!r}"
+    # La FASE 0 di /inizio fa girare lo script fuori dalla sandbox, come la coda di /fine (#6842).
+    fase = read(repo / "commands" / "inizio.md").split("## FASE 0", 1)[1].split("```", 1)[0]
+    assert "dangerouslyDisableSandbox" in fase, "A15 la FASE 0 di /inizio non fa girare il sync fuori dalla sandbox"
     per_shell(prova, repo)
 
 

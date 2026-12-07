@@ -578,8 +578,12 @@ passi_esegui || true
 # o reflog vuoto perché scaduto) poteva aver finito senza segno, e lì non si chiede. Gli aggiornamenti
 # non contano: arrivano anche da soli, a chi /setup non l'ha mai aperto.
 # Il reflog si legge solo senza il segno: con /setup finito niente git e niente tail (#7256).
+# Un avvio senza persona (claude -p, l'SDK: CLAUDE_CODE_ENTRYPOINT sdk-*) non invita e non consuma l'invito
+# del giorno: prima un claude -p di uno script lo segnava, e l'avvio vero dopo taceva fino a domani (#6881).
+INVITO_SETUP=1
+case "${CLAUDE_CODE_ENTRYPOINT:-}" in sdk-*) INVITO_SETUP=0 ;; esac
 NATA_SETUP=""
-if [ -d "$ORSA_RADICE/.git" ] && [ ! -f "$ORSA_RADICE/data/setup-fatto" ]; then
+if [ "$INVITO_SETUP" = 1 ] && [ -d "$ORSA_RADICE/.git" ] && [ ! -f "$ORSA_RADICE/data/setup-fatto" ]; then
   NATA_SETUP=$(git -C "$ORSA_RADICE" reflog show --date=short --format=%gd HEAD 2>/dev/null | tail -1)
   NATA_SETUP=${NATA_SETUP#HEAD@\{}
   NATA_SETUP=${NATA_SETUP%\}}
@@ -601,7 +605,7 @@ fi
 # Col plugin l'invito non partiva mai: ~/.claude non è il repository di Arturo (review del 10/11/2026, #5266).
 # Un plugin non porta permessi, regole di blocco e barra: li unisce /setup, che scrive il file di blocco
 # data/arturo-impostazioni.lock. Senza blocco e senza setup-fatto l'invito esce, una volta al giorno.
-if [ "$CODICE_A_PARTE" = 1 ] \
+if [ "$INVITO_SETUP" = 1 ] && [ "$CODICE_A_PARTE" = 1 ] \
   && [ -f "$ARTURO_CODICE/.claude-plugin/plugin.json" ] \
   && [ ! -f "$ORSA_RADICE/data/arturo-impostazioni.lock" ] && [ ! -f "$ORSA_RADICE/data/setup-fatto" ]; then
   if { leggi _invito "$ORSA_RADICE/session-env/setup-invito"; [ "$_invito" != "$OGGI_SETUP" ]; }; then

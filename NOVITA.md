@@ -13,6 +13,19 @@ modo di lavorare.
 
 ---
 
+## 2026-12-07 — L'invito a /setup non si perde, e /inizio regge la sandbox
+
+**Cosa cambia**: un `claude -p` lanciato da uno script consumava l'invito del giorno a finire `/setup`, e
+l'avvio vero dopo taceva fino al giorno dopo. Ora un avvio senza persona non invita e non consuma l'invito.
+Con la sandbox dei comandi accesa, la FASE 0 di `/inizio` lancia il controllo degli aggiornamenti fuori dalla
+sandbox, come già faceva `/fine` (segnalazione n. 112). E `arturo aggiornamenti stato`, lanciato a mano, dice
+la versione in uso anche quando non c'è niente da installare.
+
+**Il principio dietro**: un avviso è per una persona, e lo consuma solo una persona che lo legge.
+
+**A chi serve**: a chi non ha ancora finito `/setup`, a chi tiene accesa la sandbox, a chi vuole sapere che
+versione di Arturo usa.
+
 ## 2026-12-07 — Due /fine nello stesso minuto scrivono due handoff
 
 **Cosa cambia**: due sessioni dello stesso progetto che chiudevano con `/fine` nello stesso minuto calcolavano

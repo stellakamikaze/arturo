@@ -335,6 +335,25 @@ def test_z08(repo: Path) -> None:
     setup = read(repo / "commands" / "setup.md")
     assert "tools/scrapling/setup.sh" in setup and "300 MB" in setup and "sì" in setup.split("FASE 8b", 1)[-1][:1500], \
         "Z08 /setup non propone scrape come fase facoltativa con il sì prima"
+    if platform.system() == "Windows":
+        return
+    # Segnalazione n. 85 (#5847): uv appena installato sta in ~/.local/bin, fuori dal PATH della shell di Claude.
+    # Con un python3 vecchio setup.sh deve trovarlo lì; senza uv deve dare il comando pronto per la persona.
+    with tempfile.TemporaryDirectory(prefix="arturo-z08-") as tmp:
+        casa, finti = Path(tmp) / "casa", Path(tmp) / "finti"
+        (casa / ".local" / "bin").mkdir(parents=True)
+        finti.mkdir()
+        stub(finti, "python3", "#!/bin/sh\nexit 1\n")  # un Python 3.9: il controllo della versione fallisce
+        env = dict(os.environ, HOME=str(casa), PATH=f"{finti}{os.pathsep}/usr/bin{os.pathsep}/bin")
+        env.pop("CLAUDE_CONFIG_DIR", None)
+        senza = lancia([BASH, str(repo / "tools" / "scrapling" / "setup.sh")], "Z08", env=env)
+        assert senza.returncode != 0 and "SERVE_UV: ! curl" in senza.stderr, \
+            f"Z08 senza uv setup.sh non dà il comando pronto per la persona: {senza.stderr[-300:]!r}"
+        segno = Path(tmp) / "uv-usato"
+        stub(casa / ".local" / "bin", "uv", f"#!/bin/sh\necho \"$@\" >> '{segno}'\nexit 0\n")
+        lancia([BASH, str(repo / "tools" / "scrapling" / "setup.sh")], "Z08", env=env)
+        assert segno.exists() and "venv" in read(segno), \
+            "Z08 setup.sh non trova uv in ~/.local/bin quando non è nel PATH"
 
 
 def test_z09(repo: Path) -> None:

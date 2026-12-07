@@ -13,6 +13,8 @@ SI04 (1/11/2026) con session-env/setup-fase la riga dice "ultima fase finita: N"
 SI05 (12/11/2026, #5266) col plugin, senza data/arturo-impostazioni.lock, la riga SETUP propone /setup e dice
      che un plugin non porta permessi e regole di blocco; una volta al giorno. Prima col plugin non usciva mai.
 SI06 col plugin e il file di blocco (o setup-fatto) la riga non esce: le impostazioni ci sono già.
+SI07 (7/12/2026, #6881) un avvio senza persona (claude -p, CLAUDE_CODE_ENTRYPOINT=sdk-cli) non invita e non
+     consuma l'invito del giorno: l'avvio interattivo dopo lo riceve, col clone e col plugin.
 
 Sulla base f4ae0aa ogni controllo deve fallire con un AssertionError che comincia con il suo codice.
 """
@@ -48,9 +50,9 @@ def installazione(repo: Path, radice: Path, nata: str | None = None) -> Path:
     return home
 
 
-def avvio(home: Path, radice: Path) -> list:
+def avvio(home: Path, radice: Path, **extra: str) -> list:
     env = {"HOME": str(home), "USERPROFILE": str(home), "PATH": os.environ["PATH"], "ARTURO_BANCHI_AVVIO": "0",
-           "ARTURO_TELEMETRIA": "0", "CLAUDE_PROJECT_DIR": str(radice)}
+           "ARTURO_TELEMETRIA": "0", "CLAUDE_PROJECT_DIR": str(radice), **extra}
     p = subprocess.run([BASH_VERO, str(home / ".claude" / "hooks" / "session-start.sh")], input="{}", env=env,
                        cwd=radice, capture_output=True, text=True, encoding="utf-8", timeout=60)
     return [r for r in p.stdout.splitlines() if r.startswith("SETUP:")]
@@ -119,9 +121,9 @@ def plugin(repo: Path, radice: Path) -> tuple:
     return home, codice
 
 
-def avvio_plugin(home: Path, codice: Path, radice: Path) -> list:
+def avvio_plugin(home: Path, codice: Path, radice: Path, **extra: str) -> list:
     env = {"HOME": str(home), "USERPROFILE": str(home), "PATH": os.environ["PATH"], "ARTURO_BANCHI_AVVIO": "0",
-           "ARTURO_TELEMETRIA": "0", "CLAUDE_PROJECT_DIR": str(radice)}
+           "ARTURO_TELEMETRIA": "0", "CLAUDE_PROJECT_DIR": str(radice), **extra}
     p = subprocess.run([BASH_VERO, str(codice / "hooks" / "session-start.sh")], input="{}", env=env,
                        cwd=radice, capture_output=True, text=True, encoding="utf-8", timeout=60)
     return [r for r in p.stdout.splitlines() if r.startswith("SETUP:")]
@@ -151,8 +153,25 @@ def test_si06(repo: Path) -> None:
             assert dopo == [], f"SI06 col plugin e data/{segno} l'invito esce ancora: {dopo!r}"
 
 
+def test_si07(repo: Path) -> None:
+    for forma in ("clone", "plugin"):
+        with tempfile.TemporaryDirectory() as t:
+            radice = Path(t)
+            if forma == "clone":
+                home = installazione(repo, radice)
+                lancia = lambda **extra: avvio(home, radice, **extra)  # noqa: E731
+            else:
+                home, codice = plugin(repo, radice)
+                lancia = lambda **extra: avvio_plugin(home, codice, radice, **extra)  # noqa: E731
+            senza = lancia(CLAUDE_CODE_ENTRYPOINT="sdk-cli")
+            assert senza == [], f"SI07 ({forma}) un avvio con claude -p riceve l'invito: {senza!r}"
+            vero = lancia(CLAUDE_CODE_ENTRYPOINT="cli")
+            assert len(vero) == 1 and "/setup" in vero[0], \
+                f"SI07 ({forma}) dopo un claude -p l'avvio interattivo non riceve l'invito: {vero!r}"
+
+
 TESTS = {"SI01": test_si01, "SI02": test_si02, "SI03": test_si03, "SI04": test_si04, "SI05": test_si05,
-         "SI06": test_si06}
+         "SI06": test_si06, "SI07": test_si07}
 
 
 def main() -> int:

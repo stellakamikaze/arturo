@@ -291,7 +291,13 @@ def test_aa08(repo: Path) -> None:
         lab.arturo_cli("applica")
         dopo = lab.arturo_cli("stato").stdout
         assert "aggiornato a v2026-02-01" in dopo, f"AA08 l'avvio non dice la versione installata: {dopo!r}"
-        assert "aggiornato a" not in lab.arturo_cli("stato").stdout, "AA08 la riga dell'installazione si ripete"
+        a_mano = lab.arturo_cli("stato").stdout
+        assert "aggiornato a" not in a_mano, "AA08 la riga dell'installazione si ripete"
+        # Lanciato a mano senza niente da dire, stato dice la versione in uso; dall'avvio resta muto (#6880).
+        assert "all'ultima versione" in a_mano and "v2026-02-01" in a_mano, \
+            f"AA08 stato a mano non dice la versione in uso: {a_mano!r}"
+        avvio = lab.arturo_cli("stato", ARTURO_AVVIO="startup").stdout
+        assert avvio.strip() == "", f"AA08 l'avvio stampa la riga per la persona: {avvio!r}"
     con_lab(repo, "AA08", prova)
 
 

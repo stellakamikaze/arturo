@@ -76,7 +76,8 @@ class Lab:
                         GIT_CONFIG_NOSYSTEM="1", GIT_CEILING_DIRECTORIES=str(base), ARTURO_TELEMETRIA="0",
                         ARTURO_ALTRE_SESSIONI="0", ARTURO_ATTESA_MAX="0", ARTURO_BANCHI_AVVIO="0",
                         PYTHONDONTWRITEBYTECODE="1", **GIT_ENV)
-        for via in ("ARTURO_AGGIORNAMENTI", "ARTURO_RADICE", "CLAUDE_CONFIG_DIR"):
+        # ARTURO_CODICE: in una sessione col plugin il Passo 0 di /novita prendeva il ramo del plugin (AF04).
+        for via in ("ARTURO_AGGIORNAMENTI", "ARTURO_RADICE", "CLAUDE_CONFIG_DIR", "ARTURO_CODICE"):
             self.env.pop(via, None)
         (base / "gitconfig").write_text("[core]\n\tautocrlf = false\n[init]\n\tdefaultBranch = main\n", encoding="utf-8")
         self.home.mkdir()

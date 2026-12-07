@@ -615,7 +615,9 @@ def avvia_staccato(r: Path, *comando: str) -> bool:
         log = open(r / "session-env" / "aggiornamento.log", "ab")
     except OSError:
         return False
-    opzioni = {"stdin": subprocess.DEVNULL, "stdout": log, "stderr": log, "cwd": str(r)}
+    # ARTURO_STACCATO: il processo staccato non stampa la riga per la persona (lanciato_dalla_persona).
+    opzioni = {"stdin": subprocess.DEVNULL, "stdout": log, "stderr": log, "cwd": str(r),
+               "env": dict(os.environ, ARTURO_STACCATO="1")}
     if os.name == "nt":
         opzioni["creationflags"] = 0x08000000 | 0x00000200  # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP: con DETACHED_PROCESS ogni git figlio apriva una finestra
     else:
@@ -1843,11 +1845,46 @@ def _esito(r: Path, tag: str, parola: str, riga: str, commentate: list = None, i
     return 0 if parola == "APPLICATO" else 1
 
 
-def main(argv: list) -> int:
+def lanciato_dalla_persona() -> bool:
+    """Vero se stato o controlla li lancia la persona: l'avvio passa ARTURO_AVVIO (clone) o ARTURO_SESSIONE
+    (plugin), il controllo staccato ARTURO_STACCATO. Anche vuote, le variabili dicono chi chiama."""
+    return not any(k in os.environ for k in ("ARTURO_AVVIO", "ARTURO_SESSIONE", "ARTURO_STACCATO"))
+
+
+def versione_in_uso(r: Path) -> str:
+    if modo_plugin():
+        _, radici = _moduli()
+        return str(leggi(radici.radice_arturo() / ".claude-plugin" / "plugin.json").get("version") or "")
+    return git(r, "describe", "--tags", "--abbrev=0", "--match", "v*", "HEAD").stdout.strip()
+
+
+def riga_per_la_persona(r: Path) -> str:
+    """La riga di stato e controlla lanciati a mano quando l'avvio non avrebbe niente da dire (#6880): prima
+    uscivano a 0 senza stampare, e la persona non sapeva se Arturo era aggiornato."""
+    stato = leggi(file_stato(r))
+    in_uso = versione_in_uso(r) or "sconosciuta"
+    if stato.get("stato") in (None, "", "aggiornato"):
+        return f"Arturo è all'ultima versione che conosco (in uso: {in_uso}): niente da installare."
+    return (f"Arturo in uso: {in_uso}. Ultimo rilascio visto: {stato.get('versione') or '?'}, stato "
+            f"{stato.get('stato')}. /aggiorna dice cosa manca.")
+
+
+def main(argv: list, _a_mano: bool = False) -> int:
     r = radice()
     if not argv or argv[0] in ("-h", "--help", "aiuto", "help"):
         print(AIUTO)
         return 0
+    if not _a_mano and argv[:1] in (["stato"], ["controlla"]) and lanciato_dalla_persona():
+        uscita = io.StringIO()
+        with contextlib.redirect_stdout(uscita):
+            rc = main(argv, _a_mano=True)
+        sys.stdout.write(uscita.getvalue())
+        if rc == 0 and not uscita.getvalue().strip():
+            try:
+                print(riga_per_la_persona(r))
+            except Exception:  # noqa: BLE001 - la riga in più non deve far fallire il comando
+                pass
+        return rc
     try:
         if argv == ["riapri"]:
             return cmd_riapri(r)

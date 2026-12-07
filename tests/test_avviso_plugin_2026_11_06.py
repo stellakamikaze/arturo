@@ -107,20 +107,26 @@ def prova(repo: Path) -> list[str]:
         # AV01-AV03 con gli aggiornamenti a mano: dal 10/11/2026 senza quella scelta lo stato è "pronto" e la
         # chiusura installa (test_chiusura_plugin_2026_11_10.py). Qui si prova che "manuali" resta com'era.
         env_m = {**env, "ARTURO_AGGIORNAMENTI": "manuali"}
+        # Lo stato dell'avvio: session-start.sh col plugin passa ARTURO_SESSIONE. Senza, stato è lanciato a mano
+        # e dice la versione in uso anche quando l'avvio tace (#6880).
+        env_avvio = {**env_m, "ARTURO_SESSIONE": ""}
         c1 = esegui(agg + ["controlla"], env=env_m)
         s1 = leggi()
-        s2 = esegui(agg + ["stato"], env=env_m)
+        s2 = esegui(agg + ["stato"], env=env_avvio)
         catalogo(cat, "0.2.5")
         c3 = esegui(agg + ["controlla"], env=env_m)
         s3 = leggi()
         c4 = esegui(agg + ["controlla", "--subito"], env=env_m)
         s4 = leggi()
-        s5 = esegui(agg + ["stato"], env=env_m)
+        s5 = esegui(agg + ["stato"], env=env_avvio)
+        s6 = esegui(agg + ["stato"], env=env_m)
         if c1.returncode != 0 or s1.get("stato") != "manuale" or s1.get("versione") != "0.2.6" \
                 or s4.get("stato") != "aggiornato":
             rossi.append(f"AV01 controlla: rc {c1.returncode}, stato {s1} poi {s4}, {c1.stderr[-160:]!r}")
         if "c'è la versione 0.2.6" not in s2.stdout or "/aggiorna" not in s2.stdout or s5.stdout.strip():
             rossi.append(f"AV02 stato all'avvio: {s2.stdout[-160:]!r} poi {s5.stdout[-120:]!r}")
+        if "in uso: 0.2.5" not in s6.stdout:
+            rossi.append(f"AV02 stato a mano col plugin aggiornato non dice la versione in uso: {s6.stdout[-160:]!r}")
         if c3.returncode != 0 or not s1 or s3 != s1:
             rossi.append(f"AV03 un controllo entro l'ora: stato {s1} diventato {s3}")
 

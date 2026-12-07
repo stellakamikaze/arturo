@@ -57,7 +57,8 @@ strada scelta. Poi FERMATI: le fasi sotto non si applicano.
 ## FASE 0: Sync Config
 
 Lo script controlla gli aggiornamenti di Arturo e li segnala, senza applicarli. Se `origin` è un
-repository della persona (`/setup` FASE 7), sincronizza la config da lì.
+repository della persona (`/setup` FASE 7), sincronizza la config da lì. Col sandbox acceso lancialo
+fuori (`dangerouslyDisableSandbox`), come la coda di `/fine`: il fetch scrive in `~/.claude/.git`.
 
 ```bash
 bash ~/.claude/bin/sync-config.sh

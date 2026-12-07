@@ -489,7 +489,8 @@ def casi_fuori(repo: Path, tmp: Path, chiavi: dict) -> list:
             if DENY_NUOVA in deny:
                 rossi.append(f"FD20 copia cambiata dopo la firma: le impostazioni si sono unite lo stesso, {uscita[-160:]!r}")
             continue
-        dopo = esegui([sys.executable, copia / "bin" / "aggiornamenti.py", "stato"], env=env)
+        # L'avvio dopo: session-start.sh passa ARTURO_SESSIONE (a mano stato dice la versione in uso, #6880).
+        dopo = esegui([sys.executable, copia / "bin" / "aggiornamenti.py", "stato"], env=dict(env, ARTURO_SESSIONE=""))
         atteso = "GIÀ AGGIORNATO" if variante == "gia" else "ARTURO:"
         if p.returncode != 0 or atteso not in p.stdout or "IMPOSTAZIONI APPLICATE" not in p.stdout or DENY_NUOVA not in deny \
                 or settings.get("model") != "mio" or dopo.stdout.strip():
