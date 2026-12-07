@@ -13,6 +13,19 @@ modo di lavorare.
 
 ---
 
+## 2026-12-07 — Una notifica dice quale sessione ti aspetta
+
+**Cosa cambia**: quando Claude aspetta un tuo permesso o una tua risposta, oltre al suono arriva una notifica
+del Mac (su Linux con notify-send). Il titolo porta il nome del progetto, il testo dice cosa aspetta. Dentro
+Volta resta il suo avviso. Per spegnerla: `ARTURO_NOTIFICA=0`.
+
+**Il principio dietro**: con più sessioni aperte, il suono dice che qualcuno aspetta ma non chi. Il permesso
+non visto è il guasto più citato da chi usa Claude Code su più finestre.
+
+**A chi serve**: a chi tiene aperte più sessioni insieme.
+
+---
+
 ## 2026-12-07 — Le fonti di una ricerca sono pagine aperte
 
 **Cosa cambia**: in una ricerca web, Claude cita una fonte solo dopo aver aperto la pagina, e solo per
