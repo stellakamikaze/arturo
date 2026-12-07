@@ -4,6 +4,10 @@ Una versione è uno stato consegnato e usabile. Ogni versione ha il suo tag git 
 
 Questo file parte il 30/11/2026 dagli ultimi tag; le versioni prima stanno nei tag e in `NOVITA.md`.
 
+## v0.2.31 · 7/12/2026
+Una notifica di sistema dice quale sessione ti aspetta; /inizio parte più in fretta e regge la sandbox; due /fine nello stesso minuto scrivono due handoff; una fonte si cita solo dopo averla aperta; le sessioni in background tornano a dire "fatto" a Herdr.
+Dove: plugin firmato, tag v0.2.31
+
 ## v0.2.28 · 4/12/2026
 La barra misura il contesto dai token: con Claude Code 2.1.336 e successivi l'avviso di contesto pieno non scatta più subito dopo l'avvio. Escono anche diagram-design e anatomy dentro Arturo e il controllo dei profili che usano file di un'altra config.
 Dove: plugin firmato, tag v0.2.28
