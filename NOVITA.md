@@ -13,6 +13,19 @@ modo di lavorare.
 
 ---
 
+## 2026-12-07 — Le fonti di una ricerca sono pagine aperte
+
+**Cosa cambia**: in una ricerca web, Claude cita una fonte solo dopo aver aperto la pagina, e solo per
+ciò che la pagina dice. Un fatto preso dal riassunto della ricerca, o da ciò che Claude sa già, va sotto
+"Da verificare". Una pagina che non si apre non è una fonte (segnalazione n. 134).
+
+**Il principio dietro**: una fonte serve a chi legge per controllare. Se la pagina non dice quel fatto, il
+link inganna.
+
+**A chi serve**: a chi usa Claude per ricerche su prezzi, indirizzi, date e nomi.
+
+---
+
 ## 2026-12-07 — L'invito a /setup non si perde, e /inizio regge la sandbox
 
 **Cosa cambia**: un `claude -p` lanciato da uno script consumava l'invito del giorno a finire `/setup`, e
