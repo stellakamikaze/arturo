@@ -282,7 +282,8 @@ def main() -> int:
         return avvelena(Path(argomenti.repo))
     rossi = prova(Path(argomenti.repo))
     if argomenti.baseline_ref:
-        codici = [r.split()[0] for r in rossi]
+        # Un caso con più controlli (AV02 dal 7/12/2026) è rosso una volta sola nel confronto.
+        codici = list(dict.fromkeys(r.split()[0] for r in rossi))
         assert codici == DISCRIMINANTI, f"baseline non discriminante: rossi {codici}, attesi {DISCRIMINANTI}"
         print(f"BASELINE_DISCRIMINANTE={','.join(codici)}")
         return 0

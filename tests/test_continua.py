@@ -33,11 +33,13 @@ CN10 il lavoro in background vivo allo Stop (#7037): un job con task in volo (st
 CN11 una notifica di Claude Code non azzera il conto (revisione del 4/12/2026, rilievo n. 13): la fine di un job
      (<task-notification>), il report di un subagent con la riga davanti, un messaggio da un'altra sessione e
      l'output di un `!comando` lasciano il tetto pieno. Il filtro è fine_turno.BUSTA, comune con inject-now.py.
+CN12 una sessione claude --bg ha solo CLAUDE_JOB_DIR, senza HC_TERMINAL_ID (7/12/2026): a fine turno Herdr riceve
+     "done", o "working" con un task in volo. Dalla 0.2.26 l'hook usciva prima, e Volta la mostrava sempre al lavoro.
 
 --avvelena rompe ogni regola su una copia di hooks/ ed esce 0 solo se ogni rottura fa rosso i suoi casi.
 Il primo veleno è PASSO_MIO sempre vero e nessun filtro (decidi dà sempre "continua"): CN01-CN04 rossi.
 Sulla base 067606f (il ramo di hub prima di continua.py) sono tutti rossi: l'hook non c'è. Sulla base be7c688
-(il dev prima della revisione del 4/12/2026) è rosso CN11.
+(il dev prima della revisione del 4/12/2026) sono rossi CN11 e CN12.
 Solo libreria standard. Nessun modello.
 """
 from __future__ import annotations
@@ -53,8 +55,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from salti_windows import dichiara  # noqa: E402
 
-CASI = ["CN01", "CN02", "CN03", "CN04", "CN05", "CN06", "CN07", "CN08", "CN09", "CN10", "CN11"]
-DISCRIMINANTI = {"067606f": list(CASI), "be7c688": ["CN11"]}
+CASI = ["CN01", "CN02", "CN03", "CN04", "CN05", "CN06", "CN07", "CN08", "CN09", "CN10", "CN11", "CN12"]
+DISCRIMINANTI = {"067606f": list(CASI), "be7c688": ["CN11", "CN12"]}
 MOTIVO = ("Il passo dopo è tuo e reversibile: eseguilo ora, nello stesso turno. "
           "Se tocca un freno, fermati e dillo.")
 FILE_VELENO = ("continua.py", "fine_turno.py", "hub.py")  # i file che i veleni rompono
@@ -404,6 +406,26 @@ def cn10(lab: Lab) -> str | None:
     return None
 
 
+def cn12(lab: Lab) -> str | None:
+    """Sessione claude --bg: solo CLAUDE_JOB_DIR, niente HC_TERMINAL_ID. Lo stato di fine turno parte lo stesso."""
+    copia = lab.casa / "hooks"
+    shutil.copytree(str(lab.hooks), str(copia), ignore=shutil.ignore_patterns("__pycache__"))
+    (copia / "herdr-stato.sh").write_text(FINTO, encoding="utf-8")
+    lab.hooks = copia
+    stati = lab.casa / "herdr.txt"
+    job = lab.casa / "job"
+    job.mkdir()
+    env = {"CLAUDE_JOB_DIR": str(job), "HERDR_FINTO": str(stati)}
+    for volo, atteso in ((0, "done"), (1, "working")):
+        (job / "state.json").write_text(json.dumps({"inFlight": {"tasks": volo, "queued": 0}}), encoding="utf-8")
+        prima = len(stati.read_text(encoding="utf-8").split()) if stati.is_file() else 0
+        r = lab.stop("b1", NIENTE[0], extra_env=env)
+        nuovi = (stati.read_text(encoding="utf-8").split() if stati.is_file() else [])[prima:]
+        if not tace(r) or nuovi != [atteso]:
+            return f"CN12 ROSSO: sessione in background con {volo} task in volo: Herdr riceve {nuovi}, atteso ['{atteso}']"
+    return None
+
+
 MOTIVI_CHIUSURA = {
     "passato": "La chiusura passa alla persona un passo tuo",
     "via": "La chiusura chiede il via per un lavoro tuo",
@@ -470,7 +492,7 @@ def cn09(lab: Lab) -> str | None:
 
 
 FUNZIONI = {"CN01": cn01, "CN02": cn02, "CN03": cn03, "CN04": cn04, "CN05": cn05, "CN06": cn06, "CN07": cn07,
-            "CN08": cn08, "CN09": cn09, "CN10": cn10, "CN11": cn11}
+            "CN08": cn08, "CN09": cn09, "CN10": cn10, "CN11": cn11, "CN12": cn12}
 
 
 def prova(hooks: Path) -> list:
@@ -527,8 +549,15 @@ VELENI = [
     # Lo stato verso Herdr: sempre done (il difetto di #6594), nessuno stato, anche fuori da Herdr.
     ({"CN08"}, "continua.py", '    herdr("working" if continua or volo else "done")\n', '    herdr("done")\n'),
     ({"CN08"}, "continua.py", '    herdr("working" if continua or volo else "done")\n', ''),
-    ({"CN08"}, "continua.py", '    if not os.environ.get("HC_TERMINAL_ID") or os.environ.get("ARTURO_TITOLO_FIGLIO"):\n',
+    ({"CN08"}, "continua.py",
+     '    if not (os.environ.get("HC_TERMINAL_ID") or os.environ.get("CLAUDE_JOB_DIR")) or os.environ.get("ARTURO_TITOLO_FIGLIO"):\n',
      '    if False:\n'),
+    # La sessione in background (7/12/2026): la guardia di prima, che voleva HC_TERMINAL_ID.
+    ({"CN12"}, "continua.py",
+     '    if not (os.environ.get("HC_TERMINAL_ID") or os.environ.get("CLAUDE_JOB_DIR")) or os.environ.get("ARTURO_TITOLO_FIGLIO"):\n',
+     '    if not os.environ.get("HC_TERMINAL_ID") or os.environ.get("ARTURO_TITOLO_FIGLIO"):\n'),
+    ({"CN12"}, "continua.py", '    if not (os.environ.get("HC_TERMINAL_ID") or os.environ.get("CLAUDE_JOB_DIR")):\n        return False\n',
+     '    if not os.environ.get("HC_TERMINAL_ID"):\n        return False\n'),
     # Il lavoro in background (#7037): ignorato, o letto solo dai figli, o solo dal job.
     ({"CN10"}, "continua.py", "        volo = not continua and in_volo()\n", "        volo = False\n"),
     ({"CN10"}, "continua.py", "                return int(v.get(\"tasks\") or 0) + int(v.get(\"queued\") or 0) > 0\n",

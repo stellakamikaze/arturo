@@ -21,6 +21,7 @@ fi
 [[ "${ARTURO_NOTIFICA:-1}" == 0 ]] && exit 0
 DATI=$(cat 2>/dev/null)
 # Il tipo e la cartella dal JSON dello hook. Senza python3 resta solo il suono.
+export PYTHONIOENCODING=utf-8  # su Windows la pipe è in cp1252 (U08 di test_hook_utf8)
 LETTI=$(printf '%s' "$DATI" | python3 -c '
 import json, os, sys
 try:
