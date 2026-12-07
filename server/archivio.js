@@ -11,8 +11,13 @@ const SETUP_DAL = "2026-10-15";
 // server ha ricevuto il lotto, che il client non sceglie.
 // Dal 24/10/2026 lo stesso filtro vale per comandi, setup, versioni di Claude Code e aggiornamenti non applicati:
 // sono i numeri che decidono cosa correggere, e un id inventato li spostava come spostava le guardie.
-const VISTE = `installazione IN (SELECT installazione FROM eventi GROUP BY installazione
-  HAVING COUNT(DISTINCT ricevuto_giorno) >= ${Number(LIMITI.giorniGuardie)})`;
+// Dal 7/12/2026 (#7284) l'elenco si legge una volta per richiesta e entra nelle query come elenco fisso: la sottoquery
+// rileggeva tutta la tabella in ognuna delle venti query che la usano, e il 2/12 D1 ha superato i 5 milioni di righe lette.
+const SQL_VISTE = `SELECT installazione FROM eventi GROUP BY installazione
+  HAVING COUNT(DISTINCT ricevuto_giorno) >= ${Number(LIMITI.giorniGuardie)}`;
+// Lo stesso controllo dell'id che il server fa all'arrivo degli eventi (ID in logica.js): l'elenco entra nella query come
+// testo, e un id con un apice non ci deve mai arrivare.
+const ID_IN_QUERY = /^[A-Za-z0-9-]{8,64}$/;
 
 // Le installazioni di chi mantiene Arturo (revisione del 22/11/2026, A6): le prime 8 cifre dell'id, dalla var del Worker
 // INSTALLAZIONI_INTERNE. Fanno quasi metà delle sessioni, e spostavano i numeri che decidono cosa correggere: "Dove
@@ -25,7 +30,16 @@ export function interneValide(elenco) {
 
 export function archivio(db, { interne = [] } = {}) {
   const fuori = interneValide(interne);
-  const ESTERNE = fuori.length ? `${VISTE} AND substr(installazione, 1, 8) NOT IN (${fuori.map((x) => `'${x}'`).join(", ")})` : VISTE;
+  // I filtri VISTE ed ESTERNE, letti alla prima query che li usa. Una scrittura sugli eventi li fa rileggere.
+  let filtri = null;
+  const leggiFiltri = async () => {
+    if (filtri) return filtri;
+    const elenco = (await db.prepare(SQL_VISTE).all()).results.map((x) => x.installazione).filter((x) => ID_IN_QUERY.test(x));
+    const VISTE = `installazione IN (${elenco.map((x) => `'${x}'`).join(", ")})`;
+    const ESTERNE = fuori.length ? `${VISTE} AND substr(installazione, 1, 8) NOT IN (${fuori.map((x) => `'${x}'`).join(", ")})` : VISTE;
+    filtri = { VISTE, ESTERNE };
+    return filtri;
+  };
   return {
     // Gli eventi del giorno di un'installazione. Il totale di tutte sta nel contatore "eventi".
     async contaEventi(installazione, giorno) {
@@ -37,6 +51,7 @@ export function archivio(db, { interne = [] } = {}) {
       return !(await db.prepare("SELECT 1 AS x FROM eventi WHERE installazione = ? LIMIT 1").bind(installazione).first());
     },
     async scriviEventi(righe, ricevuto) {
+      filtri = null;
       const giorno = ricevuto.slice(0, 10);
       const insert = db.prepare(
         "INSERT INTO eventi (giorno, ricevuto_giorno, installazione, versione, sistema, evento, valore) VALUES (?, ?, ?, ?, ?, ?, ?)");
@@ -78,6 +93,7 @@ export function archivio(db, { interne = [] } = {}) {
     // La cancellazione chiesta dalla persona (20/11/2026, #4793): eventi, segnalazioni collegate e i contatori con l'id
     // nella chiave (rotta:<id> del giorno, setup-fine:<id> per sempre). Torna quanti eventi e i numeri delle segnalazioni.
     async dimentica(installazione) {
+      filtri = null;
       const n = await db.prepare("SELECT COUNT(*) AS n FROM eventi WHERE installazione = ?").bind(installazione).first();
       const s = await db.prepare("SELECT id FROM segnalazioni WHERE installazione = ? ORDER BY id").bind(installazione).all();
       await db.batch([
@@ -164,6 +180,7 @@ export function archivio(db, { interne = [] } = {}) {
     // attivo negli ultimi `finestra` giorni, e il primo giorno di ogni versione. Solo installazioni viste in più giorni.
     // Gli avvisi di ogni giorno guardano LIMITI.fermaGiorni; il riepilogo del lunedì LIMITI.fermaSettimanaGiorni (#5640).
     async indietro(al, finestra = LIMITI.fermaGiorni) {
+      const { VISTE } = await leggiFiltri();
       const tutte = async (sql, ...valori) => (await db.prepare(sql).bind(...valori).all()).results;
       const attive = await tutte(
         `SELECT e.installazione AS installazione, e.versione AS versione, m.ultima AS ultima FROM eventi e
@@ -201,6 +218,7 @@ export function archivio(db, { interne = [] } = {}) {
     },
     // Le installazioni attive negli ultimi LIMITI.fermaGiorni giorni con una versione che non è un rilascio (A14, 23/11/2026).
     async sconosciute(al) {
+      const { VISTE } = await leggiFiltri();
       return sconosciute((await db.prepare(
         `SELECT e.installazione AS installazione, e.versione AS versione, m.ultima AS ultima FROM eventi e
          JOIN (SELECT installazione, MAX(rowid) AS r, MAX(giorno) AS ultima FROM eventi
@@ -217,6 +235,7 @@ export function archivio(db, { interne = [] } = {}) {
     // 30 giorni, perché con poche installazioni una settimana non mostra niente. Dal 24/10/2026 vale per
     // tutto il blocco: prima setup e ritenzione contavano tutto lo storico, sotto un titolo che diceva 30 giorni.
     async miglioramento(al) {
+      const { ESTERNE } = await leggiFiltri();
       const tutte = async (sql, ...valori) => (await db.prepare(sql).bind(...valori).all()).results;
       const uno = async (sql, ...valori) => ((await db.prepare(sql).bind(...valori).first()) || { n: 0 }).n;
       const trenta = "giorno > date(?, '-30 day') AND giorno <= ?";
@@ -277,6 +296,7 @@ export function archivio(db, { interne = [] } = {}) {
     // note proposte e aperte e i salvataggi automatici. Stessa finestra di 30 giorni e stesso filtro VISTE del resto;
     // il primo /fine conta tutte le nate, come la ritenzione: una persona nuova al primo giorno è il caso che interessa.
     async memoria(al) {
+      const { ESTERNE } = await leggiFiltri();
       const tutte = async (sql, ...valori) => (await db.prepare(sql).bind(...valori).all()).results;
       const uno = async (sql, ...valori) => ((await db.prepare(sql).bind(...valori).first()) || { n: 0 }).n || 0;
       const trenta = "giorno > date(?, '-30 day') AND giorno <= ?";
@@ -384,6 +404,7 @@ export function archivio(db, { interne = [] } = {}) {
       };
     },
     async riepilogo(dal, al, { settimana = false } = {}) {
+      const { ESTERNE } = await leggiFiltri();
       const gruppo = async (evento) => (await db.prepare(
         "SELECT valore, COUNT(*) AS n FROM eventi WHERE evento = ? AND giorno > ? AND giorno <= ? GROUP BY valore ORDER BY n DESC LIMIT 20")
         .bind(evento, dal, al).all()).results;
@@ -436,6 +457,7 @@ export function archivio(db, { interne = [] } = {}) {
       await db.prepare("DELETE FROM contatori WHERE chiave LIKE 'segnala-ip:%' AND giorno < ?").bind(oggi).run();
     },
     async pulisci(prima) {
+      filtri = null;
       await db.batch([
         db.prepare("DELETE FROM eventi WHERE giorno < ?").bind(prima),
         db.prepare("DELETE FROM contatori WHERE giorno < ?").bind(prima),

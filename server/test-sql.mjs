@@ -639,7 +639,29 @@ const casi = {
     nuovo.db.exec(segna);
     const fatte = nuovo.db.prepare("SELECT name FROM d1_migrations ORDER BY name").all().map((r) => r.name);
     assert.deepEqual(fatte, file, "QM2 segna-migrazioni.sql non segna le migrazioni una volta ciascuna");
-  },  // Il tetto per IP delle segnalazioni (revisione di sicurezza del 5/12/2026): le impronte dei giorni passati se ne vanno
+  },
+  // Il filtro VISTE si legge una volta per richiesta (#7284, 7/12/2026): "Dove migliorare" fa una sola lettura delle
+  // installazioni viste, una scrittura di eventi la fa rifare, e un id con un apice arrivato nel database resta fuori.
+  async QV1() {
+    const base = d1();
+    let letture = 0;
+    const conta = { ...base, prepare: (sql) => { if (sql.includes("HAVING COUNT(DISTINCT ricevuto_giorno)")) letture += 1; return base.prepare(sql); } };
+    const a = archivio(conta);
+    const scrivi = (giorno, installazione) => a.scriviEventi(
+      [{ giorno, installazione, versione: "v1", sistema: "Darwin", evento: "claude", valore: "2.1.290" }], `${giorno}T10:00:00Z`);
+    await scrivi("2026-10-11", "aaaaaaaa");
+    await scrivi("2026-10-12", "aaaaaaaa");
+    base.db.exec("INSERT INTO eventi (giorno, ricevuto_giorno, installazione, versione, sistema, evento, valore) VALUES " +
+      "('2026-10-11', '2026-10-11', 'x'' OR 1=1 --', 'v1', 'Darwin', 'claude', '2.1.290'), " +
+      "('2026-10-12', '2026-10-12', 'x'' OR 1=1 --', 'v1', 'Darwin', 'claude', '2.1.290')");
+    assert.deepEqual((await a.miglioramento(AL)).claude, [{ valore: "2.1.290", n: 1 }], "QV1 l'id con l'apice entra nei conti");
+    assert.equal(letture, 1, "QV1 le installazioni viste si leggono più di una volta per richiesta");
+    await scrivi("2026-10-11", "bbbbbbbb");
+    await scrivi("2026-10-12", "bbbbbbbb");
+    assert.deepEqual((await a.miglioramento(AL)).claude, [{ valore: "2.1.290", n: 2 }], "QV1 dopo una scrittura il filtro resta quello vecchio");
+    assert.equal(letture, 2, "QV1 la scrittura non fa rileggere le installazioni viste");
+  },
+  // Il tetto per IP delle segnalazioni (revisione di sicurezza del 5/12/2026): le impronte dei giorni passati se ne vanno
   // col cron del mattino, quelle di oggi restano, e gli altri contatori non si toccano.
   async QP1() {
     const base = d1();

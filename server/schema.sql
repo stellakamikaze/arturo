@@ -11,6 +11,9 @@ CREATE TABLE IF NOT EXISTS eventi (
 CREATE INDEX IF NOT EXISTS eventi_giorno ON eventi (giorno, evento);
 CREATE INDEX IF NOT EXISTS eventi_installazione ON eventi (installazione, ricevuto_giorno);
 CREATE INDEX IF NOT EXISTS eventi_ricevuti ON eventi (ricevuto_giorno);
+-- Le query che cercano l'ultimo evento di un tipo per installazione (MAX(rowid) ... GROUP BY installazione) leggono
+-- solo le righe di quel tipo (#7284, 7/12/2026). Prima rileggevano tutta la tabella.
+CREATE INDEX IF NOT EXISTS eventi_evento ON eventi (evento, installazione, giorno);
 
 CREATE TABLE IF NOT EXISTS segnalazioni (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
