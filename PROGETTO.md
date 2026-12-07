@@ -41,7 +41,7 @@ Si prova con: `/system-audit` e un aggiornamento che non tocca i file della pers
 Cosa: Melchior, cosa Arturo ricorda: progetti, decisioni, errori, persone, preferenze.
 Dove: il motore in `bin/memoria.py` e negli hook di richiamo; le note nell'Orsa, in `~/.claude/data/memory/`; il contratto in `docs/memoria.md`.
 Porte: l'harness la legge a ogni messaggio e la scrive da /fine o quando la persona insegna un fatto; la persona la legge e la corregge come file.
-Si prova con: `/system-audit memoria`.
+Si prova con: il banco `tests/test_memoria.py` (Y01-Y25) e `arturo memoria cerca` su una nota vera.
 
 ### scrittura
 Cosa: la voce della persona nei testi che escono: regole, campioni, correzioni imparate dagli invii.

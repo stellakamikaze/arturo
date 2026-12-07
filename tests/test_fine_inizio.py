@@ -122,6 +122,9 @@ caso solo stanno in shared/ e /fine le fa leggere solo in quel caso: la sessione
 (fine-senza-progetto.md), la Scoperta da proporre (fine-scoperta.md), le uscite della coda (fine-coda-casi.md).
 Le regole dei todo stanno in fine-handoff.md, che la FASE 4 fa leggere sempre. Nessuna di queste parti resta
 copiata in commands/fine.md.
+F48 segnalazioni n. 122 e 132 (#7162, #7230, 7/12/2026): due /fine nello stesso minuto non scelgono lo stesso
+handoff, perché bin/handoff-nome.py salta al minuto libero; un /fine rilanciato riprende il suo. /fine fa leggere
+con Read l'handoff che esiste già prima di riscriverlo.
 
 Dal 3/11/2026 (#4190) /fine tiene in shared/ i blocchi di un caso solo: il modello dell'handoff
 (shared/fine-handoff.md) e il passo del worktree (shared/fine-worktree.md). F08, F13, F16 e F19 leggono
@@ -2156,6 +2159,44 @@ def test_f47(repo: Path) -> None:
             assert pezzo in corpo, f"F47 shared/{nome} non dice {pezzo!r}"
 
 
+def test_f48(repo: Path) -> None:
+    """Due /fine nello stesso minuto non scrivono lo stesso handoff (segnalazione n. 122, #7162)."""
+    fine = read(repo / "commands" / "fine.md")
+    assert "**Dove va l'handoff.**" in fine, "F48 manca la sezione dell'handoff"
+    codice = blocchi(fine.split("**Dove va l'handoff.**", 1)[1])[0]
+    assert "bin/handoff-nome.py" in codice, "F48 il blocco dell'handoff calcola il nome senza guardare i file che ci sono"
+    piatto = " ".join(fine.split())
+    assert "leggilo con Read prima" in piatto, "F48 /fine non fa leggere l'handoff che esiste già prima del Write (#7230)"
+    serve(repo, "bin/handoff-nome.py", "F48")
+
+    def prova(lab: Lab) -> None:
+        cl = lab.home / ".claude"
+        for cartella in ("bin", "hooks"):
+            shutil.copytree(repo / cartella, cl / cartella, ignore=shutil.ignore_patterns("__pycache__"))
+        hdir = lab.handoffs / "libro"
+        hdir.mkdir()
+        progetto = lab.progetti / "libro"
+        progetto.mkdir()
+        lab.git(progetto, "init", "-q")
+        adesso = time.time()
+        altri = [hdir / time.strftime("HANDOFF_%Y-%m-%d_%H-%M.md", time.localtime(adesso + 60 * m)) for m in range(3)]
+        for f in altri:
+            f.write_text("# Session Handoff\n- Sessione: s-altra\n## Ripartenza\nprima\n", encoding="utf-8")
+        r = lab.run([BASH, "-c", codice], cwd=progetto, CLAUDE_CODE_SESSION_ID="s-mia")
+        m = re.search(r"Handoff: (\S+)", r.stdout)
+        assert m, f"F48 il blocco di /fine non stampa l'handoff: {r.stdout!r} {r.stderr[-300:]!r}"
+        scelto = Path(m.group(1))
+        assert scelto.parent == hdir and re.fullmatch(r"HANDOFF_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}\.md", scelto.name), \
+            f"F48 nome dell'handoff fuori formato: {scelto}"
+        assert scelto not in altri and not scelto.exists(), \
+            f"F48 /fine sceglie l'handoff di un'altra sessione dello stesso minuto: {scelto.name}"
+        mio = hdir / "HANDOFF_2026-12-01_09-00.md"
+        mio.write_text("# Session Handoff\n- Sessione: s-mia\n", encoding="utf-8")
+        r = lab.run([BASH, "-c", codice], cwd=progetto, CLAUDE_CODE_SESSION_ID="s-mia")
+        assert f"Handoff: {mio}" in r.stdout, f"F48 un /fine rilanciato non riprende il suo handoff: {r.stdout!r}"
+    con_lab(repo, prova)
+
+
 TESTS = {"F01": test_f01, "F02": test_f02, "F03": test_f03, "F04": test_f04, "F05": test_f05,
          "F06": test_f06, "F07": test_f07, "F08": test_f08, "F09": test_f09, "F10": test_f10,
          "F11": test_f11, "F12": test_f12, "F13": test_f13, "F14": test_f14, "F15": test_f15,
@@ -2166,7 +2207,7 @@ TESTS = {"F01": test_f01, "F02": test_f02, "F03": test_f03, "F04": test_f04, "F0
          "F33": test_f33, "F34": test_f34, "F35": test_f35, "F36": test_f36, "F37": test_f37,
          "F38": test_f38, "F39": test_f39, "F40": test_f40, "F41": test_f41, "F42": test_f42,
          "F43": test_f43, "F44": test_f44, "F45": test_f45, "F46": test_f46,
-         "F47": test_f47}
+         "F47": test_f47, "F48": test_f48}
 
 
 def main() -> int:

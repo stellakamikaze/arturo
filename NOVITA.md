@@ -13,6 +13,19 @@ modo di lavorare.
 
 ---
 
+## 2026-12-07 — Due /fine nello stesso minuto scrivono due handoff
+
+**Cosa cambia**: due sessioni dello stesso progetto che chiudevano con `/fine` nello stesso minuto calcolavano
+lo stesso nome di handoff, e la seconda sovrascriveva la prima senza avviso (segnalazione n. 122). Ora la
+seconda prende il primo minuto libero dopo. Un `/fine` rilanciato nella stessa sessione riprende il suo
+handoff, come prima. In più `/fine` legge l'handoff che esiste già prima di riscriverlo: Claude Code rifiutava
+il primo tentativo di scrittura su un file non letto (segnalazione n. 132).
+
+**Il principio dietro**: un handoff è il punto di ripresa di una sessione, e nessuna sessione cancella quello di
+un'altra.
+
+**A chi serve**: a chi lavora con più sessioni sullo stesso progetto.
+
 ## 2026-12-06 — Il link di caricamento di Higgsfield arriva intero
 
 **Cosa cambia**: la redazione dei segreti non tocca più un link presigned, cioè un link già firmato per caricare
