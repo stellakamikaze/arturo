@@ -13,6 +13,21 @@ modo di lavorare.
 
 ---
 
+## 2026-12-08 — Meno todo inventati da Claude
+
+**Cosa cambia**: un todo quasi uguale a uno aperto dello stesso progetto non nasce più. `arturo todo aggiungi`
+esce 4 e dice il numero di quello aperto: la cosa nuova va come nota su quello, o con `--forza` se è un lavoro
+diverso. Quello che scrivi tu dalla pagina dei todo passa sempre. I todo di Claude fermi da più di 30 giorni
+scadono da soli a `/inizio`: diventano scartati col motivo "scaduto", e `arturo todo riprendi ID` ne riapre uno.
+I tuoi todo non scadono mai. `/fine` crea al massimo 3 todo nuovi e unisce i rilievi di una revisione in uno.
+
+**Il principio dietro**: Arturo creava più todo di quanti ne chiudesse, quasi tutti per sé. Una lista che
+cresce da sola smette di dire cosa conta.
+
+**A chi serve**: a chi usa `/fine` ogni giorno e vede crescere la lista dei todo di Claude.
+
+---
+
 ## 2026-12-08 — Arturo non passa più all'inglese a metà lavoro
 
 **Cosa cambia**: quando Claude lavora a lungo senza scriverti, Claude Code gli manda un avviso in inglese

@@ -66,7 +66,8 @@ sessione aperta prima dell'aggiornamento.
 | `progetti` | quanti todo aperti, scaduti, fermi e chiusi ha ogni progetto |
 | `progetto` | il progetto della cartella in cui sei: quello che usa `aggiungi` |
 | `mostra ID` | un todo con note e storia |
-| `aggiungi "titolo" [campi] [--note "testo"]` | un todo nuovo |
+| `aggiungi "titolo" [campi] [--note "testo"]` | un todo nuovo; uscita 4 se un todo aperto del progetto è quasi uguale: metti una `nota` su quello, `--forza` solo se la persona lo vuole separato |
+| `scadi [--giorni 30] [--prova]` | scarta i todo di Claude fermi da più di 30 giorni; `riprendi ID` ne riapre uno |
 | `modifica ID [campi] [--titolo "nuovo"]` | cambia i campi indicati (`--scadenza ""` la toglie) |
 | `inizia ID` | lo segna "in corso" |
 | `fatto ID` · `scarta ID "motivo"` | lo chiude, fatto o senza farlo |

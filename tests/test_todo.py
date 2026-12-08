@@ -36,6 +36,8 @@ la barra dei chiusi; tutto sta in CP850. Veleni a mano: titolo() senza "── "
 Sulla base b8eff39 ogni controllo deve fallire.
 T30 fuori da git il progetto è la cartella della base dei progetti, o una cartella con i suoi handoff;
 stato --togli toglie la riga sbagliata (#5845).
+T31 un todo quasi uguale a uno aperto non nasce: uscita 4, --forza lo scrive (#7358). T32 scadi scarta i todo
+di Claude fermi da 30 giorni (#7358).
 """
 from __future__ import annotations
 
@@ -918,6 +920,66 @@ def test_t30(repo: Path) -> None:
     con_casa(repo, prova)
 
 
+def test_t31(repo: Path) -> None:
+    """Freno ai todo generati (8/12/2026, #7358): un todo quasi uguale a uno aperto dello stesso progetto non nasce.
+    La CLI esce 4 e dice il numero di quello aperto; --forza lo scrive. Non frenano: un altro progetto, un todo
+    chiuso, un numero diverso nel titolo, l'impronta di /monitor e la pagina web (scrive la persona)."""
+    def prova(c: Casa) -> None:
+        c.cli("aggiungi", "Correggere il gate di rilascio su Windows", "--progetto", "arturo", "--chi", "io")  # 1
+        r = c.cli("aggiungi", "Correggere su Windows il gate di rilascio", "--progetto", "arturo", ok=False)
+        assert r.returncode == 4 and "#1" in r.stderr, f"T31 il doppione non esce 4 col numero: {r.returncode} {r.stderr!r}"
+        assert list(c.aperti()) == [1], f"T31 il doppione è scritto lo stesso: {list(c.aperti())}"
+        c.cli("aggiungi", "Correggere su Windows il gate di rilascio", "--progetto", "sito")                 # 2
+        c.cli("aggiungi", "Correggere su Windows il gate di rilascio", "--progetto", "arturo", "--forza")   # 3
+        c.cli("aggiungi", "Correggere il gate di rilascio, Windows", "--progetto", "arturo",
+              "--chiave", "0123abcd")                                                                     # 4
+        c.cli("aggiungi", "Leggere la segnalazione n. 91", "--progetto", "arturo")                         # 5
+        c.cli("aggiungi", "Leggere la segnalazione n. 92", "--progetto", "arturo")                         # 6
+        c.cli("aggiungi", "Web 1", "--progetto", "arturo")                                                 # 7
+        c.cli("aggiungi", "Cli 1", "--progetto", "arturo")                                                 # 8
+        assert sorted(c.aperti()) == list(range(1, 9)), f"T31 un todo lecito è frenato: {sorted(c.aperti())}"
+        for n in ("1", "3", "4"):
+            c.cli("fatto", n)
+        c.cli("aggiungi", "Correggere il gate di rilascio su Windows", "--progetto", "arturo")              # 9
+        assert 9 in c.aperti(), "T31 un todo chiuso frena ancora"
+    con_casa(repo, prova)
+    web = read(repo / "bin" / "arturo_web.py")
+    assert re.search(r"ts\.aggiungi\(campi, forza=True\)", web), "T31 la pagina web non scrive con forza"
+
+
+def test_t32(repo: Path) -> None:
+    """Scadenza (8/12/2026, #7358): `todo scadi` scarta i todo di Claude senza un passo da più di 30 giorni, col
+    motivo "scaduto". Restano i todo della persona, i fermi e i recenti. --prova non scrive. Con una fonte esterna
+    la CLI non inoltra scadi. /inizio lo lancia."""
+    st = store(repo)
+    with tempfile.TemporaryDirectory() as tmp:
+        file = Path(tmp) / "eventi.jsonl"
+        with mock.patch.dict(os.environ, {"ARTURO_OGGI": "2026-12-08"}):
+            with mock.patch.object(st, "_adesso", lambda: "2026-09-01T10:00:00+00:00"):
+                st.aggiungi({"titolo": "Riscrivere la sonda", "progetto": "a", "chi": "io"}, file)        # 1 scade
+                st.aggiungi({"titolo": "Rinnovare il dominio", "progetto": "a", "chi": "tu"}, file)       # 2 persona
+                st.aggiungi({"titolo": "Provare il banco", "progetto": "b", "chi": "io"}, file)           # 3 fermo
+                st.registra(3, "stato", {"stato": "fermo", "motivo": "aspetta il Mac"}, file)
+                st.aggiungi({"titolo": "Pulire le cartelle", "progetto": "b", "chi": "io"}, file)         # 4 scade
+            with mock.patch.object(st, "_adesso", lambda: "2026-11-20T10:00:00+00:00"):
+                st.aggiungi({"titolo": "Portare il pannello", "progetto": "a", "chi": "io"}, file)       # 5 recente
+            prima = file.read_bytes()
+            vecchi = st.scadi(file, prova=True)
+            assert [(t["id"], g) for t, g in vecchi] == [(1, 98), (4, 98)], f"T32 candidati: {vecchi}"
+            assert file.read_bytes() == prima, "T32 --prova ha scritto"
+            st.scadi(file)
+            todo = {t["id"]: t for t in st.carica(file)[0].values()}
+            assert {n for n, t in todo.items() if t["stato"] == "scartato"} == {1, 4}, \
+                f"T32 scartati: {[(n, t['stato']) for n, t in todo.items()]}"
+            assert todo[1]["motivo"] == "scaduto: fermo da 98 giorni", f"T32 motivo: {todo[1]['motivo']!r}"
+            assert st.scadi(file) == [], "T32 il secondo giro scade ancora"
+    cli = modulo(repo, "arturo")
+    esterna = [sys.executable, "-c", "raise SystemExit(9)"]
+    with mock.patch.object(cli.ts, "comando_fonte", lambda file=None: esterna), redirect_stdout(io.StringIO()):
+        assert cli.todo(["scadi"]) == 0, "T32 scadi inoltrato alla fonte esterna"
+    assert "arturo todo scadi" in read(repo / "commands" / "inizio.md"), "T32 /inizio non lancia scadi"
+
+
 TESTS = {
     "T01": test_t01, "T02": test_t02, "T03": test_t03, "T04": test_t04, "T05": test_t05,
     "T06": test_t06, "T07": test_t07, "T08": test_t08, "T09": test_t09, "T10": test_t10,
@@ -925,6 +987,7 @@ TESTS = {
     "T16": test_t16, "T17": test_t17, "T18": test_t18, "T19": test_t19,
     "T21": test_t21, "T22": test_t22, "T23": test_t23, "T24": test_t24, "T25": test_t25,
     "T26": test_t26, "T27": test_t27, "T28": test_t28, "T29": test_t29, "T30": test_t30,
+    "T31": test_t31, "T32": test_t32,
 }
 
 
