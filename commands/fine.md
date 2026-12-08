@@ -13,8 +13,7 @@ anche gli opzionali in fondo. `salva` dà il sì alle note rimaste in `## Note i
 vecchi, tranne il `CLAUDE.md` personale: le note nuove si salvano già da sole (FASE 8).
 
 Tre regole per tutte le fasi:
-- **Dentro /fine non si sviluppa.** Un gap, un fix o un test rosso che la sessione non ha chiuso diventa un
-  todo con un numero, col freno alla nascita della FASE 4.
+- **Dentro /fine non si sviluppa.** Un gap, un fix o un test rosso diventa un todo con un numero.
 - **/fine si può rilanciare senza danni.** L'handoff si riscrive, un todo che c'è non si ricrea, un commit vuoto non parte.
 - **Un destino incerto non ferma la chiusura.** Il file resta dov'è e l'handoff dice dove sta.
 
@@ -80,8 +79,7 @@ sessione riceve un esito nell'handoff (mandata, da mandare, scartata).
 ## FASE 3 · Completezza, validate, commit del progetto
 
 - **Completezza.** Confronta l'obiettivo con i deliverable. Con codice toccato lancia l'agente
-  `structural-completeness-reviewer`. Un gap che si chiude in pochi minuti lo chiudi prima del commit. Gli
-  altri gap vanno in un solo todo della sessione, con l'elenco nelle note.
+  `structural-completeness-reviewer`. I gap aperti vanno in un solo todo.
 - **Validate.** Applica `~/.claude/shared/validation-gate.md` con **mode=quick** (tsc, test, console.log).
   Verde: commit. Rosso: il codice toccato resta fuori e l'errore esatto diventa un todo. Non committare
   il codice rosso e non correggerlo qui. Un esito inconclusivo non è verde.
@@ -114,17 +112,7 @@ fallito, quali todo vecchi chiudere, quali bozze aspettano un esito, cosa non ha
 `~/.claude/shared/fine-handoff.md`: modello e regole della tabella.
 
 **Todo.** Prima dell'handoff porta gli item nell'archivio `~/.claude/data/todo/eventi.jsonl`, che
-sopravvive alla sessione e che `/inizio` rilegge. `TaskList` vale solo per questa sessione.
-
-**Freno alla nascita** (8/12/2026: Arturo creava più todo di quanti ne chiudesse). Un todo nuovo nasce solo così:
-- un passo di Claude, piccolo e reversibile, si fa nella sessione e non diventa un todo;
-- più rilievi della stessa sessione o della stessa revisione vanno in **un solo todo**, con l'elenco nelle note;
-- una cosa detta di sfuggita diventa un todo solo se la persona lo chiede o se blocca un passo;
-- le prove a mano per la persona vanno nel todo "Prove da fare": se c'è già, la prova nuova è una `nota`;
-- al massimo **3 todo nuovi** per /fine: oltre, li unisci in uno.
-
-`todo aggiungi` esce 4 se nello stesso progetto c'è un todo aperto quasi uguale: aggiungi una `nota` a quello.
-`--forza` solo per un lavoro davvero diverso. I todo di Claude fermi da 30 giorni scadono da soli a `/inizio`.
+`/inizio` rilegge. `TaskList` vale solo qui. Al massimo 3 todo nuovi: freno in `fine-handoff.md`.
 
 ```bash
 # Il progetto lo calcola la CLI dalla cartella. Comando intero su ogni riga, tilde fuori dalle virgolette:

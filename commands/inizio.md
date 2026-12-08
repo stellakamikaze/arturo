@@ -284,6 +284,10 @@ il confronto e il pannello.
 python3 ~/.claude/bin/arturo apertura
 ```
 
+Poi lancia `python3 ~/.claude/bin/arturo todo scadi`: scarta i todo di Claude fermi da più di 30 giorni,
+in tutti i progetti, col motivo "scaduto". I todo della persona non scadono. Se la riga dice "Scaduti",
+mettila nel "Da allora" con i numeri: `arturo todo riprendi ID` ne riapre uno.
+
 Le sezioni escono in quest'ordine:
 - `PROGETTO`: il progetto dei todo della cartella.
 - `TODO DEL PROGETTO`: la lista che hai già dalla FASE 1, con gli avvisi di rinumerazione.
@@ -297,7 +301,8 @@ Le sezioni escono in quest'ordine:
    chiudilo con `python3 ~/.claude/bin/arturo todo fatto ID --titolo-atteso="titolo"` e dillo
    alla persona nel "Da allora". I todo di "generale" non si confrontano con il git log del progetto.
 2. Un item della tabella `## Task Pendenti` senza ID e senza todo (handoff di una versione
-   precedente) diventa un todo con `arturo todo aggiungi`. Un todo già chiuso non si ricrea.
+   precedente) diventa un todo con `arturo todo aggiungi`. Un todo già chiuso non si ricrea. Con
+   l'uscita 4 c'è già un todo aperto quasi uguale: metti la cosa nuova come nota su quello.
 3. Non creare task di sessione (`TaskCreate`) all'apertura: si crea solo quello che la persona
    sceglie di riprendere.
 

@@ -41,6 +41,8 @@ VERBI = (
     ("progetto", "il progetto della cartella in cui sei: quello che usa aggiungi"),
     ("mostra ID", "un todo con note e storia"),
     ('aggiungi "titolo" [--dopo N]', "un todo nuovo; con --dopo aspetta il todo N (anche N,M)"),
+    ('aggiungi "titolo" --forza', "lo scrive anche se un todo aperto del progetto è quasi uguale"),
+    ("scadi [--giorni 30] [--prova]", "scarta i todo di Claude fermi da più di 30 giorni"),
     ("chiavi [--json]", "le impronte che /monitor ha dato ai todo, per non creare doppioni"),
     ("modifica ID", "cambia uno o più campi"),
     ("inizia ID", "lo segna in corso"),
@@ -265,6 +267,7 @@ def parser() -> argparse.ArgumentParser:
             c.add_argument("--note")
             c.add_argument("--dopo", default="")
             c.add_argument("--chiave")
+            c.add_argument("--forza", action="store_true")
         else:
             c.add_argument("id")
             c.add_argument("--titolo")
@@ -298,6 +301,9 @@ def parser() -> argparse.ArgumentParser:
     c.add_argument("id")
     c.add_argument("altro")
     c.add_argument("--togli", action="store_true")
+    c = comando("scadi")
+    c.add_argument("--giorni", type=int, default=ts.GIORNI_SCADENZA)
+    c.add_argument("--prova", action="store_true")
     c = comando("stato")
     c.add_argument("riga", nargs="?", default=None)
     c.add_argument("--progetto")
@@ -387,6 +393,10 @@ def todo(argv: list) -> int:
         # fonte già tradotto nello slug di /inizio e /fine (INI-2). Dopo un "--" separato restano argomenti.
         if argv and argv[0] == "progetto":
             print(progetto_corrente())
+            return 0
+        if argv and argv[0] == "scadi":
+            # /inizio lo lancia a ogni apertura: una fonte esterna ha la sua scadenza, coi suoi tempi (8/12/2026).
+            print("I todo stanno in una fonte esterna (fonte-task.local): la scadenza la fa lei.")
             return 0
         fine = argv.index("--") if "--" in argv else len(argv)
         testa = argv[:fine]
@@ -518,7 +528,13 @@ def todo(argv: list) -> int:
         campi = campi_da(args)
         campi.setdefault("progetto", progetto_corrente())
         try:
-            t = ts.aggiungi(campi, dopo=[n for n in re.split(r"[,\s]+", args.dopo) if n], chiave=args.chiave)
+            t = ts.aggiungi(campi, dopo=[n for n in re.split(r"[,\s]+", args.dopo) if n], chiave=args.chiave,
+                            forza=args.forza)
+        except ts.Simile as gemello:
+            # Exit 4: non è scritto niente. Chi scrive aggiunge una nota a quello aperto, o rilancia con --forza.
+            print(f"Non aggiunto: {gemello}.\n  nota: arturo todo nota {gemello.todo['id']} \"cosa c'è di nuovo\"",
+                  file=sys.stderr)
+            return 4
         except ts.GiaPresente as doppio:
             # Exit 0: il todo c'è, ed è quello che chi scrive voleva. Il numero serve a /monitor per la sua dedup.
             print(json.dumps(dict(ts.esporta(doppio.todo, todo_map), gia_presente=True), ensure_ascii=False)
@@ -529,6 +545,17 @@ def todo(argv: list) -> int:
         print(json.dumps(ts.esporta(t, ts.carica()[0]), ensure_ascii=False) if args.json
               else f"Aggiunto #{t['id']}: {t['titolo']} ({t['progetto']})"
               + (f", scadenza {t['scadenza']}" if t.get("scadenza") else ""))
+        return 0
+
+    if cmd == "scadi":
+        vecchi = ts.scadi(giorni=args.giorni, prova=args.prova)
+        if not vecchi:
+            print(f"Nessun todo di Claude fermo da più di {args.giorni} giorni.")
+        else:
+            verbo = "Da scadere" if args.prova else "Scaduti"
+            print(f"{verbo} {len(vecchi)} todo di Claude fermi da più di {args.giorni} giorni: "
+                  + ", ".join(f"#{t['id']} ({g} g)" for t, g in vecchi)
+                  + ("" if args.prova else ". Per riaprirne uno: arturo todo riprendi ID"))
         return 0
 
     if cmd == "chiavi":

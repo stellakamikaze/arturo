@@ -100,9 +100,13 @@ def _parole(titolo: str) -> set:
 
 
 def simile(a: str, b: str) -> float:
-    """Quanto due titoli si somigliano, da 0 a 1: parole in comune sul totale (i numeri contano sempre)."""
+    """Quanto due titoli si somigliano, da 0 a 1: parole in comune sul totale (i numeri contano sempre).
+
+    Serve almeno una parola in comune che non sia un numero: "Web 1" e "Cli 1" non si somigliano."""
     pa, pb = _parole(a), _parole(b)
-    return len(pa & pb) / len(pa | pb) if pa and pb else 0.0
+    if not any(not w.isdigit() for w in pa & pb):
+        return 0.0
+    return len(pa & pb) / len(pa | pb)
 
 
 def gemello_aperto(todo: dict, progetto: str, titolo: str):
@@ -635,7 +639,8 @@ def _evento(tipo: str, uid: str, dati: dict, **altro) -> dict:
     return {"v": VERSIONE_EVENTI, "ts": _adesso(), "ev": uuid.uuid4().hex, "todo": uid, "tipo": tipo, "dati": dati, **altro}
 
 
-def aggiungi(campi: dict, file: Path | None = None, dopo: list | None = None, chiave: str | None = None) -> dict:
+def aggiungi(campi: dict, file: Path | None = None, dopo: list | None = None, chiave: str | None = None,
+             forza: bool = False) -> dict:
     """Un todo nuovo. `dopo` sono i numeri dei todo che deve aspettare: la catena nasce insieme al todo.
 
     Crea e legami si scrivono in una sola volta, sotto il lucchetto: un numero che non esiste ferma
@@ -643,6 +648,10 @@ def aggiungi(campi: dict, file: Path | None = None, dopo: list | None = None, ch
 
     `chiave` è l'impronta di /monitor: se un todo l'ha già, anche chiuso o scartato, solleva GiaPresente e non
     scrive. Così la stessa email letta in due giri non diventa due todo.
+
+    Senza `chiave` e senza `forza`, un todo aperto dello stesso progetto con un titolo quasi uguale
+    (SOGLIA_SIMILE) solleva Simile e non scrive: la cosa nuova va come nota su quello (8/12/2026).
+    `forza` lo scrive lo stesso, ed è la via della persona che scrive dal pannello o dalla pagina.
     """
     file = file or percorso()
     dati = normalizza(campi)
@@ -656,6 +665,10 @@ def aggiungi(campi: dict, file: Path | None = None, dopo: list | None = None, ch
         doppio = next((t for t in todo.values() if chiave and chiave in t["chiavi"]), None)
         if doppio:
             raise GiaPresente(doppio)
+        if chiave is None and not forza:
+            gemello = gemello_aperto(todo, dati.get("progetto") or "generale", dati["titolo"])
+            if gemello:
+                raise Simile(gemello)
         attesi = []
         for n in dopo or []:
             altro = per_id(todo, n)
@@ -882,6 +895,29 @@ def fermi_da(todo: dict, progetto: str, soglia: int = 3) -> list:
         if g > soglia:
             fermi.append((t, g))
     return sorted(fermi, key=lambda x: (-x[1], x[0]["id"]))
+
+
+def scadi(file: Path | None = None, giorni: int = GIORNI_SCADENZA, prova: bool = False) -> list:
+    """Scarta i todo di Claude senza un passo da più di `giorni` giorni, in ogni progetto: [(todo, giorni)].
+
+    Freno ai todo generati (8/12/2026): un todo "io" fermo da un mese non è più lavoro, ed era il grosso
+    dell'arretrato. Contano gli stessi di fermi_da. Diventano scartati col motivo "scaduto: fermo da N giorni",
+    e `riprendi` li riapre. I todo della persona non scadono mai: decide lei. Con `prova` non scrive niente.
+    """
+    file = file or percorso()
+    todo, _ = carica(file)
+    vecchi = sorted((x for p in {t["progetto"] for t in todo.values()} for x in fermi_da(todo, p, giorni)),
+                    key=lambda x: x[0]["id"])
+    if prova or not vecchi:
+        return vecchi
+    with Lucchetto(file):
+        todo, _ = carica(file)  # riletto sotto il lucchetto: chi si è mosso nel frattempo resta com'è
+        vecchi = [(t, g) for t, g in vecchi if todo.get(t["uid"], {}).get("mosso") == t["mosso"]]
+        eventi = [_evento("stato", t["uid"], {"stato": "scartato", "motivo": f"scaduto: fermo da {g} giorni"})
+                  for t, g in vecchi]
+        if eventi:
+            _scrivi_molti(eventi, file)
+    return vecchi
 
 
 def da_dove(todo: dict, progetto: str | None = None):

@@ -221,7 +221,7 @@ def esegui(stato: Stato, richiesta: dict) -> dict:
             campi = dict(richiesta["campi"])
             if not campi.get("progetto", "").strip():
                 campi["progetto"] = "generale"
-            t = ts.aggiungi(campi)
+            t = ts.aggiungi(campi, forza=True)  # lo scrive la persona: il freno ai doppioni vale per Claude
             messaggio = "Aggiunto"
             annulla = {"azione": "ripristina", "id": t["id"], "titolo_atteso": t["titolo"],
                        "stato": "scartato", "motivo": MOTIVO_TOLTO,
