@@ -372,8 +372,9 @@ VELENI = (
     ("TP22", [("settings.json", "Scrivile in italiano, in una riga", "Scrivile in una riga")], "avviso inglese"),
 )
 
-# Casi che sulla base 40d4e4a sono verdi: lì il README citava solo comandi veri. TP09 lo prova il suo veleno.
-SENZA_BASE = {"TP09"}
+# Casi che sulla base 40d4e4a sono verdi: lì il README citava solo comandi veri. TP17 lo prova il suo veleno.
+# Era TP09 prima della rinumerazione del 5/12 (9d3afd5): il nome qui era rimasto quello vecchio.
+SENZA_BASE = {"TP17"}
 FILE = ("ROADMAP.md", "README.md", "NOVITA.md", "bin/arturo", "settings.json", "shared/metodo.md", "commands/setup.md",
         "docs/come-e-fatto.md", "docs/migrazione.md", "bin/migra.py", "bin/impostazioni.py", "SECURITY.md",
         "shared/lavori-lunghi.md", "shared/setup-claude-md.md", "shared/setup-herdr.md", "tests/test_migra_2026_11_05.py") + PUBBLICI
