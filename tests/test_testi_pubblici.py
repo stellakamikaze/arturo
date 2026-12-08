@@ -329,7 +329,9 @@ def test_tp21(repo: Path) -> None:
 def test_tp22(repo: Path) -> None:
     # 8/12/2026: il testo inglese dell'avviso di silenzio arriva dal server (tengu_hushed_lark_text); la
     # variabile lo sostituisce (provato con claude -p --settings su 2.1.339).
-    env = json.loads(read(repo / "settings.json")).get("env", {})
+    # Sulla base della controprova settings.json non c'è: il caso deve andare rosso, non rompersi.
+    grezzo = read(repo / "settings.json")
+    env = json.loads(grezzo).get("env", {}) if grezzo.strip() else {}
     testo = env.get("CLAUDE_CODE_SILENT_TURN_REMINDER_TEXT", "")
     assert "in italiano" in testo, "TP22 settings.json non sostituisce l'avviso inglese di Claude Code"
 

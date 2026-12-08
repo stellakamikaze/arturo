@@ -288,6 +288,14 @@ Poi lancia `python3 ~/.claude/bin/arturo todo scadi`: scarta i todo di Claude fe
 in tutti i progetti, col motivo "scaduto". I todo della persona non scadono. Se la riga dice "Scaduti",
 mettila nel "Da allora" con i numeri: `arturo todo riprendi ID` ne riapre uno.
 
+**Il lunedì** lancia anche `python3 ~/.claude/bin/arturo todo settimana`
+e `python3 ~/.claude/bin/arturo todo decisioni`. `settimana` tiene in "settimana" al massimo 15 todo della persona:
+i più fermi senza scadenza vicina passano in "più avanti", e `arturo todo su ID` ne riporta uno. `decisioni`
+elenca i suoi todo da decidere, scaduti o fermi da 45 giorni, al massimo 10. Mostrali prima della ripartenza in
+un solo elenco numerato: titolo, progetto, motivo. L'ultima riga chiede **tieni 1 4 · scarta 2 · rimanda il
+resto**. Ogni risposta diventa `arturo todo decidi ID tieni|scarta|rimanda`. Una voce senza risposta resta com'è.
+Con "Nessuna decisione in attesa." non mostri niente.
+
 Le sezioni escono in quest'ordine:
 - `PROGETTO`: il progetto dei todo della cartella.
 - `TODO DEL PROGETTO`: la lista che hai già dalla FASE 1, con gli avvisi di rinumerazione.

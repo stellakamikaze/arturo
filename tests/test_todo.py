@@ -922,8 +922,8 @@ def test_t30(repo: Path) -> None:
 
 def test_t31(repo: Path) -> None:
     """Freno ai todo generati (8/12/2026, #7358): un todo quasi uguale a uno aperto dello stesso progetto non nasce.
-    La CLI esce 4 e dice il numero di quello aperto; --forza lo scrive. Non frenano: un altro progetto, un todo
-    chiuso, un numero diverso nel titolo, l'impronta di /monitor e la pagina web (scrive la persona)."""
+    La CLI esce 4 e dice il numero di quello aperto; --forza lo scrive. Frena anche un'impronta nuova di /monitor
+    (#7364). Non frenano: un altro progetto, un todo chiuso, un numero diverso nel titolo e la pagina web."""
     def prova(c: Casa) -> None:
         c.cli("aggiungi", "Correggere il gate di rilascio su Windows", "--progetto", "arturo", "--chi", "io")  # 1
         r = c.cli("aggiungi", "Correggere su Windows il gate di rilascio", "--progetto", "arturo", ok=False)
@@ -931,17 +931,19 @@ def test_t31(repo: Path) -> None:
         assert list(c.aperti()) == [1], f"T31 il doppione è scritto lo stesso: {list(c.aperti())}"
         c.cli("aggiungi", "Correggere su Windows il gate di rilascio", "--progetto", "sito")                 # 2
         c.cli("aggiungi", "Correggere su Windows il gate di rilascio", "--progetto", "arturo", "--forza")   # 3
-        c.cli("aggiungi", "Correggere il gate di rilascio, Windows", "--progetto", "arturo",
-              "--chiave", "0123abcd")                                                                     # 4
-        c.cli("aggiungi", "Leggere la segnalazione n. 91", "--progetto", "arturo")                         # 5
-        c.cli("aggiungi", "Leggere la segnalazione n. 92", "--progetto", "arturo")                         # 6
-        c.cli("aggiungi", "Web 1", "--progetto", "arturo")                                                 # 7
-        c.cli("aggiungi", "Cli 1", "--progetto", "arturo")                                                 # 8
-        assert sorted(c.aperti()) == list(range(1, 9)), f"T31 un todo lecito è frenato: {sorted(c.aperti())}"
-        for n in ("1", "3", "4"):
+        # Dal #7364 frena anche l'impronta nuova di /monitor: la stessa cosa da un'altra email.
+        r = c.cli("aggiungi", "Correggere il gate di rilascio, Windows", "--progetto", "arturo",
+                  "--chiave", "0123abcd", ok=False)
+        assert r.returncode == 4 and "#1" in r.stderr, f"T31 l'impronta nuova non frena: {r.returncode} {r.stderr!r}"
+        c.cli("aggiungi", "Leggere la segnalazione n. 91", "--progetto", "arturo")                         # 4
+        c.cli("aggiungi", "Leggere la segnalazione n. 92", "--progetto", "arturo")                         # 5
+        c.cli("aggiungi", "Web 1", "--progetto", "arturo")                                                 # 6
+        c.cli("aggiungi", "Cli 1", "--progetto", "arturo")                                                 # 7
+        assert sorted(c.aperti()) == list(range(1, 8)), f"T31 un todo lecito è frenato: {sorted(c.aperti())}"
+        for n in ("1", "3"):
             c.cli("fatto", n)
-        c.cli("aggiungi", "Correggere il gate di rilascio su Windows", "--progetto", "arturo")              # 9
-        assert 9 in c.aperti(), "T31 un todo chiuso frena ancora"
+        c.cli("aggiungi", "Correggere il gate di rilascio su Windows", "--progetto", "arturo")              # 8
+        assert 8 in c.aperti(), "T31 un todo chiuso frena ancora"
     con_casa(repo, prova)
     web = read(repo / "bin" / "arturo_web.py")
     assert re.search(r"ts\.aggiungi\(campi, forza=True\)", web), "T31 la pagina web non scrive con forza"
@@ -980,6 +982,129 @@ def test_t32(repo: Path) -> None:
     assert "arturo todo scadi" in read(repo / "commands" / "inizio.md"), "T32 /inizio non lancia scadi"
 
 
+def test_t33(repo: Path) -> None:
+    """Un filo, un todo e chi apre chiude (#7364). Un'impronta già aperta lascia la nota "di nuovo il …", una
+    sola al giorno, e non crea niente. `chiudi --chiave` chiude il todo aperto con quell'impronta; un secondo
+    chiudi non trova niente e non sbaglia. Un'impronta su un todo chiuso non lo tocca."""
+    st = store(repo)
+    with tempfile.TemporaryDirectory() as tmp:
+        file = Path(tmp) / "eventi.jsonl"
+        with mock.patch.dict(os.environ, {"ARTURO_OGGI": "2026-12-09"}):
+            st.aggiungi({"titolo": "CI rossa su main", "progetto": "a", "chi": "io"}, file, chiave="0123abcd")
+            for _ in range(2):
+                try:
+                    st.aggiungi({"titolo": "CI rossa su main, di nuovo", "progetto": "a"}, file, chiave="0123abcd")
+                    raise AssertionError("T33 la chiave ripetuta crea un todo")
+                except st.GiaPresente as doppio:
+                    assert doppio.todo["id"] == 1, f"T33 GiaPresente su un altro todo: {doppio.todo['id']}"
+            todo = {t["id"]: t for t in st.carica(file)[0].values()}
+            assert list(todo) == [1], f"T33 todo creati: {list(todo)}"
+            assert [n["testo"] for n in todo[1]["note"]] == ["di nuovo il 9/12/2026"], \
+                f"T33 note sul todo aperto: {todo[1]['note']}"
+            assert todo[1]["mosso"] == todo[1]["creato"], "T33 la nota sposta il todo"
+            chiuso = st.chiudi_chiave("0123abcd", "CI di nuovo verde", file)
+            assert chiuso and chiuso["stato"] == "fatto" and chiuso["motivo"] == "CI di nuovo verde", \
+                f"T33 chiudi --chiave: {chiuso}"
+            assert st.chiudi_chiave("0123abcd", "", file) is None, "T33 il secondo chiudi trova ancora un todo"
+            with mock.patch.dict(os.environ, {"ARTURO_OGGI": "2026-12-10"}):
+                try:
+                    st.aggiungi({"titolo": "CI rossa su main", "progetto": "a"}, file, chiave="0123abcd")
+                except st.GiaPresente:
+                    pass
+            assert len(st.carica(file)[0][chiuso["uid"]]["note"]) == 1, "T33 nota scritta su un todo chiuso"
+
+    def prova(c: Casa) -> None:
+        c.cli("aggiungi", "Bando scaduto", "--progetto", "a", "--chiave", "89abcdef")
+        r = c.cli("chiudi", "--chiave", "89abcdef", "--motivo", "bando chiuso")
+        assert "Chiuso #1" in r.stdout and not c.aperti(), f"T33 CLI chiudi: {r.stdout!r}"
+        assert "Nessun todo aperto" in c.cli("chiudi", "--chiave", "89abcdef").stdout, "T33 CLI secondo chiudi"
+    con_casa(repo, prova)
+
+
+def test_t34(repo: Path) -> None:
+    """Decisioni in blocco e tetto della settimana (#7364). `decisioni` dà i todo della persona scaduti, fermi da
+    45 giorni o da decidere, scaduti prima; `decidi` li toglie dal menu per 30 giorni (tieni, scarta, rimanda).
+    `settimana` sposta in "più avanti" i più fermi oltre il tetto, senza toccare "oggi" e le scadenze vicine, e
+    senza muovere il todo: resta nel menu delle decisioni. Con una fonte esterna la CLI non inoltra settimana."""
+    st = store(repo)
+    with tempfile.TemporaryDirectory() as tmp:
+        file = Path(tmp) / "eventi.jsonl"
+        with mock.patch.dict(os.environ, {"ARTURO_OGGI": "2026-12-08"}):
+            def nuovo(titolo, nato="2026-09-01T10:00:00+00:00", **campi):
+                with mock.patch.object(st, "_adesso", lambda: nato):
+                    st.aggiungi(dict({"titolo": titolo, "progetto": "p", "chi": "tu"}, **campi), file, forza=True)
+            nuovo("Rinnovare il dominio", scadenza="2026-11-01")                         # 1 scaduto
+            nuovo("Leggere il contratto")                                               # 2 fermo
+            nuovo("Riscrivere la sonda", chi="io")                                      # 3 di Claude
+            nuovo("Decidere il nome", nato="2026-12-01T10:00:00+00:00")               # 4 verbo
+            nuovo("Mandare la fattura", nato="2026-12-01T10:00:00+00:00")             # 5 recente
+            nuovo("Il logo", chi="decidi", nato="2026-12-01T10:00:00+00:00")          # 6 decidi
+            nuovo("Pagare l'F24", scadenza="2026-12-10")                                # 7 scadenza vicina
+            nuovo("Chiamare il notaio", quando="oggi")                                  # 8 oggi
+            todo = st.carica(file)[0]
+            ordine = [(t["id"], m) for m, _, t in st.decisioni(todo)]
+            assert ordine == [(1, "scaduto"), (2, "fermo"), (7, "fermo"), (8, "fermo"), (4, "decisione"), (6, "decisione")], \
+                f"T34 menu delle decisioni: {ordine}"
+            assert [t["id"] for _, _, t in st.decisioni(todo, 2)] == [1, 2], "T34 --n non taglia"
+            st.decidi(2, "tieni", "", file)
+            st.decidi(4, "rimanda", "dopo le feste", file)
+            st.decidi(6, "scarta", "", file)
+            todo = {t["id"]: t for t in st.carica(file)[0].values()}
+            assert [t["id"] for _, _, t in st.decisioni(todo)] == [1, 7, 8], "T34 decidi non toglie dal menu"
+            assert todo[4]["quando"] == "più avanti" and todo[6]["stato"] == "scartato", "T34 rimanda o scarta"
+            assert todo[2]["note"][-1]["testo"] == "Decisione: tieni", f"T34 nota di tieni: {todo[2]['note']}"
+            prima = file.read_bytes()
+            giu, totale, fissi = st.settimana(file, tetto=1, prova=True)
+            assert file.read_bytes() == prima, "T34 settimana --prova ha scritto"
+            assert ([t["id"] for _, t in giu], totale, fissi) == ([1, 2], 5, 2), \
+                f"T34 oltre il tetto: {[t['id'] for _, t in giu]} {totale} {fissi}"
+            st.settimana(file, tetto=1)
+            todo = {t["id"]: t for t in st.carica(file)[0].values()}
+            assert [n for n, t in todo.items() if t["quando"] == "più avanti"] == [1, 2, 4], "T34 settimana"
+            assert todo[1]["mosso"] == todo[1]["creato"], "T34 il tetto muove il todo: esce dal menu"
+            assert st.settimana(file, tetto=1)[0] == [], "T34 il secondo giro sposta ancora"
+    cli = modulo(repo, "arturo")
+    esterna = [sys.executable, "-c", "raise SystemExit(9)"]
+    with mock.patch.object(cli.ts, "comando_fonte", lambda file=None: esterna), redirect_stdout(io.StringIO()):
+        assert cli.todo(["settimana"]) == 0, "T34 settimana inoltrato alla fonte esterna"
+
+
+def test_t35(repo: Path) -> None:
+    """Tetto dei 3 todo nuovi per /fine, nel gate (#7364): rosso se più di 3 todo della tabella sono nati dopo
+    l'handoff precedente della cartella; verde con 3, e verde se i 4 erano nati prima di quell'handoff."""
+    st = store(repo)
+    with tempfile.TemporaryDirectory() as tmp:
+        base = Path(tmp)
+        (base / "home").mkdir()
+        cartella = base / "handoffs"
+        cartella.mkdir()
+        file = base / "eventi.jsonl"
+        for n in range(4):
+            st.aggiungi({"titolo": f"Passo {n} del lavoro", "progetto": "p", "chi": "io"}, file, forza=True)
+        tabella = "\n".join(f"| #{n} | Passo {n - 1} | Riprendere dal file | Claude |" for n in range(1, 5))
+        testo = f"# Handoff\n\n## Task Pendenti\n\n| ID | Task | Descrizione | Chi |\n|---|---|---|---|\n{tabella}\n"
+        precedente = cartella / "HANDOFF_2026-12-08_10-00.md"
+        precedente.write_text("# prima\n", encoding="utf-8")
+        questo = cartella / "HANDOFF_2026-12-08_20-00.md"
+        env = dict(os.environ, HOME=str(base / "home"), USERPROFILE=str(base / "home"), ARTURO_TODO=str(file),
+                   PYTHONIOENCODING="utf-8")
+
+        def gate(righe: int, precedente_dopo: bool) -> subprocess.CompletedProcess:
+            questo.write_text(testo if righe == 4 else "\n".join(testo.splitlines()[:-(4 - righe)]) + "\n",
+                              encoding="utf-8")
+            adesso = time.time()
+            os.utime(precedente, (adesso, adesso + 5 if precedente_dopo else adesso - 3600))
+            os.utime(questo, (adesso, adesso + 10))
+            return subprocess.run([BASH, str(repo / "bin" / "handoff-gate.sh"), str(questo)], env=env,
+                                  capture_output=True, text=True, encoding="utf-8", timeout=60)
+        r = gate(4, False)
+        assert r.returncode == 1 and "4 todo nuovi" in r.stdout, f"T35 4 todo nuovi passano: {r.stdout!r}"
+        r = gate(3, False)
+        assert r.returncode == 0, f"T35 3 todo nuovi sono rossi: {r.stdout!r}"
+        r = gate(4, True)
+        assert r.returncode == 0, f"T35 todo nati prima dell'handoff precedente contano: {r.stdout!r}"
+
+
 TESTS = {
     "T01": test_t01, "T02": test_t02, "T03": test_t03, "T04": test_t04, "T05": test_t05,
     "T06": test_t06, "T07": test_t07, "T08": test_t08, "T09": test_t09, "T10": test_t10,
@@ -987,7 +1112,7 @@ TESTS = {
     "T16": test_t16, "T17": test_t17, "T18": test_t18, "T19": test_t19,
     "T21": test_t21, "T22": test_t22, "T23": test_t23, "T24": test_t24, "T25": test_t25,
     "T26": test_t26, "T27": test_t27, "T28": test_t28, "T29": test_t29, "T30": test_t30,
-    "T31": test_t31, "T32": test_t32,
+    "T31": test_t31, "T32": test_t32, "T33": test_t33, "T34": test_t34, "T35": test_t35,
 }
 
 

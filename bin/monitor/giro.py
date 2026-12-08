@@ -485,6 +485,12 @@ def cmd_aggiungi(argv) -> int:
     cod, out, err = lancia_todo(*args, "--chiave", h)
     if cod == 2 and "--chiave" in err:
         cod, out, err = lancia_todo(*args)  # una fonte esterna senza impronte: la dedup resta in creati.jsonl
+    gemello = re.search(r"#(\d+)", err) if cod == 4 else None
+    if gemello:
+        # Un filo, un todo (#7364): c'è già un todo aperto quasi uguale. L'item diventa una sua nota, e
+        # creati.jsonl lega l'impronta a quel numero: il giro dopo non ci riprova.
+        cod, _, err = lancia_todo("nota", gemello[1], f"{voce['fonte']} {voce['id_sorgente']}: {voce['riassunto']}")
+        out = f"Unito a #{gemello[1]} come nota (todo quasi uguale già aperto)" if cod == 0 else ""
     m = re.search(r"#(\d+)", out)
     if cod != 0 or not m:
         print((err or out).strip(), file=sys.stderr)
