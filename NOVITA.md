@@ -13,6 +13,18 @@ modo di lavorare.
 
 ---
 
+## 2026-12-09 — /fine toglie gli handoff vecchi anche con la sandbox accesa
+
+**Cosa cambia**: con la sandbox di Claude Code accesa, `/fine` non toglieva gli handoff oltre il limite. La prova
+della pulizia girava dentro la sandbox e lasciava l'elenco in una cartella temporanea che la coda di `/fine`,
+fuori dalla sandbox, non vedeva: la chiusura usciva "fatta a metà". Ora la coda cerca l'elenco anche nella
+cartella temporanea della sandbox, e la pulizia mostrata dalla prova si applica al primo giro
+(segnalazione n. 135).
+
+**A chi serve**: a chi lavora con la sandbox accesa.
+
+---
+
 ## 2026-12-09 — I todo arrivano in blocco, e quelli automatici si chiudono da soli
 
 **Cosa cambia**: il lunedì `/inizio` ti mostra in un solo elenco fino a 10 todo tuoi da decidere: scaduti,

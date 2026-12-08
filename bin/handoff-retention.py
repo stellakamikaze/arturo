@@ -14,7 +14,8 @@ di ogni progetto (#4264): un handoff tolto si recupera per un mese (segnalazione
 
 Esce solo ciò che il dry-run ha mostrato (30/10/2026, #4291). Il dry-run scrive l'elenco dei file in
 uscita in <cartella temporanea>/retention-<slug>-<sessione>.txt, con la sessione da
-CLAUDE_CODE_SESSION_ID; --elenco PATH lo sceglie. --applica sposta solo i file di quell'elenco ancora
+CLAUDE_CODE_SESSION_ID; --elenco PATH lo sceglie. Se l'elenco manca lì, --applica lo cerca nella
+cartella temporanea della sandbox, /tmp/claude-<uid> (segnalazione n. 135). --applica sposta solo i file di quell'elenco ancora
 oltre il keep: un handoff scritto da un'altra sessione fra dry-run e applica non fa uscire un file che
 nessuno ha letto. Senza elenco --applica non sposta niente e stampa AVVISO e una riga RESTA per file.
 
@@ -62,6 +63,28 @@ def percorso_elenco(slug, esplicito=None):
     if not sessione:
         return None
     return Path(tempfile.gettempdir()) / f"retention-{slug}-{sessione}.txt"
+
+
+def cartelle_sandbox():
+    """Cartelle temporanee della sandbox di Claude Code ($TMPDIR = /tmp/claude-<uid>), viste da fuori.
+    Il dry-run della FASE 6 gira nella sandbox, la coda di /fine fuori: senza questa ricerca --applica
+    non trova l'elenco (segnalazione n. 135, 8/12/2026)."""
+    uid = getattr(os, "getuid", lambda: None)()
+    if uid is None:
+        return []
+    return [Path("/tmp") / f"claude-{uid}", Path("/private/tmp") / f"claude-{uid}"]
+
+
+def trova_elenco(elenco, esplicito=None):
+    """L'elenco da leggere con --applica: quello della cartella temporanea di adesso o, se manca e
+    nessuno ha scelto --elenco, lo stesso nome nella cartella temporanea della sandbox."""
+    if elenco is None or esplicito or elenco.exists():
+        return elenco
+    for cartella in cartelle_sandbox():
+        altro = cartella / elenco.name
+        if altro.exists():
+            return altro
+    return elenco
 
 
 def task_senza_id(corpo, celle, colonna="id"):
@@ -129,6 +152,7 @@ def main(argv=None):
 
     elenco = percorso_elenco(a.slug, a.elenco)
     if a.applica:
+        elenco = trova_elenco(elenco, a.elenco)
         letto = False
         try:
             letti = set(elenco.read_text(encoding="utf-8").split()) if elenco else set()

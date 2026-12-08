@@ -443,6 +443,30 @@ def test_f03(repo: Path) -> None:
         assert len(list((radice / "libro").glob("HANDOFF_*.md"))) == 7 and (radice / "libro" / "note.txt").exists(), \
             "F03 --applica ha tolto più del file in uscita"
 
+        # Segnalazione n. 135: il dry-run gira nella sandbox ($TMPDIR = /tmp/claude-<uid>), la coda di /fine
+        # fuori. --applica trova l'elenco anche lì.
+        if hasattr(os, "getuid"):
+            sandbox = Path("/tmp") / f"claude-{os.getuid()}"
+            creata = not sandbox.exists()
+            sandbox.mkdir(exist_ok=True)
+            sessione = f"prova-f03-sandbox-{os.getpid()}"
+            scrivi(radice, {"libro/HANDOFF_2026-09-30_10-00.md": documento("libro")})
+            try:
+                ambiente.update({"CLAUDE_CODE_SESSION_ID": sessione, "TMPDIR": str(sandbox)})
+                r = lancia("libro")
+                assert r.returncode == 0 and (sandbox / f"retention-libro-{sessione}.txt").is_file(), \
+                    f"F03 il dry-run non scrive l'elenco nella cartella temporanea della sandbox: {r.stdout} {r.stderr}"
+                ambiente["TMPDIR"] = str(temp)
+                r = lancia("libro", "--applica")
+                assert r.returncode == 0 and not (radice / "libro" / f"HANDOFF_{date[1]}.md").exists(), \
+                    f"F03 --applica fuori dalla sandbox non trova l'elenco del dry-run fatto dentro: {r.stdout}"
+                assert not (sandbox / f"retention-libro-{sessione}.txt").exists(), \
+                    "F03 l'elenco della sandbox resta dopo --applica: il giro dopo lo riuserebbe"
+            finally:
+                (sandbox / f"retention-libro-{sessione}.txt").unlink(missing_ok=True)
+                if creata:
+                    sandbox.rmdir()
+
 
 INDEX = """# Indice
 
