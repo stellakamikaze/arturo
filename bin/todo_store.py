@@ -83,6 +83,35 @@ class GiaPresente(ErroreTodo):
         self.todo = t
 
 
+class Simile(ErroreTodo):
+    """Nello stesso progetto c'è un todo aperto quasi uguale: niente si scrive (8/12/2026, freno alla nascita)."""
+
+    def __init__(self, t: dict):
+        super().__init__(f"simile a #{t['id']} {t['titolo']}, aperto: aggiungi una nota a quello, o --forza")
+        self.todo = t
+
+
+SOGLIA_SIMILE = 0.6  # parole del titolo in comune sul totale; tarata l'8/12/2026 su 1655 task aperti veri
+GIORNI_SCADENZA = 30  # un todo di Claude senza un passo da tanto non è più lavoro
+
+
+def _parole(titolo: str) -> set:
+    return {w for w in re.findall(r"\w+", (titolo or "").lower()) if len(w) > 3 or w.isdigit()}
+
+
+def simile(a: str, b: str) -> float:
+    """Quanto due titoli si somigliano, da 0 a 1: parole in comune sul totale (i numeri contano sempre)."""
+    pa, pb = _parole(a), _parole(b)
+    return len(pa & pb) / len(pa | pb) if pa and pb else 0.0
+
+
+def gemello_aperto(todo: dict, progetto: str, titolo: str):
+    """Il todo aperto dello stesso progetto più simile al titolo, se supera SOGLIA_SIMILE; altrimenti None."""
+    candidati = [t for t in todo.values() if t["progetto"] == progetto and t["stato"] in APERTI]
+    migliore = max(candidati, key=lambda t: simile(titolo, t["titolo"]), default=None)
+    return migliore if migliore and simile(titolo, migliore["titolo"]) >= SOGLIA_SIMILE else None
+
+
 class ErroreCambiato(ErroreTodo):
     """Il todo non e' piu' come lo aspettava chi scrive (un merge, un'altra vista): niente si scrive."""
 
