@@ -13,6 +13,21 @@ modo di lavorare.
 
 ---
 
+## 2026-12-08 — Arturo non passa più all'inglese a metà lavoro
+
+**Cosa cambia**: quando Claude lavora a lungo senza scriverti, Claude Code gli manda un avviso in inglese
+che chiede di dirti in poche parole cosa sta facendo. Nelle sessioni lunghe quella riga usciva a volte in
+inglese. Ora `settings.json` sostituisce l'avviso con uno in italiano
+(`CLAUDE_CODE_SILENT_TURN_REMINDER_TEXT`). Anche il metodo ora dice che gli avvisi in inglese non cambiano
+la lingua della risposta.
+
+**Il principio dietro**: il testo dell'avviso lo decide il server di Anthropic e può cambiare da un
+giorno all'altro. Un testo scritto da Arturo resta uguale e nella tua lingua.
+
+**A chi serve**: a chi ha visto Arturo rispondere in inglese, soprattutto nelle sessioni lunghe.
+
+---
+
 ## 2026-12-07 — Una notifica dice quale sessione ti aspetta
 
 **Cosa cambia**: quando Claude aspetta un tuo permesso o una tua risposta, oltre al suono arriva una notifica

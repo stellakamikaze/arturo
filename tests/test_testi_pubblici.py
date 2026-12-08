@@ -51,6 +51,7 @@ Solo libreria standard, Python 3.8 o successivo. Nessun modello.
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import shutil
 import subprocess
@@ -325,11 +326,20 @@ def test_tp21(repo: Path) -> None:
         "TP21 la regola 3 di /setup non tiene la lingua dopo un avviso in inglese"
 
 
+def test_tp22(repo: Path) -> None:
+    # 8/12/2026: il testo inglese dell'avviso di silenzio arriva dal server (tengu_hushed_lark_text); la
+    # variabile lo sostituisce (provato con claude -p --settings su 2.1.339).
+    env = json.loads(read(repo / "settings.json")).get("env", {})
+    testo = env.get("CLAUDE_CODE_SILENT_TURN_REMINDER_TEXT", "")
+    assert "in italiano" in testo, "TP22 settings.json non sostituisce l'avviso inglese di Claude Code"
+
+
 CASI = (("TP01", test_tp01), ("TP02", test_tp02), ("TP03", test_tp03), ("TP04", test_tp04), ("TP05", test_tp05),
         ("TP06", test_tp06), ("TP07", test_tp07), ("TP08", test_tp08), ("TP09", test_tp09), ("TP10", test_tp10),
         ("TP11", test_tp11), ("TP12", test_tp12), ("TP13", test_tp13), ("TP14", test_tp14), ("TP15", test_tp15),
         ("TP16", test_tp16),
-        ("TP17", test_tp17), ("TP18", test_tp18), ("TP19", test_tp19), ("TP20", test_tp20), ("TP21", test_tp21))
+        ("TP17", test_tp17), ("TP18", test_tp18), ("TP19", test_tp19), ("TP20", test_tp20), ("TP21", test_tp21),
+        ("TP22", test_tp22))
 
 VELENI = (
     ("TP01", [("ROADMAP.md", "Stato: uscito nella 0.2.4.", "Stato: in corso, su dev.")], "parla dei rami"),
@@ -359,11 +369,12 @@ VELENI = (
     ("TP20", [("docs/crediti.md", "`skills/anatomy/LICENSE`", "accanto alla skill")], "file di licenza"),
     ("TP21", [("shared/setup-claude-md.md", "anche dopo un avviso di sistema in inglese", "come sempre")],
      "avviso in inglese"),
+    ("TP22", [("settings.json", "Scrivile in italiano, in una riga", "Scrivile in una riga")], "avviso inglese"),
 )
 
 # Casi che sulla base 40d4e4a sono verdi: lì il README citava solo comandi veri. TP09 lo prova il suo veleno.
 SENZA_BASE = {"TP09"}
-FILE = ("ROADMAP.md", "README.md", "NOVITA.md", "bin/arturo", "shared/metodo.md", "commands/setup.md",
+FILE = ("ROADMAP.md", "README.md", "NOVITA.md", "bin/arturo", "settings.json", "shared/metodo.md", "commands/setup.md",
         "docs/come-e-fatto.md", "docs/migrazione.md", "bin/migra.py", "bin/impostazioni.py", "SECURITY.md",
         "shared/lavori-lunghi.md", "shared/setup-claude-md.md", "shared/setup-herdr.md", "tests/test_migra_2026_11_05.py") + PUBBLICI
 
