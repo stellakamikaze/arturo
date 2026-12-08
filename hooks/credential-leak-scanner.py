@@ -16,7 +16,8 @@ if _HAS_SIGALRM:
 
 CREDENTIAL_PATTERNS = [
     # AWS
-    (r'(?:A3T[A-Z0-9]|AKIA|AGPA|AIDA|AROA|AIPA|ANPA|ANVA|ASIA)[A-Z0-9]{16}', "AWS Access Key"),
+    # Confine di parola come il gate dei commit: dentro una parola lunga AKIA… compare per caso (#3119).
+    (r'\b(?:A3T[A-Z0-9]|AKIA|AGPA|AIDA|AROA|AIPA|ANPA|ANVA|ASIA)[A-Z0-9]{16}\b', "AWS Access Key"),
     # GitHub
     (r'gh[pousr]_[A-Za-z0-9_]{36,}', "GitHub Token"),
     (r'github_pat_[A-Za-z0-9_]{22,}', "GitHub PAT"),

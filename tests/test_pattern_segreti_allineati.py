@@ -58,7 +58,18 @@ for testo, atteso in FORME:
     trovati = [n for r, n in sc.COMPILED if r.search(testo)]
     if atteso not in trovati:
         rossi.append(f"lo scanner non vede {atteso} in {testo[:40]!r}: trova {trovati}")
-CASI = len(nomi) + len(FORME)
+# Falsi allarmi da non dare (#3119): AKIA… dentro una parola più lunga, come nel testo di uno screenshot.
+# La chiave vera, da sola, resta trovata (la forma sopra non c'era: la si prova qui accanto).
+AWS = "AKIA" + "ABCDEFGHIJKLMNOP"
+NON_FORME = [("Qx" + AWS + "Zr9", "AWS Access Key")]
+FORME_AWS = [("chiave=" + AWS + " fine", "AWS Access Key")]
+for testo, atteso in FORME_AWS:
+    if atteso not in [n for r, n in sc.COMPILED if r.search(testo)]:
+        rossi.append(f"lo scanner non vede {atteso} in {testo!r}")
+for testo, escluso in NON_FORME:
+    if escluso in [n for r, n in sc.COMPILED if r.search(testo)]:
+        rossi.append(f"lo scanner vede {escluso} dentro una parola lunga {testo!r}: manca il confine di parola")
+CASI = len(nomi) + len(FORME) + len(FORME_AWS) + len(NON_FORME)
 for r in rossi:
     print("ROSSO", r)
 print(f"totale casi (tipi dello scanner e forme): {CASI} · verdi: {CASI - len(rossi)} · rossi: {len(rossi)}")
