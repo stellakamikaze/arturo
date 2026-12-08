@@ -314,11 +314,22 @@ def test_tp16(repo: Path) -> None:
         "TP16 il metodo non separa anatomy da diagram-design"
 
 
+def test_tp21(repo: Path) -> None:
+    # 8/12/2026: gli avvisi di sistema di Claude Code in inglese ("The user hasn't heard from you in a
+    # while...") facevano rispondere in inglese le righe brevi. Il metodo (plugin) e la regola 3 di /setup
+    # (clone) tengono la lingua del campo language.
+    metodo = read(repo / "shared" / "metodo.md")
+    regola = next((r for r in read(repo / "shared" / "setup-claude-md.md").splitlines() if r.startswith("3. la forma delle risposte")), "")
+    assert "non cambiano la lingua della risposta" in metodo, "TP21 il metodo non tiene la lingua dopo un avviso in inglese"
+    assert "anche dopo un avviso di sistema in inglese" in regola, \
+        "TP21 la regola 3 di /setup non tiene la lingua dopo un avviso in inglese"
+
+
 CASI = (("TP01", test_tp01), ("TP02", test_tp02), ("TP03", test_tp03), ("TP04", test_tp04), ("TP05", test_tp05),
         ("TP06", test_tp06), ("TP07", test_tp07), ("TP08", test_tp08), ("TP09", test_tp09), ("TP10", test_tp10),
         ("TP11", test_tp11), ("TP12", test_tp12), ("TP13", test_tp13), ("TP14", test_tp14), ("TP15", test_tp15),
         ("TP16", test_tp16),
-        ("TP17", test_tp17), ("TP18", test_tp18), ("TP19", test_tp19), ("TP20", test_tp20))
+        ("TP17", test_tp17), ("TP18", test_tp18), ("TP19", test_tp19), ("TP20", test_tp20), ("TP21", test_tp21))
 
 VELENI = (
     ("TP01", [("ROADMAP.md", "Stato: uscito nella 0.2.4.", "Stato: in corso, su dev.")], "parla dei rami"),
@@ -346,6 +357,8 @@ VELENI = (
     ("TP19", [("README.md", "curl -fsSL " + INSTALLA_GITHUB + " | bash",
                "curl -fsSL https://arturo.stellakamikaze.org/installa.sh | bash")], "rilievo n. 46"),
     ("TP20", [("docs/crediti.md", "`skills/anatomy/LICENSE`", "accanto alla skill")], "file di licenza"),
+    ("TP21", [("shared/setup-claude-md.md", "anche dopo un avviso di sistema in inglese", "come sempre")],
+     "avviso in inglese"),
 )
 
 # Casi che sulla base 40d4e4a sono verdi: lì il README citava solo comandi veri. TP09 lo prova il suo veleno.

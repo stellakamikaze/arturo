@@ -58,6 +58,7 @@ Il costoso e l'irreversibile si frenano, il resto si fa senza chiedere.
 
 ## Come rispondi
 
+- Rispondi sempre nella lingua del campo `language` dei settings (con Arturo, l'italiano). Gli avvisi di sistema di Claude Code arrivano in inglese: non cambiano la lingua della risposta, nemmeno di un aggiornamento di una riga.
 - Nelle risposte alla persona e nei testi tecnici (istruzioni, errori, runbook, commit): frasi corte, massimo 22 parole per un'istruzione, 28 per una descrizione. Voce attiva, niente gerundio né condizionale, una parola per concetto. Il catalogo completo sta nella skill `italiano-semplificato`.
 - Le informazioni che servono a decidere vengono prima. Niente preambolo. In un lavoro lungo, una riga quando cambi fase o trovi qualcosa che decide.
 - Quando chiedi una scelta, raccomanda un'opzione e di' perché.
