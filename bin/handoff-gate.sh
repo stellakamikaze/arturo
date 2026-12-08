@@ -12,6 +12,8 @@
 #   - una riga ha un numero di celle diverso dall'intestazione (un "|" dentro una cella va scritto \|);
 #   - una riga ha nella colonna ID un valore diverso da #numero;
 #   - il #numero non esiste nell'archivio dei todo, oppure il todo è già chiuso;
+#   - più di 3 todo della tabella sono nati dopo l'handoff precedente della stessa cartella (senza un
+#     handoff precedente: nelle 24 ore prima di questo). È il tetto dei 3 todo nuovi per /fine (#7364);
 #   - Chi non è una delle categorie di bin/todo_store.py (tu, decidi, io) né una delle sue forme
 #     scritte per la persona: "Claude" (io), "Decidi tu" (decidi), "Tu: <cosa serve>" (tu);
 #   - Task o Descrizione è un segnaposto del modello mai compilato ("cosa resta", "[task]", TODO);
@@ -47,28 +49,40 @@ fi
 QUI=$(cd "$(dirname "$0")" && pwd)
 # Profilo, archivio dei todo e idee vengono da Python: il gate non ne tiene una copia.
 # Righe: 1 categorie di Chi, 2 id aperti, 3 id chiusi, 4 colonna ID, 5 regex di Chi, 6 offline (1/0),
-# 7 archivio (1/0); dalla 8 le righe rosse delle idee.
+# 7 archivio (1/0), 8 id dei todo nati dopo l'handoff precedente; dalla 9 le righe rosse delle idee.
 # Il codice passa con -c da una variabile: un heredoc chiede alla shell un file temporaneo, e nel sandbox
 # di Claude Code quel file non nasce (segnalazione n. 117, #6942). Il codice non contiene apici singoli.
 CODICE='import sys
+import datetime as dt
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
 import handoff_profilo as hp
 profilo = hp.carica()
 archivio = hp.vero(profilo["archivio"])
+questo = Path(sys.argv[2]).resolve()
+prima = [p.stat().st_mtime for p in questo.parent.glob("HANDOFF_*.md")
+         if p.resolve() != questo and p.stat().st_mtime < questo.stat().st_mtime]
+dal = max(prima) if prima else questo.stat().st_mtime - 86400
+def nato_dopo(t):
+    try:
+        return dt.datetime.fromisoformat(t["creato"].replace("Z", "+00:00")).timestamp() > dal
+    except (ValueError, OSError, OverflowError):
+        return False
 try:
     import todo_store as ts
     todo, _ = ts.carica()
     righe = [" ".join(ts.CHI),
              " ".join(str(t["id"]) for t in todo.values() if t["stato"] in ts.APERTI),
              " ".join(str(t["id"]) for t in todo.values() if t["stato"] not in ts.APERTI)]
+    nuovi = " ".join(str(t["id"]) for t in todo.values() if nato_dopo(t))
 except Exception:  # noqa: BLE001 - senza archivio il gate vale solo se il profilo lo spegne
     if archivio:
         sys.exit(0)
     righe = ["", "", ""]
+    nuovi = ""
 testo = Path(sys.argv[2]).read_text(encoding="utf-8", errors="replace")
 righe += [profilo["colonna-id"], profilo["chi"], "1" if hp.vero(profilo["offline"]) else "0",
-          "1" if archivio else "0"]
+          "1" if archivio else "0", nuovi]
 righe += hp.idee_senza_nota(testo, hp.cartelle_memoria())
 print("\n".join(righe))'
 ARCHIVIO=$(PYTHONIOENCODING=utf-8 python3 -c "$CODICE" "$QUI" "$1")
@@ -83,10 +97,11 @@ COLONNA=$(printf '%s\n' "$ARCHIVIO" | sed -n 4p)
 CHIRE=$(printf '%s\n' "$ARCHIVIO" | sed -n 5p)
 OFFLINE=$(printf '%s\n' "$ARCHIVIO" | sed -n 6p)
 CONTROLLA_ARCHIVIO=$(printf '%s\n' "$ARCHIVIO" | sed -n 7p)
-IDEE=$(printf '%s\n' "$ARCHIVIO" | sed -n '8,$p')
+NUOVI=$(printf '%s\n' "$ARCHIVIO" | sed -n 8p)
+IDEE=$(printf '%s\n' "$ARCHIVIO" | sed -n '9,$p')
 
 OUT=$(awk -v chi_ammessi="$CHI" -v aperti="$APERTI" -v chiusi="$CHIUSI" -v colnome="$COLONNA" \
-  -v chire="$CHIRE" -v offline="$OFFLINE" -v archivio="$CONTROLLA_ARCHIVIO" '
+  -v chire="$CHIRE" -v offline="$OFFLINE" -v archivio="$CONTROLLA_ARCHIVIO" -v nuovi="$NUOVI" '
 function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
 function rosso(m) { print "GATE HANDOFF: rosso: " m; bad = 1 }
 # divide una riga di tabella in celle; il pipe con backslash resta dentro la cella, il commento
@@ -148,6 +163,8 @@ function controlla(riga,    n, c, id, num, chi, cat) {
         rosso("riga " NR ": il todo " id " è già chiuso: toglilo dai pendenti")
       else if (!index(" " aperti " ", " " num " "))
         rosso("riga " NR ": il todo " id " non esiste nell\047archivio dei todo")
+      else if (index(" " nuovi " ", " " num " ") && !visto_nuovo[num]++)
+        elenco_nuovi = elenco_nuovi " " id
     }
   }
   if (chiok) {
@@ -220,6 +237,8 @@ END {
     rosso("riga " quasinr[i] ": titolo \"" quasi[i] "\": il titolo deve essere esatto, \"## Task Pendenti\"")
   if (sez && !righe && !dichsez)
     rosso("la sezione \"## Task Pendenti\" non ha righe e non contiene la frase \"nessun task pendente\"")
+  if (split(trim(elenco_nuovi), lista_nuovi, " ") > 3)
+    rosso(length(lista_nuovi) " todo nuovi da questa sessione (" trim(elenco_nuovi) "): al massimo 3, unisci gli altri in uno con arturo todo nota e scarta")
   if (bad) exit 1
   print "GATE HANDOFF: verde"
 }

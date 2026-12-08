@@ -36,15 +36,30 @@ Riceve gli argomenti di `arturo todo` e risponde come lui. Quelli che `/inizio`,
 | `fatto <numero>` | chiude un todo | una riga di conferma |
 | `ferma <numero> "<motivo>"`, `nota <numero> "<testo>"`, `modifica <numero> …` | cambia un todo | una riga di conferma |
 
-Tre verbi sono facoltativi: se il tuo programma non li conosce, esce con 2 e Arturo prosegue senza.
+I verbi qui sotto sono facoltativi: se il tuo programma non li conosce, esce con 2 e Arturo prosegue senza.
 
 | Argomenti | Cosa fa | Uscita |
 |---|---|---|
 | `aggiungi "<titolo>" … --dopo N[,M]` | il todo nuovo aspetta i todo N e M | `#<numero>` del todo |
 | `stato [--progetto <slug>] ["<riga>"]` | senza riga legge, con la riga scrive a che punto è il progetto | la riga |
 | `catalogo --json` | tutti i progetti che il tuo strumento conosce, anche senza todo aperti | il JSON qui sotto |
-| `aggiungi "<titolo>" … --chiave <hash>` | il todo nuovo porta l'impronta di /monitor (8 cifre esadecimali); se un todo l'ha già, anche chiuso, non ne crea un altro | `#<numero>` del todo nuovo, oppure `Già presente #<numero>` con exit 0 |
+| `aggiungi "<titolo>" … --chiave <hash>` | il todo nuovo porta l'impronta di /monitor (8 cifre esadecimali); se un todo l'ha già, anche chiuso, non ne crea un altro, e su quello aperto lascia la nota "di nuovo il G/M/AAAA" | `#<numero>` del todo nuovo, oppure `Già presente #<numero>` con exit 0 |
 | `chiavi --json` | le impronte dei todo, aperti e chiusi | `{"chiavi": [{"chiave": "1a2b3c4d", "id": 12, "stato": "fatto"}]}` |
+| `chiudi --chiave <hash> [--motivo "<testo>"]` | chiude il todo aperto con quell'impronta | `Chiuso #<numero>`, oppure `Nessun todo aperto` con exit 0 |
+| `decisioni [--n 10] --json` | i todo della persona da decidere, scaduti prima | `{"data": "2026-12-15", "voci": [{"id": 12, "progetto": "sito", "motivo": "fermo", "ultima": "2026-10-20", "scadenza": "", "titolo": "…"}]}` |
+
+### Due regole per chi crea todo da solo
+
+Valgono per /monitor, per un ponte personale e per ogni script che chiama `aggiungi` senza una persona
+davanti (#7364, 8/12/2026). Senza queste regole la lista cresce di un todo al giorno per la stessa cosa.
+
+1. **Un filo, un todo.** La chiave nasce da un ID stabile della fonte, senza data: il thread, la pagina,
+   il workflow. Lo stesso evento il giorno dopo ha la stessa chiave, e diventa una nota sul todo aperto.
+2. **Chi apre, chiude.** La fonte che apre un todo sa anche quando la cosa è finita (la CI torna verde,
+   il bando chiude, la segnalazione ha risposta) e lancia `chiudi --chiave <hash>`.
+
+Il freno sui titoli quasi uguali vale anche con una chiave nuova: `aggiungi` esce 4 col numero del todo
+aperto, e chi crea aggiunge una nota a quello.
 
 `catalogo` serve a `arturo progetti`, l'elenco che la finestra di Arturo mostra a sinistra
 ([volta.md](volta.md)). Arturo lo unisce ai progetti che ha già su disco: cartelle, handoff,

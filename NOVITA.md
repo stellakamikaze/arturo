@@ -13,6 +13,23 @@ modo di lavorare.
 
 ---
 
+## 2026-12-09 — I todo arrivano in blocco, e quelli automatici si chiudono da soli
+
+**Cosa cambia**: il lunedì `/inizio` ti mostra in un solo elenco fino a 10 todo tuoi da decidere: scaduti,
+fermi da 45 giorni o che cominciano con "Decidere", "Valutare", "Scegliere", "Provare". Rispondi con
+**tieni**, **scarta** o **rimanda**, e quel todo non torna nel menu per 30 giorni. In "settimana" restano al
+massimo 15 todo tuoi: i più fermi senza scadenza vicina passano in "più avanti", e `arturo todo su ID` ne
+riporta uno. Un todo creato da /monitor o da un ponte non si moltiplica più: la stessa cosa il giorno dopo
+diventa una nota "di nuovo il…" su quello aperto, e la fonte lo chiude da sola con `arturo todo chiudi --chiave`.
+Il gate di `/fine` è rosso se una sessione crea più di 3 todo nuovi.
+
+**Il principio dietro**: una lista che cresce da sola smette di dire cosa conta. Le decisioni ferme pesano
+meno se arrivano insieme, una volta a settimana.
+
+**A chi serve**: a chi ha una lista di todo lunga, e a chi collega a /monitor un ponte suo.
+
+---
+
 ## 2026-12-08 — Meno todo inventati da Claude
 
 **Cosa cambia**: un todo quasi uguale a uno aperto dello stesso progetto non nasce più. `arturo todo aggiungi`

@@ -28,11 +28,13 @@ MQ09 il From si scrive a mano (revisione del 4/12/2026, parti mai lette): posta_
 MQ10 la posta letta dai connettori di claude.ai non ha le intestazioni (revisione di sicurezza del 5/12/2026): senza
      posta.jsonl il From non si può controllare, quindi un'email di un mittente accolto resta `proposta`. Prima
      diventava todo da sola, e chiunque scrivesse un From col nome di un collega accolto faceva nascere un todo.
+MQ11 un filo, un todo (#7364): `aggiungi` di un item con un todo aperto quasi uguale non crea un secondo todo; l'item
+     diventa una nota di quello ("Unito a #1"), e al giro dopo lo stesso thread è `tracciato`.
 
-Con --avvelena sei copie rotte del repository fanno rosso il caso che le sorveglia: l'impronta doppia
+Con --avvelena sette copie rotte del repository fanno rosso il caso che le sorveglia: l'impronta doppia
 accettata (MQ01), il ponte che parla a nome di un altro (MQ03), il visto ignorato (MQ04), il cursore che avanza
 su una fonte troncata (MQ05), il testo nascosto che passa (MQ07), la posta dei connettori fidata senza
-intestazioni (MQ10). Sulla base fc03145 (dev prima del giro) sono
+intestazioni (MQ10), il todo quasi uguale ignorato (MQ11). Sulla base fc03145 (dev prima del giro) sono
 rossi tutti i casi.
 """
 from __future__ import annotations
@@ -47,7 +49,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-CASI = ("MQ01", "MQ02", "MQ03", "MQ04", "MQ05", "MQ06", "MQ07", "MQ08", "MQ09", "MQ10")
+CASI = ("MQ01", "MQ02", "MQ03", "MQ04", "MQ05", "MQ06", "MQ07", "MQ08", "MQ09", "MQ10", "MQ11")
 OGGI = "2026-11-20"
 
 
@@ -393,6 +395,27 @@ def prova(lab: Lab) -> list:
         e10 = {}
     if e10 != {"t-conn": "proposta"}:
         rossi.append(f"MQ10 connettori senza intestazioni: esiti {e10}")
+
+    # MQ11
+    c = lab.casa("mq11")
+    (lab.monitor(c) / "appreso.json").write_text(json.dumps({"mittenti": {"marta@esempio.it": {"stato": "si"}}}))
+    lab.todo(c, "aggiungi", "Mandare le foto a Marta", "--progetto", "sito")
+    fonti(c, "google-connettori")
+    cartella11, _ = giro_email(email("t-auto", "marta@esempio.it"), cop("email", 1, 1))
+    agg11 = lab.giro(c, "aggiungi", hash_di("email:t-auto"), "--titolo", "Mandare a Marta le foto", "--progetto", "sito")
+    lab.giro(c, "chiudi")
+    cartella11b, _ = giro_email(email("t-auto", "marta@esempio.it"), cop("email", 1, 1))
+    try:
+        e11 = {k: v["esito"] for k, v in items(cartella11b).items()}
+        uno = json.loads(lab.todo(c, "mostra", "1", "--json")[1] or "{}")
+        aperti11 = json.loads(lab.todo(c, "--json")[1] or "{}").get("gruppi", [])
+    except (OSError, ValueError, KeyError):
+        e11, uno, aperti11 = {}, {}, []
+    quanti = sum(len(g["todo"]) for g in aperti11)
+    if not (agg11[0] == 0 and "Unito a #1" in agg11[1] and quanti == 1 and len(uno.get("note", [])) == 1
+            and e11 == {"t-auto": "tracciato"}):
+        rossi.append(f"MQ11 unione al todo quasi uguale: aggiungi {agg11[0]} {(agg11[1] or agg11[2]).strip()[:60]!r}, "
+                     f"aperti {quanti}, note {uno.get('note')}, giro2 {e11}")
     return rossi
 
 
@@ -404,6 +427,8 @@ VELENI = (
     ("MQ07", "bin/monitor/posta_gws.py", [("self.tolti += len(data.strip())", "self.testo.append(data)")],
      "testo nascosto"),
     ("MQ10", "bin/monitor/giro.py", [("fidati is not None and ", "fidati is None or ")], "connettori senza intestazioni"),
+    ("MQ11", "bin/monitor/giro.py", [('gemello = re.search(r"#(\\d+)", err) if cod == 4 else None', "gemello = None")],
+     "unione al todo quasi uguale"),
 )
 
 

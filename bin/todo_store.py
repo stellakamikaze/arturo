@@ -93,6 +93,15 @@ class Simile(ErroreTodo):
 
 SOGLIA_SIMILE = 0.6  # parole del titolo in comune sul totale; tarata l'8/12/2026 su 1655 task aperti veri
 GIORNI_SCADENZA = 30  # un todo di Claude senza un passo da tanto non è più lavoro
+DI_NUOVO = "di nuovo il "  # la nota che una fonte automatica lascia sul suo todo aperto (#7364)
+# Le decisioni in blocco (#7364): i todo della persona da decidere arrivano insieme, una volta a settimana.
+VERBI_DECISIONE = re.compile(r"^\s*(decidere|valutare|scegliere|provare)\b", re.I)
+DECISIONI_FERMO = 45  # giorni senza un passo che fanno di un todo della persona una decisione
+DECISIONI_PAUSA = 30  # giorni in cui un todo deciso (nota "Decisione: …") non torna nel menu
+DECISIONE = "Decisione: "
+RISPOSTE = ("tieni", "scarta", "rimanda")
+TETTO_SETTIMANA = 15  # todo della persona al massimo fra oggi e settimana
+SETTIMANA_VICINA = 14  # giorni: una scadenza così vicina tiene il todo in settimana
 
 
 def _parole(titolo: str) -> set:
@@ -361,8 +370,9 @@ def carica(file: Path | None = None) -> tuple:
                 if dati.get("togli") in t["dopo"]:
                     t["dopo"].remove(dati["togli"])
             t["aggiornato"] = ts
-            if tipo != "nota":
+            if tipo != "nota" and dati.get("tetto") is not True:
                 # Una nota racconta, non sposta il todo: "fermo da" conta dall'ultimo passo vero (proposta n. 52).
+                # Nemmeno il tetto della settimana lo sposta: altrimenti il todo esce dal menu delle decisioni (#7364).
                 t["mosso"] = ts
         todo[uid]["storia"].append({"ts": ts, "tipo": tipo, "dati": dati})
         todo[uid]["ev"].append(ev)
@@ -647,10 +657,12 @@ def aggiungi(campi: dict, file: Path | None = None, dopo: list | None = None, ch
     tutto prima di scrivere, e nessun todo resta a metà senza i suoi legami.
 
     `chiave` è l'impronta di /monitor: se un todo l'ha già, anche chiuso o scartato, solleva GiaPresente e non
-    scrive. Così la stessa email letta in due giri non diventa due todo.
+    crea niente. Così la stessa email letta in due giri non diventa due todo. Se quel todo è aperto, riceve la
+    nota "di nuovo il G/M/AAAA", una sola al giorno (#7364).
 
-    Senza `chiave` e senza `forza`, un todo aperto dello stesso progetto con un titolo quasi uguale
-    (SOGLIA_SIMILE) solleva Simile e non scrive: la cosa nuova va come nota su quello (8/12/2026).
+    Senza `forza`, un todo aperto dello stesso progetto con un titolo quasi uguale (SOGLIA_SIMILE) solleva
+    Simile e non scrive: la cosa nuova va come nota su quello (8/12/2026). Vale anche con una `chiave` nuova:
+    /monitor non apre un secondo todo per la stessa cosa arrivata da un'altra email (#7364).
     `forza` lo scrive lo stesso, ed è la via della persona che scrive dal pannello o dalla pagina.
     """
     file = file or percorso()
@@ -664,8 +676,14 @@ def aggiungi(campi: dict, file: Path | None = None, dopo: list | None = None, ch
         todo, _ = carica(file)
         doppio = next((t for t in todo.values() if chiave and chiave in t["chiavi"]), None)
         if doppio:
+            testo = DI_NUOVO + f"{oggi().day}/{oggi().month}/{oggi().year}"
+            if doppio["stato"] in APERTI and all(n["testo"] != testo for n in doppio["note"]):
+                # Un filo, un task (#7364): l'evento che torna lascia una traccia su quello aperto, una volta al giorno.
+                nota = _evento("nota", doppio["uid"], {"testo": testo})
+                _scrivi(nota, file)
+                doppio = _riletto(file, doppio["uid"], nota)
             raise GiaPresente(doppio)
-        if chiave is None and not forza:
+        if not forza:
             gemello = gemello_aperto(todo, dati.get("progetto") or "generale", dati["titolo"])
             if gemello:
                 raise Simile(gemello)
@@ -918,6 +936,134 @@ def scadi(file: Path | None = None, giorni: int = GIORNI_SCADENZA, prova: bool =
         if eventi:
             _scrivi_molti(eventi, file)
     return vecchi
+
+
+def chiudi_chiave(chiave: str, motivo: str = "", file: Path | None = None):
+    """Chi apre, chiude (#7364): la fonte automatica chiude il todo aperto con la sua impronta.
+
+    Torna il todo chiuso, oppure None se nessun todo aperto ha quella chiave: la CI tornata verde due
+    volte non è un errore. Il motivo resta nello stato, per esempio "CI di nuovo verde"."""
+    file = file or percorso()
+    if not CHIAVE.match(chiave or ""):
+        raise ErroreTodo(f"chiave {chiave!r}: servono 8 cifre esadecimali minuscole (fingerprint.py)")
+    with Lucchetto(file):
+        todo, _ = carica(file)
+        t = next((t for t in todo.values() if chiave in t["chiavi"] and t["stato"] in APERTI), None)
+        if t is None:
+            return None
+        evento = _evento("stato", t["uid"], {"stato": "fatto", "motivo": pulisci(motivo or "")})
+        _scrivi(evento, file)
+    return _riletto(file, t["uid"], evento)
+
+
+def _ultimo_passo(t: dict) -> dt.date:
+    """Il giorno dell'ultimo movimento del todo; una nota non conta (come fermi_da)."""
+    try:
+        return giorno_locale(t.get("mosso") or t["creato"])
+    except ValueError:
+        return oggi()
+
+
+def _deciso_il(t: dict):
+    """Il giorno dell'ultima risposta del menu delle decisioni (nota "Decisione: …"), None se non c'è."""
+    giorni_decisi = []
+    for n in t["note"]:
+        if n["testo"].startswith(DECISIONE):
+            try:
+                giorni_decisi.append(giorno_locale(n["ts"]))
+            except ValueError:
+                continue
+    return max(giorni_decisi, default=None)
+
+
+def decisioni(todo: dict, n: int = 10) -> list:
+    """I todo da decidere della persona, nell'ordine del menu settimanale: [(motivo, ultimo passo, todo)].
+
+    Entrano i todo aperti (da fare o in corso: un FERMO è già una scelta) con chi "tu" o "decidi" che hanno
+    una scadenza passata, nessun passo da DECISIONI_FERMO giorni, chi "decidi" o un verbo di decisione nel
+    titolo. Escono quelli decisi negli ultimi DECISIONI_PAUSA giorni e gli esercizi del percorso.
+    Ordine: scadenze passate (la più vecchia prima), poi i più fermi. `n` = 0 li dà tutti."""
+    righe = []
+    for t in todo.values():
+        if (t["stato"] not in ("da fare", "in corso") or t["chi"] not in ("tu", "decidi")
+                or t["progetto"] == PROGETTO_PERCORSO):
+            continue
+        deciso_il = _deciso_il(t)
+        if deciso_il and (oggi() - deciso_il).days < DECISIONI_PAUSA:
+            continue
+        ultimo = _ultimo_passo(t)
+        g = giorni(t)
+        if g is not None and g < 0:
+            motivo = "scaduto"
+        elif (oggi() - ultimo).days >= DECISIONI_FERMO:
+            motivo = "fermo"
+        elif t["chi"] == "decidi" or VERBI_DECISIONE.match(t["titolo"]):
+            motivo = "decisione"
+        else:
+            continue
+        righe.append((motivo, ultimo, t))
+    righe.sort(key=lambda x: (x[0] != "scaduto", x[2]["scadenza"] if x[0] == "scaduto" else "", x[1], x[2]["id"]))
+    return righe[:n] if n else righe
+
+
+def decidi(numero, risposta: str, motivo: str = "", file: Path | None = None) -> dict:
+    """La risposta del menu delle decisioni: tieni, scarta o rimanda di un mese.
+
+    Ogni risposta lascia la nota "Decisione: …", che tiene il todo fuori dal menu per DECISIONI_PAUSA
+    giorni. scarta chiude il todo. rimanda lo sposta in "più avanti": esce dalla settimana."""
+    file = file or percorso()
+    risposta = scelta(risposta, RISPOSTE, "risposta")
+    coda = f" ({pulisci(motivo).strip()})" if (motivo or "").strip() else ""
+    todo, _ = carica(file)
+    t = per_id(todo, numero)
+    if t["stato"] not in APERTI:
+        raise ErroreTodo(f"il todo #{t['id']} è chiuso ({t['stato']}): non c'è niente da decidere")
+    nota = _evento("nota", t["uid"], {"testo": f"{DECISIONE}{risposta}{coda}"})
+    eventi = [nota]
+    if risposta == "scarta":
+        eventi.append(dict(_evento("stato", t["uid"], {"stato": "scartato",
+                                                       "motivo": "dal menu delle decisioni" + coda}), ts=nota["ts"]))
+    elif risposta == "rimanda":
+        eventi.append(dict(_evento("modifica", t["uid"], {"quando": "più avanti"}), ts=nota["ts"]))
+    _scrivi_molti(eventi, file)
+    return _riletto(file, t["uid"], eventi[-1])
+
+
+def oltre_tetto(todo: dict, tetto: int = TETTO_SETTIMANA) -> tuple:
+    """([(ultimo passo, todo)] da spostare in "più avanti", quanti contano, quanti restano fissi).
+
+    Contano i todo aperti della persona (chi tu o decidi, non FERMO) in "oggi" e "settimana". Restano sempre,
+    fuori dal tetto, quelli in "oggi" e quelli con una scadenza a meno di SETTIMANA_VICINA giorni, prima o
+    dopo. Fra gli altri restano i `tetto` mossi più di recente; scendono i più fermi."""
+    attivi = [t for t in todo.values() if t["stato"] in ("da fare", "in corso") and t["chi"] in ("tu", "decidi")
+              and t["quando"] in ("oggi", "settimana") and t["progetto"] != PROGETTO_PERCORSO]
+
+    def fisso(t):
+        g = giorni(t)
+        return t["quando"] == "oggi" or (g is not None and abs(g) <= SETTIMANA_VICINA)
+
+    fissi = [t for t in attivi if fisso(t)]
+    mobili = sorted(((_ultimo_passo(t), t) for t in attivi if not fisso(t)),
+                    key=lambda x: (x[0], x[1]["id"]), reverse=True)
+    giu = sorted(mobili[max(0, tetto):], key=lambda x: (x[0], x[1]["id"]))
+    return giu, len(attivi), len(fissi)
+
+
+def settimana(file: Path | None = None, tetto: int = TETTO_SETTIMANA, prova: bool = False) -> tuple:
+    """Tiene la settimana della persona entro `tetto` todo (#7364): i più fermi senza scadenza vicina scendono
+    in "più avanti". Nessuno si scarta; `su ID` lo riporta su. Con `prova` non scrive. Torna come oltre_tetto."""
+    file = file or percorso()
+    todo, _ = carica(file)
+    giu, totale, fissi = oltre_tetto(todo, tetto)
+    if prova or not giu:
+        return giu, totale, fissi
+    with Lucchetto(file):
+        todo, _ = carica(file)  # riletto sotto il lucchetto: chi si è mosso nel frattempo resta com'è
+        giu = [(g, t) for g, t in giu if todo.get(t["uid"], {}).get("mosso") == t["mosso"]]
+        eventi = [_evento("modifica", t["uid"], {"quando": "più avanti", "tetto": True}) for _, t in giu]
+        if eventi:
+            _scrivi_molti(eventi, file)
+    return giu, totale, fissi
 
 
 def da_dove(todo: dict, progetto: str | None = None):
