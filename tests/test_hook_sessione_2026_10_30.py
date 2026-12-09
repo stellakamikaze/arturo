@@ -167,12 +167,12 @@ def prova_fuori(fine: str) -> list[str]:
 
 
 def prova_ripresa(avvio: str) -> list[str]:
-    """HS12: le righe CONTEXT e SEGNALA escono all'avvio e non su resume."""
+    """HS12: la riga CONTEXT esce all'avvio e non su resume."""
     with tempfile.TemporaryDirectory() as tmp:
         home, progetto = Path(tmp, "home"), Path(tmp, "progetto")
         (home / ".claude" / "session-env").mkdir(parents=True)
         progetto.mkdir()
-        fisse = ("CONTEXT:", "SEGNALA:")
+        fisse = ("CONTEXT:",)
         primo = lancia("session-start.sh", avvio, home, progetto, {"source": "startup", "session_id": "hs12"}).stdout
         ripresa = lancia("session-start.sh", avvio, home, progetto, {"source": "resume", "session_id": "hs12"}).stdout
         mancano = [f for f in fisse if f not in primo]

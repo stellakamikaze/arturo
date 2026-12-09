@@ -34,8 +34,9 @@ con l'hook spento o rotto. Fuori da Herdr (HC_TERMINAL_ID vuoto) non parte nessu
 (#7037) anche un turno che finisce con lavoro in background vivo (un comando con run_in_background, un
 Monitor) manda "working": prima Volta diceva "Aspetta un comando" mentre la shell girava (in_volo()).
 
-Si spegne con ARTURO_CONTINUA=0, e non gira dentro la chiamata al modello di titolo-sessione.py
-(ARTURO_TITOLO_FIGLIO), dove tace anche verso Herdr. Ogni errore: exit 0 in silenzio. Solo libreria standard,
+Si spegne con ARTURO_CONTINUA=0. Con ARTURO_CONTINUA=ombra non blocca, ma scrive nel registro "ombra-<esito>"
+per ogni turno che avrebbe fatto continuare: misura se l'hook serve (snellimento, 9/12/2026). Non gira dentro
+la chiamata al modello di titolo-sessione.py (ARTURO_TITOLO_FIGLIO), dove tace anche verso Herdr. Ogni errore: exit 0 in silenzio. Solo libreria standard,
 Python 3.8+. Banco: tests/test_continua.py (CN01-CN10).
 """
 from __future__ import annotations
@@ -349,6 +350,10 @@ def main() -> bool:
         if difetto == "niente":
             return False
         esito, motivo = difetto, {"passato": MOTIVO_PASSATO, "via": MOTIVO_VIA, "rinvio": MOTIVO_RINVIO}[difetto]
+    if os.environ.get("ARTURO_CONTINUA") == "ombra":
+        # Prova di una settimana (snellimento, fase 5, 9/12/2026): niente block, il registro conta i casi.
+        registra("ombra-" + esito, sessione, 0, attivo)
+        return False
     f = cartella() / sessione
     giri = leggi_conto(f)
     if giri >= TETTO:

@@ -12,7 +12,7 @@ RL05 settings.json registra l'hook su PostToolUse col matcher Skill, e il plugin
 RL06 bin/ruoli.py: le skill di Arturo col ruolo (monitor, system-audit, fine) entrano; una skill
      dell'Orsa con lo stesso nome eredita il ruolo, una che il modello non può chiamare lo toglie, una
      sua col proprio `ruolo:` entra;
-RL07 l'avvio stampa la riga RUOLI con il triage verso monitor;
+RL07 l'avvio non stampa più la riga RUOLI (9/12/2026): ogni skill di ruolo lo dice nella sua descrizione;
 RL08 ogni file di tests/scelta-skill/ ha almeno 30 prove, un quarto da non chiamare, e nomina una skill
      che dichiara il suo ruolo; tests/scelta_skill.py legge dallo stream-json solo le chiamate al tool Skill.
      Il banco vero sul modello (tests/scelta_skill.py) costa sessioni e non sta nel gate.
@@ -191,9 +191,11 @@ def test_rl07(repo: Path) -> None:
         r = subprocess.run([BASH, str(repo / "hooks" / "session-start.sh")], input="{}", cwd=progetto,
                            env=ambiente(radice), capture_output=True, text=True, encoding="utf-8",
                            errors="replace", timeout=120)
-        righe = [x for x in r.stdout.splitlines() if x.startswith("RUOLI:")]
-        assert len(righe) == 1, f"RL07 l'avvio non stampa una riga RUOLI: {r.stdout[-400:]!r}"
-        assert "→ monitor" in righe[0] and "→ fine" in righe[0], f"RL07 la riga RUOLI non porta i ruoli: {righe[0]}"
+        assert r.returncode == 0 and "RUOLI:" not in r.stdout, f"RL07 l'avvio stampa ancora RUOLI: {r.stdout[-400:]!r}"
+        for nome, parola in (("monitor", "Smista"), ("system-audit", "sembra rotto")):
+            testo = (repo / "skills" / nome / "SKILL.md").read_text(encoding="utf-8")
+            descrizione = testo.split("\n---", 1)[0]
+            assert parola in descrizione, f"RL07 la descrizione di {nome} non dice il suo ruolo"
     finally:
         pulisci(radice)
 

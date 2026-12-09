@@ -15,7 +15,7 @@ condizioni (#6332, 21/11/2026).
 
 La sessione di prova:
 - carica Arturo come plugin dalla cartella --plugin (di serie: il pacchetto di questo repository,
-  fatto con bin/impacchetta.py in una cartella temporanea), con i suoi hook di avvio e la riga RUOLI;
+  fatto con bin/impacchetta.py in una cartella temporanea), con i suoi hook di avvio (la riga RUOLI non esce più dal 9/12/2026);
 - non carica le impostazioni dell'utente (--setting-sources project,local), quindi né il plugin
   installato né gli hook della config;
 - ha solo il tool Skill, nessun server MCP, nessuna trascrizione salvata, al massimo --turni turni;

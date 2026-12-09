@@ -142,12 +142,13 @@ def test_s04(repo: Path) -> None:
         return subprocess.run([BASH, str(repo / "hooks" / "session-start.sh")], capture_output=True, text=True,
                               encoding="utf-8",
                               env=lab.env, cwd=str(lab.dir), stdin=subprocess.DEVNULL, timeout=60).stdout
-    assert "SEGNALA:" in avvio(), "S04 l'avvio non invita a segnalare"
+    # Dal 9/12/2026 l'invito sta nella descrizione di /segnala, non a ogni avvio.
+    assert "SEGNALA:" not in avvio(), "S04 l'avvio stampa ancora la riga SEGNALA"
+    testa = (repo / "commands" / "segnala.md").read_text(encoding="utf-8").split("\n---", 1)[0]
+    assert "si inceppa" in testa and "corregge un tuo comportamento" in testa, "S04 /segnala non dice quando segnalare"
     assert lab.arturo("basta").returncode == 0
     assert lab.arturo("chiedi").returncode == 3, "S04 dopo basta la domanda di /fine arriva lo stesso"
-    assert "SEGNALA:" not in avvio(), "S04 dopo basta l'avvio invita lo stesso"
     assert lab.arturo("riprendi").returncode == 0
-    assert "SEGNALA:" in avvio(), "S04 dopo riprendi l'invito non torna"
     assert lab.arturo("chiedi").returncode == 0, "S04 dopo riprendi la domanda non torna"
 
 
