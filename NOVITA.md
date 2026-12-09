@@ -13,6 +13,21 @@ modo di lavorare.
 
 ---
 
+## 2026-12-09 — Rotazione e /fine: tre correzioni
+
+**Cosa cambia**:
+- Se un mod cambia mentre Claude Code è aperto, la rotazione si ferma e ti chiede di riaprire Claude Code.
+  Prima ruotava nello stesso processo, e la sessione nuova partiva senza quel mod, freni dell'invio compresi.
+- Dopo una rotazione la sessione prende il nome del progetto del compito. Un job in background teneva il nome
+  della sua prima richiesta anche dopo molti giri. Un nome che comincia con `prova-` resta.
+- Sulle macchine col ramo sync, la coda di `/fine` dice se le note della sessione sono sul ramo sync. Prima
+  diceva solo "niente da committare su main" ed elencava le note fra i file fuori dal commit, anche già salvate.
+
+**Il principio dietro**: `/clear` non ricarica i mod, quindi un cambio a sessione aperta chiede un processo
+nuovo. Un esito di salvataggio parla del posto dove il dato va davvero.
+
+---
+
 ## 2026-12-09 — La lingua resta dopo la compattazione del contesto
 
 **Cosa cambia**: dopo una compattazione Arturo ricorda a Claude di rispondere nella lingua del campo `language`

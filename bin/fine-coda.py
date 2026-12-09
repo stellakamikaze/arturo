@@ -147,6 +147,24 @@ def in_transito(rel):
     return any(rel == p or rel.startswith(p + "/") for p in elenco)
 
 
+def path_di_status(riga):
+    """Il path di una riga di git status --short: dopo le due colonne di stato, la destinazione di un rename."""
+    p = riga[3:].split(" -> ")[-1].strip()
+    return p[1:-1] if len(p) > 1 and p.startswith('"') and p.endswith('"') else p
+
+
+def non_sul_ramo_sync(paths):
+    """I path che sul ramo sync mancano o differiscono dal disco. Un file cancellato dal disco e assente dal ramo
+    è a posto. Il .gitignore di main nomina i path di transito: un file mai entrato nel ramo esce come "!!"."""
+    rc, out, _ = run(["git", f"--git-dir={CL / '.git-sync'}", f"--work-tree={CL}", "status", "--porcelain",
+                      "--untracked-files=all", "--ignored=matching", "--", *paths], 60, cwd=str(CL))
+    if rc != 0:
+        return list(paths)
+    # Una cartella ignorata intera esce come "!! data/memory/": conta per ogni path che sta sotto.
+    righe = [path_di_status(r) for r in out.splitlines() if r.strip()]
+    return [p for p in paths if any(p == r or (r.endswith("/") and p.startswith(r)) for r in righe)]
+
+
 # I file sensibili di .gitignore ("MAI committare") e le cartelle che si rigenerano restano fuori anche
 # verso un remote privato: git add -f scavalcherebbe .gitignore. La coda li nomina (review del 7/11/2026,
 # finding 25).
@@ -1025,7 +1043,11 @@ def coda(a, ap, suoi):
     if blocca:
         print(f"fine-coda: personale/fine-coda.py (prima-commit) blocca: {blocca}")
         return 4
-    extra = [p for p in dict.fromkeys(extra + extra2) if p and not p.startswith(("/", "..")) and not in_transito(p)]
+    extra = [p for p in dict.fromkeys(extra + extra2) if p and not p.startswith(("/", ".."))]
+    # Le note della sessione sotto un path di transito vanno sul ramo sync: dopo il giro la coda controlla che
+    # ci siano. Prima la coda diceva solo "niente da committare su main", e la sessione le credeva perse (#7409).
+    da_verificare = [p for p in extra if in_transito(p)]
+    extra = [p for p in extra if p not in da_verificare]
     if extra and vis != "PRIVATE":
         # personale/ e i .local sono ignorati da Arturo: senza un remote privato restano fuori
         rc, _, err = git("add", "-A", "--", *extra)
@@ -1100,6 +1122,10 @@ def coda(a, ap, suoi):
         # Col ramo sync attivo handoff e note non passano da main: la riga dice di quale commit parla (n. 102).
         esiti.append("config: niente da committare" + (" su main" if sync_attivo() else ""))
     fuori = [r for r in git("status", "--short")[1].splitlines() if r.strip()]
+    if sync_attivo():
+        # Su una macchina migrata main può tracciare ancora i path di transito: le loro righe non dicono
+        # niente del salvataggio, che passa dal ramo sync (#7409).
+        fuori = [r for r in fuori if not in_transito(path_di_status(r))]
     if fuori:
         print(f"-- fuori dal commit: {len(fuori)} righe di git status --")
         print("\n".join(fuori[:15]) + (f"\n... e altre {len(fuori) - 15}" if len(fuori) > 15 else ""))
@@ -1148,6 +1174,13 @@ def coda(a, ap, suoi):
             print(out.strip())
             return 6
         esiti.append(motivo)
+        if da_verificare:
+            mancano = non_sul_ramo_sync(da_verificare)
+            if mancano:
+                esiti.append(f"note della sessione NON sul ramo sync: {', '.join(mancano[:5])}")
+                a_meta.append("note della sessione non sul ramo sync")
+            else:
+                esiti.append(f"note della sessione sul ramo sync: {len(da_verificare)}")
     else:
         avvisi = []
 

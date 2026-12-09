@@ -457,6 +457,8 @@ CHIUSURE_ZITTE = [
     "La prossima copia parte quando finisce il test del disco: la leggo alla prossima accensione del server.",
     "Il controllo di Search Console è domani.\n\nNiente da fare per te.",
     "Ho tolto la richiesta di /clear e /inizio quando il passo dopo è mio.",
+    # La risposta della persona a una sessione che aspetta lei (9/12/2026).
+    "Alla domanda di fiducia rispondi sì, poi scrivi alla sessione: \"sì, in coda venerdì alle 18\".",
 ]
 
 

@@ -104,6 +104,9 @@ PASSATO = [
     re.compile(r"\bfai\s+tu\s+la\s+rotazione\b", re.I),
     re.compile(r"\b(?:scrivi|manda|inoltra)\s+(?:tu\s+)?(?:all['’]\s*|alla\s+)(?:altra\s+)?sessione\b", re.I),
 ]
+# La risposta della persona a una sessione che aspetta lei non è un messaggio fra sessioni: "scrivi alla sessione:
+# "sì, in coda venerdì alle 18"" dopo il sì alla fiducia di una cartella (9/12/2026, due falsi positivi di fila).
+RISPOSTA_SUA = re.compile(r"\bsessione\b[^\n]{0,15}?[:,]?\s*[*_]*[\"“«]\s*(?:sì|si|no)\b", re.I)
 _PAROLA_VIA = r"(?:vai|procedi|ok|parti|correggi|avanti|fallo)"
 _FACCIO = (r"(?:parto|procedo|faccio|preparo|applico|scrivo|rivedo|avvio|correggo|sposto|lancio|metto|apro|sistemo"
            r"|chiudo|rifaccio|continuo|riparto)")
@@ -211,7 +214,10 @@ def armato_nel_turno(strumenti: list) -> bool:
 def chiusura(testo: str, strumenti: list) -> str:
     """Il difetto della chiusura del turno (#6403): 'passato', 'via', 'rinvio', oppure 'niente'."""
     fine = str(testo or "")[-FINESTRA:]
-    if any(r.search(fine) for r in PASSATO) and not ruota_nel_turno(strumenti):
+    passati = [r for r in PASSATO if r.search(fine)]
+    if passati == [PASSATO[3]] and RISPOSTA_SUA.search(fine):
+        passati = []
+    if passati and not ruota_nel_turno(strumenti):
         return "passato"
     righe_via = "\n".join(m.string[m.string.rfind("\n", 0, m.start()) + 1:] for r in VIA for m in [r.search(fine)] if m)
     if righe_via and not SPESA.search(righe_via) and not any(r.search(fine) for r in FRENO):
