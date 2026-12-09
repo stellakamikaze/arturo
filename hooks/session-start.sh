@@ -183,7 +183,8 @@ fi
 # Il puntatore sta dove lo leggono la barra e il lanciatore di scrape: ORSA_RADICE, definita in testa (lotto L10).
 # Una sessione aperta prima di un aggiornamento gira ancora dalla cartella della versione vecchia, e a
 # ogni /clear riportava radice indietro (27/11/2026: 0.2.26 installata, radice di nuovo a 0.2.25). radice_si_scrive dice no solo se la radice indicata esiste, sta nella stessa cartella dei
-# plugin e ha una versione più nuova. Un clone, una cartella sparita o un nome senza versione si scrivono.
+# plugin e ha una versione più nuova, oppure se indica un plugin installato e la sessione gira da fuori dai
+# plugin (--plugin-dir). Un clone, una cartella sparita o un nome senza versione si scrivono.
 # Su Windows pwd di Git Bash dà /c/... o /tmp/..., che Python, la barra e Read non aprono (gate CI Windows,
 # HS05-HS09, 1/12/2026, #6455): nel puntatore va la forma di Windows di pwd -W (C:/...). Fuori da Windows
 # pwd -W non esiste e resta la forma di pwd.
@@ -197,6 +198,12 @@ radice_si_scrive() {
   [ -n "$ora" ] && [ -d "$ora" ] || return 0
   # Le forme dello stesso percorso su Windows (/c/..., C:/..., C:\...) si confrontano per cartella vera.
   ora="$(forma_nativa "$ora")"; nuova="$(forma_nativa "$nuova")"
+  # Una sessione con --plugin-dir gira da una cartella fuori dai plugin installati (un banco come
+  # tests/scelta_skill.py, un clone provato a mano). Se radice indica un plugin installato che esiste, resta lì:
+  # il 9/12/2026 i banchi la riscrivevano verso una cartella temporanea, poi cancellata (#7396, HS15).
+  local plugin
+  plugin="$(forma_nativa "$ORSA_RADICE/plugins")"
+  [[ "$ora" == "$plugin"/* && "$nuova" != "$plugin"/* ]] && return 1
   [ "$(dirname "$ora")" = "$(dirname "$nuova")" ] || return 0
   a="$(basename "$ora")"; b="$(basename "$nuova")"
   [[ "$a" =~ ^[0-9]+(\.[0-9]+)*$ && "$b" =~ ^[0-9]+(\.[0-9]+)*$ ]] || return 0

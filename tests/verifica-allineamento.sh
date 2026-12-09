@@ -837,6 +837,8 @@ VELENI=(
   test_bash32_2026_11_10.py
   # La Scoperta (14/11/2026): ogni veleno di scoperta.py e dell'hook fa rosso il suo caso SC.
   test_scoperta_2026_11_14.py
+  # radice riscritta da una sessione con --plugin-dir (9/12/2026, #7396): la riga tolta fa rosso HS15.
+  test_hook_sessione_2026_10_30.py
   # Lo storico delle chat (15/11/2026): ogni rottura di storico.py, del comando o dei testi fa rosso il suo caso ST.
   test_storico_2026_11_15.py
   # L'intervista (15/11/2026): ogni rottura di intervista.py, di contesto.py o dei testi fa rosso il suo caso IV.
