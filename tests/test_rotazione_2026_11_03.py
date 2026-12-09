@@ -51,6 +51,9 @@ RT18 context-monitor: dopo il primo avviso tace per 14 strumenti e avvisa al qui
      strumenti fra due avvisi una macchina ne ha ricevuti 3.690 in 14 giorni.
 RT19 partenza rapida di /inizio (#6405, 7/12/2026): un comando di avvio rifiutato o interrotto ferma l'avvio, e il
      messaggio scritto dopo il rifiuto è il compito. Sta qui accanto a RT09, l'altro caso in cui /inizio non parte.
+RT20 l'avviso parte prima dell'autocompact (9/12/2026): con CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=70 e la finestra da
+     300mila Claude Code 2.1.340 compatta a ~196mila (65%), e la rotazione al 70% non scattava più. Il monitor
+     avvisa al 60% usato con l'override, e tace senza.
 
 bin/contesto.py non ha un'uscita --json: la chiave "rotazione" non ha dove stare, e RT06 sorveglia la
 marca scritta nel posto sbagliato.
@@ -73,8 +76,8 @@ import tempfile
 from datetime import date
 from pathlib import Path
 
-CASI = ["RT01", "RT02", "RT03", "RT04", "RT05", "RT06", "RT07", "RT08", "RT09", "RT10", "RT11", "RT12", "RT13", "RT14", "RT15", "RT16", "RT17", "RT18", "RT19"]
-DISCRIMINANTI = ["RT01", "RT02", "RT03", "RT05", "RT07", "RT08", "RT09", "RT10", "RT11", "RT12", "RT13", "RT14", "RT15", "RT16", "RT17", "RT18", "RT19"]
+CASI = ["RT01", "RT02", "RT03", "RT04", "RT05", "RT06", "RT07", "RT08", "RT09", "RT10", "RT11", "RT12", "RT13", "RT14", "RT15", "RT16", "RT17", "RT18", "RT19", "RT20"]
+DISCRIMINANTI = ["RT01", "RT02", "RT03", "RT05", "RT07", "RT08", "RT09", "RT10", "RT11", "RT12", "RT13", "RT14", "RT15", "RT16", "RT17", "RT18", "RT19", "RT20"]
 PERCORSI = ["bin", "hooks/radici.py", "hooks/melchior_match.py", "hooks/controlla-config.py", ".gitignore", "hooks/session-start.sh",
             "commands/fine.md", "commands/inizio.md", "hooks/context-monitor.js", "hooks/context-monitor.py",
             # dal 21/11/2026 (#6249) la coda carica la guardia dei segreti, e senza si ferma
@@ -140,6 +143,8 @@ VELENI = [
      "La persona ha scritto durante il turno: niente rotazione."),
     (["RT17"], "hooks/context-monitor.py", '"/inizio alla persona. Solo se il tool manca: ")', '"/inizio alla persona. Altrimenti: ")'),
     (["RT18"], "hooks/context-monitor.py", "DEBOUNCE_CALLS = 15 ", "DEBOUNCE_CALLS = 5 "),
+    (["RT20"], "hooks/context-monitor.py", "max(avviso_soglia, 100 - tetto)", "max(avviso_soglia, avviso_soglia)"),
+    (["RT20"], "hooks/statusline.js", "            finestra: scalaContesto(", "            finestra_: scalaContesto("),
     (["RT19"], "commands/inizio.md", "Un comando di avvio rifiutato o interrotto ferma l'avvio.",
      "Un comando di avvio rifiutato o interrotto si rilancia."),
     (["RT19"], "commands/inizio.md", "Il messaggio che la persona scrive dopo il rifiuto è il compito",
@@ -380,7 +385,8 @@ def rt09(lab: Lab):
 
 
 def ambiente_soglia(lab: Lab, **extra) -> dict:
-    env = {k: v for k, v in lab.ambiente.items() if k not in ("CLAUDE_CTX_WARN", "CLAUDE_CTX_CRIT", "CLAUDE_CONFIG_DIR")}
+    env = {k: v for k, v in lab.ambiente.items() if k not in ("CLAUDE_CTX_WARN", "CLAUDE_CTX_CRIT", "CLAUDE_CONFIG_DIR",
+                                                                "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE")}
     env.update(extra)
     return env
 
@@ -391,14 +397,15 @@ def rotazione(lab: Lab, *a: str, **extra) -> subprocess.CompletedProcess:
                           cwd=str(lab.home))
 
 
-def avvisa_al(lab: Lab, usato: int, **extra) -> bool:
+def avvisa_al(lab: Lab, usato: int, finestra: "int | None" = None, **extra) -> bool:
     """Se il monitor del contesto avvisa con le metriche di una sessione al `usato`% di contesto."""
     import json as _json
     import time as _time
     temp = Path(lab.ambiente["TMPDIR"])
     sessione = f"s-soglia-{usato}-{_time.monotonic_ns()}"
     (temp / f"claude-ctx-{sessione}.json").write_text(_json.dumps(
-        {"timestamp": int(_time.time()), "remaining_percentage": 100 - usato, "used_pct": usato}), encoding="utf-8")
+        {"timestamp": int(_time.time()), "remaining_percentage": 100 - usato, "used_pct": usato,
+         **({"finestra": finestra} if finestra else {})}), encoding="utf-8")
     r = subprocess.run(comando_monitor(lab), input=_json.dumps({"session_id": sessione}), capture_output=True, text=True, encoding="utf-8",
                        errors="replace", env=ambiente_soglia(lab, **extra), timeout=30)
     return "CONTEXT WARNING" in r.stdout
@@ -604,9 +611,23 @@ def rt19(lab: Lab):
             return f"commands/inizio.md non dice {frase!r}"
 
 
+def rt20(lab: Lab):
+    if comando_monitor(lab) is None:
+        return "node assente: il banco prova context-monitor.js"
+    if avvisa_al(lab, 60, finestra=300000):
+        return "senza override il monitor avvisa già al 60%: il caso non discrimina"
+    if not avvisa_al(lab, 60, finestra=300000, CLAUDE_AUTOCOMPACT_PCT_OVERRIDE="70"):
+        return "con l'autocompact al 70% di 300mila (~65%) il monitor tace al 60% usato"
+    if not avvisa_al(lab, 60, CLAUDE_AUTOCOMPACT_PCT_OVERRIDE="70"):
+        return "senza la finestra nelle metriche il monitor non tiene conto dell'override"
+    statusline = lab.cl / "hooks" / "statusline.js"
+    if "finestra: scalaContesto(" not in (statusline.read_text(encoding="utf-8") if statusline.exists() else ""):
+        return "hooks/statusline.js non scrive la finestra nelle metriche"
+
+
 PROVE = {"RT01": rt01, "RT02": rt02, "RT03": rt03, "RT04": rt04, "RT05": rt05, "RT06": rt06, "RT07": rt07, "RT08": rt08,
          "RT09": rt09, "RT10": rt10, "RT11": rt11, "RT12": rt12, "RT13": rt13, "RT14": rt14, "RT15": rt15, "RT16": rt16,
-         "RT17": rt17, "RT18": rt18, "RT19": rt19}
+         "RT17": rt17, "RT18": rt18, "RT19": rt19, "RT20": rt20}
 
 
 def prova(repo: Path, ref: str | None, solo: "list | None" = None) -> list:
