@@ -13,6 +13,20 @@ modo di lavorare.
 
 ---
 
+## 2026-12-09 — La memoria porta le note giuste, e la lezione prima del comando
+
+**Cosa cambia**: a ogni messaggio la memoria propone al massimo tre note, con la regola già leggibile invece
+di una riga tagliata. Il punteggio conta le parole intere e pesa di più quelle rare, e un comando come
+`/inizio` non riempie più i posti con le note sul rito. Su 40 domande vere la nota giusta arriva 35 volte su
+37, prima 30. Una nota d'errore può avere il campo `comando:`: quando Claude sta per lanciare un comando che
+lo corrisponde, la regola arriva prima del comando, una volta per sessione. Non blocca mai niente.
+
+**Il principio dietro**: una nota serve quando arriva nel momento in cui si sbaglia, non dopo.
+
+**A chi serve**: a tutti.
+
+---
+
 ## 2026-12-09 — La sessione resta più a lungo nello stesso contesto
 
 **Cosa cambia**: Claude salva e riparte con una sessione pulita quando il contesto usato arriva all'80%, non più
