@@ -69,6 +69,10 @@ Y24 il rumore del richiamo (revisione del 22/11/2026, O7): il campo answers pesa
     precisione della settimana ed elenca le note sopra 30 KiB, non le storie; docs/memoria.md lo spiega.
 Y25 answers e triggers annidati sotto `metadata:` come liste (segnalazione 103, 24/11/2026): il parser li
     legge, lo scanner delle scritture non dà MEMORY-REACH e `arturo memoria cerca` trova la nota.
+Y26 il richiamo porta la regola (passi 1-2 del piano della memoria, 9/12/2026): di un comando slash conta solo
+    l'argomento, la riga porta 220 caratteri tagliati a fine parola e il campo regola: vince sulla description,
+    una nota linkata nel CLAUDE.md non torna, escono al massimo 3 note sopra il 60% della prima, e quando le
+    prime sono già proposte le seconde scelte non salgono.
 
 Sulle basi cbd8305 e aabe7fa ogni controllo deve fallire con un AssertionError che comincia con il
 suo codice. Con --avvelena il banco prova i suoi veleni: per Y08-Y20 una copia del
@@ -1201,11 +1205,78 @@ def test_y25(repo: Path) -> None:
         lab.chiudi()
 
 
+def _nota_y26(mem: Path, nome: str, inneschi: str, descrizione: str, regola: str = "") -> Path:
+    f = mem / "feedback" / f"{nome}.md"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    extra = f"regola: {regola}\n" if regola else ""
+    f.write_text(f"---\nname: {nome}\ndescription: {descrizione}\ntype: feedback\ntriggers: {inneschi}\n{extra}---\n"
+                 "Il corpo.\n", encoding="utf-8")
+    return f
+
+
+def test_y26(repo: Path) -> None:
+    """Il richiamo del 9/12/2026 (passi 1-2 del piano della memoria): di un comando solo gli argomenti, la regola
+    intera a fine parola, al massimo 3 note sopra il 60% della prima, niente note già nel CLAUDE.md, e il taglio
+    ai posti prima del filtro delle note già proposte."""
+    presenti(repo, "Y26")
+    lab = Lab(repo)
+    try:
+        lab.arturo("accendi")
+        mem = lab.claude / "data" / "memory"
+        lunga = " ".join(f"parola{i:02d}" for i in range(40))  # 359 caratteri, oltre i 220
+        _nota_y26(mem, "ricetta-zafferano", "zafferano, pistacchio, mandorla", lunga)
+        # Il comando: la forma espansa porta il corpo della skill nel prompt, e senza argomenti tace.
+        corpo = "# Chiusura\nOgni sessione finisce col risotto allo zafferano, pistacchio e mandorla.\n"
+        r = lab.richiamo(f"<command-message>fine</command-message>\n<command-name>/fine</command-name>\n"
+                         f"<command-args></command-args>\n{corpo}", "y26-a")
+        assert "ricetta-zafferano" not in r.stdout, f"Y26 un comando senza argomenti cerca nel suo corpo: {r.stdout!r}"
+        r = lab.richiamo(f"<command-name>/inizio</command-name>\n<command-args>zafferano pistacchio</command-args>\n"
+                         "# Inizio sessione\n", "y26-b")
+        assert "ricetta-zafferano" in r.stdout, f"Y26 gli argomenti di un comando non portano la nota: {r.stdout!r}"
+        r = lab.richiamo("/zafferano pistacchio", "y26-c")
+        assert "ricetta-zafferano" not in r.stdout, f"Y26 un comando digitato cerca anche nel suo nome: {r.stdout!r}"
+
+        # La regola: 220 caratteri tagliati a fine parola, e il campo regola: vince sulla description.
+        r = lab.richiamo("zafferano pistacchio mandorla", "y26-d")
+        riga = next((x for x in r.stdout.splitlines() if "ricetta-zafferano" in x), "")
+        testo = riga.split(" — ", 1)[-1]
+        assert testo.endswith("…") and len(testo) <= 221 and len(testo) > 150, \
+            f"Y26 la regola non arriva a 220 caratteri: {len(testo)} {testo!r}"
+        assert (testo[:-1] + " ") in (lunga + " ") and lunga.startswith(testo[:-1]), \
+            f"Y26 la regola non è tagliata a fine parola: {testo[-30:]!r}"
+        _nota_y26(mem, "ricetta-zafferano", "zafferano, pistacchio, mandorla", lunga,
+                  regola="tosta il pistacchio prima di unirlo al risotto")
+        r = lab.richiamo("zafferano pistacchio mandorla", "y26-e")
+        assert "tosta il pistacchio" in r.stdout and "parola00" not in r.stdout, \
+            f"Y26 il campo regola: non vince sulla description: {r.stdout!r}"
+
+        # Una nota già linkata nel CLAUDE.md della persona è già nel contesto fisso.
+        (lab.claude / "CLAUDE.md").write_text("- La ricetta: [[ricetta-zafferano]]\n", encoding="utf-8")
+        r = lab.richiamo("zafferano pistacchio mandorla", "y26-f")
+        assert "ricetta-zafferano" not in r.stdout, f"Y26 una nota del CLAUDE.md torna nel richiamo: {r.stdout!r}"
+        (lab.claude / "CLAUDE.md").unlink()
+
+        # Taglio relativo: 4 punti contro gli 11 della prima restano fuori.
+        _nota_y26(mem, "nota-debole", "zafferano", "solo pistacchio")
+        r = lab.richiamo("zafferano pistacchio mandorla", "y26-g")
+        assert "ricetta-zafferano" in r.stdout and "nota-debole" not in r.stdout, \
+            f"Y26 una nota sotto il 60% della prima esce: {r.stdout!r}"
+        # Al massimo 3 note, e le seconde scelte non salgono quando le prime sono già proposte.
+        for i in range(1, 5):
+            _nota_y26(mem, f"nota-pari{i}", "zafferano, pistacchio, mandorla", f"la variante {i}")
+        r = lab.richiamo("zafferano pistacchio mandorla", "y26-h")
+        assert len(voci(r.stdout)) == 3, f"Y26 escono più di 3 note: {voci(r.stdout)!r}"
+        r = lab.richiamo("zafferano pistacchio mandorla", "y26-h")
+        assert not voci(r.stdout), f"Y26 le seconde scelte salgono al posto delle note già proposte: {voci(r.stdout)!r}"
+    finally:
+        lab.chiudi()
+
+
 TESTS = {"Y01": test_y01, "Y02": test_y02, "Y03": test_y03, "Y04": test_y04, "Y05": test_y05, "Y06": test_y06,
          "Y07": test_y07, "Y08": test_y08, "Y09": test_y09, "Y10": test_y10, "Y11": test_y11, "Y12": test_y12,
          "Y13": test_y13, "Y14": test_y14, "Y15": test_y15, "Y16": test_y16,
          "Y17": test_y17, "Y18": test_y18, "Y19": test_y19, "Y20": test_y20, "Y21": test_y21,
-         "Y22": test_y22, "Y23": test_y23, "Y24": test_y24, "Y25": test_y25}
+         "Y22": test_y22, "Y23": test_y23, "Y24": test_y24, "Y25": test_y25, "Y26": test_y26}
 
 # I veleni: (codice, [(file, testo da cambiare, testo nuovo)], motivo atteso nel rosso). Ogni veleno
 # rompe una copia del repository nel punto che il controllo deve sorvegliare.
@@ -1297,6 +1368,22 @@ VELENI = (
     ("Y25", [("hooks/melchior_match.py", "                    mappa[ultima].append(_scalare(f[1:].strip()))\n",
               "                    pass\n")],
      "danno MEMORY-REACH"),
+    ("Y26", [("hooks/memory-retrieve.py", "parole_del_prompt(testo_utile(prompt))", "parole_del_prompt(prompt)")],
+     "cerca nel suo corpo"),
+    ("Y26", [("hooks/memory-retrieve.py", "TESTO_LEN = 220", "TESTO_LEN = 80")], "non arriva a 220"),
+    ("Y26", [("hooks/memory-retrieve.py", 're.sub(r"\\s+\\S*$", "", testo[:n])', "testo[:n]")], "fine parola"),
+    ("Y26", [("hooks/memory-retrieve.py", 'mm.campo(fm, "regola") or mm.campo(fm, "description")',
+              'mm.campo(fm, "description")')], "regola: non vince"),
+    ("Y26", [("hooks/memory-retrieve.py", " and p.stem not in fissi]", "]")], "CLAUDE.md torna"),
+    ("Y26", [("hooks/memory-retrieve.py", "soglia = scored[0][0] * TAGLIO_RELATIVO", "soglia = 0")],
+     "sotto il 60%"),
+    ("Y26", [("hooks/memory-retrieve.py",
+              "    scelte = [x for x in scored if x[0] >= soglia][:MAX_SUGGEST]\n"
+              "    return [x for x in scelte if str(x[1]) not in seen]\n",
+              "    return [x for x in scored if x[0] >= soglia and str(x[1]) not in seen][:MAX_SUGGEST]\n")],
+     "seconde scelte salgono"),
+    ("Y26", [("hooks/memory-retrieve.py", "if x[0] >= soglia][:MAX_SUGGEST]", "if x[0] >= soglia]")],
+     "più di 3"),
 )
 
 
