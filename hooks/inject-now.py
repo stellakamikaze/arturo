@@ -42,24 +42,10 @@ RE_COMANDO = r'"prompt"\s*:\s*"/(arturo:)?([a-z0-9-]+)'
 RE_INIZIO = r'"prompt"\s*:\s*"/(arturo:)?inizio([^a-z0-9:-])'
 RE_ROTAZIONE = r'"prompt"\s*:\s*"/(arturo:)?inizio[^"]*--rotazione'
 
-# --- Promemoria prompt-master (dal 9/9/2026) ----------------------------------
-# La regola "PROMPT + BRIEF prima, su ogni richiesta di lavoro" scritta e basta non reggeva: la misura del 9/9/2026
-# dava un brief in 16 sessioni su 54. Questo hook non blocca e non chiede niente: aggiunge una riga al contesto,
-# dove la regola serve. Un comando /nome ha già il suo flusso e non riceve il promemoria. Dal 27/10/2026
-# (segnalazione n. 17) la skill si carica una volta per sessione: ogni Skill(prompt-master) rimetteva nel contesto
-# il corpo intero. Una correzione a lavoro iniziato è una riga, come nella skill (segnalazione n. 34, 29/10/2026).
-# L'8/11/2026 il testo è sceso da 903 a circa 470 byte: il resto sta già nel corpo della skill. Gli stop sono
-# esenti come nel corpo. La riga sulle correzioni esce solo dove c'è bin/correzioni.py: senza, il comando
-# `arturo correzione` non esiste e la riga prometteva una cosa che non succede.
-# Il 19/11/2026 il testo è passato da ordine a fatto, senza "REGOLA FISSA" in maiuscolo: la guida degli hook di
-# Claude Code chiede fatti, perché un testo imperativo iniettato può sembrare una prompt injection.
-# Per spegnerlo: svuota PROMEMORIA qui sotto, oppure togli la skill prompt-master.
-PROMEMORIA = """\
-BRIEF: in Arturo un lavoro, anche piccolo, si apre col BRIEF, e col PROMPT se la riscrittura cambia
-la richiesta. Il corpo di prompt-master si carica col tool Skill una volta per sessione, e di nuovo dopo una compattazione.
-Domande, commenti, risposte a un menu, stop e comandi di controllo non hanno brief: lì una skill si
-consiglia solo se c'entra davvero. Una correzione a lavoro iniziato è una riga, "Brief corretto: ...".
-"""
+# --- Promemoria prompt-master: tolto il 9/12/2026 -------------------------------
+# Dal 9/9 al 9/12/2026 qui c'era la riga BRIEF su ogni messaggio che non è un comando. Il piano di
+# snellimento del 9/12 ha passato il brief da obbligo a giudizio (shared/metodo.md, Prima di lavorare):
+# lo decide la descrizione della skill prompt-master, senza testo in più a ogni turno.
 CORREZIONE = """\
 CORREZIONI: se la persona corregge un errore, un modo di fare o una parola, la regola si registra in
 una riga prima di rifare, con arturo correzione aggiungi "..." , e vale per tutta la sessione.
@@ -198,10 +184,8 @@ def main():
         # Su un comando di Arturo o su una skill senza la lista non stampa niente.
         script("hooks/estensione-skill.py", ["--prompt"], entrata)
 
-    if not comando:
-        sys.stdout.write(PROMEMORIA)
-        if os.path.isfile(os.path.join(A, "bin", "correzioni.py")):
-            sys.stdout.write(CORREZIONE)
+    if not comando and os.path.isfile(os.path.join(A, "bin", "correzioni.py")):
+        sys.stdout.write(CORREZIONE)
     return 0
 
 

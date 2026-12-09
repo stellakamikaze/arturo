@@ -13,6 +13,106 @@ modo di lavorare.
 
 ---
 
+## 2026-12-09 — La memoria porta le note giuste, e la lezione prima del comando
+
+**Cosa cambia**: a ogni messaggio la memoria propone al massimo tre note, con la regola già leggibile invece
+di una riga tagliata. Il punteggio conta le parole intere e pesa di più quelle rare, e un comando come
+`/inizio` non riempie più i posti con le note sul rito. Su 40 domande vere la nota giusta arriva 35 volte su
+37, prima 30. Una nota d'errore può avere il campo `comando:`: quando Claude sta per lanciare un comando che
+lo corrisponde, la regola arriva prima del comando, una volta per sessione. Non blocca mai niente.
+
+**Il principio dietro**: una nota serve quando arriva nel momento in cui si sbaglia, non dopo.
+
+**A chi serve**: a tutti.
+
+---
+
+## 2026-12-09 — La sessione resta più a lungo nello stesso contesto
+
+**Cosa cambia**: Claude salva e riparte con una sessione pulita quando il contesto usato arriva all'80%, non più
+al 50%. L'avviso critico scatta al 90%. A compito chiuso restano commit, push e todo chiuso. Se avevi scelto
+una soglia tua con `arturo rotazione N`, resta la tua; ora puoi sceglierla fino all'85%.
+
+**Il principio**: ogni rotazione costava un salvataggio e una ripartenza, e i modelli nuovi reggono bene un
+contesto lungo. La compattazione automatica di Claude Code resta la rete.
+
+**A chi serve**: a tutti.
+
+---
+
+## 2026-12-09 — Il brief prima del lavoro diventa una scelta di Claude
+
+**Cosa cambia**: fino a oggi ogni richiesta di lavoro, anche piccola, si apriva con un brief, e un promemoria
+lo ricordava a ogni messaggio. Ora il brief arriva solo quando serve: richiesta ambigua, lavoro a più passi,
+o un passo che tocca un freno. Una richiesta chiara e piccola parte subito. Il promemoria a ogni messaggio
+non c'è più. I freni restano gli stessi.
+
+**Il principio**: i modelli nuovi lavorano meglio con meno regole fisse. Un brief su ogni richiesta costava
+tempo e contesto anche quando non aggiungeva niente.
+
+**A chi serve**: a tutti. Se vuoi il brief sempre, scrivilo nel tuo `CLAUDE.md` come preferenza.
+
+---
+
+## 2026-12-09 — /fine toglie gli handoff vecchi anche con la sandbox accesa
+
+**Cosa cambia**: con la sandbox di Claude Code accesa, `/fine` non toglieva gli handoff oltre il limite. La prova
+della pulizia girava dentro la sandbox e lasciava l'elenco in una cartella temporanea che la coda di `/fine`,
+fuori dalla sandbox, non vedeva: la chiusura usciva "fatta a metà". Ora la coda cerca l'elenco anche nella
+cartella temporanea della sandbox, e la pulizia mostrata dalla prova si applica al primo giro
+(segnalazione n. 135).
+
+**A chi serve**: a chi lavora con la sandbox accesa.
+
+---
+
+## 2026-12-09 — I todo arrivano in blocco, e quelli automatici si chiudono da soli
+
+**Cosa cambia**: il lunedì `/inizio` ti mostra in un solo elenco fino a 10 todo tuoi da decidere: scaduti,
+fermi da 45 giorni o che cominciano con "Decidere", "Valutare", "Scegliere", "Provare". Rispondi con
+**tieni**, **scarta** o **rimanda**, e quel todo non torna nel menu per 30 giorni. In "settimana" restano al
+massimo 15 todo tuoi: i più fermi senza scadenza vicina passano in "più avanti", e `arturo todo su ID` ne
+riporta uno. Un todo creato da /monitor o da un ponte non si moltiplica più: la stessa cosa il giorno dopo
+diventa una nota "di nuovo il…" su quello aperto, e la fonte lo chiude da sola con `arturo todo chiudi --chiave`.
+Il gate di `/fine` è rosso se una sessione crea più di 3 todo nuovi.
+
+**Il principio dietro**: una lista che cresce da sola smette di dire cosa conta. Le decisioni ferme pesano
+meno se arrivano insieme, una volta a settimana.
+
+**A chi serve**: a chi ha una lista di todo lunga, e a chi collega a /monitor un ponte suo.
+
+---
+
+## 2026-12-08 — Meno todo inventati da Claude
+
+**Cosa cambia**: un todo quasi uguale a uno aperto dello stesso progetto non nasce più. `arturo todo aggiungi`
+esce 4 e dice il numero di quello aperto: la cosa nuova va come nota su quello, o con `--forza` se è un lavoro
+diverso. Quello che scrivi tu dalla pagina dei todo passa sempre. I todo di Claude fermi da più di 30 giorni
+scadono da soli a `/inizio`: diventano scartati col motivo "scaduto", e `arturo todo riprendi ID` ne riapre uno.
+I tuoi todo non scadono mai. `/fine` crea al massimo 3 todo nuovi e unisce i rilievi di una revisione in uno.
+
+**Il principio dietro**: Arturo creava più todo di quanti ne chiudesse, quasi tutti per sé. Una lista che
+cresce da sola smette di dire cosa conta.
+
+**A chi serve**: a chi usa `/fine` ogni giorno e vede crescere la lista dei todo di Claude.
+
+---
+
+## 2026-12-08 — Arturo non passa più all'inglese a metà lavoro
+
+**Cosa cambia**: quando Claude lavora a lungo senza scriverti, Claude Code gli manda un avviso in inglese
+che chiede di dirti in poche parole cosa sta facendo. Nelle sessioni lunghe quella riga usciva a volte in
+inglese. Ora `settings.json` sostituisce l'avviso con uno in italiano
+(`CLAUDE_CODE_SILENT_TURN_REMINDER_TEXT`). Anche il metodo ora dice che gli avvisi in inglese non cambiano
+la lingua della risposta.
+
+**Il principio dietro**: il testo dell'avviso lo decide il server di Anthropic e può cambiare da un
+giorno all'altro. Un testo scritto da Arturo resta uguale e nella tua lingua.
+
+**A chi serve**: a chi ha visto Arturo rispondere in inglese, soprattutto nelle sessioni lunghe.
+
+---
+
 ## 2026-12-07 — Una notifica dice quale sessione ti aspetta
 
 **Cosa cambia**: quando Claude aspetta un tuo permesso o una tua risposta, oltre al suono arriva una notifica

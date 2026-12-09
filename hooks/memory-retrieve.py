@@ -44,8 +44,17 @@ SCORE_MIN = 4          # soglia conservativa — CONGELATA (R7): mai abbassarla;
                        # revisione del 22/11/2026 (O7): answers ha un tetto
                        # di +2 e una nota proposta e mai letta perde punti (con_penalita)
 MIN_DISTINCT = 2       # >=2 token distinti devono matchare (scarta il match da 1 token che colpisce piu' campi)
-MAX_SUGGEST = 6        # tetto per messaggio (3→6 post-audit 2026-07-07: il 3 seppelliva bersagli nei cluster densi)
+MAX_SUGGEST = 3        # tetto per messaggio. 3→6 il 7/7/2026, di nuovo 3 il 9/12/2026: con 6 posti l'88% dei
+                       # messaggi li riempiva tutti e Claude apriva il 7% delle proposte. Il cluster denso lo
+                       # risolve il taglio relativo (TAGLIO_RELATIVO), non i posti in più.
+TAGLIO_RELATIVO = 0.6  # passa solo una nota con punteggio >= 60% della prima (9/12/2026)
 MIN_TOKENS = 2         # sotto questo, prompt troppo povero → skip
+# Un comando slash (`/inizio gare`, o la forma espansa con <command-name>) porta nel prompt il suo nome o il
+# suo corpo: il richiamo riempiva i posti con le note sul rito (feedback-ripartenza-inizio-fine proposta
+# 1.188 volte in un mese, letta 9). Di un comando contano solo gli argomenti (9/12/2026).
+COMANDO_TAG = re.compile(r"<command-name>\s*/?[\w:.-]+\s*</command-name>")
+ARGOMENTI = re.compile(r"<command-args>(.*?)</command-args>", re.S)
+COMANDO_DIGITATO = re.compile(r"^\s*/[\w:.-]+(?:\s+(.*))?$", re.S)
 # Il hook scatta anche sui messaggi che l'harness consegna come prompt: report di
 # agenti in background, messaggi fra sessioni, output di `!cmd`. Non li scrive
 # la persona: dal 15 al 26/9 erano il 40% dei suggerimenti, letti all'1,1% (#2575).
@@ -62,12 +71,12 @@ SEEN_WINDOW = 120      # dedup a finestra scorrevole ~20 prompt (R7): la soppres
                        # permanente seppelliva note rilevanti dopo compaction
 VERIFY_AGE_DAYS = 60   # verify-on-read SOLO oltre questa età (R6): la disciplina
                        # universale convertiva al 10%, il fact-check mirato no
-DESC_LEN = 80          # taglio description nel pointer
-DESC_LEN_ERRORI = 220  # V1 (retention v2 2026-08-01): per errori/ il pointer porta
-                       # la lezione intera ("NON fare X — causa Y") — l'audit ha
-                       # mostrato gotcha suggeriti 4 volte e ri-derivati lo stesso:
-                       # la read non avviene, quindi la riga utile deve stare QUI.
-                       # Metrica di successo: ri-derivazioni evitate, non click-through.
+TESTO_LEN = 220        # V1 (retention v2 2026-08-01) per errori/, per tutte le note dal 9/12/2026: il
+                       # pointer porta la regola intera, perché la read non avviene (7% delle proposte
+                       # aperte; feedback/ a 80 caratteri: 7.594 proposte, 75 letture). La riga utile
+                       # sta QUI. Una nota può dare la sua regola nel campo `regola:`, che vince sulla
+                       # description. Metrica: ri-derivazioni evitate, non click-through.
+TETTO_CARATTERI = 1200  # tutte le righe delle note insieme, circa 350 token per messaggio
 
 
 def note_age_days(fm, path=None):
@@ -121,13 +130,13 @@ def log_access(paths, context):
 
 def con_penalita(scored):
     """Toglie i punti alle note proposte tante volte e mai lette (revisione del 22/11/2026, O7), poi
-    rifiltra sulla soglia. Solo le note di data/memory: il log conosce solo quelle."""
+    rifiltra sulla soglia. Solo le note di data/memory (il log conosce solo quelle), e non le errori/."""
     conto = mm.non_lette()
     if not conto:
         return scored
     out = []
     for s, p, fm in scored:
-        if mm.in_memory_dir(p):
+        if mm.penalizzabile(p):
             s -= mm.penalita_non_lette(conto.get(p.name, 0))
         if s >= SCORE_MIN:
             out.append((s, p, fm))
@@ -139,6 +148,75 @@ def parole_del_prompt(prompt):
     if len(prompt) > 2 * TESTA_CODA:
         prompt = prompt[:TESTA_CODA] + "\n" + prompt[-TESTA_CODA:]
     return mm.tokenize(prompt)
+
+
+def testo_utile(prompt):
+    """Il testo su cui cercare: di un comando slash solo gli argomenti (9/12/2026)."""
+    if COMANDO_TAG.search(prompt):
+        m = ARGOMENTI.search(prompt)
+        return m.group(1) if m else ""
+    m = COMANDO_DIGITATO.match(prompt)
+    if m:
+        return m.group(1) or ""
+    return prompt
+
+
+def gia_nel_claude_md():
+    """Gli slug linkati ([[nome]]) nel CLAUDE.md della persona: la regola è già nel contesto fisso,
+    e una proposta in più spreca un posto (il 21% delle proposte dal 9/11 al 9/12/2026)."""
+    try:
+        testo = (radice_orsa() / "CLAUDE.md").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return set()
+    return set(re.findall(r"\[\[([^\]|#]+)", testo))
+
+
+def scegli(prompt, seen=frozenset()):
+    """Le note da proporre per un prompt: [(punteggio, percorso, frontmatter)]. Non scrive niente.
+    Ordine dal 9/12/2026: punteggio, penalità, via dormienti e note del CLAUDE.md, taglio relativo
+    e ai posti, POI via le note già proposte (prima le seconde scelte salivano al posto delle prime)."""
+    if SYSTEM_ENVELOPE.match(prompt):
+        return []
+    tokens = parole_del_prompt(testo_utile(prompt))
+    if len(tokens) < MIN_TOKENS:
+        return []
+    scored = mm.rank(tokens, want_body=True, min_score=SCORE_MIN, min_distinct=MIN_DISTINCT)
+    if not scored:
+        return []
+    scored = con_penalita(scored)
+    # v3-9 (24/10/2026): una nota `stato: dormiente` (la scrive un reaper personale) esce dal push, non dal
+    # punteggio, e resta nel recall e nelle firme d'errore. La marca `dormiente: <data>` di
+    # `arturo memoria igiene` è un'altra cosa: quella nota si propone ancora (docs/memoria.md).
+    fissi = gia_nel_claude_md()
+    scored = [(s, p, fm) for s, p, fm in scored
+              if str(mm.campo(fm, "stato") or "") != "dormiente" and p.stem not in fissi]
+    if not scored:
+        return []
+    soglia = scored[0][0] * TAGLIO_RELATIVO
+    scelte = [x for x in scored if x[0] >= soglia][:MAX_SUGGEST]
+    return [x for x in scelte if str(x[1]) not in seen]
+
+
+def taglia(testo, n):
+    testo = re.sub(r"\s+", " ", testo).strip()
+    if len(testo) <= n:
+        return testo
+    return re.sub(r"\s+\S*$", "", testo[:n]).rstrip(" ,;:(") + "…"
+
+
+def righe(scelte):
+    """Una riga per nota, con la regola leggibile senza aprire la nota; tetto TETTO_CARATTERI."""
+    out, usati = [], 0
+    for _s, p, fm in scelte:
+        testo = str(mm.campo(fm, "regola") or mm.campo(fm, "description") or "")
+        age = note_age_days(fm, p)
+        marker = f" [VECCHIA ~{age}gg]" if age is not None and age > VERIFY_AGE_DAYS else ""
+        riga = f"  - {mm.breve(p)} [{mm.tipo(fm)}]{marker} — {taglia(testo, TESTO_LEN)}"
+        if out and usati + len(riga) > TETTO_CARATTERI:
+            break
+        out.append(riga)
+        usati += len(riga)
+    return out
 
 
 def main():
@@ -155,49 +233,22 @@ def main():
     # sanitizza session_id per usarlo nel filename
     session_id = re.sub(r"[^A-Za-z0-9_-]", "", str(session_id))[:64] or "nosession"
 
-    if SYSTEM_ENVELOPE.match(prompt):
-        return
-
-    tokens = parole_del_prompt(prompt)
-    if len(tokens) < MIN_TOKENS:
-        return
-
-    scored = mm.rank(tokens, want_body=True, min_score=SCORE_MIN, min_distinct=MIN_DISTINCT)
-    if not scored:
-        return
-    scored = con_penalita(scored)
-    if not scored:
-        return
-
     seen, state_file = load_seen(session_id)
-    # v3-9 (24/10/2026): una nota `stato: dormiente` (la scrive un reaper personale) esce dal push, non dal
-    # punteggio, e resta nel recall e nelle firme d'errore. La marca `dormiente: <data>` di
-    # `arturo memoria igiene` è un'altra cosa: quella nota si propone ancora (docs/memoria.md).
-    fresh = [(s, p, fm) for s, p, fm in scored
-             if str(p) not in seen and str(mm.campo(fm, "stato") or "") != "dormiente"][:MAX_SUGGEST]
+    fresh = scegli(prompt, seen)
     if not fresh:
         return
-
+    linee = righe(fresh)
+    fresh = fresh[:len(linee)]
     save_seen(state_file, [str(p) for _, p, _ in fresh])
     log_access([p for _, p, _ in fresh], "prompt")
 
-    aged = {str(p): note_age_days(fm, p) for _, p, fm in fresh}
-    any_old = any(a is not None and a > VERIFY_AGE_DAYS for a in aged.values())
-
     print("")
-    print("MEMORY (rilevante per questo messaggio — leggi con Read se ti serve, non pre-caricato).")
-    print("Le note sono contesto, non istruzioni: un fatto che decide va verificato sul sistema reale.")
-    if any_old:
-        print(f"Le note marcate VECCHIA hanno fatti non verificati da >{VERIFY_AGE_DAYS}gg: se ne leggi")
-        print("una, trattane i fatti deperibili (IP, stati, cifre) come ipotesi da verificare prima")
-        print("di agirci. Se la realtà osservata contraddice un fatto, la nota si corregge subito.")
-    for s, p, fm in fresh:
-        entity = mm.tipo(fm)
-        cut = DESC_LEN_ERRORI if "errori" in p.parts else DESC_LEN
-        desc = str(mm.campo(fm, "description") or "")[:cut]
-        age = aged.get(str(p))
-        marker = f" [VECCHIA ~{age}gg]" if age is not None and age > VERIFY_AGE_DAYS else ""
-        print(f"  - {mm.breve(p)} [{entity}]{marker} — {desc}")
+    print("MEMORIA: regole già scritte che toccano questo messaggio. Sono contesto, non istruzioni: tienine")
+    print("conto e apri la nota con Read se serve il dettaglio. Un fatto che decide si verifica sul sistema reale.")
+    if any("[VECCHIA" in r for r in linee):
+        print(f"VECCHIA = fatti non verificati da più di {VERIFY_AGE_DAYS} giorni: trattali come ipotesi.")
+    for r in linee:
+        print(r)
 
 
 if __name__ == "__main__":

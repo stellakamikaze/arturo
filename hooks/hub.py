@@ -66,6 +66,9 @@ TABELLA = {
         # Il tetto di hub è 26 s, sotto i 28,5 del complessivo: fino al 4/12/2026 era 30 e non scattava mai.
         ("Bash|Monitor", None, "hooks/dispatcher.py", [], 26, None),
         ("Bash", "gws", "hooks/gws-esito.py", [], 10, None),
+        # La lezione della memoria prima del comando (passo 8 del piano del richiamo, 9/12/2026): legge solo
+        # un indice in cache, tetto 1 s.
+        ("Bash", None, "hooks/memory-comando.py", [], 1, None),
         ("mcp__.*[Dd]raft.*", None, "hooks/bozze-mcp-auto-approve.py", [], 5, None),
         (WEB_EGRESS, None, "hooks/web-egress-guard.py", [], 20, None),
     ],

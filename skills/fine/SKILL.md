@@ -80,7 +80,7 @@ sessione riceve un esito nell'handoff (mandata, da mandare, scartata).
 ## FASE 3 · Completezza, validate, commit del progetto
 
 - **Completezza.** Confronta l'obiettivo con i deliverable. Con codice toccato lancia l'agente
-  `structural-completeness-reviewer`. Ogni gap diventa un todo.
+  `structural-completeness-reviewer`. I gap aperti vanno in un solo todo.
 - **Validate.** Applica `${CLAUDE_PLUGIN_ROOT}/shared/validation-gate.md` con **mode=quick** (tsc, test, console.log).
   Verde: commit. Rosso: il codice toccato resta fuori e l'errore esatto diventa un todo. Non committare
   il codice rosso e non correggerlo qui. Un esito inconclusivo non è verde.
@@ -108,12 +108,12 @@ bash ${CLAUDE_PLUGIN_ROOT}/bin/identita-git.sh .
 ## FASE 4 · Handoff e todo
 
 L'handoff vive **solo** in `~/.claude/data/handoffs/<slug>/`, mai nel repository del progetto, dove
-decisioni e task entrerebbero nella storia Git. Prima chiediti cosa resta da fare (anche
-detto di sfuggita), cosa è in sospeso o fallito, quali todo vecchi chiudere, quali bozze aspettano un
-esito, cosa non ha funzionato. Poi leggi `${CLAUDE_PLUGIN_ROOT}/shared/fine-handoff.md`: modello e regole della tabella.
+decisioni e task entrerebbero nella storia Git. Prima chiediti cosa resta da fare, cosa è in sospeso o
+fallito, quali todo vecchi chiudere, quali bozze aspettano un esito, cosa non ha funzionato. Poi leggi
+`${CLAUDE_PLUGIN_ROOT}/shared/fine-handoff.md`: modello e regole della tabella.
 
-**Todo.** Prima dell'handoff porta ogni item nell'archivio `~/.claude/data/todo/eventi.jsonl`, che
-sopravvive alla sessione e che `/inizio` rilegge. `TaskList` vale solo per questa sessione.
+**Todo.** Prima dell'handoff porta gli item nell'archivio `~/.claude/data/todo/eventi.jsonl`, che
+`/inizio` rilegge. `TaskList` vale solo qui. Al massimo 3 todo nuovi: freno in `fine-handoff.md`.
 
 ```bash
 # Il progetto lo calcola la CLI dalla cartella. Comando intero su ogni riga, tilde fuori dalle virgolette:

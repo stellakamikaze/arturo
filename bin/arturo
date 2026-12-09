@@ -41,7 +41,13 @@ VERBI = (
     ("progetto", "il progetto della cartella in cui sei: quello che usa aggiungi"),
     ("mostra ID", "un todo con note e storia"),
     ('aggiungi "titolo" [--dopo N]', "un todo nuovo; con --dopo aspetta il todo N (anche N,M)"),
+    ('aggiungi "titolo" --forza', "lo scrive anche se un todo aperto del progetto è quasi uguale"),
+    ("scadi [--giorni 30] [--prova]", "scarta i todo di Claude fermi da più di 30 giorni"),
     ("chiavi [--json]", "le impronte che /monitor ha dato ai todo, per non creare doppioni"),
+    ("chiudi --chiave H", "chiude il todo aperto con l'impronta H: lo usa la fonte che l'ha aperto"),
+    ("decisioni [--n 10] [--json]", "i tuoi todo da decidere, i più vecchi prima: il menu della settimana"),
+    ("decidi ID tieni|scarta|rimanda", "la risposta del menu: fuori dal menu per 30 giorni"),
+    ("settimana [--tetto 15] [--prova]", "oltre 15 todo tuoi in settimana, i più fermi vanno più avanti"),
     ("modifica ID", "cambia uno o più campi"),
     ("inizia ID", "lo segna in corso"),
     ("fatto ID", "lo chiude"),
@@ -265,6 +271,7 @@ def parser() -> argparse.ArgumentParser:
             c.add_argument("--note")
             c.add_argument("--dopo", default="")
             c.add_argument("--chiave")
+            c.add_argument("--forza", action="store_true")
         else:
             c.add_argument("id")
             c.add_argument("--titolo")
@@ -298,6 +305,22 @@ def parser() -> argparse.ArgumentParser:
     c.add_argument("id")
     c.add_argument("altro")
     c.add_argument("--togli", action="store_true")
+    c = comando("scadi")
+    c.add_argument("--giorni", type=int, default=ts.GIORNI_SCADENZA)
+    c.add_argument("--prova", action="store_true")
+    c = comando("chiudi")
+    c.add_argument("--chiave", required=True)
+    c.add_argument("--motivo", default="")
+    c = comando("decisioni")
+    c.add_argument("--n", type=int, default=10)
+    c.add_argument("--json", action="store_true")
+    c = comando("decidi")
+    c.add_argument("id")
+    c.add_argument("risposta")
+    c.add_argument("motivo", nargs="?", default="")
+    c = comando("settimana")
+    c.add_argument("--tetto", type=int, default=ts.TETTO_SETTIMANA)
+    c.add_argument("--prova", action="store_true")
     c = comando("stato")
     c.add_argument("riga", nargs="?", default=None)
     c.add_argument("--progetto")
@@ -387,6 +410,10 @@ def todo(argv: list) -> int:
         # fonte già tradotto nello slug di /inizio e /fine (INI-2). Dopo un "--" separato restano argomenti.
         if argv and argv[0] == "progetto":
             print(progetto_corrente())
+            return 0
+        if argv and argv[0] in ("scadi", "settimana"):
+            # /inizio li lancia da solo: una fonte esterna ha la sua scadenza e il suo tetto, coi suoi tempi (8/12/2026).
+            print("I todo stanno in una fonte esterna (fonte-task.local): scadenza e tetto li fa lei.")
             return 0
         fine = argv.index("--") if "--" in argv else len(argv)
         testa = argv[:fine]
@@ -518,7 +545,13 @@ def todo(argv: list) -> int:
         campi = campi_da(args)
         campi.setdefault("progetto", progetto_corrente())
         try:
-            t = ts.aggiungi(campi, dopo=[n for n in re.split(r"[,\s]+", args.dopo) if n], chiave=args.chiave)
+            t = ts.aggiungi(campi, dopo=[n for n in re.split(r"[,\s]+", args.dopo) if n], chiave=args.chiave,
+                            forza=args.forza)
+        except ts.Simile as gemello:
+            # Exit 4: non è scritto niente. Chi scrive aggiunge una nota a quello aperto, o rilancia con --forza.
+            print(f"Non aggiunto: {gemello}.\n  nota: arturo todo nota {gemello.todo['id']} \"cosa c'è di nuovo\"",
+                  file=sys.stderr)
+            return 4
         except ts.GiaPresente as doppio:
             # Exit 0: il todo c'è, ed è quello che chi scrive voleva. Il numero serve a /monitor per la sua dedup.
             print(json.dumps(dict(ts.esporta(doppio.todo, todo_map), gia_presente=True), ensure_ascii=False)
@@ -529,6 +562,53 @@ def todo(argv: list) -> int:
         print(json.dumps(ts.esporta(t, ts.carica()[0]), ensure_ascii=False) if args.json
               else f"Aggiunto #{t['id']}: {t['titolo']} ({t['progetto']})"
               + (f", scadenza {t['scadenza']}" if t.get("scadenza") else ""))
+        return 0
+
+    if cmd == "scadi":
+        vecchi = ts.scadi(giorni=args.giorni, prova=args.prova)
+        if not vecchi:
+            print(f"Nessun todo di Claude fermo da più di {args.giorni} giorni.")
+        else:
+            verbo = "Da scadere" if args.prova else "Scaduti"
+            print(f"{verbo} {len(vecchi)} todo di Claude fermi da più di {args.giorni} giorni: "
+                  + ", ".join(f"#{t['id']} ({g} g)" for t, g in vecchi)
+                  + ("" if args.prova else ". Per riaprirne uno: arturo todo riprendi ID"))
+        return 0
+
+    if cmd == "chiudi":
+        t = ts.chiudi_chiave(args.chiave, args.motivo)
+        print(f"Chiuso #{t['id']}: {t['titolo']}" if t else f"Nessun todo aperto con la chiave {args.chiave}.")
+        return 0
+
+    if cmd == "decisioni":
+        voci = [{"id": t["id"], "progetto": t["progetto"], "motivo": motivo, "ultima": ultimo.isoformat(),
+                 "scadenza": t["scadenza"], "titolo": t["titolo"]} for motivo, ultimo, t in ts.decisioni(todo_map, args.n)]
+        if args.json:
+            print(json.dumps({"data": ts.oggi().isoformat(), "voci": voci}, ensure_ascii=False))
+        elif not voci:
+            print("Nessuna decisione in attesa.")
+        else:
+            for v in voci:
+                print(f"#{v['id']}  {v['titolo']}  ({v['progetto']} · {v['motivo']} · ultimo passo {v['ultima']}"
+                      + (f" · scadenza {v['scadenza']}" if v["scadenza"] else "") + ")")
+            print("Risposta: arturo todo decidi ID tieni|scarta|rimanda")
+        return 0
+
+    if cmd == "decidi":
+        risposta = ts.scelta(args.risposta, ts.RISPOSTE, "risposta")
+        t = ts.decidi(args.id, risposta, args.motivo)
+        parola = {"tieni": "Tenuto", "scarta": "Scartato", "rimanda": "Rimandato a più avanti"}[risposta]
+        print(f"{parola} #{t['id']}: {t['titolo']}. Torna nel menu fra {ts.DECISIONI_PAUSA} giorni se è ancora aperto."
+              if risposta != "scarta" else f"{parola} #{t['id']}: {t['titolo']}")
+        return 0
+
+    if cmd == "settimana":
+        giu, totale, fissi = ts.settimana(tetto=args.tetto, prova=args.prova)
+        verbo = "Da spostare" if args.prova else "Spostati"
+        print(f"{totale} todo tuoi fra oggi e settimana, {fissi} fissi (oggi o scadenza vicina), tetto {args.tetto}.")
+        if giu:
+            print(f"{verbo} in più avanti {len(giu)}: " + ", ".join(f"#{t['id']}" for _, t in giu)
+                  + ("" if args.prova else ". Per riportarne uno: arturo todo su ID"))
         return 0
 
     if cmd == "chiavi":

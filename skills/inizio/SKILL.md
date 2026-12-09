@@ -21,9 +21,8 @@ frasi, una riga per filone col numero di todo e quanti sono "Faccio io". Al post
 partirei" scrivi "Oggi: <compito>", con l'ID del todo che lo copre se esiste. Se la FASE 1 stampa
 FACCIO IO FERMI, aggiungi una riga: "Todo di Claude fermi da più di 3 giorni: #12 (7 g), #13 (5 g).
 Dopo il compito ne chiudo uno breve, o chiedo se toglierlo." A compito finito mantieni la promessa:
-riprendine uno, o chiedi alla persona se scartarlo o passarlo a lei. Poi carica
-`prompt-master` col tool `Skill` sul compito, mostra PROMPT e BRIEF come li prescrive la skill e parti
-senza aspettare una scelta.
+riprendine uno, o chiedi alla persona se scartarlo o passarlo a lei. Se il compito è ambiguo o a più
+passi, carica `prompt-master` col tool `Skill` e mostra il brief. Poi parti senza aspettare una scelta.
 
 ## Modo rotazione
 
@@ -286,6 +285,18 @@ il confronto e il pannello.
 python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo apertura
 ```
 
+Poi lancia `python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo todo scadi`: scarta i todo di Claude fermi da più di 30 giorni,
+in tutti i progetti, col motivo "scaduto". I todo della persona non scadono. Se la riga dice "Scaduti",
+mettila nel "Da allora" con i numeri: `arturo todo riprendi ID` ne riapre uno.
+
+**Il lunedì** lancia anche `python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo todo settimana`
+e `python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo todo decisioni`. `settimana` tiene in "settimana" al massimo 15 todo della persona:
+i più fermi senza scadenza vicina passano in "più avanti", e `arturo todo su ID` ne riporta uno. `decisioni`
+elenca i suoi todo da decidere, scaduti o fermi da 45 giorni, al massimo 10. Mostrali prima della ripartenza in
+un solo elenco numerato: titolo, progetto, motivo. L'ultima riga chiede **tieni 1 4 · scarta 2 · rimanda il
+resto**. Ogni risposta diventa `arturo todo decidi ID tieni|scarta|rimanda`. Una voce senza risposta resta com'è.
+Con "Nessuna decisione in attesa." non mostri niente.
+
 Le sezioni escono in quest'ordine:
 - `PROGETTO`: il progetto dei todo della cartella.
 - `TODO DEL PROGETTO`: la lista che hai già dalla FASE 1, con gli avvisi di rinumerazione.
@@ -299,7 +310,8 @@ Le sezioni escono in quest'ordine:
    chiudilo con `python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo todo fatto ID --titolo-atteso="titolo"` e dillo
    alla persona nel "Da allora". I todo di "generale" non si confrontano con il git log del progetto.
 2. Un item della tabella `## Task Pendenti` senza ID e senza todo (handoff di una versione
-   precedente) diventa un todo con `arturo todo aggiungi`. Un todo già chiuso non si ricrea.
+   precedente) diventa un todo con `arturo todo aggiungi`. Un todo già chiuso non si ricrea. Con
+   l'uscita 4 c'è già un todo aperto quasi uguale: metti la cosa nuova come nota su quello.
 3. Non creare task di sessione (`TaskCreate`) all'apertura: si crea solo quello che la persona
    sceglie di riprendere.
 

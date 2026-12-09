@@ -189,7 +189,10 @@ def radici():
 
 
 def _schede(pattern):
-    """Le schede di tutte le radici, fuori dalle cartelle che iniziano con _ o con un punto."""
+    """Le schede di tutte le radici, fuori dalle cartelle che iniziano con _ o con un punto.
+
+    La storia di una nota divisa (progetto-x-storia.md, dividi-nota) non è una scheda: senza questo
+    filtro entrava nel catalogo come progetto "x-storia" (9/12/2026)."""
     for radice in radici():
         try:
             trovate = sorted(radice.rglob(pattern))
@@ -200,7 +203,7 @@ def _schede(pattern):
                 rel = p.relative_to(radice).parts
             except ValueError:
                 continue
-            if not any(x.startswith(("_", ".")) for x in rel):
+            if not any(x.startswith(("_", ".")) for x in rel) and not p.stem.endswith("-storia"):
                 yield p
 
 
@@ -323,7 +326,10 @@ def registra_accessi(paths, context, log_path=None):
 # (nella config di chi mantiene Arturo, memory-read-log.py): una macchina che non ne ha mai scritta
 # una non registra le letture, e lì una proposta non letta non dice niente. Quelle macchine non contano.
 PROPOSTA = "prompt"
-LETTURE = frozenset({"read", "grep", "bash-read", "recall", "firma"})
+LETTURE = frozenset({"read", "grep", "bash-read", "recall", "firma", "comando"})
+# Un grep tocca la nota ma non la legge: dice che la macchina registra, non che la regola è arrivata. Il conto
+# delle proposte non lette lo azzera solo una lettura vera (9/12/2026: i grep tenevano a zero note mai aperte).
+AZZERANO = LETTURE - {"grep"}
 GIORNI_NON_LETTE = 30   # le proposte più vecchie non pesano più: una nota si riprende da sola
 PASSO_NON_LETTE = 10    # un punto in meno ogni 10 proposte senza una lettura in mezzo
 TETTO_NON_LETTE = 3     # al massimo 3 punti: una nota che risponde bene resta sopra la soglia
@@ -337,7 +343,7 @@ def _righe_log(log_dir=None):
         files = sorted(cartella.glob("*.log"))
     except OSError:
         return []
-    out = []
+    out, viste = [], set()
     for f in files:
         righe, legge = [], False
         try:
@@ -346,7 +352,13 @@ def _righe_log(log_dir=None):
                     p = r.rstrip("\n").split("\t")
                     if len(p) < 4:
                         continue
-                    righe.append((p[0], p[1], p[2], p[3]))
+                    riga = (p[0], p[1], p[2], p[3])
+                    # Una riga doppia (stesso secondo, nota, contesto e macchina) è un'eco del sync o di
+                    # due hook sullo stesso evento: una macchina ne aveva 9.439 in un mese (9/12/2026).
+                    if riga in viste:
+                        continue
+                    viste.add(riga)
+                    righe.append(riga)
                     legge = legge or p[2] in LETTURE
         except OSError:
             continue
@@ -358,7 +370,7 @@ def _righe_log(log_dir=None):
 
 def non_lette(log_dir=None, ora=None, giorni=GIORNI_NON_LETTE):
     """{nome della nota: proposte dopo l'ultima lettura}, contando solo gli ultimi `giorni`. Una
-    lettura su qualunque macchina azzera il conto. Senza letture registrate il dizionario è vuoto."""
+    lettura su qualunque macchina azzera il conto (un grep no). Senza letture registrate il dizionario è vuoto."""
     from datetime import datetime, timedelta
     ora = ora or datetime.now()
     da = (ora - timedelta(days=giorni)).isoformat(timespec="seconds")
@@ -366,11 +378,20 @@ def non_lette(log_dir=None, ora=None, giorni=GIORNI_NON_LETTE):
     for ts, nome, contesto, _host in _righe_log(log_dir):
         if ts < da:
             continue
-        if contesto in LETTURE:
+        if contesto in AZZERANO:
             conto.pop(nome, None)
         elif contesto == PROPOSTA:
             conto[nome] = conto.get(nome, 0) + 1
     return conto
+
+
+def penalizzabile(p):
+    """Una nota che può perdere punti per le proposte non lette: solo in data/memory, fuori da errori/. Una
+    nota d'errore porta la regola nella riga del richiamo e non chiede di essere aperta (9/12/2026)."""
+    if not in_memory_dir(p):
+        return False
+    rel = os.path.relpath(os.path.normpath(str(p)), os.path.normpath(str(MEMORY_DIR)))
+    return rel.split(os.sep)[0] != "errori"
 
 
 def penalita_non_lette(n):
@@ -434,6 +455,9 @@ STOPWORDS = {
     "cosa", "come", "fare", "puoi", "dove", "quando", "quale", "questo",
     "questa", "sono", "hai", "del", "della", "che", "per", "una", "con",
     "mi", "il", "la", "le", "un", "in", "di", "da", "su", "se", "ho", "gli",
+    # 9/12/2026: le parole funzione che colpivano nomi e descrizioni ("non" in mezzo note)
+    "non", "nel", "nella", "nelle", "nei", "sul", "sulla", "sui", "dopo", "via", "degli", "dei", "delle",
+    "alla", "alle", "allo", "dal", "dalla", "anche", "poi", "più", "fai", "fammi", "ora", "tutto", "tutti",
 }
 STOPWORDS |= _parole_locali(file_locale("melchior-stopword.local", CLAUDE_DIR / "hooks" / "melchior-stopword.local"))
 
@@ -456,9 +480,14 @@ _BLOCCO = (">", "|", ">-", "|-", ">+", "|+")
 
 
 def _scalare(v):
+    """Uno scalare YAML. Fra virgolette doppie toglie le barre di escape (`\\\\b` diventa `\\b`), fra
+    singole raddoppiare l'apice è l'unico escape. Un formattatore che riscrive `'\\b'` in `"\\\\b"` non
+    deve rompere l'espressione di un campo `comando:` (9/12/2026)."""
     v = v.strip()
-    if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
-        return v[1:-1]
+    if len(v) >= 2 and v[0] == v[-1] and v[0] == '"':
+        return re.sub(r'\\([\\"/])', r"\1", v[1:-1])
+    if len(v) >= 2 and v[0] == v[-1] and v[0] == "'":
+        return v[1:-1].replace("''", "'")
     return v
 
 
@@ -652,19 +681,43 @@ def _trigger_words(fm):
     return words
 
 
-def score_detail(fm, tokens, body=""):
+def _parole(testo):
+    return set(re.findall(r"\w+", testo))
+
+
+RADICE = 6     # due parole con le prime 6 lettere uguali sono la stessa parola ("sollecitare", "sollecito")
+PREFISSO = 4   # una parola del prompt di almeno 4 lettere vale anche come inizio ("auto" in "automode")
+
+
+def colpisce(tok, parole):
+    """La parola del prompt sta fra le parole della chiave: intera, come inizio di una parola, o con la
+    stessa radice di 6 lettere (9/12/2026). Mai come pezzo in mezzo a un'altra parola."""
+    if tok in parole:
+        return True
+    if len(tok) < PREFISSO:
+        return False
+    radice = tok[:RADICE] if len(tok) >= RADICE else None
+    for w in parole:
+        if w.startswith(tok) or (radice and len(w) >= RADICE and w.startswith(radice)):
+            return True
+    return False
+
+
+def score_detail(fm, tokens, body="", pesi=None):
     """Ritorna (score, set_di_token_distinti_che_hanno_matchato).
 
-    trigger-word +3 · name (substring) +2 · description +1 · answers +1 (al massimo +2) · body +1
-    (al massimo +2). Il set di token distinti serve a distinguere "1 token che colpisce piu' campi"
+    trigger-word +3 · name +2 · description +1 · answers +1 (al massimo +2) · body +1 (al massimo +2).
+    Dal 9/12/2026 name e description si confrontano a parola intera ("non" colpiva "sintel" e "nonna"),
+    e i punti di trigger, name e description si moltiplicano per il peso di rarità della parola (`pesi`,
+    lo calcola rank): una parola che sta in metà delle note vale poco. Il set di token distinti serve a distinguere "1 token che colpisce piu' campi"
     (score alto ma segnale debole, es. una parola comune) da "piu' token che convergono"
     (segnale forte). memory-retrieve richiede >=2 token distinti.
     """
     if not isinstance(fm, dict):
         return 0, set()
     trig = _trigger_words(fm)
-    name = str(campo(fm, "name") or "").lower()
-    desc = str(campo(fm, "description") or "").lower()
+    name = _parole(str(campo(fm, "name") or "").lower())
+    desc = _parole(str(campo(fm, "description") or "").lower())
     answers = " ".join(str(a) for a in _lista(campo(fm, "answers"))).lower()
     body_l = body.lower() if body else ""
     s = 0
@@ -673,11 +726,11 @@ def score_detail(fm, tokens, body=""):
     matched = set()
     for tok in tokens:
         hit = 0
-        if tok in trig:
+        if colpisce(tok, trig):
             hit += 3
-        if tok in name:
+        if colpisce(tok, name):
             hit += 2
-        if tok in desc:
+        if colpisce(tok, desc):
             hit += 1
         if answers and tok in answers:
             answers_hits += 1
@@ -687,7 +740,7 @@ def score_detail(fm, tokens, body=""):
             if not hit:
                 matched.add(tok)
         if hit:
-            s += hit
+            s += hit * (pesi.get(tok, 1.0) if pesi else 1.0)
             matched.add(tok)
     # il body pesa al massimo +2 per file: senza cap i file verbosi (10-40KB)
     # accumulano +1 per ogni token del prompt e affollano i candidati
@@ -809,15 +862,42 @@ def iter_notes(memory_dir=None, want_body=False):
         yield p, fm, (corpo if want_body else "")
 
 
+RARA = 0.02  # una parola che sta nelle chiavi di al massimo il 2% delle note pesa pieno (9/12/2026)
+RARA_MIN = 3  # e comunque una parola che sta in al massimo 3 note
+
+
+def pesi_rarita(tokens, note):
+    """{parola: peso in (0, 1]}: l'idf della parola sulle chiavi delle note (name, description, triggers),
+    diviso l'idf di una parola che sta nel RARA delle note. È l'idea del BM25 di melchior_recall, ridotta
+    a un fattore: le parole rare tengono i loro punti, quelle che stanno ovunque ("sessione", "sistema",
+    "progetto") ne perdono fino a quasi tutti. Il corpo non conta: lì una parola comune è normale."""
+    import math
+    n = len(note)
+    if not n or not tokens:
+        return {}
+    df = dict.fromkeys(tokens, 0)
+    for _p, fm, _b in note:
+        chiavi = _trigger_words(fm) | _parole(str(campo(fm, "name") or "").lower()) \
+            | _parole(str(campo(fm, "description") or "").lower())
+        for tok in tokens:
+            if colpisce(tok, chiavi):
+                df[tok] += 1
+    soglia = max(RARA_MIN, RARA * n)  # con poche note ogni parola sembra comune: sotto la soglia pesa pieno
+    pieno = math.log(1 + n / (soglia + 0.5))
+    return {tok: 1.0 if d <= soglia else min(1.0, math.log(1 + n / (d + 0.5)) / pieno) for tok, d in df.items()}
+
+
 def rank(tokens, memory_dir=None, want_body=False, min_score=1, min_distinct=1):
     """Ritorna [(score, path, fm)] ordinato desc.
 
     Filtra per score >= min_score E numero di token distinti matchati >= min_distinct.
     min_distinct=2 (retrieve) scarta i match da un solo token che colpisce piu' campi.
     """
+    note = list(iter_notes(memory_dir, want_body=want_body))
+    pesi = pesi_rarita(tokens, note)
     scored = []
-    for p, fm, body in iter_notes(memory_dir, want_body=want_body):
-        s, matched = score_detail(fm, tokens, body=body)
+    for p, fm, body in note:
+        s, matched = score_detail(fm, tokens, body=body, pesi=pesi)
         if s >= min_score and len(matched) >= min_distinct:
             scored.append((s, p, fm))
     scored.sort(key=lambda x: (-x[0], x[1].name, str(x[1])))

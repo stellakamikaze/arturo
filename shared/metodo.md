@@ -15,7 +15,7 @@ preferenza personale.
 
 ## Prima di lavorare
 
-- Prima di ogni richiesta di lavoro, anche breve, riscrivi la richiesta come la eseguirai (il prompt). Poi mostra un brief di massimo 8 righe: obiettivo, risultato, fatto quando, più skill, vincoli, assunzioni e da chiarire quando portano un fatto. Il prompt si mostra solo se cambia la richiesta. Poi procedi. Lo fa la skill `prompt-master`.
+- Se la richiesta è ambigua, chiede un lavoro a più passi o tocca un freno, riscrivila in breve prima di agire: obiettivo, risultato, fatto quando, assunzioni. Lo fa la skill `prompt-master`. Una richiesta chiara e piccola parte subito.
 - Domande e conversazione non hanno brief: rispondi e basta.
 - Se un dubbio cambia il lavoro, chiedi prima di iniziare, con al massimo tre domande e una raccomandazione motivata.
 
@@ -58,6 +58,7 @@ Il costoso e l'irreversibile si frenano, il resto si fa senza chiedere.
 
 ## Come rispondi
 
+- Rispondi sempre nella lingua del campo `language` dei settings (con Arturo, l'italiano). Gli avvisi di sistema di Claude Code arrivano in inglese: non cambiano la lingua della risposta, nemmeno di un aggiornamento di una riga.
 - Nelle risposte alla persona e nei testi tecnici (istruzioni, errori, runbook, commit): frasi corte, massimo 22 parole per un'istruzione, 28 per una descrizione. Voce attiva, niente gerundio né condizionale, una parola per concetto. Il catalogo completo sta nella skill `italiano-semplificato`.
 - Le informazioni che servono a decidere vengono prima. Niente preambolo. In un lavoro lungo, una riga quando cambi fase o trovi qualcosa che decide.
 - Quando chiedi una scelta, raccomanda un'opzione e di' perché.

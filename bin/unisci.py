@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """arturo progetti unisci: due progetti doppioni diventano uno, e il nome del perdente resta valido.
 
-Uso: arturo progetti unisci PERDENTE VINCITORE [--prova] [--json]
+Uso: arturo progetti unisci PERDENTE VINCITORE [--prova] [--json] [--solo-memoria]
 
 Nasce dal piano di Volta del 20/11/2026 (Fase 4, #6187): in Volta c'erano doppioni come volta, herdr-arturo
 e volta-celeste, e l'unione si faceva a mano. Il comando porta dal perdente al vincitore:
@@ -22,6 +22,10 @@ di stato e INDEX.md non entrano nella copia, perché li scrivono anche le altre 
 stato tornano con eventi nuovi in coda, e INDEX.md si rigenera (rilievo n. 31 della revisione del 4/12/2026). --prova stampa
 l'anteprima e non scrive niente; --json dà l'anteprima o l'esito in JSON, per Volta.
 Si rifiuta se i due progetti hanno due cartelle di codice con repo diversi: due codici non si uniscono qui.
+--solo-memoria (9/12/2026, #7384) li unisce lo stesso: todo, stato, handoff e scheda passano al vincitore, che
+non prende cartella, repo e macchina del perdente. La cartella del perdente resta su disco col suo repo, e la
+scheda del vincitore la scrive sotto "## Da <perdente>", così il codice si ritrova. Serve per un repo che fa
+parte di un progetto più grande (il tema grafico del server di casa). Il vincitore deve avere una scheda.
 
 Miscellanea (22/11/2026, "Elimina progetto" di Volta, e arturo progetti elimina): un'unione con vincitore
 `miscellanea` elimina il perdente. Miscellanea raccoglie la memoria dei progetti eliminati e nient'altro:
@@ -136,8 +140,19 @@ def metti(fm: list, chiave: str, valore: str) -> list:
     return fuori
 
 
+def nota_codice(codice: tuple | None) -> str:
+    """La riga che lascia nella scheda del vincitore la cartella di codice del perdente (--solo-memoria)."""
+    if not codice:
+        return ""
+    cartella, repo = codice
+    if cartella is None:  # il repo lo dice solo la scheda: la cartella sta su un'altra macchina o non c'è più
+        return f"Repo del codice: {repo}. Resta un repo a parte: l'unione ha portato qui solo la memoria."
+    return (f"Cartella del codice: `{cartella}` (repo {repo or 'senza remoto'}). Resta un repo a parte: "
+            "l'unione ha portato qui solo la memoria.")
+
+
 def scheda_vincitrice(testo_v: str, testo_p: str, perdente: str, vincitore: str, giorno: str,
-                      archivio: bool = False) -> str:
+                      archivio: bool = False, codice: tuple | None = None) -> str:
     fm_v, corpo_v = dividi_scheda(testo_v)
     fm_p, corpo_p = dividi_scheda(testo_p)
     alias = [a for a in lista(campo(fm_v, "alias")) if cx.slug(a) != vincitore]
@@ -145,11 +160,12 @@ def scheda_vincitrice(testo_v: str, testo_p: str, perdente: str, vincitore: str,
         if cx.slug(a) != vincitore and cx.slug(a) not in (cx.slug(x) for x in alias):
             alias.append(a)
     fm_v = metti(fm_v, "alias", f"[{', '.join(alias)}]")
-    for c in () if archivio else CAMPI_CODICE:
+    for c in () if archivio or codice else CAMPI_CODICE:
         if not campo(fm_v, c) and campo(fm_p, c):
             fm_v = metti(fm_v, c, campo(fm_p, c))
     corpo_v = corpo_v.rstrip("\n") + "\n" if corpo_v.strip() else ""
-    unito = f"\n## Da {perdente} (unito il {giorno})\n\n{corpo_p.strip()}\n" if corpo_p.strip() else ""
+    dentro_sezione = "\n\n".join(x for x in (nota_codice(codice), corpo_p.strip()) if x)
+    unito = f"\n## Da {perdente} (unito il {giorno})\n\n{dentro_sezione}\n" if dentro_sezione else ""
     if re.search(r"^## Da " + re.escape(perdente) + r" \(unito il ", corpo_v, re.M):
         unito = ""  # un giro fermato dopo la scheda l'aveva già scritta: il secondo non la ripete (#6314)
     return "---\n" + "".join(fm_v) + "---\n" + corpo_v + unito
@@ -309,15 +325,19 @@ def scheda_miscellanea() -> tuple:
     return f, me.testo_nuova_scheda(MISCELLANEA, COSA_MISCELLANEA, TITOLO_MISCELLANEA, "", [])
 
 
-def raccogli(perdente: str, vincitore: str) -> dict:
+def raccogli(perdente: str, vincitore: str, solo_memoria: bool = False) -> dict:
     archivio = vincitore == MISCELLANEA
     cod_p, cod_v = codice_di(perdente), codice_di(vincitore)
     if archivio:
         cod_v = (None, "", False)
+    codice_altrove = None
     if codici_diversi(cod_p, cod_v):
-        raise Ferma(2, f"{perdente} e {vincitore} hanno due cartelle di codice con repo diversi "
-                       f"({cod_p[0]}: {cod_p[1] or 'senza repo'}; {cod_v[0]}: {cod_v[1] or 'senza repo'}). "
-                       "Due codici non si uniscono qui: unisci prima i repo, o tieni due progetti", "scelta")
+        if not solo_memoria:
+            raise Ferma(2, f"{perdente} e {vincitore} hanno due cartelle di codice con repo diversi "
+                           f"({cod_p[0]}: {cod_p[1] or 'senza repo'}; {cod_v[0]}: {cod_v[1] or 'senza repo'}). "
+                           "Due codici non si uniscono qui: unisci prima i repo, tieni due progetti, o rilancia "
+                           "con --solo-memoria (unisce la memoria, la cartella resta a parte)", "scelta")
+        codice_altrove = (cod_p[0], cod_p[1])
     todo = rn.todo_del(perdente)
     stati = ts.stati()
     stato_p, stato_v = stati.get(perdente), stati.get(vincitore)
@@ -344,6 +364,10 @@ def raccogli(perdente: str, vincitore: str) -> dict:
     salta = {f for f in (sch_p, sch_v) if f is not None}
     link = {f: t for f, t in rn.link_nelle_note(perdente, vincitore, None).items() if f not in salta}
     solo_cartella = None
+    if codice_altrove and sch_p and sch_v is None:
+        raise Ferma(2, f"{vincitore} non ha una scheda: con --solo-memoria la scheda di {perdente} non può "
+                       f"diventare la sua, perché porterebbe la cartella {cod_p[0]}. Crea prima la scheda di "
+                       f"{vincitore} (arturo memoria scheda)", "scelta")
     if not (todo or stato_p or handoff or sch_p or terminali):
         # l'alias anche annidato sotto metadata:, come lo legge arturo progetti
         gia = bool(sch_v) and not nuova_v and perdente in pg.testa(sch_v)["alias"]
@@ -375,7 +399,7 @@ def raccogli(perdente: str, vincitore: str) -> dict:
     return {"todo": todo, "stato_p": stato_p, "porta_stato": porta_stato, "handoff": handoff,
             "sch_p": sch_p, "sch_v": sch_v, "testi": testi, "link": link, "terminali": terminali,
             "archivio": archivio, "nuova_v": nuova_v, "cartella_p": cod_p[0] if archivio else None,
-            "solo_cartella": solo_cartella}
+            "solo_cartella": solo_cartella, "codice_altrove": codice_altrove}
 
 
 def anteprima(perdente: str, vincitore: str, r: dict, fonte, avvisi: list) -> dict:
@@ -393,6 +417,10 @@ def anteprima(perdente: str, vincitore: str, r: dict, fonte, avvisi: list) -> di
         avvisi.append(f"la cartella {r['solo_cartella']} resta dov'è: il nome {perdente} apre {vincitore}")
     else:
         scheda = "nessuna scheda del perdente"
+    if r.get("codice_altrove"):
+        c, repo = r["codice_altrove"]
+        dove = f"la cartella del codice {c} ({repo or 'senza remoto'}) resta dov'è" if c else f"il repo {repo} resta a parte"
+        avvisi.append(f"{dove}: la scheda di {vincitore} lo nomina, e l'unione porta solo la memoria")
     if r.get("cartella_p"):
         avvisi.append(f"la cartella del codice {r['cartella_p']} resta dov'è: Miscellanea tiene solo la memoria")
     return {"perdente": perdente, "vincitore": vincitore, "todo": len(r["todo"]),
@@ -586,7 +614,8 @@ def scrivi(perdente: str, vincitore: str, r: dict, avvisi: list, creati: list | 
         rigenera_index(avvisi)
     sch_p, sch_v, testi = r["sch_p"], r["sch_v"], r["testi"]
     if sch_p and sch_v:
-        nuovo_v = scheda_vincitrice(testi[sch_v], testi[sch_p], perdente, vincitore, giorno, r.get("archivio", False))
+        nuovo_v = scheda_vincitrice(testi[sch_v], testi[sch_p], perdente, vincitore, giorno, r.get("archivio", False),
+                                    r.get("codice_altrove"))
         if r.get("nuova_v"):
             sch_v.parent.mkdir(parents=True, exist_ok=True)
         rn.scrivi_atomico(sch_v, link_testo(nuovo_v, perdente, vincitore))
@@ -609,9 +638,14 @@ def scrivi(perdente: str, vincitore: str, r: dict, avvisi: list, creati: list | 
             creati.append(sch_v)
         fm, corpo = dividi_scheda(testi[sch_v])
         alias = lista(campo(fm, "alias"))
+        nota = nota_codice(r.get("codice_altrove"))
+        if nota and not re.search(r"^## Da " + re.escape(perdente) + r" \(unito il ", corpo, re.M):
+            corpo = corpo.rstrip("\n") + f"\n\n## Da {perdente} (unito il {giorno})\n\n{nota}\n"
         if perdente not in (cx.slug(a) for a in alias):
-            rn.scrivi_atomico(sch_v, "---\n" + "".join(metti(fm, "alias", f"[{', '.join(alias + [perdente])}]"))
-                              + "---\n" + corpo)
+            fm = metti(fm, "alias", f"[{', '.join(alias + [perdente])}]")
+        nuovo = "---\n" + "".join(fm) + "---\n" + corpo
+        if nuovo != testi[sch_v]:
+            rn.scrivi_atomico(sch_v, nuovo)
     for f, testo in r["link"].items():
         rn.scrivi_atomico(f, testo)
     for f in r["terminali"]:  # il progetto passa dal padrone del file di sessione, che tiene fonte e segni
@@ -631,7 +665,8 @@ def link_testo(testo: str, perdente: str, vincitore: str) -> str:
     return forma.sub(f"[[progetto-{vincitore}", testo)
 
 
-def unisci(perdente_nome: str, vincitore_nome: str, prova: bool = False, come_json: bool = False) -> int:
+def unisci(perdente_nome: str, vincitore_nome: str, prova: bool = False, come_json: bool = False,
+           solo_memoria: bool = False) -> int:
     perdente, vincitore = cx.slug(perdente_nome), cx.slug(vincitore_nome)
     if not perdente or not vincitore:
         raise Ferma(3, "i due nomi devono avere almeno una lettera o una cifra", "scelta")
@@ -640,7 +675,7 @@ def unisci(perdente_nome: str, vincitore_nome: str, prova: bool = False, come_js
     if perdente == vincitore:
         raise Ferma(3, f'"{perdente_nome}" e "{vincitore_nome}" sono lo stesso progetto, {vincitore}', "scelta")
     avvisi: list = []
-    r = raccogli(perdente, vincitore)
+    r = raccogli(perdente, vincitore, solo_memoria)
     fonte = esito_fonte(chiama_fonte(["unisci", perdente, vincitore, "--prova", "--json"]), avvisi, perdente, prova)
     a = anteprima(perdente, vincitore, r, fonte, avvisi)
     if prova:
@@ -690,14 +725,14 @@ def unisci(perdente_nome: str, vincitore_nome: str, prova: bool = False, come_js
 
 
 def main(argv: list) -> int:
-    prova, come_json = "--prova" in argv, "--json" in argv
-    nomi = [a for a in argv if a not in ("--prova", "--json")]
+    prova, come_json, solo_memoria = "--prova" in argv, "--json" in argv, "--solo-memoria" in argv
+    nomi = [a for a in argv if a not in ("--prova", "--json", "--solo-memoria")]
     if len(nomi) != 2 or any(a.startswith("-") for a in nomi):
-        print("uso: arturo progetti unisci PERDENTE VINCITORE [--prova] [--json]", file=sys.stderr)
+        print("uso: arturo progetti unisci PERDENTE VINCITORE [--prova] [--json] [--solo-memoria]", file=sys.stderr)
         return 3
     CORSA.update(backup=None, fase="raccolta")
     try:
-        return unisci(nomi[0], nomi[1], prova, come_json)
+        return unisci(nomi[0], nomi[1], prova, come_json, solo_memoria)
     except Ferma as e:
         return errore(nomi, str(e), e.codice, e.tipo, come_json)
     except Exception as e:  # noqa: BLE001 - un guasto a metà va detto a Volta in JSON, con la copia di prima

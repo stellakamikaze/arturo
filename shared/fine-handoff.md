@@ -69,6 +69,17 @@ lo trova senza `--handoff`.
 Valgono per i comandi `arturo todo` della FASE 4 (dal 5/12/2026 stanno qui, per tenere `commands/fine.md`
 sotto i 20 KB).
 
+- **Freno alla nascita** (8/12/2026: Arturo creava più todo di quanti ne chiudesse). Un todo nuovo nasce
+  solo così:
+  - un passo di Claude, piccolo e reversibile, si fa nella sessione e non diventa un todo;
+  - più rilievi della stessa sessione o della stessa revisione vanno in **un solo todo**, con l'elenco nelle note;
+  - una cosa detta di sfuggita diventa un todo solo se la persona lo chiede o se blocca un passo;
+  - le prove a mano per la persona vanno nel todo "Prove da fare": se c'è già, la prova nuova è una `nota`;
+  - al massimo **3 todo nuovi** per /fine: oltre, li unisci in uno.
+
+  `todo aggiungi` esce 4 se nello stesso progetto c'è un todo aperto quasi uguale: aggiungi una `nota` a
+  quello. `--forza` solo per un lavoro davvero diverso. I todo di Claude fermi da 30 giorni scadono a `/inizio`.
+
 - **Il todo della sessione** (#4994), se la sessione è partita da "Lavoraci" in Herdr. Lavoro finito:
   `fatto ID --titolo-atteso="titolo"`. Non finito: `riprendi ID --titolo-atteso="titolo"` più una `nota` col
   punto a cui è arrivato. Dopo `/fine` un todo non resta in corso, salvo in rotazione sullo stesso todo.
