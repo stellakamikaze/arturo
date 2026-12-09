@@ -13,6 +13,19 @@ modo di lavorare.
 
 ---
 
+## 2026-12-09 — Il metodo all'avvio è lungo la metà
+
+**Cosa cambia**: il metodo che entra a ogni sessione scende da circa 8.400 a 4.200 caratteri. Restano
+autonomia, freni, "fatto vuol dire verificato" e la forma delle risposte. Le regole che valgono solo per certi
+lavori (codice e test, diagnosi di un errore, interfacce, diagrammi, testi per l'esterno, sessioni di prova)
+stanno in `shared/metodo-casi.md`: Claude lo legge prima di quel lavoro. Una regola si chiarisce: i file che il
+compito tocca si modificano, un file fuori dal compito si propone.
+
+**Il principio dietro**: i modelli nuovi lavorano meglio con poche regole fisse. Ogni riga letta a ogni
+avvio deve servire quasi sempre.
+
+---
+
 ## 2026-12-09 — La memoria porta le note giuste, e la lezione prima del comando
 
 **Cosa cambia**: a ogni messaggio la memoria propone al massimo tre note, con la regola già leggibile invece

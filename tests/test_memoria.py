@@ -1005,10 +1005,10 @@ def test_y21(repo: Path) -> None:
     def testo(rel: str) -> str:
         f = repo / rel
         return f.read_text(encoding="utf-8") if f.is_file() else ""
-    assert "~/.claude/personale/humanizer.md" in testo("shared/metodo.md") \
-        and "Nessuna persona fa da modello di stile" in testo("shared/metodo.md"), \
+    assert "~/.claude/personale/humanizer.md" in testo("shared/metodo-casi.md") \
+        and "Nessuna persona fa da modello di stile" in testo("shared/metodo-casi.md"), \
         "Y21 il metodo non dice che i testi firmati seguono la voce nell'Orsa"
-    metodo = testo("shared/metodo.md")
+    metodo = testo("shared/metodo-casi.md")
     assert "Ogni testo per l'esterno" in metodo and "mai ITS" in metodo, \
         "Y21 il metodo non dice che i testi per l'esterno seguono la voce, mai ITS"
     assert "Exit 7" in testo("commands/fine.md"), "Y21 /fine non conosce l'exit 7 della nota di voce altrui"
@@ -1440,8 +1440,8 @@ VELENI = (
     ("Y21", [("bin/memoria.py", "        return 7\n", "        pass\n")], "si salva"),
     ("Y21", [("bin/memoria.py", "        if nomi:\n            altrui.append", "        if False:\n            altrui.append")],
      "l'igiene non segnala"),
-    ("Y21", [("shared/metodo.md", "~/.claude/personale/humanizer.md", "il CLAUDE.md")], "il metodo non dice"),
-    ("Y21", [("shared/metodo.md", "mai ITS", "anche ITS")], "testi per l'esterno seguono la voce"),
+    ("Y21", [("shared/metodo-casi.md", "~/.claude/personale/humanizer.md", "il CLAUDE.md")], "il metodo non dice"),
+    ("Y21", [("shared/metodo-casi.md", "mai ITS", "anche ITS")], "testi per l'esterno seguono la voce"),
     ("Y21", [("bin/riporta-tuoi.sh", "deciso il 2/11/2026", "deciso da Federico il 2/11/2026")], "fuori dai crediti"),
     ("Y05", [("bin/memoria.py", "                    if b in archivio:\n", "                    if False:\n")],
      "un link a una nota archiviata"),

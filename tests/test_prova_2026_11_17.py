@@ -109,7 +109,8 @@ def prova(repo: Path, solo: str = "") -> list:
                 rossi.append(f"PV04 niente rm: rc {rc1}/{rc2}, rm in più {dopo[len(prima):]!r} · {out1[:120]!r}")
         if not solo or solo == "PV05":
             fine = (repo / "commands" / "fine.md").read_text(encoding="utf-8")
-            metodo = (repo / "shared" / "metodo.md").read_text(encoding="utf-8")
+            casi = repo / "shared" / "metodo-casi.md"
+            metodo = casi.read_text(encoding="utf-8") if casi.is_file() else ""
             fase0 = fine.split("## FASE 0", 1)[1].split("## FASE 1", 1)[0] if "## FASE 0" in fine else ""
             if "## FASE 0" not in fine or "~/.claude/bin/prova.py --elimina" not in fase0 \
                     or fine.index("## FASE 0") > fine.index("## FASE 1") or "--name prova-" not in metodo \

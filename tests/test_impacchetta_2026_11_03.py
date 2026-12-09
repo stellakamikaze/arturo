@@ -134,7 +134,8 @@ def prova(repo: Path) -> list[str]:
         testa_crea = crea.read_text(encoding="utf-8").split("\n---", 1)[0] if crea.exists() else ""
         inizio_p = pacchetto / "shared" / "inizio-risposta.md"  # la FASE 6 di /inizio, dal 27/11/2026
         inizio_t = inizio_p.read_text(encoding="utf-8") if inizio_p.exists() else ""
-        metodo_t = (repo / "shared" / "metodo.md").read_text(encoding="utf-8")
+        casi_p = repo / "shared" / "metodo-casi.md"
+        metodo_t = casi_p.read_text(encoding="utf-8") if casi_p.is_file() else ""
         if "disable-model-invocation" in testa_crea or "\ndescription:" not in testa_crea \
                 or "proponi `/creaskill`" not in metodo_t \
                 or "$ARTURO_CODICE/skills/creaskill/SKILL.md" not in inizio_t:  # shared/ usa $ARTURO_CODICE
