@@ -480,9 +480,14 @@ _BLOCCO = (">", "|", ">-", "|-", ">+", "|+")
 
 
 def _scalare(v):
+    """Uno scalare YAML. Fra virgolette doppie toglie le barre di escape (`\\\\b` diventa `\\b`), fra
+    singole raddoppiare l'apice è l'unico escape. Un formattatore che riscrive `'\\b'` in `"\\\\b"` non
+    deve rompere l'espressione di un campo `comando:` (9/12/2026)."""
     v = v.strip()
-    if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
-        return v[1:-1]
+    if len(v) >= 2 and v[0] == v[-1] and v[0] == '"':
+        return re.sub(r'\\([\\"/])', r"\1", v[1:-1])
+    if len(v) >= 2 and v[0] == v[-1] and v[0] == "'":
+        return v[1:-1].replace("''", "'")
     return v
 
 
