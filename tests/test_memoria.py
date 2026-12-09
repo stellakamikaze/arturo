@@ -65,7 +65,8 @@ Y23 firma d'errore (hooks/memory-firma.py, in Arturo dal 18/11/2026): una nota c
     settings.json registra l'hook su PostToolUseFailure.
 Y24 il rumore del richiamo (revisione del 22/11/2026, O7): il campo answers pesa al massimo +2, e una nota
     che risponde solo lì non esce più; una nota proposta 30 volte senza letture perde tre punti ed esce dal
-    richiamo, ma solo se una macchina registra le letture, e la prima lettura la riporta; l'igiene dice la
+    richiamo, ma solo se una macchina registra le letture, e la prima lettura la riporta; un grep non la riporta, le righe
+    doppie contano una volta e le note di errori/ non perdono punti (9/12/2026); l'igiene dice la
     precisione della settimana ed elenca le note sopra 30 KiB, non le storie; docs/memoria.md lo spiega.
 Y25 answers e triggers annidati sotto `metadata:` come liste (segnalazione 103, 24/11/2026): il parser li
     legge, lo scanner delle scritture non dà MEMORY-REACH e `arturo memoria cerca` trova la nota.
@@ -1124,8 +1125,32 @@ def test_y24(repo: Path) -> None:
         (logd / "altra.log").write_text(riga(900, "stampanti.md", "read") + proposte
                                         + riga(560, "salvataggi-casa.md", "grep") + riga(5, "salvataggi-casa.md", "prompt"),
                                         encoding="utf-8")
+        r = lab.richiamo(domanda, "y24-g")
+        assert "salvataggi-casa.md" not in r.stdout, f"Y24 un grep azzera il conto come una lettura: {r.stdout!r}"
+        (logd / "altra.log").write_text(riga(900, "stampanti.md", "read") + proposte
+                                        + riga(560, "salvataggi-casa.md", "read") + riga(5, "salvataggi-casa.md", "prompt"),
+                                        encoding="utf-8")
         r = lab.richiamo(domanda, "y24-e")
         assert "salvataggi-casa.md" in r.stdout, f"Y24 una lettura non riporta la nota nel richiamo: {r.stdout!r}"
+        # Le righe doppie (stesso secondo, nota, contesto, macchina) contano una volta sola.
+        (logd / "altra.log").write_text(riga(900, "stampanti.md", "read") + riga(600, "salvataggi-casa.md", "prompt") * 30,
+                                        encoding="utf-8")
+        r = lab.richiamo(domanda, "y24-h")
+        assert "salvataggi-casa.md" in r.stdout, f"Y24 30 righe doppie contano come 30 proposte: {r.stdout!r}"
+        # Una nota d'errore porta la regola nella riga: non perde punti se nessuno la apre.
+        (mem / "errori").mkdir(parents=True, exist_ok=True)
+        (mem / "errori" / "errore-comune-salvataggi.md").write_text(
+            "---\nname: errore-comune-salvataggi\ndescription: backup notturno del disco esterno\ntype: feedback\n---\n"
+            "Il disco.\n", encoding="utf-8")
+        (mem / "reference" / "salvataggi-casa.md").unlink()
+        (logd / "altra.log").write_text(riga(900, "stampanti.md", "read") + "".join(
+            riga(600 - i, "errore-comune-salvataggi.md", "prompt") for i in range(30)), encoding="utf-8")
+        r = lab.richiamo(domanda, "y24-i")
+        assert "errore-comune-salvataggi.md" in r.stdout, \
+            f"Y24 una nota di errori/ perde punti per le proposte non lette: {r.stdout!r}"
+        (logd / "altra.log").write_text(riga(900, "stampanti.md", "read") + proposte
+                                        + riga(560, "salvataggi-casa.md", "grep") + riga(5, "salvataggi-casa.md", "prompt"),
+                                        encoding="utf-8")
 
         (mem / "reference" / "manuale-lungo.md").write_text(
             "---\nname: manuale-lungo\ndescription: il manuale\ntype: reference\n---\n" + "riga del manuale\n" * 2000,
@@ -1360,6 +1385,11 @@ VELENI = (
     ("Y24", [("hooks/melchior_match.py", "            conto.pop(nome, None)\n", "            pass\n")],
      "non riporta la nota"),
     ("Y24", [("bin/memoria.py", '"precisione": precisione_richiamo(ora)', '"precisione": None')], "non dice la precisione"),
+    ("Y24", [("hooks/melchior_match.py", 'AZZERANO = LETTURE - {"grep"}', "AZZERANO = LETTURE")], "un grep azzera"),
+    ("Y24", [("hooks/melchior_match.py", "                    if riga in viste:\n                        continue\n", "")],
+     "righe doppie"),
+    ("Y24", [("hooks/memory-retrieve.py", "        if mm.penalizzabile(p):", "        if mm.in_memory_dir(p):")],
+     "una nota di errori/ perde punti"),
     ("Y24", [("bin/memoria.py", 'not p.stem.endswith("-storia")', 'True'),
              ("bin/memoria.py", '"stato") or "").strip("\\"\'") != "dormiente"', '"stato") or "") != "mai"')],
      "dividere una storia"),

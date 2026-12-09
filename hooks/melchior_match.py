@@ -324,6 +324,9 @@ def registra_accessi(paths, context, log_path=None):
 # una non registra le letture, e lì una proposta non letta non dice niente. Quelle macchine non contano.
 PROPOSTA = "prompt"
 LETTURE = frozenset({"read", "grep", "bash-read", "recall", "firma"})
+# Un grep tocca la nota ma non la legge: dice che la macchina registra, non che la regola è arrivata. Il conto
+# delle proposte non lette lo azzera solo una lettura vera (9/12/2026: i grep tenevano a zero note mai aperte).
+AZZERANO = LETTURE - {"grep"}
 GIORNI_NON_LETTE = 30   # le proposte più vecchie non pesano più: una nota si riprende da sola
 PASSO_NON_LETTE = 10    # un punto in meno ogni 10 proposte senza una lettura in mezzo
 TETTO_NON_LETTE = 3     # al massimo 3 punti: una nota che risponde bene resta sopra la soglia
@@ -337,7 +340,7 @@ def _righe_log(log_dir=None):
         files = sorted(cartella.glob("*.log"))
     except OSError:
         return []
-    out = []
+    out, viste = [], set()
     for f in files:
         righe, legge = [], False
         try:
@@ -346,7 +349,13 @@ def _righe_log(log_dir=None):
                     p = r.rstrip("\n").split("\t")
                     if len(p) < 4:
                         continue
-                    righe.append((p[0], p[1], p[2], p[3]))
+                    riga = (p[0], p[1], p[2], p[3])
+                    # Una riga doppia (stesso secondo, nota, contesto e macchina) è un'eco del sync o di
+                    # due hook sullo stesso evento: una macchina ne aveva 9.439 in un mese (9/12/2026).
+                    if riga in viste:
+                        continue
+                    viste.add(riga)
+                    righe.append(riga)
                     legge = legge or p[2] in LETTURE
         except OSError:
             continue
@@ -358,7 +367,7 @@ def _righe_log(log_dir=None):
 
 def non_lette(log_dir=None, ora=None, giorni=GIORNI_NON_LETTE):
     """{nome della nota: proposte dopo l'ultima lettura}, contando solo gli ultimi `giorni`. Una
-    lettura su qualunque macchina azzera il conto. Senza letture registrate il dizionario è vuoto."""
+    lettura su qualunque macchina azzera il conto (un grep no). Senza letture registrate il dizionario è vuoto."""
     from datetime import datetime, timedelta
     ora = ora or datetime.now()
     da = (ora - timedelta(days=giorni)).isoformat(timespec="seconds")
@@ -366,11 +375,20 @@ def non_lette(log_dir=None, ora=None, giorni=GIORNI_NON_LETTE):
     for ts, nome, contesto, _host in _righe_log(log_dir):
         if ts < da:
             continue
-        if contesto in LETTURE:
+        if contesto in AZZERANO:
             conto.pop(nome, None)
         elif contesto == PROPOSTA:
             conto[nome] = conto.get(nome, 0) + 1
     return conto
+
+
+def penalizzabile(p):
+    """Una nota che può perdere punti per le proposte non lette: solo in data/memory, fuori da errori/. Una
+    nota d'errore porta la regola nella riga del richiamo e non chiede di essere aperta (9/12/2026)."""
+    if not in_memory_dir(p):
+        return False
+    rel = os.path.relpath(os.path.normpath(str(p)), os.path.normpath(str(MEMORY_DIR)))
+    return rel.split(os.sep)[0] != "errori"
 
 
 def penalita_non_lette(n):

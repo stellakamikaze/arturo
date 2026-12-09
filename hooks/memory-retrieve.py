@@ -130,13 +130,13 @@ def log_access(paths, context):
 
 def con_penalita(scored):
     """Toglie i punti alle note proposte tante volte e mai lette (revisione del 22/11/2026, O7), poi
-    rifiltra sulla soglia. Solo le note di data/memory: il log conosce solo quelle."""
+    rifiltra sulla soglia. Solo le note di data/memory (il log conosce solo quelle), e non le errori/."""
     conto = mm.non_lette()
     if not conto:
         return scored
     out = []
     for s, p, fm in scored:
-        if mm.in_memory_dir(p):
+        if mm.penalizzabile(p):
             s -= mm.penalita_non_lette(conto.get(p.name, 0))
         if s >= SCORE_MIN:
             out.append((s, p, fm))
