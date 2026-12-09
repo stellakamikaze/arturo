@@ -4,7 +4,7 @@
 Uso: arturo progetti [--json]
      arturo progetti titolo <slug> "<Titolo>"
      arturo progetti rinomina VECCHIO NUOVO [--prova]   (bin/rinomina.py, proposta n. 90)
-     arturo progetti unisci PERDENTE VINCITORE [--prova] [--json]   (bin/unisci.py, #6187)
+     arturo progetti unisci PERDENTE VINCITORE [--prova] [--json] [--solo-memoria]   (bin/unisci.py, #6187)
      arturo progetti doppioni [--json] [--scartate FILE]   (bin/doppioni.py, #6422: le coppie probabili)
      arturo progetti elimina PROGETTO [--prova] [--json]   (bin/elimina.py: la memoria va in Miscellanea)
      arturo progetti nuovo "NOME" --cosa "una riga" [--json]   (bin/nuovo_progetto.py: la scheda di un progetto nuovo)

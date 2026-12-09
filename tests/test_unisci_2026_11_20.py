@@ -36,6 +36,11 @@ UN22 lo stesso repo scritto in due forme (git@github.com:x/y.git e https://githu
 UN23 una `cartella:` della scheda che su questa macchina non c'è non conta come codice: niente "repo diversi".
 UN24 il vincitore è il nome alternativo di un'altra scheda: il nome della cartella va negli alias di quella,
      e non nasce una scheda nuova.
+UN25 --solo-memoria (#7384): due repo diversi si uniscono. Todo e scheda passano, il vincitore non prende la
+     `cartella:` del perdente, la sua scheda nomina la cartella e il repo del perdente, la cartella resta.
+UN26 senza --solo-memoria il rifiuto dei repo diversi nomina l'opzione; un repo solo (senza memoria) con
+     --solo-memoria entra negli alias del vincitore con la riga della cartella.
+UN27 --solo-memoria con un vincitore senza scheda e un perdente con scheda: exit 2, niente scritto.
 
 Veleno: --avvelena rompe bin/unisci.py nella copia di prova, un punto per caso, ed esce 0 solo se ogni
 rottura fa rosso il suo caso.
@@ -54,7 +59,7 @@ from pathlib import Path
 
 CASI = ["UN01", "UN02", "UN03", "UN04", "UN05", "UN06", "UN07", "UN08", "UN09", "UN10", "UN11", "UN12", "UN13",
         "UN14", "UN15", "UN16", "UN17", "UN18", "UN19", "UN20",
-        "UN21", "UN22", "UN23", "UN24"]
+        "UN21", "UN22", "UN23", "UN24", "UN25", "UN26", "UN27"]
 # caso -> (file in bin/, testo, testo rotto)
 VELENI = {
     "UN01": ("unisci.py", 'ts.normalizza({"progetto": vincitore})', 'ts.normalizza({"titolo": "x"})'),
@@ -81,6 +86,9 @@ VELENI = {
     "UN22": ("unisci.py", '    return re.sub(r"(?:\\.git)?/*$", "", a)\n', "    return a\n"),
     "UN23": ("unisci.py", '    git = bool(cartella) and cx.e_cartella(cartella) and bool(cx.git(cartella, "rev-parse", "--git-dir"))\n', "    git = bool(cartella)\n"),
     "UN24": ("unisci.py", "                sch_v = pg.scheda_di(padrone) if padrone else None\n", "                sch_v = None\n"),
+    "UN25": ("unisci.py", "    for c in () if archivio or codice else CAMPI_CODICE:", "    for c in () if archivio else CAMPI_CODICE:"),
+    "UN26": ("unisci.py", "        if nota and not re.search(", "        if False and not re.search("),
+    "UN27": ("unisci.py", "    if codice_altrove and sch_p and sch_v is None:", "    if False:"),
 }
 
 HANDOFF = ("# Session Handoff - {data}\n## Progetto\n- Nome: {nome} / Branch: nessuno / Status: in progress\n"
@@ -231,19 +239,25 @@ def prova(repo: Path, rompi=None) -> list:
 
         # UN13: un collegamento alla cartella del vincitore, poi uno verso un'altra cartella
         lab.handoff("specchio-vero", "2026-11-17_08-00", "guardo lo specchio.")
-        (lab.h / "specchio").symlink_to("specchio-vero")
-        lab.arturo("todo", "aggiungi", "Lavoro dello specchio", "--progetto", "specchio")
-        r = lab.arturo("progetti", "unisci", "specchio", "specchio-vero")
-        nomi = sorted(p.name for p in (lab.h / "specchio-vero").iterdir())
-        if r.returncode != 0 or nomi != ["HANDOFF_2026-11-17_08-00.md"]:
-            rossi.append(f"UN13 collegamento: rc={r.returncode} {nomi} {r.stderr[-200:]}")
-        lab.handoff("altrove", "2026-11-16_08-00", "altrove.")
-        (lab.h / "deviato").symlink_to("altrove")
-        lab.arturo("todo", "aggiungi", "Lavoro deviato", "--progetto", "deviato")
-        prima = lab.impronta()
-        r = lab.arturo("progetti", "unisci", "deviato", "fenice")
-        if r.returncode != 2 or lab.impronta() != prima:
-            rossi.append(f"UN13 collegamento altrove: rc={r.returncode}, albero cambiato={lab.impronta() != prima}")
+        try:
+            (lab.h / "specchio").symlink_to("specchio-vero")
+            collegamenti = True
+        except OSError:  # Windows senza modalità sviluppatore non crea collegamenti: UN13 qui non si prova
+            collegamenti = False
+            print("AVVISO UN13 saltato: questo sistema non crea collegamenti simbolici", file=sys.stderr)
+        if collegamenti:
+            lab.arturo("todo", "aggiungi", "Lavoro dello specchio", "--progetto", "specchio")
+            r = lab.arturo("progetti", "unisci", "specchio", "specchio-vero")
+            nomi = sorted(p.name for p in (lab.h / "specchio-vero").iterdir())
+            if r.returncode != 0 or nomi != ["HANDOFF_2026-11-17_08-00.md"]:
+                rossi.append(f"UN13 collegamento: rc={r.returncode} {nomi} {r.stderr[-200:]}")
+            lab.handoff("altrove", "2026-11-16_08-00", "altrove.")
+            (lab.h / "deviato").symlink_to("altrove")
+            lab.arturo("todo", "aggiungi", "Lavoro deviato", "--progetto", "deviato")
+            prima = lab.impronta()
+            r = lab.arturo("progetti", "unisci", "deviato", "fenice")
+            if r.returncode != 2 or lab.impronta() != prima:
+                rossi.append(f"UN13 collegamento altrove: rc={r.returncode}, albero cambiato={lab.impronta() != prima}")
 
         # UN05: anteprima
         prima = lab.impronta()
@@ -376,6 +390,8 @@ def prova(repo: Path, rompi=None) -> list:
                 "collegamento altrove": (errore_json("deviato", "fenice", "--prova"), 2, "riparabile"),
                 "secondo giro": (errore_json("fenice-vecchia", "fenice", "--prova"), 2, "gia_unito"),
                 "niente": (errore_json("nessuno", "fenice", "--prova"), 2, "scelta")}
+        if not collegamenti:
+            del tipi["collegamento altrove"]
         lab.arturo("todo", "aggiungi", "Lavoro della fonte", "--progetto", "fonte-a")
         lab.fonte("rifiuta")
         tipi["fonte rifiuta"] = (errore_json("fonte-a", "fenice", "--prova"), 2, "scelta")
@@ -474,6 +490,45 @@ def prova(repo: Path, rompi=None) -> list:
         sch = (p / "progetto-giostra.md").read_text(encoding="utf-8")
         if r.returncode != 0 or "giostra-bozze" not in sch or (p / "progetto-giostra-resa.md").exists():
             rossi.append(f"UN24 vincitore alias: rc={r.returncode} {sch!r} {r.stderr[-200:]}")
+
+        # UN25: --solo-memoria unisce due repo diversi e lascia la cartella del perdente scritta nel vincitore
+        repo_git("tema", "git@github.com:esempio/tema.git")
+        repo_git("server", "git@github.com:esempio/server.git")
+        lab.arturo("todo", "aggiungi", "Colori del tema", "--progetto", "tema")
+        (p / "progetto-tema.md").write_text(
+            "---\nname: progetto-tema\ncartella: ~/Documents/ClaudeCode/tema\nrepo: esempio/tema\nstatus: active\n---\n"
+            "Il tema scuro.\n", encoding="utf-8")
+        (p / "progetto-server.md").write_text(
+            "---\nname: progetto-server\nstatus: active\n---\nIl server.\n", encoding="utf-8")
+        r = lab.arturo("progetti", "unisci", "tema", "server", "--solo-memoria")
+        sch = (p / "progetto-server.md").read_text(encoding="utf-8")
+        testa = sch.split("---")[1]
+        if (r.returncode != 0 or "Colori del tema" not in lab.todo("server") or "cartella:" in testa
+                or "repo:" in testa or "tema" not in testa or "Cartella del codice:" not in sch
+                or "esempio/tema" not in sch or "Il tema scuro." not in sch or not (lab.base / "tema" / ".git").exists()):
+            rossi.append(f"UN25 solo memoria: rc={r.returncode} {sch!r} {r.stderr[-200:]}")
+
+        # UN26: il rifiuto nomina l'opzione; un repo senza memoria entra con la riga della cartella
+        repo_git("cornice", "https://example.org/cornice.git")
+        lab.arturo("todo", "aggiungi", "Lavoro della cornice", "--progetto", "cornice")
+        r = lab.arturo("progetti", "unisci", "cornice", "server", "--prova")
+        repo_git("sentinella", "https://example.org/sentinella.git")
+        r2 = lab.arturo("progetti", "unisci", "sentinella", "server", "--solo-memoria")
+        sch = (p / "progetto-server.md").read_text(encoding="utf-8")
+        if (r.returncode != 2 or "--solo-memoria" not in r.stdout + r.stderr or r2.returncode != 0
+                or "sentinella" not in sch.split("---")[1] or "## Da sentinella" not in sch
+                or "example.org/sentinella" not in sch):
+            rossi.append(f"UN26 rifiuto e repo solo: rc={r.returncode}/{r2.returncode} {sch!r} {r2.stderr[-200:]}")
+
+        # UN27: con --solo-memoria la scheda del perdente non diventa quella di un vincitore che non ce l'ha
+        repo_git("bozza-codice", "https://example.org/bozza.git")
+        repo_git("senza-scheda", "https://example.org/senza.git")
+        (p / "progetto-bozza-codice.md").write_text(
+            "---\nname: progetto-bozza-codice\nstatus: active\n---\nB.\n", encoding="utf-8")
+        prima = lab.impronta()
+        r = lab.arturo("progetti", "unisci", "bozza-codice", "senza-scheda", "--solo-memoria")
+        if r.returncode != 2 or lab.impronta() != prima:
+            rossi.append(f"UN27 vincitore senza scheda: rc={r.returncode}, albero cambiato={lab.impronta() != prima}")
     return rossi
 
 
