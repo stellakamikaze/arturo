@@ -1,10 +1,9 @@
 ---
 name: concetti
 description: >-
-  Spiega i concetti base di Claude Code e di Arturo a chi non ha mai aperto un terminale: cos'è un
-  harness, contesto e memoria, git e GitHub, branch e fork, cosa succede alle tue modifiche quando
-  Arturo si aggiorna, subagent e modelli più economici, ultracode, le due finestre della quota, cosa
-  vuol dire dire sì a una conferma, la sandbox. Ogni risposta finisce con dove trovi quella cosa in Arturo.
+  Spiega i concetti base di Claude Code e di Arturo a chi non ha mai aperto un terminale: harness,
+  contesto e memoria, git, branch e fork, aggiornamenti, subagent e modelli, ultracode, quota,
+  conferme, sandbox. Ogni risposta finisce con dove trovi quella cosa in Arturo.
 when_to_use: >-
   Usa quando la persona chiede "cos'è…" (anche "cos'è un harness"), "che differenza c'è tra…",
   "perché…" su uno di questi concetti, o quando una sua frase mostra che li confonde ("la quota della settimana è all'84%"

@@ -8,7 +8,8 @@ Arturo con skills/<nome>/ORIGINE.
 UP01 origine e ORIGINE pari: controlla tace.
 UP02 un commit nuovo sull'origine: controlla stampa la riga SKILL ORIGINE con nome e commit nuovo.
 UP03 porta: copia la skill dell'origine, lascia fuori i file esclusi, porta LICENSE accanto, toglie i file
-     che l'origine non ha più e riscrive ORIGINE con lo sha intero. Dopo, controlla tace.
+     che l'origine non ha più e riscrive ORIGINE con lo sha intero. Mette la description corta di Arturo al
+     posto di quella dell'origine, o la aggiunge se manca. Dopo, controlla tace.
 UP04 origine che non risponde: controlla esce 0 e non stampa la riga.
 UP05 un uso sbagliato esce 2: un nome che non è delle due skill, --commit con uno sha corto.
 UP06 il repository: le due skill hanno LICENSE MIT con l'autore, ORIGINE col commit intero, nessun file escluso,
@@ -102,7 +103,8 @@ def up03(s: Scena, script: Path, repo: Path) -> None:
                           togli=("skills/diagram-design/references/vecchio.md",))
     (s.arturo / "skills" / "diagram-design" / "references").mkdir()
     (s.arturo / "skills" / "diagram-design" / "references" / "vecchio.md").write_text("vecchio\n", encoding="utf-8")
-    nuovo_an = s.pubblica(s.an, {"SKILL.md": "---\nname: anatomy\n---\nv2\n"})
+    nuovo_an = s.pubblica(s.an, {"SKILL.md": "---\nname: anatomy\ndescription: Build crafted figures, a very\n"
+                                             "  long upstream text.\nlicense: MIT\n---\nv2\n"})
     for nome in ("diagram-design", "anatomy"):
         p = s.lancia(script, "porta", nome)
         assert p.returncode == 0, f"UP03 porta {nome} fallisce: {p.stderr!r}"
@@ -116,6 +118,14 @@ def up03(s: Scena, script: Path, repo: Path) -> None:
         "UP03 anatomy non ha i file della skill"
     assert not (an / "tests").exists() and not (an / "examples" / "dial" / "dial.html").exists(), \
         "UP03 entrano i file esclusi (tests, pagine generate)"
+    # Fase 6 (9/12/2026): la description dell'origine lascia il posto a quella corta di Arturo, il resto resta.
+    for cartella in (dd, an):
+        testa = (cartella / "SKILL.md").read_text(encoding="utf-8").split("\n---", 1)[0]
+        assert re.search(r'(?m)^description: "Disegna ', testa) and "upstream text" not in testa, \
+            f"UP03 la description dell'origine non è sostituita: {testa!r}"
+        assert "descrizione di Arturo" in (cartella / "ORIGINE").read_text(encoding="utf-8"), \
+            "UP03 ORIGINE non dice che la description è di Arturo"
+    assert "license: MIT" in (an / "SKILL.md").read_text(encoding="utf-8"), "UP03 il resto del frontmatter si perde"
     for cartella, commit in ((dd, nuovo_dd), (an, nuovo_an)):
         origine = (cartella / "ORIGINE").read_text(encoding="utf-8")
         assert f"commit {commit}\n" in origine, f"UP03 ORIGINE non segue: {origine!r}"
