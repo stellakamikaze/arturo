@@ -326,7 +326,7 @@ def registra_accessi(paths, context, log_path=None):
 # (nella config di chi mantiene Arturo, memory-read-log.py): una macchina che non ne ha mai scritta
 # una non registra le letture, e lì una proposta non letta non dice niente. Quelle macchine non contano.
 PROPOSTA = "prompt"
-LETTURE = frozenset({"read", "grep", "bash-read", "recall", "firma"})
+LETTURE = frozenset({"read", "grep", "bash-read", "recall", "firma", "comando"})
 # Un grep tocca la nota ma non la legge: dice che la macchina registra, non che la regola è arrivata. Il conto
 # delle proposte non lette lo azzera solo una lettura vera (9/12/2026: i grep tenevano a zero note mai aperte).
 AZZERANO = LETTURE - {"grep"}

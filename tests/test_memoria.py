@@ -76,6 +76,9 @@ Y26 il richiamo porta la regola (passi 1-2 del piano della memoria, 9/12/2026): 
     prime sono già proposte le seconde scelte non salgono.
 Y27 il punteggio (passo 4, 9/12/2026): name e description a parola intera o con la stessa radice di 6 lettere,
     mai un pezzo in mezzo a un'altra parola; una parola che sta in quasi tutte le note pesa poco.
+Y28 la lezione prima del comando (hooks/memory-comando.py, passo 8, 9/12/2026): una nota con `comando:`
+    porta la sua regola quando il comando Bash combacia, una volta per sessione; un comando diverso tace,
+    una nota in _archive tace, a memoria spenta tace; hub.py lo lancia su PreToolUse di Bash.
 
 Sulle basi cbd8305 e aabe7fa ogni controllo deve fallire con un AssertionError che comincia con il
 suo codice. Con --avvelena il banco prova i suoi veleni: per Y08-Y20 una copia del
@@ -1323,12 +1326,47 @@ def test_y27(repo: Path) -> None:
         lab.chiudi()
 
 
+def test_y28(repo: Path) -> None:
+    """La lezione della memoria arriva prima del comando Bash che combacia."""
+    presenti(repo, "Y28")
+    hub = (repo / "hooks" / "hub.py").read_text(encoding="utf-8")
+    pre = hub.split('"pre": [', 1)[-1].split('"post": [', 1)[0]
+    assert '"hooks/memory-comando.py"' in pre, "Y28 hub non lo lancia su PreToolUse"
+    lab = Lab(repo)
+    try:
+        mem = lab.claude / "data" / "memory"
+        (mem / "errori").mkdir(parents=True)
+        (mem / "_archive").mkdir(parents=True)
+        (mem / "errori" / "head-negativo.md").write_text(
+            "---\nname: head-negativo\ndescription: su macOS head -n -N non esiste, usa sed\ntype: feedback\n"
+            "comando:\n  - '\\bhead\\s+-n\\s*-\\d'\n---\ncorpo\n", encoding="utf-8")
+        (mem / "_archive" / "vecchia.md").write_text(
+            "---\nname: vecchia\ndescription: regola spenta\ntype: feedback\ncomando:\n  - 'stampa-tutto'\n---\n",
+            encoding="utf-8")
+
+        def comando(cmd, sid="y28-a", env=None):
+            r = lab.hook("memory-comando.py", {"session_id": sid, "hook_event_name": "PreToolUse",
+                                                "tool_name": "Bash", "tool_input": {"command": cmd}}, env)
+            assert r.returncode == 0, f"Y28 l'hook esce {r.returncode}: {r.stderr[-200:]}"
+            return r.stdout
+        t1 = comando("cat log.txt | head -n -3")
+        assert "head-negativo" in t1 and "usa sed" in t1 and "errori/head-negativo.md" in t1, \
+            f"Y28 non porta la regola: {t1!r}"
+        assert comando("cat log.txt | head -n -3") == "", "Y28 la stessa nota torna nella stessa sessione"
+        assert comando("head -n 3 log.txt", "y28-b") == "", "Y28 un comando diverso parla"
+        assert comando("stampa-tutto ora", "y28-c") == "", "Y28 una nota archiviata parla"
+        assert comando("head -n -3 x", "y28-d", env=dict(lab.env, ARTURO_MEMORIA="0")) == "", \
+            "Y28 a memoria spenta parla"
+    finally:
+        lab.chiudi()
+
+
 TESTS = {"Y01": test_y01, "Y02": test_y02, "Y03": test_y03, "Y04": test_y04, "Y05": test_y05, "Y06": test_y06,
          "Y07": test_y07, "Y08": test_y08, "Y09": test_y09, "Y10": test_y10, "Y11": test_y11, "Y12": test_y12,
          "Y13": test_y13, "Y14": test_y14, "Y15": test_y15, "Y16": test_y16,
          "Y17": test_y17, "Y18": test_y18, "Y19": test_y19, "Y20": test_y20, "Y21": test_y21,
          "Y22": test_y22, "Y23": test_y23, "Y24": test_y24, "Y25": test_y25, "Y26": test_y26,
-         "Y27": test_y27}
+         "Y27": test_y27, "Y28": test_y28}
 
 # I veleni: (codice, [(file, testo da cambiare, testo nuovo)], motivo atteso nel rosso). Ogni veleno
 # rompe una copia del repository nel punto che il controllo deve sorvegliare.
@@ -1447,6 +1485,10 @@ VELENI = (
               "    radice = None\n")], "radice di 6 lettere"),
     ("Y27", [("hooks/melchior_match.py", "    pesi = pesi_rarita(tokens, note)\n", "    pesi = None\n")],
      "pesa come una rara"),
+    ("Y28", [("hooks/memory-comando.py", "        if re.search(r, comando, re.I):", "        if r == comando:")],
+     "non porta la regola"),
+    ("Y28", [("hooks/hub.py", '        ("Bash", None, "hooks/memory-comando.py", [], 1, None),\n', "")],
+     "hub non lo lancia"),
 )
 
 
