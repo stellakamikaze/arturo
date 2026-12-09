@@ -44,7 +44,9 @@ Ogni cosa ricordata è una nota: un file di testo con poche righe in testa e il 
 - L'igiene dice anche la precisione del richiamo: quante note proposte Claude ha poi letto nella
   settimana. Una nota che Arturo propone tante volte e Claude non apre mai perde punti: un punto ogni
   10 proposte senza lettura, al massimo tre, e solo per le proposte degli ultimi 30 giorni. La prima
-  lettura azzera il conto. Le letture le registra un hook della persona: senza, il conto non parte.
+  lettura azzera il conto, una ricerca con grep no. Due righe uguali del registro contano una volta.
+  Le note di `errori/` non perdono punti: la loro regola arriva già nella riga del richiamo. Le
+  letture le registra un hook della persona: senza, il conto non parte.
 - Quando un comando fallisce, Arturo guarda il testo dell'errore. Se una nota porta quel testo nel
   campo `firma:`, Arturo dice a Claude dov'è la lezione già scritta, una volta per sessione. Così lo
   stesso errore non si risolve da capo ogni volta.

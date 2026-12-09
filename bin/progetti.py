@@ -150,7 +150,8 @@ def schede() -> dict:
         except OSError:
             continue
         for f in trovate:
-            if any(p[:1] in "._" for p in f.relative_to(radice).parts):
+            # la storia di una nota divisa (progetto-x-storia.md) non è un progetto
+            if any(p[:1] in "._" for p in f.relative_to(radice).parts) or f.stem.endswith("-storia"):
                 continue
             s = cx.slug(f.stem[len("progetto-"):])
             if not s or s in fuori:
