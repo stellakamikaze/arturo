@@ -8,7 +8,7 @@ IP02 ogni commands/<nome>.md è skills/<nome>/SKILL.md con name: e disable-model
      dal 21/11/2026 anche creaskill (IP22);
 IP03 hooks/hooks.json ha tutti gli hook di settings.json, coi file tra virgolette in ${CLAUDE_PLUGIN_ROOT};
 IP04 impostazioni/arturo.json non ha hook, lo stile è "arturo:Conciso", la barra legge il puntatore;
-IP05 i percorsi ai dati della persona restano in ~/.claude (data/handoffs in /fine), quelli al codice no;
+IP05 i percorsi ai dati della persona restano nella config (data/handoffs in /fine, dal 9/12/2026 con CLAUDE_CONFIG_DIR), quelli al codice no;
 IP06 arturo impostazioni applica: in un'Orsa vuota scrive settings e blocco, la seconda volta non cambia
      niente, una voce propria della persona resta, una voce cambiata da tutte e due le parti ferma
      tutto con rc 1 e il file intatto;
@@ -160,7 +160,7 @@ def prova(repo: Path) -> list[str]:
             rossi.append(f"IP04 impostazioni: stile {imp.get('outputStyle')!r}, barra {linea[:60]!r}")
 
         fine = (pacchetto / "skills" / "fine" / "SKILL.md").read_text(encoding="utf-8")
-        if "~/.claude/data/handoffs/" not in fine or "~/.claude/bin/" in fine or "${CLAUDE_PLUGIN_ROOT}/bin/" not in fine:
+        if "${CLAUDE_CONFIG_DIR:-~/.claude}/data/handoffs/" not in fine or "~/.claude/bin/" in fine or "${CLAUDE_PLUGIN_ROOT}/bin/" not in fine:
             rossi.append("IP05 /fine nel pacchetto: dati della persona spostati o codice ancora in ~/.claude/bin")
 
         orsa = tmp / "orsa"

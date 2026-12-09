@@ -125,6 +125,9 @@ copiata in commands/fine.md.
 F48 segnalazioni n. 122 e 132 (#7162, #7230, 7/12/2026): due /fine nello stesso minuto non scelgono lo stesso
 handoff, perché bin/handoff-nome.py salta al minuto libero; un /fine rilanciato riprende il suo. /fine fa leggere
 con Read l'handoff che esiste già prima di riscriverlo.
+F49 segnalazione n. 136 (#7378, 9/12/2026): con CLAUDE_CONFIG_DIR il blocco di "Dove va l'handoff" crea l'handoff
+in <config>/data/handoffs/<slug>, dove fine-coda.py trova l'handoff della sessione e handoff-retention.py lavora;
+in ~/.claude non nasce niente.
 
 Dal 3/11/2026 (#4190) /fine tiene in shared/ i blocchi di un caso solo: il modello dell'handoff
 (shared/fine-handoff.md) e il passo del worktree (shared/fine-worktree.md). F08, F13, F16 e F19 leggono
@@ -160,7 +163,7 @@ GIT_ENV = {
     "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0",
 }
 OGGI = "2026-10-15"
-DA_FUORI = {"HOME", "ARGUMENTS", "PROJECTS_BASE", "PWD", "CLAUDE_CODE_SESSION_ID"}
+DA_FUORI = {"HOME", "ARGUMENTS", "PROJECTS_BASE", "PWD", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CONFIG_DIR"}
 
 
 def read(path: Path) -> str:
@@ -2231,6 +2234,45 @@ def test_f48(repo: Path) -> None:
     con_lab(repo, prova)
 
 
+def test_f49(repo: Path) -> None:
+    """Con CLAUDE_CONFIG_DIR l'handoff nasce nella config attiva, dove fine-coda e retention lo cercano (n. 136)."""
+    fine = read(repo / "commands" / "fine.md")
+    assert "**Dove va l'handoff.**" in fine, "F49 manca la sezione dell'handoff"
+    codice = blocchi(fine.split("**Dove va l'handoff.**", 1)[1])[0]
+
+    def prova(lab: Lab) -> None:
+        config = lab.tmp / "altra config"
+        progetto = lab.progetti / "libro"
+        progetto.mkdir()
+        lab.git(progetto, "init", "-q")
+        r = lab.run([BASH, "-c", codice], cwd=progetto, CLAUDE_CODE_SESSION_ID="s-mia", CLAUDE_CONFIG_DIR=str(config))
+        m = re.search(r"Handoff: (.+)", r.stdout)
+        assert m, f"F49 il blocco di /fine non stampa l'handoff: {r.stdout!r} {r.stderr[-300:]!r}"
+        stampato = m.group(1).strip()
+        if os.name == "nt" and shutil.which("cygpath"):
+            stampato = subprocess.run(["cygpath", "-w", stampato], capture_output=True, text=True,
+                                      check=True).stdout.strip()
+        hdir = config / "data" / "handoffs" / "libro"
+        assert hdir.is_dir() and os.path.samefile(Path(stampato).parent, hdir), \
+            f"F49 con CLAUDE_CONFIG_DIR l'handoff nasce fuori dalla config attiva: {stampato}"
+        Path(stampato).write_text("# Session Handoff\n- Sessione: s-mia\n## Ripartenza\nprima\n", encoding="utf-8")
+        # fine-coda trova l'handoff della sessione nella stessa config: la funzione che usa senza --handoff.
+        sonda = ("import importlib.util, sys\n"
+                 f"s = importlib.util.spec_from_file_location('fc', {str(repo / 'bin' / 'fine-coda.py')!r})\n"
+                 "m = importlib.util.module_from_spec(s); s.loader.exec_module(m)\n"
+                 "print('TROVATO', m.handoff_della_sessione())\n")
+        r = lab.run([sys.executable, "-B", "-c", sonda], CLAUDE_CODE_SESSION_ID="s-mia", CLAUDE_CONFIG_DIR=str(config))
+        trovato = re.search(r"TROVATO (.+)", r.stdout)
+        assert trovato and trovato.group(1).strip() != "None" and os.path.samefile(trovato.group(1).strip(), stampato), \
+            f"F49 fine-coda non trova l'handoff della sessione: {r.stdout!r} {r.stderr[-300:]!r}"
+        r = lab.run([sys.executable, "-B", str(repo / "bin" / "handoff-retention.py"), "libro"],
+                    CLAUDE_CONFIG_DIR=str(config))
+        assert r.returncode == 0 and "RETENTION libro" in r.stdout and "FILONE" in r.stdout, \
+            f"F49 la retention non lavora nella config attiva: {r.stdout!r} {r.stderr[-300:]!r}"
+        assert not (lab.handoffs / "libro").exists(), "F49 l'handoff finisce anche in ~/.claude"
+    con_lab(repo, prova)
+
+
 TESTS = {"F01": test_f01, "F02": test_f02, "F03": test_f03, "F04": test_f04, "F05": test_f05,
          "F06": test_f06, "F07": test_f07, "F08": test_f08, "F09": test_f09, "F10": test_f10,
          "F11": test_f11, "F12": test_f12, "F13": test_f13, "F14": test_f14, "F15": test_f15,
@@ -2241,7 +2283,7 @@ TESTS = {"F01": test_f01, "F02": test_f02, "F03": test_f03, "F04": test_f04, "F0
          "F33": test_f33, "F34": test_f34, "F35": test_f35, "F36": test_f36, "F37": test_f37,
          "F38": test_f38, "F39": test_f39, "F40": test_f40, "F41": test_f41, "F42": test_f42,
          "F43": test_f43, "F44": test_f44, "F45": test_f45, "F46": test_f46,
-         "F47": test_f47, "F48": test_f48}
+         "F47": test_f47, "F48": test_f48, "F49": test_f49}
 
 
 def main() -> int:
