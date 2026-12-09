@@ -106,7 +106,7 @@ def test_tp03(repo: Path) -> None:
     arturo = read(repo / "bin" / "arturo")
     riga = next((r for r in arturo.splitlines() if r.strip().startswith('"spazi":')), "")
     assert riga and "Volta" not in riga, "TP03 l'aiuto di arturo spazi nomina Volta come spazio"
-    metodo = read(repo / "shared" / "metodo.md")
+    metodo = read(repo / "shared" / "metodo.md") + read(repo / "shared" / "metodo-casi.md")
     assert "Volta" not in metodo, "TP03 il metodo di ogni persona nomina Volta"
     novita = read(repo / "NOVITA.md")
     voci = re.split(r"\n(?=## \d{4}-\d{2}-\d{2})", novita)
@@ -311,7 +311,7 @@ def test_tp15(repo: Path) -> None:
 
 
 def test_tp16(repo: Path) -> None:
-    riga = next((r for r in read(repo / "shared" / "metodo.md").splitlines() if "`anatomy`" in r), "")
+    riga = next((r for r in read(repo / "shared" / "metodo-casi.md").splitlines() if "`anatomy`" in r), "")
     assert "mai per schemi, flussi, architetture o grafici" in riga, \
         "TP16 il metodo non separa anatomy da diagram-design"
 
@@ -348,7 +348,7 @@ VELENI = (
     ("TP01", [("ROADMAP.md", "Stato: uscito nella 0.2.4.", "Stato: in corso, su dev.")], "parla dei rami"),
     ("TP02", [("README.md", "incolla questa frase: `" + FRASE, "incolla questa frase: `Installa Arturo: "
                "https://arturo.stellakamikaze.org/inizia/")], "/inizia/"),
-    ("TP03", [("shared/metodo.md", "`/fine` non le scrive l'handoff e la elimina",
+    ("TP03", [("shared/metodo-casi.md", "`/fine` non le scrive l'handoff e la elimina",
                "Volta la elimina alla chiusura, `/fine` non le scrive l'handoff")], "metodo"),
     ("TP04", [("docs/come-e-fatto.md", "┌─ Sportello di Arturo", "┌─ Server di Arturo")], "Sportello"),
     ("TP05", [("ROADMAP.md", "Stato: da fare per chi usa Arturo.", "Stato: in corso.")], "ripresa"),
@@ -364,7 +364,7 @@ VELENI = (
     ("TP14", [("shared/lavori-lunghi.md", "(`arturo todo`)", "(`tasks.py wait` o `arturo todo`)")], "tasks.py"),
     ("TP15", [("shared/setup-claude-md.md", "Una richiesta chiara e piccola parte subito. Domande",
                "Domande")], "metodo"),
-    ("TP16", [("shared/metodo.md", ", mai per schemi, flussi, architetture o grafici", "")], "anatomy"),
+    ("TP16", [("shared/metodo-casi.md", ", mai per schemi, flussi, architetture o grafici", "")], "anatomy"),
     ("TP17", [("README.md", "`arturo telemetria spegni`", "`arturo telemetrie spegni`")], "bin/arturo non ha"),
     ("TP18", [("README.md", "restano i permessi senza le guardie", "resta tutto com'è")], "rilievo n. 30"),
     ("TP19", [("README.md", "curl -fsSL " + INSTALLA_GITHUB + " | bash",
@@ -378,7 +378,7 @@ VELENI = (
 # Casi che sulla base 40d4e4a sono verdi: lì il README citava solo comandi veri. TP17 lo prova il suo veleno.
 # Era TP09 prima della rinumerazione del 5/12 (9d3afd5): il nome qui era rimasto quello vecchio.
 SENZA_BASE = {"TP17"}
-FILE = ("ROADMAP.md", "README.md", "NOVITA.md", "bin/arturo", "settings.json", "shared/metodo.md", "commands/setup.md",
+FILE = ("ROADMAP.md", "README.md", "NOVITA.md", "bin/arturo", "settings.json", "shared/metodo.md", "shared/metodo-casi.md", "commands/setup.md",
         "docs/come-e-fatto.md", "docs/migrazione.md", "bin/migra.py", "bin/impostazioni.py", "SECURITY.md",
         "shared/lavori-lunghi.md", "shared/setup-claude-md.md", "shared/setup-herdr.md", "tests/test_migra_2026_11_05.py") + PUBBLICI
 

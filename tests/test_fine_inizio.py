@@ -1648,8 +1648,9 @@ def test_f31(repo: Path) -> None:
                   "## Finito quando", "## Attrezzi", "non consegna finché una riga dice no"):
         assert pezzo in crea, f"F31 /creaskill non dice {pezzo!r}"
     assert "uattro domande" not in crea + read(repo / "README.md"), "F31 restano le quattro domande di /creaskill"
-    metodo = read(repo / "shared" / "metodo.md")
-    verificato = metodo[metodo.index("## Fatto vuol dire verificato"):metodo.index("## Errori e correzioni")]
+    assert (repo / "shared" / "metodo-casi.md").is_file(), "F31 manca shared/metodo-casi.md"  # base vecchia
+    metodo = read(repo / "shared" / "metodo-casi.md")
+    verificato = metodo[metodo.index("## Skill e attrezzi"):metodo.index("## Errori e correzioni")]
     for pezzo in ('"Finito quando"', '"Attrezzi"', "Prima di costruirne uno, guarda lì", "/creaskill"):
         assert pezzo in verificato, f"F31 il metodo non dice {pezzo!r}"
     fine = read(repo / "commands" / "fine.md")
@@ -1842,8 +1843,8 @@ def test_f34(repo: Path) -> None:
 
 def test_f35(repo: Path) -> None:
     """Un controllo rosso fa rifare solo il pezzo bocciato, con un confine scritto (22/11/2026, #6319)."""
-    assert (repo / "shared" / "metodo.md").is_file(), "F35 manca shared/metodo.md"  # base vecchia
-    metodo = read(repo / "shared" / "metodo.md")
+    assert (repo / "shared" / "metodo-casi.md").is_file(), "F35 manca shared/metodo-casi.md"  # base vecchia
+    metodo = read(repo / "shared" / "metodo-casi.md")
     errori = metodo[metodo.index("## Errori e correzioni"):metodo.index("## Codice e test")]
     for pezzo in ("rifai solo quel pezzo", "scrivi il confine", "l'atteso contro l'ottenuto",
                   "i file che puoi toccare", "I pezzi verdi restano come sono"):

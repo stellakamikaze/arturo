@@ -152,7 +152,7 @@ def up06(s: Scena, script: Path, repo: Path) -> None:
             dentro = [p.relative_to(skill).as_posix() for p in skill.rglob("*") if p.is_file()]
             presi = [d for d in dentro if fnmatch.fnmatch(d, riga)]
             assert not presi, f"UP06 {nome}: file esclusi da ORIGINE ma presenti: {presi[:3]}"
-    metodo = (repo / "shared" / "metodo.md").read_text(encoding="utf-8")
+    metodo = (repo / "shared" / "metodo-casi.md").read_text(encoding="utf-8")
     assert "`diagram-design`" in metodo and "`anatomy`" in metodo and "se è installata" not in metodo, \
         "UP06 il metodo non chiede le due skill a chi ha Arturo"
     for lettore in ("shared/regole-interfaccia.md", "agents/ui-ux-consultant.md", "docs/come-e-fatto.md"):
