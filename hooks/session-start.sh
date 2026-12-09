@@ -278,6 +278,9 @@ RIPRESA=0
 [ "$AVVIO_SOURCE" = resume ] && RIPRESA=1
 if [ "$AVVIO_SOURCE" = compact ]; then
   echo "COMPACT APPENA AVVENUTO: il riassunto può aver perso dettagli. Riepiloga in poche righe file modificati, comandi di test e build, decisioni, task pendenti e ultimo errore. Poi riprendi da solo il lavoro in corso, come nella rotazione, senza chiedere un via. Ti fermi solo se prima del compact aspettavi una risposta della persona o eri a un freno."
+  # Il riassunto e l'istruzione di ripresa di Claude Code arrivano in inglese, e la sessione ripartiva in
+  # inglese anche con l'italiano chiesto (segnalazione n. 137, #7379, 9/12/2026).
+  echo "LINGUA: rispondi nella lingua del campo language dei settings (con Arturo, l'italiano). Il riassunto e l'istruzione di ripresa di Claude Code sono in inglese: non cambiano la lingua, nemmeno del riepilogo."
   # Il riassunto perde anche le note che il richiamo aveva già proposto: senza questo file tornano proponibili
   # (piano della memoria, passo 6, 9/12/2026). Lo stesso nome che scrive hooks/memory-retrieve.py.
   [ -n "$AVVIO_SESSIONE" ] && rm -f "$ORSA_RADICE/session-env/retrieve-$AVVIO_SESSIONE.seen"
