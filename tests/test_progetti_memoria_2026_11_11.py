@@ -42,6 +42,8 @@ PM22 il prossimo passo fisso del salvataggio automatico (letto da bin/salva-auto
 PM23 una scheda riscritta dalla memoria (1/12/2026): titolo, alias, cartella e macchina stanno sotto `metadata:`,
      gli elenchi a trattini. Gli alias annidati fondono la cartella del nome vecchio (un worktree arturo-*
      compariva in Volta come progetto a parte), e un elenco `answers:` con i due punti non sporca i campi.
+PM24 la storia di una nota divisa (progetto-<slug>-storia.md, dividi-nota del 9/12/2026) non è un progetto:
+     non compare in elenco come "<slug>-storia".
 
 Veleno: --avvelena rompe bin/progetti.py nella copia di prova, un punto per caso, ed esce 0 solo se ogni
 rottura fa rosso il suo caso (VELENI del gate).
@@ -60,7 +62,7 @@ import os
 import re
 from pathlib import Path
 
-CASI = ["PM01", "PM02", "PM03", "PM04", "PM05", "PM06", "PM07", "PM08", "PM09", "PM10", "PM11", "PM12", "PM13", "PM14", "PM15", "PM16", "PM17", "PM18", "PM19", "PM20", "PM21", "PM22", "PM23"]
+CASI = ["PM01", "PM02", "PM03", "PM04", "PM05", "PM06", "PM07", "PM08", "PM09", "PM10", "PM11", "PM12", "PM13", "PM14", "PM15", "PM16", "PM17", "PM18", "PM19", "PM20", "PM21", "PM22", "PM23", "PM24"]
 CATALOGO = ('import json, sys\n'
             'if sys.argv[1:] != ["catalogo", "--json"]:\n'
             '    sys.exit(2)\n'
@@ -99,6 +101,7 @@ VELENI = {
     "PM21": (' or {c["slug"], *c["alias"]} & vivi]', "]"),
     "PM22": ("and not fissa and", "and", "doppioni.py"),
     "PM23": ("                aperto = elenchi[chiave]\n", "                aperto = None\n"),
+    "PM24": (' or f.stem.endswith("-storia"):', ":"),
 }
 
 
@@ -206,6 +209,8 @@ def prova(lab: Lab) -> list:
         "---\nname: progetto-sola-scheda\nstatus: active\nanswers:\n" + lunghe
         + "cartella: ~/Documents/ClaudeCode/sola-src\nmacchina: [studio, torre]\nrepo: stellakamikaze/sola\n---\n",
         encoding="utf-8")
+    (scheda.parent / "progetto-sola-scheda-storia.md").write_text(
+        "---\nname: progetto-sola-scheda-storia\nstato: dormiente\n---\n", encoding="utf-8")
     (scheda.parent / "progetto-chiusa-sola.md").write_text("---\nname: progetto-chiusa-sola\nstatus: closed\n---\n",
                                                            encoding="utf-8")
     (scheda.parent / "progetto-chiusa-alias.md").write_text(
@@ -245,6 +250,8 @@ def prova(lab: Lab) -> list:
     if v.get("dove") != "~/Documents/ClaudeCode/sola-src" or v.get("macchine") != ["studio", "torre"] \
             or v.get("repo") != "stellakamikaze/sola" or "chiusa-sola" in p:
         rossi.append(f"PM14 scheda sola: {v} chiusa in elenco={'chiusa-sola' in p}")
+    if "sola-scheda-storia" in p:
+        rossi.append("PM24 la storia di una nota divisa compare come progetto")
     v = p.get("con-index", {})
     if collegamenti and ("nome-unito" in p or "nome-unito" not in v.get("alias", []) or v.get("filoni") != 2 or not v.get("cartella")):
         rossi.append(f"PM18 nome già unito, handoff collegati: nome-unito in elenco={'nome-unito' in p} con-index={v}")

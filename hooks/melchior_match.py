@@ -189,7 +189,10 @@ def radici():
 
 
 def _schede(pattern):
-    """Le schede di tutte le radici, fuori dalle cartelle che iniziano con _ o con un punto."""
+    """Le schede di tutte le radici, fuori dalle cartelle che iniziano con _ o con un punto.
+
+    La storia di una nota divisa (progetto-x-storia.md, dividi-nota) non è una scheda: senza questo
+    filtro entrava nel catalogo come progetto "x-storia" (9/12/2026)."""
     for radice in radici():
         try:
             trovate = sorted(radice.rglob(pattern))
@@ -200,7 +203,7 @@ def _schede(pattern):
                 rel = p.relative_to(radice).parts
             except ValueError:
                 continue
-            if not any(x.startswith(("_", ".")) for x in rel):
+            if not any(x.startswith(("_", ".")) for x in rel) and not p.stem.endswith("-storia"):
                 yield p
 
 
