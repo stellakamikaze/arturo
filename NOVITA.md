@@ -13,6 +13,17 @@ modo di lavorare.
 
 ---
 
+## 2026-12-09 — La lingua resta dopo la compattazione del contesto
+
+**Cosa cambia**: dopo una compattazione Arturo ricorda a Claude di rispondere nella lingua del campo `language`
+dei settings. Prima, in una sessione lunga, le risposte potevano ripartire in inglese, anche con l'italiano
+chiesto nel CLAUDE.md (segnalazione n. 137).
+
+**Il principio dietro**: il riassunto e l'istruzione di ripresa che Claude Code scrive dopo la compattazione
+sono in inglese. Un richiamo alla lingua deve arrivare nello stesso momento.
+
+---
+
 ## 2026-12-09 — Descrizioni delle skill più corte
 
 **Cosa cambia**: l'elenco delle skill che Claude legge a ogni sessione pesa meno. Le descrizioni di `anatomy` e

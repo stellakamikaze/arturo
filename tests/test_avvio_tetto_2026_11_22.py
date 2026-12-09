@@ -31,7 +31,7 @@ import tempfile
 import time
 from pathlib import Path
 
-CASI = ["AT01", "AT02", "AT03", "AT04", "AT05", "AT06", "AT07"]
+CASI = ["AT01", "AT02", "AT03", "AT04", "AT05", "AT06", "AT07", "AT08"]
 DISCRIMINANTI = ["AT01", "AT03", "AT04", "AT05", "AT06", "AT07"]
 BASH = shutil.which("bash") or "bash"
 GIT = shutil.which("git") or "git"
@@ -294,6 +294,10 @@ def caso_compact(repo: Path) -> list:
             return [f"AT07 manca l'avviso del compact: {uscita[-300:]!r}"]
         if "conferma prima di continuare" in riga or "riprendi da solo" not in riga:
             return [f"AT07 dopo il compact la sessione aspetta un via invece di riprendere da sola: {riga!r}"]
+        # AT08: il riassunto di Claude Code è in inglese e la sessione ripartiva in inglese (segnalazione n. 137).
+        lingua = next((r for r in uscita.splitlines() if r.startswith("LINGUA:")), "")
+        if "campo language" not in lingua or "non cambiano la lingua" not in lingua:
+            return [f"AT08 dopo il compact manca il richiamo alla lingua: {lingua!r}"]
         return []
     finally:
         butta(tmp)
