@@ -6,16 +6,16 @@ description: >-
   come brief verificabile prima di lavorare.
 when_to_use: >-
   Usa il PROMPT ESTERNO quando l'utente chiede esplicitamente un prompt per ChatGPT, Gemini, Cursor,
-  Midjourney, Sora, ElevenLabs, Codex o agenti di coding. Usa il BRIEF INTERNO PRIMA di ogni richiesta
-  di lavoro rivolta a Claude Code, anche breve: il brief va sempre mostrato. Non per la conversazione
-  pura: domande, commenti, risposte a un menu.
+  Midjourney, Sora, ElevenLabs, Codex o agenti di coding. Usa il BRIEF INTERNO prima di una richiesta
+  di lavoro ambigua, a più passi o che tocca un freno. Non per una richiesta chiara e piccola, né per
+  la conversazione: domande, commenti, risposte a un menu.
 version: 1.9.0
 upstream: nidhinjs/prompt-master@49b3a72
 ---
 
 ## MODALITÀ BRIEF INTERNO — richieste rivolte a Claude Code
 
-Si attiva su ogni richiesta di lavoro rivolta a Claude Code, anche breve. Non si attiva sulla conversazione pura: domande, commenti, risposte a un menu. In caso di dubbio il brief si mostra.
+Si attiva su una richiesta di lavoro ambigua, a più passi o che tocca un freno. Una richiesta chiara e piccola parte senza brief. Non si attiva sulla conversazione: domande, commenti, risposte a un menu.
 
 - **Una domanda che chiede un'azione è lavoro** ("puoi fermare X?", "verifica se…"). Resta conversazione la domanda che chiede un parere o un fatto ("ci serve?").
 - **Il via libera a proposte già elencate** ("vai", "1+2+3", "il resto sì") non ha un brief nuovo.
@@ -68,7 +68,7 @@ Per un compito già chiaro, anche grande, basta il brief.
 
 ## Importante
 
-- **Il brief c'è sempre**, anche per una richiesta breve. Il brief non è un gate: se non c'è nulla da chiarire, mostralo e procedi.
+- **Il brief è un giudizio, non un rito**: serve quando ricostruisce un contesto che manca. Non è un gate: se non c'è nulla da chiarire, procedi.
 - **Questa skill si carica col tool `Skill` una volta per sessione**, e di nuovo dopo ogni compattazione. Finché il corpo è nel contesto, una richiesta nuova lo applica senza ricaricarlo: ogni caricamento rimette nel contesto una copia intera.
 
 ## MODALITÀ PROMPT ESTERNO — un prompt per un altro tool AI

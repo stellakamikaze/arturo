@@ -41,7 +41,7 @@ import time
 from pathlib import Path
 
 CASI = ["HU01", "HU02", "HU03", "HU04", "HU05", "HU06", "HU07", "HU08", "HU09", "HU10", "HU11", "HU12", "HU13"]
-DISCRIMINANTI = {"9cbb926": list(CASI), "be7c688": ["HU10", "HU11", "HU12", "HU13"]}
+DISCRIMINANTI = {"9cbb926": list(CASI), "be7c688": ["HU09", "HU10", "HU11", "HU12", "HU13"]}
 
 FINTI = {
     "allow.py": 'import json,sys; sys.stdin.read(); print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow", "permissionDecisionReason": "va"}}))',
@@ -227,7 +227,7 @@ def prova(repo: Path) -> list[str]:
                               capture_output=True, timeout=60,
                               env=dict(os.environ, ARTURO_TELEMETRIA="0", ARTURO_MEMORIA="0", HOME=casa, USERPROFILE=casa))
         righe = [r for r in solo.stdout.decode("utf-8", "replace").splitlines()[1:] if r.strip()]
-        if rc != 0 or not ctx.startswith("Ora corrente: ") or "BRIEF:" not in ctx or not righe or \
+        if rc != 0 or not ctx.startswith("Ora corrente: ") or "BRIEF:" in ctx or not righe or \
                 any(r not in ctx for r in righe):
             rossi.append(f"HU09 voce prompt coi veri hook: rc={rc}, contesto {ctx[:160]!r}, inject-now.sh da solo "
                          f"{len(righe)} righe")
@@ -297,7 +297,7 @@ def _hu10(repo, tmp):
     ctx = (_json(out).get("hookSpecificOutput") or {}).get("additionalContext", "")
     log = Path(casa, ".claude", "session-env", "hub.log")
     errori = log.read_text(encoding="utf-8") if log.is_file() else ""
-    if rc != 0 or not ctx.startswith("Ora corrente: ") or "BRIEF:" not in ctx or "codice" in errori:
+    if rc != 0 or not ctx.startswith("Ora corrente: ") or "BRIEF:" in ctx or "codice" in errori:
         return f"HU10 voce prompt senza cartella corrente: rc={rc} contesto {ctx[:120]!r} registro {errori[:200]!r}"
     rc, out = uscite["pre"]
     if rc != 0 or (_json(out).get("hookSpecificOutput") or {}).get("permissionDecision") in ("ask", "deny"):

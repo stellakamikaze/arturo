@@ -39,7 +39,7 @@ TP12 (Cosa togliere) jq non è più fra i requisiti, /setup non rimanda a setup-
 TP13 (Cosa togliere) SECURITY.md dice che la chiave è l'ancora in ~/.claude/arturo, non "la copia già
      installata", e non parla più della punta di main senza firma;
 TP14 (rilievi n. 47 e 48) lavori-lunghi.md non cita `tasks.py`, e dice l'eccezione di coda e inventario di /fine;
-TP15 (rilievo n. 49) la regola 2 che /setup propone per il CLAUDE.md è quella del metodo, con inject-now.py;
+TP15 (rilievo n. 49) la regola 2 che /setup propone per il CLAUDE.md è quella del metodo (brief a giudizio);
 TP16 (rilievo n. 50) il metodo separa anatomy da diagram-design: anatomy mai per schemi, flussi, architetture
      o grafici. La description di anatomy resta quella dell'origine (bin/skill-origine.py non la riscrive).
 
@@ -304,9 +304,10 @@ def test_tp14(repo: Path) -> None:
 def test_tp15(repo: Path) -> None:
     regola = next((r for r in read(repo / "shared" / "setup-claude-md.md").splitlines() if r.startswith('2. "')), "")
     metodo = read(repo / "shared" / "metodo.md")
-    for frase in ("Il prompt si mostra solo se cambia la richiesta.", "più skill"):
+    # Dal 9/12/2026 il brief è a giudizio, e nessun hook lo ricorda.
+    for frase in ("ambigua", "a più passi o tocca un freno", "parte subito."):
         assert frase in metodo and frase in regola, f"TP15 la regola 2 di /setup non dice come il metodo: {frase}"
-    assert "inject-now.sh" not in regola and "inject-now.py" in regola, "TP15 la regola 2 di /setup cita inject-now.sh"
+    assert "inject-now" not in regola, "TP15 la regola 2 di /setup cita ancora il promemoria di inject-now"
 
 
 def test_tp16(repo: Path) -> None:
@@ -361,8 +362,8 @@ VELENI = (
     ("TP12", [("commands/setup.md", "for t in git node; do", "for t in git node jq; do")], "jq"),
     ("TP13", [("SECURITY.md", "~/.claude/arturo/rilasci.allowed_signers", "letta dalla copia già installata")], "ancora"),
     ("TP14", [("shared/lavori-lunghi.md", "(`arturo todo`)", "(`tasks.py wait` o `arturo todo`)")], "tasks.py"),
-    ("TP15", [("shared/setup-claude-md.md", "Il prompt si mostra solo se cambia la richiesta. Poi procedi. Domande",
-               "Poi procedi. Domande")], "metodo"),
+    ("TP15", [("shared/setup-claude-md.md", "Una richiesta chiara e piccola parte subito. Domande",
+               "Domande")], "metodo"),
     ("TP16", [("shared/metodo.md", ", mai per schemi, flussi, architetture o grafici", "")], "anatomy"),
     ("TP17", [("README.md", "`arturo telemetria spegni`", "`arturo telemetrie spegni`")], "bin/arturo non ha"),
     ("TP18", [("README.md", "restano i permessi senza le guardie", "resta tutto com'è")], "rilievo n. 30"),

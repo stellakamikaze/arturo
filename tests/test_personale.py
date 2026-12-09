@@ -149,8 +149,8 @@ def test_p03(repo: Path) -> None:
             "P03 /inizio non dice di leggere le aggiunte personali"
         assert "PERSONALE:" not in hook("/fine"), "P03 PERSONALE per un comando senza aggiunte"
         assert "BRIEF:" not in hook("/inizio") and "REGOLA FISSA" not in hook("/inizio"), "P03 il promemoria del brief scatta su un comando"
-        # Dal 19/11/2026 il promemoria si apre con "BRIEF:" ed è scritto come fatto, non come ordine.
-        assert "BRIEF:" in hook("sistemami il deploy"), "P03 il promemoria del brief manca su una richiesta"
+        # Dal 9/12/2026 il brief è a giudizio: nessun promemoria nemmeno su una richiesta di lavoro.
+        assert "BRIEF:" not in hook("sistemami il deploy"), "P03 torna il promemoria del brief su una richiesta"
     con_lab(prova, repo)
 
 

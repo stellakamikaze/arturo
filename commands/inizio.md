@@ -19,9 +19,8 @@ frasi, una riga per filone col numero di todo e quanti sono "Faccio io". Al post
 partirei" scrivi "Oggi: <compito>", con l'ID del todo che lo copre se esiste. Se la FASE 1 stampa
 FACCIO IO FERMI, aggiungi una riga: "Todo di Claude fermi da più di 3 giorni: #12 (7 g), #13 (5 g).
 Dopo il compito ne chiudo uno breve, o chiedo se toglierlo." A compito finito mantieni la promessa:
-riprendine uno, o chiedi alla persona se scartarlo o passarlo a lei. Poi carica
-`prompt-master` col tool `Skill` sul compito, mostra PROMPT e BRIEF come li prescrive la skill e parti
-senza aspettare una scelta.
+riprendine uno, o chiedi alla persona se scartarlo o passarlo a lei. Se il compito è ambiguo o a più
+passi, carica `prompt-master` col tool `Skill` e mostra il brief. Poi parti senza aspettare una scelta.
 
 ## Modo rotazione
 

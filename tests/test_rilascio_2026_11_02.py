@@ -145,9 +145,15 @@ def test_rl05(repo: Path) -> None:
 
 
 def test_rl06(repo: Path) -> None:
-    promemoria = " ".join(read(repo / "hooks" / "inject-now.py").split('PROMEMORIA = """', 1)[-1].split())
-    assert "correzione a lavoro iniziato è una riga" in promemoria and "Brief corretto" in promemoria, \
-        "RL06 il promemoria chiede prompt e brief interi anche per una correzione a lavoro iniziato"
+    # Dal 9/12/2026 il brief è a giudizio: niente promemoria a ogni messaggio. La regola sulla correzione a
+    # lavoro iniziato resta nel corpo della skill.
+    for nome in ("inject-now.py", "inject-now.sh"):
+        hook = repo / "hooks" / nome
+        testo = read(hook) if hook.is_file() else ""
+        assert "PROMEMORIA" not in testo, f"RL06 torna il promemoria del brief in {nome}"
+    skill = " ".join(read(repo / "skills" / "prompt-master" / "SKILL.md").split())
+    assert "correzione a lavoro iniziato è una riga" in skill and "Brief corretto" in skill, \
+        "RL06 la skill chiede un brief intero anche per una correzione a lavoro iniziato"
 
 
 def ambiente(home: Path) -> dict:

@@ -11,8 +11,7 @@ si accorcia solo ciò che lei legge.
 
 ## Cosa resta com'è
 
-- L'apertura di una richiesta di lavoro segue prompt-master per intero: skill caricata, arricchimento
-  completo, PROMPT e BRIEF come li prescrive la skill. Questo stile non accorcia quel blocco.
+- Quando una richiesta ha il brief di prompt-master, questo stile non lo accorcia.
 - Restano complete queste parti: errori, test falliti, avvisi di sicurezza, conferme prima di azioni
   distruttive, regole del `CLAUDE.md`, passi che la persona esegue a mano.
 - Se la persona chiede una spiegazione o più dettagli, la risposta è completa.

@@ -251,15 +251,13 @@ def _promemoria(repo: Path) -> Path:
 
 
 def test_q08(repo: Path) -> None:
-    # Federico, 15/10/2026: il brief c'è su ogni richiesta di lavoro, anche breve (supera il 14/10).
+    # Piano di snellimento, 9/12/2026: il brief passa da obbligo a giudizio (supera il 15/10/2026).
     testo = read(repo / "skills" / "prompt-master" / "SKILL.md")
     importante = testo.split("## Importante", 1)[-1].split("## MODALITÀ PROMPT ESTERNO", 1)[0]
-    assert "Il brief c'è sempre" in importante, "Q08 la sezione Importante non dice che il brief c'è sempre"
-    assert "chiare e piccole" not in testo and "chiara e piccola non ha brief" not in testo, \
-        "Q08 prompt-master esclude ancora le richieste piccole"
-    promemoria = read(_promemoria(repo))
-    assert "anche piccolo" in promemoria and "chiare e piccole" not in promemoria, \
-        "Q08 il promemoria di inject-now esclude ancora le richieste piccole"
+    assert "Il brief è un giudizio" in importante and "Il brief c'è sempre" not in importante, \
+        "Q08 la sezione Importante chiede ancora il brief su ogni richiesta"
+    assert "chiara e piccola parte senza brief" in testo, "Q08 prompt-master non lascia partire le richieste chiare e piccole"
+    assert "PROMEMORIA = " not in read(_promemoria(repo)), "Q08 torna il promemoria del brief a ogni messaggio"
 
 
 def test_q09(repo: Path) -> None:
@@ -267,11 +265,9 @@ def test_q09(repo: Path) -> None:
     # anche se la copia di prima c'è ancora. Il brief resta su ogni richiesta, il corpo si carica una volta.
     testo = read(repo / "skills" / "prompt-master" / "SKILL.md")
     importante = testo.split("## Importante", 1)[-1].split("## MODALITÀ PROMPT ESTERNO", 1)[0]
-    promemoria = read(_promemoria(repo))
-    for nome, t in (("la skill", importante), ("il promemoria di inject-now", promemoria)):
-        assert "una volta per sessione" in t and "compattazione" in t, f"Q09 {nome} non dice che il corpo si carica una volta"
+    assert "una volta per sessione" in importante and "compattazione" in importante, \
+        "Q09 la skill non dice che il corpo si carica una volta"
     assert "a ogni richiesta di lavoro: il corpo si legge" not in importante, "Q09 la skill chiede ancora di ricaricarsi a ogni richiesta"
-    assert "il primo tool è\nSkill(prompt-master)" not in promemoria, "Q09 il promemoria chiede ancora la skill a ogni messaggio"
 
 
 def test_q10(repo: Path) -> None:

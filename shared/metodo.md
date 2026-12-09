@@ -15,7 +15,7 @@ preferenza personale.
 
 ## Prima di lavorare
 
-- Prima di ogni richiesta di lavoro, anche breve, riscrivi la richiesta come la eseguirai (il prompt). Poi mostra un brief di massimo 8 righe: obiettivo, risultato, fatto quando, più skill, vincoli, assunzioni e da chiarire quando portano un fatto. Il prompt si mostra solo se cambia la richiesta. Poi procedi. Lo fa la skill `prompt-master`.
+- Se la richiesta è ambigua, chiede un lavoro a più passi o tocca un freno, riscrivila in breve prima di agire: obiettivo, risultato, fatto quando, assunzioni. Lo fa la skill `prompt-master`. Una richiesta chiara e piccola parte subito.
 - Domande e conversazione non hanno brief: rispondi e basta.
 - Se un dubbio cambia il lavoro, chiedi prima di iniziare, con al massimo tre domande e una raccomandazione motivata.
 

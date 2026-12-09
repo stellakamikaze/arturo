@@ -13,6 +13,20 @@ modo di lavorare.
 
 ---
 
+## 2026-12-09 — Il brief prima del lavoro diventa una scelta di Claude
+
+**Cosa cambia**: fino a oggi ogni richiesta di lavoro, anche piccola, si apriva con un brief, e un promemoria
+lo ricordava a ogni messaggio. Ora il brief arriva solo quando serve: richiesta ambigua, lavoro a più passi,
+o un passo che tocca un freno. Una richiesta chiara e piccola parte subito. Il promemoria a ogni messaggio
+non c'è più. I freni restano gli stessi.
+
+**Il principio**: i modelli nuovi lavorano meglio con meno regole fisse. Un brief su ogni richiesta costava
+tempo e contesto anche quando non aggiungeva niente.
+
+**A chi serve**: a tutti. Se vuoi il brief sempre, scrivilo nel tuo `CLAUDE.md` come preferenza.
+
+---
+
 ## 2026-12-09 — /fine toglie gli handoff vecchi anche con la sandbox accesa
 
 **Cosa cambia**: con la sandbox di Claude Code accesa, `/fine` non toglieva gli handoff oltre il limite. La prova
