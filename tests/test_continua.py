@@ -191,6 +191,13 @@ def cn01(lab: Lab) -> str | None:
             return "CN01 ROSSO: un testo senza passo mio scrive il conto"
     if not tace(lab.stop("spento", PASSO_MIO[0], extra_env={"ARTURO_CONTINUA": "0"})):
         return "CN01 ROSSO: ARTURO_CONTINUA=0 non spegne l'hook"
+    # Il modo ombra (9/12/2026): non blocca, ma il registro conta le volte in cui avrebbe bloccato.
+    if not tace(lab.stop("ombra", PASSO_MIO[0], extra_env={"ARTURO_CONTINUA": "ombra"})):
+        return "CN01 ROSSO: ARTURO_CONTINUA=ombra blocca il turno"
+    if lab.conto("ombra").exists():
+        return "CN01 ROSSO: il modo ombra scrive il conto"
+    if not any(e.get("esito") == "ombra-block" and e.get("sid") == "ombra" for e in lab.registro()):
+        return f"CN01 ROSSO: il modo ombra non registra il block mancato: {lab.registro()[-2:]}"
     return None
 
 

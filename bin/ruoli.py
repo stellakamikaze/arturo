@@ -3,7 +3,7 @@
 
 Ogni ruolo di un assistente completo (smistare quello che arriva, la posta, l'agenda, la
 manutenzione...) è una skill, senza personaggi. Una skill dichiara il suo ruolo con una riga
-`ruolo:` nel frontmatter. All'avvio session-start.sh stampa la riga RUOLI, così la sessione sa quale
+`ruolo:` nel frontmatter. Fino al 9/12/2026 session-start.sh stampava la riga RUOLI, così la sessione sapeva quale
 skill chiamare anche quando la persona non la nomina.
 
 Le skill vengono da Arturo (skills/ e commands/ accanto a questo file) e dall'Orsa

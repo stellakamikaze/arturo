@@ -13,6 +13,19 @@ modo di lavorare.
 
 ---
 
+## 2026-12-09 — Meno righe fisse all'avvio e a ogni messaggio
+
+**Cosa cambia**: escono tre righe che Claude riceveva sempre. La riga CORREZIONI, che arrivava a ogni messaggio,
+ora sta una volta nel metodo: quando correggi Claude, lui registra la regola con `arturo correzione aggiungi` come
+prima. La riga SEGNALA dell'avvio ora sta nella descrizione di `/segnala`: le segnalazioni automatiche partono
+come prima, e `arturo segnalazioni manuali` le riporta alla domanda. La riga RUOLI dell'avvio esce: la descrizione
+di `/fine`, `/monitor` e `/system-audit` dice già quando usarle. Le correzioni che hai già dato tornano a ogni
+messaggio come prima.
+
+**Il principio dietro**: una regola sta dove serve, non in ogni messaggio.
+
+---
+
 ## 2026-12-09 — Il metodo all'avvio è lungo la metà
 
 **Cosa cambia**: il metodo che entra a ogni sessione scende da circa 8.400 a 4.200 caratteri. Restano

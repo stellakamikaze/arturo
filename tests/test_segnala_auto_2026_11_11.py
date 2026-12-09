@@ -193,7 +193,7 @@ def test_sa09(repo: Path) -> None:
     avvio = leggi("hooks/session-start.sh")
     assert '"modo": "manuali"' in avvio and "ARTURO_SEGNALAZIONI" in avvio and "segnala avviso" in avvio, \
         "SA09 l'avvio non distingue i due modi o non lancia l'avviso"
-    assert "proponi una volta /segnala" in avvio and "mandala con manda" in avvio, "SA09 l'avvio non ha le due righe SEGNALA"
+    assert "SEGNALA:" not in avvio, "SA09 l'avvio stampa ancora la riga SEGNALA (dal 9/12/2026 sta in /segnala)"
     comando = leggi("commands/segnala.md")
     assert "segnala manda --tipo" in comando and "Uscita 4" in comando and "segnalazioni manuali" in comando, \
         "SA09 /segnala non usa manda o non dice l'interruttore"

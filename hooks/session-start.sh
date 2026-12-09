@@ -271,7 +271,7 @@ _re='"source"[[:space:]]*:[[:space:]]*"([a-z]*)"'
 [[ $HOOK_INPUT =~ $_re ]] && AVVIO_SOURCE="${BASH_REMATCH[1]}"
 _re='"session_id"[[:space:]]*:[[:space:]]*"([A-Za-z0-9_-]*)"'
 [[ $HOOK_INPUT =~ $_re ]] && AVVIO_SESSIONE="${BASH_REMATCH[1]}"
-# Su resume le regole fisse dell'avvio (CONTEXT, RUOLI, SEGNALA) sono già nella trascrizione ripresa: una
+# Su resume le regole fisse dell'avvio (CONTEXT) sono già nella trascrizione ripresa: una
 # seconda copia costava circa 1.300 caratteri a ogni ripresa (revisione del 4/12/2026, rilievo n. 21, parte
 # session-start.sh). Restano le righe che cambiano: codice, cartella, macchina, git, aggiornamenti e avvisi.
 RIPRESA=0
@@ -293,9 +293,8 @@ fi
 CONTEXT_RISERVA="CONTEXT: a compito chiuso con una traccia (commit, file, decisione, todo) Arturo fa commit, push e chiude il todo, poi parte col passo dopo nello stesso contesto. /fine --rotazione parte solo dopo l'avviso CONTEXT WARNING, che dice la soglia, o dalle 18. Il tool ruota (mod rotazione) segue sempre: una domanda alla persona viaggia con la rotazione. Senza il mod, all'avviso il compito si chiude e si salva con /fine."
 [ "$RIPRESA" = 1 ] || passo --riserva="$CONTEXT_RISERVA" "$ARTURO_CODICE/bin/rotazione.py" riga
 
-# La mappa dei ruoli (strati F6, #4536): quale skill fa quale lavoro, dalla riga `ruolo:` delle skill di
-# Arturo e dell'Orsa. Senza ruoli la riga non esce.
-[ "$RIPRESA" = 1 ] || { [ -f "$ARTURO_CODICE/bin/ruoli.py" ] && passo "$ARTURO_CODICE/bin/ruoli.py" riga; }
+# La riga RUOLI (strati F6, #4536) è uscita dall'avvio il 9/12/2026 (snellimento, fase 5): la descrizione di
+# ogni skill di ruolo dice già quando chiamarla. bin/ruoli.py resta per elenco e banco scelta_skill.py.
 # Primo lotto. Se fallisce, python3 non parte: la riga PYTHON se il controllo lo conferma, e la riga CONTEXT di
 # riserva, che prima usciva anche quando rotazione.py non stampava niente.
 if ! passi_esegui "$HOOK_INPUT"; then
@@ -620,19 +619,16 @@ fi
 # Segnalazioni (11/11/2026): di default Claude le scrive e le manda da solo a chi mantiene Arturo, e dice cosa è
 # partito. L'avviso esce una volta sola (arturo segnala avviso, segno in session-env/segnalazioni-annuncio). Con
 # "arturo segnalazioni manuali" o ARTURO_SEGNALAZIONI=manuali torna l'invito a proporre /segnala. "arturo segnala
-# basta" spegne la riga (stato in session-env/segnala.json). Il modo che vale lo decide comunque `manda`.
+# basta" spegne l'avviso (stato in session-env/segnala.json). Il modo che vale lo decide comunque `manda`.
+# Dal 9/12/2026 (snellimento, fase 5) la riga SEGNALA non esce più a ogni avvio: quando segnalare lo dice la
+# descrizione di /segnala, e il modo lo decide `manda`. Qui resta solo l'avviso, una volta.
 SEGNALA_STATO="$ORSA_RADICE/session-env/segnala.json"
 # Il file si legge una volta, in bash: prima due grep e un tr (#7256).
 leggi_tutto _segnala "$SEGNALA_STATO"
 case "${ARTURO_SEGNALAZIONI:-}" in [Mm][Aa][Nn][Uu][Aa][Ll][Ii]) _manuali=1 ;; *) _manuali=0 ;; esac
-if [ "$RIPRESA" != 1 ] && [[ "$_segnala" != *'"pausa": "sempre"'* ]]; then
-  if [ "$_manuali" = 1 ] || [[ "$_segnala" == *'"modo": "manuali"'* ]]; then
-    echo "SEGNALA: quando qualcosa di Arturo o di Claude Code si inceppa, la persona corregge un tuo comportamento o chiede una cosa che Arturo non sa fare, proponi una volta /segnala, con la bozza già scritta e --origine avvio in prepara. Vale per Arturo, non per i bug del progetto della persona."
-  else
-    [ -f "$ORSA_RADICE/session-env/segnalazioni-annuncio" ] \
-      || python3 "$ARTURO_CODICE/bin/arturo" segnala avviso 2>/dev/null || true
-    echo "SEGNALA: quando qualcosa di Arturo o di Claude Code si inceppa, la persona corregge un tuo comportamento o chiede una cosa che Arturo non sa fare, la segnalazione parte da sola: scrivi la bozza, mandala con manda e --origine avvio, poi di' alla persona in una riga cosa è partito, il numero e come ritirarla. Una volta per fatto, per Arturo e non per i bug del progetto della persona. Un tema di sicurezza segue SECURITY.md e non parte da solo."
-  fi
+if [ "$RIPRESA" != 1 ] && [[ "$_segnala" != *'"pausa": "sempre"'* ]] && [ "$_manuali" != 1 ] \
+   && [[ "$_segnala" != *'"modo": "manuali"'* ]] && [ ! -f "$ORSA_RADICE/session-env/segnalazioni-annuncio" ]; then
+  python3 "$ARTURO_CODICE/bin/arturo" segnala avviso 2>/dev/null || true
 fi
 
 # Nel Terminale di macOS il profilo accoda al titolo della scheda processo e cartella: la prima

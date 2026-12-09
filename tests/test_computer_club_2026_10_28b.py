@@ -13,8 +13,8 @@ CC10 /proponi porta una tua skill come proposta, ripulita e dopo il sì; è nei 
      del server e nella privacy.
 CC11 una correzione detta una volta vale per tutta la sessione ([0:01:09], #4099): arturo correzione la
      scrive per la sessione di CLAUDE_CODE_SESSION_ID, e torna a ogni messaggio (inject-now.sh), dopo
-     una compattazione (session-start.sh) e nei subagenti; un'altra sessione non la vede. Il promemoria
-     che chiede `arturo correzione aggiungi` esce solo dove c'è bin/correzioni.py e mai su un comando.
+     una compattazione (session-start.sh) e nei subagenti; un'altra sessione non la vede. Come scriverla
+     lo dice il metodo all'avvio: dal 9/12/2026 nessun promemoria a ogni messaggio.
 CC12 prima di provarci Claude dice dove non arriva ([0:08:46]-[0:09:09], #4102): il brief di
      prompt-master ha la riga "Dove non arrivo:" con la parte che resta alla persona e quella che fa
      Claude al suo posto, vale anche quando la persona chiede solo se può aiutarla, e si omette per un
@@ -211,12 +211,13 @@ def test_cc11(repo: Path) -> None:
 
     r = lab.hook("inject-now.sh", json.dumps({"prompt": "rifai la tabella", "session_id": "sessione-uno"}))
     assert testa in r.stdout and voce in r.stdout, f"CC11 la correzione non torna a ogni messaggio: {r.stdout!r}"
-    assert "arturo correzione aggiungi" in r.stdout, "CC11 il promemoria non dice come scrivere una correzione"
+    assert "arturo correzione aggiungi" not in r.stdout, "CC11 torna il promemoria per turno delle correzioni"
+    assert "arturo correzione aggiungi" in (repo / "shared" / "metodo.md").read_text(encoding="utf-8"), \
+        "CC11 il metodo non dice come scrivere una correzione"
     r = lab.hook("inject-now.sh", json.dumps({"prompt": "/fine", "session_id": "sessione-uno"}))
     assert voce in r.stdout, "CC11 la correzione non torna quando il messaggio è un comando"
     assert "arturo correzione aggiungi" not in r.stdout, "CC11 il promemoria delle correzioni esce su un comando"
-    # Senza bin/correzioni.py il comando `arturo correzione` non c'è: la riga che lo chiede deve tacere.
-    # Il promemoria del brief non c'è più dal 9/12/2026 (brief a giudizio).
+    # Il promemoria del brief e quello delle correzioni non ci sono più dal 9/12/2026 (snellimento).
     nuda = lab.dir / "senza-bin"
     nuda.mkdir(parents=True)
     shutil.copytree(repo / "hooks", nuda / "hooks")
@@ -224,7 +225,6 @@ def test_cc11(repo: Path) -> None:
                        input=json.dumps({"prompt": "rifai la tabella"}), capture_output=True, text=True,
                        encoding="utf-8", errors="replace", env=lab.env, cwd=str(nuda), timeout=60)
     assert r.returncode == 0 and "BRIEF:" not in r.stdout, f"CC11 torna il promemoria del brief: {r.stdout!r}"
-    assert "arturo correzione aggiungi" not in r.stdout, "CC11 senza bin/ il promemoria chiede un comando che non c'è"
     r = lab.hook("inject-now.sh", json.dumps({"prompt": "rifai la tabella", "session_id": "sessione-due"}))
     assert testa not in r.stdout, "CC11 un'altra sessione vede la correzione"
     r = lab.hook("inject-now.sh", json.dumps({"prompt": "x", "session_id": "../correzioni/sessione-uno"}))

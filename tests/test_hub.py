@@ -227,7 +227,8 @@ def prova(repo: Path) -> list[str]:
                               capture_output=True, timeout=60,
                               env=dict(os.environ, ARTURO_TELEMETRIA="0", ARTURO_MEMORIA="0", HOME=casa, USERPROFILE=casa))
         righe = [r for r in solo.stdout.decode("utf-8", "replace").splitlines()[1:] if r.strip()]
-        if rc != 0 or not ctx.startswith("Ora corrente: ") or "BRIEF:" in ctx or not righe or \
+        # Dal 9/12/2026 su un messaggio semplice inject-now.sh stampa solo l'ora: BRIEF e CORREZIONI sono usciti.
+        if rc != 0 or not ctx.startswith("Ora corrente: ") or "BRIEF:" in ctx or "CORREZIONI:" in ctx or \
                 any(r not in ctx for r in righe):
             rossi.append(f"HU09 voce prompt coi veri hook: rc={rc}, contesto {ctx[:160]!r}, inject-now.sh da solo "
                          f"{len(righe)} righe")

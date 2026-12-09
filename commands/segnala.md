@@ -1,5 +1,5 @@
 ---
-description: Manda a chi mantiene Arturo un problema, un'idea o una richiesta di integrazione - Claude la scrive, la manda e ti dice cosa è partito e come ritirarla
+description: Manda a chi mantiene Arturo un problema, un'idea o una richiesta di integrazione - Claude la scrive, la manda e ti dice cosa è partito e come ritirarla. Usa anche da solo, una volta per fatto, quando Arturo o Claude Code si inceppa, la persona corregge un tuo comportamento o chiede ciò che Arturo non sa fare
 argument-hint: "[cosa vuoi segnalare] | stato (opzionale)"
 ---
 
@@ -152,7 +152,7 @@ python3 ~/.claude/bin/arturo segnala manda --tipo TIPO --titolo "TITOLO" --file 
 ```
 
 - Aggiungi `--origine` quando la segnalazione nasce altrove: `fine` dalla FASE 10 di `/fine`, `avvio` da una
-  riga dell'avvio (SEGNALA, banchi rossi) o da un fatto che hai visto tu nella sessione. Senza, vale `segnala`.
+  riga dell'avvio (banchi rossi) o da un fatto che hai visto tu nella sessione. Senza, vale `segnala`.
   Dice a chi mantiene Arturo da dove arrivano le segnalazioni.
 - `manda` pulisce la bozza come `prepara`, aggiunge il pacchetto tecnico con le caselle di default (ambiente,
   banchi, config) e la manda sul canale `arturo`: arriva solo a chi mantiene Arturo. Non accetta `--tieni`:

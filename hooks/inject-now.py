@@ -46,10 +46,10 @@ RE_ROTAZIONE = r'"prompt"\s*:\s*"/(arturo:)?inizio[^"]*--rotazione'
 # Dal 9/9 al 9/12/2026 qui c'era la riga BRIEF su ogni messaggio che non è un comando. Il piano di
 # snellimento del 9/12 ha passato il brief da obbligo a giudizio (shared/metodo.md, Prima di lavorare):
 # lo decide la descrizione della skill prompt-master, senza testo in più a ogni turno.
-CORREZIONE = """\
-CORREZIONI: se la persona corregge un errore, un modo di fare o una parola, la regola si registra in
-una riga prima di rifare, con arturo correzione aggiungi "..." , e vale per tutta la sessione.
-"""
+# --- Promemoria CORREZIONI: tolto il 9/12/2026 -----------------------------------
+# Fino al 9/12/2026 qui c'era la riga CORREZIONI su ogni messaggio che non è un comando. Il piano di
+# snellimento (fase 5) l'ha portata nel metodo (shared/metodo.md, Come rispondi), che entra una volta
+# all'avvio. Il blocco delle correzioni già scritte torna invece a ogni messaggio (correzioni.py blocco).
 
 
 def _casa():
@@ -184,8 +184,6 @@ def main():
         # Su un comando di Arturo o su una skill senza la lista non stampa niente.
         script("hooks/estensione-skill.py", ["--prompt"], entrata)
 
-    if not comando and os.path.isfile(os.path.join(A, "bin", "correzioni.py")):
-        sys.stdout.write(CORREZIONE)
     return 0
 
 
