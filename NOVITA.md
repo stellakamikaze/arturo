@@ -24,6 +24,18 @@ sono in inglese. Un richiamo alla lingua deve arrivare nello stesso momento.
 
 ---
 
+## 2026-12-09 — /fine scrive l'handoff nella config che stai usando
+
+**Cosa cambia**: segnalazione n. 136. Con `CLAUDE_CONFIG_DIR` su una config diversa da `~/.claude`, `/fine`
+creava l'handoff in `~/.claude/data/handoffs`. La coda di `/fine` e la pulizia degli handoff vecchi lo cercavano
+invece nella config attiva: la coda diceva solo "sync della config" e l'handoff restava fuori. Ora l'handoff
+nasce in `data/handoffs/<progetto>/` della config attiva, la stessa che usano coda e pulizia. Senza
+`CLAUDE_CONFIG_DIR` non cambia niente.
+
+**Il principio dietro**: chi scrive un file e chi lo cerca usano la stessa cartella.
+
+---
+
 ## 2026-12-09 — Descrizioni delle skill più corte
 
 **Cosa cambia**: l'elenco delle skill che Claude legge a ogni sessione pesa meno. Le descrizioni di `anatomy` e

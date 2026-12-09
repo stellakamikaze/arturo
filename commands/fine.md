@@ -106,10 +106,11 @@ bash ~/.claude/bin/identita-git.sh .
 
 ## FASE 4 · Handoff e todo
 
-L'handoff vive **solo** in `~/.claude/data/handoffs/<slug>/`, mai nel repository del progetto, dove
-decisioni e task entrerebbero nella storia Git. Prima chiediti cosa resta da fare, cosa è in sospeso o
-fallito, quali todo vecchi chiudere, quali bozze aspettano un esito, cosa non ha funzionato. Poi leggi
-`~/.claude/shared/fine-handoff.md`: modello e regole della tabella.
+L'handoff vive **solo** in `data/handoffs/<slug>/` della config attiva (`CLAUDE_CONFIG_DIR`, se no
+`~/.claude`), mai nel repository del progetto, dove decisioni e task entrerebbero nella storia Git. Prima
+chiediti cosa resta da fare, cosa è in sospeso o fallito, quali todo vecchi chiudere, quali bozze aspettano
+un esito, cosa non ha funzionato. Poi leggi `~/.claude/shared/fine-handoff.md`: modello, regole della
+tabella e regole dei todo (Chi, `--dopo`, riga di stato, titolo e perché).
 
 **Todo.** Prima dell'handoff porta gli item nell'archivio `~/.claude/data/todo/eventi.jsonl`, che
 `/inizio` rilegge. `TaskList` vale solo qui. Al massimo 3 todo nuovi: freno in `fine-handoff.md`.
@@ -133,9 +134,6 @@ python3 ~/.claude/bin/arturo todo aggiungi "passo che viene dopo" --dopo ID   # 
 python3 ~/.claude/bin/arturo todo stato "a che punto è il progetto, in una frase"
 ```
 
-Le regole dei todo (Chi, `--dopo`, riga di stato, todo della sessione, titolo e perché) stanno in
-`~/.claude/shared/fine-handoff.md`, che leggi prima di scrivere.
-
 **Dove va l'handoff.** Lo slug è quello di `/inizio`: la scheda che nomina la cartella, o il nome della
 cartella in kebab-case (da un worktree, il repository principale). Se la shell torna alla cartella di
 partenza ("Shell cwd was reset"), apri il blocco con `cd "<cartella del progetto>" &&`:
@@ -143,7 +141,7 @@ partenza ("Shell cwd was reset"), apri il blocco con `cd "<cartella del progetto
 ```bash
 SLUG=$(python3 ~/.claude/bin/arturo contesto --slug 2>/dev/null)
 [ -n "$SLUG" ] || SLUG=$(basename "$(git rev-parse --show-toplevel 2>/dev/null || pwd)" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g')   # senza arturo: il nome della cartella
-HDIR=~/.claude/data/handoffs/"$SLUG"
+HDIR=${CLAUDE_CONFIG_DIR:-~/.claude}/data/handoffs/"$SLUG"
 mkdir -p "$HDIR"
 HANDOFF_FILE="$HDIR/HANDOFF_$(date +%Y-%m-%d_%H-%M).md"
 GIA=$(grep -lx -- "- Sessione: ${CLAUDE_CODE_SESSION_ID:-?}" "$HDIR"/HANDOFF_*.md 2>/dev/null | sort -r | head -1)
