@@ -129,7 +129,7 @@ i todo aperti, le scadenze passate e gli AVVISI.
 Poi due controlli sugli handoff, in sola lettura:
 
 ```bash
-H=$(ls -t ~/.claude/data/handoffs/<slug>/HANDOFF_*.md 2>/dev/null | head -1)
+H=$(ls -t ${CLAUDE_CONFIG_DIR:-~/.claude}/data/handoffs/<slug>/HANDOFF_*.md 2>/dev/null | head -1)
 [ -n "$H" ] && { bash ~/.claude/bin/handoff-gate.sh "$H"; echo "gate rc=$?"; } || echo "nessun handoff"
 python3 ~/.claude/bin/index-rigenera.py --dry-run --diff; echo "indice rc=$?"
 ```

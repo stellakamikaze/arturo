@@ -184,6 +184,8 @@ def test_rl06(repo: Path) -> None:
 
 
 def test_rl07(repo: Path) -> None:
+    # La mappa dei ruoli esiste (bin/ruoli.py) ma l'avvio non la stampa: senza la mappa il caso non dice niente.
+    assert (repo / "bin" / "ruoli.py").is_file(), "RL07 manca bin/ruoli.py"
     radice = casa()
     try:
         progetto = radice.parent / "progetto"

@@ -30,7 +30,7 @@ sono in inglese. Un richiamo alla lingua deve arrivare nello stesso momento.
 creava l'handoff in `~/.claude/data/handoffs`. La coda di `/fine` e la pulizia degli handoff vecchi lo cercavano
 invece nella config attiva: la coda diceva solo "sync della config" e l'handoff restava fuori. Ora l'handoff
 nasce in `data/handoffs/<progetto>/` della config attiva, la stessa che usano coda e pulizia. Senza
-`CLAUDE_CONFIG_DIR` non cambia niente.
+`CLAUDE_CONFIG_DIR` non cambia niente. Anche `/diagnosi` e `/guidami` ora leggono gli handoff della config attiva.
 
 **Il principio dietro**: chi scrive un file e chi lo cerca usano la stessa cartella.
 

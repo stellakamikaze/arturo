@@ -28,8 +28,8 @@ dillo.
 **Gli handoff** — le note di chiusura che `/fine` lascia a fine sessione:
 
 ```bash
-find ~/.claude/data/handoffs -name 'HANDOFF_*.md' 2>/dev/null | awk -F/ '{print $NF"\t"$0}' | sort -r | cut -f2 | head -8   # per data nel nome
-cat ~/.claude/data/handoffs/INDEX.md 2>/dev/null
+find ${CLAUDE_CONFIG_DIR:-~/.claude}/data/handoffs -name 'HANDOFF_*.md' 2>/dev/null | awk -F/ '{print $NF"\t"$0}' | sort -r | cut -f2 | head -8   # per data nel nome
+cat ${CLAUDE_CONFIG_DIR:-~/.claude}/data/handoffs/INDEX.md 2>/dev/null
 ```
 
 Leggi i più recenti per intero, non solo il titolo. La tabella `## Task Pendenti`, dove c'è, è il
