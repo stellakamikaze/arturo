@@ -278,6 +278,9 @@ RIPRESA=0
 [ "$AVVIO_SOURCE" = resume ] && RIPRESA=1
 if [ "$AVVIO_SOURCE" = compact ]; then
   echo "COMPACT APPENA AVVENUTO: il riassunto può aver perso dettagli. Riepiloga in poche righe file modificati, comandi di test e build, decisioni, task pendenti e ultimo errore. Poi riprendi da solo il lavoro in corso, come nella rotazione, senza chiedere un via. Ti fermi solo se prima del compact aspettavi una risposta della persona o eri a un freno."
+  # Il riassunto perde anche le note che il richiamo aveva già proposto: senza questo file tornano proponibili
+  # (piano della memoria, passo 6, 9/12/2026). Lo stesso nome che scrive hooks/memory-retrieve.py.
+  [ -n "$AVVIO_SESSIONE" ] && rm -f "$ORSA_RADICE/session-env/retrieve-$AVVIO_SESSIONE.seen"
   # Il riassunto può perdere una correzione della persona: torna intera da qui (#4099).
   if [ -f "$ARTURO_CODICE/bin/correzioni.py" ]; then
     passo --stdin "$ARTURO_CODICE/bin/correzioni.py" blocco

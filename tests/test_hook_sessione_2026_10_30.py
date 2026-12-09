@@ -25,6 +25,9 @@ Sulla base 749e18d sono rossi HS02, HS03, HS04 e HS06-HS09 (radice non c'era anc
 Sulla base c8b3a55 è rosso HS05.
 HS13 (revisione del 4/12/2026, nota minore) con CLAUDE_CONFIG_DIR l'avviso dei file non salvati nomina la
      config in uso: prima diceva ~/.claude. Rosso su 749e18d, c8b3a55 e 985856f.
+HS14 (piano della memoria, passo 6, 9/12/2026) dopo un compact l'avvio toglie il file delle note già proposte
+     dal richiamo per quella sessione, e lascia quello di un'altra sessione; su resume non lo tocca. Rosso su
+     tutte le basi qui sopra.
 """
 from __future__ import annotations
 
@@ -38,14 +41,15 @@ import tempfile
 import time
 from pathlib import Path
 
-CASI = ["HS01", "HS02", "HS03", "HS04", "HS05", "HS06", "HS07", "HS08", "HS09", "HS10", "HS11", "HS12", "HS13"]
-DISCRIMINANTI = {"749e18d": ["HS02", "HS03", "HS04", "HS06", "HS07", "HS08", "HS09", "HS10", "HS11", "HS12", "HS13"],
-                 "c8b3a55": ["HS05", "HS10", "HS11", "HS12", "HS13"],
-                 "985856f": ["HS10", "HS11", "HS12", "HS13"]}
+CASI = ["HS01", "HS02", "HS03", "HS04", "HS05", "HS06", "HS07", "HS08", "HS09", "HS10", "HS11", "HS12", "HS13", "HS14"]
+DISCRIMINANTI = {"749e18d": ["HS02", "HS03", "HS04", "HS06", "HS07", "HS08", "HS09", "HS10", "HS11", "HS12", "HS13",
+                             "HS14"],
+                 "c8b3a55": ["HS05", "HS10", "HS11", "HS12", "HS13", "HS14"],
+                 "985856f": ["HS10", "HS11", "HS12", "HS13", "HS14"]}
 if os.name == "nt":
     # Prima dell'1/12/2026 (#6455) su Windows il puntatore usciva nella forma di Git Bash (/tmp/...): sulla
     # base c8b3a55 sono rossi tutti i casi della radice, non solo HS05.
-    DISCRIMINANTI["c8b3a55"] = ["HS05", "HS06", "HS07", "HS08", "HS09", "HS10", "HS11", "HS12", "HS13"]
+    DISCRIMINANTI["c8b3a55"] = ["HS05", "HS06", "HS07", "HS08", "HS09", "HS10", "HS11", "HS12", "HS13", "HS14"]
 BASH = shutil.which("bash") or "bash"
 
 
@@ -201,6 +205,26 @@ def prova_config_altrove(avvio: str) -> list[str]:
     return []
 
 
+def prova_compact(avvio: str) -> list[str]:
+    """HS14: il compact azzera le note già proposte della sessione, solo di quella e solo dopo un compact."""
+    with tempfile.TemporaryDirectory() as tmp:
+        home, progetto = Path(tmp, "home"), Path(tmp, "progetto")
+        env_dir = home / ".claude" / "session-env"
+        env_dir.mkdir(parents=True)
+        progetto.mkdir()
+        mia, altra = env_dir / "retrieve-hs14.seen", env_dir / "retrieve-hs14b.seen"
+        for f in (mia, altra):
+            f.write_text("/una/nota.md\n", encoding="utf-8")
+        lancia("session-start.sh", avvio, home, progetto, {"source": "resume", "session_id": "hs14"})
+        if not mia.exists():
+            return ["HS14 su resume l'avvio toglie le note già proposte"]
+        lancia("session-start.sh", avvio, home, progetto, {"source": "compact", "session_id": "hs14"})
+        if mia.exists() or not altra.exists():
+            return [f"HS14 dopo un compact le note già proposte della sessione restano ({mia.exists()}) "
+                    f"o sparisce il file di un'altra ({not altra.exists()})"]
+    return []
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--repo", default=str(Path(__file__).resolve().parents[1]))
@@ -216,7 +240,7 @@ def main() -> int:
 
     rossi = (prova(testo("session-end.sh"), testo("session-start.sh")) + prova_radice(testo("session-start.sh"))
              + prova_fuori(testo("session-end.sh")) + prova_ripresa(testo("session-start.sh"))
-             + prova_config_altrove(testo("session-start.sh")))
+             + prova_config_altrove(testo("session-start.sh")) + prova_compact(testo("session-start.sh")))
     if argomenti.baseline_ref:
         codici = [r.split()[0] for r in rossi]
         attesi = DISCRIMINANTI.get(argomenti.baseline_ref[:7])
