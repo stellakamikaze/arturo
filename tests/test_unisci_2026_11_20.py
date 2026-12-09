@@ -56,6 +56,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from salti_windows import dichiara  # noqa: E402
 
 CASI = ["UN01", "UN02", "UN03", "UN04", "UN05", "UN06", "UN07", "UN08", "UN09", "UN10", "UN11", "UN12", "UN13",
         "UN14", "UN15", "UN16", "UN17", "UN18", "UN19", "UN20",
@@ -244,7 +246,7 @@ def prova(repo: Path, rompi=None) -> list:
             collegamenti = True
         except OSError:  # Windows senza modalità sviluppatore non crea collegamenti: UN13 qui non si prova
             collegamenti = False
-            print("AVVISO UN13 saltato: questo sistema non crea collegamenti simbolici", file=sys.stderr)
+            dichiara("UN13", "questo sistema non crea collegamenti simbolici")
         if collegamenti:
             lab.arturo("todo", "aggiungi", "Lavoro dello specchio", "--progetto", "specchio")
             r = lab.arturo("progetti", "unisci", "specchio", "specchio-vero")
