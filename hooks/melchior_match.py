@@ -452,6 +452,9 @@ STOPWORDS = {
     "cosa", "come", "fare", "puoi", "dove", "quando", "quale", "questo",
     "questa", "sono", "hai", "del", "della", "che", "per", "una", "con",
     "mi", "il", "la", "le", "un", "in", "di", "da", "su", "se", "ho", "gli",
+    # 9/12/2026: le parole funzione che colpivano nomi e descrizioni ("non" in mezzo note)
+    "non", "nel", "nella", "nelle", "nei", "sul", "sulla", "sui", "dopo", "via", "degli", "dei", "delle",
+    "alla", "alle", "allo", "dal", "dalla", "anche", "poi", "più", "fai", "fammi", "ora", "tutto", "tutti",
 }
 STOPWORDS |= _parole_locali(file_locale("melchior-stopword.local", CLAUDE_DIR / "hooks" / "melchior-stopword.local"))
 
@@ -670,19 +673,43 @@ def _trigger_words(fm):
     return words
 
 
-def score_detail(fm, tokens, body=""):
+def _parole(testo):
+    return set(re.findall(r"\w+", testo))
+
+
+RADICE = 6     # due parole con le prime 6 lettere uguali sono la stessa parola ("sollecitare", "sollecito")
+PREFISSO = 4   # una parola del prompt di almeno 4 lettere vale anche come inizio ("auto" in "automode")
+
+
+def colpisce(tok, parole):
+    """La parola del prompt sta fra le parole della chiave: intera, come inizio di una parola, o con la
+    stessa radice di 6 lettere (9/12/2026). Mai come pezzo in mezzo a un'altra parola."""
+    if tok in parole:
+        return True
+    if len(tok) < PREFISSO:
+        return False
+    radice = tok[:RADICE] if len(tok) >= RADICE else None
+    for w in parole:
+        if w.startswith(tok) or (radice and len(w) >= RADICE and w.startswith(radice)):
+            return True
+    return False
+
+
+def score_detail(fm, tokens, body="", pesi=None):
     """Ritorna (score, set_di_token_distinti_che_hanno_matchato).
 
-    trigger-word +3 · name (substring) +2 · description +1 · answers +1 (al massimo +2) · body +1
-    (al massimo +2). Il set di token distinti serve a distinguere "1 token che colpisce piu' campi"
+    trigger-word +3 · name +2 · description +1 · answers +1 (al massimo +2) · body +1 (al massimo +2).
+    Dal 9/12/2026 name e description si confrontano a parola intera ("non" colpiva "sintel" e "nonna"),
+    e i punti di trigger, name e description si moltiplicano per il peso di rarità della parola (`pesi`,
+    lo calcola rank): una parola che sta in metà delle note vale poco. Il set di token distinti serve a distinguere "1 token che colpisce piu' campi"
     (score alto ma segnale debole, es. una parola comune) da "piu' token che convergono"
     (segnale forte). memory-retrieve richiede >=2 token distinti.
     """
     if not isinstance(fm, dict):
         return 0, set()
     trig = _trigger_words(fm)
-    name = str(campo(fm, "name") or "").lower()
-    desc = str(campo(fm, "description") or "").lower()
+    name = _parole(str(campo(fm, "name") or "").lower())
+    desc = _parole(str(campo(fm, "description") or "").lower())
     answers = " ".join(str(a) for a in _lista(campo(fm, "answers"))).lower()
     body_l = body.lower() if body else ""
     s = 0
@@ -691,11 +718,11 @@ def score_detail(fm, tokens, body=""):
     matched = set()
     for tok in tokens:
         hit = 0
-        if tok in trig:
+        if colpisce(tok, trig):
             hit += 3
-        if tok in name:
+        if colpisce(tok, name):
             hit += 2
-        if tok in desc:
+        if colpisce(tok, desc):
             hit += 1
         if answers and tok in answers:
             answers_hits += 1
@@ -705,7 +732,7 @@ def score_detail(fm, tokens, body=""):
             if not hit:
                 matched.add(tok)
         if hit:
-            s += hit
+            s += hit * (pesi.get(tok, 1.0) if pesi else 1.0)
             matched.add(tok)
     # il body pesa al massimo +2 per file: senza cap i file verbosi (10-40KB)
     # accumulano +1 per ogni token del prompt e affollano i candidati
@@ -827,15 +854,42 @@ def iter_notes(memory_dir=None, want_body=False):
         yield p, fm, (corpo if want_body else "")
 
 
+RARA = 0.02  # una parola che sta nelle chiavi di al massimo il 2% delle note pesa pieno (9/12/2026)
+RARA_MIN = 3  # e comunque una parola che sta in al massimo 3 note
+
+
+def pesi_rarita(tokens, note):
+    """{parola: peso in (0, 1]}: l'idf della parola sulle chiavi delle note (name, description, triggers),
+    diviso l'idf di una parola che sta nel RARA delle note. È l'idea del BM25 di melchior_recall, ridotta
+    a un fattore: le parole rare tengono i loro punti, quelle che stanno ovunque ("sessione", "sistema",
+    "progetto") ne perdono fino a quasi tutti. Il corpo non conta: lì una parola comune è normale."""
+    import math
+    n = len(note)
+    if not n or not tokens:
+        return {}
+    df = dict.fromkeys(tokens, 0)
+    for _p, fm, _b in note:
+        chiavi = _trigger_words(fm) | _parole(str(campo(fm, "name") or "").lower()) \
+            | _parole(str(campo(fm, "description") or "").lower())
+        for tok in tokens:
+            if colpisce(tok, chiavi):
+                df[tok] += 1
+    soglia = max(RARA_MIN, RARA * n)  # con poche note ogni parola sembra comune: sotto la soglia pesa pieno
+    pieno = math.log(1 + n / (soglia + 0.5))
+    return {tok: 1.0 if d <= soglia else min(1.0, math.log(1 + n / (d + 0.5)) / pieno) for tok, d in df.items()}
+
+
 def rank(tokens, memory_dir=None, want_body=False, min_score=1, min_distinct=1):
     """Ritorna [(score, path, fm)] ordinato desc.
 
     Filtra per score >= min_score E numero di token distinti matchati >= min_distinct.
     min_distinct=2 (retrieve) scarta i match da un solo token che colpisce piu' campi.
     """
+    note = list(iter_notes(memory_dir, want_body=want_body))
+    pesi = pesi_rarita(tokens, note)
     scored = []
-    for p, fm, body in iter_notes(memory_dir, want_body=want_body):
-        s, matched = score_detail(fm, tokens, body=body)
+    for p, fm, body in note:
+        s, matched = score_detail(fm, tokens, body=body, pesi=pesi)
         if s >= min_score and len(matched) >= min_distinct:
             scored.append((s, p, fm))
     scored.sort(key=lambda x: (-x[0], x[1].name, str(x[1])))

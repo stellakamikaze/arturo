@@ -74,6 +74,8 @@ Y26 il richiamo porta la regola (passi 1-2 del piano della memoria, 9/12/2026): 
     l'argomento, la riga porta 220 caratteri tagliati a fine parola e il campo regola: vince sulla description,
     una nota linkata nel CLAUDE.md non torna, escono al massimo 3 note sopra il 60% della prima, e quando le
     prime sono già proposte le seconde scelte non salgono.
+Y27 il punteggio (passo 4, 9/12/2026): name e description a parola intera o con la stessa radice di 6 lettere,
+    mai un pezzo in mezzo a un'altra parola; una parola che sta in quasi tutte le note pesa poco.
 
 Sulle basi cbd8305 e aabe7fa ogni controllo deve fallire con un AssertionError che comincia con il
 suo codice. Con --avvelena il banco prova i suoi veleni: per Y08-Y20 una copia del
@@ -1297,11 +1299,36 @@ def test_y26(repo: Path) -> None:
         lab.chiudi()
 
 
+def test_y27(repo: Path) -> None:
+    """Il punteggio del 9/12/2026 (passo 4 del piano della memoria): parola intera o radice, mai un pezzo in
+    mezzo a un'altra parola, e una parola che sta in quasi tutte le note pesa poco."""
+    presenti(repo, "Y27")
+    lab = Lab(repo)
+    try:
+        lab.arturo("accendi")
+        mem = lab.claude / "data" / "memory"
+        _nota_y26(mem, "registro-carrozzeria", "officina", "la carrozzeria del furgone")
+        r = lab.richiamo("la rozzeria del vicino e il furgone", "y27-a")
+        assert "registro-carrozzeria" not in r.stdout, f"Y27 un pezzo in mezzo a una parola conta: {r.stdout!r}"
+        _nota_y26(mem, "solleciti-clienti", "sollecito", "chi ha pagato e chi no")
+        r = lab.richiamo("devo sollecitare i clienti", "y27-b")
+        assert "solleciti-clienti" in r.stdout, f"Y27 la radice di 6 lettere non conta: {r.stdout!r}"
+        for i in range(30):
+            _nota_y26(mem, f"diario-{i:02d}", "sessione, progetto", f"la sessione del progetto numero {i}")
+        _nota_y26(mem, "orologio-guasto", "", "orologio fermo in cucina")
+        r = lab.richiamo("sessione progetto orologio fermo", "y27-c")
+        assert "orologio-guasto" in r.stdout and "diario-" not in r.stdout, \
+            f"Y27 una parola che sta in quasi tutte le note pesa come una rara: {voci(r.stdout)!r}"
+    finally:
+        lab.chiudi()
+
+
 TESTS = {"Y01": test_y01, "Y02": test_y02, "Y03": test_y03, "Y04": test_y04, "Y05": test_y05, "Y06": test_y06,
          "Y07": test_y07, "Y08": test_y08, "Y09": test_y09, "Y10": test_y10, "Y11": test_y11, "Y12": test_y12,
          "Y13": test_y13, "Y14": test_y14, "Y15": test_y15, "Y16": test_y16,
          "Y17": test_y17, "Y18": test_y18, "Y19": test_y19, "Y20": test_y20, "Y21": test_y21,
-         "Y22": test_y22, "Y23": test_y23, "Y24": test_y24, "Y25": test_y25, "Y26": test_y26}
+         "Y22": test_y22, "Y23": test_y23, "Y24": test_y24, "Y25": test_y25, "Y26": test_y26,
+         "Y27": test_y27}
 
 # I veleni: (codice, [(file, testo da cambiare, testo nuovo)], motivo atteso nel rosso). Ogni veleno
 # rompe una copia del repository nel punto che il controllo deve sorvegliare.
@@ -1414,6 +1441,12 @@ VELENI = (
      "seconde scelte salgono"),
     ("Y26", [("hooks/memory-retrieve.py", "if x[0] >= soglia][:MAX_SUGGEST]", "if x[0] >= soglia]")],
      "più di 3"),
+    ("Y27", [("hooks/melchior_match.py", "    if tok in parole:\n        return True\n",
+              "    if any(tok in w for w in parole):\n        return True\n")], "pezzo in mezzo"),
+    ("Y27", [("hooks/melchior_match.py", "    radice = tok[:RADICE] if len(tok) >= RADICE else None\n",
+              "    radice = None\n")], "radice di 6 lettere"),
+    ("Y27", [("hooks/melchior_match.py", "    pesi = pesi_rarita(tokens, note)\n", "    pesi = None\n")],
+     "pesa come una rara"),
 )
 
 
