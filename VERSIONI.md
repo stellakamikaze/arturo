@@ -4,6 +4,10 @@ Una versione è uno stato consegnato e usabile. Ogni versione ha il suo tag git 
 
 Questo file parte il 30/11/2026 dagli ultimi tag; le versioni prima stanno nei tag e in `NOVITA.md`.
 
+## v0.2.32 · 9/12/2026
+Il brief prima del lavoro diventa una scelta di Claude e la sessione ruota all'80% del contesto usato; la memoria porta al massimo tre note con la regola leggibile, e la lezione prima del comando; Arturo non passa più all'inglese a metà lavoro; meno todo generati in automatico.
+Dove: plugin firmato, tag v0.2.32
+
 ## v0.2.31 · 7/12/2026
 Una notifica di sistema dice quale sessione ti aspetta; /inizio parte più in fretta e regge la sandbox; due /fine nello stesso minuto scrivono due handoff; una fonte si cita solo dopo averla aperta; le sessioni in background tornano a dire "fatto" a Herdr.
 Dove: plugin firmato, tag v0.2.31
