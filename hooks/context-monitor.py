@@ -16,6 +16,10 @@ Soglie (percento rimasto):
 Una soglia fissa non regge finestre di misura diversa: CLAUDE_CTX_WARN e CLAUDE_CTX_CRIT (percento rimasto) la
 cambiano. La persona sceglie il punto della rotazione con `arturo rotazione N` (bin/rotazione.py, 23/11/2026): N è
 il percento USATO, da 30 a 85, in personale/rotazione.txt dell'Orsa. La variabile d'ambiente vince.
+Tetto dell'autocompact (9/12/2026): con CLAUDE_AUTOCOMPACT_PCT_OVERRIDE Claude Code compatta al P% della finestra
+meno 20mila token di riserva. Dalla 2.1.340 l'override vale anche su autoCompactWindow: con P=70 e 300mila la
+compattazione partiva a ~196mila (65%), prima dell'avviso al 70%, e la rotazione non scattava più. L'avviso parte
+almeno 5 punti prima del punto della compattazione, qualunque soglia abbia scelto la persona.
 Fra due avvisi passano 15 strumenti (erano 5 fino al 6/12/2026: 3.690 avvisi in 14 giorni su una macchina, #7257);
 il passaggio da WARNING a CRITICAL avvisa subito.
 
@@ -78,6 +82,24 @@ def soglia_persona():
     return 0
 
 
+RISERVA_COMPATTAZIONE = 20000  # token che Claude Code toglie alla finestra prima di applicare l'override
+MARGINE_COMPATTAZIONE = 5      # punti di contesto fra l'avviso e la compattazione
+
+
+def tetto_compattazione(finestra):
+    """Il percento usato oltre il quale l'avviso non può aspettare, o None senza override.
+
+    `finestra` è la scala in token delle metriche (la scrive la statusline); senza, la riserva vale il 10%."""
+    p = _numero(os.environ.get("CLAUDE_AUTOCOMPACT_PCT_OVERRIDE"))
+    if not 0 < p <= 100:
+        return None
+    if isinstance(finestra, (int, float)) and not isinstance(finestra, bool) and finestra > RISERVA_COMPATTAZIONE:
+        punto = p * (finestra - RISERVA_COMPATTAZIONE) / finestra
+    else:
+        punto = p * 0.9
+    return max(1, int(punto) - MARGINE_COMPATTAZIONE)
+
+
 def _testo(n):
     """Un numero come lo stampa un template di JavaScript: 50 e non 50.0."""
     if isinstance(n, float) and n.is_integer():
@@ -113,6 +135,9 @@ def avviso(data):
         return None
     avviso_soglia = _numero(os.environ.get("CLAUDE_CTX_WARN")) or soglia_persona() or 20
     critico_soglia = _numero(os.environ.get("CLAUDE_CTX_CRIT")) or 10
+    tetto = tetto_compattazione(metriche.get("finestra"))
+    if tetto is not None:
+        avviso_soglia = max(avviso_soglia, 100 - tetto)
     if rimasto > avviso_soglia:
         return None
 

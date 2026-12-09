@@ -518,6 +518,12 @@ function finestraCompattazione() {
   return finestra;
 }
 
+// La finestra in token su cui si misura il contesto usato: autoCompactWindow se è più piccola di quella del modello.
+function scalaContesto(finestraModello) {
+  const compattazione = finestraCompattazione();
+  return compattazione > 0 && !(compattazione >= finestraModello) ? compattazione : finestraModello;
+}
+
 function usatoNellaFinestra(remaining, finestraModello, uso) {
   const compattazione = finestraCompattazione();
   // Con i token di current_usage la scala si calcola qui. Claude Code 2.1.336 calcola già remaining_percentage
@@ -526,7 +532,7 @@ function usatoNellaFinestra(remaining, finestraModello, uso) {
     ? ['input_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens']
         .reduce((s, k) => s + (Number.isFinite(uso[k]) ? uso[k] : 0), 0)
     : 0;
-  const scala = compattazione > 0 && !(compattazione >= finestraModello) ? compattazione : finestraModello;
+  const scala = scalaContesto(finestraModello);
   if (token > 0 && scala > 0) return token * 100 / scala;
   const grezzo = 100 - remaining;
   if (!(finestraModello > 0) || !(compattazione > 0) || compattazione >= finestraModello) return grezzo;
@@ -564,6 +570,8 @@ process.stdin.on('end', () => {
             session_id: session,
             remaining_percentage: rimasto,
             used_pct: used,
+            // La scala in token: context-monitor.py ci calcola il punto dell'autocompact (9/12/2026).
+            finestra: scalaContesto(data.context_window?.context_window_size) || undefined,
             timestamp: Math.floor(Date.now() / 1000)
           });
           fs.writeFileSync(bridgePath, bridgeData);
