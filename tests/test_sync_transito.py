@@ -57,6 +57,11 @@ FY06 un altro giro tiene il lucchetto del ramo sync oltre l'attesa: la coda esce
      note non sono sul ramo. Prima usciva 0 con "niente da committare" (segnalazione n. 102, 24/11/2026).
 FY07 il ramo sync è fermo da 11 minuti su un push rifiutato: la riga della coda dice il motivo (la riga BLOCK), non
      "bloccato da 11 minuti" né la riga AVVISO, che resta sotto. Prima la coda prendeva l'ultima riga (#6655).
+FY08 una nota della sessione (path dall'aggancio personale) già portata sul ramo sync dal giro del minuto: la coda
+     dice "note della sessione sul ramo sync: 1" ed esce 0, e "fuori dal commit" non elenca la nota, anche se
+     main la traccia ancora. Prima diceva solo "niente da committare su main", e la sessione la credeva persa (#7409).
+FY09 una nota della sessione che il ramo sync non prende (una copia .bak-): la coda la nomina come NON sul ramo
+     sync ed esce 9, il codice del passo a metà.
 """
 from __future__ import annotations
 
@@ -805,13 +810,56 @@ def fy07(tmp):
         return f"rc={r.returncode} riga della coda={riga[-300:]!r} {r.stdout.strip()[-300:]!r}"
 
 
+AGGANCIO_NOTA = """import json, sys
+d = json.load(sys.stdin)
+print(json.dumps({"path": [NOTA]} if d.get("fase") == "prima-commit" else {}))
+"""
+
+
+def lab_con_nota(tmp, nota):
+    repo = SCRIPT.parent.parent
+    lab = lab_con_sync(repo, tmp, False)
+    # main traccia la nota, come una macchina il 9/12: il suo status la dava " M" anche a nota salvata.
+    lab.scrivi(nota, "prima\n")
+    lab.git(lab.cl, "add", "-f", nota)
+    lab.git(lab.cl, "commit", "-q", "-m", "nota su main")
+    p = subprocess.run([sys.executable, "-B", str(lab.cl / "bin" / "sync_transito.py"), "--migra"],
+                       capture_output=True, text=True, env=dict(lab.ambiente, SYNC_TRANSITO_CLAUDE=str(lab.cl)))
+    if p.returncode != 0:
+        raise RuntimeError(f"migra: {p.stdout}{p.stderr}")
+    lab.scrivi("personale/fine-coda.py", AGGANCIO_NOTA.replace("NOTA", repr(nota)))
+    lab.scrivi(nota, "dopo\n")
+    return lab
+
+
+def fy08(tmp):
+    nota = "data/memory/errori/nota.md"
+    lab = lab_con_nota(tmp, nota)
+    # il giro del minuto la porta sul ramo prima della coda, come alle 21:19:36 del 9/12
+    subprocess.run([sys.executable, "-B", str(lab.cl / "bin" / "sync_transito.py"), "--giro"], capture_output=True,
+                   text=True, env=dict(lab.ambiente, SYNC_TRANSITO_CLAUDE=str(lab.cl)))
+    r = lab.coda(lab.handoff())
+    fuori = r.stdout.split("-- fuori dal commit", 1)[1] if "-- fuori dal commit" in r.stdout else ""
+    if r.returncode != 0 or "note della sessione sul ramo sync: 1" not in r.stdout or nota in fuori \
+            or nota not in nel_ramo_locale(lab):
+        return f"rc={r.returncode} nel ramo={nota in nel_ramo_locale(lab)} {r.stdout.strip()[-400:]!r}"
+
+
+def fy09(tmp):
+    nota = "data/memory/errori/nota.md.bak-1"
+    lab = lab_con_nota(tmp, nota)
+    r = lab.coda(lab.handoff())
+    if r.returncode != 9 or "NON sul ramo sync" not in r.stdout or nota not in r.stdout:
+        return f"rc={r.returncode} {r.stdout.strip()[-400:]!r}"
+
+
 CASI = [("ST01", st01), ("ST02", st02), ("ST03", st03), ("ST04", st04), ("ST05", st05), ("ST06", st06),
         ("ST07", st07), ("ST08", st08), ("ST09", st09), ("ST10", st10), ("ST11", st11), ("ST12", st12),
         ("ST13", st13), ("ST14", st14), ("ST15", st15), ("ST16", st16), ("ST17", st17),
         ("ST18", st18), ("ST19", st19), ("ST20", st20), ("ST21", st21), ("ST22", st22),
         ("ST23", st23), ("ST24", st24), ("ST25", st25), ("ST26", st26),
         ("FY01", fy01), ("FY02", fy02), ("FY03", fy03), ("FY04", fy04), ("FY05", fy05), ("FY06", fy06),
-        ("FY07", fy07)]
+        ("FY07", fy07), ("FY08", fy08), ("FY09", fy09)]
 
 
 def main() -> int:

@@ -15,6 +15,12 @@ import {
   decidi,
   leggiGiri,
   messaggioDellaPersona,
+  modCambiati,
+  nomeDaTrascrizione,
+  nomeDopoRotazione,
+  pluginAggiornati,
+  testoModCambiati,
+  type FileMod,
   tettoGiri,
   domandaAperta,
   testoDomande,
@@ -42,11 +48,17 @@ let inAttesa: { rot: Rotazione; attesa: Attesa } | undefined
 let bozzaDaRimettere = ''
 let interattiva = true
 let nomeRegistrato: string | undefined
+// Quando il modulo ha visto la prima sessione: per un mod cambiato dopo, il processo l'ha perso (#7409).
+// Un reload del modulo arturo la sposta avanti: un cambio di un altro mod prima di quel reload sfugge.
+let avvioProcesso: number | undefined
+// Il nome della sessione prima del /clear, letto dalla trascrizione vecchia (#7409)
+let nomePrima: string | undefined
 
 export async function avvio($: EngineInterface, e: Evento<'session.start'>, next: Avanti<'session.start'>) {
   if (await parteSpenta($, 'rotazione')) return next(e)
   const r = await next(e)
   interattiva = e.isInteractive
+  avvioProcesso ??= await $.clock.now().catch(() => undefined)
   // Il nome completo lo dà il motore (mcp__<plugin>__ruota): vale per Arturo e per una copia rinominata.
   const { tool } = await $.tool.register({
     name: 'ruota',
@@ -150,6 +162,7 @@ export async function fineTurno($: EngineInterface, e: Evento<'turn.complete'>, 
 
 async function avviaClear($: EngineInterface, rot: Rotazione, ora: number): Promise<void> {
   inCorso = rot
+  nomePrima = await leggiNome($)
   await $.store.set(CHIAVE_ULTIMA, ora)
   $.clock.after(ATTESA_CLEAR_MS, () => lanciaClear($))
   // Il 3/11 un /clear deciso non è partito (1 su 8): se dopo 5 s la sessione non si è chiusa,
@@ -245,6 +258,13 @@ export const register: Register = on => {
       return { result: 'Rotazione spenta (ARTURO_ROTAZIONE). Chiudi come sempre: proponi /fine, poi /clear e /inizio.' }
     const r = leggiArgomenti(e)
     if (typeof r === 'string') return { deny: `rotazione: ${r}` }
+    const cambiati = await cercaModCambiati($)
+    if (cambiati.length > 0) {
+      await registra($, `ruota: mod cambiati dopo l'avvio del processo (${cambiati.join(', ')}) → ferma`)
+      stato($, 'rotazione', `rotazione ferma: riapri Claude Code (${cambiati.join(', ')} cambiato)`)
+      $.ui.toast(`rotazione: ${cambiati.join(', ')} è cambiato a sessione aperta, riapri Claude Code`)
+      return { result: testoModCambiati(cambiati, r.progetto) }
+    }
     const [prima, tetto] = await Promise.all([
       $.store.get(CHIAVE_GIRI).catch(() => undefined),
       $.env.get('ARTURO_ROTAZIONE_GIRI').catch(() => undefined),
@@ -320,6 +340,7 @@ async function lanciaClear($: EngineInterface): Promise<void> {
 async function lanciaInizio($: EngineInterface, rot: Rotazione): Promise<void> {
   try {
     $.ui.toast(`Sessione rinnovata: salvato tutto, riparto da "${rot.compito}"`)
+    await rinomina($, rot)
     await registra($, `inizio: lanciato ${argomentiInizio(rot)}`)
     await $.command.run({ command: 'inizio', args: argomentiInizio(rot) })
     if (bozzaDaRimettere) {
@@ -334,5 +355,62 @@ async function lanciaInizio($: EngineInterface, rot: Rotazione): Promise<void> {
   } catch (err) {
     await registra($, `inizio: rifiutato ${String(err)}`)
     $.ui.toast(`rotazione: /inizio non partito (${String(err)}). Scrivi: /inizio ${rot.progetto}`)
+  }
+}
+
+// I mod della config (~/.claude/mods/<nome>, senza _archive e nomi col punto) con un file più nuovo dell'avvio
+// del processo, e i plugin aggiornati dopo. Un errore di lettura non ferma la rotazione: torna vuoto.
+async function cercaModCambiati($: EngineInterface): Promise<string[]> {
+  try {
+    const avvio = avvioProcesso
+    const dir = await casa($)
+    if (avvio === undefined || !dir) return []
+    const radice = `${dir}/.claude`
+    const file: FileMod[] = []
+    const cartelle = await $.fs.list(`${radice}/mods`).catch(() => [])
+    for (const c of cartelle) {
+      if (c.kind !== 'dir' || c.name.startsWith('.') || c.name.startsWith('_')) continue
+      await raccogli($, `${radice}/mods/${c.name}`, c.name, file, 0)
+    }
+    const installati = await $.fs.read(`${radice}/plugins/installed_plugins.json`).then(
+      x => (typeof x === 'string' ? x : null),
+      () => null,
+    )
+    return [...new Set([...modCambiati(file, avvio), ...pluginAggiornati(installati, avvio)])].sort()
+  } catch {
+    return []
+  }
+}
+
+const SALTA = new Set(['node_modules', '.git', '__pycache__', 'tests'])
+async function raccogli($: EngineInterface, dir: string, mod: string, out: FileMod[], livello: number): Promise<void> {
+  if (livello > 4 || out.length > 2000) return
+  const voci = await $.fs.list(dir).catch(() => [])
+  for (const v of voci) {
+    if (v.kind === 'file') out.push({ mod, mtimeMs: v.mtimeMs })
+    else if (v.kind === 'dir' && !SALTA.has(v.name)) await raccogli($, `${dir}/${v.name}`, mod, out, livello + 1)
+  }
+}
+
+async function leggiNome($: EngineInterface): Promise<string | undefined> {
+  try {
+    const { transcriptPath } = await $.session.info()
+    if (!transcriptPath) return undefined
+    return nomeDaTrascrizione(await $.fs.read(transcriptPath))
+  } catch {
+    return undefined
+  }
+}
+
+// Il nome della sessione segue il progetto della rotazione, prima di /inizio. Un rifiuto resta nel registro.
+async function rinomina($: EngineInterface, rot: Rotazione): Promise<void> {
+  const nome = nomeDopoRotazione(nomePrima, rot)
+  nomePrima = undefined
+  if (!nome) return
+  try {
+    await $.command.run({ command: 'rename', args: nome })
+    await registra($, `rename: ${nome}`)
+  } catch (err) {
+    await registra($, `rename: rifiutato ${String(err)}`)
   }
 }
