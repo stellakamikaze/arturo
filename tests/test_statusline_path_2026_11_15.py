@@ -91,7 +91,7 @@ def test_sp02(repo: Path) -> None:
             os.symlink(os.path.realpath(node), home / ".local" / "bin" / "node")
             percorso = "/usr/bin:/bin:/usr/sbin:/sbin"
         (home / "claude-ctx-sp02.json").write_text(json.dumps(
-            {"session_id": "sp02", "remaining_percentage": 40, "used_pct": 60, "timestamp": int(time.time())}),
+            {"session_id": "sp02", "remaining_percentage": 15, "used_pct": 85, "timestamp": int(time.time())}),
             encoding="utf-8")
         dati = json.dumps({"session_id": "sp02", "hook_event_name": "PostToolUse", "tool_name": "Bash",
                            "tool_input": {"command": "ls"}, "cwd": tmp})
@@ -103,7 +103,7 @@ def test_sp02(repo: Path) -> None:
         assert r.returncode != 127 and "not found" not in r.stderr, \
             f"SP02 col PATH minimo l'avviso sul contesto non parte: rc={r.returncode} err={r.stderr.strip()[:160]!r}"
         assert "CONTEXT WARNING" in r.stdout, \
-            f"SP02 col PATH minimo e il 60% usato nessun avviso: rc={r.returncode} out={r.stdout.strip()[:160]!r} " \
+            f"SP02 col PATH minimo e l'85% usato nessun avviso: rc={r.returncode} out={r.stdout.strip()[:160]!r} " \
             f"err={r.stderr.strip()[:160]!r}"
 
 

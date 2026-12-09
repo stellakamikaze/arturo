@@ -278,7 +278,7 @@ def test_rl09(repo: Path) -> None:
         giri = attesa + 2
         for _ in range(giri):  # primo avviso, poi i giri di attesa, poi il secondo
             (Path(d) / "claude-ctx-s9.json").write_text(json.dumps(
-                {"session_id": "s9", "remaining_percentage": 30, "used_pct": 70,
+                {"session_id": "s9", "remaining_percentage": 15, "used_pct": 85,
                  "timestamp": int(time.time())}), encoding="utf-8")
             r = subprocess.run([node, str(repo / "hooks" / "context-monitor.js")], input=json.dumps({"session_id": "s9"}),
                                text=True, encoding="utf-8", capture_output=True, env=env, timeout=30)

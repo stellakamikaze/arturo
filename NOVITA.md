@@ -13,6 +13,19 @@ modo di lavorare.
 
 ---
 
+## 2026-12-09 — La sessione resta più a lungo nello stesso contesto
+
+**Cosa cambia**: Claude salva e riparte con una sessione pulita quando il contesto usato arriva all'80%, non più
+al 50%. L'avviso critico scatta al 90%. A compito chiuso restano commit, push e todo chiuso. Se avevi scelto
+una soglia tua con `arturo rotazione N`, resta la tua; ora puoi sceglierla fino all'85%.
+
+**Il principio**: ogni rotazione costava un salvataggio e una ripartenza, e i modelli nuovi reggono bene un
+contesto lungo. La compattazione automatica di Claude Code resta la rete.
+
+**A chi serve**: a tutti.
+
+---
+
 ## 2026-12-09 — Il brief prima del lavoro diventa una scelta di Claude
 
 **Cosa cambia**: fino a oggi ogni richiesta di lavoro, anche piccola, si apriva con un brief, e un promemoria

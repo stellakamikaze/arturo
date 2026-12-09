@@ -9,12 +9,13 @@ questo hook le legge e, quando resta poco contesto, mette un avviso in additiona
 mostra solo alla persona: l'agente il suo contesto non lo vede.
 
 Soglie (percento rimasto):
-  WARNING  (<= 50%): chiudere il compito in corso. Era 35% fino al 23/11/2026: la rotazione è passata da
-           ogni compito chiuso a metà contesto, e l'avviso segna il punto della rotazione.
-  CRITICAL (<= 25%): fermarsi e salvare.
+  WARNING  (<= 20%): chiudere il compito in corso. Era 35% fino al 23/11/2026, poi 50%; dal 9/12/2026 (piano
+           di snellimento) la sessione resta più a lungo nello stesso contesto, e la compattazione nativa
+           resta la rete. L'avviso segna il punto della rotazione.
+  CRITICAL (<= 10%): fermarsi e salvare.
 Una soglia fissa non regge finestre di misura diversa: CLAUDE_CTX_WARN e CLAUDE_CTX_CRIT (percento rimasto) la
 cambiano. La persona sceglie il punto della rotazione con `arturo rotazione N` (bin/rotazione.py, 23/11/2026): N è
-il percento USATO, da 30 a 70, in personale/rotazione.txt dell'Orsa. La variabile d'ambiente vince.
+il percento USATO, da 30 a 85, in personale/rotazione.txt dell'Orsa. La variabile d'ambiente vince.
 Fra due avvisi passano 15 strumenti (erano 5 fino al 6/12/2026: 3.690 avvisi in 14 giorni su una macchina, #7257);
 il passaggio da WARNING a CRITICAL avvisa subito.
 
@@ -70,7 +71,7 @@ def soglia_persona():
             testo = f.read()
         riga = next((r for r in re.split(r"\r?\n", testo) if r.strip() and not r.strip().startswith("#")), "")
         usato = float(re.sub(r"%$", "", riga.strip()))
-        if usato.is_integer() and 30 <= usato <= 70:
+        if usato.is_integer() and 30 <= usato <= 85:
             return 100 - int(usato)
     except (OSError, ValueError):
         pass
@@ -110,8 +111,8 @@ def avviso(data):
     usato = metriche.get("used_pct")
     if not isinstance(rimasto, (int, float)) or isinstance(rimasto, bool):
         return None
-    avviso_soglia = _numero(os.environ.get("CLAUDE_CTX_WARN")) or soglia_persona() or 50
-    critico_soglia = _numero(os.environ.get("CLAUDE_CTX_CRIT")) or 25
+    avviso_soglia = _numero(os.environ.get("CLAUDE_CTX_WARN")) or soglia_persona() or 20
+    critico_soglia = _numero(os.environ.get("CLAUDE_CTX_CRIT")) or 10
     if rimasto > avviso_soglia:
         return None
 

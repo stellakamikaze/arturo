@@ -17,7 +17,7 @@ RT07 il fine leggero parte a compito chiuso solo a contesto oltre il 50% o dalle
      sempre): l'avviso di hooks/session-start.sh lega /fine --rotazione al CONTEXT WARNING e il tool ruota al
      passo dopo di Claude; il Modo rotazione di /fine (shared/fine-rotazione.md dal 4/12/2026) lega la soglia
      all'avviso, dice che sotto si continua nello stesso contesto, che un'azione senza traccia non lo fa partire
-     e che senza rotazione il fine resta fatto; context-monitor avvisa al 50% rimasto. Revisione del 4/12/2026,
+     e che senza rotazione il fine resta fatto; context-monitor avvisa al 20% rimasto (dal 9/12/2026). Revisione del 4/12/2026,
      rilievi n. 20 e 51 e doppione 5: la cifra della soglia non compare nei testi fissi (avvio, tool ruota,
      Modo rotazione, commento della barra, description di /fine), e la description non dice "a ogni passo".
 RT08 context-monitor.js tace nei subagenti (review del 7/11/2026, finding 48): con la metrica della
@@ -29,8 +29,8 @@ RT09 una domanda alla persona rimasta aperta dopo ruota (segnalazione n. 65, 10/
 
 RT10 `arturo rotazione 40` (bin/rotazione.py, 23/11/2026) scrive la soglia della persona: context-monitor.js avvisa
      al 45% usato, che col default non avvisa, e `arturo rotazione` dice il 40%.
-RT11 `arturo rotazione togli` torna al 50%: al 45% usato context-monitor.js tace.
-RT12 una soglia fuori scala (80, 20, "tanto") esce 3 e non scrive niente; CLAUDE_CTX_WARN vince sul file.
+RT11 `arturo rotazione togli` torna all'80%: al 45% usato context-monitor.js tace.
+RT12 una soglia fuori scala (90, 20, "tanto") esce 3 e non scrive niente; CLAUDE_CTX_WARN vince sul file.
 RT13 chi usava già Arturo (data/setup-fatto) riceve dalla riga di session-start.sh l'avviso della rotazione nuova,
      con la soglia vera, i comandi, il bordo del riquadro dritto e solo caratteri di CP850 (la console di Windows); dopo `arturo rotazione visto` non esce più, e session-start.sh chiama la riga.
 RT14 chi installa adesso (senza setup-fatto né novità viste) riceve solo la riga CONTEXT, senza l'avviso, anche
@@ -117,12 +117,12 @@ VELENI = [
     (["RT07"], "shared/fine-rotazione.md", "anche sotto la soglia, come fine completo", "anche sotto il 50%, come fine completo"),
     (["RT07"], "hooks/statusline.js", "la regola della rotazione (3/10/2026;", "la regola della rotazione al ~50% (3/10/2026;"),
     (["RT07"], "commands/fine.md", "fine leggero a passo chiuso dopo l'avviso", "fine leggero a ogni passo chiuso dopo l'avviso"),
-    (["RT07"], "hooks/context-monitor.py", 'avviso_soglia = _numero(os.environ.get("CLAUDE_CTX_WARN")) or soglia_persona() or 50',
+    (["RT07"], "hooks/context-monitor.py", 'avviso_soglia = _numero(os.environ.get("CLAUDE_CTX_WARN")) or soglia_persona() or 20',
      'avviso_soglia = _numero(os.environ.get("CLAUDE_CTX_WARN")) or soglia_persona() or 35'),
     (["RT08"], "hooks/context-monitor.py", '    if data.get("agent_id"):', '    if False:'),
     (["RT09"], "bin/contesto.py", "separa_attesa(compito) if rotazione else", "separa_attesa(compito) if False else"),
     (["RT09"], "commands/inizio.md", "Con la riga `in attesa: <domanda>` non parti", "Con la riga `in attesa: <domanda>` parti"),
-    (["RT10"], "hooks/context-monitor.py", " or soglia_persona() or 50", " or 50"),
+    (["RT10"], "hooks/context-monitor.py", " or soglia_persona() or 20", " or 20"),
     (["RT11"], "bin/rotazione.py", "            file_soglia().unlink()\n", "            pass\n"),
     (["RT12"], "bin/rotazione.py", "    return n if MINIMO <= n <= MASSIMO else None", "    return n"),
     (["RT13"], "bin/rotazione.py", "    if argv == [\"visto\"]:\n        scrivi(", "    if argv == [\"visto\"]:\n        print("),
@@ -187,6 +187,9 @@ class Lab:
                              TMPDIR=str(temp), TEMP=str(temp), TMP=str(temp), ARTURO_TELEMETRIA="0",
                              ARTURO_OGGI="2026-11-03", PYTHONDONTWRITEBYTECODE="1", **GIT_ENV)
         self.ambiente.pop("PROJECTS_BASE", None)
+        # Le soglie della macchina (settings.json di chi lancia il banco) non entrano: i casi provano i default.
+        for nome in ("CLAUDE_CTX_WARN", "CLAUDE_CTX_CRIT"):
+            self.ambiente.pop(nome, None)
         self.remoto = tmp / "privato.git"
         self.git(tmp, "init", "-q", "--bare", "-b", "main", str(self.remoto))
         self.git(self.cl, "init", "-q", "-b", "main")
@@ -297,8 +300,8 @@ def monitor_contesto(lab: Lab):
     """Il monitor del contesto e la riga della soglia: context-monitor.py dal 23/11/2026 (#6492, B5), prima il .js."""
     py = lab.cl / "hooks" / "context-monitor.py"
     if py.exists():
-        return py, 'avviso_soglia = _numero(os.environ.get("CLAUDE_CTX_WARN")) or soglia_persona() or 50'
-    return lab.cl / "hooks" / "context-monitor.js", "Number(process.env.CLAUDE_CTX_WARN) || sogliaPersona() || 50;"
+        return py, 'avviso_soglia = _numero(os.environ.get("CLAUDE_CTX_WARN")) or soglia_persona() or 20'
+    return lab.cl / "hooks" / "context-monitor.js", "Number(process.env.CLAUDE_CTX_WARN) || sogliaPersona() || 20;"
 
 
 def comando_monitor(lab: Lab):
@@ -320,7 +323,7 @@ def rt07(lab: Lab):
                            "segue sempre: una domanda alla persona viaggia con la rotazione") if f not in riga]
     monitor, soglia = monitor_contesto(lab)
     if not monitor.exists() or soglia not in monitor.read_text(encoding="utf-8"):
-        mancano.append(f"{monitor.name} con l'avviso al 50%")
+        mancano.append(f"{monitor.name} con l'avviso al 20% rimasto")
     sezione = sezione_rotazione(lab.cl)
     mancano += [f for f in ("solo a contesto oltre la soglia della rotazione", "lo dice l'avviso CONTEXT WARNING",
                             "nello stesso contesto", "Un'azione senza traccia",
@@ -351,7 +354,7 @@ def rt08(lab: Lab):
         return "node assente: il banco prova context-monitor.js"
     temp = Path(lab.ambiente["TMPDIR"])
     (temp / "claude-ctx-s-rt08.json").write_text(_json.dumps(
-        {"timestamp": int(_time.time()), "remaining_percentage": 30, "used_pct": 70}), encoding="utf-8")
+        {"timestamp": int(_time.time()), "remaining_percentage": 15, "used_pct": 85}), encoding="utf-8")
 
     def chiama(dati: dict) -> str:
         return subprocess.run(comando, input=_json.dumps(dati), capture_output=True, text=True,
@@ -420,8 +423,8 @@ def rt11(lab: Lab):
         return "node assente: il banco prova context-monitor.js"
     rotazione(lab, "40")
     r = rotazione(lab, "togli")
-    if r.returncode != 0 or "50%" not in r.stdout:
-        return f"togli non torna al 50%: rc={r.returncode} {(r.stdout + r.stderr).strip()[:160]!r}"
+    if r.returncode != 0 or "80%" not in r.stdout:
+        return f"togli non torna all'80%: rc={r.returncode} {(r.stdout + r.stderr).strip()[:160]!r}"
     if avvisa_al(lab, 45):
         return "dopo togli il monitor avvisa ancora al 45%"
 
@@ -429,7 +432,7 @@ def rt11(lab: Lab):
 def rt12(lab: Lab):
     if comando_monitor(lab) is None:
         return "node assente: il banco prova context-monitor.js"
-    for sbagliata in ("80", "20", "tanto"):
+    for sbagliata in ("90", "20", "tanto"):
         r = rotazione(lab, sbagliata)
         if r.returncode != 3:
             return f"la soglia {sbagliata!r} non esce 3: rc={r.returncode} {(r.stdout + r.stderr).strip()[:120]!r}"
@@ -483,7 +486,7 @@ def avvio(lab: Lab) -> subprocess.CompletedProcess:
 
 def rt14(lab: Lab):
     uscita = rotazione(lab, "riga").stdout
-    if "contesto oltre il 50%" not in uscita:
+    if "contesto oltre il 80%" not in uscita:
         return f"manca la riga CONTEXT: {uscita[:200]!r}"
     if "AVVISO DA DARE ALLA PERSONA" in uscita:
         return "chi installa adesso riceve l'avviso"
@@ -559,7 +562,7 @@ def rt17(lab: Lab):
         return "node assente: il banco prova context-monitor"
     temp = Path(lab.ambiente["TMPDIR"])
     avvisi = []
-    for sessione, rimasto in (("s-rt17-w", 30), ("s-rt17-c", 20)):
+    for sessione, rimasto in (("s-rt17-w", 15), ("s-rt17-c", 8)):
         (temp / f"claude-ctx-{sessione}.json").write_text(_json.dumps(
             {"timestamp": int(_time.time()), "remaining_percentage": rimasto, "used_pct": 100 - rimasto}), encoding="utf-8")
         avvisi.append(subprocess.run(comando, input=_json.dumps({"session_id": sessione}), capture_output=True, text=True,
@@ -582,7 +585,7 @@ def rt18(lab: Lab):
     metriche = temp / "claude-ctx-s-rt18.json"
     usciti = []
     for _ in range(16):
-        metriche.write_text(_json.dumps({"timestamp": int(_time.time()), "remaining_percentage": 40, "used_pct": 60}),
+        metriche.write_text(_json.dumps({"timestamp": int(_time.time()), "remaining_percentage": 18, "used_pct": 82}),
                             encoding="utf-8")
         uscita = subprocess.run(comando, input=_json.dumps({"session_id": "s-rt18"}), capture_output=True, text=True,
                                 encoding="utf-8", errors="replace", env=lab.ambiente, timeout=30).stdout

@@ -15,7 +15,7 @@ questa soglia, oppure dalle 18 col /fine completo del giorno.
 
 La soglia della persona sta in ~/.claude/personale/rotazione.txt, nell'Orsa: gli aggiornamenti non la
 toccano. La variabile CLAUDE_CTX_WARN (percento di contesto rimasto, in settings.json) vince sul file,
-come prima. Da MASSIMO in su l'avviso cadrebbe dopo quello CRITICAL (25% rimasto): non si accetta.
+come prima. Da MASSIMO in su l'avviso cadrebbe dopo quello CRITICAL (10% rimasto, 90% usato): non si accetta.
 Solo libreria standard, Python 3.8 o successivo.
 """
 from __future__ import annotations
@@ -32,9 +32,9 @@ from radici import comando_arturo, radice_orsa, scrivi_atomico  # noqa: E402
 sys.path.insert(0, str(Path(os.path.realpath(__file__)).parent))
 from disegno import a_capo, barra, riquadro, segno_sotto  # noqa: E402
 
-PREDEFINITA = 50
+PREDEFINITA = 80
 MINIMO = 30
-MASSIMO = 70
+MASSIMO = 85
 
 
 def file_soglia() -> Path:
