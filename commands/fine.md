@@ -78,8 +78,8 @@ sessione riceve un esito nell'handoff (mandata, da mandare, scartata).
 
 ## FASE 3 · Completezza, validate, commit del progetto
 
-- **Completezza.** Confronta l'obiettivo con i deliverable. Con codice toccato lancia l'agente
-  `structural-completeness-reviewer`. I gap aperti vanno in un solo todo.
+- **Completezza.** Confronta obiettivo e deliverable. L'agente `structural-completeness-reviewer` serve
+  solo a un refactoring, a una rimozione o a un diff oltre 5 file. I gap aperti: un solo todo.
 - **Validate.** Applica `~/.claude/shared/validation-gate.md` con **mode=quick** (tsc, test, console.log).
   Verde: commit. Rosso: il codice toccato resta fuori e l'errore esatto diventa un todo. Non committare
   il codice rosso e non correggerlo qui. Un esito inconclusivo non è verde.

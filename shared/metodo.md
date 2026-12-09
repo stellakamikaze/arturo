@@ -51,9 +51,9 @@ Il costoso e l'irreversibile si frenano, il resto si fa senza chiedere.
 
 ## Codice e test
 
-- Dopo ogni modifica lancia subito test e controllo dei tipi, non a fine lavoro.
+- Nel codice con test o tipi, lancia test e controllo dei tipi subito dopo la modifica, non a fine lavoro.
 - Prima di un commit la suite di test è verde.
-- Un test nuovo va provato anche rosso: rompi apposta il codice che sorveglia e controlla che fallisca per il motivo giusto. Un test che non può fallire non prova niente.
+- Un test nuovo su codice condiviso o già coperto da test va provato anche rosso: rompi apposta il codice che sorveglia e controlla che fallisca per il motivo giusto.
 - Dopo aver tolto un tipo, una funzione o un file, cerca nell'intero progetto i riferimenti rimasti.
 
 ## Come rispondi
