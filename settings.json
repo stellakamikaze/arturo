@@ -540,7 +540,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh ~/.claude/hooks/herdr-stato.sh blocked",
+            "command": "python3 ~/.claude/hooks/herdr-permesso.py",
             "timeout": 5
           }
         ]
