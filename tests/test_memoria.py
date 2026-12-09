@@ -78,7 +78,8 @@ Y27 il punteggio (passo 4, 9/12/2026): name e description a parola intera o con 
     mai un pezzo in mezzo a un'altra parola; una parola che sta in quasi tutte le note pesa poco.
 Y28 la lezione prima del comando (hooks/memory-comando.py, passo 8, 9/12/2026): una nota con `comando:`
     porta la sua regola quando il comando Bash combacia, una volta per sessione; un comando diverso tace,
-    una nota in _archive tace, a memoria spenta tace; hub.py lo lancia su PreToolUse di Bash.
+    una nota in _archive tace, a memoria spenta tace; hub.py lo lancia su PreToolUse di Bash. Un'espressione
+    fra virgolette doppie con le barre raddoppiate (la forma del formattatore delle note) combacia lo stesso.
 
 Sulle basi cbd8305 e aabe7fa ogni controllo deve fallire con un AssertionError che comincia con il
 suo codice. Con --avvelena il banco prova i suoi veleni: per Y08-Y20 una copia del
@@ -1343,6 +1344,10 @@ def test_y28(repo: Path) -> None:
         (mem / "_archive" / "vecchia.md").write_text(
             "---\nname: vecchia\ndescription: regola spenta\ntype: feedback\ncomando:\n  - 'stampa-tutto'\n---\n",
             encoding="utf-8")
+        # Come la riscrive il formattatore delle note: sotto metadata:, fra virgolette doppie, barre raddoppiate.
+        (mem / "errori" / "pr-base.md").write_text(
+            "---\nname: pr-base\ndescription: la base delle PR è dev\nmetadata:\n  type: feedback\n  comando:\n"
+            '    - "\\\\bgh\\\\s+pr\\\\s+create\\\\b[^\\\\n]*--base\\\\s+main\\\\b"\n---\ncorpo\n', encoding="utf-8")
 
         def comando(cmd, sid="y28-a", env=None):
             r = lab.hook("memory-comando.py", {"session_id": sid, "hook_event_name": "PreToolUse",
@@ -1353,6 +1358,8 @@ def test_y28(repo: Path) -> None:
         assert "head-negativo" in t1 and "usa sed" in t1 and "errori/head-negativo.md" in t1, \
             f"Y28 non porta la regola: {t1!r}"
         assert comando("cat log.txt | head -n -3") == "", "Y28 la stessa nota torna nella stessa sessione"
+        assert "la base delle PR è dev" in comando("gh pr create --base main -t x", "y28-e"), \
+            "Y28 un'espressione fra virgolette doppie non combacia"
         assert comando("head -n 3 log.txt", "y28-b") == "", "Y28 un comando diverso parla"
         assert comando("stampa-tutto ora", "y28-c") == "", "Y28 una nota archiviata parla"
         assert comando("head -n -3 x", "y28-d", env=dict(lab.env, ARTURO_MEMORIA="0")) == "", \
@@ -1489,6 +1496,8 @@ VELENI = (
      "non porta la regola"),
     ("Y28", [("hooks/hub.py", '        ("Bash", None, "hooks/memory-comando.py", [], 1, None),\n', "")],
      "hub non lo lancia"),
+    ("Y28", [("hooks/melchior_match.py", """        return re.sub(r'\\\\([\\\\"/])', r"\\1", v[1:-1])""",
+              "        return v[1:-1]")], "virgolette doppie"),
 )
 
 
