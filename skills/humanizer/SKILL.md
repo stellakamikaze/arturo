@@ -2,9 +2,8 @@
 name: humanizer
 description: >-
   Riscrive un testo che suona scritto da un'IA perché suoni di chi lo firma, senza cambiare cosa
-  dice: toglie i contrasti inventati, le chiuse a sentenza, le terne automatiche, le lineette
-  ovunque, le parole gonfie, il tono da brochure, il grassetto di decorazione e i resti della chat.
-  Segue la voce della persona: un suo campione vince sulle regole.
+  dice: toglie contrasti inventati, chiuse a sentenza, terne, lineette, parole gonfie, tono da
+  brochure e resti della chat. Segue la voce della persona: un suo campione vince sulle regole.
 when_to_use: >-
   Usa quando la persona passa un testo e dice "rendilo umano", "suona da IA", "togli i tic",
   "de-slop", "riscrivilo come lo scriverei io", "rileggi questo post", oppure prima di consegnare

@@ -331,6 +331,11 @@ def test_q12(repo: Path) -> None:
         parti = re.findall(r"(?ms)^(?:description|when_to_use):(.*?)(?=^[a-z_-]+:|\Z)", testa)
         lunghezza = sum(len(" ".join(x.replace(">-", "").split())) for x in parti)
         assert lunghezza <= 1024, f"Q12 {f.relative_to(repo)}: description e when_to_use fanno {lunghezza} caratteri"
+        # Snellimento, fase 6 (9/12/2026): la description entra nell'elenco delle skill a ogni sessione, sotto i
+        # 300 caratteri. Anche per anatomy e diagram-design: la loro la mette bin/skill-origine.py.
+        if parti:
+            sola = " ".join(parti[0].replace(">-", "").split()).strip('"')
+            assert len(sola) <= 300, f"Q12 {f.relative_to(repo)}: la description fa {len(sola)} caratteri, il tetto è 300"
 
 
 FINITO_QUANDO = ("commands/aggiorna.md", "commands/diagnosi.md", "commands/guidami.md", "commands/proponi.md",

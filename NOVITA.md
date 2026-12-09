@@ -13,6 +13,19 @@ modo di lavorare.
 
 ---
 
+## 2026-12-09 — Descrizioni delle skill più corte
+
+**Cosa cambia**: l'elenco delle skill che Claude legge a ogni sessione pesa meno. Le descrizioni di `anatomy` e
+`diagram-design` passano da oltre 1.000 caratteri a meno di 300, in italiano; quelle di `/concetti`,
+`/humanizer`, `/revisione`, `/monitor` e `/segnala` scendono sotto i 300. Le frasi che dicono quando usare una
+skill restano tutte. `bin/skill-origine.py` rimette la descrizione corta anche quando porta una versione nuova
+delle due skill dal loro repository.
+
+**Il principio dietro**: l'elenco delle skill entra in ogni sessione. Ogni descrizione dice cosa fa la skill e
+quando, e basta.
+
+---
+
 ## 2026-12-09 — Meno righe fisse all'avvio e a ogni messaggio
 
 **Cosa cambia**: escono tre righe che Claude riceveva sempre. La riga CORREZIONI, che arrivava a ogni messaggio,

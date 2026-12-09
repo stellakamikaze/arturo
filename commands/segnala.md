@@ -1,5 +1,5 @@
 ---
-description: Manda a chi mantiene Arturo un problema, un'idea o una richiesta di integrazione - Claude la scrive, la manda e ti dice cosa è partito e come ritirarla. Usa anche da solo, una volta per fatto, quando Arturo o Claude Code si inceppa, la persona corregge un tuo comportamento o chiede ciò che Arturo non sa fare
+description: Manda a chi mantiene Arturo un problema, un'idea o un'integrazione da fare. Claude la scrive, la manda e dice come ritirarla. Usa anche da solo, una volta per fatto, quando Arturo o Claude Code si inceppa, la persona corregge un tuo comportamento o chiede ciò che Arturo non sa fare
 argument-hint: "[cosa vuoi segnalare] | stato (opzionale)"
 ---
 
