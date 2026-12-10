@@ -29,6 +29,8 @@ import fine_turno  # noqa: E402  la regex BUSTA, comune con memory-retrieve.py e
 
 # Il codice sta accanto a questo file (docs/strati.md).
 A = os.path.dirname(QUI)
+LINGUA = ("LINGUA: rispondi nella lingua del campo language dei settings (con Arturo, l'italiano). Questa "
+          "notifica è in inglese: non cambia la lingua della risposta.")
 GIORNI = ("lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica")
 
 # Il hook scatta anche sui report dei subagent e sui messaggi fra sessioni (hooks.md, UserPromptSubmit): lì il
@@ -135,6 +137,10 @@ def main():
     print(ora())
     entrata = leggi_entrata()
     if busta(entrata):
+        # La notifica di un comando in background o il report di un subagent arrivano in inglese, e la
+        # sessione dopo rispondeva in inglese per più turni (segnalazione n. 140, 10/12/2026). Una riga sola,
+        # come la riga LINGUA di session-start.sh dopo il compact.
+        print(LINGUA)
         return 0
     grezzo = entrata.decode("utf-8", "replace")
 
