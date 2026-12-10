@@ -13,6 +13,41 @@ modo di lavorare.
 
 ---
 
+## 2026-12-10 — L'avvio dice cosa ferma la sync e la rotazione; arturo permessi
+
+**Cosa cambia**:
+- Se la sync della config è ferma da oltre 10 minuti (rebase, merge o scanner dei segreti), l'avvio lo dice
+  con una riga SYNC: da quanto, perché e cosa fare. Prima te ne accorgevi giorni dopo.
+- Se la barra in basso non è quella di Arturo, l'avviso di contesto pieno non può arrivare e la sessione non
+  ruota. L'avvio lo dice con una riga ROTAZIONE.
+- In modalità auto il commit locale del progetto passa anche dentro `/fine`, senza una richiesta nel turno
+  (segnalazione n. 95).
+- Il comando `arturo permessi` aggiunge, elenca e toglie i permessi che dai a Claude in modalità auto, con una
+  copia di quelli di prima. Claude lo usa al posto di modificare i settings a mano.
+
+**Il principio dietro**: un blocco che non si vede costa più del blocco stesso. L'avvio è il momento in cui
+la persona legge, e lì va il motivo con il rimedio.
+
+---
+
+## 2026-12-10 — Sei correzioni dalle segnalazioni
+
+**Cosa cambia**:
+- Dopo la notifica di un comando in background o il report di un subagent, che arrivano in inglese, Claude
+  ricorda la lingua dei settings (segnalazione n. 140).
+- `git init` dentro la config, quando la config non è già un repository, chiede conferma. Su un secondo Mac
+  aveva mandato la cartella intera al repository di sync del primo (segnalazione n. 111).
+- La telemetria resta accesa col plugin installato anche se la cartella `plugins` è un link (segnalazione n. 138).
+- `/fine` da un worktree in una sessione in background salva le righe del CLAUDE.md prima di uscire, e copia i
+  file ignorati senza Edit e Write (segnalazione n. 139).
+- `/monitor` parte anche a inizio giornata, su richieste come "da cosa parto?".
+- In Volta, dopo il tuo sì a un permesso, la sessione torna "al lavoro" invece di restare "Ti aspetta" per
+  tutta la durata del comando.
+
+**Il principio dietro**: ogni correzione ha un banco che era rosso prima della correzione.
+
+---
+
 ## 2026-12-09 — Rotazione e /fine: tre correzioni
 
 **Cosa cambia**:
