@@ -10,7 +10,7 @@
 Nasce dalla revisione del 10/12/2026 (proposta 7). In modalità auto il classificatore di Claude Code decide se un
 comando passa, e la leva è autoMode.allow: una frase in inglese che descrive l'azione e il suo confine. Quando la
 persona diceva "fallo tu in autonomia", Claude scriveva ogni volta uno script nuovo che modificava settings.json
-(Mac mini 21/11, MacBook 4/12 e 7/12). Qui c'è un modo solo, con copia di prima e controllo del JSON.
+(tre volte fra il 21/11 e il 7/12). Qui c'è un modo solo, con copia di prima e controllo del JSON.
 
 Le regole della persona finiscono con il segno FIRMA, la data e le sue parole: l'elenco le distingue da quelle di
 Arturo, e il classificatore legge chi l'ha chiesta e quando. Le regole di Arturo non si toccano da qui.
