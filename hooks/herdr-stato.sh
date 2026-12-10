@@ -38,8 +38,10 @@ if [ -n "${CLAUDE_JOB_DIR:-}" ]; then
 fi
 seq=$(printf '\033]7501;state=%s:app=claude-code\033\\' "$1")
 if [ -n "${HC_TERMINAL_ID:-}" ] && ! { printf '%s' "$seq" > /dev/tty; } 2>/dev/null; then
-  # Senza terminale di controllo: il primo tty fra gli antenati (al massimo 8).
+  # Senza terminale di controllo: il primo tty fra gli antenati (al massimo 8). Il sorvegliante staccato di
+  # herdr-permesso.py (#7037) non ha più claude fra gli antenati: passa il suo PID in HERDR_STATO_DA.
   p=$PPID
+  case "${HERDR_STATO_DA:-}" in '' | *[!0-9]*) ;; *) p=$HERDR_STATO_DA ;; esac
   for _ in 1 2 3 4 5 6 7 8; do
     [ -n "$p" ] && [ "$p" -gt 1 ] 2>/dev/null || break
     t=$(ps -o tty= -p "$p" 2>/dev/null | tr -d ' ')
