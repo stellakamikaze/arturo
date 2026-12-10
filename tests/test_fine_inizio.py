@@ -1554,6 +1554,10 @@ def test_f30(repo: Path) -> None:
     assert "git -C" not in passo, "F30 /fine usa git -C, che una sessione nel worktree si vede rifiutare"
     assert passo.index("riporto segna") < passo.index("ExitWorktree") < passo.index("merge --ff-only"), \
         "F30 /fine segna il ramo dopo l'uscita: se l'uscita fallisce, il ramo resta senza segno"
+    # Segnalazione n. 139 (9/12/2026): in background, dopo l'uscita Claude Code rifiuta Edit e Write nel
+    # tree principale. Le righe del CLAUDE.md vanno nel commit prima dell'uscita, i file si copiano con cp.
+    assert "sessione in background" in passo and "prima di uscire" in passo and "con `cp`" in passo, \
+        "F30 /fine non dice che in background, fuori dal worktree, Edit e Write sono rifiutati (segnalazione n. 139)"
     assert "chiuso da /fine, da riportare" in inizio and "lo riporti tu" in inizio, \
         "F30 /inizio non riporta da solo il ramo chiuso da /fine"
 
