@@ -1,0 +1,31 @@
+# Righe che cercano la config in ~/.claude senza CLAUDE_CONFIG_DIR, presenti il 10/12/2026 (tests/test_config_dir.py).
+# Formato: file<TAB>testo della riga<TAB>motivo. "da correggere" = va portata su CLAUDE_CONFIG_DIR, poi tolta da qui.
+hooks/block-dangerous.py	bgjobs = os.path.normpath(os.path.join(_home(), ".claude", "data", "logs", "bgjobs"))	da correggere
+hooks/block-dangerous.py	jobs = _piega(os.path.normpath(os.path.join(_home(), ".claude", "jobs")))	da correggere
+hooks/block-dangerous.py	claude = _piega(os.path.normpath(os.path.join(_home(), ".claude")))	da correggere
+hooks/block-dangerous.py	return _is_claude_md(p) and os.path.dirname(p) == os.path.normpath(os.path.join(_home(), ".claude"))	da correggere
+hooks/block-dangerous.py	claude = os.path.join(_home(), ".claude")	da correggere
+hooks/block-dangerous.py	claude = _piega(os.path.normpath(os.path.join(_home(), ".claude")))	da correggere
+hooks/block-dangerous.py	bersaglio = _piega(os.path.normpath(os.path.join(_home(), ".claude", *percorso.split("/"))))	da correggere
+hooks/block-dangerous.py	claude = _piega(os.path.normpath(os.path.join(_home(), ".claude")))	da correggere
+hooks/block-dangerous.py	return os.path.join(_home(), ".claude", "session-env", f"commit-{sessione}.json")	da correggere
+hooks/block-dangerous.py	return os.path.join(_home(), ".claude", "session-env", f"commit-job-{job}.json")	da correggere
+hooks/controlla-config.py	radice = argomenti[0] if argomenti else os.path.join(os.path.expanduser("~"), ".claude")	da correggere
+hooks/forma_comando.py	testa = "~/.claude" if radice == os.path.realpath(os.path.expanduser("~/.claude")) else radice.replace(os.sep, "/")	confronto per mostrare ~/.claude quando la radice è quella: non cerca la config
+hooks/protect_claude_md.py	claude = os.path.expanduser('~/.claude')	da correggere
+hooks/protect_claude_md.py	claude_dir = os.path.realpath(os.path.expanduser('~/.claude'))	da correggere
+hooks/protect_claude_md.py	home_claude = os.path.expanduser('~/.claude')	da correggere
+hooks/session-end.sh	ORSA_AGG="$HOME/.claude"	da correggere
+hooks/session-end.sh	if [ -f "$HOME/.claude/bin/aggiornamenti.py" ]; then	da correggere
+hooks/session-end.sh	AGGIORNA="$HOME/.claude/bin/aggiornamenti.py"	da correggere
+hooks/session-end.sh	if [ -f "$HOME/.claude/personale/session-end.sh" ]; then	da correggere
+hooks/session-end.sh	( . "$HOME/.claude/personale/session-end.sh" ) || true	da correggere
+hooks/session-end.sh	WID_FILE="$HOME/.claude/session-env/terminal-wid-$PROJECT_NAME"	da correggere
+bin/aggiornamenti.py	for cartella in (Path.home() / ".local" / "bin", Path.home() / ".claude" / "local"):	cartella dell'installazione di Claude Code (~/.claude/local), non la config
+bin/bgjob.sh	BASE="${BGJOB_DIR:-$HOME/.claude/data/logs/bgjobs}"	da correggere
+bin/monthly-cleanup.sh	C="$HOME/.claude"	da correggere
+bin/sync-config.sh	[ -n "$CODICE" ] || CODICE="$HOME/.claude"	da correggere
+bin/telemetria-esito.sh	[ -f "$HOME/.claude/session-env/telemetria-attese.json" ] || exit 0	da correggere
+skills/anatomy/scripts/session.mjs	export function sessionFiles(sessionId, root = join(homedir(), ".claude", "projects")) {	da correggere
+skills/system-audit/audit.sh	CLAUDE_DIR="${HOME}/.claude"	da correggere
+skills/system-audit/review-prep.sh	H="$HOME/.claude"	da correggere

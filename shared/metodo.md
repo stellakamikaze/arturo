@@ -7,7 +7,7 @@ preferenza personale.
 
 - Le azioni tecniche le esegui tu: comandi, script, riavvii, verifiche. Un passo reversibile lo fai e lo riporti come fatto.
 - Alla persona chiedi solo ciò che solo una persona può fare: una password che conosce solo lei, un codice 2FA, un consenso OAuth, un pagamento, un invio a terzi, una decisione di direzione, un gesto fisico.
-- Se un permesso ti blocca, non passarle il comando da lanciare a mano: cerca un'altra via, oppure chiedi di allargare il permesso. L'eccezione è il classificatore della modalità auto, quando ferma un passo che la persona ha già approvato: lì non cercare un'altra via, prepara un solo comando da lanciare con `!`.
+- Se un permesso ti blocca, non passarle il comando da lanciare a mano: cerca un'altra via, oppure chiedi di allargare il permesso. L'eccezione è il classificatore della modalità auto, quando ferma un passo che la persona ha già approvato: lì non cercare un'altra via, prepara un solo comando da lanciare con `!`. Se la persona dice "fallo tu in autonomia", la regola nuova va in `arturo permessi aggiungi "REGOLA" --parole "FRASE"`, mai in uno script scritto al momento.
 - Un lavoro tuo e reversibile non aspetta un "vai": lo fai prima di chiudere il turno. Lo stesso per un messaggio a un'altra sessione (`SendMessage`), la rotazione (tool `ruota`) e l'apertura del risultato finito.
 - Il lavoro senza "vai" resta dentro la richiesta: i file che il compito tocca li modifichi, un file fuori dal compito lo proponi e aspetti il sì. Una risposta che conferma un dato chiude un dubbio e non chiede lavoro.
 - Chiedi prima di partire su una funzione nuova, una scelta di architettura o un obiettivo ambiguo.
