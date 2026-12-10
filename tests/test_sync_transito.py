@@ -536,6 +536,23 @@ def st22(tmp):
         return f"giro riuscito: rc={r.returncode} segno={segno.exists()} {r.stdout!r}"
 
 
+def bash_avvio() -> str:
+    """Il bash per session-start.sh. Su Windows "bash" per nome apre quello di WSL in System32, che non legge i
+    percorsi di Windows e stampa niente (ST27 e ST28 rossi in CI il 10/12/2026): si prende il bash di Git."""
+    if os.name != "nt":
+        return "bash"
+    trovato = shutil.which("bash") or ""
+    basso = trovato.lower().replace("/", "\\")
+    if trovato and "\\system32\\" not in basso and "\\windowsapps\\" not in basso:
+        return trovato
+    git = shutil.which("git")
+    for cartella in (Path(git).parents if git else ()):
+        for rel in ("usr/bin/bash.exe", "bin/bash.exe"):
+            if (cartella / rel).is_file():
+                return str(cartella / rel)
+    return trovato or "bash"
+
+
 def st27(tmp):
     """Il giro fermo scrive il motivo nel segno, e l'avvio della sessione lo dice oltre 10 minuti (revisione del
     10/12/2026, proposta 4): prima la riga AVVISO restava nel log del giro in background."""
@@ -553,7 +570,7 @@ def st27(tmp):
     env = dict(m.env, CLAUDE_CONFIG_DIR=str(m.cl), ARTURO_CODICE=str(SCRIPT.parent.parent))
 
     def riga_sync():
-        r = subprocess.run(["bash", str(avvio)], input="{}", capture_output=True, text=True, encoding="utf-8",
+        r = subprocess.run([bash_avvio(), str(avvio)], input="{}", capture_output=True, text=True, encoding="utf-8",
                            env=env, timeout=120)
         return next((x for x in r.stdout.splitlines() if x.startswith("SYNC:")), "")
     if riga_sync():
@@ -573,7 +590,7 @@ def st28(tmp):
     env = dict(os.environ, HOME=str(tmp), CLAUDE_CONFIG_DIR=str(cl), ARTURO_CODICE=str(SCRIPT.parent.parent))
 
     def riga():
-        r = subprocess.run(["bash", str(avvio)], input="{}", capture_output=True, text=True, encoding="utf-8",
+        r = subprocess.run([bash_avvio(), str(avvio)], input="{}", capture_output=True, text=True, encoding="utf-8",
                            env=env, timeout=120)
         return next((x for x in r.stdout.splitlines() if x.startswith("ROTAZIONE:")), "")
     esiti = []

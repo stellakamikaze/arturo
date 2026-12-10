@@ -56,7 +56,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from salti_windows import dichiara  # noqa: E402
 
 CASI = ["CN01", "CN02", "CN03", "CN04", "CN05", "CN06", "CN07", "CN08", "CN09", "CN10", "CN11", "CN12"]
-DISCRIMINANTI = {"067606f": list(CASI), "be7c688": ["CN11", "CN12"]}
+DISCRIMINANTI = {"067606f": list(CASI), "be7c688": ["CN01", "CN09", "CN11", "CN12"]}
 MOTIVO = ("Il passo dopo è tuo e reversibile: eseguilo ora, nello stesso turno. "
           "Se tocca un freno, fermati e dillo.")
 FILE_VELENO = ("continua.py", "fine_turno.py", "hub.py")  # i file che i veleni rompono
@@ -532,7 +532,7 @@ VELENI = [
     ({"CN04"}, "continua.py", '    if decidi(testo) != "continua" or ruota_nel_turno(strumenti):\n',
      '    if decidi(testo) != "continua":\n'),
     # La chiusura (#6403): ogni forma spenta, il secondo Stop che blocca ancora, spesa e richiamo armato ignorati.
-    ({"CN09"}, "continua.py", '    if any(r.search(fine) for r in PASSATO) and not ruota_nel_turno(strumenti):\n',
+    ({"CN09"}, "continua.py", '    if passati and not ruota_nel_turno(strumenti):\n',
      '    if False:\n'),
     ({"CN09"}, "continua.py", '    if righe_via and not SPESA.search(righe_via)', '    if False and righe_via'),
     ({"CN09"}, "continua.py", '    if promessa and not armato_nel_turno(strumenti):\n', '    if False:\n'),
@@ -540,8 +540,11 @@ VELENI = [
      '        difetto = chiusura(testo, strumenti)\n'),
     ({"CN09"}, "continua.py", '    if promessa and not armato_nel_turno(strumenti):\n', '    if promessa:\n'),
     ({"CN09"}, "continua.py", '    if righe_via and not SPESA.search(righe_via)', '    if righe_via'),
-    ({"CN09"}, "continua.py", '    if any(r.search(fine) for r in PASSATO) and not ruota_nel_turno(strumenti):\n',
-     '    if any(r.search(fine) for r in PASSATO):\n'),
+    ({"CN09"}, "continua.py", '    if passati and not ruota_nel_turno(strumenti):\n',
+     '    if passati:\n'),
+    # La risposta della persona a una sessione che aspetta lei (9/12/2026): senza l'eccezione diventa 'passato'.
+    ({"CN09"}, "continua.py", '    if passati == [PASSATO[3]] and RISPOSTA_SUA.search(fine):\n',
+     '    if False:\n'),
     ({"CN04"}, "continua.py", '        if prompt_vero(d):\n            visti = []\n', '        if prompt_vero(d):\n            pass\n'),
     ({"CN05"}, "continua.py", '    if giri >= TETTO:\n', '    if False:\n'),
     ({"CN05"}, "continua.py", '    giri = leggi_conto(f)\n', '    giri = 0 if attivo else leggi_conto(f)\n'),
