@@ -10,11 +10,15 @@ TC01 codice fuori dalla config, HOME vera, nessun server indicato: spenta, e `re
 TC02 codice dentro la config (~/.claude/bin, come in un clone installato): accesa;
 TC03 codice fuori con ARTURO_TELEMETRIA_URL (i banchi col server finto): accesa;
 TC04 codice fuori con una HOME di prova: accesa, gli eventi vanno solo al server indicato (url());
-TC05 CLAUDE_CONFIG_DIR che contiene il codice: accesa.
+TC05 CLAUDE_CONFIG_DIR che contiene il codice: accesa;
+TC06 plugins come link verso un'altra config (segnalazione n. 138, 10/12/2026): accesa;
+TC07 link dalla config a un clone di sviluppo: spenta.
 
 Ogni caso carica bin/telemetria.py del repository in un processo suo, con la HOME in una cartella temporanea.
 home_di_prova la riconoscerebbe come banco: TC01, TC02 e TC03 la sostituiscono con una che dice "persona vera".
-Invarianti (verdi anche sulla base): TC02-TC05. Sulla base 9248ea9 è rosso TC01.
+
+Invarianti (verdi anche sulla base): TC02-TC06. Sulla base 9248ea9 sono rossi TC01 e TC07, che lì non spegneva
+niente. Sulla base c83cc05 è rosso TC06.
 """
 from __future__ import annotations
 
@@ -27,8 +31,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-CASI = ["TC01", "TC02", "TC03", "TC04", "TC05"]
-DISCRIMINANTI = ["TC01"]
+CASI = ["TC01", "TC02", "TC03", "TC04", "TC05", "TC06", "TC07"]
+DISCRIMINANTI = ["TC01", "TC07"]
 
 
 # Il caso gira in un processo suo: le variabili e la HOME si leggono quando il modulo chiama Path.home().
@@ -91,6 +95,29 @@ def prova(repo: Path) -> list[str]:
         esito = sonda(codice, home, True, CLAUDE_CONFIG_DIR=str(repo))
         if "spenta" not in esito or esito["spenta"] is not None:
             rossi.append(f"TC05 CLAUDE_CONFIG_DIR che contiene il codice: {esito}")
+
+        # TC06 (segnalazione n. 138): config personalizzata con plugins come link verso un'altra config.
+        # Il plugin installato sta sotto <config>/plugins/cache: conta come dentro anche se il link esce.
+        altra = Path(tmp) / "altra-config" / "plugins"
+        pacchetto = altra / "cache" / "arturo" / "arturo" / "0.0.0"
+        pacchetto.mkdir(parents=True)
+        shutil.copytree(repo / "bin", pacchetto / "bin")
+        shutil.copytree(repo / "hooks", pacchetto / "hooks")
+        config = Path(tmp) / "config-mia"
+        config.mkdir()
+        os.symlink(str(altra), str(config / "plugins"), target_is_directory=True)
+        esito = sonda(config / "plugins" / "cache" / "arturo" / "arturo" / "0.0.0" / "bin" / "telemetria.py",
+                      home, True, CLAUDE_CONFIG_DIR=str(config))
+        if "spenta" not in esito or esito["spenta"] is not None:
+            rossi.append(f"TC06 plugins come link verso un'altra config: {esito}")
+
+        # TC07: un link dalla config a un clone di sviluppo conta ancora come il clone (spenta).
+        config2 = Path(tmp) / "config-dev"
+        config2.mkdir()
+        os.symlink(str(repo / "bin"), str(config2 / "bin"), target_is_directory=True)
+        esito = sonda(config2 / "bin" / "telemetria.py", home, True, CLAUDE_CONFIG_DIR=str(config2))
+        if esito.get("spenta") != "copia fuori dalla config":
+            rossi.append(f"TC07 link dalla config a un clone: {esito}")
     return rossi
 
 
