@@ -504,6 +504,22 @@ if [ -n "$A_COPIA" ] && [ -d "$A_COPIA" ]; then
   echo "ARTURO: una copia di prova con un conflitto aspetta${A_NATA:+ dal ${A_NATA/_/ alle }} ($([ "$A_MODO" = sync ] && echo "sync fra le tue macchine" || echo "aggiornamento")): finché aspetta, sync e aggiornamenti sono fermi. /aggiorna la conclude o la scarta."
 fi
 
+# Il ramo sync fermo (bin/sync_transito.py, .git-sync/bloccato-dal: ora del primo giro fermo, poi il motivo).
+# Il giro gira in background e la sua riga AVVISO finiva nel log: la config restava indietro per giorni senza
+# che nessuno lo sapesse (revisione del 10/12/2026, proposta 4). Oltre 10 minuti lo dice l'avvio. Senza processi.
+S_SEGNO="$ORSA_RADICE/.git-sync/bloccato-dal"
+if [ -f "$S_SEGNO" ] && [ "$ADESSO" -gt 0 ]; then
+  S_DAL="" S_MOTIVO=""
+  { IFS=' ' read -r S_DAL _ ; IFS= read -r S_MOTIVO; } < "$S_SEGNO" 2>/dev/null || true
+  S_DAL="${S_DAL%%.*}" S_MOTIVO="${S_MOTIVO%$'\r'}"
+  case "$S_DAL" in (*[!0-9]*|"") S_DAL=0 ;; esac
+  S_MIN=$(( (ADESSO - S_DAL) / 60 ))
+  if [ "$S_DAL" -gt 0 ] && [ "$S_MIN" -ge 10 ]; then
+    if [ "$S_MIN" -ge 2880 ]; then S_DA="$(( S_MIN / 1440 )) giorni"; elif [ "$S_MIN" -ge 120 ]; then S_DA="$(( S_MIN / 60 )) ore"; else S_DA="$S_MIN minuti"; fi
+    echo "SYNC: il salvataggio della config verso le altre macchine è fermo da $S_DA${S_MOTIVO:+ ($S_MOTIVO)}: note e handoff restano su questo computer. Dillo a Claude: legge data/logs/sync-transito.log, toglie il blocco e lancia sync_transito.py --subito."
+  fi
+fi
+
 # Col plugin NOVITA.md sta accanto al codice, non in ~/.claude.
 NOVITA_FILE="$ORSA_RADICE/NOVITA.md"
 [ -f "$NOVITA_FILE" ] || NOVITA_FILE="$ARTURO_CODICE/NOVITA.md"
