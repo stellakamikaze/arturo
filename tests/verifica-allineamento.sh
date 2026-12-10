@@ -311,6 +311,8 @@ BANCHI=(
   test_guardie_protect_failclosed_2026_11_26.py
   # rsync verso una macchina remota e rsync -t non scrivono sulla config (26/11/2026, #6732).
   test_guardie_rsync_remoto_2026_11_26.py
+  # git init nella config che non è un repository chiede conferma (10/12/2026, segnalazione n. 111, #6841).
+  test_guardie_git_init_config_2026_12_10.py
   # Una chiave letta con un glob o con le graffe su cartella e nome arriva alle guardie (21/11/2026, #6279).
   test_glob_segreti_2026_11_21.py
   # Gli aggiramenti delle guardie della revisione del 20/11, rilievi S4-S10 e S13 (21/11/2026, #6259).
@@ -719,6 +721,8 @@ BASELINE=(
   "test_guardie_protect_failclosed_2026_11_26.py 0951400 radice"
   # rsync verso host:percorso letto come cartella locale (26/11/2026, #6732). 062e126, il dev prima.
   "test_guardie_rsync_remoto_2026_11_26.py 062e126"
+  # git init in ~/.claude con Arturo come plugin (10/12/2026, segnalazione n. 111). c83cc05, il dev prima.
+  "test_guardie_git_init_config_2026_12_10.py c83cc05"
   # radice scritta verso una versione più vecchia del plugin (27/11/2026, HS05). c8b3a55, il dev prima.
   "test_hook_sessione_2026_10_30.py c8b3a55 radice"
   # cmp install.sh con un download bloccato come esecuzione (30/11/2026, segnalazione n. 114). 884c1fd, il dev prima.

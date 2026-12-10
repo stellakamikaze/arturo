@@ -1236,6 +1236,64 @@ def _home():
     return os.path.expanduser("~")
 
 
+def _config_dir():
+    """La cartella della config di Claude Code: CLAUDE_CONFIG_DIR o ~/.claude, come radici.radice_orsa()."""
+    return os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(_home(), ".claude")
+
+
+# Opzioni di `git init` che prendono un valore nel token dopo.
+_INIT_CON_VALORE = frozenset(("-b", "--initial-branch", "--separate-git-dir", "--template", "--object-format",
+                              "--ref-format", "--shared"))
+
+
+def _git_init_in_config(testo, cwd):
+    """True se il comando fa `git init` nella cartella della config che non è già un repository
+    (segnalazione n. 111, 27/11/2026). Su un secondo Mac con Arturo come plugin, Claude ha fatto git init
+    in ~/.claude, ha committato la cartella intera (sessioni, cronologia, backup di .claude.json) e l'ha
+    unita al repository di sync del primo Mac. Una config che è già un repository (Arturo come clone,
+    l'Orsa) non è toccata: lì git init non crea niente. Legge `cd X`, `git -C X init` e `git init X`."""
+    config = os.path.realpath(_config_dir())
+    if os.path.exists(os.path.join(config, ".git")):
+        return False
+    dove = cwd
+    for pezzo in re.split(r"&&|\|\||[;|\n]", testo):
+        try:
+            parole = shlex.split(pezzo, comments=True)
+        except ValueError:
+            parole = pezzo.split()
+        if not parole:
+            continue
+        if parole[0] in ("cd", "pushd") and len(parole) > 1:
+            dove = _resolve(parole[1], dove) if parole[1] != "-" else None
+            continue
+        if os.path.basename(parole[0]).lower() not in ("git", "git.exe"):
+            continue
+        base, i = dove, 1
+        while i < len(parole) and parole[i].startswith("-"):
+            if parole[i] == "-C" and i + 1 < len(parole):
+                base = _resolve(parole[i + 1], base)
+                i += 2
+            elif parole[i] in ("-c", "--git-dir", "--work-tree", "--namespace") and i + 1 < len(parole):
+                i += 2
+            else:
+                i += 1
+        if i >= len(parole) or parole[i] != "init":
+            continue
+        cartella, j = None, i + 1
+        while j < len(parole):
+            if parole[j] in _INIT_CON_VALORE:
+                j += 2
+                continue
+            if not parole[j].startswith("-"):
+                cartella = parole[j]
+                break
+            j += 1
+        bersaglio = _resolve(cartella, base) if cartella else base
+        if bersaglio and os.path.realpath(bersaglio) == config:
+            return True
+    return False
+
+
 def _projects_base():
     raw = os.environ.get("PROJECTS_BASE", "").strip()
     if raw:
@@ -4467,6 +4525,18 @@ def main() -> int:
             "Il comando scrive nelle impostazioni di Claude Code, nelle guardie o nell'aggiornamento "
             "automatico di Arturo: cambia le protezioni stesse, o cosa si installa da solo. Conferma "
             "solo se stai cambiando le impostazioni di proposito."
+        )
+
+    # 2-bis) git init nella config che non è un repository -> ask (segnalazione n. 111).
+    try:
+        init_config = _git_init_in_config(testo, cwd)
+    except Exception:
+        init_config = False
+    if init_config:
+        return _ask("config-git",
+            "Il comando crea un repository Git nella cartella della config di Claude Code. Lì ci sono le "
+            "sessioni, la cronologia e i backup: un commit e un push li portano fuori da questo computer. "
+            "Per collegare un secondo computer segui /setup, non git init. Conferma solo se lo vuoi davvero."
         )
 
     # 2a) Scrittura shell su un CLAUDE.md -> ask (le istruzioni di ogni sessione futura).

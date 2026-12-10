@@ -47,7 +47,7 @@ export const GUARDIE = ["block-dangerous.py", "commit-secret-gate.py", "comms-gu
 // segreto, mai il nome del fornitore, e i tre casi senza segreto (_regola("scaduta"), _ask("repo-ignoto"),
 // _ask("scansione-fallita")).
 export const REGOLE = {
-  "block-dangerous.py": ["avvio-automatico", "claude-md", "config", "docker-volumi", "find-delete", "git-clean", "rm-cartella",
+  "block-dangerous.py": ["avvio-automatico", "claude-md", "config", "config-git", "docker-volumi", "find-delete", "git-clean", "rm-cartella",
     "rm-ignoto", "rm-illeggibile", "rm-protetto", "rm-xargs", "rmtree-cartella", "rmtree-illeggibile", "rmtree-variabile",
     "sblocco", "sblocco-claude-md", "sed-w", "sed-e", "segreto", "git-ramo", "git-stash", "git-destinazione", "git-amend", "git-worktree",
     "scarica-esegue", "codice-nascosto", "git-scarta", "sposta-cartella", "docker-monta"],
