@@ -212,6 +212,14 @@ def test_cc11(repo: Path) -> None:
     r = lab.hook("inject-now.sh", json.dumps({"prompt": "rifai la tabella", "session_id": "sessione-uno"}))
     assert testa in r.stdout and voce in r.stdout, f"CC11 la correzione non torna a ogni messaggio: {r.stdout!r}"
     assert "arturo correzione aggiungi" not in r.stdout, "CC11 torna il promemoria per turno delle correzioni"
+    assert "LINGUA:" not in r.stdout, f"CC11 la riga della lingua esce su un messaggio della persona: {r.stdout!r}"
+    # Segnalazione n. 140 (10/12/2026): dopo la notifica inglese di un comando in background la sessione
+    # rispondeva in inglese. La notifica porta la riga della lingua, e niente correzioni.
+    notifica = "<task-notification>\n<task-id>b1</task-id>\n<status>completed</status>\n</task-notification>"
+    r = lab.hook("inject-now.sh", json.dumps({"prompt": notifica, "session_id": "sessione-uno"}))
+    assert "LINGUA:" in r.stdout and "italiano" in r.stdout, \
+        f"CC11 la notifica di un comando in background non ricorda la lingua: {r.stdout!r}"
+    assert voce not in r.stdout, f"CC11 le correzioni escono su una notifica: {r.stdout!r}"
     assert "arturo correzione aggiungi" in (repo / "shared" / "metodo.md").read_text(encoding="utf-8"), \
         "CC11 il metodo non dice come scrivere una correzione"
     r = lab.hook("inject-now.sh", json.dumps({"prompt": "/fine", "session_id": "sessione-uno"}))
