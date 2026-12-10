@@ -40,7 +40,7 @@ def stato(parola: str, ingresso: str, da: int = 0) -> None:
     if da > 1:
         env["HERDR_STATO_DA"] = str(da)
     try:
-        subprocess.run([sh, script, parola], input=ingresso, text=True, env=env, stdout=subprocess.DEVNULL,
+        subprocess.run([sh, script, parola], input=ingresso, text=True, encoding="utf-8", env=env, stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL, timeout=3)
     except (OSError, subprocess.SubprocessError):
         pass
@@ -104,7 +104,7 @@ def sorveglia(claude: int, prima: set, trascrizione: str, misura0: int, ingresso
 
 
 def main() -> int:
-    ingresso = sys.stdin.read() if not sys.stdin.isatty() else ""
+    ingresso = sys.stdin.buffer.read().decode("utf-8", "replace") if not sys.stdin.isatty() else ""
     if len(sys.argv) > 1 and sys.argv[1] == "--sorveglia":
         try:
             claude, trascrizione, misura0 = int(sys.argv[2]), sys.argv[3], int(sys.argv[4])
@@ -131,7 +131,7 @@ def main() -> int:
                  str(misura(trascrizione)), prima]
     try:
         p = subprocess.Popen(argomenti, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
-                             stderr=subprocess.DEVNULL, text=True, start_new_session=True)
+                             stderr=subprocess.DEVNULL, text=True, encoding="utf-8", start_new_session=True)
         p.stdin.write(ingresso)
         p.stdin.close()
     except (OSError, ValueError):

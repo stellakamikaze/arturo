@@ -542,10 +542,13 @@ describe('#7409 nome della sessione', () => {
   })
 })
 
+// Su Windows il mod risolve /casa in C:\casa con le barre rovesce: il confronto usa la forma con /.
+const normale = (p: string) => p.replace(/\\/g, '/').replace(/^[A-Za-z]:/, '')
+
 function cartellaMod(on: Parameters<typeof motore>[0], mtimeMod: number, trascrizione = '') {
   on('session.info', () => ({ value: { transcriptPath: '/casa/t.jsonl' } }) as never)
   on('fs.list', (_, e) => {
-    const p = (e as { path: string }).path
+    const p = normale((e as { path: string }).path)
     if (p === '/casa/.claude/mods')
       return { value: [{ name: 'invio', kind: 'dir', size: 0, mtimeMs: 0 }, { name: '_archive', kind: 'dir', size: 0, mtimeMs: 0 }] } as never
     if (p === '/casa/.claude/mods/invio') return { value: [{ name: 'hooks', kind: 'dir', size: 0, mtimeMs: 0 }] } as never
@@ -555,7 +558,7 @@ function cartellaMod(on: Parameters<typeof motore>[0], mtimeMod: number, trascri
     throw new Error(`ENOENT ${p}`)
   })
   on('fs.read', (_, e) => {
-    const p = (e as { path: string }).path
+    const p = normale((e as { path: string }).path)
     if (p === '/casa/t.jsonl') return { value: trascrizione }
     throw new Error(`ENOENT ${p}`)
   })

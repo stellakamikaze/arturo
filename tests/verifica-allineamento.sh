@@ -158,6 +158,7 @@ BANCHI=(
   test_diagnosi.py
   test_scheda.py
   test_hook_utf8.py
+  test_herdr_permesso.py
   test_autoaggiorna.py
   test_aggiorna_firmato.py
   test_igiene.py

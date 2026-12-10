@@ -27,6 +27,9 @@ import tempfile
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from salti_windows import dichiara  # noqa: E402
+
 CASI = ["HP01", "HP02", "HP03", "HP04", "HP05"]
 REPO = Path(__file__).resolve().parents[1]
 
@@ -119,7 +122,8 @@ def prova(hooks: Path) -> list[str]:
 
 def main() -> int:
     if os.name == "nt" or not shutil.which("ps"):
-        print("herdr_permesso: saltato, serve ps (macOS o Linux)")
+        for caso in CASI:
+            dichiara(caso, "serve ps (macOS o Linux)")
         return 0
     rossi = prova(REPO / "hooks")
     for r in rossi:
