@@ -653,8 +653,10 @@ def segna_blocco(rc, motivo=""):
         print(f"AVVISO: il ramo sync di questa macchina è fermo da {minuti} minuti ({motivo}) e le note non "
               f"partono. Guarda data/logs/sync-transito.log.")
         avvisato = True
+    # La seconda riga è il motivo: la legge l'avvio della sessione (hooks/session-start.sh, riga SYNC), che
+    # prima non sapeva niente di un giro fermo e la config restava indietro per giorni (revisione del 10/12/2026).
     try:
-        f.write_text(f"{dal}{' avvisato' if avvisato else ''}\n", encoding="utf-8")
+        f.write_text(f"{dal}{' avvisato' if avvisato else ''}\n{motivo}\n", encoding="utf-8")
     except OSError:
         pass
 

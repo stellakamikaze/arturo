@@ -504,6 +504,34 @@ if [ -n "$A_COPIA" ] && [ -d "$A_COPIA" ]; then
   echo "ARTURO: una copia di prova con un conflitto aspetta${A_NATA:+ dal ${A_NATA/_/ alle }} ($([ "$A_MODO" = sync ] && echo "sync fra le tue macchine" || echo "aggiornamento")): finché aspetta, sync e aggiornamenti sono fermi. /aggiorna la conclude o la scarta."
 fi
 
+# Il ramo sync fermo (bin/sync_transito.py, .git-sync/bloccato-dal: ora del primo giro fermo, poi il motivo).
+# Il giro gira in background e la sua riga AVVISO finiva nel log: la config restava indietro per giorni senza
+# che nessuno lo sapesse (revisione del 10/12/2026, proposta 4). Oltre 10 minuti lo dice l'avvio. Senza processi.
+S_SEGNO="$ORSA_RADICE/.git-sync/bloccato-dal"
+if [ -f "$S_SEGNO" ] && [ "$ADESSO" -gt 0 ]; then
+  S_DAL="" S_MOTIVO=""
+  { IFS=' ' read -r S_DAL _ ; IFS= read -r S_MOTIVO; } < "$S_SEGNO" 2>/dev/null || true
+  S_DAL="${S_DAL%%.*}" S_MOTIVO="${S_MOTIVO%$'\r'}"
+  case "$S_DAL" in (*[!0-9]*|"") S_DAL=0 ;; esac
+  S_MIN=$(( (ADESSO - S_DAL) / 60 ))
+  if [ "$S_DAL" -gt 0 ] && [ "$S_MIN" -ge 10 ]; then
+    if [ "$S_MIN" -ge 2880 ]; then S_DA="$(( S_MIN / 1440 )) giorni"; elif [ "$S_MIN" -ge 120 ]; then S_DA="$(( S_MIN / 60 )) ore"; else S_DA="$S_MIN minuti"; fi
+    echo "SYNC: il salvataggio della config verso le altre macchine è fermo da $S_DA${S_MOTIVO:+ ($S_MOTIVO)}: note e handoff restano su questo computer. Dillo a Claude: legge data/logs/sync-transito.log, toglie il blocco e lancia sync_transito.py --subito."
+  fi
+fi
+
+# La rotazione parte dall'avviso di hooks/context-monitor.py, che legge le misure scritte da hooks/statusline.js.
+# Con un'altra barra in basso, o nessuna, l'avviso non arriva mai e la sessione non ruota da sola: la persona
+# ruotava a mano ("l'ho dovuta fare io a mano spesso", revisione del 10/12/2026, proposta 3). Senza processi.
+B_TESTO="" B_PEZZO=""
+for B_F in "$ORSA_RADICE/settings.json" "$ORSA_RADICE/settings.local.json"; do
+  [ -f "$B_F" ] && { leggi_tutto B_PEZZO "$B_F"; B_TESTO="$B_TESTO$B_PEZZO"; }
+done
+case "$B_TESTO" in
+  ""|*statusline.js*) ;;
+  *) echo "ROTAZIONE: la barra in basso non è quella di Arturo, e senza le sue misure l'avviso di contesto pieno non arriva: la sessione non salva e non riparte da sola. Dillo a Claude: arturo impostazioni applica la rimette." ;;
+esac
+
 # Col plugin NOVITA.md sta accanto al codice, non in ~/.claude.
 NOVITA_FILE="$ORSA_RADICE/NOVITA.md"
 [ -f "$NOVITA_FILE" ] || NOVITA_FILE="$ARTURO_CODICE/NOVITA.md"
