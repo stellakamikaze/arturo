@@ -28,6 +28,10 @@ HS13 (revisione del 4/12/2026, nota minore) con CLAUDE_CONFIG_DIR l'avviso dei f
 HS14 (piano della memoria, passo 6, 9/12/2026) dopo un compact l'avvio toglie il file delle note già proposte
      dal richiamo per quella sessione, e lascia quello di un'altra sessione; su resume non lo tocca. Rosso su
      tutte le basi qui sopra.
+HS15 (9/12/2026, #7396) una sessione con --plugin-dir gira da una cartella temporanea fuori dai plugin: radice
+     indica il plugin installato 0.2.32 e resta lì. I banchi come tests/scelta_skill.py la riscrivevano verso la
+     cartella temporanea, poi cancellata. Rosso su c8b3a55 e 985856f; verde su 749e18d, dove radice non c'era.
+--avvelena: togliere da radice_si_scrive la riga che ferma --plugin-dir fa rosso HS15.
 """
 from __future__ import annotations
 
@@ -41,15 +45,17 @@ import tempfile
 import time
 from pathlib import Path
 
-CASI = ["HS01", "HS02", "HS03", "HS04", "HS05", "HS06", "HS07", "HS08", "HS09", "HS10", "HS11", "HS12", "HS13", "HS14"]
+CASI = ["HS01", "HS02", "HS03", "HS04", "HS05", "HS06", "HS07", "HS08", "HS09", "HS10", "HS11", "HS12", "HS13", "HS14",
+        "HS15"]
 DISCRIMINANTI = {"749e18d": ["HS02", "HS03", "HS04", "HS06", "HS07", "HS08", "HS09", "HS10", "HS11", "HS12", "HS13",
                              "HS14"],
-                 "c8b3a55": ["HS05", "HS10", "HS11", "HS12", "HS13", "HS14"],
-                 "985856f": ["HS10", "HS11", "HS12", "HS13", "HS14"]}
+                 "c8b3a55": ["HS05", "HS10", "HS11", "HS12", "HS13", "HS14", "HS15"],
+                 "985856f": ["HS10", "HS11", "HS12", "HS13", "HS14", "HS15"]}
 if os.name == "nt":
     # Prima dell'1/12/2026 (#6455) su Windows il puntatore usciva nella forma di Git Bash (/tmp/...): sulla
     # base c8b3a55 sono rossi tutti i casi della radice, non solo HS05.
-    DISCRIMINANTI["c8b3a55"] = ["HS05", "HS06", "HS07", "HS08", "HS09", "HS10", "HS11", "HS12", "HS13", "HS14"]
+    DISCRIMINANTI["c8b3a55"] = ["HS05", "HS06", "HS07", "HS08", "HS09", "HS10", "HS11", "HS12", "HS13", "HS14",
+                              "HS15"]
 BASH = shutil.which("bash") or "bash"
 
 
@@ -96,9 +102,10 @@ def prova(fine: str, avvio: str) -> list[str]:
             rossi.append(f"HS04 l'avvio non segnala il rebase in ~/.claude: {esito.stdout[-200:]!r}")
     return rossi
 
-def avvio_radice(testo: str, home: Path, versione: str, radice_prima: str | None) -> str:
+def avvio_radice(testo: str, home: Path, versione: str, radice_prima: str | None,
+                 codice: Path | None = None) -> str:
     cache = home / ".claude" / "plugins" / "cache" / "arturo" / "arturo"
-    script = cache / versione / "hooks" / "session-start.sh"
+    script = (codice or cache / versione) / "hooks" / "session-start.sh"
     script.parent.mkdir(parents=True, exist_ok=True)
     with open(str(script), "w", encoding="utf-8", newline="\n") as uscita:
         uscita.write(testo)
@@ -142,6 +149,33 @@ def prova_radice(avvio: str) -> list[str]:
             if not dopo or os.path.normcase(os.path.realpath(dopo)) != os.path.normcase(os.path.realpath(atteso)):
                 rossi.append(f"{codice} radice è {dopo!r}, attesa {atteso!r}")
     return rossi
+
+
+def prova_plugin_dir(avvio: str) -> list[str]:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp, "home")
+        installata = home / ".claude" / "plugins" / "cache" / "arturo" / "arturo" / "0.2.32"
+        installata.mkdir(parents=True)
+        dopo = avvio_radice(avvio, home, "0.2.32", str(installata), codice=Path(tmp, "arturo-scelta.x", "plugin"))
+        if not dopo or os.path.normcase(os.path.realpath(dopo)) != os.path.normcase(os.path.realpath(installata)):
+            return [f"HS15 la sessione con --plugin-dir ha riscritto radice: {dopo!r}, attesa {str(installata)!r}"]
+    return []
+
+
+VELENO_HS15 = '  [[ "$ora" == "$plugin"/* && "$nuova" != "$plugin"/* ]] && return 1\n'
+
+
+def avvelena(avvio: str) -> int:
+    if VELENO_HS15 not in avvio:
+        print("VELENO HS15 NON ATTACCA (hooks/session-start.sh): la riga non c'è")
+        return 1
+    rossi = prova_plugin_dir(avvio.replace(VELENO_HS15, "", 1))
+    if not rossi:
+        print("VELENO HS15 NON ATTACCA (hooks/session-start.sh): il caso resta verde")
+        return 1
+    print(f"VELENO HS15 ROSSO: {rossi[0][:120]}")
+    print("VELENI_ROSSI=HS15 veleni=1")
+    return 0
 
 
 def prova_fuori(fine: str) -> list[str]:
@@ -229,6 +263,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--repo", default=str(Path(__file__).resolve().parents[1]))
     parser.add_argument("--baseline-ref")
+    parser.add_argument("--avvelena", action="store_true")
     argomenti = parser.parse_args()
     repo = Path(argomenti.repo)
 
@@ -238,9 +273,13 @@ def main() -> int:
                                   capture_output=True, text=True, encoding="utf-8", check=True).stdout
         return (repo / "hooks" / nome).read_text(encoding="utf-8")
 
+    if argomenti.avvelena:
+        return avvelena(testo("session-start.sh"))
+
     rossi = (prova(testo("session-end.sh"), testo("session-start.sh")) + prova_radice(testo("session-start.sh"))
              + prova_fuori(testo("session-end.sh")) + prova_ripresa(testo("session-start.sh"))
-             + prova_config_altrove(testo("session-start.sh")) + prova_compact(testo("session-start.sh")))
+             + prova_config_altrove(testo("session-start.sh")) + prova_compact(testo("session-start.sh"))
+             + prova_plugin_dir(testo("session-start.sh")))
     if argomenti.baseline_ref:
         codici = [r.split()[0] for r in rossi]
         attesi = DISCRIMINANTI.get(argomenti.baseline_ref[:7])
