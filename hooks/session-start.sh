@@ -520,6 +520,18 @@ if [ -f "$S_SEGNO" ] && [ "$ADESSO" -gt 0 ]; then
   fi
 fi
 
+# La rotazione parte dall'avviso di hooks/context-monitor.py, che legge le misure scritte da hooks/statusline.js.
+# Con un'altra barra in basso, o nessuna, l'avviso non arriva mai e la sessione non ruota da sola: la persona
+# ruotava a mano ("l'ho dovuta fare io a mano spesso", revisione del 10/12/2026, proposta 3). Senza processi.
+B_TESTO="" B_PEZZO=""
+for B_F in "$ORSA_RADICE/settings.json" "$ORSA_RADICE/settings.local.json"; do
+  [ -f "$B_F" ] && { leggi_tutto B_PEZZO "$B_F"; B_TESTO="$B_TESTO$B_PEZZO"; }
+done
+case "$B_TESTO" in
+  ""|*statusline.js*) ;;
+  *) echo "ROTAZIONE: la barra in basso non è quella di Arturo, e senza le sue misure l'avviso di contesto pieno non arriva: la sessione non salva e non riparte da sola. Dillo a Claude: arturo impostazioni applica la rimette." ;;
+esac
+
 # Col plugin NOVITA.md sta accanto al codice, non in ~/.claude.
 NOVITA_FILE="$ORSA_RADICE/NOVITA.md"
 [ -f "$NOVITA_FILE" ] || NOVITA_FILE="$ARTURO_CODICE/NOVITA.md"

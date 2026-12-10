@@ -564,6 +564,31 @@ def st27(tmp):
         return f"l'avvio non dice il giro fermo da 3 ore col motivo: {riga!r}"
 
 
+def st28(tmp):
+    """Senza la barra di Arturo l'avviso di contesto pieno non arriva: l'avvio lo dice (revisione del 10/12/2026,
+    proposta 3). Con la barra di Arturo, o senza settings, tace."""
+    avvio = SCRIPT.parent.parent / "hooks" / "session-start.sh"
+    cl = tmp / "config"
+    cl.mkdir()
+    env = dict(os.environ, HOME=str(tmp), CLAUDE_CONFIG_DIR=str(cl), ARTURO_CODICE=str(SCRIPT.parent.parent))
+
+    def riga():
+        r = subprocess.run(["bash", str(avvio)], input="{}", capture_output=True, text=True, encoding="utf-8",
+                           env=env, timeout=120)
+        return next((x for x in r.stdout.splitlines() if x.startswith("ROTAZIONE:")), "")
+    esiti = []
+    for barra, attesa in ((None, False), ('{"statusLine": {"command": "node ~/.claude/hooks/statusline.js"}}', False),
+                          ('{"statusLine": {"command": "my-bar"}}', True), ('{"env": {}}', True)):
+        f = cl / "settings.json"
+        if barra is None:
+            f.unlink(missing_ok=True)
+        else:
+            f.write_text(barra, encoding="utf-8")
+        if bool(riga()) != attesa:
+            esiti.append(f"{barra!r}: riga ROTAZIONE {'assente' if attesa else 'presente'}")
+    return "; ".join(esiti)
+
+
 def st23(tmp):
     origin = coppia(tmp)
     m = Macchina(tmp, "m", origin)
@@ -885,7 +910,7 @@ CASI = [("ST01", st01), ("ST02", st02), ("ST03", st03), ("ST04", st04), ("ST05",
         ("ST07", st07), ("ST08", st08), ("ST09", st09), ("ST10", st10), ("ST11", st11), ("ST12", st12),
         ("ST13", st13), ("ST14", st14), ("ST15", st15), ("ST16", st16), ("ST17", st17),
         ("ST18", st18), ("ST19", st19), ("ST20", st20), ("ST21", st21), ("ST22", st22),
-        ("ST23", st23), ("ST24", st24), ("ST25", st25), ("ST26", st26), ("ST27", st27),
+        ("ST23", st23), ("ST24", st24), ("ST25", st25), ("ST26", st26), ("ST27", st27), ("ST28", st28),
         ("FY01", fy01), ("FY02", fy02), ("FY03", fy03), ("FY04", fy04), ("FY05", fy05), ("FY06", fy06),
         ("FY07", fy07), ("FY08", fy08), ("FY09", fy09)]
 
