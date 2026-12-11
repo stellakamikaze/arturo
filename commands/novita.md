@@ -44,8 +44,8 @@ OpenSSH, e che non è un problema di sicurezza.
 Le novità vivono in `~/.claude/NOVITA.md` (entry in ordine inverso, la più recente in cima, intestazione `## AAAA-MM-GG — Titolo`). Il segnalibro è l'elenco delle intestazioni delle entry già raccontate (data e titolo, senza `## `), una per riga, in `~/.claude/session-env/novita-viste`. L'intestazione intera distingue due entry della stessa data. Un vecchio `~/.claude/session-env/novita-vista` con una sola data vale ancora: le entry fino a quella data contano come viste.
 
 ```bash
-VISTE=~/.claude/session-env/novita-viste
-VECCHIA=$(cat ~/.claude/session-env/novita-vista 2>/dev/null || echo "")
+VISTE="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/session-env/novita-viste"
+VECCHIA=$(cat "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/session-env/novita-vista" 2>/dev/null || echo "")
 grep '^## ' ~/.claude/NOVITA.md 2>/dev/null | sed 's/^## //' | while IFS= read -r ENTRY; do
   DATA=$(printf '%s' "$ENTRY" | grep -oE '^[0-9]{4}-[0-9]{2}-[0-9]{2}')
   if { [ -n "$VECCHIA" ] && [ -n "$DATA" ] && [[ ! "$DATA" > "$VECCHIA" ]]; } || grep -qxF "$ENTRY" "$VISTE" 2>/dev/null; then
@@ -98,14 +98,14 @@ Con argomento `tutte` vale la stessa regola: il racconto una per volta parte sol
 Dopo ogni singola entry raccontata, subito, mai in blocco alla fine. Se la lettura si interrompe, le entry non raccontate restano `non vista`.
 
 ```bash
-mkdir -p ~/.claude/session-env
+mkdir -p "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/session-env"
 # L'intestazione dell'entry appena raccontata, senza "## ", fra i due TITOLO: i delimitatori fra apici
 # lasciano com'è un titolo con $, backtick o virgolette.
 ENTRY=$(cat <<'TITOLO'
 AAAA-MM-GG — Titolo
 TITOLO
 )
-grep -qxF "$ENTRY" ~/.claude/session-env/novita-viste 2>/dev/null || echo "$ENTRY" >> ~/.claude/session-env/novita-viste
+grep -qxF "$ENTRY" "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/session-env/novita-viste" 2>/dev/null || echo "$ENTRY" >> "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/session-env/novita-viste"
 echo "Segnata come vista: $ENTRY"
 ```
 

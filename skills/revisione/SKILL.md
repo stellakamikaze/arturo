@@ -24,7 +24,7 @@ conta. Il giudizio lo dai tu. Chi ti parla **potrebbe non essere una persona tec
 ## 0. Chi la chiede
 
 ```bash
-test -f ~/.claude/personale/revisione-sviluppatore.md && echo SVILUPPATORE || echo PERSONA
+test -f "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/personale/revisione-sviluppatore.md" && echo SVILUPPATORE || echo PERSONA
 ```
 
 Con `SVILUPPATORE` leggi quel file per intero con Read e seguilo: dice come rivedere prima le segnalazioni

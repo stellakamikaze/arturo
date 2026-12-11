@@ -361,7 +361,7 @@ BANCHI=(
   test_guardia_confronto_download_2026_11_30.py
   # git push oltre 300 commit: la guardia dei segreti chiede invece di tacere (1/12/2026, #6875).
   test_segreti_push_oltre_tetto_2026_12_01.py
-  # Percorsi ~/.claude fissi che ignorano CLAUDE_CONFIG_DIR (revisione del 10/12/2026, proposta 5): CD01-CD03.
+  # Percorsi ~/.claude fissi che ignorano CLAUDE_CONFIG_DIR (revisione del 10/12/2026, proposta 5): CD01-CD04.
   test_config_dir.py
   # arturo permessi, le regole della modalità auto della persona (revisione del 10/12/2026, proposta 7): PM01-PM06.
   test_permessi.py

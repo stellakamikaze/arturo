@@ -7,7 +7,8 @@ argument-hint: "[il tipo di testo da aggiungere, per esempio: email] (opzionale)
 
 Ogni testo che la persona manda fuori (un'email, un CV, una lettera, un post, una proposta) segue la
 sua voce, mai le regole brevi delle risposte in chat. La voce sta nella sua Orsa, nel file
-`~/.claude/personale/humanizer.md`, e la legge la skill `humanizer` prima di consegnare un testo.
+`personale/humanizer.md` della config in uso (`CLAUDE_CONFIG_DIR`, se no `~/.claude`), e la legge la skill
+`humanizer` prima di consegnare un testo.
 Questo comando costruisce quel file con lei, o lo approfondisce.
 
 Chi ti parla **potrebbe non essere una persona tecnica**. Parla semplice, una domanda per volta.
@@ -22,8 +23,8 @@ persona entra solo se lei lo chiede, e allora lo scrivi con le sue parole.
 ## Passo 0 — C'è già una voce?
 
 ```bash
-F=~/.claude/personale/humanizer.md
-if [ -s "$F" ]; then echo "VOCE PRESENTE"; grep -n '^## ' "$F"; else echo "VOCE ASSENTE"; fi
+F="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/personale/humanizer.md"
+if [ -s "$F" ]; then echo "VOCE PRESENTE: $F"; grep -n '^## ' "$F"; else echo "VOCE ASSENTE: $F"; fi
 ```
 
 - `VOCE ASSENTE`: vai al Passo 1.
@@ -69,8 +70,8 @@ corregge, la correzione entra nella parte `## Le mie correzioni`, con il prima e
 ## Passo 6 — Il file
 
 Componi il file col modello `~/.claude/skills/humanizer/references/voce-modello.md`: le quattro
-parti, nell'ordine. Mostralo tutto, poi scrivi `~/.claude/personale/humanizer.md` solo dopo il suo sì.
-Se la cartella `~/.claude/personale/` manca, creala. Dopo la scrittura, rileggi il file dal disco e
+parti, nell'ordine. Mostralo tutto, poi scrivi solo dopo il suo sì il file stampato dal Passo 0.
+Se la sua cartella `personale/` manca, creala. Dopo la scrittura, rileggi il file dal disco e
 mostra le prime righe di ogni parte.
 
 Chiudi con due righe: da adesso i testi che manda fuori seguono questa voce; quando corregge un testo

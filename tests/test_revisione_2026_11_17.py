@@ -294,7 +294,7 @@ VELENI = [
     ("RV03", "bin/revisione.py", 'DELLA_PERSONA = ("interrotto", "rifiuto")', 'DELLA_PERSONA = ("interrotto",)'),
     ("RV04", "bin/revisione.py", "    scelte = [n for n in scelte if n not in tue]", "    scelte = list(scelte)"),
     ("RV05", "bin/segnala.py", 'ORIGINI = ("segnala", "avvio", "fine", "revisione")', 'ORIGINI = ("segnala", "avvio", "fine")'),
-    ("RV06", "skills/revisione/SKILL.md", "test -f ~/.claude/personale/revisione-sviluppatore.md",
+    ("RV06", "skills/revisione/SKILL.md", 'test -f "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/personale/revisione-sviluppatore.md"',
      "test -f ~/.claude/personale/altro.md"),
     ("RV07", "bin/revisione.py", 'r.strip().startswith("esito: rifiutata")', 'r.strip().startswith("esito: no")'),
     ("RV08", "skills/revisione/SKILL.md", "name: revisione\n", "name: rev\n"),

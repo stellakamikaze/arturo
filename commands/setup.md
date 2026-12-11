@@ -26,7 +26,7 @@ Sei la guida di installazione di **Arturo**, l'harness per il lavoro della conos
   Alla fine di ogni fase prima della 9, anche saltata, lascia il segno per ripartire: solo il numero, mai il ritratto.
 
   ```bash
-  mkdir -p ~/.claude/session-env && printf '%s\n' N > ~/.claude/session-env/setup-fase
+  mkdir -p "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/session-env" && printf '%s\n' N > "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/session-env/setup-fase"
   ```
 
 ---
@@ -41,12 +41,12 @@ git -C ~/.claude rev-parse --is-inside-work-tree 2>/dev/null && echo "è un repo
 python3 ~/.claude/bin/arturo impostazioni stato
 # Chi ha finito il setup prima della v2026-10-16.3 non ha il segno. Un aggiornamento già fatto
 # e un audit senza FAIL dicono che la configurazione c'era: il segno si scrive una volta sola.
-if [ ! -f ~/.claude/data/setup-fatto ] && [ -s ~/.claude/session-env/aggiornamenti ] \
+if [ ! -f "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/data/setup-fatto" ] && [ -s "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/session-env/aggiornamenti" ] \
   && bash ~/.claude/skills/system-audit/audit.sh 2>/dev/null | grep -q '^Totali: .*FAIL=0$'; then
-  mkdir -p ~/.claude/data && echo "$(date +%Y-%m-%d) dedotto da aggiornamenti e audit" > ~/.claude/data/setup-fatto
+  mkdir -p "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/data" && echo "$(date +%Y-%m-%d) dedotto da aggiornamenti e audit" > "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/data/setup-fatto"
 fi
-cat ~/.claude/data/setup-fatto 2>/dev/null && echo "SETUP GIÀ FATTO" || echo "setup mai finito"
-[ -s ~/.claude/session-env/setup-fase ] && echo "ultima fase finita: $(head -c 8 ~/.claude/session-env/setup-fase)"
+cat "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/data/setup-fatto" 2>/dev/null && echo "SETUP GIÀ FATTO" || echo "setup mai finito"
+[ -s "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/session-env/setup-fase" ] && echo "ultima fase finita: $(head -c 8 "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/session-env/setup-fase")"
 ```
 
 `SETUP GIÀ FATTO`, anche "dedotto", vuol dire che una FASE 9 è già riuscita: è il caso della verifica.
@@ -416,7 +416,7 @@ bash ~/.claude/skills/system-audit/audit.sh
 - Senza FAIL, lascia il segno che la FASE 0 legge e togli quello per ripartire:
 
 ```bash
-mkdir -p ~/.claude/data && date +%Y-%m-%d > ~/.claude/data/setup-fatto && rm -f ~/.claude/session-env/setup-fase
+mkdir -p "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/data" && date +%Y-%m-%d > "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/data/setup-fatto" && rm -f "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/session-env/setup-fase"
 ```
 
 ---
