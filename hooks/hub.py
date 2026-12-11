@@ -102,6 +102,11 @@ TABELLA = {
     ],
 }
 
+# Gli hook di `pre` che danno solo un promemoria e non decidono mai: se non finiscono in tempo si perde il
+# promemoria, non una guardia, e non si chiede conferma. L'11/12/2026 memory-comando.py (tetto 1 s) ha fatto
+# comparire 8 conferme in un giorno su un Windows carico. hub.log lo segna lo stesso.
+SUGGERIMENTI = {"hooks/memory-comando.py"}
+
 # Il timeout di hub in settings.json, per voce: il tetto complessivo parte da qui.
 TETTO_VOCE = {"pre": 30, "post": 30, "postfail": 15, "prompt": 10}
 MARGINE = 1.5
@@ -387,6 +392,8 @@ def main(argv):
         nome = os.path.relpath(percorso, RADICE).replace(os.sep, "/")
         resta = fine_totale - time.monotonic()
         if resta <= 0:
+            if nome in SUGGERIMENTI:
+                continue
             if voce == "pre":
                 raccolta.aggiungi_decisione("ask", _senza_tempo(nome))
             break
@@ -409,7 +416,8 @@ def main(argv):
             if voce == "pre":
                 # Un deny già stampato prima dell'interruzione vale ancora; l'ask copre il resto.
                 raccolta.aggiungi(0, out, b"")
-                raccolta.aggiungi_decisione("ask", _senza_tempo(nome))
+                if nome not in SUGGERIMENTI:
+                    raccolta.aggiungi_decisione("ask", _senza_tempo(nome))
             in_corso[0] = None
             continue
         if codice not in (0, 2):
