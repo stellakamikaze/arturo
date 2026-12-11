@@ -48,7 +48,8 @@ VIRGOLETTA = '”'  # in UTF-8 è E2 80 9D: 0x9D non esiste in cp1252
 
 def ambiente(casa: Path, **extra: str) -> dict:
     env = dict(os.environ)
-    for k in ("PYTHONUTF8", "PYTHONIOENCODING", "ARTURO_MEMORIA"):
+    for k in ("PYTHONUTF8", "PYTHONIOENCODING", "ARTURO_MEMORIA",
+              "HC_TERMINAL_ID", "CLAUDE_JOB_DIR", "CLAUDE_CODE_SESSION_ID"):  # lo stato andrebbe sul terminale vero
         env.pop(k, None)
     env.update(HOME=str(casa), USERPROFILE=str(casa), PYTHONDONTWRITEBYTECODE="1",
                PYTHONIOENCODING="cp1252", PYTHONUTF8="0", **extra)

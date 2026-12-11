@@ -11,6 +11,8 @@ if [[ -n "${ARTURO_CODICE:-}" ]]; then
   export PATH
 fi
 unset ARTURO_CODICE CLAUDE_PLUGIN_ROOT CLAUDE_ENV_FILE
+# Neppure il terminale della sessione: gli hook di prova ci scrivevano lo stato, e Volta suonava (11/12/2026).
+unset HC_TERMINAL_ID CLAUDE_JOB_DIR CLAUDE_CODE_SESSION_ID
 # --rossi rifà solo i lavori rossi dell'ultimo giro (tests/esegui_gate.py); --toccati fa girare solo i
 # lavori con una fonte fra i file cambiati. Servono a chi corregge, e stampano PARZIALE perché un
 # rilascio vuole un giro completo verde (docs/manutenzione.md). Le controprove con banco, fonti e base

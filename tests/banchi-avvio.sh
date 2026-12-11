@@ -51,6 +51,8 @@ fi
 
 # I banchi non devono rilanciare se stessi da una session-start di prova.
 export ARTURO_BANCHI_AVVIO=0 ARTURO_TELEMETRIA=0 PYTHONDONTWRITEBYTECODE=1
+# Gli hook di prova non scrivono lo stato sul terminale della sessione che si apre (11/12/2026).
+unset HC_TERMINAL_ID CLAUDE_JOB_DIR CLAUDE_CODE_SESSION_ID
 TMPDIR_ORIGINALE="${TMPDIR:-/tmp}"
 export TMPDIR="$LAVORO"
 
