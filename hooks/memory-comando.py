@@ -11,6 +11,8 @@ Costo: gira su ogni Bash, quindi legge solo un indice in cache (cache/melchior-c
 si rifà quando manca, quando è più vecchio di RIFAI_DOPO secondi, o quando una nota indicizzata cambia:
 una nota nuova con `comando:` entra al giro dopo (al massimo RIFAI_DOPO secondi). Tetto 1 s in hub.py.
 Le note in _archive non entrano: la lezione prima del comando vale solo per le vive.
+Le note vengono da tutte le radici del richiamo (dall'11/12/2026): data/memory, le memory/ dei progetti
+e le cartelle aggiunte, con la stessa cache dei testi. Prima contava solo data/memory.
 Qualunque guasto esce 0 in silenzio.
 """
 import json
@@ -27,7 +29,7 @@ STATE_DIR = mm.CLAUDE_DIR / "session-env"
 TESTO_LEN = 220
 MAX_NOTE = 2
 RIFAI_DOPO = 3600
-FORMA = 1
+FORMA = 2
 
 
 def taglia(testo, n):
@@ -40,18 +42,12 @@ def taglia(testo, n):
 def costruisci():
     """[(regex, nome, regola, dove, percorso, mtime)] da tutte le note vive col campo comando:."""
     out = []
-    radice = mm.MEMORY_DIR
-    if not radice.is_dir():
-        return out
-    for p in sorted(radice.rglob("*.md")):
-        rel = p.relative_to(radice).parts
-        if any(x.startswith(("_", ".")) for x in rel):
+    for p, testo in sorted(mm._note_texts()):
+        if "comando:" not in testo:
             continue
         try:
-            testo = p.read_text(encoding="utf-8", errors="replace")
+            mtime = p.stat().st_mtime
         except OSError:
-            continue
-        if "comando:" not in testo:
             continue
         fm = mm.parse_frontmatter_simple(testo)
         regola = taglia(mm.campo(fm, "regola") or mm.campo(fm, "description") or "", TESTO_LEN)
@@ -62,7 +58,7 @@ def costruisci():
             except re.error:
                 continue  # un'espressione rotta non ferma le altre
             if len(r) >= 4:
-                out.append((r, p.stem, regola, mm.breve(p), str(p), p.stat().st_mtime))
+                out.append((r, p.stem, regola, mm.breve(p), str(p), mtime))
     return out
 
 
@@ -101,26 +97,27 @@ def main():
     seen_file = STATE_DIR / f"comando-{sid}.seen" if sid else None
     seen = set()
     if seen_file and seen_file.is_file():
-        seen = set(seen_file.read_text(encoding="utf-8").split())
+        seen = set(seen_file.read_text(encoding="utf-8").splitlines())
     trovate = []
-    for r, nome, regola, dove, _p, _m in indice():
-        if nome in seen or nome in {t[0] for t in trovate}:
+    # Il "già vista" va per percorso: due progetti possono avere una nota con lo stesso nome.
+    for r, nome, regola, dove, percorso, _m in indice():
+        if dove in seen or dove in {t[2] for t in trovate}:
             continue
         if re.search(r, comando, re.I):
-            trovate.append((nome, regola, dove))
+            trovate.append((nome, regola, dove, percorso))
             if len(trovate) >= MAX_NOTE:
                 break
     if not trovate:
         return 0
     righe = ["MEMORIA (prima del comando): questo comando ha già una lezione scritta."]
-    righe += [f"- {nome}: {regola} → {dove}" for nome, regola, dove in trovate]
+    righe += [f"- {nome}: {regola} → {dove}" for nome, regola, dove, _p in trovate]
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse",
                                              "additionalContext": "\n".join(righe)}}, ensure_ascii=False))
     if seen_file:
         try:
             STATE_DIR.mkdir(parents=True, exist_ok=True)
             with seen_file.open("a", encoding="utf-8") as fh:
-                fh.write("".join(f"{t[0]}\n" for t in trovate))
+                fh.write("".join(f"{t[2]}\n" for t in trovate))
         except OSError:
             pass
         limite = time.time() - 7 * 86400  # session-end conosce solo i retrieve-*.seen
@@ -131,7 +128,8 @@ def main():
             except OSError:
                 pass
     origine = "sub" if payload.get("agent_id") else "main"
-    mm.append_access([f"{t[0]}.md" for t in trovate], "comando", extra=(sid[:8], origine))
+    # nel registro entrano solo le note di data/memory, come nel richiamo
+    mm.append_access([f"{t[0]}.md" for t in trovate if mm.in_memory_dir(t[3])], "comando", extra=(sid[:8], origine))
     return 0
 
 

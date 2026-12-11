@@ -24,6 +24,8 @@ RL10 tests/scelta_skill.py fa tre giri di serie e conta una richiesta come giust
      tutti (pass^k), con la media per giro e le richieste instabili a parte (21/11/2026, #6332).
 RL11 revisione del 4/12/2026, rilievo n. 55: una skill del brief della persona (prompt-master), aperta col tool
      Skill o scritta a mano, non lascia il segno .skill, e la skill di lavoro aperta dopo resta quella segnata.
+RL12 (11/12/2026, #7488) una prova di tests/scelta_skill.py gira a memoria spenta e toglie la cartella vuota
+     aperta in projects/; una cartella con dentro qualcosa resta.
 
 Sulla base 0c1daea ogni controllo deve fallire con un AssertionError che comincia con il suo codice.
 """
@@ -33,6 +35,7 @@ import argparse
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -346,9 +349,46 @@ def test_rl11(repo: Path) -> None:
         pulisci(radice)
 
 
+def test_rl12(repo: Path) -> None:
+    script = repo / "tests" / "scelta_skill.py"
+    assert script.is_file(), "RL12 manca tests/scelta_skill.py"
+    spec = importlib.util.spec_from_file_location("scelta_rl12", script)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    radice = casa()
+    vere = modulo.subprocess.run, os.environ.get("CLAUDE_CONFIG_DIR")
+    visto: dict = {}
+
+    def finto(comando, cwd=None, env=None, **_resto):
+        visto["env"] = env
+        visto["progetto"] = radice / "projects" / re.sub(r"[^A-Za-z0-9]", "-", os.path.realpath(str(cwd)))
+        visto["progetto"].mkdir(parents=True)
+        if visto.get("piena"):
+            (visto["progetto"] / "nota.md").write_text("x", encoding="utf-8")
+        return subprocess.CompletedProcess(comando, 0, "", "")
+
+    try:
+        os.environ["CLAUDE_CONFIG_DIR"] = str(radice)
+        modulo.subprocess.run = finto
+        voce = {"prompt": "x", "atteso": False}
+        modulo.prova(2, voce, radice, None, 1, "monitor")
+        assert visto["env"].get("ARTURO_MEMORIA") == "0", "RL12 la prova scrive nel registro vero della memoria"
+        assert not visto["progetto"].exists(), "RL12 resta la cartella vuota della prova in projects/"
+        visto["piena"] = True
+        modulo.prova(2, voce, radice, None, 1, "monitor")
+        assert (visto["progetto"] / "nota.md").is_file(), "RL12 la pulizia tocca una cartella con dentro qualcosa"
+    finally:
+        modulo.subprocess.run = vere[0]
+        if vere[1] is None:
+            os.environ.pop("CLAUDE_CONFIG_DIR", None)
+        else:
+            os.environ["CLAUDE_CONFIG_DIR"] = vere[1]
+        pulisci(radice)
+
+
 TESTS = {"RL01": test_rl01, "RL02": test_rl02, "RL03": test_rl03, "RL04": test_rl04, "RL05": test_rl05,
          "RL06": test_rl06, "RL07": test_rl07, "RL08": test_rl08, "RL09": test_rl09, "RL10": test_rl10,
-         "RL11": test_rl11}
+         "RL11": test_rl11, "RL12": test_rl12}
 
 
 def main() -> int:

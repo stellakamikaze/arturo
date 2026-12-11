@@ -13,6 +13,15 @@ modo di lavorare.
 
 ---
 
+## 2026-12-11 — Le lezioni sugli errori arrivano da tutta la memoria
+
+**Cosa cambia**: quando un comando sbaglia, o sta per sbagliare, Arturo ricorda a Claude la lezione già scritta. Prima
+guardava solo le note di una cartella. Ora guarda anche quelle che Claude scrive nei singoli progetti.
+
+**Il principio dietro**: una lezione serve solo se arriva prima di rifare lo stesso errore.
+
+---
+
 ## 2026-12-11 — Le migliorie si fanno, i gesti si spiegano
 
 **Cosa cambia**:
