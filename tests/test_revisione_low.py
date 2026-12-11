@@ -100,7 +100,7 @@ def test_l03(repo: Path) -> None:
     got = avviso_novita(repo, "2026-09-13 — Terza\n", None, "2020-W01\n")
     assert "3 aggiornamenti" in got, f"L03 ricordata una settimana fa, l'avviso torna, avviso={got!r}"
     novita = read(repo / "commands" / "novita.md")
-    assert '>> ~/.claude/session-env/novita-viste' in novita, "L03 /novita non segna le entry una per una"
+    assert '>> "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/session-env/novita-viste"' in novita, "L03 /novita non segna le entry una per una"
     assert "novità AAAA-MM-GG — Titolo" in novita, "L03 /novita non passa allo sparring l'intestazione dell'entry"
     assert "novità AAAA-MM-GG — Titolo" in read(repo / "commands" / "sparring.md"), "L03 /sparring non sa partire da un'entry precisa"
 

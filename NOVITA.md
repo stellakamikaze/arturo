@@ -13,6 +13,17 @@ modo di lavorare.
 
 ---
 
+## 2026-12-11 — La tua voce si trova anche con una config tua
+
+**Cosa cambia**:
+- Se tieni la config in una cartella diversa da `~/.claude`, `/voce` e la skill `humanizer` trovano la voce che hai
+  già salvato. Prima dicevano che mancava e rifacevano l'intervista (segnalazione n. 147 e segnalazione n. 148).
+- Lo stesso vale per i segni di `/setup` e `/novita`.
+
+**Il principio dietro**: i tuoi file stanno dove hai scelto tu.
+
+---
+
 ## 2026-12-11 — Il commit a richiesta e l'ordine delle tabelle
 
 **Cosa cambia**:

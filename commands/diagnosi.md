@@ -24,7 +24,7 @@ parte solo dopo il sì della persona, e nessun file si cancella: si sposta, o re
 ```bash
 python3 ~/.claude/hooks/controlla-config.py ~/.claude; echo "config rc=$?"
 python3 ~/.claude/hooks/deriva.py ~/.claude
-head -3 ~/.claude/cache/banchi-ultimo-esito.txt 2>/dev/null || echo "banchi: nessun esito salvato"
+head -3 "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/cache/banchi-ultimo-esito.txt" 2>/dev/null || echo "banchi: nessun esito salvato"
 # I FAIL e i WARN stanno anche nelle prime righe: tail li tagliava (DIA-4).
 bash ~/.claude/skills/system-audit/audit.sh 2>&1 | grep -E '^(FAIL|WARN) |^Totali:'
 claude doctor 2>&1 | tail -20
