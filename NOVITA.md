@@ -13,6 +13,17 @@ modo di lavorare.
 
 ---
 
+## 2026-12-11 — La conferma di una cancellazione dice quanti file spariscono
+
+**Cosa cambia**: quando un comando cancella una cartella, la domanda comincia dall'effetto: "Cancella 14 file
+(2,3 MB), modificati fino a oggi". Prima diceva solo il comando e il percorso. Su una cartella enorme o in rete
+il conto si ferma dopo mezzo secondo e la domanda dice "almeno".
+
+**Il principio dietro**: chi usa Arturo spesso non legge la shell. Per dire sì o no serve sapere cosa si perde,
+non come si chiama il comando.
+
+---
+
 ## 2026-12-10 — L'avvio dice cosa ferma la sync e la rotazione; arturo permessi
 
 **Cosa cambia**:

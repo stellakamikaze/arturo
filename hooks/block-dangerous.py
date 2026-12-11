@@ -58,13 +58,17 @@ Fail-open su parsing (i casi catastrofici su path root restano nei deny).
 """
 import bisect
 import collections
+import datetime
 import json
 import re
 import sys
 import os
 import signal
 import shlex
+import stat
 import subprocess
+import threading
+import time
 import importlib.util
 import fnmatch
 import glob
@@ -2290,6 +2294,76 @@ def _temporaneo(p):
                 continue  # i file di una HOME che sta in una cartella temporanea: i banchi
             return True
     return False
+
+
+# Quanto conta _effetto: il tempo e i file. Oltre, la conferma dice "almeno".
+EFFETTO_SECONDI = 0.5
+EFFETTO_MAX = 20000
+
+
+def _misura(percorsi, esito, scade):
+    """Riempie esito con file, byte e data più recente dei percorsi. Non segue i link: rm non li segue."""
+    pila = list(percorsi)
+    while pila:
+        if time.monotonic() > scade or esito["file"] >= EFFETTO_MAX:
+            esito["parziale"] = True
+            break
+        p = pila.pop()
+        try:
+            st = os.lstat(p)
+            if stat.S_ISDIR(st.st_mode):
+                with os.scandir(p) as voci:
+                    pila.extend(v.path for v in voci)
+                continue
+        except OSError:
+            continue
+        esito["file"] += 1
+        esito["byte"] += st.st_size
+        esito["ultimo"] = max(esito["ultimo"], st.st_mtime)
+    esito["finito"] = True
+
+
+def _effetto(percorsi):
+    """L'effetto di una cancellazione, per chi non legge la shell (#6325): "Cancella 14 file (2,3 MB), l'ultimo
+    modificato oggi. ". Stringa vuota se non si sa. Il conto gira in un thread che non si aspetta oltre
+    EFFETTO_SECONDI: una cartella in rete, o una ferma sul permesso Documenti di macOS, non ferma la guardia."""
+    try:
+        veri = []
+        for p in percorsi:
+            if p:
+                veri += glob.glob(p) if any(c in p for c in "*?[") and not os.path.lexists(p) else [p]
+        # Un percorso dentro un altro dell'elenco si conta una volta.
+        veri = sorted({os.path.normpath(p) for p in veri})
+        veri = [p for p in veri if not any(q != p and p.startswith(q.rstrip(os.sep) + os.sep) for q in veri)]
+    except Exception:
+        return ""
+    esito = {"file": 0, "byte": 0, "ultimo": 0.0, "parziale": False, "finito": False}
+    conto = threading.Thread(target=_misura, args=(veri, esito, time.monotonic() + EFFETTO_SECONDI), daemon=True)
+    conto.start()
+    conto.join(EFFETTO_SECONDI + 0.2)
+    quanti = esito["file"]
+    if not quanti:
+        return ""
+    parziale = esito["parziale"] or not esito["finito"]
+    peso, unita = float(esito["byte"]), "byte"
+    for unita in ("byte", "KB", "MB", "GB"):
+        if peso < 1000 or unita == "GB":
+            break
+        peso /= 1000
+    misura = f"{peso:.0f}" if unita == "byte" or peso >= 10 else f"{peso:.1f}".replace(".", ",")
+    frase = f"Cancella {'almeno ' if parziale else ''}{quanti} file ({misura} {unita})"
+    if not parziale:  # su un conto a metà il file più recente può mancare
+        quando = datetime.date.fromtimestamp(esito["ultimo"])
+        giorni = (datetime.date.today() - quando).days
+        data = {0: "oggi", 1: "ieri"}.get(giorni, f"il {quando.day}/{quando.month}/{quando.year}")
+        frase += f", modificat{'o' if quanti == 1 else 'i'} {'' if quanti == 1 else 'fino a '}{data}"
+    return frase + ". "
+
+
+def _effetto_rm(targets, base_cwd):
+    """_effetto sui bersagli di un rm, senza quelli che si ricreano da soli."""
+    percorsi = [_resolve(t, base_cwd) if t not in BARE_TARGETS else base_cwd for t in (targets or ["."])]
+    return _effetto([p for p in percorsi if p and not (_rigenerabile(p) or _temporaneo(p))])
 
 
 def _rigenerabile(p):
@@ -4728,7 +4802,7 @@ def main() -> int:
                     )
                 if _is_protected_tree(p):
                     return _ask("rm-protetto",
-                        f"rm ricorsivo su un percorso protetto ({p}): memoria, "
+                        f"{_effetto_rm(targets, base_cwd)}rm ricorsivo su un percorso protetto ({p}): memoria, "
                         "progetti o config di Claude Code. Irreversibile: dal terminale "
                         "non passa dal cestino. Conferma solo se vuoi davvero cancellarlo."
                     )
@@ -4739,7 +4813,7 @@ def main() -> int:
                     )
                 if not (_rigenerabile(p) or _temporaneo(p)):
                     return _ask("rm-cartella",
-                        f"rm ricorsivo su una cartella ({p}). Dal terminale non passa "
+                        f"{_effetto_rm(targets, base_cwd)}rm ricorsivo su una cartella ({p}). Dal terminale non passa "
                         "dal cestino: se dentro c'è lavoro tuo, lo perdi. Conferma solo "
                         "se vuoi davvero cancellarla."
                     )
@@ -4775,7 +4849,7 @@ def main() -> int:
             if _is_protected_tree(p) or not (_rigenerabile(p) or _temporaneo(p)) or \
                     _is_protected_tree(reale) or not (_rigenerabile(reale) or _temporaneo(reale)):
                 return _ask("rmtree-cartella",
-                    f"{chi} su una cartella ({p}): la cancella intera, senza cestino. Se dentro "
+                    f"{_effetto([p])}{chi} su una cartella ({p}): la cancella intera, senza cestino. Se dentro "
                     "c'è lavoro tuo, lo perdi. Conferma solo se vuoi davvero cancellarla."
                 )
     except Exception:
