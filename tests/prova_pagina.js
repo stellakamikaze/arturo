@@ -65,7 +65,8 @@ async function main() {
       { stdio: "ignore", env: { ...process.env, USERPROFILE: process.env.ARTURO_USERPROFILE_VERO || process.env.USERPROFILE } });
     FIGLI.push(chrome);
     let porta = 0;
-    for (let i = 0; i < 100 && !porta; i += 1) {
+    // 30 secondi: coi lavori in parallelo del gate su Windows 10 non bastavano, due volte di fila (11/12/2026).
+    for (let i = 0; i < 300 && !porta; i += 1) {
       try { porta = Number(fs.readFileSync(path.join(profilo, "DevToolsActivePort"), "utf8").split("\n")[0]); } catch (e) { /* non ancora */ }
       if (!porta) { await attendi(100); }
     }
