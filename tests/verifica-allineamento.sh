@@ -189,8 +189,8 @@ BANCHI=(
   test_protect_locale_2026_10_30.py
   test_hook_sessione_2026_10_30.py
   test_sync_merge_2026_10_30.py
-  test_fine_profilo_2026_10_30.py
-  test_fine_coda_2026_10_30.py
+  test_fine_profilo.py
+  test_fine_coda.py
   test_fonte_task_2026_10_30.py
   test_progetti_memoria_2026_11_11.py
   # arturo progetti rinomina: un progetto cambia nome in un passo, il nome vecchio resta valido (proposta n. 90, #6095).
@@ -337,7 +337,7 @@ BANCHI=(
   # La verifica dei rilasci accetta solo firme SSH (21/11/2026, #6258, rilievo S1 della revisione del 20/11).
   test_firme_ssh_2026_11_21.py
   # Commit e push della coda di /fine passano dal controllo dei segreti (21/11/2026, #6249, rilievi A2 e A3).
-  test_fine_coda_segreti_2026_11_21.py
+  test_fine_coda_segreti.py
   # Con git -C la guardia dei segreti legge solo i file del git add, e il -C vale solo per il suo git (22/11/2026, #6289).
   test_pathspec_c_2026_11_22.py
   # Il campo if sugli hook che non c'entrano col comando: gws-esito e block-dangerous dopo (22/11/2026, #6327).
@@ -576,8 +576,8 @@ BASELINE=(
   "test_hook_sessione_2026_10_30.py 749e18d radice"
   "test_sync_merge_2026_10_30.py 749e18d radice"
   # F0 L3 (30/10/2026): profilo degli handoff, celle, gitleaks, idee in memoria, retention con elenco.
-  "test_fine_profilo_2026_10_30.py 0a4f73f radice"
-  "test_fine_coda_2026_10_30.py 875109c radice"
+  "test_fine_profilo.py 0a4f73f radice"
+  "test_fine_coda.py 875109c radice"
   # F0 L4 (30/10/2026): la fonte dei task da bin/fonte-task.local e gli argomenti di /inizio su stdin.
   "test_fonte_task_2026_10_30.py ba61272 radice"
   # Strati F1 (2/11/2026): guardie, avvio e telemetria trovano il codice fuori da ~/.claude. 94db031, il dev prima.
@@ -694,7 +694,7 @@ BASELINE=(
   # Un tag firmato PGP passa dal portachiavi della persona (21/11/2026, #6258). ff920f0, il dev prima.
   "test_firme_ssh_2026_11_21.py ff920f0"
   # La coda di /fine committa e spinge senza guardia dei segreti (21/11/2026, #6249). 6132caf, il dev prima.
-  "test_fine_coda_segreti_2026_11_21.py 6132caf radice"
+  "test_fine_coda_segreti.py 6132caf radice"
   # Con git -C la guardia legge tutti i file nuovi, e il -C sposta il repository dei comandi dopo (#6289). de04b3b, il dev prima.
   "test_pathspec_c_2026_11_22.py de04b3b"
   # Il campo if sugli hook (22/11/2026, #6327): gws-esito e block-dangerous dopo partono a ogni Bash. a1f5927, il dev prima.

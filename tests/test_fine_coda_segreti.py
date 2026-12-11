@@ -26,7 +26,7 @@ import tempfile
 from pathlib import Path
 
 QUI = Path(__file__).resolve().parent
-_spec = importlib.util.spec_from_file_location("banco_fine_coda", QUI / "test_fine_coda_2026_10_30.py")
+_spec = importlib.util.spec_from_file_location("banco_fine_coda", QUI / "test_fine_coda.py")
 fc = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(fc)
 
