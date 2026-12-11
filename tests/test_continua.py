@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CN01-CN10: hooks/continua.py, la sessione continua da sola quando il passo dopo è di Claude (24/11/2026).
+"""CN01-CN13: hooks/continua.py, la sessione continua da sola quando il passo dopo è di Claude (24/11/2026).
 
 Su Stop l'hook legge l'ultimo testo di Claude (hooks/fine_turno.py, comune con carta-sessione.py) e, se la
 fine dice che il passo è di Claude e non chiede niente alla persona, risponde decision "block". Ogni caso
@@ -35,11 +35,13 @@ CN11 una notifica di Claude Code non azzera il conto (revisione del 4/12/2026, r
      l'output di un `!comando` lasciano il tetto pieno. Il filtro è fine_turno.BUSTA, comune con inject-now.py.
 CN12 una sessione claude --bg ha solo CLAUDE_JOB_DIR, senza HC_TERMINAL_ID (7/12/2026): a fine turno Herdr riceve
      "done", o "working" con un task in volo. Dalla 0.2.26 l'hook usciva prima, e Volta la mostrava sempre al lavoro.
+CN13 il commit a richiesta (11/12/2026, segnalazione n. 141): se il CLAUDE.md della persona o del progetto vuole un ok
+     prima di commit o push, la chiusura che lo chiede tace. Senza quella regola, o con "senza chiedere", blocca.
 
 --avvelena rompe ogni regola su una copia di hooks/ ed esce 0 solo se ogni rottura fa rosso i suoi casi.
 Il primo veleno è PASSO_MIO sempre vero e nessun filtro (decidi dà sempre "continua"): CN01-CN04 rossi.
 Sulla base 067606f (il ramo di hub prima di continua.py) sono tutti rossi: l'hook non c'è. Sulla base be7c688
-(il dev prima della revisione del 4/12/2026) sono rossi CN11 e CN12.
+(il dev prima della revisione del 4/12/2026) sono rossi CN11, CN12 e CN13.
 Solo libreria standard. Nessun modello.
 """
 from __future__ import annotations
@@ -55,8 +57,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from salti_windows import dichiara  # noqa: E402
 
-CASI = ["CN01", "CN02", "CN03", "CN04", "CN05", "CN06", "CN07", "CN08", "CN09", "CN10", "CN11", "CN12"]
-DISCRIMINANTI = {"067606f": list(CASI), "be7c688": ["CN01", "CN09", "CN11", "CN12"]}
+CASI = ["CN01", "CN02", "CN03", "CN04", "CN05", "CN06", "CN07", "CN08", "CN09", "CN10", "CN11", "CN12", "CN13"]
+DISCRIMINANTI = {"067606f": list(CASI), "be7c688": ["CN01", "CN09", "CN11", "CN12", "CN13"]}
 MOTIVO = ("Il passo dopo è tuo e reversibile: eseguilo ora, nello stesso turno. "
           "Se tocca un freno, fermati e dillo.")
 FILE_VELENO = ("continua.py", "fine_turno.py", "hub.py")  # i file che i veleni rompono
@@ -134,12 +136,14 @@ class Lab:
         self.env["ARTURO_HUB_TABELLA"] = str(tabella)
 
     def stop(self, sid: str, testo: str | None = None, trascrizione: Path | None = None, attivo: bool = False,
-             grezzo: bytes | None = None, extra_env: dict | None = None):
+             grezzo: bytes | None = None, extra_env: dict | None = None, cwd: Path | None = None):
         evento = {"hook_event_name": "Stop", "session_id": sid, "stop_hook_active": attivo}
         if testo is not None:
             evento["last_assistant_message"] = testo
         if trascrizione is not None:
             evento["transcript_path"] = str(trascrizione)
+        if cwd is not None:
+            evento["cwd"] = str(cwd)
         env = dict(self.env, **(extra_env or {}))
         dati = grezzo if grezzo is not None else json.dumps(evento).encode("utf-8")
         return subprocess.run([sys.executable, "-B", str(self.hooks / "continua.py")], input=dati, env=env,
@@ -500,8 +504,33 @@ def cn09(lab: Lab) -> str | None:
     return None
 
 
+def cn13(lab: Lab) -> str | None:
+    chiusure = ["Banchi verdi. Rispondi ok e faccio commit e push.",
+                "Banchi verdi, dammi l'ok per commit e push. Prossimo passo: commit e push, faccio io."]
+    progetto = lab.casa / "progetto" / "sotto"
+    progetto.mkdir(parents=True)
+    vogliono = ["- Commit e push solo dopo il mio ok.", "- Mai un commit senza il mio ok.",
+                "- Prima di ogni push chiedi conferma.", "- Senza il mio consenso niente push."]
+    liberi = ["", "- Ogni lavoro verificato finisce in commit e push, senza chiedere.",
+              "- Per il commit non serve chiedere conferma.", "- Chiedi prima di cancellare. I commit li fai tu."]
+    for dove in (lab.orsa, progetto.parent):
+        f = dove / "CLAUDE.md"
+        for k, regole in ((True, vogliono), (False, liberi)):
+            for i, regola in enumerate(regole):
+                f.write_text(regola + "\n", encoding="utf-8")
+                for j, testo in enumerate(chiusure):
+                    zitto = tace(lab.stop(f"k{dove.name.strip('.')}{k}{i}{j}", testo, cwd=progetto))
+                    if zitto != k:
+                        return f"CN13 ROSSO: con la regola {regola!r} la chiusura {testo[:40]!r} {'tace' if zitto else 'blocca'}"
+        f.unlink()
+    (lab.orsa / "CLAUDE.md").write_text(vogliono[0] + "\n", encoding="utf-8")
+    if tace(lab.stop("k-altro", "Banchi verdi. Il prossimo passo è mio: la misura dell'avvio.", cwd=progetto)):
+        return "CN13 ROSSO: la regola sul commit spegne anche un passo che non è un commit"
+    return None
+
+
 FUNZIONI = {"CN01": cn01, "CN02": cn02, "CN03": cn03, "CN04": cn04, "CN05": cn05, "CN06": cn06, "CN07": cn07,
-            "CN08": cn08, "CN09": cn09, "CN10": cn10, "CN11": cn11, "CN12": cn12}
+            "CN08": cn08, "CN09": cn09, "CN10": cn10, "CN11": cn11, "CN12": cn12, "CN13": cn13}
 
 
 def prova(hooks: Path) -> list:
@@ -529,17 +558,22 @@ VELENI = [
     ({"CN03"}, "continua.py", '    if RINVIO.search(righe_del_passo(fine)):\n        return "rinvio"\n', ''),
     ({"CN01"}, "continua.py", '    if RINVIO.search(righe_del_passo(fine)):\n', '    if RINVIO.search(fine):\n'),
     ({"CN04"}, "continua.py", '    if RUOTO.search(fine):\n        return "rotazione"\n', ''),
-    ({"CN04"}, "continua.py", '    if decidi(testo) != "continua" or ruota_nel_turno(strumenti):\n',
-     '    if decidi(testo) != "continua":\n'),
+    ({"CN04"}, "continua.py", '    if frenato or decidi(testo) != "continua" or ruota_nel_turno(strumenti):\n',
+     '    if frenato or decidi(testo) != "continua":\n'),
     # La chiusura (#6403): ogni forma spenta, il secondo Stop che blocca ancora, spesa e richiamo armato ignorati.
     ({"CN09"}, "continua.py", '    if passati and not ruota_nel_turno(strumenti):\n',
      '    if False:\n'),
-    ({"CN09"}, "continua.py", '    if righe_via and not SPESA.search(righe_via)', '    if False and righe_via'),
+    ({"CN09"}, "continua.py", '    if righe_via and not frenato and not SPESA.search(righe_via)', '    if False and righe_via'),
     ({"CN09"}, "continua.py", '    if promessa and not armato_nel_turno(strumenti):\n', '    if False:\n'),
-    ({"CN09"}, "continua.py", '        difetto = "niente" if attivo else chiusura(testo, strumenti)\n',
-     '        difetto = chiusura(testo, strumenti)\n'),
+    ({"CN09"}, "continua.py", '        difetto = "niente" if attivo else chiusura(testo, strumenti, frenato)\n',
+     '        difetto = chiusura(testo, strumenti, frenato)\n'),
     ({"CN09"}, "continua.py", '    if promessa and not armato_nel_turno(strumenti):\n', '    if promessa:\n'),
-    ({"CN09"}, "continua.py", '    if righe_via and not SPESA.search(righe_via)', '    if righe_via'),
+    ({"CN09"}, "continua.py", '    if righe_via and not frenato and not SPESA.search(righe_via)', '    if righe_via and not frenato'),
+    # Il commit a richiesta (segnalazione n. 141): la regola ignorata in ognuno dei due rami, o letta dove non c'è.
+    ({"CN13"}, "continua.py", '    if righe_via and not frenato and not SPESA', '    if righe_via and not SPESA'),
+    ({"CN13"}, "continua.py", '    if frenato or decidi(testo)', '    if decidi(testo)'),
+    ({"CN13"}, "continua.py", ' and (not LIBERO.search(frase) or VIETATO.search(frase))', ''),
+    ({"CN13"}, "continua.py", ' and (not LIBERO.search(frase) or VIETATO.search(frase))', ' and not LIBERO.search(frase)'),
     ({"CN09"}, "continua.py", '    if passati and not ruota_nel_turno(strumenti):\n',
      '    if passati:\n'),
     # La risposta della persona a una sessione che aspetta lei (9/12/2026): senza l'eccezione diventa 'passato'.
