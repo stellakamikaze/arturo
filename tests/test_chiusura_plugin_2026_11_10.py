@@ -554,12 +554,18 @@ def caso_pc24(repo, tmp, chiavi) -> list:
     s.agg("controlla", "--subito", FINTO_CATALOGO_GIU="1")
     fermo = float(leggi(s.file_stato).get("riuscito") or 0)
     presto = s.agg("stato")
-    s.file_stato.write_text(json.dumps(dict(leggi(s.file_stato), riuscito=time.time() - 8 * 86400,
-                                            controllato=time.time())), encoding="utf-8")
-    tardi = s.agg("stato")
+    frase = "da più di 7 giorni non riesco a controllare gli aggiornamenti"
+    # `stato` può lanciare un controllo staccato, che finisce quando vuole e riscrive lo stato finto: rosso a caso
+    # su Linux nel gate del 11/12/2026. Lo stato finto si riscrive finché quel controllo non è finito.
+    for _ in range(10):
+        s.file_stato.write_text(json.dumps(dict(leggi(s.file_stato), riuscito=time.time() - 8 * 86400,
+                                                controllato=time.time())), encoding="utf-8")
+        tardi = s.agg("stato")
+        if frase in tardi.stdout:
+            break
+        time.sleep(1)
     s.agg("controlla", "--subito")
     dopo = s.agg("stato")
-    frase = "da più di 7 giorni non riesco a controllare gli aggiornamenti"
     if not primo or fermo != primo or frase in presto.stdout or frase not in tardi.stdout or frase in dopo.stdout:
         return [f"PC24 controllo riuscito: primo {primo}, da offline {fermo}, avviso presto {frase in presto.stdout}, "
                 f"dopo 8 giorni {tardi.stdout[-160:]!r}, dopo un controllo riuscito {frase in dopo.stdout}"]
