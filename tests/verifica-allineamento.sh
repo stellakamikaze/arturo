@@ -238,6 +238,10 @@ BANCHI=(
   test_skill_origine.py
   # Una config che usa file di un'altra config (2/12/2026, #7120): PR01-PR07.
   test_profili.py
+  # Il profilo lega una config a un committente (11/12/2026, #7123): PF01-PF13.
+  test_profilo_config.py
+  # La dichiarazione d'uso dell'IA e i file che escono (11/12/2026, #7124): DI01-DI09.
+  test_dichiarazione.py
   # Percorsi fra virgolette e alla maniera di Windows nelle guardie (9/11/2026, #5096).
   test_guardie_virgolette_2026_11_09.py
   # Le forme che le guardie leggevano prima del lotto L2 del 7/11 (10/11/2026, #5097).
@@ -314,6 +318,8 @@ BANCHI=(
   test_guardie_rsync_remoto_2026_11_26.py
   # git init nella config che non è un repository chiede conferma (10/12/2026, segnalazione n. 111, #6841).
   test_guardie_git_init_config_2026_12_10.py
+  # Le guardie proteggono anche la config in CLAUDE_CONFIG_DIR, e ~/.claude resta protetta (11/12/2026, #7416).
+  test_guardie_config_dir_2026_12_11.py
   # Una chiave letta con un glob o con le graffe su cartella e nome arriva alle guardie (21/11/2026, #6279).
   test_glob_segreti_2026_11_21.py
   # Gli aggiramenti delle guardie della revisione del 20/11, rilievi S4-S10 e S13 (21/11/2026, #6259).
@@ -728,6 +734,8 @@ BASELINE=(
   "test_guardie_rsync_remoto_2026_11_26.py 062e126"
   # git init in ~/.claude con Arturo come plugin (10/12/2026, segnalazione n. 111). c83cc05, il dev prima.
   "test_guardie_git_init_config_2026_12_10.py c83cc05"
+  # Le guardie con CLAUDE_CONFIG_DIR altrove (11/12/2026, #7416). 9815eed, il dev prima.
+  "test_guardie_config_dir_2026_12_11.py 9815eed"
   # radice scritta verso una versione più vecchia del plugin (27/11/2026, HS05). c8b3a55, il dev prima.
   "test_hook_sessione_2026_10_30.py c8b3a55 radice"
   # cmp install.sh con un download bloccato come esecuzione (30/11/2026, segnalazione n. 114). 884c1fd, il dev prima.
@@ -789,6 +797,10 @@ VELENI=(
   test_skill_origine.py
   # Profili (2/12/2026, #7120): senza il riconoscimento delle config il collegamento all'altra tace (PR02).
   test_profili.py
+  # Il profilo della config (11/12/2026, #7123): una regola tolta per volta, PF02-PF13 rossi.
+  test_profilo_config.py
+  # La dichiarazione (11/12/2026, #7124): una regola tolta per volta, DI01-DI08 rossi.
+  test_dichiarazione.py
   # Strati F3 (5/11/2026): senza la verifica del tag Claude Code installa un tag non firmato (FD06).
   test_fiducia_2026_11_05.py
   # Strati F4 (5/11/2026): una migrazione che non torna indietro da sola lascia il plugin installato (MG06).

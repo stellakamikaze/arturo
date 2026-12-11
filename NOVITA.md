@@ -32,6 +32,35 @@ modo di lavorare.
   accenti e punti (segnalazione n. 142). Vale per il controllo delle sessioni di prova e per altri 16 script.
 
 **Il principio dietro**: un difetto trovato in uno script si cerca in tutti quelli fatti allo stesso modo.
+## 2026-12-11 — La dichiarazione d'uso dell'IA per un cliente
+
+**Cosa cambia**:
+- Chiedi "prepara la dichiarazione d'uso dell'IA per questa consegna" e Claude scrive la pagina: dove c'è IA, con
+  quale strumento, chi ha controllato. Ti chiede solo ciò che non può sapere. È la skill `dichiarazione`.
+- La pagina dice sempre la copertura, per esempio "3 file fuori registro". Prompt, script e metodo non ci entrano.
+- `arturo dichiarazione controlla` cerca nei file che escono il tuo nome, la cartella di casa e le tracce del
+  metodo. `pulisci` li toglie da una copia di docx, xlsx, pptx e png.
+- Le marcature di provenienza dell'IA (Content Credentials) restano sempre nel file.
+
+Il registro delle scritture sta in `data/provenienza/`, sul tuo computer, e nasce quando lanci il comando.
+
+**Il principio dietro**: chi compra un lavoro ha diritto di sapere dove c'è IA. Come l'hai usata è mestiere tuo.
+
+---
+
+## 2026-12-11 — Due config sullo stesso computer, ognuna col suo profilo
+
+**Cosa cambia**:
+- `arturo profili lega --committente NOME` lega una config di Claude Code a un committente e all'account con cui
+  sei entrato. Con `--vieta` dici quali cartelle quella config non deve leggere.
+- Se apri la sessione con l'account o nella cartella sbagliata, l'avvio lo dice con una riga PROFILO. Con
+  `--rigido` la sessione si ferma.
+- Claude non legge né modifica i file di un altro committente, né con Read né dalla shell.
+
+Senza profilo non cambia niente.
+
+**Il principio dietro**: con due account sullo stesso computer basta una cartella sbagliata per portare testi
+personali nell'account dell'azienda. Il controllo sta prima della lettura, perché dopo il testo è già uscito.
 
 ---
 
