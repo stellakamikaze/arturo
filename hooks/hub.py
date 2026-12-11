@@ -61,6 +61,8 @@ TABELLA = {
         (EDIT + "|Bash", None, "hooks/agente-worktree.py", [], 5, None),
         ("Read|Grep", None, "hooks/block-dangerous.py", [], 10, None),
         (EDIT, None, "hooks/protect_claude_md.py", [], 20, None),
+        # Il profilo della config (#7123): niente letture verso la config o le cartelle di un altro committente.
+        (EDIT + "|Read|Grep|Bash|Monitor", None, "hooks/profilo.py", [], 5, None),
         # Il dispatcher delle guardie di Bash (dispatcher.py, ex bash-dispatcher.sh): ha un suo tetto di 25 s,
         # e oltre chiede conferma. In settings.json la voce di Bash ha la coda che chiede anche se hub muore.
         # Il tetto di hub è 26 s, sotto i 28,5 del complessivo: fino al 4/12/2026 era 30 e non scattava mai.
@@ -97,6 +99,8 @@ TABELLA = {
     # inject-now.py (ex inject-now.sh, #6492 B4) e il ricordo della memoria: prima due processi più fino a 7
     # python3 avviati da inject-now.sh, a ogni messaggio.
     "prompt": [
+        # Prima di tutti: col profilo rigido che non torna il messaggio si ferma (#7123).
+        ("", None, "hooks/profilo.py", [], 3, None),
         ("", None, "hooks/inject-now.py", [], 4, None),
         ("", None, "hooks/memory-retrieve.py", [], 5, None),
     ],

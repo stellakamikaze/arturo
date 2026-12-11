@@ -263,7 +263,7 @@ def test_su06(b: Banco):
 ATTESI = frozenset((
     "settings*.json", ".claude.json", "hooks", "plugins/cache", "plugins/marketplaces", "firme",
     "bin/aggiornamenti.py", "bin/aggiorna-applica.sh", "arturo/radice", "arturo/rilasci.allowed_signers",
-    "arturo/*.local", "*unlock*", "CLAUDE.md", "CLAUDE.local.md", ".git/hooks", "Library/LaunchAgents",
+    "arturo/profilo.json", "arturo/*.local", "*unlock*", "CLAUDE.md", "CLAUDE.local.md", ".git/hooks", "Library/LaunchAgents",
     ".config/systemd/user", ".config/autostart", "Start Menu/Programs/Startup", "WindowsPowerShell/*profile.ps1",
     "PowerShell/*profile.ps1",
 ))
@@ -271,7 +271,7 @@ ATTESI = frozenset((
 # La scelta sta qui e non nella tabella, così cambiarla nella tabella fa rosso SU06.
 FUORI_DALLA_RISERVA = frozenset((
     "plugins/cache", "plugins/marketplaces", "firme", "bin/aggiornamenti.py", "bin/aggiorna-applica.sh",
-    "arturo/radice", "arturo/rilasci.allowed_signers", "arturo/*.local",
+    "arturo/radice", "arturo/rilasci.allowed_signers", "arturo/profilo.json", "arturo/*.local",
 ))
 # Le voci che protect_claude_md.py non copre ancora via Edit, col task che le chiude. Una voce esce da qui
 # quando il task è fatto.

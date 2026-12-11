@@ -268,6 +268,8 @@ PERCORSI_PROTETTI = (
     ("config", "file-claude", "arturo/radice", "~/.claude/arturo/radice", False),
     # L'ancora dei rilasci: fiducia.py verifica ogni aggiornamento con questa chiave.
     ("config", "file-claude", "arturo/rilasci.allowed_signers", "~/.claude/arturo/rilasci.allowed_signers", False),
+    # Il profilo della config: cambiarlo toglie i divieti di lettura verso un altro committente (#7123).
+    ("config", "file-claude", "arturo/profilo.json", "~/.claude/arturo/profilo.json", False),
     # Le preferenze della persona, comprese quelle delle guardie (strati F1, #4531): un .local può
     # allentare una guardia.
     ("config", "nome-cartella", "arturo/*.local", "~/.claude/arturo/block-dangerous.local", False),

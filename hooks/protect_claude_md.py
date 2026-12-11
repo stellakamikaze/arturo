@@ -31,6 +31,7 @@ Tre categorie, ognuna con un unlock per-sessione distinto, più il resto di ~/.c
     con questa chiave)
     ~/.claude/arturo/radice (col plugin, la barra in basso esegue il codice della cartella che nomina;
     lo scrive solo l'avvio, 4/11/2026, #4567)
+    ~/.claude/arturo/profilo.json (il profilo della config: cambiarlo toglie i divieti di lettura, #7123)
     ~/.claude/arturo/*.local (le preferenze della persona, comprese quelle delle guardie: strati F1, #4531)
     -> unlock: touch ~/.claude/config-unlock-{session_id}
 
@@ -481,6 +482,7 @@ def main():
         # L'ancora dei rilasci (finding 11): fiducia.py verifica ogni aggiornamento con questa chiave, e se manca
         # vale quella della copia da verificare.
         ancore = ('bin/aggiornamenti.py', 'bin/aggiorna-applica.sh', 'arturo/radice', 'arturo/rilasci.allowed_signers',
+                  'arturo/profilo.json',
                   'plugins/installed_plugins.json', 'plugins/known_marketplaces.json')
         is_config = under_claude and (
             re.match(r'SETTINGS.*\.JSON$', base) is not None

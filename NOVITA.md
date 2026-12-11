@@ -13,6 +13,22 @@ modo di lavorare.
 
 ---
 
+## 2026-12-11 — Due config sullo stesso computer, ognuna col suo profilo
+
+**Cosa cambia**:
+- `arturo profili lega --committente NOME` lega una config di Claude Code a un committente e all'account con cui
+  sei entrato. Con `--vieta` dici quali cartelle quella config non deve leggere.
+- Se apri la sessione con l'account o nella cartella sbagliata, l'avvio lo dice con una riga PROFILO. Con
+  `--rigido` la sessione si ferma.
+- Claude non legge né modifica i file di un altro committente, né con Read né dalla shell.
+
+Senza profilo non cambia niente.
+
+**Il principio dietro**: con due account sullo stesso computer basta una cartella sbagliata per portare testi
+personali nell'account dell'azienda. Il controllo sta prima della lettura, perché dopo il testo è già uscito.
+
+---
+
 ## 2026-12-10 — L'avvio dice cosa ferma la sync e la rotazione; arturo permessi
 
 **Cosa cambia**:

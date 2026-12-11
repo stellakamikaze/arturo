@@ -2,7 +2,10 @@
 """arturo profili: avvisa quando una config di Claude Code usa file di un'altra config (#7120).
 
   arturo profili controlla [--json]   i collegamenti della config verso fuori, con dove portano
-  arturo profili riga                 per session-start.sh: la riga PROFILI, o niente
+  arturo profili riga                 per session-start.sh: le righe PROFILI e PROFILO, o niente
+  arturo profili mostra               il profilo di questa config e se l'account e la cartella tornano
+  arturo profili lega --committente NOME [--cartella P] [--vieta P] [--rigido]
+                                      scrive il profilo, con l'organizzazione del login di adesso
 
 Nasce il 2/12/2026 dal caso di un tester con due config sullo stesso computer: una personale e una
 dell'azienda (CLAUDE_CONFIG_DIR). La config dell'azienda aveva collegamenti simbolici verso il CLAUDE.md e
@@ -18,7 +21,11 @@ la config predefinita tiene lì .claude.json, ma la config vera è ~/.claude.
 
 Due config dello stesso committente possono condividere file apposta. Le eccezioni stanno in
 <config>/arturo/collegamenti-ammessi.txt: un percorso per riga (anche con ~), # per i commenti. Un bersaglio
-dentro un percorso ammesso non dà avviso. Solo libreria standard, Python 3.8 o successivo.
+dentro un percorso ammesso non dà avviso.
+
+Il profilo (#7123) sta in <config>/arturo/profilo.json e lo applica hooks/profilo.py, che dice anche i campi.
+`lega` lo scrive una volta sola: un profilo che c'è già lo cambia la persona a mano, perché cambiarlo può
+togliere un divieto. Solo libreria standard, Python 3.8 o successivo.
 """
 from __future__ import annotations
 
@@ -29,7 +36,8 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 sys.path.insert(0, str(Path(os.path.realpath(__file__)).parent.parent / "hooks"))
-from radici import _corto, comando_arturo, radice_orsa  # noqa: E402
+import profilo as _profilo  # noqa: E402
+from radici import _corto, comando_arturo, radice_orsa, scrivi_atomico  # noqa: E402
 
 # Le parti della config dove un collegamento porta testi dentro le sessioni. Le ricorsive si visitano fino a
 # PROFONDITA livelli; le puntuali solo loro stesse.
@@ -172,16 +180,107 @@ def stampa(esito: dict, radice: Path) -> None:
             print(f"  {v['percorso']} -> {_corto(Path(v['bersaglio']))}")
 
 
+def _cartella() -> str:
+    try:
+        return os.getcwd()
+    except OSError:
+        return ""
+
+
+def riga_profilo() -> str:
+    """La riga d'avvio se il profilo è illeggibile, o se l'account o la cartella non sono i suoi."""
+    radice = radice_orsa()
+    dove = _corto(radice / "arturo" / _profilo.FILE)
+    try:
+        p = _profilo.leggi(radice)
+        if p is None:
+            return ""
+        guai = _profilo.problemi(radice, p, _cartella())
+    except ValueError as e:
+        return (f"PROFILO: il profilo di questa config non vale: {e}. Finché non è corretto ogni lettura chiede "
+                "conferma. Dillo alla persona subito.")
+    if not guai:
+        return ""
+    ferma = " Il profilo è rigido: i messaggi si fermano finché non torna." if p.get("rigido") else ""
+    return (f"PROFILO: questa config è di {p.get('committente') or 'senza nome'}, ma {'; '.join(guai)}.{ferma} Dillo "
+            f"alla persona come prima cosa, e non leggere file finché non risponde. Il profilo sta in {dove}.")
+
+
+def mostra() -> int:
+    radice = radice_orsa()
+    try:
+        p = _profilo.leggi(radice)
+    except ValueError as e:
+        print(f"Il profilo non vale: {e}")
+        return 1
+    if p is None:
+        print(f"La config {_corto(radice)} non ha un profilo. Per legarla a un committente: {comando_arturo()} "
+              "profili lega --committente NOME")
+        return 0
+    r = _profilo.Regole(radice, p)
+    print(f"Config {_corto(radice)}: {r.nome}{' (rigido)' if p.get('rigido') else ''}")
+    print(f"  organizzazione attesa: {p.get('organizzazione') or 'nessuna'}")
+    for c in p.get("cartelle", []):
+        print(f"  sua: {c}")
+    for v, di in r.vietate:
+        print(f"  vietata: {_corto(Path(v))} ({di})")
+    guai = _profilo.problemi(radice, p, _cartella())
+    print("Non torna: " + "; ".join(guai) + "." if guai else "L'account e la cartella tornano.")
+    return 1 if guai else 0
+
+
+def lega(args: List[str]) -> int:
+    dati: dict = {"committente": "", "organizzazione": "", "cartelle": [], "radici_vietate": [], "rigido": False}
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a == "--rigido":
+            dati["rigido"] = True
+            i += 1
+            continue
+        if a not in ("--committente", "--cartella", "--vieta") or i + 1 >= len(args) or args[i + 1].startswith("--"):
+            print(USO, file=sys.stderr)
+            return 2
+        if a == "--committente":
+            dati["committente"] = args[i + 1].strip()
+        else:
+            p = os.path.abspath(_profilo._nativo(args[i + 1]))
+            dati["cartelle" if a == "--cartella" else "radici_vietate"].append(p)
+        i += 2
+    if not dati["committente"]:
+        print(USO, file=sys.stderr)
+        return 2
+    radice = radice_orsa()
+    f = radice / "arturo" / _profilo.FILE
+    if os.path.lexists(str(f)):
+        print(f"Il profilo c'è già: {_corto(f)}. Cambiarlo può togliere un divieto, e lo fa la persona a mano.",
+              file=sys.stderr)
+        return 1
+    conto = _profilo.account(radice)
+    dati["organizzazione"] = conto.get("uuid", "")
+    scrivi_atomico(f, json.dumps(dati, ensure_ascii=False, indent=1) + "\n")
+    print(f"Scritto {_corto(f)}: la config {_corto(radice)} è di {dati['committente']}.")
+    if conto:
+        print(f"Organizzazione attesa: {conto.get('nome') or conto['uuid']}, quella del login di adesso.")
+    else:
+        print("Non trovo l'organizzazione del login: il controllo dell'account resta spento.")
+    return 0
+
+
 def main(argv: List[str]) -> int:
     for flusso in (sys.stdout, sys.stderr):
         if hasattr(flusso, "reconfigure"):
             flusso.reconfigure(encoding="utf-8", errors="replace")
     comando = argv[0] if argv else ""
     if comando == "riga" and len(argv) == 1:
-        testo = riga()
-        if testo:
-            print(testo)
+        for testo in (riga(), riga_profilo()):
+            if testo:
+                print(testo)
         return 0
+    if comando == "mostra" and len(argv) == 1:
+        return mostra()
+    if comando == "lega":
+        return lega(argv[1:])
     if comando == "controlla" and argv[1:] in ([], ["--json"]):
         radice = radice_orsa()
         esito = controlla(radice)
