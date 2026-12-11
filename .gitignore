@@ -30,6 +30,8 @@ data/telemetria/
 data/provenienza/
 # L'interruttore e le cartelle della memoria facoltativa (bin/memoria.py): restano su questo computer.
 data/memoria/
+# La mappa dei profili Chrome e dei domini degli account (bin/browser.py): resta su questo computer.
+data/browser/
 # Le note della memoria curata (Melchior): sono della persona, mai nel repository. /fine le porta
 # solo verso un remote privato verificato.
 data/memory/

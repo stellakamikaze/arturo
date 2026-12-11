@@ -21,6 +21,15 @@ modo di lavorare.
 - Lo stesso vale per i segni di `/setup` e `/novita`.
 
 **Il principio dietro**: i tuoi file stanno dove hai scelto tu.
+## 2026-12-11 — Arturo ricorda quale Chrome usa quale account
+
+**Cosa cambia**:
+- Se hai più profili di Chrome, Arturo ti chiede una volta se ricordare quale usa l'account di lavoro. Dopo il tuo
+  sì comincia da quello giusto (proposta n. 75).
+- Ricorda il nome del profilo e il dominio dell'account, mai l'indirizzo. La mappa resta su questo computer:
+  `arturo browser` la mostra, `arturo browser dimentica` la cancella.
+
+**Il principio dietro**: una domanda sola, e la risposta resta tua.
 
 ---
 
