@@ -88,7 +88,8 @@ TOKEN = "gh" + "p_" + "A1b2C3d4" * 5
 
 
 def sh(cwd, *a, env=None):
-    p = subprocess.run(list(a), cwd=str(cwd), capture_output=True, text=True, env=env)
+    p = subprocess.run(list(a), cwd=str(cwd), capture_output=True, text=True, encoding="utf-8",
+                       errors="replace", env=env)  # git scrive UTF-8, Windows leggerebbe cp1252 (ST30)
     return p.stdout.strip()
 
 
@@ -113,7 +114,7 @@ class Macchina:
 
     def lancia(self, *a, env=None):
         return subprocess.run([sys.executable, str(SCRIPT), *a], capture_output=True, text=True,
-                              env=env or self.env, timeout=120)
+                              encoding="utf-8", errors="replace", env=env or self.env, timeout=120)
 
     def sync(self, *a):
         return sh(self.cl, "git", f"--git-dir={self.cl / '.git-sync'}", f"--work-tree={self.cl}", *a)
