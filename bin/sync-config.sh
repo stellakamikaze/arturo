@@ -15,12 +15,13 @@
 # Uso: bash ~/.claude/bin/sync-config.sh
 
 CODICE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." 2>/dev/null && pwd)"
-[ -n "$CODICE" ] || CODICE="$HOME/.claude"
+ORSA="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"   # la cartella della persona (#7416)
+[ -n "$CODICE" ] || CODICE="$ORSA"
 
 # Col plugin il codice sta fuori da ~/.claude, che non è il repository di Arturo: niente git, l'aggiornamento
 # si controlla sul catalogo firmato (review del 7/11/2026, finding 76).
 PLUGIN=0
-[ "$(cd "$CODICE" 2>/dev/null && pwd -P)" != "$(cd ~/.claude 2>/dev/null && pwd -P)" ] && PLUGIN=1
+[ "$(cd "$CODICE" 2>/dev/null && pwd -P)" != "$(cd "$ORSA" 2>/dev/null && pwd -P)" ] && PLUGIN=1
 if [ "$PLUGIN" = 1 ]; then
   VERIFICA=$(python3 "$CODICE/bin/aggiornamenti.py" plugin --verifica 2>&1); FIRMA=$?
   case "$FIRMA" in
@@ -30,7 +31,7 @@ if [ "$PLUGIN" = 1 ]; then
     *) echo "Config sync: controllo aggiornamenti non riuscito: $(printf '%s\n' "$VERIFICA" | tail -1)" ;;
   esac
 else
-ORIGIN_URL=$(git -C ~/.claude remote get-url origin 2>/dev/null || echo "")
+ORIGIN_URL=$(git -C "$ORSA" remote get-url origin 2>/dev/null || echo "")
 case "$ORIGIN_URL" in
   *github.com[:/]stellakamikaze/arturo|*github.com[:/]stellakamikaze/arturo.git) ORIGIN_ARTURO=1 ;;
   *) ORIGIN_ARTURO=0 ;;
@@ -50,15 +51,15 @@ if [ -z "$ORIGIN_URL" ]; then
   # Senza origin il fetch dava un errore di git e la colpa alla rete (rilievo INI-5).
   echo "Config sync: nessun remote origin: sync saltato"
 elif [ "$ORIGIN_ARTURO" = 1 ]; then
-  USCITA=$(git -C ~/.claude fetch --quiet --tags origin main 2>&1) || fetch_fallito "$USCITA" "controllo aggiornamenti non riuscito"
+  USCITA=$(git -C "$ORSA" fetch --quiet --tags origin main 2>&1) || fetch_fallito "$USCITA" "controllo aggiornamenti non riuscito"
 else
   # Gli archivi della persona non fermano il pull, come in bin/aggiorna-applica.sh (segnalazione n. 14).
-  MODIFICATI=$(git -C ~/.claude status --porcelain --untracked-files=no -- . ':(exclude)data/handoffs' ':(exclude)data/todo' ':(exclude)data/memory' | cut -c4-)
+  MODIFICATI=$(git -C "$ORSA" status --porcelain --untracked-files=no -- . ':(exclude)data/handoffs' ':(exclude)data/todo' ':(exclude)data/memory' | cut -c4-)
   if [ -n "$MODIFICATI" ]; then
     echo "Config sync: non ho scaricato dal tuo repository. Questi file della config hanno modifiche non ancora salvate con un commit:"
     printf '%s\n' "$MODIFICATI" | sed 's/^/  /'
     echo "Config sync: non ho toccato niente. Le salva /fine, poi il prossimo /inizio scarica."
-  elif ! USCITA=$(git -C ~/.claude fetch --quiet origin main 2>&1); then
+  elif ! USCITA=$(git -C "$ORSA" fetch --quiet origin main 2>&1); then
     fetch_fallito "$USCITA" "non riesco a scaricare dal tuo repository" "Non ho toccato niente."
   else
     # Il rebase gira in una copia di prova: ~/.claude cambia solo con un risultato integro.
@@ -67,7 +68,7 @@ else
     if [ ! -s "$APPLICA" ]; then
       echo "Config sync: manca bin/aggiorna-applica.sh, non ho scaricato. Non ho toccato niente."
     else
-      SYNC_OUTPUT=$(bash "$APPLICA" ~/.claude sync origin/main 2>&1)
+      SYNC_OUTPUT=$(bash "$APPLICA" "$ORSA" sync origin/main 2>&1)
       case $? in
         0) printf '%s\n' "$SYNC_OUTPUT" | grep -q '^APPLICATO' && echo "Config sync: scaricate le modifiche delle tue altre macchine." ;;
         1) echo "Config sync: il sync dal tuo repository non è riuscito. La config è com'era prima."
@@ -79,11 +80,11 @@ else
     rm -f "$APPLICA"
   fi
 fi
-git -C ~/.claude remote get-url upstream >/dev/null 2>&1 && git -C ~/.claude fetch --quiet --tags upstream main 2>&1
+git -C "$ORSA" remote get-url upstream >/dev/null 2>&1 && git -C "$ORSA" fetch --quiet --tags upstream main 2>&1
 # Conta solo l'ultimo tag firmato (bin/aggiornamenti.py firmato): i commit di main dopo il tag non si applicano mai.
 TAG=$(python3 "$CODICE/bin/aggiornamenti.py" firmato 2>/dev/null); FIRMA=$?
 if [ "$FIRMA" = 0 ]; then
-  BEHIND=$(git -C ~/.claude rev-list --count "HEAD..$TAG" 2>/dev/null || echo 0)
+  BEHIND=$(git -C "$ORSA" rev-list --count "HEAD..$TAG" 2>/dev/null || echo 0)
   [ "${BEHIND:-0}" -gt 0 ] && echo "ARTURO: c'è la versione $TAG — i rilasci firmati si installano da soli alla chiusura, o subito con /aggiorna"
 elif [ "$FIRMA" = 3 ]; then
   echo "ARTURO: possibile compromissione: non aggiornare, segnala a chi mantiene Arturo (l'ultimo rilascio non ha una firma valida)"

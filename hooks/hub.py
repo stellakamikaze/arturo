@@ -127,10 +127,15 @@ def _combacia(matcher, strumento):
         return False
 
 
+def _config_dir():
+    """La config in uso: CLAUDE_CONFIG_DIR o ~/.claude, come radici.radice_orsa() (#7416). telemetria.py scrive lì."""
+    casa = os.environ.get("HOME") or os.path.expanduser("~")
+    return os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(casa, ".claude")
+
+
 def _condizione(nome):
     if nome == "telemetria-attese":
-        casa = os.environ.get("HOME") or os.path.expanduser("~")
-        return os.path.isfile(os.path.join(casa, ".claude", "session-env", "telemetria-attese.json"))
+        return os.path.isfile(os.path.join(_config_dir(), "session-env", "telemetria-attese.json"))
     return True
 
 
@@ -299,12 +304,11 @@ class Raccolta:
 
 
 def _registra(voce, righe):
-    """Una riga per hook rotto o scaduto in ~/.claude/session-env/hub.log, tenuto sotto 200 KB."""
+    """Una riga per hook rotto o scaduto in session-env/hub.log della config, tenuto sotto 200 KB."""
     if not righe:
         return
     try:
-        casa = os.environ.get("HOME") or os.path.expanduser("~")
-        d = os.path.join(casa, ".claude", "session-env")
+        d = os.path.join(_config_dir(), "session-env")
         os.makedirs(d, exist_ok=True)
         f = os.path.join(d, "hub.log")
         if os.path.isfile(f) and os.path.getsize(f) > 200_000:
@@ -319,7 +323,7 @@ def _registra(voce, righe):
 def _senza_tempo(nome):
     """Il motivo dell'ask per una guardia che non ha finito in tempo (rilievo n. 9)."""
     return ("Una guardia non ha finito in tempo (%s): senza la sua decisione chiedo conferma. "
-            "Se torna spesso, il registro è ~/.claude/session-env/hub.log." % nome)
+            "Se torna spesso, il registro è %s." % (nome, os.path.join(_config_dir(), "session-env", "hub.log")))
 
 
 def _azzera_continua(dati):

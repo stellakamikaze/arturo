@@ -394,6 +394,18 @@ def main():
         if piega and (rp.casefold() == claude_dir.casefold() or rp.casefold().startswith(claude_dir.casefold() + os.sep)):
             rp = claude_dir + rp[len(claude_dir):]
         under_claude = (rp == claude_dir or rp.startswith(claude_dir + os.sep))
+        # Con CLAUDE_CONFIG_DIR la config in uso è un'altra cartella: ha le stesse categorie. ~/.claude resta
+        # protetta, e gli sblocchi e i .local si leggono solo lì: un progetto può scrivere CLAUDE_CONFIG_DIR
+        # nell'env dei suoi settings, e con una cartella sua spegnerebbe la guardia (#7416).
+        altra = os.environ.get('CLAUDE_CONFIG_DIR')
+        if altra and not under_claude:
+            altra = os.path.realpath(os.path.expanduser(altra))
+            casa = os.path.realpath(os.path.expanduser('~'))
+            dentro = (lambda x: x.casefold()) if piega else (lambda x: x)
+            if dentro(rp + os.sep).startswith(dentro(altra.rstrip(os.sep) + os.sep)) and \
+                    not dentro(casa + os.sep).startswith(dentro(altra.rstrip(os.sep) + os.sep)):
+                rp = altra + rp[len(altra):]
+                claude_dir, under_claude = altra, True
 
         # Categoria 0: file di unlock -> sempre una decisione dell'utente
         if under_claude and 'UNLOCK' in base:
