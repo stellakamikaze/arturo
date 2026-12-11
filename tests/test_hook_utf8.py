@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""U01-U08: gli hook leggono e scrivono in UTF-8 anche su Windows (16/10/2026).
+"""U01-U09: gli hook leggono e scrivono in UTF-8 anche su Windows (16/10/2026).
 
 Su Windows la pipe di un processo Python è in cp1252. Claude Code scrive il JSON in UTF-8: le
 lettere accentate arrivavano storpiate e un byte che cp1252 non conosce (0x9D, dentro «”») faceva
@@ -16,8 +16,11 @@ chiedono conferma.
 U07 nessun hook si rompe all'avvio con un input minimo, e forma_comando riconosce \"git status\" come git puro.
 U08 ogni hook .sh di settings.json che lancia python3 esporta PYTHONIOENCODING=utf-8 prima del primo python3
     (5/11/2026: la riga DERIVA di session-start arrivava a Claude in cp1252).
+U09 gli script di bin/ che stampano scrivono in UTF-8 (11/12/2026, #7451, segnalazione n. 142: prova.py usciva con
+    un carattere illeggibile). Il banco lancia prova.py con la pipe in cp1252 e guarda che ogni altro script che
+    si lancia da solo riconfiguri l'uscita.
 
-U01, U07 e U08 giudicano solo i file di Arturo. Sul computer della persona tests/banchi-avvio.sh mette in
+U01, U07, U08 e U09 giudicano solo i file di Arturo. Sul computer della persona tests/banchi-avvio.sh mette in
 ARTURO_FILE_ARTURO l'elenco dei file di Arturo, e un hook che la persona ha scritto per sé resta fuori
 (20/11/2026, #5383: U08 rosso su un hooks/notifica-focus.sh personale). Senza la variabile, nel gate,
 ogni file conta.
@@ -207,8 +210,31 @@ def test_u08(repo: Path) -> None:
     assert not rotti, f"U08 hook .sh che lanciano python3 senza PYTHONIOENCODING=utf-8 (cp1252 su Windows): {', '.join(rotti)}"
 
 
+def test_u09(repo: Path) -> None:
+    with tempfile.TemporaryDirectory() as d:
+        casa = Path(d)
+        cartella = casa / ".claude" / "projects" / "-tmp"
+        cartella.mkdir(parents=True)
+        (cartella / "u09u09u0-aaaa.jsonl").write_text("{}\n", encoding="utf-8")
+        script = repo / "bin" / "prova.py"
+        if script.is_file() and di_arturo("bin/prova.py"):
+            r = subprocess.run([sys.executable, "-B", str(script), "--session", "u09u09u0-aaaa",
+                                "--projects", str(cartella.parent)],
+                               capture_output=True, cwd=d, env=ambiente(casa), timeout=30)
+            assert "prova: no · nome dato" in testo(r.stdout), \
+                f"U09 prova.py scrive in cp1252: rc={r.returncode} stdout={r.stdout!r} stderr={testo(r.stderr)[-300:]!r}"
+    rotti = []
+    for f in sorted((repo / "bin").glob("*.py")):
+        sorgente = f.read_text(encoding="utf-8")
+        if not di_arturo(f"bin/{f.name}") or "print(" not in sorgente or 'if __name__ == "__main__":' not in sorgente:
+            continue
+        if not re.search(r"\.reconfigure\(\s*encoding=", sorgente):
+            rotti.append(f.name)
+    assert not rotti, f"U09 script di bin/ che stampano in cp1252 su Windows: {', '.join(rotti)}"
+
+
 TESTS = {"U01": test_u01, "U02": test_u02, "U03": test_u03, "U04": test_u04, "U05": test_u05, "U06": test_u06,
-         "U07": test_u07, "U08": test_u08}
+         "U07": test_u07, "U08": test_u08, "U09": test_u09}
 
 
 def main() -> int:
