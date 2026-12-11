@@ -527,7 +527,9 @@ def st22(tmp):
     r = m.lancia("--giro")
     if r.returncode != 4 or not segno.exists() or "AVVISO" in r.stdout:
         return f"primo giro fermo: rc={r.returncode} segno={segno.exists()} {r.stdout!r}"
-    segno.write_text(f"{time.time() - 700}\n", encoding="utf-8")
+    # Il segno nel formato vero, a due righe: l'ora e sotto il motivo, che non deve contare come "avvisato".
+    segno.write_text(f"{time.time() - 700}\n" + segno.read_text(encoding="utf-8").split("\n", 1)[1],
+                     encoding="utf-8")
     r = m.lancia("--giro")
     if r.returncode != 4 or "AVVISO" not in r.stdout or "bloccato da 11 minuti" not in r.stdout:
         return f"dopo 11 minuti: rc={r.returncode} {r.stdout!r}"

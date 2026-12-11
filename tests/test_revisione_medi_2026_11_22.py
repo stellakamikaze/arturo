@@ -11,7 +11,8 @@ RM06 A6 hooks/session-end.sh: lo sblocco della protezione config della sessione 
      un progetto e in un worktree (.git è un file).
 RM07 A7 bin/handoff-gate.sh: un handoff con a capo Windows (\\r\\n) e la sezione giusta è verde.
 RM08 A8 hooks/inject-now.sh: /arturo:fine annuncia personale/fine.md come /fine.
-RM09 A9 bin/cleanup-stale-plugins.sh: un plugin spento, Arturo e un plugin di progetto non sono da togliere.
+RM09 A9 bin/cleanup-stale-plugins.sh: un plugin spento, Arturo e un plugin di progetto non sono da togliere;
+     con CLAUDE_CONFIG_DIR l'elenco si legge da quella config (revisione del 12/12/2026).
 RM10 A10 bin/sync-progetti.sh: un remoto che non risponde e un ramo senza upstream non escono come conflitto.
 
 Sulla base d0f56af sono rossi tutti e sette.
@@ -238,6 +239,17 @@ def rm09(repo: Path, tmp: Path) -> list:
     elencati = [riga[4:] for riga in r.stdout.splitlines() if riga.startswith("  - ")]
     if r.returncode != 0 or elencati != ["orfano@y"]:
         return [f"RM09 la pulizia toglierebbe {elencati} invece del solo orfano@y: {r.stdout[-300:]!r}"]
+    # Con CLAUDE_CONFIG_DIR l'elenco nasce da quella config, la stessa su cui agisce claude plugin uninstall.
+    altra = tmp / "config-aziendale"
+    (altra / "plugins").mkdir(parents=True)
+    (altra / "settings.json").write_text(json.dumps({"enabledPlugins": {"orfano@y": True}}), encoding="utf-8")
+    (altra / "plugins" / "installed_plugins.json").write_text(json.dumps({"plugins": {
+        "orfano@y": [{"scope": "user"}], "solo-qui@w": [{"scope": "user"}]}}), encoding="utf-8")
+    r = lancia([BASH, str(repo / "bin" / "cleanup-stale-plugins.sh"), "--dry-run"],
+               env_di(home, CLAUDE_CONFIG_DIR=str(altra)))
+    elencati = [riga[4:] for riga in r.stdout.splitlines() if riga.startswith("  - ")]
+    if r.returncode != 0 or elencati != ["solo-qui@w"]:
+        return [f"RM09 con CLAUDE_CONFIG_DIR l'elenco è {elencati} invece di solo-qui@w: {r.stdout[-300:]!r}"]
     return []
 
 

@@ -20,7 +20,8 @@ Come gira un hook:
   nel suo processo, perché quello scaduto può ancora scrivere nei flussi condivisi;
 - nella voce `pre` una guardia scaduta, o rimasta in corso all'uscita forzata, chiede conferma (ask): tacere
   lasciava passare lo strumento, e un deny arrivato in ritardo andava perso (revisione del 4/12/2026,
-  rilievo n. 9). Nelle altre voci uno scaduto resta muto;
+  rilievo n. 9). Un hook di SUGGERIMENTI dà solo contesto e non decide: scaduto, resta solo nel registro
+  (HU14). Nelle altre voci uno scaduto resta muto;
 - un hook che si rompe (eccezione, codice diverso da 0 e da 2) non ferma gli altri e finisce nel registro.
 
 Come si fondono le uscite (le stesse regole di Claude Code con più hook):
@@ -105,6 +106,11 @@ TABELLA = {
         ("", None, "hooks/memory-retrieve.py", [], 5, None),
     ],
 }
+
+# Gli hook di `pre` che danno solo un promemoria e non decidono mai: se non finiscono in tempo si perde il
+# promemoria, non una guardia, e non si chiede conferma. L'11/12/2026 memory-comando.py (tetto 1 s) ha fatto
+# comparire 8 conferme in un giorno su un Windows carico. hub.log lo segna lo stesso.
+SUGGERIMENTI = {"hooks/memory-comando.py"}
 
 # Il timeout di hub in settings.json, per voce: il tetto complessivo parte da qui.
 TETTO_VOCE = {"pre": 30, "post": 30, "postfail": 15, "prompt": 10}
@@ -396,7 +402,7 @@ def main(argv):
             if raccolta.emesso:
                 return
             raccolta.emesso = True
-            if uscita_forzata and voce == "pre" and in_corso[0]:
+            if uscita_forzata and voce == "pre" and in_corso[0] and in_corso[0] not in SUGGERIMENTI:
                 raccolta.decisioni.append(("ask", _senza_tempo(in_corso[0])))
         codice, out, err = raccolta.risultato()
         _codice_corrente[0] = codice
@@ -419,6 +425,9 @@ def main(argv):
         nome = os.path.relpath(percorso, RADICE).replace(os.sep, "/")
         resta = fine_totale - time.monotonic()
         if resta <= 0:
+            if nome in SUGGERIMENTI:
+                registro.append("%s saltato: tempo finito" % nome)
+                continue
             if voce == "pre":
                 raccolta.aggiungi_decisione("ask", _senza_tempo(nome))
             break
@@ -441,7 +450,8 @@ def main(argv):
             if voce == "pre":
                 # Un deny già stampato prima dell'interruzione vale ancora; l'ask copre il resto.
                 raccolta.aggiungi(0, out, b"")
-                raccolta.aggiungi_decisione("ask", _senza_tempo(nome))
+                if nome not in SUGGERIMENTI:
+                    raccolta.aggiungi_decisione("ask", _senza_tempo(nome))
             in_corso[0] = None
             continue
         if codice not in (0, 2):

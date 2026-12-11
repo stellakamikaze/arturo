@@ -45,7 +45,8 @@ resolve() {  # nome o cartella -> cartella del job (la più recente per quel nom
   local ref="$1" d
   if [[ -d "$ref" && -f "$ref/pid" ]]; then printf '%s\n' "$ref"; return 0; fi
   [[ "$ref" =~ ^[A-Za-z0-9._-]+$ ]] || die "nome non valido: $ref"
-  d=$(ls -1d "$BASE/$ref"-2[0-9]*-[0-9]* 2>/dev/null | sort | tail -n 1)
+  # La forma esatta di cmd_start ($name-AAAAMMGG-HHMMSS): un glob più largo prendeva anche il job "foo-25"
+  d=$(ls -1d "$BASE/$ref"-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9] 2>/dev/null | sort | tail -n 1)
   [[ -n "$d" ]] || die "nessun job con nome $ref in $BASE"
   printf '%s\n' "$d"
 }

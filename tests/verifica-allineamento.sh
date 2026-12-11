@@ -308,7 +308,7 @@ BANCHI=(
   test_testi_pubblici.py
   # L'aspetto della persona in personale/aspetto.json: scheda, barra, /dafare, DERIVA (proposta n. 73, #5432).
   test_aspetto_2026_11_18.py
-  # La sandbox di Claude Code come opzione della persona, spenta di default (19/11/2026, #6098).
+  # La sandbox di Claude Code come opzione della persona, accesa da /setup sul Mac, non su Windows (19/11/2026, #6098).
   test_sandbox_2026_11_19.py
   # Le skill di ruolo (20/11/2026, strati F6, #4536): aggiunte personali col tool Skill e mappa dei ruoli.
   test_ruoli_2026_11_20.py

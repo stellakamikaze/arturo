@@ -304,13 +304,20 @@ export async function fineSessione($: EngineInterface, e: Evento<'session.end'>,
   return r
 }
 
+// La config in uso: CLAUDE_CONFIG_DIR se la persona ne ha scelta una (arturo profili), altrimenti ~/.claude, come
+// hooks/radici.py e statusline.js. Fino alla 0.2.33 il freno dei mod e il registro guardavano sempre ~/.claude.
+async function configInUso($: EngineInterface, home: string): Promise<string> {
+  return (await $.env.get('CLAUDE_CONFIG_DIR').catch(() => undefined)) || (home ? `${home}/.claude` : '')
+}
+
 // L'ultima decisione, in un file da leggere quando una rotazione non parte (ultime 40 righe).
 async function registra($: EngineInterface, riga: string): Promise<void> {
   try {
     // Fino al 23/11/2026 solo HOME: su Windows Claude Code parte spesso senza, e il registro taceva (#6492, B6).
     const home = await casa($)
-    if (!home) return
-    const f = `${home}/.claude/cache/rotazione-ultimo.txt`
+    const radice = await configInUso($, home)
+    if (!radice) return
+    const f = `${radice}/cache/rotazione-ultimo.txt`
     let prima = ''
     try {
       prima = await $.fs.read(f)
@@ -358,14 +365,13 @@ async function lanciaInizio($: EngineInterface, rot: Rotazione): Promise<void> {
   }
 }
 
-// I mod della config (~/.claude/mods/<nome>, senza _archive e nomi col punto) con un file più nuovo dell'avvio
+// I mod della config in uso (<config>/mods/<nome>, senza _archive e nomi col punto) con un file più nuovo dell'avvio
 // del processo, e i plugin aggiornati dopo. Un errore di lettura non ferma la rotazione: torna vuoto.
 async function cercaModCambiati($: EngineInterface): Promise<string[]> {
   try {
     const avvio = avvioProcesso
-    const dir = await casa($)
-    if (avvio === undefined || !dir) return []
-    const radice = `${dir}/.claude`
+    const radice = await configInUso($, await casa($))
+    if (avvio === undefined || !radice) return []
     const file: FileMod[] = []
     const cartelle = await $.fs.list(`${radice}/mods`).catch(() => [])
     for (const c of cartelle) {

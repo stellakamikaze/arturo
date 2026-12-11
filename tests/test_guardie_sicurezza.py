@@ -22,7 +22,8 @@ GS08 git con --upload-pack, --receive-pack o `clone -u` chiede (rilievo 4).
 GS09 crontab, launchctl, at, batch, systemctl e systemd-run che registrano un avvio chiedono (rilievo 10).
 GS10 cp, install e mv sul settings.json di un progetto chiedono (rilievo 11).
 GS11 un segreto dentro `$( )`, rclone, un grep ricorsivo sulla home e un token stampato chiedono (rilievi 8, 14, 37).
-GS12 Read e Grep sui segreti della home, sul percorso risolto (rilievi 5, 14, 36).
+GS12 Read e Grep sui segreti della home, sul percorso risolto (rilievi 5, 14, 36). Dal 12/12/2026 anche il token
+     di Claude Code in un'altra config (~/.claude-azienda/.credentials.json).
 
 Sulla base 93f323e ogni controllo deve fallire con un AssertionError che comincia con il suo codice.
 """
@@ -210,7 +211,8 @@ def test_gs06(repo: Path) -> None:
 def _segreti_finti(b: Banco) -> None:
     """I segreti della home che le guardie conoscono, vuoti: conta il percorso, non il contenuto."""
     for nome in (".netrc", ".zsh_history", ".claude.json", ".config/gh/hosts.yml", ".config/rclone/rclone.conf",
-                 ".config/gcloud/application_default_credentials.json", ".ssh/id_rsa", ".ssh/id_rsa.pub"):
+                 ".config/gcloud/application_default_credentials.json", ".ssh/id_rsa", ".ssh/id_rsa.pub",
+                 ".claude-azienda/.credentials.json"):
         f = b.home / nome
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text("x\n", encoding="utf-8")
@@ -324,7 +326,7 @@ def test_gs12(repo: Path) -> None:
         h = b.home
         chiedono = [("Read", {"file_path": str(h / f)}) for f in (
             ".netrc", ".zsh_history", ".claude.json", ".config/rclone/rclone.conf",
-            ".config/gcloud/application_default_credentials.json")]
+            ".config/gcloud/application_default_credentials.json", ".claude-azienda/.credentials.json")]
         chiedono += [("Read", {"file_path": "~/.netrc"}), ("Read", {"file_path": "../../.netrc"}), ("Grep", {"pattern": "x", "path": str(h)}),
                      ("Grep", {"pattern": "x", "path": str(h / ".config" / "gh")}),
                      ("Grep", {"pattern": "x", "path": "~/.config"})]
@@ -335,6 +337,8 @@ def test_gs12(repo: Path) -> None:
         sbagliati = {f"{n} {i}": e for n, i in chiedono if (e := strumento(b, n, i)) != "ask"}
         sbagliati.update({f"{n} {i}": e for n, i in tacciono if (e := strumento(b, n, i)) != "silent"})
         assert not sbagliati, f"GS12 {sbagliati}"
+        # 12/12/2026 (reperto 2): il token di Claude Code anche con un glob nella cartella e nel nome.
+        confronta(b, "GS12", ["cat ~/.claude*/.cred*"], [])
     con_banco(repo, prova)
 
 

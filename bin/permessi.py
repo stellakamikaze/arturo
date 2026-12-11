@@ -61,7 +61,8 @@ def leggi() -> dict:
 
 
 def regole(dati: dict) -> List[str]:
-    allow = (dati.get("autoMode") or {}).get("allow")
+    auto = dati.get("autoMode")
+    allow = auto.get("allow") if isinstance(auto, dict) else None
     return allow if isinstance(allow, list) else []
 
 
@@ -71,7 +72,9 @@ def della_persona(dati: dict) -> List[Tuple[int, str]]:
 
 
 def scrivi(dati: dict) -> None:
-    f = file_settings()
+    # Il percorso vero: con settings.json collegamento simbolico, os.replace sul collegamento lo spezzerebbe
+    # (come in impostazioni.py e sandbox.py). La copia di prima finisce accanto al file vero.
+    f = Path(os.path.realpath(str(file_settings())))
     testo = json.dumps(dati, ensure_ascii=False, indent=2) + "\n"
     json.loads(testo)
     if f.exists():
@@ -105,7 +108,8 @@ def aggiungi(regola: str, parole: str) -> int:
     allow = auto.get("allow")
     if not isinstance(allow, list):
         allow = auto["allow"] = ["$defaults"]
-    if any(isinstance(r, str) and r.startswith(regola) for r in allow):
+    # Uguale, o la stessa regola con la firma: una regola che è solo l'inizio di un'altra più lunga è diversa.
+    if any(isinstance(r, str) and (r == regola or r.startswith(f"{regola} {FIRMA}")) for r in allow):
         print("Già presente: niente da fare.")
         return 0
     allow.append(f"{regola} {FIRMA}{dt.date.today().isoformat()}: \"{parole}\")")

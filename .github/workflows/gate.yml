@@ -38,7 +38,7 @@ permissions:
 
 env:
   # Le versioni che il gate usa, fissate (rilievo n. 54): prima ogni giro installava l'ultima uscita. Si alzano a
-  # mano, dopo una notte verde con la versione nuova.
+  # mano, dopo una notte verde con la versione nuova. CLAUDE_CODE_FISSATA si alza anche in profilo-pulito.yml.
   CLAUDE_CODE_FISSATA: "2.1.337"
   PYYAML_FISSATA: "6.0.4"
 
@@ -57,7 +57,7 @@ jobs:
       matrice: ${{ steps.matrice.outputs.matrice }}
       base: ${{ steps.matrice.outputs.base }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -106,7 +106,7 @@ jobs:
           git config --global core.autocrlf false
           git config --global core.eol lf
           git config --global core.longpaths true
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false

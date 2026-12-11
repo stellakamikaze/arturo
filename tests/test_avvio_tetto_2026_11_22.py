@@ -14,11 +14,14 @@ AT05 senza un fetch mai riuscito l'avviso dei 7 giorni conta dal primo tentativo
 AT06 deriva.py usa l'esito di controlla-config.py che l'avvio gli passa, senza rifare i git;
 AT07 dopo un compact l'avviso fa riprendere il lavoro da solo, senza chiedere conferma alla persona
      (segnalazione n. 100, #6555, 27/11/2026: rosso su dev d6ebc94);
+AT08 dopo un compact la riga LINGUA ricorda che il riassunto in inglese non cambia la lingua (segnalazione n. 137);
+     si legge solo con AT07 verde;
 AT09 gli avvisi arrivati dopo il tetto escono al primo messaggio o comando della sessione giusta, una volta
      sola, e mai a un subagent (#7469, 11/12/2026: rosso su 5ba93d6).
 
 Invariante (verde anche sulla base): AT02.
-Sulla base e57fe9f sono rossi AT01, AT03, AT04, AT05, AT06, AT07, AT09.
+Sulla base e57fe9f sono rossi AT01, AT03, AT04, AT05, AT06, AT07, AT09. AT08 lì non si legge (AT07 è rosso):
+non è né invariante né discriminante.
 """
 from __future__ import annotations
 
@@ -358,6 +361,12 @@ def resto_con(repo: Path, bash: str) -> list:
         butta(tmp)
 
 
+def caso_descritti() -> list:
+    """Ogni caso del banco ha la sua voce nella docstring (AT08 c'era nel banco ma non nella docstring)."""
+    voci = {r.split()[0] for r in (__doc__ or "").splitlines() if r[:2] == "AT" and r[2:4].isdigit()}
+    return [f"{c} manca nella docstring del banco" for c in CASI if c not in voci]
+
+
 def prova(repo: Path) -> list:
     rossi = []
     for caso in (caso_tetto, caso_intero, caso_staccato, caso_ritenta, caso_sette_giorni, caso_deriva, caso_compact,
@@ -371,6 +380,8 @@ def main() -> int:
     parser.add_argument("--repo", default=str(Path(__file__).resolve().parents[1]))
     parser.add_argument("--baseline-ref")
     argomenti = parser.parse_args()
+    descritti = caso_descritti()
+    assert not descritti, "; ".join(descritti)
     rossi = prova(Path(argomenti.repo))
     if argomenti.baseline_ref:
         codici = [r.split()[0] for r in rossi]
