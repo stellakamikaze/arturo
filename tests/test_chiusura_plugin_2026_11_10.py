@@ -625,6 +625,16 @@ def caso_pc27(repo, tmp, chiavi) -> list:
         meta = posto / "claude"
     senza = os.pathsep.join(c for c in os.environ.get("PATH", "").split(os.pathsep)
                             if c and not any((Path(c) / n).exists() for n in ("claude", "claude.exe", "claude.cmd")))
+    # Le prime tre ricerche non trovano claude, la quarta sì: qui il veleno morde a ogni velocità del computer. Con
+    # la sola copia dopo 2 s, su un runner Windows lento la ricerca partiva a claude già tornato (#7212).
+    conta = subprocess.run([sys.executable, "-B", "-c",
+                            "import sys; sys.path.insert(0, sys.argv[1]); import aggiornamenti as a\n"
+                            "volte = []\n"
+                            "a._cerca_claude = lambda: volte.append(1) or ('claude-tornato' if len(volte) > 3 else '')\n"
+                            "print(a.programma_claude(attesa=30))", str(repo / "bin")],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+    if conta.stdout.strip() != "claude-tornato":
+        return [f"PC27 claude che torna alla quarta ricerca: {conta.stdout.strip()!r} {conta.stderr[-120:]}"]
     # npm reinstalla claude: il comando manca e torna dopo 2 s, mentre la chiusura lo cerca.
     tardi = subprocess.Popen([sys.executable, "-c", "import shutil, sys, time; time.sleep(2); "
                               "shutil.copy2(sys.argv[1], sys.argv[2])", str(s.finto), str(meta)])
