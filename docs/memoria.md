@@ -102,7 +102,8 @@ Una nota sopra 30 KiB si divide in due, e l'igiene elenca quelle da dividere:
 - la scheda, col nome di sempre: le regole che valgono oggi, la lista dei controlli e al massimo
   una decina di `answers` corte;
 - la storia, `<nome>-storia.md` nella stessa cartella: gli episodi datati e le domande lunghe, con
-  `stato: dormiente` in testa. Arturo non la propone da sola, ma `arturo memoria cerca` la trova.
+  `stato: dormiente` in testa. Arturo non la propone da sola. `arturo memoria cerca`
+  guarda anche lì e mostra la scheda: la stessa nota non occupa due posti.
 La scheda finisce con un collegamento alla storia, `[[<nome>-storia]]`.
 
 Una nota nuova scritta in `~/.claude/data/memory/` va da sola nella cartella del suo tipo: `user`

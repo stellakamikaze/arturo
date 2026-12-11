@@ -343,9 +343,9 @@ BANCHI=(
   # Il campo if sugli hook che non c'entrano col comando: gws-esito e block-dangerous dopo (22/11/2026, #6327).
   test_hook_if_2026_11_22.py
   # Un /fine su una sessione già chiusa si ferma prima del modello (22/11/2026, #6274, segnalazioni n. 79, 87 e 93).
-  test_fine_gia_chiusa_2026_11_22.py
+  test_fine_gia_chiusa.py
   # L'avviso del sync della config parte solo per i file fuori da data/ e solo a chi li ha toccati (22/11/2026, #6275).
-  test_fine_avvisi_2026_11_22.py
+  test_fine_avvisi.py
   # Lo stato verso Herdr su Windows: l'aiutante sulla console di claude.exe (25/11/2026, #5639).
   test_herdr_stato.py
   # Dentro Volta un solo suono a ogni permesso: Sosumi tace, suona Volta (5/12/2026, revisione delle notifiche).
@@ -421,7 +421,7 @@ IN_FILA=(
 
 # Il minimo dichiarato è Python 3.8: la CLI e la pagina girano anche con quello. I banchi
 # lanciano la CLI con l'interprete che li esegue (sys.executable).
-PY38_BANCHI=(test_autoaggiorna.py test_aggiorna_firmato.py test_review_struttura.py test_todo.py test_web.py test_segnala.py test_telemetria.py test_deriva.py test_deriva_allineata.py test_personale.py test_memoria.py test_fine_inizio.py test_script.py test_guardie_unite.py test_heredoc.py test_heredoc_confini.py test_diagnosi.py test_hook_utf8.py test_scheda.py test_schede_mac_2026_10_29.py test_ritratto_2026_11_01.py test_setup_ritratto_2026_11_01.py test_telemetria_fase2_2026_11_03.py test_amend_2026_11_03.py test_sportello_2026_11_04.py test_contatto_2026_11_10.py test_bash32_2026_11_10.py test_progetti_memoria_2026_11_11.py test_rinomina_2026_11_19.py test_unisci_2026_11_20.py test_elimina_nuovo_2026_11_22.py test_injection_scanner.py test_scheda_file.py test_carta_sessione.py test_continua.py test_storico_2026_11_15.py test_intervista_2026_11_15.py test_fascicolo_2026_11_15.py test_spazi_2026_11_16.py test_scoperta_forme_2026_11_16.py test_ripartenza_2026_11_17.py test_telemetria_log_dimentica_2026_11_20.py test_fine_gia_chiusa_2026_11_22.py test_fine_avvisi_2026_11_22.py test_note_finestra.py test_browser.py test_permessi.py test_orsa.py)
+PY38_BANCHI=(test_autoaggiorna.py test_aggiorna_firmato.py test_review_struttura.py test_todo.py test_web.py test_segnala.py test_telemetria.py test_deriva.py test_deriva_allineata.py test_personale.py test_memoria.py test_fine_inizio.py test_script.py test_guardie_unite.py test_heredoc.py test_heredoc_confini.py test_diagnosi.py test_hook_utf8.py test_scheda.py test_schede_mac_2026_10_29.py test_ritratto_2026_11_01.py test_setup_ritratto_2026_11_01.py test_telemetria_fase2_2026_11_03.py test_amend_2026_11_03.py test_sportello_2026_11_04.py test_contatto_2026_11_10.py test_bash32_2026_11_10.py test_progetti_memoria_2026_11_11.py test_rinomina_2026_11_19.py test_unisci_2026_11_20.py test_elimina_nuovo_2026_11_22.py test_injection_scanner.py test_scheda_file.py test_carta_sessione.py test_continua.py test_storico_2026_11_15.py test_intervista_2026_11_15.py test_fascicolo_2026_11_15.py test_spazi_2026_11_16.py test_scoperta_forme_2026_11_16.py test_ripartenza_2026_11_17.py test_telemetria_log_dimentica_2026_11_20.py test_fine_gia_chiusa.py test_fine_avvisi.py test_note_finestra.py test_browser.py test_permessi.py test_orsa.py)
 if [[ -z "$PY38" && -n "$RILASCIO" ]]; then
   # Un rilascio prova il minimo dichiarato: senza 3.8 i suoi banchi salterebbero in silenzio (review del
   # 7/11/2026, finding 91).
@@ -700,9 +700,9 @@ BASELINE=(
   # Il campo if sugli hook (22/11/2026, #6327): gws-esito e block-dangerous dopo partono a ogni Bash. a1f5927, il dev prima.
   "test_hook_if_2026_11_22.py a1f5927"
   # Il /fine su una sessione già chiusa (22/11/2026, #6274): ogni giro del mod partiva. b54e244, il dev prima.
-  "test_fine_gia_chiusa_2026_11_22.py b54e244"
+  "test_fine_gia_chiusa.py b54e244"
   # L'avviso del sync della config a ogni sessione viva (22/11/2026, #6275). e1a03e6, il dev prima.
-  "test_fine_avvisi_2026_11_22.py e1a03e6 radice"
+  "test_fine_avvisi.py e1a03e6 radice"
   # Lo stato verso Herdr su Windows (25/11/2026, #5639): l'aiutante non c'è. 75082b4, il dev prima.
   "test_herdr_stato.py 75082b4"
   # Le guardie senza tetto di tempo (22/11/2026, #6363): l'hook va oltre i 30 secondi su curl ripetuti. e1a03e6, il dev prima.
@@ -745,9 +745,9 @@ BASELINE=(
   # cmp install.sh con un download bloccato come esecuzione (30/11/2026, segnalazione n. 114). 884c1fd, il dev prima.
   "test_guardia_confronto_download_2026_11_30.py 884c1fd"
   # Il terzo /fine di fila senza handoff nuovo (30/11/2026, segnalazione n. 115). 884c1fd, il dev prima.
-  "test_fine_gia_chiusa_2026_11_22.py 884c1fd"
+  "test_fine_gia_chiusa.py 884c1fd"
   # Il terzo /fine di fila senza handoff della sessione (4/12/2026, rilievo n. 6). be7c688, il dev prima.
-  "test_fine_gia_chiusa_2026_11_22.py be7c688"
+  "test_fine_gia_chiusa.py be7c688"
   # git push oltre 300 commit muto (1/12/2026, #6875). df8298c, il dev prima.
   "test_segreti_push_oltre_tetto_2026_12_01.py df8298c"
   # La matrice del gate in CI (1/12/2026): sistemi e parti da tests/matrice_gate.py. b5b6312, il dev prima.
@@ -906,9 +906,9 @@ VELENI=(
   # Lo sportello (#4793): un modo log che manda, una cartella che non si pota, un id che resta dopo dimentica.
   test_telemetria_log_dimentica_2026_11_20.py
   # Il /fine su una sessione già chiusa (#6274): ogni rottura di fine-gia-chiusa.py o di inject-now.sh fa rosso il suo caso FG.
-  test_fine_gia_chiusa_2026_11_22.py
+  test_fine_gia_chiusa.py
   # Gli avvisi di /fine (#6275): ogni rottura dell'anteprima in fine-coda.py fa rosso il suo caso FA.
-  test_fine_avvisi_2026_11_22.py
+  test_fine_avvisi.py
   # I testi pubblici (#6418): ogni rottura di roadmap, README, metodo o disegno fa rosso il suo caso TP.
   test_testi_pubblici.py
   # Il profilo pulito (4/12/2026): un avvio che esce con errore, un file lasciato nel repository di lavoro, la copia

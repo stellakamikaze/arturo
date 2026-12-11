@@ -13,6 +13,44 @@ modo di lavorare.
 
 ---
 
+## 2026-12-11 — Le migliorie si fanno, i gesti si spiegano
+
+**Cosa cambia**:
+- Se chiedi migliorie o una revisione di una cosa tua, Claude fa subito tutte quelle che si possono annullare.
+  Ti chiede solo quelle rischiose o che cambiano direzione.
+- Quando serve un tuo gesto, Claude dice cosa fare, dove e a che serve. Un report apre con "Da fare tu".
+
+**Il principio dietro**: una domanda serve solo quando la risposta cambia il lavoro.
+
+---
+
+## 2026-12-11 — Su una richiesta larga, il piano dice il metodo
+
+**Cosa cambia**: se chiedi un piano per un lavoro largo, Claude scrive come procede: cosa guarda, con quali criteri
+decide, dove si ferma. Le singole modifiche le decide durante il lavoro (proposte n. 149 e n. 150).
+
+**Il principio dietro**: prima di guardare, una modifica già decisa è un'ipotesi.
+
+---
+
+## 2026-12-11 — Una segnalazione arriva una volta sola
+
+**Cosa cambia**: la stessa segnalazione automatica a volte partiva due volte in pochi secondi. Ora Arturo la segna
+prima di mandarla, e la seconda si ferma.
+
+**Il principio dietro**: un invio che non si annulla si segna prima di partire.
+
+---
+
+## 2026-12-11 — La ricerca nella memoria mostra la scheda, non la sua storia
+
+**Cosa cambia**: una nota lunga è divisa in scheda e storia. `arturo memoria cerca` le contava come due note, e le
+storie prendevano i primi posti. Ora esce solo la scheda, che porta alla storia.
+
+**Il principio dietro**: una ricerca dà pochi risultati, e ognuno deve valere un argomento diverso.
+
+---
+
 ## 2026-12-11 — Su un computer lento gli avvisi di avvio arrivano tutti
 
 **Cosa cambia**: quando il computer è carico, il controllo di avvio si ferma prima di finire. Gli avvisi rimasti

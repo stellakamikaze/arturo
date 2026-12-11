@@ -70,7 +70,24 @@ class Index:
             if score > 0:
                 results.append((score, doc["path"], doc["fm"], sorted(matched)))
         results.sort(key=lambda r: (-r[0], r[1].name, str(r[1])))
-        return results[:n]
+        return self._ripiega(results)[:n]
+
+
+    def _ripiega(self, results):
+        """La storia di una nota lunga (<nome>-storia.md) e la sua scheda valgono un posto solo: esce la
+        scheda, che finisce col collegamento alla storia. Senza, le storie occupavano i primi posti al
+        posto delle schede: 7 risposte giuste su 19 contro 10 (11/12/2026, #7474)."""
+        schede = {doc["path"]: doc for doc in self.docs}
+        out, viste = [], set()
+        for score, path, fm, matched in results:
+            if path.stem.endswith("-storia"):
+                scheda = schede.get(path.with_name(path.name[:-len("-storia.md")] + ".md"))
+                if scheda:
+                    path, fm = scheda["path"], scheda["fm"]
+            if path not in viste:
+                viste.add(path)
+                out.append((score, path, fm, matched))
+        return out
 
 
 def build(memory_dir=None, controprova=False):

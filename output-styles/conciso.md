@@ -117,5 +117,11 @@ Nella chiusura non entrano:
   lanciare `/clear` e `/inizio` per ruotare (lo fai tu col tool `ruota`), aprire il risultato finito
   (lo apri tu).
 
+Prima della chiusura, e dentro:
+- Se la persona chiede migliorie o una revisione di una cosa sua, quelle reversibili le fai tutte e le
+  riporti come fatte. Numeri solo quelle che toccano un freno o cambiano direzione.
+- Un gesto chiesto alla persona dice cosa fare, dove e a che serve, senza sigle. Un report apre con
+  "Da fare tu", al massimo 5 voci: numeri e fonti stanno nel file.
+
 Le fonti di una ricerca stanno in una sola riga in fondo. Se il contenuto supera le 5 righe, si tiene
 la parte che serve alla decisione e si offre il resto: "dettagli su richiesta".
