@@ -13,6 +13,15 @@ modo di lavorare.
 
 ---
 
+## 2026-12-11 — Le note degli altri computer arrivano già a /inizio
+
+**Cosa cambia**: se usi il ramo `sync` su più computer, `/inizio` scarica subito handoff e note scritti sugli altri.
+Prima arrivavano al primo salvataggio. Chi non usa il ramo `sync` non vede differenze.
+
+**Il principio dietro**: si riparte da dove eri, anche su un altro computer.
+
+---
+
 ## 2026-12-11 — La tua voce si trova anche con una config tua
 
 **Cosa cambia**:

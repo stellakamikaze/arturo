@@ -789,10 +789,37 @@ def libera_per_il_pull(ramo_main, esiti):
         nel_ramo = set(p for p in git("ls-tree", "-r", "-z", "--name-only", "HEAD", "--", *sporchi)[1]
                        .split("\0") if p) if sporchi else set()
         salvi += [p for p in sporchi if p in nel_ramo and p not in diversi]
+    if salvi:
+        # Se il pull poi non parte, questi file restano sul disco nella copia vecchia: l'elenco serve a rimetti_liberati.
+        liberati().write_text("\0".join(salvi), encoding="utf-8")
     for i in range(0, len(salvi), 200):
         git_main("checkout", "HEAD", "--", *salvi[i:i + 200])
     if salvi:
         esiti.append(f"{len(salvi)} file che il pull toglie tornati alla copia di main (la nuova sta nel ramo sync)")
+
+
+def liberati():
+    return SYNC / "liberati"
+
+
+def rimetti_liberati(esiti):
+    """I file che libera_per_il_pull ha riportato alla copia di main, se il pull non li ha tolti (conflitto, file
+    modificati, rete): senza, il commit dopo il pull porterebbe sul ramo sync la copia vecchia al posto della nuova
+    (#6483). Un file cambiato nel frattempo resta com'è."""
+    try:
+        elenco = [p for p in liberati().read_text(encoding="utf-8").split("\0") if p]
+    except OSError:
+        return
+    rimessi = [p for p in elenco if (CL / p).is_file()
+               and git_main("ls-files", "--error-unmatch", "--", p)[0] == 0
+               and git_main("diff", "--quiet", "HEAD", "--", p)[0] == 0]
+    for i in range(0, len(rimessi), 200):
+        rc, out, err = git("checkout", "HEAD", "--", *rimessi[i:i + 200])
+        if rc != 0:
+            raise RuntimeError(f"file spostati per il pull non rimessi: {ultima(err, out)}")
+    liberati().unlink(missing_ok=True)
+    if rimessi:
+        esiti.append(f"rimessi {len(rimessi)} file che il pull non ha tolto")
 
 
 def ripristina(main_prima, esiti):
@@ -862,6 +889,7 @@ def dopo_il_pull(main_prima):
         if a_meta():
             print("sync: STOP, rebase a metà in .git-sync. Guarda con git --git-dir=.git-sync status.")
             return 4
+        rimetti_liberati(esiti)
         ripristina(main_prima, esiti)
         rc = commit(guardia_segreti(), esiti)
         if rc == 0:

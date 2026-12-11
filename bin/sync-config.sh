@@ -36,6 +36,13 @@ case "$ORIGIN_URL" in
   *github.com[:/]stellakamikaze/arturo|*github.com[:/]stellakamikaze/arturo.git) ORIGIN_ARTURO=1 ;;
   *) ORIGIN_ARTURO=0 ;;
 esac
+# Il ramo sync dei dati di passaggio (docs/ramo-sync.md), solo su un computer migrato (.git-sync/HEAD): senza, i dati
+# delle altre macchine arrivavano solo al primo push (revisione del 22/11/2026, passo 11, #6483).
+ramo_sync() {
+  [ -f "$ORSA/.git-sync/HEAD" ] && [ -f "$CODICE/bin/sync_transito.py" ] || return 0
+  SYNC_TRANSITO_CLAUDE="$ORSA" python3 "$CODICE/bin/sync_transito.py" "$@" 2>&1 | grep -v '^[[:space:]]*$' | tail -2
+  return 0
+}
 export GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="ssh -o BatchMode=yes"
 # Un fetch che non può scrivere in .git (FETCH_HEAD) non è la rete: di solito è la sandbox dei comandi,
 # che su macOS dà "Operation not permitted" e su Linux "Read-only file system" (segnalazione n. 127).
@@ -59,6 +66,7 @@ else
     echo "Config sync: non ho scaricato dal tuo repository. Questi file della config hanno modifiche non ancora salvate con un commit:"
     printf '%s\n' "$MODIFICATI" | sed 's/^/  /'
     echo "Config sync: non ho toccato niente. Le salva /fine, poi il prossimo /inizio scarica."
+    ramo_sync --dopo-il-pull "$(git -C "$ORSA" rev-parse HEAD 2>/dev/null)"  # main resta fermo, handoff e note no
   elif ! USCITA=$(git -C "$ORSA" fetch --quiet origin main 2>&1); then
     fetch_fallito "$USCITA" "non riesco a scaricare dal tuo repository" "Non ho toccato niente."
   else
@@ -68,6 +76,8 @@ else
     if [ ! -s "$APPLICA" ]; then
       echo "Config sync: manca bin/aggiorna-applica.sh, non ho scaricato. Non ho toccato niente."
     else
+      HEAD_PRIMA=$(git -C "$ORSA" rev-parse HEAD 2>/dev/null)
+      ramo_sync --prima-del-pull main
       SYNC_OUTPUT=$(bash "$APPLICA" "$ORSA" sync origin/main 2>&1)
       case $? in
         0) printf '%s\n' "$SYNC_OUTPUT" | grep -q '^APPLICATO' && echo "Config sync: scaricate le modifiche delle tue altre macchine." ;;
@@ -76,6 +86,8 @@ else
         *) echo "Config sync: il sync dal tuo repository non è riuscito, e NON sono riuscito a riportare la config a prima."
            printf '%s\n' "$SYNC_OUTPUT" ;;
       esac
+      # Anche col sync di main fermo: toglie il segno "pull in corso" e rimette i file spostati per il pull.
+      ramo_sync --dopo-il-pull "$HEAD_PRIMA"
     fi
     rm -f "$APPLICA"
   fi
