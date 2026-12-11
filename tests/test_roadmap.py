@@ -7,7 +7,8 @@ dipende da un clone accanto. Controlla:
   RM02 ogni voce ha "Commenta" verso la sua sezione, e pagina.json elenca le stesse sezioni;
   RM03 una roadmap fuori forma (ancora ripetuta, voce senza Stato, data mancante) si ferma;
   RM04 la pagina pubblicata è collegata da menu e piede della home, sitemap e llms.txt;
-  RM05 "## Adesso (versione 0.3)" resta la sezione Adesso, e le due pagine dicono la versione.
+  RM05 "## Adesso (versione 0.3)" resta la sezione Adesso, e le due pagine dicono la versione;
+  RM06 la riga "Strato: ..." esce come etichetta accanto allo stato, non come paragrafo (14/11/2026, #5647).
 
 --avvelena rompe il filtro dei commenti e vuole RM01 rosso col suo motivo. Esce 1 solo se il
 veleno è rosso col motivo giusto: un veleno verde fa uscire 0, e il gate lo legge come tale.
@@ -34,6 +35,8 @@ nota per le sessioni
 ### Prima voce {#prima}
 
 Stato: in corso. Manca una cosa.
+
+Strato: Orsa, con il Metodo.
 
 Testo della prima voce.
 
@@ -123,9 +126,19 @@ def rm05(rm) -> None:
     assert "Adesso · versione 0.3" in sviluppo, "RM05 la pagina di sviluppo non dice la versione del blocco"
 
 
+def rm06(rm) -> None:
+    r = rm.leggi(PROVA)
+    pubblica = rm.pagina_pubblica(r)
+    sviluppo, _ = rm.pagina_sviluppo(r)
+    assert '<span class="voce__strato">Orsa, con il Metodo</span>' in pubblica, "RM06 strato senza etichetta"
+    assert "Strato:" not in pubblica, "RM06 strato ancora nel testo della voce"
+    assert pubblica.count('class="voce__strato"') == 1, "RM06 etichetta su una voce senza strato"
+    assert sviluppo.count("<p>Strato: Orsa, con il Metodo.</p>") == 1, "RM06 strato nella pagina di sviluppo"
+
+
 def esegui(repo: Path, rm) -> int:
     casi = [("RM01", lambda: rm01(rm)), ("RM02", lambda: rm02(rm)), ("RM03", lambda: rm03(rm)), ("RM04", lambda: rm04(repo)),
-            ("RM05", lambda: rm05(rm))]
+            ("RM05", lambda: rm05(rm)), ("RM06", lambda: rm06(rm))]
     rossi = 0
     for nome, caso in casi:
         try:

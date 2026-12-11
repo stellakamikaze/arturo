@@ -3,7 +3,7 @@
 
 ROADMAP.md vive nel repo di Arturo, ramo dev. Ha una riga "Aggiornata il AAAA-MM-GG", qualche
 paragrafo d'apertura, poi sezioni "## Nome". Dentro una sezione una voce è "### Titolo {#ancora}",
-seguita da "Stato: ..." e dai suoi paragrafi. I commenti HTML (i numeri dei task) non escono mai.
+seguita da "Stato: ...", da "Strato: ..." (facoltativo) e dai suoi paragrafi. I commenti HTML (i numeri dei task) non escono mai.
 
 Le uscite sono due:
 - sito/roadmap/index.html: la pagina pubblica, sola lettura, con "Commenta" su ogni voce;
@@ -39,6 +39,7 @@ GITHUB = "https://github.com/stellakamikaze/arturo/blob/dev/ROADMAP.md"
 DATA = re.compile(r"^Aggiornata il (\d{4}-\d{2}-\d{2})\s*$")
 VOCE = re.compile(r"^### (.+?)\s*\{#([a-z0-9-]+)\}\s*$")
 STATO = re.compile(r"^Stato:\s*(.+)$")
+STRATO = re.compile(r"^Strato:\s*(.+?)\.?\s*$")  # dal 14/11/2026, docs/strati.md del repo di Arturo
 SEZIONE = re.compile(r"^## (.+?)(?:\s+\(versione ([^)]+)\))?\s*$")
 COMMENTO = re.compile(r"<!--.*?-->", re.S)
 
@@ -86,15 +87,18 @@ def leggi(testo: str) -> dict:
             if m.group(2) in ancore:
                 raise Fuori("ancora ripetuta: " + m.group(2))
             ancore.add(m.group(2))
-            voce = {"titolo": m.group(1), "ancora": m.group(2), "stato": None, "righe": []}
+            voce = {"titolo": m.group(1), "ancora": m.group(2), "stato": None, "strato": None, "righe": []}
             sezioni[-1]["voci"].append(voce)
             continue
         if riga.startswith("### "):
             raise Fuori("voce senza {#ancora}: " + riga)
         if voce is not None:
             s = STATO.match(riga)
+            t = STRATO.match(riga)
             if voce["stato"] is None and s:
                 voce["stato"] = s.group(1).strip()
+            elif voce["strato"] is None and t:
+                voce["strato"] = t.group(1)
             else:
                 voce["righe"].append(riga)
         elif sezioni:
@@ -134,7 +138,8 @@ def voce_pubblica(v: dict) -> str:
     corpo = ("<p class=\"voce__stato\">" + novita.in_linea(resto) + "</p>\n" if resto else "") + novita.blocchi(v["righe"])
     return (
         '      <article class="voce" id="' + v["ancora"] + '" aria-labelledby="t-' + v["ancora"] + '">\n'
-        '        <p class="voce__data">' + html.escape(nome) + "</p>\n"
+        '        <p class="voce__data">' + html.escape(nome)
+        + ('<span class="voce__strato">' + html.escape(v["strato"]) + "</span>" if v["strato"] else "") + "</p>\n"
         '        <div class="voce__corpo">\n'
         '          <h3 id="t-' + v["ancora"] + '"><a href="#' + v["ancora"] + '">' + novita.in_linea(v["titolo"]) + "</a></h3>\n"
         + "\n".join("          " + r for r in corpo.splitlines()) + "\n"
@@ -193,6 +198,7 @@ STILE_ROADMAP = """
 .voce h3 a{text-decoration:none}
 .voce h3 a:hover{text-decoration:underline}
 .voce__stato{color:var(--inchiostro)}
+.voce__strato{display:block;margin-top:4px;font-weight:400}
 .voce__vie{margin:24px 0 0}
 .elenco{max-width:62ch}
 .elenco ul{list-style:none;border-top:1px solid var(--inchiostro)}
@@ -324,6 +330,8 @@ def voce_sviluppo(v: dict, rovescio: bool) -> str:
     nome, resto = etichetta(v["stato"])
     corpo = ("<p><strong>" + html.escape(nome) + ".</strong> " + novita.in_linea(resto) + "</p>\n" if resto
              else "<p><strong>" + html.escape(nome) + ".</strong></p>\n") + novita.blocchi(v["righe"])
+    if v["strato"]:
+        corpo = "<p>Strato: " + html.escape(v["strato"]) + ".</p>\n" + corpo
     return (
         '<section class="giro" id="' + v["ancora"] + '" data-sezione="' + v["ancora"]
         + '" aria-labelledby="t-' + v["ancora"] + '">\n'
