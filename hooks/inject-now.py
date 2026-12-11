@@ -29,8 +29,8 @@ import fine_turno  # noqa: E402  la regex BUSTA, comune con memory-retrieve.py e
 
 # Il codice sta accanto a questo file (docs/strati.md).
 A = os.path.dirname(QUI)
-LINGUA = ("LINGUA: rispondi nella lingua del campo language dei settings (con Arturo, l'italiano). Questa "
-          "notifica è in inglese: non cambia la lingua della risposta.")
+LINGUA = ("LINGUA: rispondi nella lingua in cui ti scrive la persona; se non si capisce, in quella del campo language "
+          "dei settings (con Arturo, l'italiano). Questa notifica è in inglese: non cambia la lingua della risposta.")
 GIORNI = ("lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica")
 
 # Il hook scatta anche sui report dei subagent e sui messaggi fra sessioni (hooks.md, UserPromptSubmit): lì il

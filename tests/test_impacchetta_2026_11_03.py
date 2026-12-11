@@ -10,8 +10,11 @@ IP03 hooks/hooks.json ha tutti gli hook di settings.json, coi file tra virgolett
 IP04 impostazioni/arturo.json non ha hook, lo stile è "arturo:Conciso", la barra legge il puntatore;
 IP05 i percorsi ai dati della persona restano nella config (data/handoffs in /fine, dal 9/12/2026 con CLAUDE_CONFIG_DIR), quelli al codice no;
 IP06 arturo impostazioni applica: in un'Orsa vuota scrive settings e blocco, la seconda volta non cambia
-     niente, una voce propria della persona resta, una voce cambiata da tutte e due le parti ferma
+     niente, una voce propria della persona resta, un permesso cambiato da tutte e due le parti ferma
      tutto con rc 1 e il file intatto;
+IP25 la barra, la lingua e lo stile che la persona aveva già non fermano l'unione: restano suoi con una riga TENUTA,
+     e permessi e regole di blocco arrivano (#7479, 11/12/2026). Una barra vecchia di Arturo prende quella nuova,
+     un secondo applica tiene ancora la sua, --di-arturo statusLine prende quella di Arturo;
 IP07 col codice fuori da ~/.claude l'avvio scrive ~/.claude/arturo/radice e dice dove sta il codice;
 IP08 il marketplace elenca Arturo, e il plugin Arturo porta il modulo del suo mod (skills/arturo/hooks/register.tsx
      sotto "modules" in hooks.json, mod passo 3 del 3/11/2026): nel pacchetto skills/arturo non è un plugin a sé;
@@ -68,7 +71,7 @@ import tempfile
 from pathlib import Path
 
 CASI = ["IP01", "IP02", "IP03", "IP04", "IP05", "IP06", "IP07", "IP08", "IP09", "IP10", "IP11", "IP12", "IP13", "IP14", "IP15",
-        "IP16", "IP17", "IP18", "IP19", "IP20", "IP21", "IP22", "IP23", "IP24"]
+        "IP16", "IP17", "IP18", "IP19", "IP20", "IP21", "IP22", "IP23", "IP24", "IP25"]
 DISCRIMINANTI = list(CASI)
 BASH = shutil.which("bash") or "bash"
 
@@ -174,15 +177,15 @@ def prova(repo: Path) -> list[str]:
         blocco = orsa / "data" / "arturo-impostazioni.lock"
         ok = (primo.returncode == 0 and blocco.exists() and "Bash(mio-comando:*)" in dati["permissions"]["allow"]
               and dati.get("outputStyle") == "arturo:Conciso" and "già applicate" in secondo.stdout)
-        dati["outputStyle"] = "Mio"
+        dati["permissions"]["defaultMode"] = "plan"
         (orsa / "settings.json").write_text(json.dumps(dati), encoding="utf-8")
         frammento = pacchetto / "impostazioni" / "arturo.json"
-        nuovo = dict(imp, outputStyle="arturo:Altro")
+        nuovo = dict(imp, permissions=dict(imp["permissions"], defaultMode="acceptEdits"))
         frammento.write_text(json.dumps(nuovo), encoding="utf-8")
         prima = (orsa / "settings.json").read_text(encoding="utf-8")
         terzo = esegui(arturo + ["applica"], env=env)
         if not ok or terzo.returncode != 1 or (orsa / "settings.json").read_text(encoding="utf-8") != prima \
-                or "outputStyle" not in terzo.stderr:
+                or "permissions.defaultMode" not in terzo.stderr:
             rossi.append(f"IP06 impostazioni applica: {(primo.stdout + secondo.stdout + terzo.stderr)[-200:]!r}")
         frammento.write_text(json.dumps(imp), encoding="utf-8")
 
@@ -465,6 +468,42 @@ def prova(repo: Path) -> list[str]:
                          f"allow {(permessi.get('allow') or [])[:3]}, defaultMode {permessi.get('defaultMode')!r}, "
                          f"rimesso {dopo6['permissions'].get('defaultMode')!r}, "
                          f"{(tolto6.stdout + tolto6.stderr + rimesso6.stderr)[-200:]!r}")
+
+        orsa7 = tmp / "orsa7"
+        orsa7.mkdir()
+        env7 = {**env, "CLAUDE_CONFIG_DIR": str(orsa7)}
+        file7 = orsa7 / "settings.json"
+        mia = {"type": "command", "command": "bash ~/mia-barra.sh", "padding": 0}
+        file7.write_text(json.dumps({"statusLine": mia, "language": "english", "outputStyle": "Mio"}), encoding="utf-8")
+        primo7 = esegui(arturo + ["applica"], env=env7)
+        dati7 = json.loads(file7.read_text(encoding="utf-8"))
+        # Arturo cambia la sua barra in una versione dopo: quella della persona resta.
+        altra = dict(imp, statusLine=dict(imp["statusLine"], command=imp["statusLine"]["command"] + " #2"))
+        frammento.write_text(json.dumps(altra), encoding="utf-8")
+        secondo7 = esegui(arturo + ["applica"], env=env7)
+        dopo7 = json.loads(file7.read_text(encoding="utf-8"))
+        frammento.write_text(json.dumps(imp), encoding="utf-8")
+        presa7 = esegui(arturo + ["applica", "--di-arturo", "statusLine"], env=env7)
+        barra7 = json.loads(file7.read_text(encoding="utf-8")).get("statusLine")
+        ignota7 = esegui(arturo + ["applica", "--di-arturo", "nonEsiste"], env=env7)
+        gruppo7 = esegui(arturo + ["applica", "--di-arturo", "permissions"], env=env7)
+        orsa8 = tmp / "orsa8"
+        orsa8.mkdir()
+        (orsa8 / "settings.json").write_text(json.dumps({"statusLine": {
+            "type": "command", "command": "node ~/.claude/hooks/statusline.js"}}), encoding="utf-8")
+        vecchia8 = esegui(arturo + ["applica"], env={**env, "CLAUDE_CONFIG_DIR": str(orsa8)})
+        barra8 = json.loads((orsa8 / "settings.json").read_text(encoding="utf-8")).get("statusLine")
+        controlli = {"rc": primo7.returncode == 0, "barra sua": dati7.get("statusLine") == mia,
+                     "lingua sua": dati7.get("language") == "english", "stile suo": dati7.get("outputStyle") == "Mio",
+                     "riga TENUTA": "TENUTA: statusLine" in primo7.stdout,
+                     "regole di blocco": (dati7.get("permissions") or {}).get("deny") == imp["permissions"]["deny"],
+                     "versione dopo": secondo7.returncode == 0 and dopo7.get("statusLine") == mia,
+                     "--di-arturo": presa7.returncode == 0 and barra7 == imp["statusLine"],
+                     "voce ignota": ignota7.returncode == 1 and gruppo7.returncode == 1,
+                     "barra vecchia di Arturo": vecchia8.returncode == 0 and barra8 == imp["statusLine"]}
+        if not all(controlli.values()):
+            rossi.append(f"IP25 preferenze della persona: {[k for k, v in controlli.items() if not v]}, "
+                         f"{(primo7.stdout[-100:] + primo7.stderr + presa7.stderr + vecchia8.stderr)[-240:]!r}")
     return rossi
 
 
@@ -479,6 +518,8 @@ VELENI = [
     ("IP03", "bin/impacchetta.py", """r'"${CLAUDE_PLUGIN_ROOT}/\\1"'""", """r'${CLAUDE_PLUGIN_ROOT}/\\1'"""),
     ("IP04", "bin/impacchetta.py", 'resto["outputStyle"] = f"{NOME}:{stile}"', "pass"),
     ("IP06", "bin/impostazioni.py", "        return attuale, None, frammento, f\"{_dove(", "        return attuale, frammento, frammento, None and f\"{_dove("),
+    ("IP25", "bin/impostazioni.py", "    base, nostro, tenute = preferenze(unisci, base, nostro, loro)\n", "    tenute = []\n"),
+    ("IP25", "bin/impostazioni.py", "                nostro[k] = suo\n", "                tenute.append(k)\n"),
     ("IP07", "hooks/session-start.sh", '|| printf \'%s\' "$_codice_nativo" > "$ORSA_RADICE/arturo/radice"', "|| true"),
     ("IP08", "bin/impacchetta.py", '        dati_hooks["modules"] = [f"../skills/{NOME}/hooks/register.tsx"]', "        pass"),
     ("IP09", "hooks/metodo.sh", '[[ "$entrata" =~ \\"source\\"', '[[ "$entrata" =~ \\"nessuna\\"'),
