@@ -1427,7 +1427,7 @@ def _resolve(target, cwd):
 def _log_di_job(p):
     """True per la cartella di un job di bin/bgjob.sh (~/.claude/data/logs/bgjobs/<job>):
     log rigenerabili e ignorati da git (3/10/2026). La cartella bgjobs stessa no."""
-    bgjobs = os.path.normpath(os.path.join(_home(), ".claude", "data", "logs", "bgjobs"))
+    bgjobs = os.path.normpath(os.path.join(_config_dir(), "data", "logs", "bgjobs"))
     return bool(p) and p.startswith(bgjobs + os.sep)
 
 

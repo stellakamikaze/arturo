@@ -106,7 +106,7 @@ def problemi(radice):
 def main():
     quiet = "--quiet" in sys.argv[1:]
     argomenti = [a for a in sys.argv[1:] if a != "--quiet"]
-    radice = argomenti[0] if argomenti else os.path.join(os.path.expanduser("~"), ".claude")
+    radice = argomenti[0] if argomenti else os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
     trovati = problemi(radice)
     if trovati:
         for riga in trovati:

@@ -21,7 +21,7 @@
 # Su macOS il runner tiene sveglio il computer con caffeinate finché il job gira.
 set -u
 
-BASE="${BGJOB_DIR:-$HOME/.claude/data/logs/bgjobs}"
+BASE="${BGJOB_DIR:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}/data/logs/bgjobs}"
 SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 PROC="${BGJOB_PROC:-/proc}"   # variabile solo per il banco, che simula il /proc di Git Bash
 

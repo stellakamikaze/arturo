@@ -17,7 +17,7 @@
 set -u
 OUT="${1:-}"; DAL="${2:-$(date -v-21d +%Y-%m-%d 2>/dev/null || date -d '21 days ago' +%Y-%m-%d)}"
 [ -n "$OUT" ] || { echo "uso: $0 <cartella-di-uscita> [dal AAAA-MM-GG]"; exit 1; }
-H="$HOME/.claude"
+H="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 mkdir -p "$OUT"
 # I dati della persona (todo, handoff, memoria, telemetria) non sono config: restano fuori.
 ESCL=(':!data' ':!projects' ':!personale')

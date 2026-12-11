@@ -152,4 +152,7 @@ def main(argv: List[str]) -> int:
 
 
 if __name__ == "__main__":
+    for flusso in (sys.stdout, sys.stderr):  # su Windows la pipe è in cp1252 (#7451)
+        if hasattr(flusso, "reconfigure"):
+            flusso.reconfigure(encoding="utf-8", errors="replace")
     sys.exit(main(sys.argv[1:]))

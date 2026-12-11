@@ -25,6 +25,16 @@ modo di lavorare.
 
 ---
 
+## 2026-12-11 — Su Windows gli script di Arturo si leggono interi
+
+**Cosa cambia**:
+- Su Windows, in Git Bash, le righe stampate da Arturo non mostrano più caratteri illeggibili al posto di
+  accenti e punti (segnalazione n. 142). Vale per il controllo delle sessioni di prova e per altri 16 script.
+
+**Il principio dietro**: un difetto trovato in uno script si cerca in tutti quelli fatti allo stesso modo.
+
+---
+
 ## 2026-12-10 — L'avvio dice cosa ferma la sync e la rotazione; arturo permessi
 
 **Cosa cambia**:
