@@ -56,7 +56,7 @@ ASD-STE100 fissa 20 e 25 parole. L'italiano dice la stessa cosa con più parole 
 
 ## Prima di consegnare
 
-Il benchmark del 20/8/2026 (54 generazioni, 3 modelli Claude) dice dove sta il lavoro. Condizionale, nominalizzazioni, "qualora", "si consiglia" e accenti sbagliati non compaiono quasi mai nel testo generato. Le violazioni vere sono quattro: frasi oltre il limite, gerundio, rotazione di sinonimi, lineetta lunga. Controlla prima quelle quattro. Poi ogni "se" e ogni "quando" di un comando: deve stare all'inizio della sua frase.
+Il benchmark del 20/8/2026 (54 generazioni, 3 modelli Claude) dice dove sta il lavoro. Condizionale, nominalizzazioni, "qualora", "si consiglia" e accenti sbagliati non compaiono quasi mai nel testo generato. Le violazioni vere sono quattro: frasi oltre il limite, gerundio, rotazione di sinonimi, lineetta lunga. Controlla prima quelle quattro. Poi ogni "se" e ogni "quando" di un comando: deve stare all'inizio della sua frase. Una frase corta resta una frase: non togliere articoli, verbi o congiunzioni per stare nel limite.
 
 Per un testo scritto da persone, e per la modalità controllo, usa `references/checklist.md`.
 

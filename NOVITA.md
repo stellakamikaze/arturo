@@ -13,6 +13,16 @@ modo di lavorare.
 
 ---
 
+## 2026-12-11 — Un italiano che suona italiano
+
+**Cosa cambia**: Arturo scrive frasi complete e rilegge quello che scrive. Evita i calchi dall'inglese ("fare senso",
+"supportare") e le risposte da telegramma. A ogni avvio sa che email, CV e post seguono la tua voce, quella che
+costruisci con `/voce` (proposta n. 78).
+
+**Il principio dietro**: corto va bene, purché resti italiano.
+
+---
+
 ## 2026-12-11 — La tua barra e la tua lingua restano
 
 **Cosa cambia**:

@@ -1026,6 +1026,13 @@ def test_y21(repo: Path) -> None:
     metodo = testo("shared/metodo-casi.md")
     assert "Ogni testo per l'esterno" in metodo and "mai ITS" in metodo, \
         "Y21 il metodo non dice che i testi per l'esterno seguono la voce, mai ITS"
+    # 11/12/2026: lo snellimento del 9/12 l'aveva portata solo in metodo-casi.md, che si legge a richiesta: in una
+    # sessione normale la regola non c'era. Con lei entra all'avvio l'italiano naturale.
+    avvio = testo("shared/metodo.md")
+    assert "Ogni testo per l'esterno" in avvio and "personale/humanizer.md" in avvio, \
+        "Y21 all'avvio il metodo non porta la voce della persona"
+    assert "italiano naturale" in avvio and "§27" in testo("skills/humanizer/SKILL.md"), \
+        "Y21 il metodo o humanizer non fermano l'italiano tradotto"
     assert "Exit 7" in testo("commands/fine.md"), "Y21 /fine non conosce l'exit 7 della nota di voce altrui"
     assert "un'altra persona" in testo("skills/humanizer/SKILL.md") \
         and "Mai un'altra persona come modello" in testo("skills/humanizer/references/voce-cresce.md"), \
@@ -1506,6 +1513,8 @@ VELENI = (
      "l'igiene non segnala"),
     ("Y21", [("shared/metodo-casi.md", "~/.claude/personale/humanizer.md", "il CLAUDE.md")], "il metodo non dice"),
     ("Y21", [("shared/metodo-casi.md", "mai ITS", "anche ITS")], "testi per l'esterno seguono la voce"),
+    ("Y21", [("shared/metodo.md", "- Ogni testo per l'esterno", "- Un testo per l'esterno")], "all'avvio il metodo"),
+    ("Y21", [("shared/metodo.md", "italiano naturale", "italiano")], "italiano tradotto"),
     ("Y21", [("bin/riporta-tuoi.sh", "deciso il 2/11/2026", "deciso da Federico il 2/11/2026")], "fuori dai crediti"),
     ("Y05", [("bin/memoria.py", "                    if b in archivio:\n", "                    if False:\n")],
      "un link a una nota archiviata"),

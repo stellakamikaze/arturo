@@ -373,3 +373,22 @@ volta. Una sola descrizione della pagina è *debole da sola*.
 Quando il testo è una risposta (in un thread, a un'email, a un commento), il lettore conosce già il
 contesto, e il tic è rispiegarglielo (§26). Lo schema intero, con l'esempio, sta in
 `references/lettore-sbagliato.md`: leggilo solo in quel caso.
+
+## G. Italiano tradotto
+
+### 27. Calchi dall'inglese
+
+**Da riconoscere:** "fare senso" (avere senso), "supportare" (sostenere, aiutare), "impattare" (incidere su),
+"indirizzare un problema" (affrontarlo), "realizzare" per accorgersi, "assumere" per supporre, "in termini di",
+"alla fine della giornata"; "questo permette", "questo significa" con "questo" che riprende tutta la frase prima;
+l'aggettivo davanti al nome senza motivo ("significativi miglioramenti"); il possessivo di troppo ("apri il tuo
+computer"); il pronome soggetto ripetuto; la virgola prima della "e" che chiude un elenco; due nomi attaccati come in
+inglese ("gestione progetti clienti").
+**Il problema:** le parole sono italiane e la frase è inglese. Chi legge capisce, ma sente una traduzione. Riscrivi la
+frase come la dirà una persona a voce, con le preposizioni al loro posto. Un termine che il mestiere usa in inglese
+(budget, deadline in un'agenzia) resta, se chi firma lo usa.
+**Prima:**
+> Questo approccio ci permette di indirizzare le tue necessità e di supportare il team, realizzando significativi
+> miglioramenti in termini di gestione progetti.
+**Dopo:**
+> Così rispondiamo a quello che ti serve e diamo una mano al gruppo, che gestirà molto meglio i progetti.

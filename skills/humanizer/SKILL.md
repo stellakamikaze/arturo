@@ -195,6 +195,9 @@ un caso è dubbio. Qui sotto l'indice, con i numeri che il resto della skill cit
 **F. Scrivere per il lettore sbagliato**
 - §26 rispiegare il contesto a chi lo conosce già, in una risposta: `references/lettore-sbagliato.md`
 
+**G. Italiano tradotto**
+- §27 Calchi dall'inglese
+
 Il perché dei tic, utile per spiegarli a chi scrive, sta in `references/perche.md`.
 
 ## Da dove viene
