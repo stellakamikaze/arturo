@@ -13,6 +13,19 @@ modo di lavorare.
 
 ---
 
+## 2026-12-11 — arturo orsa: cosa c'è di tuo, in una pagina
+
+**Cosa cambia**:
+- Il comando `arturo orsa` mostra insieme le tue regole, la tua voce, le tue skill, la memoria, le automazioni
+  accettate e i todo. Per ogni parte dice come si cambia. Basta chiedere a Claude "cosa c'è nella mia Orsa?".
+- Il subagent che lancia i test usa un modello più leggero: lancia e riporta, e consuma meno quota. Gli altri
+  subagent, che danno un giudizio, restano sul modello della tua sessione.
+
+**Il principio dietro**: quello che Arturo sa di te stava in otto posti, ognuno col suo comando. Una cosa tua si
+corregge solo se la vedi.
+
+---
+
 ## 2026-12-10 — L'avvio dice cosa ferma la sync e la rotazione; arturo permessi
 
 **Cosa cambia**:
