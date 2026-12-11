@@ -18,6 +18,7 @@ GS09 --elenchi (il gate vero): un test_*.py in tests/ fuori dagli elenchi, un ba
      7/11/2026, finding 94).
 GS10 un banco non eredita ARTURO_CODICE né la cartella bin del codice nel PATH dalla sessione che lancia il
      gate: con Arturo installato come plugin /inizio nella HOME finta si credeva un plugin (10/11/2026, #5206).
+     Neppure il terminale della sessione: gli hook di prova facevano suonare Volta (11/12/2026).
 GS11 un banco vede i pacchetti del sito utente di chi lancia il gate, anche nella HOME finta: su un Mac il sito
      utente sta sotto la HOME, e PyYAML installato solo lì dava quattro banchi rossi (22/11/2026, #6426). La base
      viene dalla HOME vera che verifica-allineamento.sh passa in ARTURO_GATE_HOME_VERA, e quella variabile non
@@ -108,7 +109,8 @@ BANCHI["casa2.py"] = BANCHI["casa.py"]
 BANCHI["ambiente.py"] = (
     "import json, os\nfrom pathlib import Path\n"
     "Path(os.environ['GS_OUT'], 'ambiente.json').write_text(json.dumps("
-    "{'codice': os.environ.get('ARTURO_CODICE'), 'path': os.environ.get('PATH', '')}))\n")
+    "{'codice': os.environ.get('ARTURO_CODICE'), 'path': os.environ.get('PATH', ''), "
+    "'terminale': [k for k in ('HC_TERMINAL_ID', 'CLAUDE_JOB_DIR', 'CLAUDE_CODE_SESSION_ID') if k in os.environ]}))\n")
 BANCHI["sito.py"] = (
     "import json, os\nfrom pathlib import Path\n"
     "try:\n    import gs11_modulo  # noqa: F401\n    visto = True\nexcept ImportError:\n    visto = False\n"
@@ -355,11 +357,14 @@ def test_gs10(esecutore: Path) -> None:
         uscite.mkdir()
         codice = str(Path(t) / "plugin" / "arturo")
         r = lab.esegui("--banchi", "ambiente.py", env={"GS_OUT": str(uscite), "ARTURO_CODICE": codice,
+                                                       "HC_TERMINAL_ID": "t-gs10", "CLAUDE_JOB_DIR": t, "CLAUDE_CODE_SESSION_ID": "gs10",
                                                        "PATH": os.pathsep.join([codice + "/bin", os.environ["PATH"]])})
         assert r.returncode == 0, f"GS10 l'esecutore esce {r.returncode}: {(r.stdout + r.stderr)[-400:]}"
         visto = json.loads((uscite / "ambiente.json").read_text(encoding="utf-8"))
         assert visto["codice"] is None and codice + "/bin" not in visto["path"].split(os.pathsep), \
             f"GS10 il banco eredita ARTURO_CODICE o la sua cartella bin dalla sessione che lancia il gate: {visto}"
+        assert not visto["terminale"], \
+            f"GS10 il banco eredita il terminale della sessione, gli hook di prova ci scrivono: {visto['terminale']}"
 
 
 def test_gs11(esecutore: Path) -> None:

@@ -168,7 +168,10 @@ class Worker:
 # Arturo installato come plugin le passava ai banchi: /inizio nella HOME finta vedeva ARTURO_CODICE diverso
 # da ~/.claude, si credeva un plugin e dava "COPIA IN ~/.claude" (C04, A05, AF04 rossi, 10/11/2026, #5206).
 # ARTURO_GATE_PARTE è della CI: un banco che lancia il gate al suo interno farebbe solo una parte.
-VARIABILI_DELLA_SESSIONE = ("ARTURO_CODICE", "CLAUDE_PLUGIN_ROOT", "CLAUDE_ENV_FILE", "ARTURO_GATE_PARTE")
+# HC_TERMINAL_ID, CLAUDE_JOB_DIR e CLAUDE_CODE_SESSION_ID dicono agli hook quale terminale è della sessione: un banco
+# che lancia gli hook veri scriveva lo stato sul terminale di chi lancia il gate, e Volta suonava (11/12/2026).
+VARIABILI_DELLA_SESSIONE = ("ARTURO_CODICE", "CLAUDE_PLUGIN_ROOT", "CLAUDE_ENV_FILE", "ARTURO_GATE_PARTE",
+                            "HC_TERMINAL_ID", "CLAUDE_JOB_DIR", "CLAUDE_CODE_SESSION_ID")
 
 
 def ambiente_pulito() -> Dict[str, str]:

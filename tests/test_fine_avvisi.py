@@ -46,7 +46,7 @@ def fa08_saltato():
 
 
 def banco_coda():
-    spec = importlib.util.spec_from_file_location("banco_fine_coda", QUI / "test_fine_coda_2026_10_30.py")
+    spec = importlib.util.spec_from_file_location("banco_fine_coda", QUI / "test_fine_coda.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
