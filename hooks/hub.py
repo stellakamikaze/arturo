@@ -347,6 +347,26 @@ def _azzera_continua(dati):
         pass
 
 
+def _resto_avvio(dati):
+    """Gli avvisi di avvio arrivati dopo il tetto di session-start.sh (#7469): una volta sola, alla sessione
+    principale. Il file lo scrive il lettore staccato di session-start.sh; chi lo rinomina per primo lo prende."""
+    sessione = str(dati.get("session_id") or "")
+    if not sessione or dati.get("agent_id") or not sessione.replace("-", "").replace("_", "").isalnum():
+        return ""
+    f = os.path.join(_config_dir(), "session-env", "avvio-resto-" + sessione)
+    if not os.path.isfile(f):
+        return ""
+    preso = "%s.%d" % (f, os.getpid())
+    try:
+        os.replace(f, preso)
+        with open(preso, encoding="utf-8", errors="replace") as h:
+            testo = h.read().strip()
+        os.remove(preso)
+    except OSError:
+        return ""
+    return "AVVIO: gli avvisi che il controllo di avvio non aveva finito di dare.\n" + testo if testo else ""
+
+
 def main(argv):
     voce = argv[1] if len(argv) > 1 else ""
     if voce not in TETTO_VOCE:
@@ -364,6 +384,10 @@ def main(argv):
     if voce == "prompt":
         _azzera_continua(dati)
     raccolta = Raccolta(evento)
+    if voce in ("prompt", "post"):
+        resto = _resto_avvio(dati)
+        if resto:
+            raccolta.contesti.append(resto)
     vero_out, vero_err = sys.stdout, sys.stderr
     in_corso = [None]  # il nome dell'hook che gira adesso
 
