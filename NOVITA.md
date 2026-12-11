@@ -13,6 +13,16 @@ modo di lavorare.
 
 ---
 
+## 2026-12-11 — Su un computer lento gli avvisi di avvio arrivano tutti
+
+**Cosa cambia**: quando il computer è carico, il controllo di avvio si ferma prima di finire. Gli avvisi rimasti
+arrivano poco dopo, con un messaggio o un comando. Prima andavano persi: su un computer Windows succedeva in più di
+metà degli avvii.
+
+**Il principio dietro**: un avviso che non arriva è un problema che non vedi.
+
+---
+
 ## 2026-12-11 — Le note degli altri computer arrivano già a /inizio
 
 **Cosa cambia**: se usi il ramo `sync` su più computer, `/inizio` scarica subito handoff e note scritti sugli altri.
