@@ -58,13 +58,17 @@ Fail-open su parsing (i casi catastrofici su path root restano nei deny).
 """
 import bisect
 import collections
+import datetime
 import json
 import re
 import sys
 import os
 import signal
 import shlex
+import stat
 import subprocess
+import threading
+import time
 import importlib.util
 import fnmatch
 import glob
@@ -268,6 +272,8 @@ PERCORSI_PROTETTI = (
     ("config", "file-claude", "arturo/radice", "~/.claude/arturo/radice", False),
     # L'ancora dei rilasci: fiducia.py verifica ogni aggiornamento con questa chiave.
     ("config", "file-claude", "arturo/rilasci.allowed_signers", "~/.claude/arturo/rilasci.allowed_signers", False),
+    # Il profilo della config: cambiarlo toglie i divieti di lettura verso un altro committente (#7123).
+    ("config", "file-claude", "arturo/profilo.json", "~/.claude/arturo/profilo.json", False),
     # Le preferenze della persona, comprese quelle delle guardie (strati F1, #4531): un .local può
     # allentare una guardia.
     ("config", "nome-cartella", "arturo/*.local", "~/.claude/arturo/block-dangerous.local", False),
@@ -1241,6 +1247,23 @@ def _config_dir():
     return os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(_home(), ".claude")
 
 
+def _radici_config():
+    """Le cartelle della config da proteggere: ~/.claude sempre, e anche CLAUDE_CONFIG_DIR se è un'altra (#7416).
+    Sempre tutte e due: un progetto può scrivere CLAUDE_CONFIG_DIR nell'env dei suoi settings, e cambiare cartella
+    al posto di aggiungerla toglierebbe la protezione a ~/.claude. Una CLAUDE_CONFIG_DIR che è la home, o la
+    contiene, non conta: proteggerebbe ogni file della persona."""
+    casa = os.path.normpath(_home())
+    radici = [os.path.join(casa, ".claude")]
+    altra = os.environ.get("CLAUDE_CONFIG_DIR")
+    if altra:
+        altra = os.path.normpath(os.path.abspath(os.path.expanduser(altra)))
+        for r in (altra, os.path.realpath(altra)):
+            sopra_casa = _piega(casa) == _piega(r) or _piega(casa).startswith(_piega(r).rstrip(os.sep) + os.sep)
+            if not sopra_casa and r not in radici:
+                radici.append(r)
+    return radici
+
+
 # Opzioni di `git init` che prendono un valore nel token dopo.
 _INIT_CON_VALORE = frozenset(("-b", "--initial-branch", "--separate-git-dir", "--template", "--object-format",
                               "--ref-format", "--shared"))
@@ -1483,11 +1506,15 @@ def _scratch_di_job(p):
     Nei 7 giorni al 20/11/2026 erano 50 conferme su 355, tutte su file di lavoro della sessione (#attrito)."""
     if not p:
         return False
-    jobs = _piega(os.path.normpath(os.path.join(_home(), ".claude", "jobs")))
-    try:
-        parti = os.path.relpath(_piega(os.path.normpath(p)), jobs).replace("\\", "/").split("/")
-    except ValueError:
-        return False  # su Windows un altro disco
+    parti = []
+    for radice in _radici_config():
+        try:
+            parti = os.path.relpath(_piega(os.path.normpath(p)), _piega(os.path.join(radice, "jobs")))
+        except ValueError:
+            parti = ""  # su Windows un altro disco
+        parti = parti.replace("\\", "/").split("/")
+        if parti[0] not in ("", ".", ".."):
+            break
     if len(parti) < 3 or parti[0] in ("", ".", "..") or re.search(r"[*?\[\]{}$]", parti[0]) or parti[1] != "tmp" or \
             any(x in ("", ".", "..") for x in parti[2:]):
         return False
@@ -1508,9 +1535,8 @@ def _is_protected_tree(p):
     # Git Bash scrive `/c/users/...` (review del 9/11/2026, #5096).
     p = _piega(p)
     h = _piega(os.path.normpath(_home()))
-    claude = _piega(os.path.normpath(os.path.join(_home(), ".claude")))
     base = _piega(_projects_base())
-    if p == claude or p.startswith(claude + os.sep):
+    if any(p == c or p.startswith(c + os.sep) for c in map(_piega, _radici_config())):
         return True
     if p == base:
         return True
@@ -1527,7 +1553,7 @@ def _protetto(regola, p):
         return False
     modo = _MAIUSCOLE[regola][0]
     piega = _piega if modo == "piega" else (lambda x: x)
-    home = _home()
+    home, radici = _home(), _radici_config()
     p = piega(p)
     cartella, nome = os.path.dirname(p), os.path.basename(p)
     if modo == "nome":
@@ -1549,15 +1575,15 @@ def _protetto(regola, p):
             if piega(pezzi[0]) in cartella.split(os.sep) and fnmatch.fnmatchcase(nome, piega(pezzi[-1])):
                 return True
             continue
-        base = os.path.join(home, ".claude") if forma not in ("albero-home", "file-home") else home
-        if forma in ("nome-radice", "nome-cartella"):
-            dove = piega(os.path.normpath(os.path.join(base, *pezzi[:-1])))
-            if cartella == dove and fnmatch.fnmatchcase(nome, piega(pezzi[-1])):
+        for base in radici if forma not in ("albero-home", "file-home") else [home]:
+            if forma in ("nome-radice", "nome-cartella"):
+                dove = piega(os.path.normpath(os.path.join(base, *pezzi[:-1])))
+                if cartella == dove and fnmatch.fnmatchcase(nome, piega(pezzi[-1])):
+                    return True
+                continue
+            bersaglio = piega(os.path.normpath(os.path.join(base, *pezzi)))
+            if p == bersaglio or (forma not in ("file-claude", "file-home") and p.startswith(bersaglio + os.sep)):
                 return True
-            continue
-        bersaglio = piega(os.path.normpath(os.path.join(base, *pezzi)))
-        if p == bersaglio or (forma not in ("file-claude", "file-home") and p.startswith(bersaglio + os.sep)):
-            return True
     return False
 
 
@@ -1595,7 +1621,7 @@ def _is_claude_md(p):
 
 def _is_claude_md_globale(p):
     """True per ~/.claude/CLAUDE.md e ~/.claude/CLAUDE.local.md."""
-    return _is_claude_md(p) and os.path.dirname(p) == os.path.normpath(os.path.join(_home(), ".claude"))
+    return _is_claude_md(p) and os.path.dirname(p) in _radici_config()
 
 
 def _preferenza(nome):
@@ -1756,20 +1782,19 @@ def _contiene_protetti(p, sopra=True):
     if not p:
         return False
     p = _piega(os.path.normpath(p))
-    claude = _piega(os.path.normpath(os.path.join(_home(), ".claude")))
-    if p == claude:
-        return True
-    if claude.startswith(p.rstrip(os.sep) + os.sep):
-        return sopra
-    if not p.startswith(claude + os.sep):
-        return False
-    if _protetto("config", p) or _protetto("config", os.path.join(p, "x")):
-        return True
-    for regola, forma, percorso, _es, _ris in PERCORSI_PROTETTI:
-        if regola == "config" and forma in ("albero-claude", "file-claude", "nome-cartella"):
-            bersaglio = _piega(os.path.normpath(os.path.join(_home(), ".claude", *percorso.split("/"))))
-            if bersaglio.startswith(p + os.sep):
-                return True
+    for radice in _radici_config():
+        claude = _piega(radice)
+        if p == claude or (sopra and claude.startswith(p.rstrip(os.sep) + os.sep)):
+            return True
+        if not p.startswith(claude + os.sep):
+            continue
+        if _protetto("config", p) or _protetto("config", os.path.join(p, "x")):
+            return True
+        for regola, forma, percorso, _es, _ris in PERCORSI_PROTETTI:
+            if regola == "config" and forma in ("albero-claude", "file-claude", "nome-cartella"):
+                bersaglio = _piega(os.path.normpath(os.path.join(radice, *percorso.split("/"))))
+                if bersaglio.startswith(p + os.sep):
+                    return True
     return False
 
 
@@ -1875,7 +1900,6 @@ def _writes_config(command, cwd, protetto=None, sed=True, cancella=False, crea=F
         """True se una cartella che riceve nomi ignoti sta in un albero protetto o, per la config, contiene
         o è sopra ~/.claude. Sopra ~/.claude un glob conta solo se può trovare il nome che porta lì: `cp *.pdf
         ~/` non crea `~/.claude`, `cp -R proj/ ~/` sì (revisione della PR del rilievo 1)."""
-        claude = _piega(os.path.normpath(os.path.join(_home(), ".claude")))
         punto = bool(_PUNTO_NEI_GLOB.search(command))
         for q in _risolti(parola, base, link):
             if protetto(q) or protetto(os.path.join(q, "x")) or (larga and _contiene_protetti(q, False)):
@@ -1884,9 +1908,11 @@ def _writes_config(command, cwd, protetto=None, sed=True, cancella=False, crea=F
                 continue
             if schema is None:
                 return True
-            figlio = os.path.relpath(claude, _piega(os.path.normpath(q))).split(os.sep)[0]
-            if _combacia(figlio, _piega(schema), punto):
-                return True
+            q = _piega(os.path.normpath(q))
+            for claude in map(_piega, _radici_config()):
+                if claude.startswith(q.rstrip(os.sep) + os.sep) and \
+                        _combacia(os.path.relpath(claude, q).split(os.sep)[0], _piega(schema), punto):
+                    return True
         return False
 
     def cartella_colpita(parola, base, sopra=False):
@@ -2292,6 +2318,76 @@ def _temporaneo(p):
     return False
 
 
+# Quanto conta _effetto: il tempo e i file. Oltre, la conferma dice "almeno".
+EFFETTO_SECONDI = 0.5
+EFFETTO_MAX = 20000
+
+
+def _misura(percorsi, esito, scade):
+    """Riempie esito con file, byte e data più recente dei percorsi. Non segue i link: rm non li segue."""
+    pila = list(percorsi)
+    while pila:
+        if time.monotonic() > scade or esito["file"] >= EFFETTO_MAX:
+            esito["parziale"] = True
+            break
+        p = pila.pop()
+        try:
+            st = os.lstat(p)
+            if stat.S_ISDIR(st.st_mode):
+                with os.scandir(p) as voci:
+                    pila.extend(v.path for v in voci)
+                continue
+        except OSError:
+            continue
+        esito["file"] += 1
+        esito["byte"] += st.st_size
+        esito["ultimo"] = max(esito["ultimo"], st.st_mtime)
+    esito["finito"] = True
+
+
+def _effetto(percorsi):
+    """L'effetto di una cancellazione, per chi non legge la shell (#6325): "Cancella 14 file (2,3 MB), l'ultimo
+    modificato oggi. ". Stringa vuota se non si sa. Il conto gira in un thread che non si aspetta oltre
+    EFFETTO_SECONDI: una cartella in rete, o una ferma sul permesso Documenti di macOS, non ferma la guardia."""
+    try:
+        veri = []
+        for p in percorsi:
+            if p:
+                veri += glob.glob(p) if any(c in p for c in "*?[") and not os.path.lexists(p) else [p]
+        # Un percorso dentro un altro dell'elenco si conta una volta.
+        veri = sorted({os.path.normpath(p) for p in veri})
+        veri = [p for p in veri if not any(q != p and p.startswith(q.rstrip(os.sep) + os.sep) for q in veri)]
+    except Exception:
+        return ""
+    esito = {"file": 0, "byte": 0, "ultimo": 0.0, "parziale": False, "finito": False}
+    conto = threading.Thread(target=_misura, args=(veri, esito, time.monotonic() + EFFETTO_SECONDI), daemon=True)
+    conto.start()
+    conto.join(EFFETTO_SECONDI + 0.2)
+    quanti = esito["file"]
+    if not quanti:
+        return ""
+    parziale = esito["parziale"] or not esito["finito"]
+    peso, unita = float(esito["byte"]), "byte"
+    for unita in ("byte", "KB", "MB", "GB"):
+        if peso < 1000 or unita == "GB":
+            break
+        peso /= 1000
+    misura = f"{peso:.0f}" if unita == "byte" or peso >= 10 else f"{peso:.1f}".replace(".", ",")
+    frase = f"Cancella {'almeno ' if parziale else ''}{quanti} file ({misura} {unita})"
+    if not parziale:  # su un conto a metà il file più recente può mancare
+        quando = datetime.date.fromtimestamp(esito["ultimo"])
+        giorni = (datetime.date.today() - quando).days
+        data = {0: "oggi", 1: "ieri"}.get(giorni, f"il {quando.day}/{quando.month}/{quando.year}")
+        frase += f", modificat{'o' if quanti == 1 else 'i'} {'' if quanti == 1 else 'fino a '}{data}"
+    return frase + ". "
+
+
+def _effetto_rm(targets, base_cwd):
+    """_effetto sui bersagli di un rm, senza quelli che si ricreano da soli."""
+    percorsi = [_resolve(t, base_cwd) if t not in BARE_TARGETS else base_cwd for t in (targets or ["."])]
+    return _effetto([p for p in percorsi if p and not (_rigenerabile(p) or _temporaneo(p))])
+
+
 def _rigenerabile(p):
     """True se il path è una cartella che si ricrea da sola, o sta dentro una di esse."""
     if _log_di_job(p) or _scratch_di_job(p):
@@ -2677,7 +2773,7 @@ _REGISTRO_MAX = 50
 def _registro_percorso(sessione):
     if not isinstance(sessione, str) or not _SESSIONE_RE.match(sessione):
         return None
-    return os.path.join(_home(), ".claude", "session-env", f"commit-{sessione}.json")
+    return os.path.join(_config_dir(), "session-env", f"commit-{sessione}.json")
 
 
 def _registro_job():
@@ -2688,7 +2784,7 @@ def _registro_job():
     job = os.path.basename(os.path.normpath(os.environ.get("CLAUDE_JOB_DIR", "") or ""))
     if not job or not _SESSIONE_RE.match(job):
         return None
-    return os.path.join(_home(), ".claude", "session-env", f"commit-job-{job}.json")
+    return os.path.join(_config_dir(), "session-env", f"commit-job-{job}.json")
 
 
 def _registro_leggi(percorso):
@@ -4728,7 +4824,7 @@ def main() -> int:
                     )
                 if _is_protected_tree(p):
                     return _ask("rm-protetto",
-                        f"rm ricorsivo su un percorso protetto ({p}): memoria, "
+                        f"{_effetto_rm(targets, base_cwd)}rm ricorsivo su un percorso protetto ({p}): memoria, "
                         "progetti o config di Claude Code. Irreversibile: dal terminale "
                         "non passa dal cestino. Conferma solo se vuoi davvero cancellarlo."
                     )
@@ -4739,7 +4835,7 @@ def main() -> int:
                     )
                 if not (_rigenerabile(p) or _temporaneo(p)):
                     return _ask("rm-cartella",
-                        f"rm ricorsivo su una cartella ({p}). Dal terminale non passa "
+                        f"{_effetto_rm(targets, base_cwd)}rm ricorsivo su una cartella ({p}). Dal terminale non passa "
                         "dal cestino: se dentro c'è lavoro tuo, lo perdi. Conferma solo "
                         "se vuoi davvero cancellarla."
                     )
@@ -4775,7 +4871,7 @@ def main() -> int:
             if _is_protected_tree(p) or not (_rigenerabile(p) or _temporaneo(p)) or \
                     _is_protected_tree(reale) or not (_rigenerabile(reale) or _temporaneo(reale)):
                 return _ask("rmtree-cartella",
-                    f"{chi} su una cartella ({p}): la cancella intera, senza cestino. Se dentro "
+                    f"{_effetto([p])}{chi} su una cartella ({p}): la cancella intera, senza cestino. Se dentro "
                     "c'è lavoro tuo, lo perdi. Conferma solo se vuoi davvero cancellarla."
                 )
     except Exception:

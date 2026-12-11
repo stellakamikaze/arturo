@@ -36,6 +36,12 @@ l'account è sbagliato, cambia browser prima di agire. Se un connettore Google r
 Chrome con l'account giusto, senza chiedere alla persona di ricollegarlo. Il login lo fa la persona,
 nel Chrome giusto.
 
+Con più Chrome collegati, o dopo un account sbagliato, lancia `arturo browser`: è la mappa dei profili che la
+persona ha già confermato, e dice da quale Chrome cominciare. L'account lo controlli lo stesso, ogni volta.
+Quando trovi il Chrome giusto e la mappa non lo dice, chiedi una volta se ricordarlo. Scrivi solo dopo il suo
+sì: `arturo browser ricorda "Lavoro" --dominio lavoro.it --per "fogli e Drive"`, col nome del profilo e il
+dominio dell'account, mai l'indirizzo intero (proposta n. 75).
+
 Prima della prima scrittura su un sito con più account o più spazi (canali YouTube, spazi di lavoro,
 profili), apri il menu dell'account e confronta il nome con quello atteso. Una pagina quasi vuota,
 dove la persona ha i suoi dati, è il segno di un account sbagliato. Se il nome non coincide o non è

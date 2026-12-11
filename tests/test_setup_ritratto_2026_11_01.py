@@ -163,9 +163,9 @@ def test_sr08(repo: Path) -> None:
 
 def test_sr09(repo: Path) -> None:
     setup = read(repo / "commands" / "setup.md")
-    assert "> ~/.claude/session-env/setup-fase" in setup, "SR09 /setup non scrive il segno per ripartire"
+    assert '> "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/session-env/setup-fase"' in setup, "SR09 /setup non scrive il segno per ripartire"
     nove = fase(setup, "9")
-    assert "rm -f ~/.claude/session-env/setup-fase" in nove, "SR09 la FASE 9 non toglie il segno per ripartire"
+    assert 'rm -f "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/session-env/setup-fase"' in nove, "SR09 la FASE 9 non toglie il segno per ripartire"
     zero = fase(setup, "0")
     assert "Installa Arturo: https://github.com/stellakamikaze/arturo/blob/landing-v2/INIZIA.md" in zero, "SR09 la FASE 0 non rimanda alla frase di INIZIA.md (#6091)"
     blocco = zero.split("```bash\n", 1)[1].split("```", 1)[0]
@@ -174,6 +174,7 @@ def test_sr09(repo: Path) -> None:
         (home / ".claude" / "session-env").mkdir(parents=True)
         (home / ".claude" / "session-env" / "setup-fase").write_text("4b\n", encoding="utf-8")
         env = dict(os.environ, HOME=str(home), USERPROFILE=str(home))
+        env.pop("CLAUDE_CONFIG_DIR", None)
         r = subprocess.run([BASH, "-c", blocco], capture_output=True, env=env, timeout=60)
         out = r.stdout.decode("utf-8", errors="replace")
     assert "ultima fase finita: 4b" in out, f"SR09 la FASE 0 non legge l'ultima fase finita: {out[-300:]!r}"
@@ -280,8 +281,8 @@ VELENI = (
     ("SR08", [("commands/setup.md", "## Riepilogo finale\n", "## Riepilogo finale\n" + "x" * 2000 + "\n")],
      "oltre i 29000"),
     ("SR09", [("commands/setup.md",
-               '[ -s ~/.claude/session-env/setup-fase ] && echo "ultima fase finita: '
-               '$(head -c 8 ~/.claude/session-env/setup-fase)"\n', "")],
+               '[ -s "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/session-env/setup-fase" ] && echo "ultima fase finita: '
+               '$(head -c 8 "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/session-env/setup-fase")"\n', "")],
      "ultima fase finita"),
     ("SR10", [("shared/setup-ritratto.md", "scan --radici '<percorso 1>' '<percorso 2>'",
                "scan --radici <percorsi scelti>")], "fra apici singoli"),

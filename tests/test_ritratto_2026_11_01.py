@@ -51,6 +51,12 @@ Dalla segnalazione n. 84 (16/11/2026):
 RT26 cartelle propone Dropbox in ~/Library/CloudStorage e iCloud Drive, e scan le legge, anche via il link
      ~/Dropbox come base dei progetti; il resto di ~/Library resta rifiutato.
 
+Dalle segnalazioni n. 98 e 110 (11/12/2026):
+RT27 scan accetta una sottocartella di una radice di `cartelle`, anche oltre i tre livelli; resta rifiutata una
+     sottocartella esclusa per nome, o un link che porta fuori dalla radice.
+RT28 Google Drive montato come unità di Windows (G:/My Drive, Shared drives) è una radice; le altre cartelle
+     dell'unità no.
+
 Con --avvelena il banco lancia ritratto.py senza esclusioni e vuole RT01 rosso col motivo ".env in uscita".
 Poi, per RT16-RT23, rompe una copia di bin/ritratto.py nel punto corretto e vuole il caso rosso col
 suo motivo (VELENI).
@@ -852,11 +858,59 @@ def caso_rt26(b: Banco) -> None:
         f"RT26 scan di ~/Dropbox: codice {rc} {out[-300:]!r} {err[-200:]!r}"
 
 
+def _home_ritratto(b: Banco, nome: str) -> tuple:
+    """Una HOME con ritratto.py e gli scanner, e la funzione che lo lancia lì."""
+    home = b.radice / nome / "home"
+    shutil.copytree(b.home / ".claude" / "bin", home / ".claude" / "bin")
+    shutil.copytree(b.home / ".claude" / "hooks", home / ".claude" / "hooks")
+    env = dict(b.env(), HOME=str(home), USERPROFILE=str(home), PROJECTS_BASE=str(home / "Progetti"))
+
+    def corri(*argomenti: str) -> tuple:
+        p = subprocess.run([sys.executable, "-B", *argomenti], env=env, cwd=str(b.temp), capture_output=True,
+                           timeout=120, check=False)
+        return p.returncode, p.stdout.decode("utf-8", "replace"), p.stderr.decode("utf-8", "replace")
+    return home, corri
+
+
+def caso_rt27(b: Banco) -> None:
+    """Segnalazioni 98 e 110: una sottocartella di una radice ammessa si legge, con gli stessi controlli."""
+    home, corri = _home_ritratto(b, "rt27")
+    ritratto = str(home / ".claude" / "bin" / "ritratto.py")
+    fondo = home / "Progetti" / "uno" / "due" / "tre" / "quattro"
+    _scrivi(fondo / "brief.md", "MARCATORE-RT27 il brief del cliente\n")
+    _scrivi(home / "Progetti" / "passaporto" / "nota.md", "MARCATORE-RT27-ESCLUSA\n")
+    _scrivi(home / "fuori" / "nota.md", "MARCATORE-RT27-FUORI\n")
+    rc, out, err = corri(ritratto, "scan", "--radici", str(fondo))
+    assert rc == 0 and "MARCATORE-RT27" in out, f"RT27 sottocartella rifiutata: codice {rc} {out[-200:]!r} {err[-200:]!r}"
+    for chiusa in (home / "Progetti" / "passaporto", home / "fuori", home / "Progetti" / ".." / "fuori",
+                   home / "Progetti" / "manca"):
+        rc, out, _ = corri(ritratto, "scan", "--radici", str(chiusa))
+        assert rc == 2 and "radice rifiutata" in out and "MARCATORE" not in out, \
+            f"RT27 cartella vietata aperta: {b.anonimo(str(chiusa))} codice {rc}"
+    link(home / "Progetti" / "collegata", home / "fuori", cartella=True)
+    rc, out, _ = corri(ritratto, "scan", "--radici", str(home / "Progetti" / "collegata"))
+    assert rc == 2 and "MARCATORE" not in out, f"RT27 cartella vietata aperta via link: codice {rc}"
+
+
+def caso_rt28(b: Banco) -> None:
+    """Segnalazione 98: le cartelle di Google Drive su un'unità di Windows."""
+    home, corri = _home_ritratto(b, "rt28")
+    unita = b.radice / "rt28" / "G"
+    for nome in ("My Drive", "Shared drives", "Altro"):
+        (unita / nome).mkdir(parents=True)
+    codice = ("import json, sys; sys.path.insert(0, sys.argv[1]); import ritratto; "
+              "print(json.dumps([p for _, p in ritratto.cartelle_unita([sys.argv[2]])]))")
+    rc, out, err = corri("-c", codice, str(home / ".claude" / "bin"), str(unita))
+    assert rc == 0 and [os.path.basename(p) for p in json.loads(out)] == ["My Drive", "Shared drives"], \
+        f"RT28 cartelle di Google Drive: codice {rc} {out[-200:]!r} {err[-200:]!r}"
+
+
 CASI = [("RT01", caso_rt01), ("RT02", caso_rt02), ("RT03", caso_rt03), ("RT04", caso_rt04), ("RT05", caso_rt05),
         ("RT06", caso_rt06), ("RT07", caso_rt07), ("RT08", caso_rt08), ("RT09", caso_rt09), ("RT10", caso_rt10),
         ("RT11", caso_rt11), ("RT14", caso_rt14), ("RT15", caso_rt15), ("RT16", caso_rt16), ("RT17", caso_rt17),
         ("RT18", caso_rt18), ("RT19", caso_rt19), ("RT20", caso_rt20), ("RT21", caso_rt21), ("RT22", caso_rt22),
-        ("RT23", caso_rt23), ("RT24", caso_rt24), ("RT25", caso_rt25), ("RT26", caso_rt26)]
+        ("RT23", caso_rt23), ("RT24", caso_rt24), ("RT25", caso_rt25), ("RT26", caso_rt26),
+        ("RT27", caso_rt27), ("RT28", caso_rt28)]
 if os.name == "nt":
     CASI += [("RT12", caso_rt12), ("RT13", caso_rt13)]
 
@@ -898,6 +952,10 @@ VELENI = (
      "link verso ~/.claude", False),
     ("RT23", '        print(p.replace(os.sep, "/"))\n', "        print(p)\n", "barre rovesciate", True),
     ("RT26", "        if dentro:\n            parti = _senza_cloud(parti)\n", "", "cartelle cloud non proposte", False),
+    ("RT27", " or _sottocartella(scritta, elenco, home, filtri) if", " if", "sottocartella rifiutata", False),
+    ("RT27", "            if not filtri.sospetto(p) and _radice_valida(p, home, home / \".claude\", False):\n",
+     "            if True:\n", "cartella vietata aperta", False),
+    ("RT28", '"Shared drives", ', "", "cartelle di Google Drive", False),
 )
 
 

@@ -13,10 +13,12 @@ AT04 un tentativo di fetch senza esito ferma i nuovi per 30 minuti, non per 6 or
 AT05 senza un fetch mai riuscito l'avviso dei 7 giorni conta dal primo tentativo;
 AT06 deriva.py usa l'esito di controlla-config.py che l'avvio gli passa, senza rifare i git;
 AT07 dopo un compact l'avviso fa riprendere il lavoro da solo, senza chiedere conferma alla persona
-     (segnalazione n. 100, #6555, 27/11/2026: rosso su dev d6ebc94).
+     (segnalazione n. 100, #6555, 27/11/2026: rosso su dev d6ebc94);
+AT09 gli avvisi arrivati dopo il tetto escono al primo messaggio o comando della sessione giusta, una volta
+     sola, e mai a un subagent (#7469, 11/12/2026: rosso su 5ba93d6).
 
 Invariante (verde anche sulla base): AT02.
-Sulla base e57fe9f sono rossi AT01, AT03, AT04, AT05, AT06, AT07.
+Sulla base e57fe9f sono rossi AT01, AT03, AT04, AT05, AT06, AT07, AT09.
 """
 from __future__ import annotations
 
@@ -31,8 +33,8 @@ import tempfile
 import time
 from pathlib import Path
 
-CASI = ["AT01", "AT02", "AT03", "AT04", "AT05", "AT06", "AT07", "AT08"]
-DISCRIMINANTI = ["AT01", "AT03", "AT04", "AT05", "AT06", "AT07"]
+CASI = ["AT01", "AT02", "AT03", "AT04", "AT05", "AT06", "AT07", "AT08", "AT09"]
+DISCRIMINANTI = ["AT01", "AT03", "AT04", "AT05", "AT06", "AT07", "AT09"]
 BASH = shutil.which("bash") or "bash"
 GIT = shutil.which("git") or "git"
 WINDOWS = os.name == "nt"
@@ -303,9 +305,63 @@ def caso_compact(repo: Path) -> list:
         butta(tmp)
 
 
+def caso_resto(repo: Path) -> list:
+    for bash in bash_da_provare():
+        rossi = resto_con(repo, bash)
+        if rossi:
+            return rossi
+    return []
+
+
+def resto_con(repo: Path, bash: str) -> list:
+    tmp = nuova_cartella()
+    try:
+        # Mezza riga scritta prima del tetto e finita dopo: deve arrivare intera.
+        home = casa(tmp, repo, "printf MEZZA-\nsleep 5\necho RIGA\necho PERSONALE-FINE\n")
+        progetto = tmp / "progetto"
+        progetto.mkdir()
+        uscita, durata = avvia(home, progetto, {"source": "startup", "session_id": "prova-at09"}, bash,
+                               ARTURO_AVVIO_TETTO_MS="3000")
+        if durata > 5 or "@ARTURO-SESSIONE" in uscita or "AVVIO:" not in uscita:
+            return [f"AT09 l'avvio tagliato esce tardi ({durata:.1f} s) o mostra la riga interna con {bash}: {uscita[-300:]!r}"]
+        fine = time.monotonic() + 30
+        resto = home / ".claude" / "session-env" / "avvio-resto-prova-at09"
+        while time.monotonic() < fine and not resto.exists():
+            time.sleep(0.2)
+
+        def hub(voce: str, **dati: str) -> str:
+            finta = tmp / "tabella.json"
+            finta.write_text("{}", encoding="utf-8")
+            r = subprocess.run([sys.executable, str(repo / "hooks" / "hub.py"), voce], input=json.dumps(dati),
+                               capture_output=True, text=True, encoding="utf-8", timeout=60,
+                               env={**ambiente(home), "ARTURO_HUB_TABELLA": str(finta),
+                                    "CLAUDE_CONFIG_DIR": str(home / ".claude")})
+            return r.stdout
+
+        for nome, dati in (("un'altra sessione", {"session_id": "altra"}),
+                           ("un subagent", {"session_id": "prova-at09", "agent_id": "a1"})):
+            if "PERSONALE-FINE" in hub("post", tool_name="Bash", **dati):
+                return [f"AT09 gli avvisi rimasti arrivano a {nome}"]
+        detto = hub("prompt", session_id="prova-at09", prompt="ciao")
+        # bash 3.2 (macOS) butta la mezza riga letta allo scadere di read -t: lì arriva solo la fine.
+        intera = "RIGA" if bash == "/bin/bash" else "MEZZA-RIGA"
+        if "PERSONALE-FINE" not in detto or intera not in detto:
+            return [f"AT09 gli avvisi arrivati dopo il tetto si perdono con {bash}: {detto[-300:]!r}"]
+        if "PERSONALE-FINE" in hub("post", session_id="prova-at09", tool_name="Bash"):
+            return ["AT09 gli avvisi rimasti escono due volte"]
+        # Anche dopo un comando, per la sessione che parte da sola e non riceve un secondo messaggio.
+        resto.write_text("AVVISO-È\n", encoding="utf-8")
+        if "AVVISO-È" not in hub("post", session_id="prova-at09", tool_name="Bash"):
+            return ["AT09 gli avvisi rimasti non escono dopo un comando"]
+        return []
+    finally:
+        butta(tmp)
+
+
 def prova(repo: Path) -> list:
     rossi = []
-    for caso in (caso_tetto, caso_intero, caso_staccato, caso_ritenta, caso_sette_giorni, caso_deriva, caso_compact):
+    for caso in (caso_tetto, caso_intero, caso_staccato, caso_ritenta, caso_sette_giorni, caso_deriva, caso_compact,
+                 caso_resto):
         rossi += caso(repo)
     return rossi
 

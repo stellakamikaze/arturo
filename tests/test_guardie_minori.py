@@ -519,11 +519,44 @@ def test_r21(repo: Path) -> None:
         "R21 una cartella col nome più lungo conta come la config"
 
 
+def test_r22(repo: Path) -> None:
+    """R22 (#6325): la conferma di una cancellazione dice prima l'effetto (quanti file, quanto pesano, di quando
+    sono), poi il percorso. Senza niente da contare resta la frase di prima."""
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp).resolve()
+        casa = tmp / "casa"
+        tesi = casa / "Documents" / "tesi"
+        (tesi / "capitoli").mkdir(parents=True)
+        (casa / "Documents" / "altra").mkdir()
+        for f in (tesi / "uno.md", tesi / "capitoli" / "due.md", casa / "Documents" / "altra" / "tre.md"):
+            f.write_text("x" * 700, encoding="utf-8")
+        prima = {k: os.environ.get(k) for k in ("HOME", "USERPROFILE")}
+        os.environ.update(HOME=str(casa), USERPROFILE=str(casa))
+        try:
+            for comando, atteso in (
+                    ("rm -rf Documents/tesi", "Cancella 2 file (1,4 KB), modificati fino a oggi. rm ricorsivo"),
+                    ("rm -rf Documents/altra", "Cancella 1 file (700 byte), modificato oggi. rm ricorsivo"),
+                    ("rm -rf Documents/tesi Documents/altra Documents/tesi/capitoli", "Cancella 3 file (2,1 KB)"),
+                    ("rm -rf Documents/te*", "Cancella 2 file"),
+                    ("python3 -c \"import shutil; shutil.rmtree('Documents/tesi')\"", "Cancella 2 file (1,4 KB)")):
+                r = guardia(repo, "block-dangerous.py", {"tool_name": "Bash", "tool_input": {"command": comando},
+                                                         "cwd": str(casa)}, str(casa))
+                assert '"ask"' in r.stdout, f"R22 nessuna conferma: {comando}: {r.stdout!r} {r.stderr[-200:]!r}"
+                motivo = json.loads(r.stdout.splitlines()[0])["hookSpecificOutput"]["permissionDecisionReason"]
+                assert motivo.startswith(atteso), f"R22 la conferma non dice l'effetto: {comando}: {motivo!r}"
+            r = guardia(repo, "block-dangerous.py", {"tool_name": "Bash", "tool_input": {"command": "rm -rf Documents/mai"},
+                                                     "cwd": str(casa)}, str(casa))
+            assert "Cancella 0" not in r.stdout and "rm ricorsivo" in r.stdout, f"R22 cartella che manca: {r.stdout!r}"
+        finally:
+            for k, v in prima.items():
+                os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+
+
 TESTS = {"R01": test_r01, "R02": test_r02, "R03": test_r03, "R04": test_r04, "R05": test_r05, "R06": test_r06,
          "R07": test_r07, "R08": test_r08, "R09": test_r09, "R10": test_r10, "R11": test_r11,
          "R12": test_r12, "R13": test_r13, "R14": test_r14, "R15": test_r15,
          "R16": test_r16, "R17": test_r17, "R18": test_r18, "R19": test_r19, "R20": test_r20,
-         "R21": test_r21}
+         "R21": test_r21, "R22": test_r22}
 
 
 def main() -> int:

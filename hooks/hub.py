@@ -61,6 +61,8 @@ TABELLA = {
         (EDIT + "|Bash", None, "hooks/agente-worktree.py", [], 5, None),
         ("Read|Grep", None, "hooks/block-dangerous.py", [], 10, None),
         (EDIT, None, "hooks/protect_claude_md.py", [], 20, None),
+        # Il profilo della config (#7123): niente letture verso la config o le cartelle di un altro committente.
+        (EDIT + "|Read|Grep|Bash|Monitor", None, "hooks/profilo.py", [], 5, None),
         # Il dispatcher delle guardie di Bash (dispatcher.py, ex bash-dispatcher.sh): ha un suo tetto di 25 s,
         # e oltre chiede conferma. In settings.json la voce di Bash ha la coda che chiede anche se hub muore.
         # Il tetto di hub è 26 s, sotto i 28,5 del complessivo: fino al 4/12/2026 era 30 e non scattava mai.
@@ -97,6 +99,8 @@ TABELLA = {
     # inject-now.py (ex inject-now.sh, #6492 B4) e il ricordo della memoria: prima due processi più fino a 7
     # python3 avviati da inject-now.sh, a ogni messaggio.
     "prompt": [
+        # Prima di tutti: col profilo rigido che non torna il messaggio si ferma (#7123).
+        ("", None, "hooks/profilo.py", [], 3, None),
         ("", None, "hooks/inject-now.py", [], 4, None),
         ("", None, "hooks/memory-retrieve.py", [], 5, None),
     ],
@@ -127,10 +131,15 @@ def _combacia(matcher, strumento):
         return False
 
 
+def _config_dir():
+    """La config in uso: CLAUDE_CONFIG_DIR o ~/.claude, come radici.radice_orsa() (#7416). telemetria.py scrive lì."""
+    casa = os.environ.get("HOME") or os.path.expanduser("~")
+    return os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(casa, ".claude")
+
+
 def _condizione(nome):
     if nome == "telemetria-attese":
-        casa = os.environ.get("HOME") or os.path.expanduser("~")
-        return os.path.isfile(os.path.join(casa, ".claude", "session-env", "telemetria-attese.json"))
+        return os.path.isfile(os.path.join(_config_dir(), "session-env", "telemetria-attese.json"))
     return True
 
 
@@ -299,12 +308,11 @@ class Raccolta:
 
 
 def _registra(voce, righe):
-    """Una riga per hook rotto o scaduto in ~/.claude/session-env/hub.log, tenuto sotto 200 KB."""
+    """Una riga per hook rotto o scaduto in session-env/hub.log della config, tenuto sotto 200 KB."""
     if not righe:
         return
     try:
-        casa = os.environ.get("HOME") or os.path.expanduser("~")
-        d = os.path.join(casa, ".claude", "session-env")
+        d = os.path.join(_config_dir(), "session-env")
         os.makedirs(d, exist_ok=True)
         f = os.path.join(d, "hub.log")
         if os.path.isfile(f) and os.path.getsize(f) > 200_000:
@@ -319,7 +327,7 @@ def _registra(voce, righe):
 def _senza_tempo(nome):
     """Il motivo dell'ask per una guardia che non ha finito in tempo (rilievo n. 9)."""
     return ("Una guardia non ha finito in tempo (%s): senza la sua decisione chiedo conferma. "
-            "Se torna spesso, il registro è ~/.claude/session-env/hub.log." % nome)
+            "Se torna spesso, il registro è %s." % (nome, os.path.join(_config_dir(), "session-env", "hub.log")))
 
 
 def _azzera_continua(dati):
@@ -339,6 +347,26 @@ def _azzera_continua(dati):
         pass
 
 
+def _resto_avvio(dati):
+    """Gli avvisi di avvio arrivati dopo il tetto di session-start.sh (#7469): una volta sola, alla sessione
+    principale. Il file lo scrive il lettore staccato di session-start.sh; chi lo rinomina per primo lo prende."""
+    sessione = str(dati.get("session_id") or "")
+    if not sessione or dati.get("agent_id") or not sessione.replace("-", "").replace("_", "").isalnum():
+        return ""
+    f = os.path.join(_config_dir(), "session-env", "avvio-resto-" + sessione)
+    if not os.path.isfile(f):
+        return ""
+    preso = "%s.%d" % (f, os.getpid())
+    try:
+        os.replace(f, preso)
+        with open(preso, encoding="utf-8", errors="replace") as h:
+            testo = h.read().strip()
+        os.remove(preso)
+    except OSError:
+        return ""
+    return "AVVIO: gli avvisi che il controllo di avvio non aveva finito di dare.\n" + testo if testo else ""
+
+
 def main(argv):
     voce = argv[1] if len(argv) > 1 else ""
     if voce not in TETTO_VOCE:
@@ -356,6 +384,10 @@ def main(argv):
     if voce == "prompt":
         _azzera_continua(dati)
     raccolta = Raccolta(evento)
+    if voce in ("prompt", "post"):
+        resto = _resto_avvio(dati)
+        if resto:
+            raccolta.contesti.append(resto)
     vero_out, vero_err = sys.stdout, sys.stderr
     in_corso = [None]  # il nome dell'hook che gira adesso
 

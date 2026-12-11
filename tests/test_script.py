@@ -344,8 +344,15 @@ def test_z08(repo: Path) -> None:
         (casa / ".local" / "bin").mkdir(parents=True)
         finti.mkdir()
         stub(finti, "python3", "#!/bin/sh\nexit 1\n")  # un Python 3.9: il controllo della versione fallisce
-        env = dict(os.environ, HOME=str(casa), PATH=f"{finti}{os.pathsep}/usr/bin{os.pathsep}/bin")
+        env = dict(os.environ, HOME=str(casa), PATH=f"{finti}{os.pathsep}/usr/bin{os.pathsep}/bin",
+                   ARTURO_PYTHON_DOVE="")  # il Python di Homebrew della macchina del banco non conta
         env.pop("CLAUDE_CONFIG_DIR", None)
+        # Segnalazione n. 110: col python3 vecchio nel PATH vale il Python di Homebrew, che sta fuori.
+        brew, usato = Path(tmp) / "brew", Path(tmp) / "brew-usato"
+        brew.mkdir()
+        stub(brew, "python3.13", f"#!/bin/sh\necho \"$@\" >> '{usato}'\ncase \"$1\" in -c) exit 0 ;; esac\nexit 1\n")
+        lancia([BASH, str(repo / "tools" / "scrapling" / "setup.sh")], "Z08", env=dict(env, ARTURO_PYTHON_DOVE=str(brew)))
+        assert usato.exists() and "-m venv" in read(usato), "Z08 setup.sh non trova il Python di Homebrew fuori dal PATH"
         senza = lancia([BASH, str(repo / "tools" / "scrapling" / "setup.sh")], "Z08", env=env)
         assert senza.returncode != 0 and "SERVE_UV: ! curl" in senza.stderr, \
             f"Z08 senza uv setup.sh non dà il comando pronto per la persona: {senza.stderr[-300:]!r}"

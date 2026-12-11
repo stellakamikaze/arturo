@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CD01-CD03: nessun percorso nuovo della config scritto fisso in ~/.claude nel codice che gira (revisione del
+"""CD01-CD04: nessun percorso nuovo della config scritto fisso in ~/.claude nel codice che gira (revisione del
 10/12/2026, proposta 5).
 
 Sei segnalazioni (n. 111, 123, 124, 125, 136, 138) avevano la stessa causa: uno script cercava la config in
@@ -19,6 +19,8 @@ della riga senza spazi in testa. Ognuna ha un motivo dopo il secondo tab: "da co
 (per esempio la cartella di Claude Code, non la config).
   CD01 una riga fissa nuova, fuori dall'elenco, fa rosso: va corretta o, se è giusta, entra con il motivo.
   CD02 ogni voce dell'elenco ha un motivo.
+  CD04 nei blocchi bash di commands/, skills/ e shared/ i file della persona (personale/, data/, session-env/,
+       cache/) non stanno in ~/.claude fisso: /voce non trovava la voce già salvata (segnalazioni n. 147 e 148).
   CD03 una voce che non trova più la sua riga si stampa come AVVISO: è stata corretta e va tolta dall'elenco.
 
   python3 tests/test_config_dir.py --repo .
@@ -96,6 +98,27 @@ def trova(repo: Path) -> List[Tuple[str, int, str]]:
     return trovati
 
 
+DATI = re.compile(r"(?:~|\$HOME|\$\{HOME\})/\.claude/(?:personale|data|session-env|cache)\b")
+
+
+def trova_nei_testi(repo: Path) -> List[Tuple[str, int, str]]:
+    """Le righe dei blocchi bash che cercano un file della persona in ~/.claude fisso."""
+    trovati = []
+    for cartella in ("commands", "skills", "shared"):
+        for f in sorted((repo / cartella).rglob("*.md")):
+            rel = f.relative_to(repo).as_posix()
+            if "/node_modules/" in rel or "/tests/" in rel:
+                continue
+            blocco = None
+            for n, riga in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+                recinto = re.match(r"\s*```(\w*)", riga)
+                if recinto:
+                    blocco = recinto.group(1) or "testo" if blocco is None else None
+                elif blocco in ("bash", "sh") and not riga.lstrip().startswith("#") and DATI.search(riga):
+                    trovati.append((rel, n, riga.strip()))
+    return trovati
+
+
 def leggi_elenco(repo: Path) -> Dict[Tuple[str, str], str]:
     voci: Dict[Tuple[str, str], str] = {}
     f = repo / ELENCO
@@ -134,6 +157,8 @@ def main() -> int:
     for (rel, t), motivo in voci.items():
         if not motivo:
             rossi.append(f"CD02 voce senza motivo in {ELENCO.as_posix()}: {rel} {t[:80]}")
+    for rel, n, t in trova_nei_testi(repo):
+        rossi.append(f"CD04 {rel}:{n} legge un file della persona in ~/.claude e ignora CLAUDE_CONFIG_DIR: {t[:120]}")
     presenti = {(rel, t) for rel, _, t in trovati}
     for (rel, t) in voci:
         if (rel, t) not in presenti:
@@ -144,7 +169,7 @@ def main() -> int:
         print("Rimedio: leggi la radice con os.environ.get(\"CLAUDE_CONFIG_DIR\") or Path.home() / \".claude\" "
               "(shell: ${CLAUDE_CONFIG_DIR:-$HOME/.claude}); se la riga è giusta, mettila nell'elenco col motivo.")
         return 1
-    print(f"PASS CD01-CD03: {len(trovati)} righe fisse, tutte nell'elenco ({len(voci)} voci)")
+    print(f"PASS CD01-CD04: {len(trovati)} righe fisse, tutte nell'elenco ({len(voci)} voci)")
     return 0
 
 

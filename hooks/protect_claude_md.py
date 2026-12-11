@@ -31,6 +31,7 @@ Tre categorie, ognuna con un unlock per-sessione distinto, più il resto di ~/.c
     con questa chiave)
     ~/.claude/arturo/radice (col plugin, la barra in basso esegue il codice della cartella che nomina;
     lo scrive solo l'avvio, 4/11/2026, #4567)
+    ~/.claude/arturo/profilo.json (il profilo della config: cambiarlo toglie i divieti di lettura, #7123)
     ~/.claude/arturo/*.local (le preferenze della persona, comprese quelle delle guardie: strati F1, #4531)
     -> unlock: touch ~/.claude/config-unlock-{session_id}
 
@@ -394,6 +395,18 @@ def main():
         if piega and (rp.casefold() == claude_dir.casefold() or rp.casefold().startswith(claude_dir.casefold() + os.sep)):
             rp = claude_dir + rp[len(claude_dir):]
         under_claude = (rp == claude_dir or rp.startswith(claude_dir + os.sep))
+        # Con CLAUDE_CONFIG_DIR la config in uso è un'altra cartella: ha le stesse categorie. ~/.claude resta
+        # protetta, e gli sblocchi e i .local si leggono solo lì: un progetto può scrivere CLAUDE_CONFIG_DIR
+        # nell'env dei suoi settings, e con una cartella sua spegnerebbe la guardia (#7416).
+        altra = os.environ.get('CLAUDE_CONFIG_DIR')
+        if altra and not under_claude:
+            altra = os.path.realpath(os.path.expanduser(altra))
+            casa = os.path.realpath(os.path.expanduser('~'))
+            dentro = (lambda x: x.casefold()) if piega else (lambda x: x)
+            if dentro(rp + os.sep).startswith(dentro(altra.rstrip(os.sep) + os.sep)) and \
+                    not dentro(casa + os.sep).startswith(dentro(altra.rstrip(os.sep) + os.sep)):
+                rp = altra + rp[len(altra):]
+                claude_dir, under_claude = altra, True
 
         # Categoria 0: file di unlock -> sempre una decisione dell'utente
         if under_claude and 'UNLOCK' in base:
@@ -469,6 +482,7 @@ def main():
         # L'ancora dei rilasci (finding 11): fiducia.py verifica ogni aggiornamento con questa chiave, e se manca
         # vale quella della copia da verificare.
         ancore = ('bin/aggiornamenti.py', 'bin/aggiorna-applica.sh', 'arturo/radice', 'arturo/rilasci.allowed_signers',
+                  'arturo/profilo.json',
                   'plugins/installed_plugins.json', 'plugins/known_marketplaces.json')
         is_config = under_claude and (
             re.match(r'SETTINGS.*\.JSON$', base) is not None

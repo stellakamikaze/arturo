@@ -1101,7 +1101,7 @@ def test_f18(repo: Path) -> None:
         "F18 aggiorna-applica.sh ha cambiato gli archivi esclusi"
     inizio = read(repo / "bin" / "sync-config.sh")  # dal 2/12/2026 il sync di /inizio sta lì (INI-4)
     aggiorna = read(repo / "commands" / "aggiorna.md")
-    riga_inizio = next(r for r in inizio.splitlines() if "MODIFICATI=$(git -C ~/.claude status" in r)
+    riga_inizio = next(r for r in inizio.splitlines() if "MODIFICATI=$(git -C" in r)
     riga_aggiorna = next(r for r in aggiorna.splitlines() if r.startswith("git status --short"))
     assert escluso in riga_inizio, "F18 /inizio si ferma su un archivio della persona modificato"
     assert escluso in riga_aggiorna, "F18 /aggiorna elenca gli archivi della persona fra le modifiche"

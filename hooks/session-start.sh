@@ -19,8 +19,9 @@ if [ "$ORSA_RADICE" = "$HOME/.claude" ]; then ORSA_MOSTRA="~/.claude"; else ORSA
 # butta tutto quello che ha stampato e chiude i processi figli. Su un Windows succedeva in 10 avvii su 11 dal
 # 20/11: lo stesso hook dura 4 secondi a macchina ferma e 11 sotto carico. Allora il lavoro lo fa una seconda
 # copia di questo file (ARTURO_AVVIO_CORPO=1), e questa ne passa le righe man mano. A 7,5 secondi smette di
-# aspettare, dice che mancano avvisi ed esce: le righe già uscite restano. La copia che lavora si ferma alla
-# prima riga che scrive dopo, perché nessuno la legge più. Lo stdin, il JSON di Claude Code, lo eredita lei;
+# aspettare, dice che mancano avvisi ed esce: le righe già uscite restano. Quelle che arrivano dopo le raccoglie
+# un lettore staccato in session-env/avvio-resto-<sessione>, e hub.py le dà al primo messaggio o comando (#7469,
+# 11/12/2026: su un Windows 53 avvii su 95 in una settimana perdevano gli ultimi avvisi). Lo stdin, il JSON di Claude Code, lo eredita lei;
 # il suo stderr va in session-env/avvio-errori.log, perché un figlio che tiene aperto lo stderr dell'hook
 # farebbe aspettare Claude Code fino al timeout. ARTURO_AVVIO_TETTO_MS cambia il tetto (i banchi), 0 lo spegne.
 if [ -z "${ARTURO_AVVIO_CORPO:-}" ] && [ "${ARTURO_AVVIO_TETTO_MS:-7500}" != 0 ]; then
@@ -32,6 +33,7 @@ if [ -z "${ARTURO_AVVIO_CORPO:-}" ] && [ "${ARTURO_AVVIO_TETTO_MS:-7500}" != 0 ]
   # aperto fino alla fine del lavoro, e Claude Code aspetta (#6454, 23/11/2026).
   exec 3< <(export ARTURO_AVVIO_CORPO=1; exec "$BASH" "${BASH_SOURCE[0]}" 2>"$ORSA_RADICE/session-env/avvio-errori.log")
   _tagliato=0
+  _sessione=""   # la dice la copia che lavora, che legge il JSON: una riga @ARTURO-SESSIONE, mai mostrata
   while :; do
     if [ -n "$_inizio_us" ]; then
       _ora_us=${EPOCHREALTIME//[.,]/}
@@ -44,10 +46,11 @@ if [ -z "${ARTURO_AVVIO_CORPO:-}" ] && [ "${ARTURO_AVVIO_TETTO_MS:-7500}" != 0 ]
       _resta_ms=$(( _tetto_ms - SECONDS * 1000 - 1000 ))
       _attesa=$(( _resta_ms / 1000 ))
     fi
-    if [ "$_resta_ms" -le 0 ] || [ "$_attesa" = 0 ]; then _tagliato=1; break; fi
+    if [ "$_resta_ms" -le 0 ] || [ "$_attesa" = 0 ]; then _tagliato=1; _riga=""; break; fi
     _riga=""
     _prima=$SECONDS
     if IFS= read -r -t "$_attesa" _riga <&3; then
+      case "$_riga" in @ARTURO-SESSIONE:*) _sessione="${_riga#*:}"; continue ;; esac
       printf '%s\n' "$_riga"
     else
       _rc=$?
@@ -61,8 +64,27 @@ if [ -z "${ARTURO_AVVIO_CORPO:-}" ] && [ "${ARTURO_AVVIO_TETTO_MS:-7500}" != 0 ]
     fi
   done
   if [ "$_tagliato" = 1 ]; then
+    # Il lettore staccato: niente stdin, stdout e stderr dell'hook, o Claude Code lo aspetterebbe. Il file prende
+    # il suo nome solo quando è intero. Un minuto senza righe lo chiude.
+    (
+      # La lettura interrotta dal tetto può aver preso mezza riga: si unisce a quella che segue.
+      _resto=""
+      _inizio_riga="$_riga"
+      while _riga=""; IFS= read -r -t 60 _riga <&3 || [ -n "$_riga" ]; do
+        _riga="$_inizio_riga$_riga"
+        _inizio_riga=""
+        case "$_riga" in
+          @ARTURO-SESSIONE:*) _sessione="${_riga#*:}" ;;
+          *) _resto="$_resto$_riga"$'\n' ;;
+        esac
+      done
+      [ -n "$_sessione" ] && [ -n "$_resto" ] || exit 0
+      _file="$ORSA_RADICE/session-env/avvio-resto-$_sessione"
+      find "$ORSA_RADICE/session-env" -maxdepth 1 -name 'avvio-resto-*' -mtime +1 -delete
+      printf '%s' "$_resto" > "$_file.tmp" && mv -f "$_file.tmp" "$_file"
+    ) </dev/null >/dev/null 2>&1 &
     printf '%s\n' "${_inizio_us:-$SECONDS}" >> "$ORSA_RADICE/session-env/avvio-tagli.log" 2>/dev/null
-    echo "AVVIO: il computer è lento in questo momento e il controllo di avvio si è fermato a $(( _tetto_ms / 1000 )) secondi, prima del limite di Claude Code. Mancano gli avvisi che venivano dopo le righe qui sopra: ripartono alla prossima sessione."
+    echo "AVVIO: il computer è lento in questo momento e il controllo di avvio si è fermato a $(( _tetto_ms / 1000 )) secondi, prima del limite di Claude Code. Gli avvisi rimasti arrivano da soli con un messaggio o un comando dei prossimi."
   fi
   exit 0
 fi
@@ -278,6 +300,8 @@ _re='"source"[[:space:]]*:[[:space:]]*"([a-z]*)"'
 [[ $HOOK_INPUT =~ $_re ]] && AVVIO_SOURCE="${BASH_REMATCH[1]}"
 _re='"session_id"[[:space:]]*:[[:space:]]*"([A-Za-z0-9_-]*)"'
 [[ $HOOK_INPUT =~ $_re ]] && AVVIO_SESSIONE="${BASH_REMATCH[1]}"
+# Per il lettore in testa al file: in quale sessione dare gli avvisi arrivati dopo il tetto (#7469).
+[ -n "${ARTURO_AVVIO_CORPO:-}" ] && [ -n "$AVVIO_SESSIONE" ] && echo "@ARTURO-SESSIONE:$AVVIO_SESSIONE"
 # Su resume le regole fisse dell'avvio (CONTEXT) sono già nella trascrizione ripresa: una
 # seconda copia costava circa 1.300 caratteri a ogni ripresa (revisione del 4/12/2026, rilievo n. 21, parte
 # session-start.sh). Restano le righe che cambiano: codice, cartella, macchina, git, aggiornamenti e avvisi.

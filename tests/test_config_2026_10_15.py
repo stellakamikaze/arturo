@@ -323,6 +323,7 @@ def test_k14(repo: Path) -> None:
                 (home / ".claude" / "session-env").mkdir()
                 (home / ".claude" / "session-env" / "aggiornamenti").write_text("a b c\n", encoding="utf-8")
             env = dict(os.environ, HOME=str(home), USERPROFILE=str(home))
+            env.pop("CLAUDE_CONFIG_DIR", None)
             r = subprocess.run([BASH, "-c", fase0], capture_output=True, env=env, timeout=60)
             out = r.stdout.decode("utf-8", errors="replace")
             return "SETUP GIÀ FATTO" in out, (home / ".claude" / "data" / "setup-fatto").exists()

@@ -339,7 +339,7 @@ def test_q12(repo: Path) -> None:
 
 
 FINITO_QUANDO = ("commands/aggiorna.md", "commands/diagnosi.md", "commands/guidami.md", "commands/proponi.md",
-                 "commands/segnala.md", "skills/monitor/SKILL.md", "skills/revisione/SKILL.md", "skills/todo/SKILL.md")
+                 "commands/segnala.md", "skills/dichiarazione/SKILL.md", "skills/monitor/SKILL.md", "skills/revisione/SKILL.md", "skills/todo/SKILL.md")
 
 
 def test_q13(repo: Path) -> None:
@@ -400,6 +400,13 @@ def test_q15(repo: Path) -> None:
     assert "validation-gate-lang.sh" in runner and "2 non è un PASS" in runner, \
         "Q15 test-runner non parte dal gate di Arturo o prende l'inconclusivo per verde"
     assert (repo / "bin" / "validation-gate-lang.sh").is_file(), "Q15 test-runner nomina un gate che non c'è"
+    # 11/12/2026 (#5620, roadmap D): lancia e riporta, quindi basta il modello leggero. Gli agenti che giudicano
+    # restano sul modello della sessione. Col plugin il gate non sta in ~/.claude/bin.
+    assert re.search(r"(?m)^model: haiku$", runner.split("\n---\n", 1)[0]), "Q15 test-runner non è sul modello leggero"
+    assert "~/.claude/bin/" not in runner, "Q15 test-runner cerca il gate solo nel clone"
+    for nome in ("bug-finder", "architecture-reviewer", "structural-completeness-reviewer"):
+        assert not re.search(r"(?m)^model:", read(repo / "agents" / f"{nome}.md").split("\n---\n", 1)[0]), \
+            f"Q15 {nome} giudica, e non sta sul modello della sessione"
 
 
 TESTS: Dict[str, Callable[[Path], None]] = {

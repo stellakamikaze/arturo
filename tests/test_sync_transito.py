@@ -41,6 +41,10 @@ ST25 il pre-push blocca ogni push (gitleaks, 25/11/2026, #6654): un pre-push fin
 ST26 su Windows shutil.which("bash") trova il bash di WSL in System32 (segnalazione n. 120, 1/12/2026): gh non
      parte e il push salta con "visibilità sconosciuta". Il bash per gh è quello di Git accanto a git.exe; un bash
      fuori da System32 resta com'è, e fuori da Windows non cambia niente.
+ST29 /inizio (bin/sync-config.sh) su una macchina migrata porta l'handoff dell'altra macchina, anche quando il sync di
+     main è fermo per un file modificato, e toglie il segno "pull in corso" (#6483).
+ST30 --prima-del-pull riporta un handoff alla copia di main, poi il pull non parte: --dopo-il-pull rimette la copia
+     nuova, e il ramo sync non torna indietro.
 ST17 una macchina ferma riceve le note dell'altra senza spingere niente (24/11/2026): passati i 5 minuti
      dall'ultimo fetch (SYNC_TRANSITO_ENTRATA) il giro fa fetch e rebase; dentro i 5 minuti non tocca la rete.
 
@@ -84,7 +88,8 @@ TOKEN = "gh" + "p_" + "A1b2C3d4" * 5
 
 
 def sh(cwd, *a, env=None):
-    p = subprocess.run(list(a), cwd=str(cwd), capture_output=True, text=True, env=env)
+    p = subprocess.run(list(a), cwd=str(cwd), capture_output=True, text=True, encoding="utf-8",
+                       errors="replace", env=env)  # git scrive UTF-8, Windows leggerebbe cp1252 (ST30)
     return p.stdout.strip()
 
 
@@ -109,7 +114,7 @@ class Macchina:
 
     def lancia(self, *a, env=None):
         return subprocess.run([sys.executable, str(SCRIPT), *a], capture_output=True, text=True,
-                              env=env or self.env, timeout=120)
+                              encoding="utf-8", errors="replace", env=env or self.env, timeout=120)
 
     def sync(self, *a):
         return sh(self.cl, "git", f"--git-dir={self.cl / '.git-sync'}", f"--work-tree={self.cl}", *a)
@@ -923,11 +928,67 @@ def fy09(tmp):
         return f"rc={r.returncode} {r.stdout.strip()[-400:]!r}"
 
 
+def st29(tmp):
+    codice = SCRIPT.parent.parent
+    origin = coppia(tmp)
+    m = Macchina(tmp, "m", origin)
+    for cartella in ("bin", "hooks"):
+        shutil.copytree(codice / cartella, m.cl / cartella, ignore=shutil.ignore_patterns("__pycache__"))
+    m.scrivi("settings.json", "{}\n")
+    m.scrivi("data/transito.paths", (codice / "data" / "transito.paths").read_text(encoding="utf-8"))
+    with open(m.cl / ".gitignore", "a", encoding="utf-8") as f:
+        f.write("__pycache__/\ndata/logs/\n")
+    sh(m.cl, "git", "add", "-A")
+    sh(m.cl, "git", "commit", "-q", "-m", "codice")
+    sh(m.cl, "git", "push", "-q", "origin", "main")
+    m.scrivi("data/handoffs/a/HANDOFF_1.md", "uno\n")
+    m.lancia("--migra")
+    altra = Macchina(tmp, "altra", origin)
+    altra.scrivi("data/handoffs/a/HANDOFF_1.md", "uno\n")
+    altra.lancia("--migra")
+    env = dict(m.env, CLAUDE_CONFIG_DIR=str(m.cl), HOME=str(tmp), USERPROFILE=str(tmp), ARTURO_TELEMETRIA="0")
+
+    def arriva(nome):
+        altra.scrivi(f"data/handoffs/a/{nome}", "dall'altra\n")
+        altra.lancia("--giro", env=dict(altra.env, SYNC_TRANSITO_MINUTO="0"))
+        r = subprocess.run([bash_avvio(), str(m.cl / "bin" / "sync-config.sh")], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", env=env, timeout=120)
+        if not (m.cl / "data/handoffs/a" / nome).exists() or (m.cl / ".git-sync" / "pull-in-corso").exists():
+            return f"{nome} non arrivato, o segno rimasto: rc={r.returncode} {r.stdout!r}{r.stderr[-300:]!r}"
+        return ""
+    e = arriva("HANDOFF_2.md")
+    if e:
+        return e
+    m.scrivi("settings.json", '{"env": {}}\n')
+    return arriva("HANDOFF_3.md")
+
+
+def st30(tmp):
+    origin, m, autore = con_dati_su_main(tmp)
+    m.scrivi("data/handoffs/a/HANDOFF_1.md", "uno\npiù nuovo\n")
+    sh(autore, "git", "rm", "-r", "-q", "--cached", "data")
+    (autore / ".gitignore").write_text("data/handoffs/\ndata/progetti/stati.json\n", encoding="utf-8")
+    sh(autore, "git", "add", ".gitignore")
+    sh(autore, "git", "commit", "-q", "-m", "via i path di transito")
+    sh(autore, "git", "push", "-q", "origin", "main")
+    prima = sh(m.cl, "git", "rev-parse", "HEAD")
+    m.lancia("--prima-del-pull")
+    h1 = m.cl / "data/handoffs/a/HANDOFF_1.md"
+    if h1.read_text(encoding="utf-8") != "uno\n":
+        return f"il banco non prova niente: il file non è tornato alla copia di main: {h1.read_text(encoding='utf-8')!r}"
+    r = m.lancia("--dopo-il-pull", prima)
+    testo = h1.read_text(encoding="utf-8")
+    ramo = m.sync("show", "HEAD:data/handoffs/a/HANDOFF_1.md")
+    if testo != "uno\npiù nuovo\n" or ramo != "uno\npiù nuovo" or (m.cl / ".git-sync" / "liberati").exists():
+        return f"copia nuova persa: disco={testo!r} ramo={ramo!r} {r.stdout!r}{r.stderr!r}"
+
+
 CASI = [("ST01", st01), ("ST02", st02), ("ST03", st03), ("ST04", st04), ("ST05", st05), ("ST06", st06),
         ("ST07", st07), ("ST08", st08), ("ST09", st09), ("ST10", st10), ("ST11", st11), ("ST12", st12),
         ("ST13", st13), ("ST14", st14), ("ST15", st15), ("ST16", st16), ("ST17", st17),
         ("ST18", st18), ("ST19", st19), ("ST20", st20), ("ST21", st21), ("ST22", st22),
         ("ST23", st23), ("ST24", st24), ("ST25", st25), ("ST26", st26), ("ST27", st27), ("ST28", st28),
+        ("ST29", st29), ("ST30", st30),
         ("FY01", fy01), ("FY02", fy02), ("FY03", fy03), ("FY04", fy04), ("FY05", fy05), ("FY06", fy06),
         ("FY07", fy07), ("FY08", fy08), ("FY09", fy09)]
 

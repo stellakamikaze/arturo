@@ -13,6 +13,48 @@ modo di lavorare.
 
 ---
 
+## 2026-12-11 — Su un computer lento gli avvisi di avvio arrivano tutti
+
+**Cosa cambia**: quando il computer è carico, il controllo di avvio si ferma prima di finire. Gli avvisi rimasti
+arrivano poco dopo, con un messaggio o un comando. Prima andavano persi: su un computer Windows succedeva in più di
+metà degli avvii.
+
+**Il principio dietro**: un avviso che non arriva è un problema che non vedi.
+
+---
+
+## 2026-12-11 — Le note degli altri computer arrivano già a /inizio
+
+**Cosa cambia**: se usi il ramo `sync` su più computer, `/inizio` scarica subito handoff e note scritti sugli altri.
+Prima arrivavano al primo salvataggio. Chi non usa il ramo `sync` non vede differenze.
+
+**Il principio dietro**: si riparte da dove eri, anche su un altro computer.
+
+---
+
+## 2026-12-11 — La tua voce si trova anche con una config tua
+
+**Cosa cambia**:
+- Se tieni la config in una cartella diversa da `~/.claude`, `/voce` e la skill `humanizer` trovano la voce che hai
+  già salvato. Prima dicevano che mancava e rifacevano l'intervista (segnalazione n. 147 e segnalazione n. 148).
+- Lo stesso vale per i segni di `/setup` e `/novita`.
+
+**Il principio dietro**: i tuoi file stanno dove hai scelto tu.
+
+---
+
+## 2026-12-11 — Arturo ricorda quale Chrome usa quale account
+
+**Cosa cambia**:
+- Se hai più profili di Chrome, Arturo ti chiede una volta se ricordare quale usa l'account di lavoro. Dopo il tuo
+  sì comincia da quello giusto (proposta n. 75).
+- Ricorda il nome del profilo e il dominio dell'account, mai l'indirizzo. La mappa resta su questo computer:
+  `arturo browser` la mostra, `arturo browser dimentica` la cancella.
+
+**Il principio dietro**: una domanda sola, e la risposta resta tua.
+
+---
+
 ## 2026-12-11 — Il commit a richiesta e l'ordine delle tabelle
 
 **Cosa cambia**:
@@ -32,6 +74,62 @@ modo di lavorare.
   accenti e punti (segnalazione n. 142). Vale per il controllo delle sessioni di prova e per altri 16 script.
 
 **Il principio dietro**: un difetto trovato in uno script si cerca in tutti quelli fatti allo stesso modo.
+
+---
+
+## 2026-12-11 — La dichiarazione d'uso dell'IA per un cliente
+
+**Cosa cambia**:
+- Chiedi "prepara la dichiarazione d'uso dell'IA per questa consegna" e Claude scrive la pagina: dove c'è IA, con
+  quale strumento, chi ha controllato. Ti chiede solo ciò che non può sapere. È la skill `dichiarazione`.
+- La pagina dice sempre la copertura, per esempio "3 file fuori registro". Prompt, script e metodo non ci entrano.
+- `arturo dichiarazione controlla` cerca nei file che escono il tuo nome, la cartella di casa e le tracce del
+  metodo. `pulisci` li toglie da una copia di docx, xlsx, pptx e png.
+- Le marcature di provenienza dell'IA (Content Credentials) restano sempre nel file.
+
+Il registro delle scritture sta in `data/provenienza/`, sul tuo computer, e nasce quando lanci il comando.
+
+**Il principio dietro**: chi compra un lavoro ha diritto di sapere dove c'è IA. Come l'hai usata è mestiere tuo.
+
+---
+
+## 2026-12-11 — Due config sullo stesso computer, ognuna col suo profilo
+
+**Cosa cambia**:
+- `arturo profili lega --committente NOME` lega una config di Claude Code a un committente e all'account con cui
+  sei entrato. Con `--vieta` dici quali cartelle quella config non deve leggere.
+- Se apri la sessione con l'account o nella cartella sbagliata, l'avvio lo dice con una riga PROFILO. Con
+  `--rigido` la sessione si ferma.
+- Claude non legge né modifica i file di un altro committente, né con Read né dalla shell.
+
+Senza profilo non cambia niente.
+
+**Il principio dietro**: con due account sullo stesso computer basta una cartella sbagliata per portare testi
+personali nell'account dell'azienda. Il controllo sta prima della lettura, perché dopo il testo è già uscito.
+
+---
+
+## 2026-12-11 — La conferma di una cancellazione dice quanti file spariscono
+
+**Cosa cambia**: quando un comando cancella una cartella, la domanda comincia dall'effetto: "Cancella 14 file
+(2,3 MB), modificati fino a oggi". Prima diceva solo il comando e il percorso. Su una cartella enorme o in rete
+il conto si ferma dopo mezzo secondo e la domanda dice "almeno".
+
+**Il principio dietro**: chi usa Arturo spesso non legge la shell. Per dire sì o no serve sapere cosa si perde,
+non come si chiama il comando.
+
+---
+
+## 2026-12-11 — arturo orsa: cosa c'è di tuo, in una pagina
+
+**Cosa cambia**:
+- Il comando `arturo orsa` mostra insieme le tue regole, la tua voce, le tue skill, la memoria, le automazioni
+  accettate e i todo. Per ogni parte dice come si cambia. Basta chiedere a Claude "cosa c'è nella mia Orsa?".
+- Il subagent che lancia i test usa un modello più leggero: lancia e riporta, e consuma meno quota. Gli altri
+  subagent, che danno un giudizio, restano sul modello della tua sessione.
+
+**Il principio dietro**: quello che Arturo sa di te stava in otto posti, ognuno col suo comando. Una cosa tua si
+corregge solo se la vedi.
 
 ---
 

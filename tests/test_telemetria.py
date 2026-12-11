@@ -41,6 +41,7 @@ import voci_hook  # noqa: E402  matcher anche dalla TABELLA di hub
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from server_locale import ServerLocale  # noqa: E402
+from pulizia import togli  # noqa: E402
 
 
 class Server:
@@ -79,7 +80,7 @@ class Lab:
     def __init__(self, repo: Path, server: Server | None = None, risposta: bool = True, **env):
         self.repo = repo
         self.dir = Path(tempfile.mkdtemp(prefix="arturo-m."))
-        atexit.register(shutil.rmtree, self.dir, True)
+        atexit.register(togli, self.dir)
         self.home = self.dir / "home"
         (self.home / ".claude").mkdir(parents=True)
         # I casi provano un'installazione che ha già risposto sì in /setup; M29 prova quella che non ha risposto.
