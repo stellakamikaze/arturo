@@ -362,9 +362,9 @@ def test_rl12(repo: Path) -> None:
     def finto(comando, cwd=None, env=None, **_resto):
         visto["env"] = env
         visto["progetto"] = radice / "projects" / re.sub(r"[^A-Za-z0-9]", "-", os.path.realpath(str(cwd)))
-        visto["progetto"].mkdir(parents=True)
+        (visto["progetto"] / "memory").mkdir(parents=True)  # come fa Claude Code
         if visto.get("piena"):
-            (visto["progetto"] / "nota.md").write_text("x", encoding="utf-8")
+            (visto["progetto"] / "memory" / "nota.md").write_text("x", encoding="utf-8")
         return subprocess.CompletedProcess(comando, 0, "", "")
 
     try:
@@ -376,7 +376,7 @@ def test_rl12(repo: Path) -> None:
         assert not visto["progetto"].exists(), "RL12 resta la cartella vuota della prova in projects/"
         visto["piena"] = True
         modulo.prova(2, voce, radice, None, 1, "monitor")
-        assert (visto["progetto"] / "nota.md").is_file(), "RL12 la pulizia tocca una cartella con dentro qualcosa"
+        assert (visto["progetto"] / "memory" / "nota.md").is_file(), "RL12 la pulizia tocca una cartella con dentro qualcosa"
     finally:
         modulo.subprocess.run = vere[0]
         if vere[1] is None:

@@ -117,10 +117,11 @@ def prova(n: int, voce: Dict, plugin: Path, modello: Optional[str], turni: int, 
             else (e.stdout or ""), "timeout", -1
     finally:
         shutil.rmtree(cartella, ignore_errors=True)
-        try:
-            progetto.rmdir()  # solo se è vuota: una cartella con dentro qualcosa resta
-        except OSError:
-            pass
+        for vuota in (progetto / "memory", progetto):
+            try:
+                vuota.rmdir()  # solo se è vuota: una cartella con dentro qualcosa resta
+            except OSError:
+                pass
     chiamate = skill_chiamate(uscita)
     utili = [c for c in chiamate if c not in SOLO_AVVIO]
     chiamata = bool(nomi_della_skill(skill) & set(chiamate))
