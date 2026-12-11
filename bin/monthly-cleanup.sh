@@ -70,7 +70,7 @@ con_tetto() {
   return "$rc"
 }
 
-C="$HOME/.claude"
+C="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 [ -d "$C/tasks" ] && pulisci "tasks oltre 180 giorni" "$C/tasks" -mindepth 1 -maxdepth 1 -type d -mtime +180
 [ -d "$C/shell-snapshots" ] && pulisci "shell-snapshots oltre 180 giorni" "$C/shell-snapshots" -type f -mtime +180
 [ -d "$C/paste-cache" ] && pulisci "paste-cache oltre 30 giorni" "$C/paste-cache" -type f -mtime +30
