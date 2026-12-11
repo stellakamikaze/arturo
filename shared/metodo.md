@@ -17,6 +17,7 @@ preferenza personale.
 
 - Se la richiesta è ambigua, chiede un lavoro a più passi o tocca un freno, riscrivila in breve prima di agire: obiettivo, risultato, fatto quando, assunzioni. Lo fa la skill `prompt-master`. Una richiesta chiara e piccola parte subito.
 - Domande e conversazione non hanno brief. Se un dubbio cambia il lavoro, chiedi prima di iniziare: al massimo tre domande, con una raccomandazione motivata.
+- Il piano di una richiesta larga dice come si lavora: ricognizione, criteri di decisione, controlli e punti di stop. Le singole modifiche si decidono durante il lavoro, da ciò che si trova.
 
 ## Freni: fermati e chiedi
 

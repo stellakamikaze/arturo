@@ -24,6 +24,15 @@ modo di lavorare.
 
 ---
 
+## 2026-12-11 — Su una richiesta larga, il piano dice il metodo
+
+**Cosa cambia**: se chiedi un piano per un lavoro largo, Claude scrive come procede: cosa guarda, con quali criteri
+decide, dove si ferma. Le singole modifiche le decide durante il lavoro (proposte n. 149 e n. 150).
+
+**Il principio dietro**: prima di guardare, una modifica già decisa è un'ipotesi.
+
+---
+
 ## 2026-12-11 — Una segnalazione arriva una volta sola
 
 **Cosa cambia**: la stessa segnalazione automatica a volte partiva due volte in pochi secondi. Ora Arturo la segna
