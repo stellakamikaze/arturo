@@ -10,13 +10,16 @@ caratteri). Quando un tool fallisce e il testo contiene una firma, l'hook iniett
 il pointer della nota (nome e description, i primi 220 caratteri come
 memory-retrieve), una volta sola per nota e per sessione, al massimo due per errore.
 Legge tutta data/memory, compreso _archive: una nota archiviata che torna utile
-si dichiara, invece di ri-derivare la lezione.
+si dichiara, invece di ri-derivare la lezione. Dall'11/12/2026 legge anche le note
+vive delle altre radici del richiamo (melchior_match.radici): le memory/ dei progetti
+e le cartelle aggiunte. Prima una nota scritta da Claude Code non dava mai la firma.
 Il pointer arriva dopo il primo errore: serve contro la ripetizione nella stessa
 sessione. Prevenire il primo errore resta compito delle guardie PreToolUse.
 Dal 18/11/2026 è in Arturo per tutti (prima viveva solo nella config di chi lo mantiene).
 Mai un blocco: qualunque guasto esce 0 in silenzio.
 """
 import json
+import os
 import re
 import sys
 import time
@@ -34,15 +37,21 @@ MAX_NOTE = 2  # al massimo due pointer per errore
 
 def _stato_dirs():
     files = sorted(p for p in MEMORY.rglob("*.md") if "_reports" not in p.parts) if MEMORY.is_dir() else []
-    return files, [[str(p), p.stat().st_mtime] for p in files]
+    stato = [[str(p), p.stat().st_mtime] for p in files]
+    base = os.path.realpath(str(MEMORY)) + os.sep
+    for _radice, p, chiave, mtime, _size in mm.elenco_note([r for r in mm.radici() if r != MEMORY]):
+        if not chiave.startswith(base):  # un link verso data/memory: la nota c'è già
+            files.append(p)
+            stato.append([str(p), mtime])
+    return files, stato
 
 
 def firme():
-    """Lista di (firma minuscola, nome, description, archiviata, percorso), con cache per mtime."""
+    """Lista di (firma minuscola, nome, description, archiviata, percorso breve, percorso), con cache per mtime."""
     files, stato = _stato_dirs()
     try:
         c = json.loads(CACHE.read_text(encoding="utf-8"))
-        if c.get("stato") == stato and c.get("forma") == 2:
+        if c.get("stato") == stato and c.get("forma") == 3:
             return [tuple(x) for x in c["firme"]]
     except Exception:
         pass
@@ -59,10 +68,10 @@ def firme():
             f = str(f).strip().lower()
             if len(f) >= 8:  # una firma corta matcherebbe errori qualunque
                 out.append((f, p.stem, str(mm.campo(fm, "description") or "")[:DESC_LEN],
-                            "_archive" in p.parts, mm.breve(p)))
+                            "_archive" in p.parts, mm.breve(p), str(p)))
     try:
         CACHE.parent.mkdir(parents=True, exist_ok=True)
-        CACHE.write_text(json.dumps({"stato": stato, "forma": 2, "firme": out}, ensure_ascii=False), encoding="utf-8")
+        CACHE.write_text(json.dumps({"stato": stato, "forma": 3, "firme": out}, ensure_ascii=False), encoding="utf-8")
     except OSError:
         pass
     return out
@@ -101,17 +110,18 @@ def main():
     seen_file = STATE_DIR / f"firma-{sid}.seen" if sid else None
     seen = set()
     if seen_file and seen_file.is_file():
-        seen = set(seen_file.read_text(encoding="utf-8").split())
+        seen = set(seen_file.read_text(encoding="utf-8").splitlines())
     trovate = []
-    for f, nome, desc, archiviata, dove in firme():
-        if f in errore and nome not in seen and nome not in {t[0] for t in trovate}:
-            trovate.append((nome, desc, archiviata, dove))
+    # Il "già vista" va per percorso: due progetti possono avere una nota con lo stesso nome.
+    for f, nome, desc, archiviata, dove, percorso in firme():
+        if f in errore and dove not in seen and dove not in {t[3] for t in trovate}:
+            trovate.append((nome, desc, archiviata, dove, percorso))
         if len(trovate) >= MAX_NOTE:
             break
     if not trovate:
         return 0
     righe = ["MEMORIA (firma d'errore): questo errore ha già una lezione scritta. Leggila prima di riprovare."]
-    for nome, desc, archiviata, dove in trovate:
+    for nome, desc, archiviata, dove, _percorso in trovate:
         extra = " (nota ARCHIVIATA: se vale ancora, spostala fuori da _archive)" if archiviata else ""
         righe.append(f"- {nome}: {desc}{extra} → {dove}")
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUseFailure",
@@ -120,12 +130,13 @@ def main():
         try:
             STATE_DIR.mkdir(parents=True, exist_ok=True)
             with seen_file.open("a", encoding="utf-8") as fh:
-                fh.write("".join(f"{t[0]}\n" for t in trovate))
+                fh.write("".join(f"{t[3]}\n" for t in trovate))
         except OSError:
             pass
         pulisci_seen()
     origine = "sub" if payload.get("agent_id") else "main"
-    mm.append_access([f"{t[0]}.md" for t in trovate], "firma", extra=(sid[:8], origine))
+    # nel registro entrano solo le note di data/memory, come nel richiamo
+    mm.append_access([f"{t[0]}.md" for t in trovate if mm.in_memory_dir(t[4])], "firma", extra=(sid[:8], origine))
     return 0
 
 

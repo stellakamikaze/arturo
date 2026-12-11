@@ -81,6 +81,9 @@ Y28 la lezione prima del comando (hooks/memory-comando.py, passo 8, 9/12/2026): 
     porta la sua regola quando il comando Bash combacia, una volta per sessione; un comando diverso tace,
     una nota in _archive tace, a memoria spenta tace; hub.py lo lancia su PreToolUse di Bash. Un'espressione
     fra virgolette doppie con le barre raddoppiate (la forma del formattatore delle note) combacia lo stesso.
+Y29 firma e comando vedono le stesse note del richiamo (11/12/2026, #7488): una nota nella memory/ di un
+    progetto o in una cartella aggiunta parla, due note omonime di due progetti parlano entrambe, e una
+    nota fuori da data/memory non entra nel registro degli accessi.
 
 Sulle basi cbd8305 e aabe7fa ogni controllo deve fallire con un AssertionError che comincia con il
 suo codice. Con --avvelena il banco prova i suoi veleni: per Y08-Y20 una copia del
@@ -1387,12 +1390,59 @@ def test_y28(repo: Path) -> None:
         lab.chiudi()
 
 
+def test_y29(repo: Path) -> None:
+    """Firma e comando leggono tutte le radici della memoria, non solo data/memory."""
+    presenti(repo, "Y29")
+    assert (repo / "hooks" / "memory-comando.py").is_file(), "Y29 manca hooks/memory-comando.py"
+    lab = Lab(repo)
+    try:
+        due = lab.claude / "projects" / "-progetto-due" / "memory"
+        aggiunta = lab.home / "le mie note"
+        curata = lab.claude / "data" / "memory"
+        for d in (due, aggiunta, curata):
+            d.mkdir(parents=True)
+        (lab.claude / "data" / "memoria").mkdir(parents=True)
+        (lab.claude / "data" / "memoria" / "impostazioni.json").write_text(
+            json.dumps({"accesa": True, "cartelle": [str(aggiunta)]}), encoding="utf-8")
+
+        def nota(cartella, nome, regola, segno):
+            (cartella / f"{nome}.md").write_text(
+                f"---\nname: {nome}\ndescription: {regola}\ntype: feedback\nfirma:\n  - \"guasto {segno}\"\n"
+                f"comando:\n  - 'lancia-{segno}'\n---\ncorpo\n", encoding="utf-8")
+        nota(lab.mem, "feedback_uguale", "regola del progetto uno", "omonimo")
+        nota(due, "feedback_uguale", "regola del progetto due", "omonimo")
+        nota(aggiunta, "dal-vault", "regola della cartella aggiunta", "aggiunto")
+        nota(curata, "curata", "regola curata", "curato")
+
+        def prova(hook, segno, sid):
+            dati = {"session_id": sid, "tool_name": "Bash", "error": f"Error: guasto {segno}",
+                    "tool_input": {"command": f"lancia-{segno}"}}
+            r = lab.hook(hook, dati)
+            assert r.returncode == 0, f"Y29 {hook} esce {r.returncode}: {r.stderr[-200:]}"
+            return r.stdout
+        for hook in ("memory-firma.py", "memory-comando.py"):
+            sid = f"y29-{hook[7:-3]}"
+            t = prova(hook, "omonimo", sid)
+            assert "regola del progetto uno" in t, f"Y29 {hook} non vede la nota di un progetto: {t!r}"
+            assert "regola del progetto due" in t, f"Y29 {hook} tace una delle due note omonime: {t!r}"
+            assert prova(hook, "omonimo", sid) == "", f"Y29 {hook} ripete le note nella stessa sessione"
+            assert "cartella aggiunta" in prova(hook, "aggiunto", sid), f"Y29 {hook} non vede la cartella aggiunta"
+            assert prova(hook, "aggiunto", sid) == "", f"Y29 {hook} ripete una nota col percorso con gli spazi"
+            assert "regola curata" in prova(hook, "curato", sid), f"Y29 {hook} non vede più data/memory"
+        registro = "".join(f.read_text(encoding="utf-8") for f in (curata / ".melchior-access.log.d").glob("*.log"))
+        assert "curata.md" in registro, "Y29 la nota di data/memory non entra nel registro"
+        assert "feedback_uguale" not in registro and "dal-vault" not in registro, \
+            f"Y29 una nota fuori da data/memory entra nel registro: {registro!r}"
+    finally:
+        lab.chiudi()
+
+
 TESTS = {"Y01": test_y01, "Y02": test_y02, "Y03": test_y03, "Y04": test_y04, "Y05": test_y05, "Y06": test_y06,
          "Y07": test_y07, "Y08": test_y08, "Y09": test_y09, "Y10": test_y10, "Y11": test_y11, "Y12": test_y12,
          "Y13": test_y13, "Y14": test_y14, "Y15": test_y15, "Y16": test_y16,
          "Y17": test_y17, "Y18": test_y18, "Y19": test_y19, "Y20": test_y20, "Y21": test_y21,
          "Y22": test_y22, "Y23": test_y23, "Y24": test_y24, "Y25": test_y25, "Y26": test_y26,
-         "Y27": test_y27, "Y28": test_y28}
+         "Y27": test_y27, "Y28": test_y28, "Y29": test_y29}
 
 # I veleni: (codice, [(file, testo da cambiare, testo nuovo)], motivo atteso nel rosso). Ogni veleno
 # rompe una copia del repository nel punto che il controllo deve sorvegliare.
@@ -1521,6 +1571,11 @@ VELENI = (
      "hub non lo lancia"),
     ("Y28", [("hooks/melchior_match.py", """        return re.sub(r'\\\\([\\\\"/])', r"\\1", v[1:-1])""",
               "        return v[1:-1]")], "virgolette doppie"),
+    ("Y29", [("hooks/memory-firma.py", "for r in mm.radici() if r != MEMORY", "for r in []")],
+     "memory-firma.py non vede la nota di un progetto"),
+    ("Y29", [("hooks/memory-comando.py", "sorted(mm._note_texts())", "sorted(mm._note_texts(mm.MEMORY_DIR))")],
+     "memory-comando.py non vede la nota di un progetto"),
+    ("Y29", [("hooks/memory-comando.py", " if mm.in_memory_dir(t[3])]", "]")], "entra nel registro"),
 )
 
 
