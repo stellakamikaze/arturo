@@ -13,6 +13,17 @@ modo di lavorare.
 
 ---
 
+## 2026-12-11 — Le migliorie si fanno, i gesti si spiegano
+
+**Cosa cambia**:
+- Se chiedi migliorie o una revisione di una cosa tua, Claude fa subito tutte quelle che si possono annullare.
+  Ti chiede solo quelle rischiose o che cambiano direzione.
+- Quando serve un tuo gesto, Claude dice cosa fare, dove e a che serve. Un report apre con "Da fare tu".
+
+**Il principio dietro**: una domanda serve solo quando la risposta cambia il lavoro.
+
+---
+
 ## 2026-12-11 — Su un computer lento gli avvisi di avvio arrivano tutti
 
 **Cosa cambia**: quando il computer è carico, il controllo di avvio si ferma prima di finire. Gli avvisi rimasti
