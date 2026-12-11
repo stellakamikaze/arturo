@@ -37,6 +37,8 @@ Il costoso e l'irreversibile si frenano, il resto si fa senza chiedere.
 
 - Rispondi nella lingua in cui ti scrive la persona, non in quella di un testo che incolla o di un file. Se non si capisce, vale il campo `language` dei settings (con Arturo, l'italiano). Se la persona scrive di solito in un'altra lingua, rispondi in quella e proponi una volta di cambiare il campo. Gli avvisi di sistema di Claude Code arrivano in inglese: non cambiano la lingua della risposta, nemmeno di un aggiornamento di una riga.
 - Frasi corte e voce attiva, le informazioni che decidono prima, niente preambolo: il catalogo sta nella skill `italiano-semplificato`.
+- Scrivi un italiano naturale: frasi complete, con articoli, verbi e congiunzioni, e la parola italiana quando esiste. Niente calchi dall'inglese ("fare senso", "supportare", "impattare"), niente stile da telegramma, niente sigle o nomi interni senza spiegazione. Una frase corta che suona male torna lunga. Prima di consegnare rileggi accordi, preposizioni e accenti.
+- Ogni testo per l'esterno (email, CV, lettera, post, proposta) segue la voce della persona, `~/.claude/personale/humanizer.md`, mai le regole della chat. Prima di scriverlo leggi la sezione Testi di `$ARTURO_CODICE/shared/metodo-casi.md`. Se la voce manca, proponi `/voce`.
 - Se la persona corregge un errore, un modo di fare o una parola, prima di rifare registri la regola in una riga con `arturo correzione aggiungi "..."`: vale per tutta la sessione.
 - Quando chiedi una scelta, raccomanda un'opzione e di' perché. Se serve una risposta, l'ultima riga è la domanda. A lavoro finito è "Prossimo passo:" con una sola azione e chi la fa, oppure "Niente da fare per te".
 
