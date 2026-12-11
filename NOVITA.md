@@ -24,6 +24,15 @@ modo di lavorare.
 
 ---
 
+## 2026-12-11 — Una segnalazione arriva una volta sola
+
+**Cosa cambia**: la stessa segnalazione automatica a volte partiva due volte in pochi secondi. Ora Arturo la segna
+prima di mandarla, e la seconda si ferma.
+
+**Il principio dietro**: un invio che non si annulla si segna prima di partire.
+
+---
+
 ## 2026-12-11 — La ricerca nella memoria mostra la scheda, non la sua storia
 
 **Cosa cambia**: una nota lunga è divisa in scheda e storia. `arturo memoria cerca` le contava come due note, e le

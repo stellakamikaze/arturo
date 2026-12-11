@@ -10,7 +10,7 @@ SA01 manda parte senza domanda: il server la riceve con l'origine, la riga final
 SA02 l'interruttore: arturo segnalazioni manuali e ARTURO_SEGNALAZIONI=manuali riportano la domanda (uscita 4,
      anteprima, niente al server); automatiche riaccende.
 SA03 il tetto: dopo dieci automatiche in 24 ore torna la domanda; le voci più vecchie di 24 ore non contano.
-SA04 la stessa segnalazione non parte due volte in 24 ore.
+SA04 la stessa segnalazione non parte due volte in 24 ore, nemmeno se il primo invio si rompe a metà.
 SA05 un segreto non parte, e la riga dice perché.
 SA06 l'avviso esce una volta sola; prima dell'avviso niente parte da solo; in modo manuale l'avviso non si consuma.
 SA07 torna la domanda anche con: telemetria spenta, arturo segnala basta, un altro canale scelto, un nome di
@@ -126,6 +126,17 @@ def test_sa04(repo: Path) -> None:
     assert r.returncode == 0 and len(server.segnalazioni()) == 1, f"SA04 la stessa segnalazione parte due volte: {len(server.segnalazioni())}"
     assert r.stdout.startswith("Già segnalata") and f"n. {NUMERO}" in r.stdout, f"SA04 la riga non dice che è già partita: {r.stdout!r}"
     assert manda(lab, "Un fatto diverso.").returncode == 0 and len(server.segnalazioni()) == 2, "SA04 un fatto diverso non parte"
+    # Un manda che si rompe dopo l'invio (la cartella delle copie non si scrive) non fa partire il secondo.
+    server = Server()
+    lab = lab_con_avviso(repo, server)
+    copie = lab.claude / "data" / "segnalazioni"
+    copie.parent.mkdir(parents=True, exist_ok=True)
+    copie.write_text("", encoding="utf-8")
+    assert manda(lab).returncode != 0 and len(server.segnalazioni()) == 1, "SA04 la prova non si rompe dopo l'invio"
+    copie.unlink()
+    r = manda(lab)
+    assert len(server.segnalazioni()) == 1 and r.stdout.startswith("Già segnalata"), \
+        f"SA04 dopo un invio rotto la stessa segnalazione riparte: {len(server.segnalazioni())} {r.stdout!r}"
 
 
 def test_sa05(repo: Path) -> None:
@@ -213,7 +224,8 @@ VELENI = [
     ("SA02", "bin/segnala.py", 'if os.environ.get(VARIABILE_MODO, "").strip().lower() == "manuali":', "if False:"),
     ("SA03", "bin/segnala.py", "        elif len(recenti) >= AUTO_AL_GIORNO:", "        elif False:"),
     ("SA03", "bin/segnala.py", "(adesso - _quando(v[\"quando\"])) < dt.timedelta(hours=AUTO_ORE)]", "True]"),
-    ("SA04", "bin/segnala.py", '    gia = next((v for v in recenti if v["impronta"] == impronta), None)', "    gia = None"),
+    ("SA04", "bin/segnala.py", '        gia.update(next((v for v in auto if v["impronta"] == impronta), {}))', "        pass"),
+    ("SA04", "bin/segnala.py", "        cambia_stato(prenota)\n", "        prenota(leggi_stato())\n"),
     ("SA05", "bin/segnala.py", "    if esito != 0:\n        if esito == 3:", "    if esito not in (0, 3):\n        if esito == 3:"),
     ("SA06", "bin/segnala.py", "        elif not file_annuncio().exists():", "        elif False:"),
     ("SA06", "bin/segnala.py", '    if file_annuncio().exists() or modo_segnalazioni()[0] == "manuali":', "    if file_annuncio().exists():"),
@@ -222,7 +234,8 @@ VELENI = [
     ("SA07", "bin/segnala.py", '        if stato.get("canale") not in (None, "arturo"):', "        if False:"),
     ("SA07", "bin/segnala.py", '        elif "\\nDa controllare: " in "\\n" + anteprima.getvalue():', "        elif False:"),
     ("SA07", "bin/segnala.py", '            if any(x == "--tieni" or x.startswith("--tieni=") for x in resto):', "            if False:"),
-    ("SA08", "bin/segnala.py", '                                             "numero": numero}]))', '                                             "numero": numero}][:0]))'),
+    ("SA08", "bin/segnala.py", "                                                  for v in _auto_recenti(s, adesso)]))",
+     "                                                  for v in []]))"),
 ]
 
 
