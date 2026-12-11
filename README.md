@@ -222,6 +222,8 @@ Il nome Arturo viene da Arktouros, "il guardiano dell'orsa", la stella che i nav
 
 Oggi il ciclo gira in tre modi: quando correggi un testo riscritto, Claude ti propone di aggiungere la correzione a `personale/humanizer.md`; una correzione che vale sempre entra nel `CLAUDE.md` con `/fine`; e un lavoro che ripeti diventa una skill tua con `/creaskill`, oppure una proposta di `/guidami`. La Scoperta aggiunge un quarto modo: a ogni `/fine` può arrivare al massimo una proposta ricavata dalle versioni dei file.
 
+Per vedere a che punto è la tua Orsa, chiedi a Claude "cosa c'è nella mia Orsa?" (`arturo orsa`). Ti mostra in una pagina le tue regole, la tua voce, le tue skill, quello che Arturo ricorda, le automazioni che hai accettato e i todo, e per ogni parte ti dice come si cambia. La pagina legge soltanto, e di `CLAUDE.md` mostra i titoli, non il testo.
+
 ---
 
 ## Perché usare il terminale anche se non scrivi codice
