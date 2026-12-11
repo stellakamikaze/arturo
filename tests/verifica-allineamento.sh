@@ -240,6 +240,8 @@ BANCHI=(
   test_profili.py
   # Il profilo lega una config a un committente (11/12/2026, #7123): PF01-PF13.
   test_profilo_config.py
+  # La dichiarazione d'uso dell'IA e i file che escono (11/12/2026, #7124): DI01-DI09.
+  test_dichiarazione.py
   # Percorsi fra virgolette e alla maniera di Windows nelle guardie (9/11/2026, #5096).
   test_guardie_virgolette_2026_11_09.py
   # Le forme che le guardie leggevano prima del lotto L2 del 7/11 (10/11/2026, #5097).
@@ -797,6 +799,8 @@ VELENI=(
   test_profili.py
   # Il profilo della config (11/12/2026, #7123): una regola tolta per volta, PF02-PF13 rossi.
   test_profilo_config.py
+  # La dichiarazione (11/12/2026, #7124): una regola tolta per volta, DI01-DI08 rossi.
+  test_dichiarazione.py
   # Strati F3 (5/11/2026): senza la verifica del tag Claude Code installa un tag non firmato (FD06).
   test_fiducia_2026_11_05.py
   # Strati F4 (5/11/2026): una migrazione che non torna indietro da sola lascia il plugin installato (MG06).
