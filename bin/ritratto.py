@@ -16,7 +16,8 @@ hooks/prompt-injection-scanner.py, caricati dal loro file: senza quei file non e
 nessun nome di file e nessuna frase. Tutto quello che altri possono aver scritto esce nei recinti
 <<<DATO ...>>> e <<<FINE DATO>>>, e dentro un recinto <<< e >>> non compaiono mai.
 
-`scan` accetta solo radici stampate da `cartelle`: una radice fuori elenco ferma tutto con codice 2.
+`scan` accetta solo radici stampate da `cartelle`, o una loro sottocartella che la persona nomina: una radice
+fuori elenco ferma tutto con codice 2. Google Drive montato su Windows (G:/My Drive) è una radice.
 Una cartella che il sistema nega (TCC di macOS, permessi) dà la riga "permesso negato" e codice 0.
 Le cartelle cloud di macOS (~/Library/CloudStorage/<servizio>, iCloud Drive) sono radici, anche via link
 come ~/Dropbox: il resto di ~/Library resta escluso.
@@ -753,6 +754,39 @@ def cartelle_cloud(home: Path) -> List[Tuple[str, str]]:
     return [("Cloud", str(d)) for d in servizi]
 
 
+NOMI_DRIVE = ("My Drive", "Il mio Drive", "Shared drives", "Drive condivisi")
+
+
+def _unita_locali() -> List[str]:
+    """Le unità di Windows (C:/, G:/), senza quelle di rete: una rete spenta farebbe aspettare minuti."""
+    if os.name != "nt":
+        return []
+    try:
+        import ctypes
+        nucleo = ctypes.windll.kernel32
+        accese = nucleo.GetLogicalDrives()
+        lettere = [chr(65 + i) + ":\\" for i in range(26) if accese >> i & 1]
+        return [u for u in lettere if nucleo.GetDriveTypeW(ctypes.c_wchar_p(u)) != 4]  # 4: DRIVE_REMOTE
+    except (OSError, AttributeError):
+        return []
+
+
+def cartelle_unita(unita: List[str]) -> List[Tuple[str, str]]:
+    """Google Drive per computer, che su Windows è un'unità sua: G:/My Drive e G:/Shared drives (segnalazione 98)."""
+    return [("Cloud", os.path.join(u, n)) for u in unita for n in NOMI_DRIVE if os.path.isdir(os.path.join(u, n))]
+
+
+def _sottocartella(p: str, ammesse: List[Tuple[str, str]], home: Path, filtri: "Filtri") -> Optional[Tuple[str, str]]:
+    """Una cartella dentro una radice ammessa, che la persona nomina al posto di tutta la radice (segnalazioni 98 e
+    110). Passa dagli stessi controlli, anche sul percorso vero: un link non porta fuori dalla radice."""
+    p = os.path.normpath(p)
+    for tipo, radice in ammesse:
+        if sotto(p, radice) and sotto(os.path.realpath(p), os.path.realpath(radice)):
+            if not filtri.sospetto(p) and _radice_valida(p, home, home / ".claude", False):
+                return tipo, p
+    return None
+
+
 def _radice_valida(p: str, home: Path, claude: Path, di_sessione: bool) -> bool:
     """I controlli valgono sul percorso scritto e su quello vero: un link o una junction verso ~/.claude
     o .ssh ha un nome innocuo, ma os.scandir lo segue."""
@@ -784,6 +818,8 @@ def radici(home: Path, sessioni: bool = True) -> List[Tuple[str, str]]:
     claude = home / ".claude"
     filtri = Filtri(home)
     candidate = [(t, p, False) for t, p in cartelle_note(home) + cartelle_cloud(home)]
+    if _stessa(_cartella_nota("Profile"), home):  # con una HOME finta (i banchi) niente unità vere
+        candidate += [(t, p, False) for t, p in cartelle_unita(_unita_locali())]
     base = base_progetti(home)
     if base:
         candidate.append(("Progetti", base, False))
@@ -937,23 +973,24 @@ def comando_scan(richieste: List[str], avvelena: bool, sessioni: bool = True) ->
     scadenza = inizio + SECONDI_SCAN
     home = casa()
     claude = home / ".claude"
-    ammesse = {norma(p): (t, p) for t, p in radici(home, sessioni)}
+    elenco = radici(home, sessioni)
+    ammesse = {norma(p): (t, p) for t, p in elenco}
+    filtri = Filtri(home)
     scelte: List[Tuple[str, str]] = []
     rifiutate = []
     for richiesta in richieste:
-        chiave = norma(espandi(richiesta.strip(), home)) if richiesta.strip() else ""
-        if chiave in ammesse:
-            if ammesse[chiave] not in scelte:
-                scelte.append(ammesse[chiave])
-        else:
+        scritta = espandi(richiesta.strip(), home)
+        trovata = ammesse.get(norma(scritta)) or _sottocartella(scritta, elenco, home, filtri) if scritta else None
+        if not trovata:
             rifiutate.append(richiesta)
+        elif trovata not in scelte:
+            scelte.append(trovata)
     if rifiutate:
         for richiesta in rifiutate:
             print(f"radice rifiutata: {richiesta}")
-        print("Leggo solo le cartelle stampate da `ritratto.py cartelle`. Non ho letto niente.")
+        print("Leggo solo le cartelle stampate da `ritratto.py cartelle` e le loro sottocartelle. Non ho letto niente.")
         return 2
 
-    filtri = Filtri(home)
     pronti = filtri.pronti()
     out = Uscita(TETTO_SCAN)
     out.scrivi("Le tue cartelle: nomi, tipi di file e pochi campioni. Il testo fra <<<DATO e <<<FINE DATO>>> "
