@@ -21,6 +21,9 @@ modo di lavorare.
 - Lo stesso vale per i segni di `/setup` e `/novita`.
 
 **Il principio dietro**: i tuoi file stanno dove hai scelto tu.
+
+---
+
 ## 2026-12-11 — Arturo ricorda quale Chrome usa quale account
 
 **Cosa cambia**:
@@ -52,6 +55,9 @@ modo di lavorare.
   accenti e punti (segnalazione n. 142). Vale per il controllo delle sessioni di prova e per altri 16 script.
 
 **Il principio dietro**: un difetto trovato in uno script si cerca in tutti quelli fatti allo stesso modo.
+
+---
+
 ## 2026-12-11 — La dichiarazione d'uso dell'IA per un cliente
 
 **Cosa cambia**:
@@ -81,6 +87,9 @@ Senza profilo non cambia niente.
 
 **Il principio dietro**: con due account sullo stesso computer basta una cartella sbagliata per portare testi
 personali nell'account dell'azienda. Il controllo sta prima della lettura, perché dopo il testo è già uscito.
+
+---
+
 ## 2026-12-11 — La conferma di una cancellazione dice quanti file spariscono
 
 **Cosa cambia**: quando un comando cancella una cartella, la domanda comincia dall'effetto: "Cancella 14 file
@@ -89,6 +98,9 @@ il conto si ferma dopo mezzo secondo e la domanda dice "almeno".
 
 **Il principio dietro**: chi usa Arturo spesso non legge la shell. Per dire sì o no serve sapere cosa si perde,
 non come si chiama il comando.
+
+---
+
 ## 2026-12-11 — arturo orsa: cosa c'è di tuo, in una pagina
 
 **Cosa cambia**:
@@ -353,6 +365,8 @@ la versione in uso anche quando non c'è niente da installare.
 **A chi serve**: a chi non ha ancora finito `/setup`, a chi tiene accesa la sandbox, a chi vuole sapere che
 versione di Arturo usa.
 
+---
+
 ## 2026-12-07 — Due /fine nello stesso minuto scrivono due handoff
 
 **Cosa cambia**: due sessioni dello stesso progetto che chiudevano con `/fine` nello stesso minuto calcolavano
@@ -366,6 +380,8 @@ un'altra.
 
 **A chi serve**: a chi lavora con più sessioni sullo stesso progetto.
 
+---
+
 ## 2026-12-06 — Il link di caricamento di Higgsfield arriva intero
 
 **Cosa cambia**: la redazione dei segreti non tocca più un link presigned, cioè un link già firmato per caricare
@@ -377,6 +393,8 @@ versione 0.2.30.
 a chi lo usa. Senza la firma il link non è presigned, e la redazione vale come prima.
 
 **A chi serve**: a chi carica file su Higgsfield o su altri servizi con link S3 o Google Cloud firmati.
+
+---
 
 ## 2026-12-06 — Versione 0.2.30: il secondo giro della revisione di dicembre
 
@@ -406,6 +424,8 @@ dalla prova su un computer pulito.
 **Da sapere**: anche il gate dei test è più affidabile. `--toccati` parte dal punto in cui il ramo si stacca da
 `dev`, e due gate lanciati insieme entrano in fila nell'ordine di arrivo.
 
+---
+
 ## 2026-12-05 — Versione 0.2.29: le correzioni della revisione di dicembre
 
 **Cosa cambia**: una revisione del 4/12 ha riletto tutto Arturo. Le sue correzioni escono insieme in questa
@@ -429,6 +449,8 @@ sessioni e il modo di togliere Arturo. Le altre stanno qui:
 **Da sapere**: questa voce apre la versione 0.2.29. Le altre novità della stessa versione stanno nelle
 cinque voci qui sotto, fino a "L'avviso di contesto pieno non scatta più all'avvio".
 
+---
+
 ## 2026-12-05 — Togliere Arturo, e un'installazione che non resta a metà
 
 **Cosa cambia**: `arturo impostazioni togli` toglie da settings.json i permessi larghi e la modalità auto che Arturo
@@ -439,6 +461,8 @@ quando GitHub rifiuta la chiave SSH, come gli aggiornamenti. La riga di installa
 GitHub. Il pacchetto perde jq fra i requisiti, una guida di installazione vecchia e i test interni di anatomy.
 
 **Il principio dietro**: i permessi larghi valgono solo con le guardie di Arturo accese. Senza Arturo, escono.
+
+---
 
 ## 2026-12-05 — /fine, la rotazione e le correzioni: meno copie, meno sorprese
 
@@ -458,6 +482,8 @@ GitHub. Il pacchetto perde jq fra i requisiti, una guida di installazione vecchi
 
 **Da sapere**: niente da fare. Se usi `CLAUDE_CONFIG_DIR`, il file `hosts-interni.local` va in `arturo/` dentro quella cartella.
 
+---
+
 ## 2026-12-05 — Le guardie chiedono per altre letture di segreti e per altri avvii automatici
 
 **Cosa cambia**:
@@ -472,6 +498,8 @@ GitHub. Il pacchetto perde jq fra i requisiti, una guida di installazione vecchi
 **Il principio dietro**: conta dove finisce il dato, non il nome del programma. Una lettura di un segreto chiede con qualunque strumento, e una scrittura verso le impostazioni chiede anche quando i nomi dei file non si leggono dal comando.
 
 **Da sapere**: `rg` senza `--hidden` salta i file col punto, quindi `rg parola ~` resta senza conferma. Per sapere se un token c'è, usa la lunghezza: `echo ${#GH_TOKEN}`.
+
+---
 
 ## 2026-12-05 — Due sessioni che scrivono insieme non si cancellano più il lavoro
 
@@ -488,11 +516,15 @@ GitHub. Il pacchetto perde jq fra i requisiti, una guida di installazione vecchi
 
 **Il principio dietro**: chi legge un file per riscriverlo lo tiene chiuso agli altri finché non ha finito.
 
+---
+
 ## 2026-12-04 — L'avviso di contesto pieno non scatta più all'avvio
 
 **Cosa cambia**: con Claude Code 2.1.336 e successivi la barra dava il contesto quasi pieno a sessione appena aperta, e l'avviso chiedeva di ruotare subito. Ora la barra conta i token che la sessione usa davvero: una sessione nuova parte intorno al 20%.
 
 **Il principio dietro**: la percentuale che fa scattare la rotazione deve misurare il contesto vero, non un calcolo fatto due volte.
+
+---
 
 ## 2026-12-02 — Volta non dice più "aspetta" mentre un lavoro in background gira
 
@@ -502,6 +534,8 @@ sessioni in background e per quelle nel terminale. Su Windows conta solo il lavo
 
 **Il principio dietro**: lo stato della sessione deve dire chi ha il passo. Con un lavoro ancora in corso, il
 passo è di Claude.
+
+---
 
 ## 2026-12-02 — Diagrammi e figure arrivano con Arturo: diagram-design e anatomy
 
@@ -576,6 +610,8 @@ Il disegno di `docs/come-e-fatto.md` le mette fra le parti copiate dentro Arturo
 └───────────────────────────────────────────────────────────────────────────┘
 ```
 
+---
+
 ## 2026-12-01 — Le correzioni della revisione di novembre: aggiornamento, chiusura, comandi
 
 **Cosa cambia**:
@@ -614,6 +650,8 @@ Il disegno di `docs/come-e-fatto.md` le mette fra le parti copiate dentro Arturo
 
 **Da sapere**: niente da fare. Le correzioni arrivano col prossimo aggiornamento.
 
+---
+
 ## 2026-12-01 — Una copia di Arturo installata fuori da /aggiorna si controlla
 
 **Cosa cambia**: `claude plugin update` e il pannello `/plugin` installano Arturo senza guardare la firma.
@@ -626,6 +664,8 @@ compromissione" finché la copia resta.
 
 **Da sapere**: una copia buona installata a mano passa il controllo in silenzio.
 
+---
+
 ## 2026-12-01 — Lo scanner delle injection legge anche la posta e il web letti da Bash
 
 **Cosa cambia**: la posta letta con `gws`, le pagine lette con `curl` o `wget` e i commenti letti con `gh`
@@ -635,11 +675,15 @@ codici e non scattavano mai. Un emoji composto (famiglia, bandiera) non dà più
 
 **Il principio**: un testo che arriva da fuori si controlla allo stesso modo, da qualunque strumento passi.
 
+---
+
 ## 2026-12-01 — Un push di più di 300 commit chiede invece di passare muto
 
 **Cosa cambia**: la guardia dei segreti controllava al massimo 300 commit per push. I commit più vecchi
 uscivano senza controllo e senza avviso. Adesso, oltre il tetto, la guardia si ferma e chiede, con il
 motivo.
+
+---
 
 ## 2026-12-01 — L'avvio non scambia più una copia buona per compromessa
 
@@ -648,6 +692,8 @@ falliva. L'avvio scriveva "possibile compromissione" su una copia buona. Adesso 
 verificabile", e una firma di un'altra chiave resta un allarme. Su Windows l'avvio scrive il percorso del
 codice di Arturo nella forma che Python e la barra aprono (`C:/...`).
 
+---
+
 ## 2026-12-01 — /inizio trova handoff e todo anche fuori dalla cartella dei progetti
 
 **Cosa cambia**: con `/inizio` su un progetto la cui cartella sta fuori dalla base dei progetti, Arturo
@@ -655,12 +701,16 @@ prendeva il nome della cartella e perdeva handoff e todo. Adesso il nome viene d
 con una regola sola per apertura, `/inizio`, `arturo todo`, salvataggio automatico e `/fine`
 (segnalazione n. 116).
 
+---
+
 ## 2026-12-01 — Tre correzioni dalle segnalazioni
 
 **Cosa cambia**:
 - confrontare un file scaricato con `cmp` o `diff` non viene più preso per un'esecuzione (segnalazione n. 114);
 - dopo un tuo messaggio, due `/fine` di fila senza un handoff nuovo fermano il terzo (segnalazione n. 115);
 - il controllo dell'handoff in `/fine` funziona anche nella sandbox (segnalazione n. 117).
+
+---
 
 ## 2026-12-01 — In Volta un nome alternativo non è più un progetto a parte
 
@@ -672,6 +722,8 @@ nomi alternativi, cartella e macchina in tutte e due le forme. Volta è una prov
 
 **Da sapere**: chi installa Arturo adesso non vede più l'avviso PRIMA/ADESSO della rotazione, che
 riguardava solo chi lo usava da prima.
+
+---
 
 ## 2026-11-27 — I testi che mandi fuori ora parlano con la tua voce
 
@@ -689,6 +741,8 @@ persona (proposta n. 78).
 **Da sapere**: se la tua voce non c'è ancora, il prossimo `/inizio` te lo propone una volta sola. Puoi
 anche lanciare `/voce` quando vuoi.
 
+---
+
 ## 2026-11-27 — L'avvio dice l'handoff recente e i todo fermi del progetto
 
 Una sessione aperta senza /inizio si è fidata di una riga di stato vecchia nel CLAUDE.md, e non ha visto
@@ -697,6 +751,8 @@ l'avvio riconosce il progetto della cartella, anche da un suo worktree. Se il pr
 ultimi 7 giorni, la riga PROGETTO lo nomina col prossimo passo e dice a Claude di leggerlo prima di
 lavorare. Se ha todo di Claude senza un passo da più di 3 giorni, la riga TODO FERMI li elenca, e Claude
 te li dice nella prima risposta. Senza niente di recente l'avvio tace.
+
+---
 
 ## 2026-11-27 — Un todo che parla di un elenco porta l'elenco
 
@@ -1649,6 +1705,9 @@ Un plugin non può accendere la sandbox da solo: la scelta resta tua.
 **Il principio**: lo stato di una sessione si legge a colpo d'occhio, senza aprirla. Chiusa è uno stato come gli altri, con un colore suo.
 
 **A chi serve**: a chi tiene aperte più sessioni insieme.
+
+---
+
 ## 2026-11-18 — Un elenco lungo arriva in un file, e un foglio ambiguo parte da una riga d'esempio
 
 **Cosa cambia**: quando Claude deve mostrarti un elenco di più di 30 righe, come i tuoi todo o i risultati di una ricerca, lo scrive in un file numerato e te lo apre. In chat restano il conteggio e le voci che servono a decidere, e tu rispondi coi numeri del file. Dove c'è un pannello o la checklist di Volta, l'elenco va lì. Poi il brief: se una richiesta arriva da un collega e chiede di riempire un foglio con colonne poco chiare, Claude ti chiede prima una riga d'esempio compilata, invece di riempire tutte le colonne con dati deboli. Nascono dalle proposte n. 76 e n. 82.
@@ -1686,6 +1745,9 @@ Un plugin non può accendere la sandbox da solo: la scelta resta tua.
 **Il principio**: una protezione accesa non deve far perdere una regola che hai appena dato.
 
 **A chi serve**: a chi lavora col sandbox dei comandi acceso.
+
+---
+
 ## 2026-11-18 — Claude non cattura più lo schermo del Mac senza dirtelo
 
 **Cosa cambia**: per dire "fatto" su un file che si legge con uno script, come un foglio Excel, un documento Word o un CSV, a Claude basta controllarne il contenuto. Non apre il file per fotografare lo schermo. Per guardare un documento usa prima l'anteprima di Quick Look (`qlmanage -t`) o il PDF, che non chiedono permessi. Se una cattura dello schermo serve davvero, Claude te lo dice prima in una riga: perché la fa, e che macOS ti chiederà il permesso di registrare schermo e audio. Nasce dalla segnalazione n. 89: il Mac aveva chiesto quel permesso senza alcun avviso, per un file già controllato.
@@ -2367,6 +2429,8 @@ usa quell'identità automatica e te lo dice con un avviso. Per mettere un nome t
 
 **Il principio**: un controllo ferma il lavoro solo quando il passo dopo fallirebbe davvero.
 
+---
+
 ## 2026-11-10 — Un contatto per le tue segnalazioni
 
 **Cosa cambia**: puoi lasciare agli sviluppatori di Arturo un nome e un'email, una volta sola. Servono per
@@ -2379,6 +2443,8 @@ telemetria né con una issue pubblica. `arturo contatto` lo mostra, `arturo cont
 va subito se la ritiri. Il dettaglio sta in `docs/privacy.md`.
 
 **Il principio**: per rispondere a una persona serve sapere chi è, e deve dirlo lei.
+
+---
 
 ## 2026-11-10 — Plugin: le impostazioni nuove arrivano anche se aggiorni fuori da /aggiorna
 
@@ -2395,6 +2461,8 @@ e cambia solo le voci che hai lasciato com'erano. Se una voce l'hai cambiata anc
 `IMPOSTAZIONI NON APPLICATE` e `/setup` ti chiede cosa tenere. Riguarda solo chi usa Arturo come plugin,
 e solo dopo la prima unione fatta da `/setup`.
 
+---
+
 ## 2026-11-10 — Guardie: senza un Python che funziona ogni comando chiede conferma
 
 **Cosa cambia**:
@@ -2410,6 +2478,8 @@ e solo dopo la prima unione fatta da `/setup`.
 **Da sapere**: se vedi la riga `PYTHON:`, installa Python da python.org e riapri Claude Code. Con Python a
 posto non cambia niente.
 
+---
+
 ## 2026-11-10 — /aggiorna non butta più un conflitto risolto a mano
 
 **Cosa cambia**: dopo un conflitto risolto a mano, se un tuo file non salvato con un commit aveva lo stesso nome
@@ -2423,6 +2493,8 @@ lavoro dentro `.git`, e il messaggio dice dove: prima sparivano.
 
 **Da sapere**: riguarda solo chi ha Arturo come copia (il clone), non chi lo usa come plugin.
 
+---
+
 ## 2026-11-10 — Il controllo dei segreti legge anche i commit con molti file nuovi
 
 **Cosa cambia**: con più di 200 file nuovi nel progetto, ogni `git add` seguito da `git commit` chiedeva
@@ -2434,6 +2506,8 @@ e le modifiche in stage le legge comunque per intero.
 **Il principio**: un controllo che si arrende davanti a un progetto grande vale quanto un controllo spento.
 
 **Da sapere**: i file binari si saltano, come fa già `git diff`.
+
+---
 
 ## 2026-11-10 — /inizio e la rotazione: una parola corta non sceglie un progetto, una domanda non si perde
 
@@ -2450,6 +2524,8 @@ e le modifiche in stage le legge comunque per intero.
 **Da sapere**: conta come domanda una scelta col menu, o l'ultima riga del messaggio quando finisce col
 punto di domanda.
 
+---
+
 ## 2026-11-10 — CLAUDE.local.md chiede conferma come CLAUDE.md
 
 **Cosa cambia**: Claude chiede la tua conferma prima di modificare un `CLAUDE.local.md`, in qualunque
@@ -2460,6 +2536,8 @@ dalla shell.
 
 **Da sapere**: chi ha spento la conferma sui CLAUDE.md in `~/.claude/arturo/protect_claude_md.local`
 la trova spenta anche sui `CLAUDE.local.md`.
+
+---
 
 ## 2026-11-10 — arturo web: i nomi dei progetti si leggono anche in tema scuro
 
@@ -2472,6 +2550,8 @@ grigio troppo chiaro per leggersi bene, ora ha il grigio delle note.
 il contrasto in entrambi, anche sui pulsanti pieni e sulla barra in fondo.
 
 **Da sapere**: riguarda chi ha molti progetti divisi in categorie, cioè la vista a tabella.
+
+---
 
 ## 2026-11-10 — Guardie su Windows: `.exe`, maiuscole, Python che manca
 
@@ -2488,6 +2568,8 @@ il contrasto in entrambi, anche sui pulsanti pieni e sulla barra in fondo.
 
 **Da sapere**: riguarda solo Windows. Le altre correzioni di questo gruppo arrivano nei prossimi giorni, e
 questa voce si allunga.
+
+---
 
 ## 2026-11-09 — Guardie, /monitor e controlli: le correzioni del lotto L10
 
@@ -2515,6 +2597,8 @@ questa voce si allunga.
 **Il principio**: un controllo che dice "rosso" per uno strumento che manca, o "verde" perché non ha guardato,
 fa perdere fiducia a tutti i controlli.
 
+---
+
 ## 2026-11-09 — L'aggiornamento automatico non aspetta più i processi di servizio di Claude Code
 
 **Cosa cambia**:
@@ -2534,6 +2618,8 @@ fa perdere fiducia a tutti i controlli.
 
 **Il principio**: un aggiornamento che si rinvia per sempre è un aggiornamento che non c'è. Il segnale era nella
 telemetria: solo "rinviato", mai più "applicato".
+
+---
 
 ## 2026-11-09 — Gli aggiornamenti del plugin si fermano prima, e il gate dice il vero
 
@@ -2562,6 +2648,8 @@ pacchetto restano fuori dalla firma, la firma è vera e il rilascio no.
 
 **Da sapere**: Hallmark si installa ancora dalla testa del suo repository. Lo strumento `skills` non accetta un
 commit fissato.
+
+---
 
 ## 2026-11-09 — Le pulizie e le promesse sui tuoi dati dicono il vero
 
@@ -2592,6 +2680,8 @@ persona decide fidandosi. Dove il codice poteva mantenerla, ora la mantiene; dov
 
 **A chi serve**: a chi manda segnalazioni o fa il ritratto di `/setup` con documenti di lavoro, e a chi
 decide se tenere gli aggiornamenti automatici leggendo gli Impegni.
+
+---
 
 ## 2026-11-09 — /fine, /inizio e i comandi di Arturo non sbagliano più in silenzio
 
@@ -2760,6 +2850,8 @@ riprodotto in una cartella di prova prima della correzione, e il banco nuovo lo 
 **Da sapere**: niente cambia nel lavoro normale. Le domande nuove arrivano solo sulle forme che prima
 passavano per sbaglio.
 
+---
+
 ## 2026-11-08 — Aggiornamenti più sicuri: lo spazio nel nome utente, il catalogo del plugin, il ritorno indietro
 
 **Cosa cambia**: quattro correzioni nella procedura che installa gli aggiornamenti.
@@ -2780,6 +2872,8 @@ Il primo cancellava file veri: la prova l'ha riprodotto in una cartella di prova
 **Da sapere**: chi è già tornato indietro con una versione di prima ha ancora il comportamento vecchio
 fino al prossimo aggiornamento.
 
+---
+
 ## 2026-11-08 — Il promemoria del brief pesa la metà, e gli stop non passano dal brief
 
 **Cosa cambia**: la riga che a ogni tuo messaggio ricorda a Claude prompt e brief scende da circa 900
@@ -2792,6 +2886,8 @@ il corpo intero della skill, e ne ripeteva pezzi. La riga sugli stop dava ragion
 li esentava.
 
 **Da sapere**: la riga che chiede `arturo correzione aggiungi` esce solo dove quel comando esiste.
+
+---
 
 ## 2026-11-08 — La rotazione automatica non si ferma più per un testo rimasto nella casella
 
@@ -2849,6 +2945,8 @@ skill non dicono: se una sua regola si scontra con il brief, con il `DESIGN.md` 
 delle scelte di design) o con le due skill, vincono loro. Se Impeccable non ce l'hai, Claude usa anche
 altre 18 regole del file, su contrasto, bottoni, spazi e caratteri.
 
+---
+
 ## 2026-11-06 — Col plugin vedi quando esce un rilascio nuovo
 
 **Cosa cambia**: se usi Arturo come plugin, al massimo una volta all'ora Arturo controlla il catalogo dei
@@ -2865,6 +2963,8 @@ che tu lo sapessi.
 
 **Da sapere**: chi installa Arturo da zero non trova più novità vecchie da leggere. Finora il primo avvio
 segnava come da leggere tutte le voci di questo file, più di cento, e l'avviso restava per molte sessioni.
+
+---
 
 ## 2026-11-06 — Tre comandi per chi passa al plugin
 
@@ -2894,6 +2994,8 @@ guardia personale: con il codice di uscita 2 blocca il comando, con ogni altro c
 come rotta e chiede conferma. E il `researcher` ora riporta anche l'estratto della fonte che regge ogni
 risultato, così controlli a campione senza rifare la ricerca.
 
+---
+
 ## 2026-11-05 — Arturo può uscire dalla tua cartella
 
 **Cosa cambia**: c'è un comando nuovo, `arturo migra`, che porta Arturo dalla tua cartella
@@ -2907,6 +3009,8 @@ migri, Claude te lo ricorda all'inizio della sessione, una volta al giorno.
 Arturo e i tuoi file stanno nella stessa cartella, e una tua modifica può andare in conflitto con
 l'aggiornamento. La migrazione la facciamo insieme: se usi Arturo, ti scrive Federico.
 
+---
+
 ## 2026-11-05 — Le tue preferenze hanno una cartella sola
 
 **Cosa cambia**: i file `.local`, quelli dove scrivi le tue scelte (i tuoi server in
@@ -2919,6 +3023,8 @@ Claude non li cambia senza la tua conferma, perché un file `.local` può allent
 **Perché**: è un passo per fare di Arturo un plugin di Claude Code. Col plugin il codice sta in una
 cartella che Claude Code aggiorna da solo, e un tuo file accanto al codice si perderebbe. Le tue scelte
 devono stare nella tua cartella, `~/.claude`, separate dal codice.
+
+---
 
 ## 2026-11-04 — Le segnalazioni hanno una ricevuta e una risposta
 
@@ -2939,6 +3045,8 @@ nelle novità. Chi mantiene Arturo non aveva un modo per chiedere un dettaglio m
 non sapeva se era stata letta. Il legame coi dati d'uso adesso parte solo se lo scegli tu: prima partiva
 sempre con la telemetria accesa.
 
+---
+
 ## 2026-11-04 — Un lavoro iniziato fuori da un progetto si ritrova
 
 **Cosa cambia**: se apri Claude fuori da un progetto e cominci un lavoro che continua nei giorni dopo,
@@ -2948,6 +3056,8 @@ sono dove eri arrivato, dove stanno i file e cosa resta da fare. Per riprendere 
 
 **Perché**: segnalazione n. 23. Il 15/10 aveva iniziato un lavoro fuori da un progetto, e il
 26/10 non trovava più dove fosse: la sessione non aveva lasciato né file né handoff.
+
+---
 
 ## 2026-11-04 — Claude dice prima dove non arriva
 
@@ -3430,6 +3540,8 @@ vuota, e pesava sull'uso di Claude Code più di ogni altro comando.
 
 **Da sapere**: le fasi e le regole sono le stesse. Il modello resta quello della sessione.
 
+---
+
 ## 2026-11-03 — Con due Chrome collegati, Claude resta su quello che hai scelto
 
 **Cosa cambia**: se hai più Chrome collegati a Claude, Claude ricorda il browser che hai scelto e,
@@ -3439,6 +3551,8 @@ riseleziona e te lo dice. Per farti scegliere, descrive ogni browser da quello c
 **Perché**: segnalazione n. 44. I nomi dei browser ("Browser 1", "Browser 2") cambiano durante la
 sessione, e dopo una disconnessione i comandi tornavano sul Chrome sbagliato senza avviso. La causa
 sta nell'estensione di Chrome: Arturo non può correggerla, ma può far controllare Claude.
+
+---
 
 ## 2026-11-03 — Un amend non riscrive più il commit di un'altra sessione
 
@@ -3453,6 +3567,8 @@ guardia l'aveva fermato.
 della sessione, in un file di `~/.claude/session-env`. Un amend su un commit di ieri chiede anche se
 il commit è tuo: conferma. Per un refuso nel messaggio basta lasciarlo. `git reset` e `git rebase`
 restano come prima.
+
+---
 
 ## 2026-11-03 — La telemetria dice anche come usi Arturo, non solo quanto
 
@@ -3726,6 +3842,8 @@ copie di lavoro di Claude Code (segnalazione n. 22).
 **Il principio**: il lavoro fatto non deve sparire in silenzio. Un ramo non unito è lavoro che nessuno
 vede: lo deve vedere chi apre la sessione dopo.
 
+---
+
 ## 2026-10-28 — Il resto delle domande del Computer Club: sessioni dal pannello, segnalazioni seguite, skill proposte
 
 **Cosa cambia**: dal pannello `/dafare` il tasto `o` apre una finestra nuova del terminale con Claude
@@ -3744,6 +3862,8 @@ Una promessa che nessun codice manteneva ("/novita la racconta con quel numero")
 **Da sapere**: una segnalazione partita in differita ora tiene il suo numero; le correzioni nate da una
 segnalazione la citano sempre come "segnalazione n. X". Della skill proposta esce solo il testo che hai
 letto, come per `/segnala`: nessun file parte da solo.
+
+---
 
 ## 2026-10-28 — Meno conferme quando Claude legge il web con uno script
 
@@ -4358,6 +4478,8 @@ rallentare la sessione. Se una guardia non funziona su questo computer, la sessi
 `GUARDIE` te lo dice. Li spegni con `ARTURO_BANCHI_AVVIO=0`. Se il tuo `CLAUDE.md` supera le 200
 righe, Claude ti avvisa quando lo modifica (il limite si cambia con `ARTURO_CLAUDE_MD_RIGHE`).
 
+---
+
 ## 2026-10-15 — Gate che non mentono, lavori lunghi, lettura del web senza browser
 
 **Cosa cambia**: il gate di `/fine` è uno script (`bin/validation-gate-lang.sh`). Riconosce se il
@@ -4375,6 +4497,8 @@ gli strumenti mancanti danno "inconclusivo", mai verde.
 **Da sapere**: `scrape` occupa circa 300 MB e si installa solo se dici sì in `/setup`. Non finge di
 essere un browser: se un sito blocca i programmi, te lo dice e ti consiglia di aprire la pagina nel
 browser. La pulizia mensile (`bin/monthly-cleanup.sh`) è facoltativa: prova prima con `--prova`.
+
+---
 
 ## 2026-10-15 — /inizio e /fine: il contesto in una chiamata, un handoff che regge
 
@@ -4397,6 +4521,8 @@ macchine solo se la config ha un remote privato. I file che l'inventario trova f
 non si spostano da soli: Claude ti chiede dove li tieni. Da terminale il contesto lo vedi con
 `python3 ~/.claude/bin/arturo contesto <progetto>`.
 
+---
+
 ## 2026-10-15 — /apri, avvisi sotto il prompt, esempi per lo strato
 
 **Cosa cambia**: scrivi `/apri` e si apre l'ultimo link o file che Claude ha citato, con il
@@ -4417,6 +4543,8 @@ strato. L'avviso dei banchi compare solo se un banco è rosso: i banchi partono 
 all'avvio, al massimo ogni 12 ore, e il rimedio è lo stesso della riga `GUARDIE`. L'avviso di `gws`
 tace se non usi `gws`. Per spegnere un mod: `/plugin`, poi il mod, poi disattiva.
 
+---
+
 ## 2026-10-15 — Una memoria che puoi accendere
 
 **Cosa cambia**: Claude Code salva da solo alcune note sulle sessioni passate: cosa preferisci,
@@ -4435,6 +4563,8 @@ nuovo, niente nella telemetria.
 **Da sapere**: la memoria è spenta. Si accende in `/setup` oppure con
 `python3 ~/.claude/bin/arturo memoria accendi`, e si spegne con `arturo memoria spegni`. Spegnerla
 non cancella nessuna nota. `arturo memoria` da solo ti dice se è accesa e quante note vede.
+
+---
 
 ## 2026-10-15 — La telemetria si allarga, e serve a correggere Arturo ogni settimana
 
@@ -4457,6 +4587,8 @@ con gli eventi è casuale ma resta lo stesso: per questo non li chiamiamo anonim
 
 <!-- Nota dell'autore: la scrive Federico prima del rilascio su main. -->
 
+---
+
 ## 2026-10-15 — Scegli come ti scrive Claude
 
 **Cosa cambia**: Arturo porta due stili di scrittura. **Guida**, lo stile di partenza, scrive frasi
@@ -4470,6 +4602,8 @@ usa Claude per scrivere, cercare e ordinare il lavoro merita risposte pensate pe
 **Da sapere**: dopo questo aggiornamento le risposte arrivano nello stile Guida, dalla sessione
 successiva. Lo stile cambia solo la scrittura: permessi e guardie restano gli stessi. Se vuoi uno
 stile tuo, crealo in `~/.claude/output-styles/` con un nome nuovo: nessun aggiornamento lo tocca.
+
+---
 
 ## 2026-10-15 — Guardie più strette dove servono, meno allarmi dove non servono
 
@@ -4492,6 +4626,8 @@ escono: nella modalità auto decide il controllo di sicurezza di Claude Code, ch
 istruzioni chiare su cosa è lavoro normale (script di prova, pulizia dei rami già uniti, commit nei
 tuoi repository). I comandi di sola lettura (`ls`, `cat`, `git status`…) restano liberi.
 
+---
+
 ## 2026-10-14 — Arturo convive con la tua config
 
 **Cosa cambia**: le tue aggiunte a un comando di Arturo hanno un posto loro,
@@ -4512,6 +4648,8 @@ posizione dentro Arturo, che è pubblica: mai i tuoi file né i percorsi del tuo
 rotta parte subito, perché spegne le guardie. La spegni come sempre con
 `python3 ~/.claude/bin/arturo telemetria spegni`.
 
+---
+
 ## 2026-10-14 — Prima di cancellare vedi cosa sparisce, e zsh si comporta come bash
 
 **Cosa cambia**: un mod nuovo, `blast-radius`. Quando Claude sta per lanciare `rm -rf`, `git reset
@@ -4526,6 +4664,7 @@ un comando. E una comodità che nessuno apre è solo codice da mantenere.
 
 **Da sapere**: niente da fare. Se `blast-radius` ti ferma troppo spesso, spegnilo con `/plugin`.
 
+---
 
 ## 2026-10-14 — Una striscia per i conti, e il controllo degli invii guarda cosa gira davvero
 
@@ -4541,6 +4680,8 @@ lascia passare un invio travestito non protegge. Si giudica il codice eseguito.
 
 **Da sapere**: niente da fare. Se hai uno script tuo che usa `git send-email`, ora Claude ti chiede
 conferma prima di lanciarlo.
+
+---
 
 ## 2026-10-13 — Meno dati in uscita, copie di prova che non si perdono, guardie più precise
 
@@ -4560,6 +4701,8 @@ stesso comando compare anche un indirizzo interno.
 **Da sapere**: scrivere un `CLAUDE.md` da terminale (`>`, `sed -i`, `cp`) ora chiede conferma, come
 già succedeva modificandolo con Claude. Leggerlo o copiarlo altrove no. Il controllo delle emoji
 guarda solo il testo che Claude ha appena scritto: le emoji che avevi già messo in un file restano.
+
+---
 
 ## 2026-10-13 — Telemetria minima, e /segnala arriva da sola
 
@@ -4583,6 +4726,8 @@ Il server è open source (`server/`) e non salva il tuo indirizzo IP. Vedi cosa 
 sessione dopo l'aggiornamento Claude te lo dice una volta. Per far cancellare i tuoi dati scrivi
 a federico@stellakamikaze.org con il tuo id.
 
+---
+
 ## 2026-10-13 — Dire ad Arturo cosa non va, con /segnala
 
 **Cosa cambia**: c'è un comando nuovo, `/segnala`. Lo usi quando qualcosa di Arturo non funziona,
@@ -4600,6 +4745,8 @@ issue su GitHub è pubblica, la email arriva solo a chi mantiene Arturo. Una cop
 segnalazione resta sul tuo computer, in `~/.claude/data/segnalazioni/`. Se non vuoi gli inviti:
 `python3 ~/.claude/bin/arturo segnala basta`. `/segnala` resta lì quando ti serve.
 
+---
+
 ## 2026-10-12 — Anche il sync fra le tue macchine passa dalla copia di prova
 
 **Cosa cambia**: se hai un tuo repository, `/inizio` scarica le modifiche delle tue altre macchine
@@ -4612,6 +4759,8 @@ quando il risultato è già controllato.
 
 **Da sapere**: il sync fra le tue macchine non finisce nel registro di `/aggiorna indietro`, che
 torna indietro solo sugli aggiornamenti di Arturo.
+
+---
 
 ## 2026-10-12 — Aggiornare senza mai rompere i file in uso
 
@@ -4630,6 +4779,8 @@ controllato.
 prova vale dal giro successivo. Se `/aggiorna` ti dice che la config è già rotta, c'è un merge o un
 pull rimasto a metà da prima: sistemalo con Claude prima di aggiornare.
 
+---
+
 ## 2026-10-09 — Aggiornare con modifiche non salvate: si ferma e te lo dice
 
 **Cosa cambia**: se hai cambiato un file della config senza salvarlo con un commit (lo fa anche
@@ -4641,6 +4792,8 @@ vero. In più `/aggiorna` mostra le guardie e prende gli aggiornamenti da `upstr
 hai un tuo repository.
 
 **Il principio dietro**: un comando che fallisce lo dice, e non dice mai "fatto" senza controllare.
+
+---
 
 ## 2026-10-09 — Cinque mod nuovi: segreti, Bash, menu, cache, agenti
 
@@ -4683,6 +4836,8 @@ altri todo, poi scadenze e priorità.
 l'elenco intero.
 
 <!-- Nota dell'autore: la scrive Federico prima del rilascio su main. -->
+
+---
 
 ## 2026-10-04 — Claude ti dice quale skill usa
 
@@ -4728,6 +4883,8 @@ percorso non viaggia con `/fine`.
 
 <!-- Nota dell'autore: la scrive Federico prima del rilascio su main. -->
 
+---
+
 ## 2026-10-03 — Il pannello delle cose da fare
 
 **Cosa cambia**: scrivi `/dafare` e dentro Claude Code si apre un pannello con le tue cose da
@@ -4748,6 +4905,8 @@ Code.
 
 <!-- Nota dell'autore: la scrive Federico prima del rilascio su main. -->
 
+---
+
 ## 2026-10-03 — La pagina delle cose da fare
 
 **Cosa cambia**: ora vedi i tuoi todo anche in una pagina del browser. Chiedi a Claude "fammi
@@ -4766,6 +4925,8 @@ che cambia a ogni avvio, e la pagina non si collega a internet. Si spegne da sol
 senza la pagina aperta, oppure con il bottone "Spegni la pagina".
 
 <!-- Nota dell'autore: la scrive Federico prima del rilascio su main. -->
+
+---
 
 ## 2026-10-03 — Le tue cose da fare, in un posto solo
 
@@ -4788,6 +4949,8 @@ tra i tuoi computer solo se il repository della tua config è privato.
 
 <!-- Nota dell'autore: la scrive Federico prima del rilascio su main. -->
 
+---
+
 ## 2026-09-30 — Lo strato della tua organizzazione
 
 **Cosa cambia**: se lavori in un'organizzazione, Arturo ora può diventare "vostro". Il
@@ -4802,6 +4965,8 @@ privato dell'organizzazione, separato da Arturo: gli aggiornamenti dei due non s
 
 **Da sapere**: la guida del ruolo è in `docs/referente.md`. Lo strato è un plugin di Claude
 Code: dopo l'installazione va riaperto Claude Code.
+
+---
 
 ## 2026-09-30 — Aggiornamenti che non rompono niente, cartelle protette
 
@@ -4834,6 +4999,8 @@ lo controlla all'avvio, prima e dopo ogni aggiornamento, e prima di ogni `/fine`
 una riga `CONFIG ROTTA`, fermati e chiedi a Claude di sistemarla prima di lavorare. Su
 Windows Arturo funziona solo dentro Git Bash: `/setup` ora lo controlla.
 
+---
+
 ## 2026-09-16 — Dove segnalare un problema
 
 **Cosa cambia**: segnalare un problema ora ha una strada guidata. Quando apri una
@@ -4856,6 +5023,8 @@ come scritto in `docs/manutenzione.md`.
 guardia, quella strada non cambia: resta una issue normale, col comando esatto.
 In privato va solo ciò che non deve diventare pubblico.
 
+---
+
 ## 2026-09-16 — I tuoi file restano tuoi
 
 **Cosa cambia**: ora c'è un confine chiaro tra i file di Arturo e i file tuoi. Il tuo
@@ -4875,6 +5044,8 @@ prompt malevolo non può aggiungere un host fidato senza la tua conferma.
 **Da sapere**: se in passato hai aggiunto un host dentro `exfil-guard.py` o
 `web-egress-guard.py`, al prossimo `/aggiorna` quella modifica può entrare in conflitto:
 sposta la riga in `hooks/hosts-interni.local` e accetta la versione nuova dei due file.
+
+---
 
 ## 2026-09-16 — Tornare indietro dopo un aggiornamento
 
@@ -4897,6 +5068,8 @@ il ritorno si ferma e te lo dice, invece di forzare. Dopo il ritorno, chiudi e r
 Code. Come si rilascia una versione, per chi mantiene Arturo o ne fa un fork, ora è scritto
 in `docs/manutenzione.md`.
 
+---
+
 ## 2026-09-16 — Cosa non è neutro, e cosa Arturo promette
 
 **Cosa cambia**: il README si apre con tre sezioni nuove. **In breve** dice per chi è Arturo e come
@@ -4911,6 +5084,8 @@ sulla prima pagina.
 
 **Da sapere**: `/inizio` scarica e applica gli aggiornamenti quando apri un progetto. Se preferisci
 decidere tu ogni volta, usa `/aggiorna`, che ti chiede conferma prima di applicare.
+
+---
 
 ## 2026-09-16 — L'avviso di aggiornamento, `/aggiorna` e `/guidami`
 
