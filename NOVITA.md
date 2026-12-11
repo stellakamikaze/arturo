@@ -13,6 +13,18 @@ modo di lavorare.
 
 ---
 
+## 2026-12-11 — Il commit a richiesta e l'ordine delle tabelle
+
+**Cosa cambia**:
+- Se il tuo CLAUDE.md vuole un ok prima di commit e push, Claude può chiudere il turno per chiedertelo. Prima la
+  guardia di fine turno gli diceva di eseguirli subito (segnalazione n. 141).
+- Se dai un ordine per più tabelle o slide dello stesso elenco, Claude lo tratta come una sequenza sola. Nel dubbio
+  ti fa una domanda prima di riordinare (segnalazione n. 143).
+
+**Il principio dietro**: una regola che hai scritto tu vale più di una guardia di serie.
+
+---
+
 ## 2026-12-11 — Su Windows gli script di Arturo si leggono interi
 
 **Cosa cambia**:

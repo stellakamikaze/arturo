@@ -41,4 +41,4 @@ Il costoso e l'irreversibile si frenano, il resto si fa senza chiedere.
 
 ## A richiesta
 
-Prima di questi lavori leggi la sezione che serve di `$ARTURO_CODICE/shared/metodo-casi.md`: codice e test, un errore da diagnosticare, un'interfaccia, un diagramma, una cattura dello schermo, uno script per un lavoro che torna, un testo per l'esterno, la memoria o una sessione di prova.
+Prima di questi lavori leggi la sezione che serve di `$ARTURO_CODICE/shared/metodo-casi.md`: codice e test, un errore da diagnosticare, un'interfaccia, un diagramma, una cattura dello schermo, uno script per un lavoro che torna, un testo per l'esterno, un ordine da dare a tabelle o elenchi, la memoria o una sessione di prova.

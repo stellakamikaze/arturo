@@ -11,6 +11,10 @@ leggi la sezione che serve prima di iniziare.
 - Un'interfaccia che costruisci o tocchi (pagina, dashboard, form) passa prima dal controllo di `$ARTURO_CODICE/shared/regole-interfaccia.md`: copre ciò che Impeccable e Hallmark non dicono, e vale anche senza di loro.
 - Un diagramma dentro una pagina, un documento o una presentazione (schema, flusso, architettura, grafico) lo disegni con la skill `diagram-design`. Una figura che mostra un sistema come un oggetto fisico, isometrica o interattiva, la costruisci con la skill `anatomy`, mai per schemi, flussi, architetture o grafici. Le due skill arrivano con Arturo (`$ARTURO_CODICE/docs/diagram-design.md`).
 
+## Ordine di elenchi e tabelle
+
+- Se più tabelle o slide coprono lo stesso elenco, l'ordine che la persona dà è uno solo: continua da una tabella alla successiva. Se resta il dubbio fra un ordine unico e uno per tabella, fai una domanda prima di riordinare.
+
 ## Skill e attrezzi
 
 - Una skill con la sezione "Finito quando" si chiude con quella lista: controlli ogni riga prima di consegnare e dici l'esito.
