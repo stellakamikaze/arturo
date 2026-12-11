@@ -115,6 +115,21 @@ def radice() -> Path:
     return Path(os.environ.get("ARTURO_RADICE") or os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
 
 
+def togli_cartella(cartella) -> None:
+    """Toglie una cartella temporanea, senza errori. Su Windows git lascia i suoi oggetti in sola lettura, e
+    rmtree(ignore_errors=True) li saltava: ogni aggiornamento lasciava il rilascio intero in %TEMP% (#6443)."""
+    def sblocca(funzione, percorso, _errore):
+        try:
+            if str(percorso) != str(cartella):  # mai la cartella che contiene quella temporanea
+                os.chmod(os.path.dirname(percorso), 0o700)
+            if not os.path.islink(percorso):
+                os.chmod(percorso, 0o700)
+            funzione(percorso)
+        except (OSError, TypeError):  # TypeError: su POSIX funzione può essere os.open, che vuole altro
+            pass
+    shutil.rmtree(str(cartella), onerror=sblocca)
+
+
 # Un computer senza chiave SSH su GitHub (#5880, 13/11/2026 sul MacBook): Claude Code scarica il catalogo
 # via HTTPS da solo, ma `claude plugin install` e `update` usano git@github.com e falliscono. Il ripiego
 # vale per quel solo processo: niente si scrive in ~/.gitconfig.
@@ -823,7 +838,7 @@ def avvia_dal_tag(r: Path, ammesse: int):
     except (OSError, subprocess.SubprocessError):
         return None
     finally:
-        shutil.rmtree(str(lavoro), ignore_errors=True)
+        togli_cartella(lavoro)
 
 
 def _applica(r: Path, ammesse: int = 0) -> int:
@@ -887,7 +902,7 @@ def _applica(r: Path, ammesse: int = 0) -> int:
         _segnala_ostacolo(r, stato, "non-partito")
         return _esito(r, tag, "APPLICAZIONE NON PARTITA", str(errore)[:200])
     finally:
-        shutil.rmtree(str(lavoro), ignore_errors=True)
+        togli_cartella(lavoro)
     righe = [x for x in (p.stdout + p.stderr).splitlines() if x.strip()]
     i = next((n for n, x in enumerate(righe) if re.match(r"^(APPLICATO|GIÀ AGGIORNATO|APPLICAZIONE|RIPRISTINO)", x)), -1)
     esito = righe[i] if i >= 0 else ""
@@ -1276,7 +1291,7 @@ def verifica_catalogo(orsa: Path, anche_installato: bool = False) -> tuple:
             return _blocca(f"il rilascio {tag} non è come il suo MANIFEST firmato ({', '.join(diversi[:3])})",
                            True), tag, sha
     finally:
-        shutil.rmtree(str(lavoro), ignore_errors=True)
+        togli_cartella(lavoro)
     return 0, tag, sha
 
 
@@ -1630,7 +1645,7 @@ def _riserva(orsa: Path) -> dict:
 
 def _via_riserva(riserva: dict) -> None:
     if riserva.get("cartella"):
-        shutil.rmtree(str(riserva["cartella"]), ignore_errors=True)
+        togli_cartella(riserva["cartella"])
 
 
 def _rimetti_riserva(orsa: Path, riserva: dict, acceso: bool) -> bool:
