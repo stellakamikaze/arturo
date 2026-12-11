@@ -190,6 +190,9 @@ def prova_sfondo(sh: Path) -> list:
         ripetuto = b.tty("ttys001")
         b.lancia("blocked")
         nuovo = b.aspetta("ttys001", OSC.format("blocked"))
+        # Il processo staccato scrive ttys001 e poi ttys002: senza aspettarlo scrive ancora mentre la cartella
+        # temporanea si cancella, e il banco cade con "Directory not empty" (gate Linux, 11/12/2026).
+        b.aspetta("ttys002", OSC.format("blocked"))
         if ripetuto != OSC.format("working") or not nuovo:
             rossi.append(f"HW14 lo stato ripetuto riscrive o quello nuovo non arriva: {ripetuto!r} {b.tty('ttys001')!r}")
     # La riga di una scheda di Volta: zsh -lic col PID più basso, poi claude attach sullo stesso tty.
