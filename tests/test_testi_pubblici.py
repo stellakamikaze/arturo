@@ -334,7 +334,13 @@ def test_tp22(repo: Path) -> None:
     grezzo = read(repo / "settings.json")
     env = json.loads(grezzo).get("env", {}) if grezzo.strip() else {}
     testo = env.get("CLAUDE_CODE_SILENT_TURN_REMINDER_TEXT", "")
-    assert "in italiano" in testo, "TP22 settings.json non sostituisce l'avviso inglese di Claude Code"
+    # 11/12/2026 (#7479): "in italiano" fisso portava all'italiano anche chi scrive in inglese.
+    assert "nella lingua in cui ti scrive (di solito l'italiano)" in testo, \
+        "TP22 settings.json non sostituisce l'avviso inglese di Claude Code, o impone una lingua"
+    for rel in ("shared/metodo.md", "hooks/inject-now.py", "hooks/session-start.sh"):
+        assert "nella lingua in cui ti" in read(repo / rel), f"TP22 l'avviso inglese: {rel} non segue la lingua della persona"
+    assert "chiedi quale vuole per le risposte" in read(repo / "commands" / "setup.md"), \
+        "TP22 l'avviso inglese: /setup non chiede la lingua a chi scrive in un'altra"
 
 
 CASI = (("TP01", test_tp01), ("TP02", test_tp02), ("TP03", test_tp03), ("TP04", test_tp04), ("TP05", test_tp05),
@@ -372,13 +378,13 @@ VELENI = (
     ("TP20", [("docs/crediti.md", "`skills/anatomy/LICENSE`", "accanto alla skill")], "file di licenza"),
     ("TP21", [("shared/setup-claude-md.md", "anche dopo un avviso di sistema in inglese", "come sempre")],
      "avviso in inglese"),
-    ("TP22", [("settings.json", "Scrivile in italiano, in una riga", "Scrivile in una riga")], "avviso inglese"),
+    ("TP22", [("settings.json", "nella lingua in cui ti scrive (di solito l'italiano)", "in italiano")], "avviso inglese"),
 )
 
 # Casi che sulla base 40d4e4a sono verdi: lì il README citava solo comandi veri. TP17 lo prova il suo veleno.
 # Era TP09 prima della rinumerazione del 5/12 (9d3afd5): il nome qui era rimasto quello vecchio.
 SENZA_BASE = {"TP17"}
-FILE = ("ROADMAP.md", "README.md", "NOVITA.md", "bin/arturo", "settings.json", "shared/metodo.md", "shared/metodo-casi.md", "commands/setup.md",
+FILE = ("hooks/inject-now.py", "hooks/session-start.sh", "ROADMAP.md", "README.md", "NOVITA.md", "bin/arturo", "settings.json", "shared/metodo.md", "shared/metodo-casi.md", "commands/setup.md",
         "docs/come-e-fatto.md", "docs/migrazione.md", "bin/migra.py", "bin/impostazioni.py", "SECURITY.md",
         "shared/lavori-lunghi.md", "shared/setup-claude-md.md", "shared/setup-herdr.md", "tests/test_migra_2026_11_05.py") + PUBBLICI
 

@@ -13,6 +13,18 @@ modo di lavorare.
 
 ---
 
+## 2026-12-11 — La tua barra e la tua lingua restano
+
+**Cosa cambia**:
+- Se avevi già una barra in basso tua, `/setup` si fermava su `statusLine` e non applicava niente, nemmeno le
+  regole di sicurezza. Ora tiene la tua barra, la tua lingua e il tuo stile, e applica il resto.
+- Arturo risponde nella lingua in cui gli scrivi. Prima chi scriveva in inglese riceveva risposte in italiano.
+  Chi usa un'altra lingua la sceglie in `/setup`.
+
+**Il principio dietro**: una preferenza tua non si discute, e non deve bloccare la sicurezza.
+
+---
+
 ## 2026-12-11 — Le lezioni sugli errori arrivano da tutta la memoria
 
 **Cosa cambia**: quando un comando sbaglia, o sta per sbagliare, Arturo ricorda a Claude la lezione già scritta. Prima

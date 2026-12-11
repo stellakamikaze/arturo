@@ -200,9 +200,10 @@ Mostra il percorso completo e apri la cartella: `open "$BASE"` su macOS, `explor
 
 ## FASE 4 — Lingua
 
-In silenzio. In `settings.json` il campo `language` è `italian`. Chiedi solo se le sessioni lette nella
-2b sono in un'altra lingua; se la persona cambia, aggiorna il campo. I messaggi delle guardie restano in
-italiano.
+In silenzio se la persona scrive in italiano. In `settings.json` il campo `language` è `italian`, e Claude Code
+risponde in quella lingua. Se i messaggi di questa sessione, o le sessioni lette nella 2b, sono in un'altra
+lingua, chiedi quale vuole per le risposte e scrivi la scelta nel campo (`english`, `spanish`…). I messaggi delle
+guardie restano in italiano.
 
 ---
 

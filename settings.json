@@ -10,7 +10,7 @@
     "CLAUDE_CODE_ENABLE_TODO_TOOLS": "1",
     "MCP_TIMEOUT": "60000",
     "CLAUDE_CODE_DISABLE_TERMINAL_TITLE": "1",
-    "CLAUDE_CODE_SILENT_TURN_REMINDER_TEXT": "La persona non ti legge da un po'. Scrivile in italiano, in una riga, cosa stai facendo, poi continua."
+    "CLAUDE_CODE_SILENT_TURN_REMINDER_TEXT": "La persona non ti legge da un po'. Scrivile in una riga, nella lingua in cui ti scrive (di solito l'italiano), cosa stai facendo, poi continua."
   },
   "attribution": {
     "commit": "",

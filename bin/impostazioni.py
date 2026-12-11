@@ -8,7 +8,10 @@ in ~/.claude/settings.json, il file della persona.
 Il file di blocco ~/.claude/data/arturo-impostazioni.lock tiene il frammento applicato l'ultima volta.
 L'unione è a tre vie, con le regole di unisci-settings.py: base = il blocco, nostro = settings.json
 della persona, loro = il frammento nuovo. Così Arturo cambia solo le voci che la persona ha lasciato
-com'erano, e una voce cambiata da tutte e due le parti non si scrive: si segnala e decide la persona.
+com'erano. Se la stessa voce l'hanno cambiata tutte e due le parti, dipende dalla voce. Una preferenza (barra
+in basso, lingua, stile) resta quella della persona, e una riga TENUTA lo dice: fino all'11/12/2026 una barra
+sua fermava tutta l'unione, regole di blocco comprese (#7479). Permessi, sandbox, autoMode ed env no: lì
+l'unione si ferma e decide la persona.
 
   arturo impostazioni stato              applicato o no, e cosa cambierebbe
   arturo impostazioni applica [--prova]  unisce il frammento; --prova mostra senza scrivere
@@ -16,6 +19,9 @@ com'erano, e una voce cambiata da tutte e due le parti non si scrive: si segnala
                                          toglie prima dai settings della persona gli hook che il plugin
                                          porta già (un clone di prima li aveva lì): senza, scatterebbero
                                          due volte e applica si ferma
+  arturo impostazioni applica --di-arturo <voce>
+                                         per quella voce (statusLine, permissions.defaultMode) prende il
+                                         valore di Arturo al posto di quello della persona
   arturo impostazioni adotta [--forza]   scrive il file di blocco col frammento di oggi e non cambia
                                          settings.json: chi passa al plugin con settings suoi già fatti
                                          (la config da cui Arturo è nato) tiene le sue voci, e da lì
@@ -187,11 +193,45 @@ def senza_ripetuti(settings: dict) -> dict:
     return dict(settings, permissions=puliti)
 
 
-def calcola(togli_doppi: bool = False):
-    """(settings attuale, settings unito, frammento, errore) per la radice dell'Orsa."""
+# Le voci dove un valore diverso non si decide da solo: lì una scelta sbagliata allarga o rompe le guardie.
+DELICATE = ("permissions", "sandbox", "autoMode", "env", "hooks")
+
+
+def barra_di_arturo(linea) -> bool:
+    """La barra è di Arturo (di un clone o di una versione di prima): si aggiorna, non si tiene."""
+    comando = linea.get("command") if isinstance(linea, dict) else None
+    if not isinstance(comando, str):
+        return False
+    if "arturo/radice" in comando or "Arturo: manca node" in comando:
+        return True
+    # Il comando di un clone vecchio, col file che è uscito da ~/.claude: la barra resterebbe vuota.
+    return "~/.claude/hooks/statusline.js" in comando and not (orsa() / "hooks" / "statusline.js").is_file()
+
+
+def preferenze(unisci, base, nostro: dict, loro: dict) -> tuple:
+    """(base, nostro, tenute): le preferenze cambiate da tutte e due le parti diventano quelle della persona.
+    Una barra vecchia di Arturo prende invece quella nuova."""
+    b = dict(base) if isinstance(base, dict) else {}
+    nostro, tenute = dict(nostro), []
+    for k, suo in loro.items():
+        if k in DELICATE or k not in nostro:
+            continue
+        try:
+            unisci.unisci(b.get(k, unisci.MANCA), nostro[k], suo)
+        except unisci.Conflitto:
+            if k == "statusLine" and barra_di_arturo(nostro[k]):
+                nostro[k] = suo
+            else:
+                b[k] = suo  # per l'unione la voce di Arturo non è cambiata: resta quella della persona
+                tenute.append(k)
+    return b, nostro, tenute
+
+
+def calcola(togli_doppi: bool = False, di_arturo: tuple = ()):
+    """(settings attuale, settings unito, frammento, errore, preferenze tenute) per la radice dell'Orsa."""
     frammento_file = CODICE / "impostazioni" / "arturo.json"
     if not frammento_file.exists():
-        return None, None, None, "clone"
+        return None, None, None, "clone", []
     settings_file = orsa() / "settings.json"
     blocco = _leggi(orsa() / "data" / "arturo-impostazioni.lock")
     frammento = _leggi(frammento_file)
@@ -200,11 +240,24 @@ def calcola(togli_doppi: bool = False):
     base = blocco.get("frammento", unisci.MANCA)
     base = base if base is unisci.MANCA else locale(base)
     nostro = senza_ripetuti(senza_doppi(attuale) if togli_doppi else attuale)
+    loro = locale(frammento)
+    if di_arturo:
+        nostro = json.loads(json.dumps(nostro))
+        for voce in di_arturo:
+            via = tuple(voce.split("."))
+            suo = _prendi(loro, via)
+            if suo is _VUOTO:
+                raise ValueError(f"Arturo non ha la voce {voce}")
+            if via[0] in DELICATE and isinstance(suo, (dict, list)):
+                # Una lista intera (permissions.deny) porterebbe via le regole che la persona ha aggiunto.
+                raise ValueError(f"{voce} è un gruppo di voci: indicane una sola, per esempio permissions.defaultMode")
+            _metti(nostro, via, suo)
+    base, nostro, tenute = preferenze(unisci, base, nostro, loro)
     try:
-        unito = unisci.unisci(base, nostro, locale(frammento))
+        unito = unisci.unisci(base, nostro, loro)
     except unisci.Conflitto as errore:
-        return attuale, None, frammento, f"{_dove(unisci, base, nostro, locale(frammento)) or 'settings.json'}: {errore}"
-    return attuale, unito, frammento, None
+        return attuale, None, frammento, f"{_dove(unisci, base, nostro, loro) or 'settings.json'}: {errore}", tenute
+    return attuale, unito, frammento, None, tenute
 
 
 def _dove(unisci, base, nostro, loro, via=""):
@@ -380,16 +433,17 @@ def main(argv: list) -> int:
         return adotta("--forza" in argv)
     togli_doppi = "--togli-doppi" in argv
     try:
-        attuale, unito, frammento, errore = calcola(togli_doppi)
+        voci = [argv[i + 1] for i, a in enumerate(argv[:-1]) if a == "--di-arturo"]
+        attuale, unito, frammento, errore, tenute = calcola(togli_doppi, tuple(voci))
     except (OSError, ValueError) as e:
-        print(f"IMPOSTAZIONI: non leggo i settings ({e}): non scrivo niente.", file=sys.stderr)
+        print(f"IMPOSTAZIONI: non scrivo niente ({e}).", file=sys.stderr)
         return 1
     if errore == "clone":
         print("IMPOSTAZIONI: Arturo è installato come clone in ~/.claude: settings.json è già il suo.")
         return 0
     if errore:
         print(f"IMPOSTAZIONI: una voce è cambiata sia da te sia da Arturo ({errore}). Non scrivo niente: "
-              "decidi con Claude quale tenere, poi rilancia.", file=sys.stderr)
+              "decidi con Claude quale tenere, poi rilancia (--di-arturo <voce> prende quella di Arturo).", file=sys.stderr)
         return 1
     restano = doppi(unito)
     if restano:
@@ -402,6 +456,9 @@ def main(argv: list) -> int:
         if azione == "applica" and "--prova" not in argv:
             print("IMPOSTAZIONI: non scrivo niente finché ci sono hook doppi.", file=sys.stderr)
             return 1
+    for voce in tenute:
+        print(f"TENUTA: {voce} resta la tua. Per quella di Arturo: "
+              f"arturo impostazioni applica --di-arturo {voce}")
     righe = _differenze(attuale, unito)
     if not righe:
         print("IMPOSTAZIONI: già applicate, niente da cambiare.")
