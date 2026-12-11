@@ -24,6 +24,15 @@ modo di lavorare.
 
 ---
 
+## 2026-12-11 — La ricerca nella memoria mostra la scheda, non la sua storia
+
+**Cosa cambia**: una nota lunga è divisa in scheda e storia. `arturo memoria cerca` le contava come due note, e le
+storie prendevano i primi posti. Ora esce solo la scheda, che porta alla storia.
+
+**Il principio dietro**: una ricerca dà pochi risultati, e ognuno deve valere un argomento diverso.
+
+---
+
 ## 2026-12-11 — Su un computer lento gli avvisi di avvio arrivano tutti
 
 **Cosa cambia**: quando il computer è carico, il controllo di avvio si ferma prima di finire. Gli avvisi rimasti

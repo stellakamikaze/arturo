@@ -10,7 +10,8 @@ Y02 richiamo per contenuto sulle note di Claude Code (frontmatter con `metadata:
     sui messaggi di sistema e su un messaggio che non c'entra, niente ripetizioni nella sessione,
     cartella della persona aggiunta con `arturo memoria cartella aggiungi`.
 Y03 `arturo memoria cerca` (scripts/melchior_recall.py): BM25 su frontmatter e corpo. Una parola che
-    sta solo nel corpo si trova; l'indice degradato (solo frontmatter) non la trova.
+    sta solo nel corpo si trova; l'indice degradato (solo frontmatter) non la trova. La storia di una
+    nota lunga esce col nome della sua scheda, una volta sola.
 Y04 lo scanner delle scritture avvisa su injection e segreti nelle note e negli handoff, senza mai
     stampare il segreto, e tace sui file di progetto, sulle note pulite e sugli URL locali.
 Y05 `arturo memoria controlla`: frontmatter mancante, description mancante, YAML rotto, indice
@@ -303,6 +304,17 @@ def test_y03(repo: Path) -> None:
         r = lab.arturo("cerca", "pytest pipx", "--json")
         dati = json.loads(r.stdout)
         assert dati and dati[0]["tipo"] == "feedback" and dati[0]["file"].startswith("~/"), f"Y03 --json incompleto: {dati}"
+        mem = lab.claude / "data" / "memory" / "reference"
+        mem.mkdir(parents=True, exist_ok=True)
+        for nome, corpo in (("forno", "il forno a legna"), ("forno-storia", "zaffiro quarzo zaffiro quarzo nel forno"),
+                            ("orfana-storia", "basalto ossidiana")):
+            (mem / f"{nome}.md").write_text(f"---\nname: {nome}\ndescription: nota\ntype: reference\n---\n{corpo}\n",
+                                            encoding="utf-8")
+        nomi = [v["nome"] for v in json.loads(lab.arturo("cerca", "zaffiro quarzo forno", "--json").stdout)]
+        assert nomi.count("forno") == 1 and "forno-storia" not in nomi, \
+            f"Y03 la storia di una nota prende il posto della scheda: {nomi}"
+        nomi = [v["nome"] for v in json.loads(lab.arturo("cerca", "basalto ossidiana", "--json").stdout)]
+        assert nomi == ["orfana-storia"], f"Y03 una storia senza scheda non si trova: {nomi}"
         assert lab.arturo("cerca", "pytest").returncode == 2, "Y03 una parola sola non viene rifiutata"
         r = subprocess.run([sys.executable, "-B", str(lab.claude / "scripts" / "melchior_recall.py"), "compila llvm"],
                            capture_output=True, text=True, encoding="utf-8", env=lab.env, cwd=str(lab.dir), timeout=60)
@@ -1392,6 +1404,8 @@ VELENI = (
               "        rel_parts = p.relative_to(md).parts\n        if \"_archive\" in rel_parts:\n"
               "            return False\n", "")],
      "sposta o cambia una nota di projects"),
+    ("Y03", [("scripts/melchior_recall.py", "return self._ripiega(results)[:n]", "return results[:n]")],
+     "prende il posto della scheda"),
     ("Y11", [(".gitignore", "data/memory/\n", "")], "data/memory/ non è in .gitignore"),
     ("Y12", [("hooks/melchior_match.py", "    return [v] if v else []\n", "    return list(v) if v else []\n")],
      "triggers scritti come stringa"),
