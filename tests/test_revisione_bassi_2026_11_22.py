@@ -34,6 +34,9 @@ import tempfile
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from pulizia import togli  # noqa: E402
+
 CASI = ["RB11", "RB12", "RB13", "RB14", "RB15", "RB16", "RB17", "RB18", "RB19", "RB20", "RB21"]
 DISCRIMINANTI = list(CASI)
 BASH = shutil.which("bash") or "bash"
@@ -512,7 +515,7 @@ def prova(repo: Path) -> list:
         except (FileNotFoundError, subprocess.CalledProcessError, AssertionError) as e:
             rossi.append(f"{caso.__name__.upper()} il banco si è fermato: {type(e).__name__}: {str(e)[-300:]}")
         finally:
-            shutil.rmtree(tmp, ignore_errors=True)
+            togli(tmp)
     return rossi
 
 

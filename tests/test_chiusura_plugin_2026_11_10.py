@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PC01-PC25: col plugin un rilascio firmato si installa da solo alla chiusura della sessione (10/11/2026).
+"""PC01-PC28: col plugin un rilascio firmato si installa da solo alla chiusura della sessione (10/11/2026).
 
 Dal 6/11/2026 Arturo è un plugin di Claude Code, e da allora un rilascio nuovo arrivava solo con /aggiorna:
 hooks/session-end.sh lanciava ~/.claude/bin/aggiornamenti.py, che col plugin non c'è, e `applica` col plugin non
@@ -44,6 +44,8 @@ PC26 un'installazione riuscita alla chiusura manda l'evento aggiorna "automatico
      rilascio che non si scarica manda "non-partito": prima col plugin non partiva nessuno dei due.
 PC27 (25/11/2026, #6683) la chiusura aspetta claude mentre npm lo reinstalla: fuori dal PATH, il comando in
      ~/.local/bin manca e compare dopo 2 s, e il plugin update parte lo stesso.
+PC28 (11/12/2026, #6443) la cartella dove /aggiorna scarica il rilascio sparisce anche se git ci lascia file in sola
+     lettura: su Windows restava in %TEMP% a ogni aggiornamento.
 
 Rilasci, catalogo, chiavi e CLI finta sono quelli di test_fiducia_2026_11_05.py: niente rete, niente CLI vera.
 Sulla base 62786fd sono tutti rossi. --avvelena: ogni copia rotta fa rosso il caso suo.
@@ -66,7 +68,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from salti_windows import attesi_senza_salti, dichiara  # noqa: E402
 
 CASI = ["PC01", "PC02", "PC03", "PC04", "PC05", "PC06", "PC07", "PC08", "PC09", "PC10", "PC11", "PC12", "PC13",
-        "PC14", "PC15", "PC16", "PC17", "PC18", "PC19", "PC20", "PC21", "PC22", "PC23", "PC24", "PC25", "PC26", "PC27"]
+        "PC14", "PC15", "PC16", "PC17", "PC18", "PC19", "PC20", "PC21", "PC22", "PC23", "PC24", "PC25", "PC26", "PC27",
+        "PC28"]
 DISCRIMINANTI = list(CASI)
 BASH = shutil.which("bash") or "bash"
 
@@ -625,6 +628,16 @@ def caso_pc27(repo, tmp, chiavi) -> list:
         meta = posto / "claude"
     senza = os.pathsep.join(c for c in os.environ.get("PATH", "").split(os.pathsep)
                             if c and not any((Path(c) / n).exists() for n in ("claude", "claude.exe", "claude.cmd")))
+    # Le prime tre ricerche non trovano claude, la quarta sì: qui il veleno morde a ogni velocità del computer. Con
+    # la sola copia dopo 2 s, su un runner Windows lento la ricerca partiva a claude già tornato (#7212).
+    conta = subprocess.run([sys.executable, "-B", "-c",
+                            "import sys; sys.path.insert(0, sys.argv[1]); import aggiornamenti as a\n"
+                            "volte = []\n"
+                            "a._cerca_claude = lambda: volte.append(1) or ('claude-tornato' if len(volte) > 3 else '')\n"
+                            "print(a.programma_claude(attesa=30))", str(repo / "bin")],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+    if conta.stdout.strip() != "claude-tornato":
+        return [f"PC27 claude che torna alla quarta ricerca: {conta.stdout.strip()!r} {conta.stderr[-120:]}"]
     # npm reinstalla claude: il comando manca e torna dopo 2 s, mentre la chiusura lo cerca.
     tardi = subprocess.Popen([sys.executable, "-c", "import shutil, sys, time; time.sleep(2); "
                               "shutil.copy2(sys.argv[1], sys.argv[2])", str(s.finto), str(meta)])
@@ -636,7 +649,29 @@ def caso_pc27(repo, tmp, chiavi) -> list:
     return []
 
 
-GRUPPI = [(("PC27",), caso_pc27), (("PC26",), caso_pc26), (("PC24",), caso_pc24), (("PC25",), caso_pc25), (("PC23",), caso_pc23), (("PC01", "PC02"), caso_pc01_pc02), (("PC03",), caso_pc03), (("PC04",), caso_pc04), (("PC05",), caso_pc05),
+def caso_pc28(repo, tmp, chiavi) -> list:
+    # Windows non cancella un file in sola lettura, macOS e Linux un file dentro una cartella in sola lettura.
+    cartella = tmp / "pc28"
+    dentro = cartella / ".git" / "objects"
+    dentro.mkdir(parents=True)
+    oggetto = dentro / "pack-1.pack"
+    oggetto.write_text("x", encoding="utf-8")
+    os.chmod(oggetto, 0o400)
+    if os.name != "nt":
+        os.chmod(dentro, 0o500)
+    r = subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import aggiornamenti; "
+                        "aggiornamenti.togli_cartella(sys.argv[2])", str(repo / "bin"), str(cartella)],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+    resta = cartella.exists()
+    if resta:  # o la pulizia del banco si ferma
+        if os.name != "nt":
+            os.chmod(dentro, 0o700)
+        os.chmod(oggetto, 0o600)
+        return [f"PC28 la cartella con gli oggetti di git in sola lettura resta: {r.stderr[-160:]!r}"]
+    return []
+
+
+GRUPPI = [(("PC28",), caso_pc28), (("PC27",), caso_pc27), (("PC26",), caso_pc26), (("PC24",), caso_pc24), (("PC25",), caso_pc25), (("PC23",), caso_pc23), (("PC01", "PC02"), caso_pc01_pc02), (("PC03",), caso_pc03), (("PC04",), caso_pc04), (("PC05",), caso_pc05),
           (("PC06",), caso_pc06), (("PC07",), caso_pc07), (("PC08",), caso_pc08), (("PC09",), caso_pc09),
           (("PC10",), caso_pc10), (("PC11",), caso_pc11), (("PC12",), caso_pc12), (("PC13",), caso_pc13),
           (("PC14",), caso_pc14), (("PC15",), caso_pc15), (("PC16",), caso_pc16), (("PC17",), caso_pc17),
@@ -714,6 +749,7 @@ VELENI = [
     ("PC26", AGG, '        _segnala_ostacolo(r, {"versione": versione}, "non-partito")\n', '        pass\n'),
     ("PC27", AGG, "        if time.monotonic() >= scade:\n            _SENZA_CLAUDE.append(True)\n",
      "        if True:\n            _SENZA_CLAUDE.append(True)\n"),
+    ("PC28", AGG, "            funzione(percorso)\n        except (OSError, TypeError):", "            pass\n        except (OSError, TypeError):"),
 ]
 
 
