@@ -19,7 +19,9 @@ La sessione di prova:
 - non carica le impostazioni dell'utente (--setting-sources project,local), quindi né il plugin
   installato né gli hook della config;
 - ha solo il tool Skill, nessun server MCP, nessuna trascrizione salvata, al massimo --turni turni;
-- gira in una cartella vuota, con la telemetria spenta.
+- gira in una cartella vuota, con la telemetria spenta e la memoria spenta: la config resta quella vera,
+  perché lì sta il login, e il 9/12/2026 il banco ha scritto 1.018 proposte nel registro degli accessi;
+- alla fine toglie la cartella vuota che Claude Code le ha aperto in projects/ (erano 430).
 
 Costa una sessione per richiesta, a carico dell'abbonamento della persona: non sta nel gate, si lancia
 prima di rilasciare una skill di ruolo. Il risultato va in --uscita (JSON), con il conto per prova.
@@ -32,6 +34,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -88,14 +91,21 @@ def skill_caricate(righe: str) -> Optional[List[str]]:
     return None
 
 
+def cartella_progetto(cartella: Path) -> Path:
+    """La cartella di projects/ che Claude Code apre per una sessione nata in `cartella`."""
+    config = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    return config / "projects" / re.sub(r"[^A-Za-z0-9]", "-", os.path.realpath(str(cartella)))
+
+
 def prova(n: int, voce: Dict, plugin: Path, modello: Optional[str], turni: int, skill: str) -> Dict:
     cartella = Path(tempfile.mkdtemp(prefix="arturo-scelta."))
+    progetto = cartella_progetto(cartella)
     comando = ["claude", "-p", voce["prompt"], "--output-format", "stream-json", "--verbose",
                "--tools", "Skill", "--strict-mcp-config", "--no-session-persistence",
                "--max-turns", str(turni), "--setting-sources", "project,local", "--plugin-dir", str(plugin)]
     if modello:
         comando += ["--model", modello]
-    env = dict(os.environ, ARTURO_TELEMETRIA="0", ARTURO_AGGIORNAMENTI="manuali")
+    env = dict(os.environ, ARTURO_TELEMETRIA="0", ARTURO_MEMORIA="0", ARTURO_AGGIORNAMENTI="manuali")
     env.pop("CLAUDE_ENV_FILE", None)
     inizio = time.time()
     try:
@@ -107,6 +117,11 @@ def prova(n: int, voce: Dict, plugin: Path, modello: Optional[str], turni: int, 
             else (e.stdout or ""), "timeout", -1
     finally:
         shutil.rmtree(cartella, ignore_errors=True)
+        for vuota in (progetto / "memory", progetto):
+            try:
+                vuota.rmdir()  # solo se è vuota: una cartella con dentro qualcosa resta
+            except OSError:
+                pass
     chiamate = skill_chiamate(uscita)
     utili = [c for c in chiamate if c not in SOLO_AVVIO]
     chiamata = bool(nomi_della_skill(skill) & set(chiamate))
