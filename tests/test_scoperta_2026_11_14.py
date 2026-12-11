@@ -25,6 +25,8 @@ SC10 i collegamenti: settings.json registra l'hook su Edit e Write, bin/arturo h
 SC11 confronta con una sessione parallela: un CLAUDE.md scritto da un'altra sessione di Claude dopo
      l'impronta non è una modifica a mano (segnalazione 77). Una riga dell'indice di un'altra sessione
      di prima dell'impronta non nasconde la modifica a mano che viene dopo.
+SC13 impronta e confronta in un worktree: si legge il file del worktree, non quello del repository, e un file
+     cambiato da un checkout di un altro ramo non è una modifica a mano (11/12/2026, #5671).
 SC12 la bozza di un'automazione porta la riga "Finito quando:", dopo "Non fa:": la riempie la domanda 5
      di /creaskill. Sta nel blocco SCOPERTA e nel file della bozza (21/11/2026, #6277).
 
@@ -43,7 +45,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-CASI = ["SC01", "SC02", "SC03", "SC04", "SC05", "SC06", "SC07", "SC08", "SC09", "SC10", "SC11", "SC12"]
+CASI = ["SC01", "SC02", "SC03", "SC04", "SC05", "SC06", "SC07", "SC08", "SC09", "SC10", "SC11", "SC12", "SC13"]
 PERCORSI = ["bin", "hooks/radici.py", "hooks/scoperta-indice.py", "settings.json", "commands/fine.md",
             "commands/inizio.md"]
 VELENI = [
@@ -67,6 +69,8 @@ VELENI = [
     (["SC10"], "commands/fine.md", "Fuori dal Modo rotazione lancia poi", "Lancia poi"),
     (["SC11"], "bin/scoperta.py", 'toccati_da_claude(sessione, _ora(dati.get("ora")))', "toccati_da_claude(sessione)"),
     (["SC11"], "bin/scoperta.py", "            if ora is not None and ora >= da:", "            if ora is not None:"),
+    (["SC13"], "bin/scoperta.py", "Path(vere.get(percorso, percorso))", "Path(percorso)"),
+    (["SC13"], "bin/scoperta.py", "claude | _dal_ramo(dati)", "claude"),
     (["SC12"], "bin/scoperta.py", '    righe.append("Finito quando: (da chiedere', '    righe.append("Controlli: (da chiedere'),
 ]
 
@@ -445,8 +449,44 @@ def sc12(lab: Lab) -> str:
     return ""
 
 
+def sc13(lab: Lab) -> str:
+    repo = lab.home / "Documents" / "Libro"
+    albero = repo / ".claude" / "worktrees" / "prova"
+    repo.mkdir(parents=True)
+
+    def git(dove: Path, *args: str) -> None:
+        subprocess.run(["git", "-C", str(dove), "-c", "user.name=x", "-c", "user.email=x@x.it", "-c", "core.hooksPath=",
+                        "-c", "commit.gpgsign=false", *args], check=True, capture_output=True)
+    git(repo, "init", "-q", "-b", "uno")
+    for nome in ("a.md", "b.md", "c.md"):
+        (repo / nome).write_text("Stato: bozza\n", encoding="utf-8")
+    git(repo, "add", ".")
+    git(repo, "commit", "-qm", "inizio")
+    git(repo, "worktree", "add", "-q", "-b", "due", str(albero))
+    (albero / "a.md").write_text("Stato: del ramo due\n", encoding="utf-8")
+    sid = "sessione-albero-01"
+    r = lab.lancia(str(lab.cl / "bin" / "arturo"), "scoperta", "impronta", "--cartella", str(albero), sessione=sid)
+    if "impronta di 3 file" not in r.stdout:
+        return f"impronta: {r.stdout} {r.stderr}"
+    r = lab.scoperta("confronta", sessione=sid)
+    if "nessun file" not in r.stdout:
+        return f"un worktree appena letto ha modifiche a mano: {r.stdout}"
+    git(albero, "add", "a.md")
+    git(albero, "commit", "-qm", "a")
+    git(albero, "checkout", "-q", "-b", "tre")
+    (albero / "c.md").write_text("Stato: del ramo tre\n", encoding="utf-8")
+    git(albero, "commit", "-qam", "c")
+    (albero / "b.md").write_text("Stato: a mano\n", encoding="utf-8")
+    lab.scoperta("confronta", sessione=sid)
+    manuali = lab.cl / "data" / "scoperta" / "manuali.jsonl"
+    righe = [json.loads(x) for x in manuali.read_text(encoding="utf-8").splitlines()]
+    percorsi = [x["percorso"].rsplit("/Documents/", 1)[-1] for x in righe]
+    return "" if percorsi == ["Libro/b.md"] else f"modifiche a mano: {percorsi}"
+
+
 PROVE = {"SC01": sc01, "SC02": sc02, "SC03": sc03, "SC04": sc04, "SC05": sc05, "SC06": sc06, "SC07": sc07,
-         "SC08": sc08, "SC09": sc09, "SC10": sc10, "SC11": sc11, "SC12": sc12}
+         "SC08": sc08, "SC09": sc09, "SC10": sc10, "SC11": sc11, "SC12": sc12,
+         "SC13": sc13}
 
 
 def prova(repo: Path) -> list:
