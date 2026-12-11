@@ -339,7 +339,7 @@ def test_q12(repo: Path) -> None:
 
 
 FINITO_QUANDO = ("commands/aggiorna.md", "commands/diagnosi.md", "commands/guidami.md", "commands/proponi.md",
-                 "commands/segnala.md", "skills/monitor/SKILL.md", "skills/revisione/SKILL.md", "skills/todo/SKILL.md")
+                 "commands/segnala.md", "skills/dichiarazione/SKILL.md", "skills/monitor/SKILL.md", "skills/revisione/SKILL.md", "skills/todo/SKILL.md")
 
 
 def test_q13(repo: Path) -> None:

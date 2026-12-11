@@ -13,6 +13,22 @@ modo di lavorare.
 
 ---
 
+## 2026-12-11 — La dichiarazione d'uso dell'IA per un cliente
+
+**Cosa cambia**:
+- Chiedi "prepara la dichiarazione d'uso dell'IA per questa consegna" e Claude scrive la pagina: dove c'è IA, con
+  quale strumento, chi ha controllato. Ti chiede solo ciò che non può sapere. È la skill `dichiarazione`.
+- La pagina dice sempre la copertura, per esempio "3 file fuori registro". Prompt, script e metodo non ci entrano.
+- `arturo dichiarazione controlla` cerca nei file che escono il tuo nome, la cartella di casa e le tracce del
+  metodo. `pulisci` li toglie da una copia di docx, xlsx, pptx e png.
+- Le marcature di provenienza dell'IA (Content Credentials) restano sempre nel file.
+
+Il registro delle scritture sta in `data/provenienza/`, sul tuo computer, e nasce quando lanci il comando.
+
+**Il principio dietro**: chi compra un lavoro ha diritto di sapere dove c'è IA. Come l'hai usata è mestiere tuo.
+
+---
+
 ## 2026-12-11 — Due config sullo stesso computer, ognuna col suo profilo
 
 **Cosa cambia**:

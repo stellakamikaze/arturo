@@ -26,6 +26,8 @@ data/monitor/
 data/scrapling/
 # La coda della telemetria (bin/telemetria.py).
 data/telemetria/
+# Il registro di provenienza (bin/dichiarazione.py): percorsi e committenti, restano su questo computer.
+data/provenienza/
 # L'interruttore e le cartelle della memoria facoltativa (bin/memoria.py): restano su questo computer.
 data/memoria/
 # Le note della memoria curata (Melchior): sono della persona, mai nel repository. /fine le porta
