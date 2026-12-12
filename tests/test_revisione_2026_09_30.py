@@ -28,6 +28,8 @@ from pathlib import Path
 
 import firme_prova  # dal 17/10/2026 /aggiorna applica solo l'ultimo tag firmato (#3504)
 
+from testi_comandi import testo_aggiorna  # noqa: E402
+
 BASH = shutil.which("bash") or "bash"
 GIT_ENV = {
     "GIT_AUTHOR_NAME": "prova", "GIT_AUTHOR_EMAIL": "prova@example.invalid",
@@ -237,7 +239,7 @@ def pubblica(autore: Path, home: Path, file: str, testo: str, messaggio: str) ->
 
 
 def aggiorna(repo: Path, home: Path) -> subprocess.CompletedProcess:
-    testo = read(repo / "commands" / "aggiorna.md")
+    testo = testo_aggiorna(repo)
     return esegui(blocco(testo, "## Passo 1") + "\n" + blocco(testo, "## Passo 3"), home)
 
 
@@ -268,7 +270,7 @@ def test_r03(repo: Path) -> None:
         (utente / "mio.txt").write_text("mio\n", encoding="utf-8")
         git(utente, "add", "mio.txt", home=home)
         git(utente, "commit", "-q", "-m", "chore: session sync", home=home)
-        testo = read(repo / "commands" / "aggiorna.md")
+        testo = testo_aggiorna(repo)
         indietro = esegui(blocco(testo, "## Tornare indietro", 1), home)
         assert "Seconda" not in read(utente / "NOVITA.md"), f"R03 indietro non eseguito: {indietro.stdout[-300:]} {indietro.stderr[-300:]}"
         assert (utente / "mio.txt").exists(), "R03 il commit dell'utente e' sparito"
@@ -309,7 +311,8 @@ def test_r05(repo: Path) -> None:
         assert r.returncode == 0 and not r.stdout, "R05 config sana segnalata"
     # Dal 2/12/2026 /inizio controlla la config dentro bin/sync-config.sh (INI-4).
     for comando in ("../bin/sync-config.sh", "fine.md", "aggiorna.md"):
-        assert "controlla-config.py" in read(repo / "commands" / comando), f"R05 {comando} non controlla la config"
+        testo = testo_aggiorna(repo) if comando == "aggiorna.md" else read(repo / "commands" / comando)
+        assert "controlla-config.py" in testo, f"R05 {comando} non controlla la config"
     assert "controlla-config.py" in read(repo / "hooks" / "session-start.sh"), "R05 l'avvio non controlla la config"
     # Dal 2/12/2026 il sync della FASE 0 sta in bin/sync-config.sh (INI-4).
     fase0 = read(repo / "bin" / "sync-config.sh")

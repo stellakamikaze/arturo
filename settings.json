@@ -392,23 +392,6 @@
         ]
       },
       {
-        "matcher": "Edit|MultiEdit|Write|NotebookEdit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 ~/.claude/hooks/scoperta-indice.py",
-            "timeout": 10,
-            "async": true
-          },
-          {
-            "type": "command",
-            "command": "python3 ~/.claude/hooks/melchior-postwrite.py",
-            "timeout": 10,
-            "async": true
-          }
-        ]
-      },
-      {
         "matcher": "Edit|MultiEdit|Write",
         "hooks": [
           {
@@ -423,13 +406,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 ~/.claude/hooks/scheda-terminale.py",
-            "timeout": 5,
-            "async": true
-          },
-          {
-            "type": "command",
-            "command": "python3 ~/.claude/hooks/titolo-sessione.py",
+            "command": "python3 ~/.claude/hooks/hub.py sfondo",
             "timeout": 60,
             "async": true
           }
@@ -468,20 +445,8 @@
           },
           {
             "type": "command",
-            "command": "python3 ~/.claude/hooks/carta-sessione.py",
-            "timeout": 5,
-            "async": true
-          },
-          {
-            "type": "command",
-            "command": "python3 ~/.claude/hooks/scheda-terminale.py",
-            "timeout": 5,
-            "async": true
-          },
-          {
-            "type": "command",
-            "command": "python3 ~/.claude/hooks/titolo-sessione.py",
-            "timeout": 5,
+            "command": "python3 ~/.claude/hooks/hub.py sfondo-prompt",
+            "timeout": 15,
             "async": true
           }
         ]

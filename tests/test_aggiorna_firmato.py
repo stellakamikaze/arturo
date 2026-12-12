@@ -48,6 +48,8 @@ from typing import List
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from salti_windows import cartella_prova  # noqa: E402
 
+from testi_comandi import testo_aggiorna  # noqa: E402
+
 BASH = shutil.which("bash") or "bash"
 NODE = shutil.which("node") or "node"
 FRASE = "possibile compromissione: non aggiornare, segnala a chi mantiene arturo"
@@ -142,7 +144,7 @@ class Lab:
         return (r.stdout + r.stderr).decode("utf-8", "replace")
 
     def passi(self, *titoli: str) -> str:
-        testo = read(self.repo / "commands" / "aggiorna.md")
+        testo = testo_aggiorna(self.repo)
         return "".join(self.lancia(blocchi(testo, t, "AF")[0]) for t in titoli)
 
     def head(self) -> str:

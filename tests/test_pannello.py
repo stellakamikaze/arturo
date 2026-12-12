@@ -58,6 +58,8 @@ GENERATI = (".claude-plugin/types", "tsconfig.json")
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import igiene  # noqa: E402
 
+from testi_comandi import testo_aggiorna  # noqa: E402
+
 
 def read(path: Path) -> str:
     return path.read_text(encoding="utf-8")
@@ -461,7 +463,7 @@ DIFF_ATTESI = ("hooks/guardia.py", "settings.json", "skills/todo/scripts/vecchio
 
 def blocco_di_aggiorna(repo: Path) -> str:
     """Il blocco bash del Passo 1 di /aggiorna che mostra il codice che gira da solo."""
-    testo = read(repo / "commands" / "aggiorna.md")
+    testo = testo_aggiorna(repo)
     dopo = testo.split("**Leggi cosa cambia nel codice che gira da solo**", 1)
     assert len(dopo) == 2, 'il passo "Leggi cosa cambia" di /aggiorna manca'
     m = re.search(r"```bash\n(.*?)```", dopo[1], re.S)
@@ -517,7 +519,7 @@ def diff_di_aggiorna(repo: Path) -> dict:
 
 
 def test_u10(repo: Path) -> None:
-    aggiorna = read(repo / "commands" / "aggiorna.md")
+    aggiorna = testo_aggiorna(repo)
     visti = diff_di_aggiorna(repo)
     assert "bash" in visti, "U10 bash mancante: il diff di /aggiorna non si prova"
     for shell, file in visti.items():

@@ -27,6 +27,7 @@ HW13 (#5587) un attach via ssh non riceve lo stato.
 HW14 (#5587) uno stato ripetuto non riscrive sul tty, uno nuovo sì.
 HW15 (#5587) con lo zsh -lic di una scheda di Volta sullo stesso tty, il tempo CPU misurato è quello di claude
      attach (prova dal vero del 25/11/2026: zsh ha il PID più basso ed è fermo).
+HW16 (#7503) fuori da Herdr e non in background lo sh esce senza lanciare nessun processo, neanche date.
 
 HW08-HW09 vengono dalla revisione della PR #49 (25/11/2026). HW06-HW07 dalla PR #50 (25/11/2026), HW10-HW14
 dalla sua revisione, HW15 dalla prova dal vero.
@@ -51,7 +52,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from salti_windows import dichiara  # noqa: E402  (i salti contano nell'esito del gate)
 
 CASI = ["HW01", "HW02", "HW03", "HW04", "HW05", "HW06", "HW07", "HW08", "HW09", "HW10", "HW11", "HW12", "HW13",
-        "HW14", "HW15"]
+        "HW14", "HW15", "HW16"]
 DISCRIMINANTI = CASI
 
 FINTO = "#!/bin/sh\nprintf '%s|%s|%s\\n' \"$(basename \"$0\")\" \"$1\" \"$2\" >> \"$REGISTRO\"\nexit {rc}\n"
@@ -237,6 +238,17 @@ def prova(repo: Path) -> list:
         senza = _lancia(str(hooks / "herdr-stato.sh"), "working", d, hc="")
         ignoto = _lancia(str(hooks / "herdr-stato.sh"), "boh", d)
         sfondo = _lancia(str(hooks / "herdr-stato.sh"), "working", d, hc="", job=str(d / "jobs" / "ab12cd34"))
+        traccia = d / "traccia.txt"
+        traccia.write_text("", encoding="utf-8")
+        finto = d / "soli" / "date"
+        finto.parent.mkdir()
+        for nome in ("date", "cat", "perl", "ps"):
+            (finto.parent / nome).write_text(f"#!/bin/sh\necho {nome} >> {traccia}\n", encoding="utf-8")
+            (finto.parent / nome).chmod(0o755)
+        subprocess.run(["sh", str(hooks / "herdr-stato.sh"), "working"], stdin=subprocess.DEVNULL, timeout=20,
+                       env={"PATH": f"{finto.parent}:/usr/bin:/bin"}, capture_output=True)
+        if traccia.read_text(encoding="utf-8"):
+            rossi.append(f"HW16 fuori da Herdr lancia: {traccia.read_text(encoding='utf-8').split()}")
         if senza or ignoto or sfondo:
             rossi.append(f"HW03 lo sh chiama python fuori da Herdr o con uno stato ignoto: {senza} {ignoto} {sfondo}")
     with tempfile.TemporaryDirectory() as t:

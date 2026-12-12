@@ -86,6 +86,8 @@ import tempfile
 import time
 from pathlib import Path
 
+from testi_comandi import testo_aggiorna  # noqa: E402
+
 BASH = shutil.which("bash") or "bash"
 NODE = shutil.which("node") or "node"
 GIT_ENV = {"GIT_AUTHOR_NAME": "a", "GIT_AUTHOR_EMAIL": "a@example.invalid", "GIT_COMMITTER_NAME": "a",
@@ -934,7 +936,7 @@ def test_aa39(repo: Path) -> None:
         assert dopo.returncode == 0 and dopo.stdout.strip() == "v2026-02-02", \
             f"AA39 dopo il sì firmato non stampa il rilascio: {dopo.returncode} {dopo.stdout!r} {dopo.stderr!r}"
     con_lab(repo, "AA39", prova)
-    testo = read(repo / "commands" / "aggiorna.md")
+    testo = testo_aggiorna(repo)
     assert "uscita 6" in testo and "storia-vista" in testo, "AA39 /aggiorna non legge l'uscita 6 né cancella il segno"
 
 

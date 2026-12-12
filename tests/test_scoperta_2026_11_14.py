@@ -45,8 +45,10 @@ import sys
 import tempfile
 from pathlib import Path
 
+import voci_hook
+
 CASI = ["SC01", "SC02", "SC03", "SC04", "SC05", "SC06", "SC07", "SC08", "SC09", "SC10", "SC11", "SC12", "SC13"]
-PERCORSI = ["bin", "hooks/radici.py", "hooks/scoperta-indice.py", "settings.json", "commands/fine.md",
+PERCORSI = ["bin", "hooks", "settings.json", "commands/fine.md",
             "commands/inizio.md"]
 VELENI = [
     (["SC01"], "bin/scoperta.py", '            nome = re.sub(r"\\d+", "#", nome)\n', ""),
@@ -381,12 +383,10 @@ def sc09(lab: Lab) -> str:
 
 
 def sc10(lab: Lab) -> str:
-    impostazioni = json.loads((lab.cl / "settings.json").read_text(encoding="utf-8"))
-    registrato = any("scoperta-indice.py" in h.get("command", "") and "Write" in (e.get("matcher") or "")
-                     and "Edit" in (e.get("matcher") or "")
-                     for e in impostazioni.get("hooks", {}).get("PostToolUse", []) for h in e.get("hooks", []))
-    if not registrato:
-        return "settings.json non registra scoperta-indice.py su Edit e Write"
+    # Da solo in settings.json, o nella voce in background di hub.py (#7503).
+    voci = voci_hook.voci(lab.cl, "PostToolUse", "scoperta-indice.py")
+    if not any({"Edit", "Write"} <= set(m.split("|")) and h.get("async") is True for m, h in voci):
+        return "settings.json non registra scoperta-indice.py su Edit e Write, in background"
     if '"scoperta": ("scoperta"' not in (lab.cl / "bin" / "arturo").read_text(encoding="utf-8"):
         return "bin/arturo non ha il comando scoperta"
     if "arturo scoperta impronta" not in (lab.cl / "commands" / "inizio.md").read_text(encoding="utf-8"):

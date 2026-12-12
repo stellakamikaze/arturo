@@ -7,8 +7,10 @@ ogni Bash avviava 3 hook prima e 6 dopo: 1,6 s di mediana prima del comando, e i
 prompt e di avvio annullati per tempo scaduto (misura del 23/11 sui transcript).
 
 Voci: `pre` (PreToolUse), `post` (PostToolUse), `postfail` (PostToolUseFailure), `prompt`
-(UserPromptSubmit; un messaggio della persona azzera anche il conto di continua.py). La TABELLA dice, per ogni voce, quali hook girano su quale strumento, nell'ordine di
-settings.json. Nella voce `prompt` un codice 2 (il prompt si scarta) ferma gli hook dopo.
+(UserPromptSubmit; un messaggio della persona azzera anche il conto di continua.py), `sfondo` (PostToolUse) e
+`sfondo-prompt` (UserPromptSubmit): queste due settings.json le lancia con `async`, nessuno le aspetta (#7503,
+12/12/2026: dopo un Edit partivano quattro processi Python in background, ora uno). La TABELLA dice, per ogni voce,
+quali hook girano su quale strumento, nell'ordine di settings.json. Nella voce `prompt` un codice 2 (il prompt si scarta) ferma gli hook dopo.
 
 Come gira un hook:
 - il suo file si esegue come `__main__`, col bytecode in cache (come `evento_bash.py esegui`);
@@ -37,6 +39,7 @@ from __future__ import annotations
 
 import json
 import os
+import signal
 import subprocess
 import sys
 import threading
@@ -105,7 +108,24 @@ TABELLA = {
         ("", None, "hooks/inject-now.py", [], 4, None),
         ("", None, "hooks/memory-retrieve.py", [], 5, None),
     ],
+    # Le voci in background. Prima la scheda: ordina gli eventi con l'ora in cui parte. Per ultimo il titolo, che a
+    # volte aspetta il modello fino a 45 s (TETTO in titolo-sessione.py).
+    "sfondo": [
+        ("", None, "hooks/scheda-terminale.py", [], 5, None),
+        (EDIT, None, "hooks/scoperta-indice.py", [], 10, None),
+        (EDIT, None, "hooks/melchior-postwrite.py", [], 10, None),
+        ("", None, "hooks/titolo-sessione.py", [], 57, None),
+    ],
+    "sfondo-prompt": [
+        ("", None, "hooks/scheda-terminale.py", [], 5, None),
+        ("", None, "hooks/titolo-sessione.py", [], 5, None),
+        ("", None, "hooks/carta-sessione.py", [], 5, None),
+    ],
 }
+
+# L'evento di Claude Code di ogni voce.
+EVENTO = {"pre": "PreToolUse", "post": "PostToolUse", "postfail": "PostToolUseFailure", "prompt": "UserPromptSubmit",
+          "sfondo": "PostToolUse", "sfondo-prompt": "UserPromptSubmit"}
 
 # Gli hook di `pre` che danno solo un promemoria e non decidono mai: se non finiscono in tempo si perde il
 # promemoria, non una guardia, e non si chiede conferma. L'11/12/2026 memory-comando.py (tetto 1 s) ha fatto
@@ -119,7 +139,7 @@ GUARDIE = {"hooks/block-dangerous.py", "hooks/protect_claude_md.py", "hooks/prof
            "hooks/dispatcher.py"}
 
 # Il timeout di hub in settings.json, per voce: il tetto complessivo parte da qui.
-TETTO_VOCE = {"pre": 30, "post": 30, "postfail": 15, "prompt": 10}
+TETTO_VOCE = {"pre": 30, "post": 30, "postfail": 15, "prompt": 10, "sfondo": 60, "sfondo-prompt": 15}
 MARGINE = 1.5
 ORDINE = {"deny": 3, "ask": 2, "allow": 1}
 
@@ -389,7 +409,7 @@ def _rotta(nome):
 def main(argv):
     voce = argv[1] if len(argv) > 1 else ""
     if voce not in TETTO_VOCE:
-        sys.stderr.write("uso: hub.py pre|post|postfail|prompt\n")
+        sys.stderr.write("uso: hub.py pre|post|postfail|prompt|sfondo|sfondo-prompt\n")
         return 64
     payload = sys.stdin.buffer.read()
     try:
@@ -399,8 +419,7 @@ def main(argv):
     illeggibile = not isinstance(dati, dict) or not dati
     if illeggibile:
         dati = {}
-    evento = dati.get("hook_event_name") or {"pre": "PreToolUse", "post": "PostToolUse",
-                                               "postfail": "PostToolUseFailure", "prompt": "UserPromptSubmit"}[voce]
+    evento = dati.get("hook_event_name") or EVENTO[voce]
     if voce == "prompt":
         _azzera_continua(dati)
     raccolta = Raccolta(evento)
@@ -492,5 +511,11 @@ if __name__ == "__main__":
         sys.stdout.reconfigure(encoding="utf-8")
         sys.stderr.reconfigure(encoding="utf-8")
     except Exception:
+        pass
+    try:
+        # Una shell che lancia claude con & lascia SIGINT ignorato ai figli: il thread di guardia non interromperebbe
+        # più nessun hook, e ogni tetto diventerebbe quello complessivo (#7503).
+        signal.signal(signal.SIGINT, signal.default_int_handler)
+    except (ValueError, OSError):
         pass
     sys.exit(main(sys.argv))

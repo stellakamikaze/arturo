@@ -26,6 +26,8 @@ from pathlib import Path
 
 import yaml
 
+from testi_comandi import testo_aggiorna  # noqa: E402
+
 # Su Windows "bash" per nome è quello di WSL: si prende il bash del PATH (Git Bash).
 BASH = shutil.which("bash") or "bash"
 
@@ -67,7 +69,7 @@ def test_p04(repo: Path) -> None:
 
 
 def test_p05(repo: Path) -> None:
-    testo = read(repo / "commands" / "aggiorna.md")
+    testo = testo_aggiorna(repo)
     # Dal 9/10/2026 niente --autostash: con modifiche non salvate /aggiorna non parte (A04).
     for parola in ("--untracked-files=no", "ultimo-aggiornamento", "reset --keep"):
         assert parola in testo, f"P05 /aggiorna non contiene {parola}"

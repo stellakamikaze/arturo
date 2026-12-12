@@ -158,7 +158,9 @@ def test_cp04(repo: Path) -> None:
         "README.md": r"':!(data/\w+)'",
         "bin/fine-coda.py": r'for p in \(((?:"data/\w+",? ?)+)\):',
         "bin/sync-config.sh": r"':\(exclude\)(data/\w+)'",
-        "commands/aggiorna.md": r"':\(exclude\)(data/\w+)'",
+        # La parte di /aggiorna per la copia in ~/.claude; sul codice di prima stava in commands/aggiorna.md (#7503).
+        next(n for n in ("shared/aggiorna-clone.md", "commands/aggiorna.md") if (repo / n).exists()):
+            r"':\(exclude\)(data/\w+)'",
         "bin/aggiornamenti.py": r'":\(exclude\)(data/\w+)"',
     }
     liste = {}

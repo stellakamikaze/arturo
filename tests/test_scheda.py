@@ -57,6 +57,7 @@ import tempfile
 import time
 from pathlib import Path
 
+import voci_hook
 from salti_windows import SaltoWindows, dichiara
 
 EVENTI = ("SessionStart", "UserPromptSubmit", "PostToolUse", "Notification", "Stop", "StopFailure", "SessionEnd")
@@ -197,8 +198,8 @@ def test_ts06(repo: Path) -> None:
     hook(repo, "TS06")
     s = json.loads((repo / "settings.json").read_text(encoding="utf-8"))
     for evento in EVENTI:
-        voci = [h for g in s.get("hooks", {}).get(evento, []) for h in g.get("hooks", [])
-                if "scheda-terminale.py" in h.get("command", "")]
+        # Da solo in settings.json, o nella voce in background di hub.py (#7503).
+        voci = [h for _m, h in voci_hook.voci(repo, evento, "scheda-terminale.py")]
         assert len(voci) == 1 and voci[0].get("async") is True, f"TS06 {evento}: l'hook manca, è doppio o non è async"
     assert s.get("env", {}).get("CLAUDE_CODE_DISABLE_TERMINAL_TITLE") == "1", \
         "TS06 Claude Code riscriverebbe il titolo della scheda"

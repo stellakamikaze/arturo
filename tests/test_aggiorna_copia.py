@@ -36,6 +36,8 @@ import tempfile
 from pathlib import Path
 from typing import Callable, Dict
 
+from testi_comandi import testo_aggiorna  # noqa: E402
+
 # Su Windows "bash" per nome è quello di WSL: si prende il bash del PATH (Git Bash).
 BASH = shutil.which("bash") or "bash"
 
@@ -93,7 +95,7 @@ def spia(lab: Lab) -> Path:
 
 
 def aggiorna(repo: Path) -> str:
-    return read(repo / "commands" / "aggiorna.md")
+    return testo_aggiorna(repo)
 
 
 def per_shell(prova: Callable[[Lab], None], repo: Path) -> None:

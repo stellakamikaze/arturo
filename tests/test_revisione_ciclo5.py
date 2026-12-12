@@ -45,6 +45,8 @@ import time
 from pathlib import Path
 from unittest import mock
 
+from testi_comandi import testo_aggiorna  # noqa: E402
+
 # Su Windows "bash" per nome è quello di WSL: si prende il bash del PATH (Git Bash).
 BASH = shutil.which("bash") or "bash"
 
@@ -323,7 +325,7 @@ def test_x05(repo: Path) -> None:
 # --- X06 ----------------------------------------------------------------------------------------
 
 def test_x06(repo: Path) -> None:
-    testo = read(repo / "commands" / "aggiorna.md")
+    testo = testo_aggiorna(repo)
     codice = blocco(testo, "**Leggi cosa cambia nel codice che gira da solo**", "X06").replace('cd "$HOME/.claude"\n', "")
     # Dal 17/10/2026 il blocco confronta col tag firmato di bin/aggiornamenti.py (#3504): qui si prova
     # l'elenco dei file sul main del remoto finto, la firma la prova test_aggiorna_firmato.py.
@@ -482,7 +484,7 @@ def test_x13(repo: Path) -> None:
         assert sempre in testo, f"X13 {nome} non dà la forma che funziona sempre"
     novita = " ".join(read(repo / "NOVITA.md").split())
     assert "scrivi `arturo todo deciso" not in novita, "X13 NOVITA fa scrivere `arturo todo deciso` senza l'alias"
-    assert "FASE 7c" in read(repo / "commands" / "aggiorna.md"), "X13 /aggiorna non propone il comando breve"
+    assert "FASE 7c" in testo_aggiorna(repo), "X13 /aggiorna non propone il comando breve"
 
 
 # --- X17-X20: i banchi e il gate ----------------------------------------------------------------

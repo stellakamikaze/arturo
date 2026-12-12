@@ -30,6 +30,10 @@ HU14 un promemoria della memoria (hub.SUGGERIMENTI) che sfora il suo tetto, o re
 HU15 nella voce `pre` una guardia di hub.GUARDIE che esce con un codice diverso da 0 e 2 chiede conferma e dice come
      ripararla; un deny di un'altra guardia vince ancora (#7503, 12/12/2026).
 HU16 un evento vuoto o illeggibile nella voce `pre` chiede conferma; nelle altre voci resta muto.
+HU17 le voci in background (#7503): dopo un Edit `sfondo` scrive da un processo solo lo stato della scheda e la riga
+     della Scoperta, dopo un Bash solo la scheda, al messaggio `sfondo-prompt` scrive il titolo di partenza.
+     settings.json lancia le due voci una volta, con async, e nessuno dei loro hook parte anche da solo.
+HU18 con SIGINT ignorato dal processo padre (claude lanciato con & da uno script) il tetto di un hook scatta lo stesso.
 
 Sulla base 9cbb926 (dev prima di hub) sono tutti rossi: hub.py non c'è. Sulla base be7c688 (il dev prima della
 revisione del 4/12/2026) sono rossi HU10-HU13.
@@ -40,14 +44,17 @@ import argparse
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
 import time
 from pathlib import Path
 
-CASI = ["HU01", "HU02", "HU03", "HU04", "HU05", "HU06", "HU07", "HU08", "HU09", "HU10", "HU11", "HU12", "HU13", "HU14", "HU15", "HU16"]
-DISCRIMINANTI = {"9cbb926": list(CASI), "be7c688": ["HU09", "HU10", "HU11", "HU12", "HU13", "HU14", "HU15", "HU16"]}
+import voci_hook
+
+CASI = ["HU01", "HU02", "HU03", "HU04", "HU05", "HU06", "HU07", "HU08", "HU09", "HU10", "HU11", "HU12", "HU13", "HU14", "HU15", "HU16", "HU17", "HU18"]
+DISCRIMINANTI = {"9cbb926": list(CASI), "be7c688": ["HU09", "HU10", "HU11", "HU12", "HU13", "HU14", "HU15", "HU16", "HU17", "HU18"]}
 
 FINTI = {
     "allow.py": 'import json,sys; sys.stdin.read(); print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow", "permissionDecisionReason": "va"}}))',
@@ -305,6 +312,23 @@ def prova(repo: Path) -> list[str]:
                 rossi.append(f"HU16 voce {voce}, evento {corpo!r}: atteso ask={chiede}, avuto rc={p.returncode} ask={avuto}")
                 break
 
+        if os.name != "nt":
+            t = _tabella(tmp, {"post": [["Bash", None, f("lento.py"), [], 1, None]]})
+            prima = signal.signal(signal.SIGINT, signal.SIG_IGN)
+            try:
+                *_, durata = _hub(repo, "post", dict(bash, hook_event_name="PostToolUse"), t, casa, {"ARTURO_HUB_TETTO": "9"})
+            finally:
+                signal.signal(signal.SIGINT, prima)
+            if durata > 5:
+                rossi.append(f"HU18 con SIGINT ignorato l'hook lento gira {durata:.1f} s col tetto a 1 s")
+        else:
+            from salti_windows import dichiara
+            dichiara("HU18", "Windows non eredita i segnali ignorati")
+
+        rosso = _hu17(repo, tmp)
+        if rosso:
+            rossi.append(rosso)
+
         oltre = [f"{voce} {os.path.basename(r[2])} {r[4]}" for voce, righe in hub.TABELLA.items() for r in righe
                  if float(r[4]) > hub.TETTO_VOCE[voce] - hub.MARGINE]
         if oltre:
@@ -353,6 +377,42 @@ def _hu10(repo, tmp):
     rc, out = uscite["pre"]
     if rc != 0 or (_json(out).get("hookSpecificOutput") or {}).get("permissionDecision") in ("ask", "deny"):
         return f"HU10 voce pre senza cartella corrente: echo ciao chiede, rc={rc} {out[:200]!r}"
+    return None
+
+
+def _hu17(repo, tmp):
+    casa = os.path.join(tmp, "casa17")
+    orsa = Path(casa, ".claude")
+    (orsa / "session-env").mkdir(parents=True)
+    # ARTURO_TITOLI_OGNI altissimo e nessuna trascrizione: il titolo non chiama il modello.
+    env = {"ARTURO_MEMORIA": "0", "ARTURO_TITOLI_OGNI": "999999", "CLAUDE_CONFIG_DIR": str(orsa), "PROJECTS_BASE": casa}
+    documento = os.path.join(casa, "lavoro", "bozza.md")
+    base = {"session_id": "hu17", "cwd": casa}
+    scheda, indice = orsa / "cache" / "scheda" / "hu17.json", orsa / "data" / "scoperta" / "indice.jsonl"
+    _hub(repo, "sfondo", dict(base, hook_event_name="PostToolUse", tool_name="Bash", tool_input={"command": "ls"}), casa=casa, env_extra=env)
+    if not scheda.is_file() or indice.exists():
+        return f"HU17 dopo un Bash: scheda {scheda.is_file()}, indice della Scoperta {indice.exists()}"
+    scheda.unlink()
+    _hub(repo, "sfondo", dict(base, hook_event_name="PostToolUse", tool_name="Edit", tool_input={
+        "file_path": documento, "old_string": "uno", "new_string": "due"}), casa=casa, env_extra=env)
+    if not scheda.is_file() or not indice.is_file():
+        return f"HU17 dopo un Edit: scheda {scheda.is_file()}, indice della Scoperta {indice.is_file()}"
+    _hub(repo, "sfondo-prompt", dict(base, hook_event_name="UserPromptSubmit", prompt="Scrivi la lettera al fornitore"),
+         casa=casa, env_extra=env)
+    if not (orsa / "cache" / "titolo" / "hu17.json").is_file():
+        return "HU17 al messaggio manca il titolo di partenza"
+    registro = orsa / "session-env" / "hub.log"
+    if registro.is_file():
+        return f"HU17 un hook in background si rompe dentro hub: {registro.read_text(encoding='utf-8')[:200]!r}"
+    impostazioni = json.loads((repo / "settings.json").read_text(encoding="utf-8"))["hooks"]
+    for voce, evento in (("sfondo", "PostToolUse"), ("sfondo-prompt", "UserPromptSubmit")):
+        comandi = [h for g in impostazioni[evento] for h in g["hooks"]]
+        sue = [h for h in comandi if h["command"].endswith(f"hub.py {voce}")]
+        if len(sue) != 1 or sue[0].get("async") is not True:
+            return f"HU17 {evento}: la voce {voce} manca, è doppia o non è async"
+        soli = [r[2] for r in voci_hook.tabella(repo)[voce] if any(r[2] in h["command"] for h in comandi)]
+        if soli:
+            return f"HU17 {evento}: {soli} partono anche da soli"
     return None
 
 

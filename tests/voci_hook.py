@@ -11,8 +11,9 @@ import re
 import sys
 from pathlib import Path
 
-EVENTI = {"pre": "PreToolUse", "post": "PostToolUse", "postfail": "PostToolUseFailure", "prompt": "UserPromptSubmit"}
-_VOCE_HUB = re.compile(r"hooks/hub\.py[\"']? (pre|post|postfail|prompt)\b")
+EVENTI = {"pre": "PreToolUse", "post": "PostToolUse", "postfail": "PostToolUseFailure", "prompt": "UserPromptSubmit",
+          "sfondo": "PostToolUse", "sfondo-prompt": "UserPromptSubmit"}
+_VOCE_HUB = re.compile(r"hooks/hub\.py[\"']? (sfondo-prompt|sfondo|pre|postfail|post|prompt)(?![\w-])")
 
 
 def tabella(repo: Path) -> dict:

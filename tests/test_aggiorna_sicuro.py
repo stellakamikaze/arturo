@@ -45,6 +45,8 @@ from typing import Callable, Dict, List
 
 import firme_prova  # dal 17/10/2026 /aggiorna applica solo l'ultimo tag firmato (#3504)
 
+from testi_comandi import testo_aggiorna  # noqa: E402
+
 GIT_ENV = {
     "GIT_AUTHOR_NAME": "prova", "GIT_AUTHOR_EMAIL": "prova@example.invalid",
     "GIT_COMMITTER_NAME": "prova", "GIT_COMMITTER_EMAIL": "prova@example.invalid",
@@ -213,7 +215,7 @@ def per_shell(prova: Callable[[Lab], None], repo: Path) -> None:
 
 
 def aggiorna(repo: Path) -> str:
-    return read(repo / "commands" / "aggiorna.md")
+    return testo_aggiorna(repo)
 
 
 def fase0(repo: Path) -> str:
@@ -421,7 +423,7 @@ def variabili_orfane(script: str) -> List[str]:
 def test_a11(repo: Path) -> None:
     orfane = []
     for comando in ("aggiorna.md", "inizio.md", "novita.md"):
-        testo = read(repo / "commands" / comando)
+        testo = testo_aggiorna(repo) if comando == "aggiorna.md" else read(repo / "commands" / comando)
         for numero, script in enumerate(re.findall(r"```bash\n(.*?)```", testo, re.S), 1):
             for nome in variabili_orfane(script):
                 orfane.append(f"{comando} blocco {numero}: ${nome}")

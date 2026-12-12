@@ -45,6 +45,8 @@ import tempfile
 from pathlib import Path
 from typing import Callable, Dict
 
+from testi_comandi import testo_aggiorna  # noqa: E402
+
 # Su Windows "bash" per nome è quello di WSL: si prende il bash del PATH (Git Bash).
 BASH = shutil.which("bash") or "bash"
 
@@ -92,7 +94,7 @@ def con_lab(prova: Callable[[Lab], None], repo: Path, altri: Dict[str, str] = No
 
 def test_p01(repo: Path) -> None:
     def prova(lab: Lab) -> None:
-        testo = read(repo / "commands" / "aggiorna.md")
+        testo = testo_aggiorna(repo)
         lab.lancia(blocco(testo, "## Passo 1", "P01"))
         r = arturo(lab, "personale", "sposta", "commands/inizio.md")
         assert r.returncode == 0, f"P01 lo spostamento non riesce: {r.stdout!r} {r.stderr!r}"
@@ -127,7 +129,7 @@ def test_p07(repo: Path) -> None:
     def prova(lab: Lab) -> None:
         pubblicato = lab.head()
         lab.personale()
-        testo = read(repo / "commands" / "aggiorna.md")
+        testo = testo_aggiorna(repo)
         lab.lancia(blocco(testo, "## Passo 1", "P07"))
         r = arturo(lab, "personale", "sposta", "commands/inizio.md")
         assert r.returncode == 0 and lab.git(lab.utente, "log", "-1", "--format=%s").startswith("personale:"), \
@@ -211,7 +213,7 @@ def test_p05(repo: Path) -> None:
 
 
 def test_p06(repo: Path) -> None:
-    testo = read(repo / "commands" / "aggiorna.md")
+    testo = testo_aggiorna(repo)
     passo = testo[testo.index("### Passo 2b"):testo.index("## Passo 3")] if "### Passo 2b" in testo else ""
     assert "Non deve fare niente" in passo and "SEPARATO:" in passo, "P06 il Passo 2b non dice che lo spostamento è automatico"
     assert "chiedi il sì" not in passo and "Solo dopo il suo sì" not in passo, "P06 il Passo 2b chiede ancora il sì"
@@ -221,7 +223,7 @@ def test_p06(repo: Path) -> None:
 
 def _aggiorna_senza_passi(lab: Lab, repo: Path, codice: str) -> str:
     """Solo /aggiorna: Passo 1 e Passo 3, nessuno spostamento a mano."""
-    testo = read(repo / "commands" / "aggiorna.md")
+    testo = testo_aggiorna(repo)
     lab.lancia(blocco(testo, "## Passo 1", codice))
     uscita = lab.lancia(blocco(testo, "## Passo 3", codice))
     assert "APPLICATO" in uscita and "CONFLITTO" not in uscita, \
@@ -283,7 +285,7 @@ def test_p11(repo: Path) -> None:
     def prova(lab: Lab) -> None:
         lab.personale()
         gh_finto(lab, "PUBLIC")
-        testo = read(repo / "commands" / "aggiorna.md")
+        testo = testo_aggiorna(repo)
         lab.lancia(blocco(testo, "## Passo 1", "P11"))
         prima = lab.head()
         uscita = lab.lancia(blocco(testo, "## Passo 3", "P11"))
@@ -309,7 +311,7 @@ def test_p12(repo: Path) -> None:
         impostazioni.write_text(con_giorni(30)(read(impostazioni)), encoding="utf-8")
         lab.git(lab.utente, "commit", "-q", "-am", "i miei giorni")
         lab.pubblica(lab.autore, {"settings.json": con_giorni(60)}, "v3: settings")
-        testo = read(repo / "commands" / "aggiorna.md")
+        testo = testo_aggiorna(repo)
         lab.lancia(blocco(testo, "## Passo 1", "P12"))
         prima, inizio = lab.head(), read(lab.utente / "commands" / "inizio.md")
         uscita = lab.lancia(blocco(testo, "## Passo 3", "P12"))
@@ -328,7 +330,7 @@ def test_p13(repo: Path) -> None:
         (lab.utente / "commands" / "setup.md").write_text("# /setup\n\nPrepara.\nMia riga.\n", encoding="utf-8")
         lab.git(lab.utente, "commit", "-q", "-am", "via /fine, mia riga in /setup")
         lab.pubblica(lab.autore, {"commands/fine.md": lambda t: t + "Poi salva.\n"}, "v3: /fine")
-        testo = read(repo / "commands" / "aggiorna.md")
+        testo = testo_aggiorna(repo)
         lab.lancia(blocco(testo, "## Passo 1", "P13"))
         uscita = lab.lancia(blocco(testo, "## Passo 3", "P13"))
         assert "SEPARATO: /inizio" in uscita, f"P13 /inizio, che l'aggiornamento cambia, non è separato: {uscita[-300:]!r}"
@@ -365,7 +367,7 @@ def test_p15(repo: Path) -> None:
         (lab.utente / "hooks").mkdir(exist_ok=True)
         if (repo / "hooks" / "radici.py").exists():  # strati F1: una base vecchia non ce l'ha
             shutil.copy(str(repo / "hooks" / "radici.py"), str(lab.utente / "hooks" / "radici.py"))
-        codice = blocco(read(repo / "commands" / "aggiorna.md"), "## Le sue aggiunte, senza aggiornare", "P15")
+        codice = blocco(testo_aggiorna(repo), "## Le sue aggiunte, senza aggiornare", "P15")
         gh_finto(lab, "PUBLIC")
         prima, inizio = lab.head(), read(lab.utente / "commands" / "inizio.md")
         uscita = lab.lancia(codice)
@@ -391,7 +393,7 @@ def test_p16(repo: Path) -> None:
         lab.git(lab.autore, "add", "-A")
         lab.git(lab.autore, "commit", "-q", "-m", "v3: avvio")
         lab.git(lab.autore, "push", "-q", "origin", "main")
-        testo = read(repo / "commands" / "aggiorna.md")
+        testo = testo_aggiorna(repo)
         lab.lancia(blocco(testo, "## Passo 1", "P16"))
         lab.lancia(blocco(testo, "## Passo 3", "P16"))
         avvio = lab.utente / "hooks" / "session-start.sh"
@@ -438,7 +440,7 @@ def test_p17(repo: Path) -> None:
         assert r.returncode == 0 and "RIPRISTINATO" in r.stdout and read(guardia) == "blocca = True\n", \
             f"P17 la guardia non torna com'è in Arturo: {r.stdout!r} {r.stderr!r} {read(guardia)!r}"
         assert lab.git(lab.utente, "status", "--porcelain") == "", "P17 il ripristino lascia modifiche non salvate"
-        testo = read(repo / "commands" / "aggiorna.md")
+        testo = testo_aggiorna(repo)
         lab.lancia(blocco(testo, "## Passo 1", "P17"))
         uscita = lab.lancia(blocco(testo, "## Passo 3", "P17"))
         assert "APPLICATO" in uscita and read(guardia) == "blocca = True\nchiedi = True\n", \
@@ -455,7 +457,7 @@ def test_p18(repo: Path) -> None:
         lab.git(lab.autore, "add", "-A")
         lab.git(lab.autore, "commit", "-q", "-m", "v3: avvio")
         lab.git(lab.autore, "push", "-q", "origin", "main")
-        testo = read(repo / "commands" / "aggiorna.md")
+        testo = testo_aggiorna(repo)
         lab.lancia(blocco(testo, "## Passo 1", "P18"))
         lab.lancia(blocco(testo, "## Passo 3", "P18"))
         avvio = lab.utente / "hooks" / "session-start.sh"

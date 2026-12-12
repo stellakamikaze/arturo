@@ -27,6 +27,8 @@ import tempfile
 from pathlib import Path
 from typing import Callable, Dict
 
+from testi_comandi import testo_aggiorna  # noqa: E402
+
 _spec = importlib.util.spec_from_file_location("aggiorna_sicuro", Path(__file__).with_name("test_aggiorna_sicuro.py"))
 assert _spec and _spec.loader
 _sicuro = importlib.util.module_from_spec(_spec)
@@ -123,7 +125,7 @@ def test_us02(repo: Path) -> None:
         (lab.autore / "bin" / "telemetria-esito.sh").write_text("#!/bin/bash\nexit 0\n", encoding="utf-8")
         lab.git(lab.autore, "add", "hooks/gws-token-health.py", "bin/telemetria-esito.sh")
         lab.pubblica(lab.autore, {"settings.json": lambda t: json.dumps(loro(), indent=2) + "\n"}, "v2: settings")
-        testo = read(repo / "commands" / "aggiorna.md")
+        testo = testo_aggiorna(repo)
         lab.lancia(blocco(testo, "## Passo 1", "US02"))
         uscita = lab.lancia(blocco(testo, "## Passo 3", "US02"))
         assert "APPLICATO" in uscita and "CONFLITTO" not in uscita, f"US02 l'aggiornamento non applica: {uscita[-400:]!r}"
@@ -157,7 +159,7 @@ def test_us03(repo: Path) -> None:
         lab.git(lab.autore, "add", "hooks/gws-token-health.py", "bin/telemetria-esito.sh")
         lab.pubblica(lab.autore, {"settings.json": lambda _: json.dumps(loro(), indent=2) + "\n",
                                   "CLAUDE.md": lambda _: "riga nuova di Arturo\n"}, "v2: settings e nota")
-        testo = read(repo / "commands" / "aggiorna.md")
+        testo = testo_aggiorna(repo)
         lab.lancia(blocco(testo, "## Passo 1", "US03"))
         uscita = lab.lancia(blocco(testo, "## Passo 3", "US03"))
         stato = lab.utente / ".git" / "arturo-aggiorna-copia"
