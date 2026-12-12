@@ -975,6 +975,28 @@ def test_t32(repo: Path) -> None:
                 f"T32 scartati: {[(n, t['stato']) for n, t in todo.items()]}"
             assert todo[1]["motivo"] == "scaduto: fermo da 98 giorni", f"T32 motivo: {todo[1]['motivo']!r}"
             assert st.scadi(file) == [], "T32 il secondo giro scade ancora"
+    # Revisione del 12/12/2026 (#7503): un todo con la data davanti non è fermo, e "più avanti" ha una soglia più
+    # lunga. Dopo la data il conto riparte da lì. La riga dice titolo e progetto di ciò che esce.
+    with tempfile.TemporaryDirectory() as tmp:
+        file = Path(tmp) / "eventi.jsonl"
+        with mock.patch.dict(os.environ, {"ARTURO_OGGI": "2026-12-08", "ARTURO_TODO": str(file)}):
+            for quando, campi in (
+                    ("2026-09-01", {"titolo": "Mandare il banco a gennaio", "scadenza": "2027-01-10"}),       # 1 futura
+                    ("2026-09-01", {"titolo": "Chiudere il giro di oggi", "scadenza": "2026-12-08"}),         # 2 oggi
+                    ("2026-09-01", {"titolo": "Rinnovare la firma", "scadenza": "2026-12-01"}),               # 3 da 7 g
+                    ("2026-09-01", {"titolo": "Pulire i registri", "scadenza": "2026-10-01"}),                # 4 scade
+                    ("2026-10-20", {"titolo": "Disegnare la mappa", "quando": "più avanti"}),                 # 5 da 49 g
+                    ("2026-08-01", {"titolo": "Tradurre il manuale", "quando": "più avanti"})):               # 6 scade
+                with mock.patch.object(st, "_adesso", lambda quando=quando: f"{quando}T10:00:00+00:00"):
+                    st.aggiungi({"progetto": "altro", "chi": "io", **campi}, file)
+            assert [t["id"] for t, _ in st.scadi(file, prova=True)] == [4, 6], \
+                f"T32 scadenza e più avanti: {[(t['id'], t['titolo']) for t, _ in st.scadi(file, prova=True)]}"
+            uscita = io.StringIO()
+            cli = modulo(repo, "arturo")
+            with mock.patch.object(cli.ts, "comando_fonte", lambda file=None: None), redirect_stdout(uscita):
+                assert cli.todo(["scadi"]) == 0, "T32 scadi"
+            for pezzo in ("#4", "Pulire i registri", "Tradurre il manuale", "altro", "arturo todo riprendi ID"):
+                assert pezzo in uscita.getvalue(), f"T32 la riga di scadi non dice {pezzo!r}: {uscita.getvalue()!r}"
     cli = modulo(repo, "arturo")
     esterna = [sys.executable, "-c", "raise SystemExit(9)"]
     with mock.patch.object(cli.ts, "comando_fonte", lambda file=None: esterna), redirect_stdout(io.StringIO()):

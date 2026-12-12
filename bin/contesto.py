@@ -335,7 +335,14 @@ def sezione_handoff(elenco: list, giorni: int, ir) -> list:
     if recenti[0][1] < limite:
         titolo = f"RIPARTENZA (nessun handoff negli ultimi {giorni} giorni: il più recente)"
     righe = [titolo]
-    for n, (nome, data, ora, percorso) in enumerate(recenti[:5]):
+    # L'ultimo handoff scritto con /fine resta in vista anche dopo molti salvataggi automatici: solo lui ha le
+    # decisioni e i vicoli ciechi (#7503, 12/12/2026).
+    vero = next((h for h in elenco if SALVATO_AUTO not in
+                 h[3].read_text(encoding="utf-8", errors="replace").splitlines()), None)
+    mostrati = recenti[:5]
+    if vero and vero not in mostrati:
+        mostrati = recenti[:4] + [vero]
+    for n, (nome, data, ora, percorso) in enumerate(mostrati):
         testo = percorso.read_text(encoding="utf-8", errors="replace")
         filone = ir.filone_esplicito(testo)
         stato = ir.stato_handoff(testo)
@@ -357,9 +364,12 @@ def sezione_handoff(elenco: list, giorni: int, ir) -> list:
         prossimo = ir.prossimo_handoff(testo) or ir.prossimi_passi(testo)
         if prossimo:
             righe.append(f"    Prossimo passo: {corto(prossimo, 300)}")
-    if len(recenti) > 5:
-        righe.append(f"  … e altri {len(recenti) - 5} handoff recenti")
+    altri = len([h for h in recenti if h not in mostrati])
+    if altri:
+        righe.append(f"  … e altri {altri} handoff recenti")
     righe.append(f"  da leggere per intero: {elenco[0][3]}")
+    if vero and vero != elenco[0]:
+        righe.append(f"  da leggere per intero anche l'ultimo scritto con /fine: {vero[3]}")
     return righe
 
 

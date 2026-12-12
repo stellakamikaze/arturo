@@ -570,9 +570,10 @@ def todo(argv: list) -> int:
             print(f"Nessun todo di Claude fermo da più di {args.giorni} giorni.")
         else:
             verbo = "Da scadere" if args.prova else "Scaduti"
-            print(f"{verbo} {len(vecchi)} todo di Claude fermi da più di {args.giorni} giorni: "
-                  + ", ".join(f"#{t['id']} ({g} g)" for t, g in vecchi)
-                  + ("" if args.prova else ". Per riaprirne uno: arturo todo riprendi ID"))
+            print(f"{verbo} {len(vecchi)} todo di Claude fermi da più di {args.giorni} giorni"
+                  + (":" if args.prova else ". Per riaprirne uno: arturo todo riprendi ID"))
+            for t, g in vecchi:
+                print(f"  #{t['id']} {t['titolo']} ({t['progetto']}, {g} g)")
         return 0
 
     if cmd == "chiudi":
@@ -749,7 +750,7 @@ COMANDI = {
     "fascicolo": ("fascicolo", "il contesto di un progetto in una cartella di file di testo, per un collega o un'altra IA: esporta, importa (con le guardie sui testi altrui)"),
     "riporto": ("riporti", "i rami che /fine ha chiuso da dentro un worktree e che /inizio riporta: segna RAMO, elenco"),
     "contesto": ("contesto", "il contesto di un progetto in una chiamata: git, handoff, todo, scadenze (/inizio)"),
-    "apertura": ("apertura", "le letture della FASE 4 di /inizio insieme: todo del progetto e di generale, git log, pannello"),
+    "apertura": ("apertura", "le letture della FASE 4 di /inizio insieme: todo di generale, git log, pannello"),
     "ripartenza": ("ripartenza", "la ripartenza di /inizio come dati, per la checklist di Volta: scrivi (JSON su stdin)"),
     "progetti": ("progetti", "tutti i progetti che segui, letti dalla memoria che c'è già: cartelle, handoff, stato, fonte dei task (Volta); rinomina VECCHIO NUOVO"),
     "diagnosi": ("diagnosi", "percorsi spariti e file sparsi di un progetto, in sola lettura (/diagnosi)"),

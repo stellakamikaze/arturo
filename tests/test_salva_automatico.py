@@ -27,6 +27,11 @@ SV15 un /fine --rotazione (tool Skill) che poi scrive fase1.sh e coda.sh in ~/.c
 
 Veleno: --avvelena rompe bin/salva-automatico.py (o il punto sorvegliato) nella copia di prova, un punto per caso,
 ed esce 0 solo se ogni rottura fa rosso il suo caso (VELENI del gate).
+SV17 revisione del 12/12/2026 (#7503): coi nomi del plugin (/arturo:inizio, /arturo:fine, /arturo:clear) una
+     sessione senza richieste non lascia niente, come coi nomi corti.
+SV18 un /fine arrivato in fondo alla coda senza handoff (uscita breve a sessione vuota) non lascia un salvataggio.
+     Lo lascia se il /fine è stato interrotto, se la sessione ha scritto un file o se dopo il /fine c'è lavoro.
+SV19 con sei salvataggi automatici dopo, arturo contesto mostra ancora l'ultimo handoff di /fine e lo dà da leggere.
 """
 from __future__ import annotations
 
@@ -45,7 +50,7 @@ from pathlib import Path
 BASH_VERO = shutil.which("bash") or "bash"
 
 CASI = ["SV01", "SV02", "SV03", "SV04", "SV05", "SV06", "SV07", "SV08", "SV09", "SV10", "SV11", "SV12", "SV13", "SV14",
-        "SV15", "SV16"]
+        "SV15", "SV16", "SV17", "SV18", "SV19"]
 SA = "bin/salva-automatico.py"
 # caso -> (file, testo, testo rotto)
 VELENI = {
@@ -65,6 +70,9 @@ VELENI = {
     "SV16": (SA, "    scelto = inizio_noto(richieste)\n    if scelto:", "    scelto = inizio_noto(richieste)\n    if scelto and not cartella:"),
     "SV13": (SA, "                    correzioni_della_sessione(sid, scanner), dopo)", "                    [], dopo)"),
     "SV14": (SA, "    with chiave_sessione(sid):", "    with contextlib.nullcontext():"),
+    "SV17": (SA, "        if nome.replace(\"/arturo:\", \"/\", 1) in COMANDI_MUTI:", "        if nome in COMANDI_MUTI:"),
+    "SV18": (SA, "        if letto[\"fine_completa\"] and not file and not any(lavoro_dopo_fine(letto)):", "        if False:"),
+    "SV19": ("bin/contesto.py", "    if vero and vero not in mostrati:", "    if False:"),
     "SV15": (SA, "vero[len(job):].split(os.sep)[1:2] == [\"tmp\"]:", "False:"),
 }
 MARCA_SV = "- Salvato: in automatico"
@@ -374,6 +382,55 @@ def prova(lab: Lab) -> list:
             or "coda.sh" in testo2:
         rossi.append(f"SV15 tmp del job: auto={[p.name for p in auto]} {r.stdout.strip()!r} {r2.stdout.strip()!r} "
                      f"{testo2[-400:]!r}")
+
+    # SV17: i nomi del plugin
+    def comando(nome: str, args: str = "") -> dict:
+        return utente(f"<command-name>{nome}</command-name>\n<command-args>{args}</command-args>")
+
+    prima = lab.tutti()
+    lab.transcript("s-plugin", [comando("/arturo:inizio", "mio libro"), utente("istruzioni", meta=True),
+                                comando("/arturo:fine"), comando("/arturo:clear")])
+    r = lab.salva("s-plugin", lab.progetto)
+    if lab.tutti() != prima or not r.stdout.startswith("NIENTE"):
+        rossi.append(f"SV17 nomi del plugin: {r.stdout.strip()!r} {r.stderr.strip()[-200:]!r}")
+
+    # SV18: l'uscita breve di /fine, e i tre casi in cui il lavoro si salva lo stesso
+    def coda_di_fine(testo: str) -> list:
+        return [uso("Bash", {"command": 'python3 ~/.claude/bin/fine-coda.py; echo "rc=$?"'}, "c1"),
+                risultato("c1", testo)]
+
+    buona = coda_di_fine("handoff: nessuno\ncoda: config: niente da committare\nrc=0")
+    apre = [comando("/inizio", "mio-libro"), utente("A che punto è il capitolo tre del libro?")]
+    for sid, record, salva in (
+            ("s-breve", apre + [comando("/fine")] + buona, False),
+            ("s-interrotta", apre + [comando("/fine"), utente("[Request interrupted by user]")], True),
+            ("s-coda-rossa", apre + [comando("/fine")] + coda_di_fine("fine-coda: gate ROSSO, niente commit.\nrc=1"), True),
+            ("s-coda-prima", apre + [comando("/fine")] + buona + [comando("/fine")], True),
+            ("s-con-file", apre + [uso("Write", {"file_path": str(scritto)}, "f1"), risultato("f1", "ok"),
+                                   comando("/fine")] + buona, True),
+            ("s-breve-poi", apre + [comando("/fine")] + buona + [utente("Adesso riscrivi la scena del tram")], True)):
+        lab.transcript(sid, record)
+        r = lab.salva(sid, lab.progetto)
+        if r.stdout.startswith("SALVATO") != salva:
+            rossi.append(f"SV18 {sid}: atteso {'SALVATO' if salva else 'NIENTE'}, {r.stdout.strip()!r} "
+                         f"{r.stderr.strip()[-200:]!r}")
+
+    # SV19: l'ultimo handoff di /fine resta nella ripartenza
+    d19 = lab.h / "diario"
+    d19.mkdir()
+    oggi19 = time.strftime("%Y-%m-%d")
+    for ora19, riga, corpo in [("08-00", "", "FINE-VECCHIO"), ("08-30", "", "FINE-VERO")] + \
+            [(f"1{n}-00", MARCA_SV + "\n", f"AUTOMATICO-{n}") for n in range(6)]:
+        (d19 / f"HANDOFF_{oggi19}_{ora19}.md").write_text(
+            f"# Session Handoff\n## Progetto\n- Nome: diario / Status: in progress\n- Sessione: s-{ora19}\n{riga}"
+            f"## Ripartenza\n{corpo}\n## Task Pendenti\nNessun task pendente\n", encoding="utf-8")
+    c = subprocess.run([sys.executable, "-B", str(lab.cl / "bin" / "contesto.py"), "diario"], capture_output=True,
+                       text=True, encoding="utf-8", errors="replace", env=lab.env(), timeout=60, cwd=str(lab.home))
+    leggere = [x for x in c.stdout.splitlines() if "da leggere per intero" in x]
+    if "FINE-VERO" not in c.stdout or "FINE-VECCHIO" in c.stdout or "AUTOMATICO-5" not in c.stdout \
+            or "altri 3 handoff" not in c.stdout or len(leggere) != 2 \
+            or "_15-00.md" not in leggere[0] or "_08-30.md" not in leggere[1]:
+        rossi.append(f"SV19 ultimo /fine: rc={c.returncode} {leggere} {c.stdout[:900]!r} {c.stderr[-200:]!r}")
 
     # SV08: session-end.sh lo lancia
     lab.transcript("s-hook", [utente("chiudi il capitolo tre")])
