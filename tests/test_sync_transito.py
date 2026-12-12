@@ -45,6 +45,9 @@ ST29 /inizio (bin/sync-config.sh) su una macchina migrata porta l'handoff dell'a
      main è fermo per un file modificato, e toglie il segno "pull in corso" (#6483).
 ST30 --prima-del-pull riporta un handoff alla copia di main, poi il pull non parte: --dopo-il-pull rimette la copia
      nuova, e il ramo sync non torna indietro.
+ST31 due macchine cambiano il frontmatter della stessa nota (12/12/2026): ogni chiave esce una volta sola. Gli elenchi
+     si sommano (una voce tolta resta tolta), uno scalare viene dal commit più recente anche se è dell'altra
+     macchina, `metadata:` si unisce allo stesso modo, il corpo tiene le righe di tutte e due.
 ST17 una macchina ferma riceve le note dell'altra senza spingere niente (24/11/2026): passati i 5 minuti
      dall'ultimo fetch (SYNC_TRANSITO_ENTRATA) il giro fa fetch e rebase; dentro i 5 minuti non tocca la rete.
 
@@ -515,6 +518,47 @@ def st21(tmp):
     nota_a = (a.cl / "data/memory/nota.md").read_text(encoding="utf-8")
     if r.returncode != 0 or "riga di b" not in nota_a:
         return f"a non riceve l'unione: rc={r.returncode} {nota_a!r} {r.stdout!r}"
+
+
+NOTA_ST31 = """---
+name: nota
+description: {descrizione}
+alias: [{alias}]
+triggers:
+{triggers}
+metadata:
+  type: project
+  modified: {data}
+updated: {data}
+---
+Testo.
+{corpo}"""
+
+
+def st31(tmp):
+    def nota(descrizione, alias, triggers, data, corpo):
+        return NOTA_ST31.format(descrizione=descrizione, alias=alias, data=data, corpo=corpo,
+                                triggers="\n".join(f"  - {t}" for t in triggers))
+    origin = coppia(tmp)
+    base = nota("prima", 'uno, "due, tre"', ["forno", "mulino"], "2026-11-01", "")
+    a = Macchina(tmp, "a", origin)
+    a.scrivi("data/memory/nota.md", base)
+    a.lancia("--migra")
+    b = Macchina(tmp, "b", origin)
+    b.scrivi("data/memory/nota.md", base)
+    b.lancia("--migra")
+    a.scrivi("data/memory/nota.md", nota("di a", 'uno, "due, tre", da-a', ["forno", "mulino", "l'acqua"], "2026-11-24",
+                                         "riga di a\n"))
+    a.lancia("--giro", env=dict(a.env, SYNC_TRANSITO_MINUTO="0", GIT_AUTHOR_DATE="2026-11-24T10:00:00+0100"))
+    b.scrivi("data/memory/nota.md", nota("di b", 'uno, "due, tre", da-b', ["forno", "vento"], "2026-11-23", "riga di b\n"))
+    r = b.lancia("--giro", env=dict(b.env, SYNC_TRANSITO_MINUTO="0", GIT_AUTHOR_DATE="2026-11-23T09:00:00+0100"))
+    uscita = (b.cl / "data/memory/nota.md").read_text(encoding="utf-8")
+    testa, _, corpo = uscita.partition("\n---\n")
+    attesa = nota("di a", 'uno, "due, tre", da-a, da-b', ["forno", "l'acqua", "vento"], "2026-11-24", "").partition("\n---\n")[0]
+    if r.returncode != 0 or testa != attesa:
+        return f"rc={r.returncode} frontmatter:\n{testa}\natteso:\n{attesa}\n{r.stdout!r}{r.stderr[-300:]!r}"
+    if "riga di a" not in corpo or "riga di b" not in corpo or corpo.count("Testo.") != 1:
+        return f"corpo {corpo!r}"
 
 
 def st22(tmp):
@@ -990,7 +1034,7 @@ CASI = [("ST01", st01), ("ST02", st02), ("ST03", st03), ("ST04", st04), ("ST05",
         ("ST13", st13), ("ST14", st14), ("ST15", st15), ("ST16", st16), ("ST17", st17),
         ("ST18", st18), ("ST19", st19), ("ST20", st20), ("ST21", st21), ("ST22", st22),
         ("ST23", st23), ("ST24", st24), ("ST25", st25), ("ST26", st26), ("ST27", st27), ("ST28", st28),
-        ("ST29", st29), ("ST30", st30),
+        ("ST29", st29), ("ST30", st30), ("ST31", st31),
         ("FY01", fy01), ("FY02", fy02), ("FY03", fy03), ("FY04", fy04), ("FY05", fy05), ("FY06", fy06),
         ("FY07", fy07), ("FY08", fy08), ("FY09", fy09)]
 

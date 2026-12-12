@@ -319,6 +319,22 @@ def test_y03(repo: Path) -> None:
         nomi = [v["nome"] for v in json.loads(lab.arturo("cerca", "basalto ossidiana", "--json").stdout)]
         assert nomi == ["orfana-storia"], f"Y03 una storia senza scheda non si trova: {nomi}"
         assert lab.arturo("cerca", "pytest").returncode == 2, "Y03 una parola sola non viene rifiutata"
+        # 12/12/2026: la ricerca lascia la traccia nel registro, la controprova del banco no; e "qual", raro nelle
+        # note, non porta in cima una nota che c'entra meno.
+        _nota_curata(lab, "reference/casella-certificata.md", "casella-certificata", "la casella certificata dello studio")
+        nota = _nota_curata(lab, "reference/appunti-vari.md", "appunti-vari", "appunti dello studio su tutt'altro")
+        nota.write_text(nota.read_text(encoding="utf-8") + "Qual era il dubbio? Qual era la risposta? Qual studio?\n",
+                        encoding="utf-8")
+        registro = lab.claude / "data" / "memory" / ".melchior-access.log.d"
+
+        def tracce() -> str:
+            return "".join(f.read_text(encoding="utf-8") for f in registro.glob("*.log")) if registro.is_dir() else ""
+        prima = tracce()
+        lab.arturo("cerca", "casella certificata", "--solo-frontmatter")
+        assert tracce() == prima, "Y03 la controprova del banco entra nel registro"
+        trovate = json.loads(lab.arturo("cerca", "qual casella studio", "--json").stdout)
+        assert "casella-certificata.md\trecall\t" in tracce(), f"Y03 la ricerca non lascia traccia: {tracce()!r}"
+        assert not any("qual" in v["parole"] for v in trovate), f"Y03 una parola vuota dà punti: {trovate}"
         r = subprocess.run([sys.executable, "-B", str(lab.claude / "scripts" / "melchior_recall.py"), "compila llvm"],
                            capture_output=True, text=True, encoding="utf-8", env=lab.env, cwd=str(lab.dir), timeout=60)
         assert "~/.claude/projects/-progetto-uno/memory/feedback_pytest.md" in r.stdout, \
@@ -381,6 +397,14 @@ def test_y05(repo: Path) -> None:
         assert any("corta.md" in a["file"] and "MEMORY.md" in a["motivo"] for a in esito["avvisi"]), \
             "Y05 una nota fuori dall'indice non è segnalata"
         assert not any("nota-futura" in e["motivo"] for e in esito["errori"]), "Y05 un [[link]] senza nota è un errore"
+        # Una chiave scritta due volte (12/12/2026): YAML tiene l'ultima e tace. Le righe di un testo non sono chiavi.
+        (lab.mem / "doppia.md").write_text(
+            "---\nname: doppia\ndescription: >\n  nota: uno\n  nota: due\ntype: feedback\nupdated: 2026-12-01\n"
+            "metadata:\n  modified: a\n  sources:\n    - uno\n  modified: b\nupdated: 2026-11-01\n---\n", encoding="utf-8")
+        doppie = [a["motivo"] for a in json.loads(lab.arturo("controlla", "--json").stdout)["avvisi"]
+                  if "doppia.md" in a["file"] and "chiave doppia" in a["motivo"]]
+        assert len(doppie) == 2 and any('"updated"' in m for m in doppie) and any('"metadata.modified"' in m for m in doppie), \
+            f"Y05 una chiave doppia non è segnalata: {doppie}"
         (lab.mem / "_archive").mkdir()
         (lab.mem / "_archive" / "vecchia.md").write_text(
             "---\nname: vecchia\ndescription: d\nsuperseded_by: \"[[feedback_pytest]]\"\n---\n", encoding="utf-8")
@@ -775,6 +799,14 @@ def test_y18(repo: Path) -> None:
                      "come impaginare i preventivi dello studio grafico")
         _nota_curata(lab, "feedback/preventivi-studio-grafico-bis.md", "preventivi-studio-grafico-bis",
                      "come impaginare i preventivi dello studio grafico")
+        # Le storie di due schede e una nota dormiente si somigliano, e non sono coppie da unire (12/12/2026).
+        for nome in ("forno-storia", "mulino-storia"):
+            _nota_curata(lab, f"progetti/{nome}.md", nome, "episodi datati spostati dalla scheda del progetto nella revisione")
+        for nome in ("listino-estivo", "listino-estivo-bis"):
+            f = _nota_curata(lab, f"reference/{nome}.md", nome, "il listino estivo delle consegne in bicicletta")
+            if nome.endswith("bis"):
+                f.write_text(f.read_text(encoding="utf-8").replace("type: reference", "type: reference\nstato: dormiente"),
+                             encoding="utf-8")
         rotta = _nota_curata(lab, "reference/con-link.md", "con-link", "una nota con un link rotto")
         rotta.write_text(rotta.read_text(encoding="utf-8") + "Vedi [qui](manca-del-tutto.md).\n", encoding="utf-8")
         ora = datetime.now()
@@ -804,6 +836,8 @@ def test_y18(repo: Path) -> None:
         assert any("preventivi-studio-grafico.md" in a + b and "preventivi-studio-grafico-bis.md" in a + b
                    for _s, a, b in e["coppie"]), \
             f"Y18 la coppia quasi uguale non è segnalata: {e['coppie']}"
+        assert not any("-storia" in a + b or "listino-estivo" in a + b for _s, a, b in e["coppie"]), \
+            f"Y18 le storie o le note dormienti finiscono fra le coppie: {e['coppie']}"
         assert any("manca-del-tutto.md" in v["motivo"] for v in e["link_rotti"]), \
             f"Y18 il link rotto non è segnalato: {e['link_rotti']}"
 
@@ -1007,6 +1041,33 @@ def test_y21(repo: Path) -> None:
         assert r.returncode == 7, f"Y21 una nota di voce altrui si salva (exit {r.returncode}): {r.stdout}{r.stderr}"
         assert not list((lab.claude / "data" / "memory").rglob("voce-lettere.md")), "Y21 la nota di voce altrui c'è"
 
+        # 12/12/2026: il nome di un progetto con una scheda non è una persona; una parola dentro il nome è un dubbio,
+        # e il nome di chi usa Arturo vale anche da contatto.json o dalle sue parole locali.
+        scheda = lab.claude / "data" / "memory" / "progetti" / "progetto-due-fiumi.md"
+        scheda.parent.mkdir(parents=True, exist_ok=True)
+        scheda.write_text("---\nname: progetto-due-fiumi\ndescription: il festival\ntype: project\ntitolo: Due Fiumi\n"
+                          "alias: [aurora]\n---\nIl festival.\n", encoding="utf-8")
+
+        def salva(nome, testo):
+            return lab.arturo("nota", "--tipo", "feedback", "--nome", nome, "--descrizione", "i testi", "--testo", testo)
+        r = salva("voce-aurora", "Il tono di voce di Aurora: asciutto.")
+        assert r.returncode == 0 and "AVVISO" not in r.stderr, \
+            f"Y21 il nome di un progetto vale come una persona (exit {r.returncode}): {r.stderr}"
+        r = salva("voce-due-fiumi", "La voce di Fiumi resta asciutta.")
+        assert r.returncode == 0 and "Fiumi" in r.stderr, \
+            f"Y21 una parola nel nome di un progetto non dà il solo avviso (exit {r.returncode}): {r.stderr}"
+        uscita = lab.scrivi(lab.mem / "feedback_stile.md", "La voce di Fiumi resta asciutta.").stdout
+        assert "MEMORY-VOCE da guardare" in uscita, f"Y21 l'hook non segna il dubbio: {uscita[:300]}"
+        (lab.claude / "data" / "contatto.json").write_text('{"nome": "Federico Verdi"}', encoding="utf-8")
+        assert "MEMORY-VOCE" not in lab.scrivi(lab.mem / "feedback_stile.md", NOTA_ALTRUI).stdout, \
+            "Y21 il nome in contatto.json vale come un'altra persona"
+        (lab.claude / "data" / "contatto.json").unlink()
+        (lab.claude / "arturo").mkdir(exist_ok=True)
+        (lab.claude / "arturo" / "melchior-stopword.local").write_text("federico\n", encoding="utf-8")
+        assert "MEMORY-VOCE" not in lab.scrivi(lab.mem / "feedback_stile.md", NOTA_ALTRUI).stdout, \
+            "Y21 il nome fra le parole locali vale come un'altra persona"
+        (lab.claude / "arturo" / "melchior-stopword.local").unlink()
+
         (lab.mem / "feedback_lettere.md").write_text(
             "---\nname: feedback-lettere\ndescription: come scrivere le lettere di candidatura\ntype: feedback\n---\n"
             + NOTA_ALTRUI + "\n", encoding="utf-8")
@@ -1090,6 +1151,11 @@ def test_y23(repo: Path) -> None:
         (mem / "feedback" / "stampante-offline.md").write_text(
             "---\nname: stampante-offline\ndescription: la stampante va riaccesa dal pannello\ntype: feedback\n"
             "firma:\n  - \"printer is offline\"\n---\ncorpo\n", encoding="utf-8")
+        (mem / "feedback" / "toner-finito.md").write_text(
+            "---\nname: toner-finito\ndescription: cronaca lunga di un pomeriggio\ntype: feedback\n"
+            "regola: scuoti la cartuccia prima di cambiarla\n"
+            "firma:\n  - \"toner is empty\"\n  - \"BLOCCATO: il toner\"\n  - \"PreToolUse:Bash hook error\"\n"
+            "  - \"this session is isolated in the worktree\"\n---\ncorpo\n", encoding="utf-8")
         (mem / "_archive" / "errori" / "errore-vecchio.md").write_text(
             "---\nname: errore-vecchio\ndescription: il disco esterno va rimontato\ntype: feedback\n"
             "firma:\n  - \"volume not mounted\"\n---\ncorpo\n", encoding="utf-8")
@@ -1105,6 +1171,12 @@ def test_y23(repo: Path) -> None:
         t2 = errore("mount: Volume not mounted")
         assert "errore-vecchio" in t2 and "ARCHIVIATA" in t2, f"Y23 la nota archiviata non arriva marcata: {t2!r}"
         assert errore("qualcosa di nuovo e mai visto", "y23-b") == "", "Y23 un errore senza firma parla"
+        t3 = errore("lp: toner is empty", "y23-d")
+        assert "scuoti la cartuccia" in t3 and "cronaca lunga" not in t3, f"Y23 la regola non vince sulla description: {t3!r}"
+        # Le firme che nessun errore porta: il blocco di un hook PreToolUse non chiama PostToolUseFailure.
+        muti = [v["motivo"] for v in json.loads(lab.arturo("controlla", "--json").stdout)["avvisi"] if "non scatta" in v["motivo"]]
+        assert len(muti) == 2 and any("BLOCCATO" in m for m in muti) and any("hook error" in m for m in muti), \
+            f"Y23 controlla non avvisa sulle firme mute, o avvisa su quelle buone: {muti}"
         assert errore("Printer is offline", "y23-c", env=dict(lab.env, ARTURO_MEMORIA="0")) == "", \
             "Y23 a memoria spenta la firma parla"
     finally:
@@ -1139,14 +1211,20 @@ def test_y24(repo: Path) -> None:
         logd.mkdir(parents=True, exist_ok=True)
         ora = datetime.now()
 
-        def riga(minuti, nome, contesto):
-            return f"{(ora - timedelta(minutes=minuti)).isoformat(timespec='seconds')}\t{nome}\t{contesto}\taltra\n"
+        def riga(minuti, nome, contesto, origine=""):
+            coda = f"\tabcd1234\t{origine}" if origine else ""
+            return f"{(ora - timedelta(minutes=minuti)).isoformat(timespec='seconds')}\t{nome}\t{contesto}\taltra{coda}\n"
         proposte = "".join(riga(600 - i, "salvataggi-casa.md", "prompt") for i in range(30))
         (logd / "altra.log").write_text(proposte, encoding="utf-8")
         domanda = "backup notturno disco esterno"
         r = lab.richiamo(domanda, "y24-c")
         assert "salvataggi-casa.md" in r.stdout, \
             f"Y24 senza letture registrate la nota perde punti lo stesso: {r.stdout!r}"
+        # Una ricerca o una firma le scrive Arturo, non l'hook che registra le letture (12/12/2026).
+        (logd / "altra.log").write_text(riga(900, "stampanti.md", "recall") + riga(890, "stampanti.md", "firma") + proposte,
+                                        encoding="utf-8")
+        r = lab.richiamo(domanda, "y24-l")
+        assert "salvataggi-casa.md" in r.stdout, f"Y24 una ricerca conta come una macchina che registra: {r.stdout!r}"
         (logd / "altra.log").write_text(riga(900, "stampanti.md", "read") + proposte, encoding="utf-8")
         r = lab.richiamo(domanda, "y24-d")
         assert "salvataggi-casa.md" not in r.stdout, f"Y24 una nota proposta 30 volte e mai letta non perde punti: {r.stdout!r}"
@@ -1155,6 +1233,10 @@ def test_y24(repo: Path) -> None:
                                         encoding="utf-8")
         r = lab.richiamo(domanda, "y24-g")
         assert "salvataggi-casa.md" not in r.stdout, f"Y24 un grep azzera il conto come una lettura: {r.stdout!r}"
+        (logd / "altra.log").write_text(riga(900, "stampanti.md", "read") + proposte
+                                        + riga(560, "salvataggi-casa.md", "read", "sub"), encoding="utf-8")
+        r = lab.richiamo(domanda, "y24-m")
+        assert "salvataggi-casa.md" not in r.stdout, f"Y24 la lettura di un subagent azzera il conto: {r.stdout!r}"
         (logd / "altra.log").write_text(riga(900, "stampanti.md", "read") + proposte
                                         + riga(560, "salvataggi-casa.md", "read") + riga(5, "salvataggi-casa.md", "prompt"),
                                         encoding="utf-8")
@@ -1177,8 +1259,14 @@ def test_y24(repo: Path) -> None:
         assert "errore-comune-salvataggi.md" in r.stdout, \
             f"Y24 una nota di errori/ perde punti per le proposte non lette: {r.stdout!r}"
         (logd / "altra.log").write_text(riga(900, "stampanti.md", "read") + proposte
-                                        + riga(560, "salvataggi-casa.md", "grep") + riga(5, "salvataggi-casa.md", "prompt"),
-                                        encoding="utf-8")
+                                        + "".join(riga(560, "salvataggi-casa.md", c) for c in ("grep", "firma", "recall"))
+                                        + riga(560, "salvataggi-casa.md", "read", "sub")
+                                        + riga(5, "salvataggi-casa.md", "prompt"), encoding="utf-8")
+        pr = json.loads(lab.arturo("igiene", "--prova", "--json").stdout).get("precisione") or {}
+        assert not pr.get("lette"), f"Y24 grep, firma, recall o un subagent contano come letture: {pr}"
+        (logd / "altra.log").write_text(riga(900, "stampanti.md", "read") + proposte
+                                        + riga(560, "salvataggi-casa.md", "bash-read", "main")
+                                        + riga(5, "salvataggi-casa.md", "prompt"), encoding="utf-8")
 
         (mem / "reference" / "manuale-lungo.md").write_text(
             "---\nname: manuale-lungo\ndescription: il manuale\ntype: reference\n---\n" + "riga del manuale\n" * 2000,
@@ -1303,11 +1391,20 @@ def test_y26(repo: Path) -> None:
         assert "tosta il pistacchio" in r.stdout and "parola00" not in r.stdout, \
             f"Y26 il campo regola: non vince sulla description: {r.stdout!r}"
 
-        # Una nota già linkata nel CLAUDE.md della persona è già nel contesto fisso.
+        # Una nota solo linkata nel CLAUDE.md si propone; con `nel_claude_md: true` la regola intera è già là
+        # (12/12/2026). Senza il link nel CLAUDE.md il campo non basta.
         (lab.claude / "CLAUDE.md").write_text("- La ricetta: [[ricetta-zafferano]]\n", encoding="utf-8")
         r = lab.richiamo("zafferano pistacchio mandorla", "y26-f")
+        assert "ricetta-zafferano" in r.stdout, f"Y26 una nota solo linkata nel CLAUDE.md non esce: {r.stdout!r}"
+        nota = mem / "feedback" / "ricetta-zafferano.md"
+        senza = nota.read_text(encoding="utf-8")
+        nota.write_text(senza.replace("type: feedback\n", "type: feedback\nnel_claude_md: true\n"), encoding="utf-8")
+        r = lab.richiamo("zafferano pistacchio mandorla", "y26-i")
         assert "ricetta-zafferano" not in r.stdout, f"Y26 una nota del CLAUDE.md torna nel richiamo: {r.stdout!r}"
         (lab.claude / "CLAUDE.md").unlink()
+        r = lab.richiamo("zafferano pistacchio mandorla", "y26-l")
+        assert "ricetta-zafferano" in r.stdout, f"Y26 il campo nel_claude_md vale anche senza il link: {r.stdout!r}"
+        nota.write_text(senza, encoding="utf-8")
 
         # Taglio relativo: 4 punti contro gli 11 della prima restano fuori.
         _nota_y26(mem, "nota-debole", "zafferano", "solo pistacchio")
@@ -1530,14 +1627,31 @@ VELENI = (
     ("Y24", [("hooks/melchior_match.py", "            conto.pop(nome, None)\n", "            pass\n")],
      "non riporta la nota"),
     ("Y24", [("bin/memoria.py", '"precisione": precisione_richiamo(ora)', '"precisione": None')], "non dice la precisione"),
-    ("Y24", [("hooks/melchior_match.py", 'AZZERANO = LETTURE - {"grep"}', "AZZERANO = LETTURE")], "un grep azzera"),
+    ("Y24", [("hooks/melchior_match.py", 'LETTURE = frozenset({"read", "bash-read"})',
+              'LETTURE = frozenset({"read", "bash-read", "grep"})')], "un grep azzera"),
+    ("Y24", [("hooks/melchior_match.py", 'REGISTRANO = LETTURE | {"grep"}', 'REGISTRANO = LETTURE | {"grep", "recall"}')],
+     "conta come una macchina che registra"),
+    ("Y24", [("hooks/melchior_match.py", '                    if len(p) >= 6 and p[5] == "sub":\n                        continue\n', "")],
+     "di un subagent azzera"),
     ("Y24", [("hooks/melchior_match.py", "                    if riga in viste:\n                        continue\n", "")],
      "righe doppie"),
     ("Y24", [("hooks/memory-retrieve.py", "        if mm.penalizzabile(p):", "        if mm.in_memory_dir(p):")],
      "una nota di errori/ perde punti"),
-    ("Y24", [("bin/memoria.py", 'not p.stem.endswith("-storia")', 'True'),
-             ("bin/memoria.py", '"stato") or "").strip("\\"\'") != "dormiente"', '"stato") or "") != "mai"')],
+    ("Y24", [("bin/memoria.py", "SOGLIA_PESANTE and not a_riposo(p, frontmatter(leggi(p))[0]):", "SOGLIA_PESANTE:")],
      "dividere una storia"),
+    ("Y18", [("bin/memoria.py", "        if a_riposo(p, fm):\n            continue\n", "")], "finiscono fra le coppie"),
+    ("Y03", [("bin/memoria.py", "    if not a.solo_frontmatter:", "    if True:")], "entra nel registro"),
+    ("Y03", [("bin/memoria.py", '[p for _s, p, _fm, _c in risultati], "recall")', '[], "recall")')], "non lascia traccia"),
+    ("Y03", [("scripts/melchior_recall.py", "if w not in VUOTE]", "]")], "una parola vuota"),
+    ("Y05", [("hooks/melchior_match.py", "           for k in chiavi_doppie(righe)]", "           for k in []]")],
+     "chiave doppia"),
+    ("Y21", [("hooks/memory-write-scanner.py", "    interi, parole = _nomi_progetti() if progetti is None else progetti\n",
+              "    interi, parole = set(), set()\n")], "il nome di un progetto vale"),
+    ("Y21", [("hooks/memory-write-scanner.py", "        nomi.update(_mm._parole_locali(", "        nomi.union(_mm._parole_locali(")],
+     "fra le parole locali"),
+    ("Y23", [("hooks/memory-firma.py", 'mm.campo(fm, "regola") or mm.campo(fm, "description")', 'mm.campo(fm, "description")')],
+     "la regola non vince"),
+    ("Y23", [("bin/memoria.py", "            if FIRMA_MUTA.search(str(f)):", "            if False:")], "firme mute"),
     ("Y23", [("hooks/memory-firma.py", '    e = payload.get("error")', '    e = payload.get("tool_response")')],
      "la firma non trova la nota"),
     ("Y25", [("hooks/melchior_match.py", "                    mappa[ultima].append(_scalare(f[1:].strip()))\n",
@@ -1549,7 +1663,9 @@ VELENI = (
     ("Y26", [("hooks/memory-retrieve.py", 're.sub(r"\\s+\\S*$", "", testo[:n])', "testo[:n]")], "fine parola"),
     ("Y26", [("hooks/memory-retrieve.py", 'mm.campo(fm, "regola") or mm.campo(fm, "description")',
               'mm.campo(fm, "description")')], "regola: non vince"),
-    ("Y26", [("hooks/memory-retrieve.py", " and p.stem not in fissi]", "]")], "CLAUDE.md torna"),
+    ("Y26", [("hooks/memory-retrieve.py", " and not regola_in_contesto(p, fm, fissi)]", "]")], "CLAUDE.md torna"),
+    ("Y26", [("hooks/memory-retrieve.py", "    return p.stem in linkate and str(", "    return p.stem in linkate or str(")],
+     "solo linkata nel CLAUDE.md"),
     ("Y26", [("hooks/memory-retrieve.py", "soglia = scored[0][0] * TAGLIO_RELATIVO", "soglia = 0")],
      "sotto il 60%"),
     ("Y26", [("hooks/memory-retrieve.py",

@@ -52,11 +52,13 @@ di passaggio vanno sul ramo `sync`.
 - **Gli stessi merge driver.** Il ramo sync legge lo stesso `.gitattributes` di `main` e copia da `main`
   la config dei driver: `stati.json` e i registri si uniscono senza conflitti.
 - **I conflitti si risolvono da soli** (24/11/2026). Se due macchine cambiano lo stesso file, il rebase non
-  si ferma più. Una nota di `data/memory` tiene le righe di tutte e due le versioni, e qualche riga può
-  uscire doppia. Se una macchina l'ha cancellata e l'altra cambiata, resta la cambiata. Un handoff, e ogni
+  si ferma più. Una nota di `data/memory` unisce le righe in testa chiave per chiave (12/12/2026): gli
+  elenchi (`alias`, `triggers`) si sommano, un valore solo (`description`, `updated`) viene dalla versione più
+  recente, e nessuna chiave esce due volte. Il corpo tiene le righe di tutte e due le versioni, e lì qualche
+  riga può uscire doppia. Se una macchina l'ha cancellata e l'altra cambiata, resta la cambiata. Un handoff, e ogni
   altro file, prende la versione scritta per ultimo, secondo la data d'autore del commit. La versione che
   perde resta nella storia del ramo. Prima il giro usciva 4 a ogni minuto: il 24/11 un Mac ha tenuto fermi
-  20 commit. Caso ST21 del banco.
+  20 commit. Casi ST21 e ST31 del banco.
 - **Un file coi segni di conflitto si ferma** (24/11/2026). Se fra le righe nuove di un file ci sono le righe
   `<<<<<<<` e `>>>>>>>`, di solito lasciate da un merge fermo a metà, il commit non parte (exit 4) e il giro
   nomina il file. Spinto, il file rotto arriverebbe a tutte le macchine: `stati.json` non si leggerebbe più.
