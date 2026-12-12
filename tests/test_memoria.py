@@ -640,6 +640,12 @@ def test_y15(repo: Path) -> None:
     riempitivo = " ".join(f"parola{i:06d}" for i in range(18_000))
     parole = mr.parole_del_prompt(riempitivo + " " + DOMANDA)
     assert len(parole) < 400 and "pytest" in parole, f"Y15 tetto assente o coda persa: {len(parole)} parole"
+    # L'indice (12/12/2026) risponde come il confronto parola per parola: uguale, inizio di almeno 4 lettere, o radice di 6.
+    voci_y15 = "non nonna auto automode sollecitare sollecito solle via viale sì casa case perché".split()
+    for tok in voci_y15:
+        for w in voci_y15:
+            atteso = tok == w or (len(tok) >= 4 and (w.startswith(tok) or (len(tok) >= 6 and w.startswith(tok[:6]))))
+            assert (mr.mm._ago(tok) in mr.mm._indice({w})) == atteso, f"Y15 l'indice sbaglia {tok!r} contro {w!r}"
     lab = Lab(repo)
     try:
         lab.arturo("accendi")
@@ -1675,11 +1681,11 @@ VELENI = (
      "seconde scelte salgono"),
     ("Y26", [("hooks/memory-retrieve.py", "if x[0] >= soglia][:MAX_SUGGEST]", "if x[0] >= soglia]")],
      "più di 3"),
-    ("Y27", [("hooks/melchior_match.py", "    if tok in parole:\n        return True\n",
-              "    if any(tok in w for w in parole):\n        return True\n")], "pezzo in mezzo"),
-    ("Y27", [("hooks/melchior_match.py", "    radice = tok[:RADICE] if len(tok) >= RADICE else None\n",
-              "    radice = None\n")], "radice di 6 lettere"),
-    ("Y27", [("hooks/melchior_match.py", "    pesi = pesi_rarita(tokens, note)\n", "    pesi = None\n")],
+    ("Y27", [("hooks/melchior_match.py", "                out.add(w[:n])\n",
+              "                out.update(w[i:i + k] for i in range(len(w)) for k in range(3, RADICE + 1))\n")], "pezzo in mezzo"),
+    ("Y27", [("hooks/melchior_match.py", "    return tok[:RADICE]\n",
+              "    return tok\n")], "radice di 6 lettere"),
+    ("Y27", [("hooks/melchior_match.py", "    pesi = pesi_rarita(tokens, chiavi)\n", "    pesi = None\n")],
      "pesa come una rara"),
     ("Y28", [("hooks/memory-comando.py", "        if re.search(r, comando, re.I):", "        if r == comando:")],
      "non porta la regola"),

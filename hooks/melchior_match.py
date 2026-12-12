@@ -724,21 +724,32 @@ RADICE = 6     # due parole con le prime 6 lettere uguali sono la stessa parola 
 PREFISSO = 4   # una parola del prompt di almeno 4 lettere vale anche come inizio ("auto" in "automode")
 
 
-def colpisce(tok, parole):
-    """La parola del prompt sta fra le parole della chiave: intera, come inizio di una parola, o con la
-    stessa radice di 6 lettere (9/12/2026). Mai come pezzo in mezzo a un'altra parola."""
-    if tok in parole:
-        return True
-    if len(tok) < PREFISSO:
-        return False
-    radice = tok[:RADICE] if len(tok) >= RADICE else None
+def _indice(parole):
+    """Le parole di una chiave, pronte per il confronto: intere sotto le 4 lettere, poi le prime 4, 5 e 6.
+    Una parola del prompt colpisce se _ago(tok) sta qui dentro: intera, come inizio di una parola, o con la
+    stessa radice di 6 lettere (9/12/2026). Mai come pezzo in mezzo a un'altra parola. Fino al 12/12/2026 le
+    parole si scorrevano una per una, e con 869 note un messaggio lungo aspettava 2 secondi."""
+    out = set()
     for w in parole:
-        if w.startswith(tok) or (radice and len(w) >= RADICE and w.startswith(radice)):
-            return True
-    return False
+        if len(w) < PREFISSO:
+            out.add(w)
+        else:
+            for n in range(PREFISSO, min(len(w), RADICE) + 1):
+                out.add(w[:n])
+    return out
 
 
-def score_detail(fm, tokens, body="", pesi=None):
+def _ago(tok):
+    return tok[:RADICE]
+
+
+def _chiavi(fm):
+    """Gli indici di triggers, name e description di una nota: li usano pesi_rarita e score_detail."""
+    return (_indice(_trigger_words(fm)), _indice(_parole(str(campo(fm, "name") or "").lower())),
+            _indice(_parole(str(campo(fm, "description") or "").lower())))
+
+
+def score_detail(fm, tokens, body="", pesi=None, chiavi=None, basta=None):
     """Ritorna (score, set_di_token_distinti_che_hanno_matchato).
 
     trigger-word +3 · name +2 · description +1 · answers +1 (al massimo +2) · body +1 (al massimo +2).
@@ -747,12 +758,12 @@ def score_detail(fm, tokens, body="", pesi=None):
     lo calcola rank): una parola che sta in metà delle note vale poco. Il set di token distinti serve a distinguere "1 token che colpisce piu' campi"
     (score alto ma segnale debole, es. una parola comune) da "piu' token che convergono"
     (segnale forte). memory-retrieve richiede >=2 token distinti.
+    `basta` (lo passa rank) ferma la ricerca nel corpo quando il corpo ha già dato i suoi 2 punti e i token
+    distinti sono almeno `basta`: il punteggio non cambia, il set può avere qualche parola in meno.
     """
     if not isinstance(fm, dict):
         return 0, set()
-    trig = _trigger_words(fm)
-    name = _parole(str(campo(fm, "name") or "").lower())
-    desc = _parole(str(campo(fm, "description") or "").lower())
+    trig, name, desc = chiavi or _chiavi(fm)
     answers = " ".join(str(a) for a in _lista(campo(fm, "answers"))).lower()
     body_l = body.lower() if body else ""
     s = 0
@@ -761,16 +772,17 @@ def score_detail(fm, tokens, body="", pesi=None):
     matched = set()
     for tok in tokens:
         hit = 0
-        if colpisce(tok, trig):
+        ago = _ago(tok)
+        if ago in trig:
             hit += 3
-        if colpisce(tok, name):
+        if ago in name:
             hit += 2
-        if colpisce(tok, desc):
+        if ago in desc:
             hit += 1
         if answers and tok in answers:
             answers_hits += 1
             matched.add(tok)
-        if body_l and tok in body_l:
+        if body_l and not (basta is not None and body_hits >= 2 and len(matched) >= basta) and tok in body_l:
             body_hits += 1
             if not hit:
                 matched.add(tok)
@@ -901,21 +913,23 @@ RARA = 0.02  # una parola che sta nelle chiavi di al massimo il 2% delle note pe
 RARA_MIN = 3  # e comunque una parola che sta in al massimo 3 note
 
 
-def pesi_rarita(tokens, note):
+def pesi_rarita(tokens, chiavi):
     """{parola: peso in (0, 1]}: l'idf della parola sulle chiavi delle note (name, description, triggers),
     diviso l'idf di una parola che sta nel RARA delle note. È l'idea del BM25 di melchior_recall, ridotta
     a un fattore: le parole rare tengono i loro punti, quelle che stanno ovunque ("sessione", "sistema",
-    "progetto") ne perdono fino a quasi tutti. Il corpo non conta: lì una parola comune è normale."""
+    "progetto") ne perdono fino a quasi tutti. Il corpo non conta: lì una parola comune è normale.
+    `chiavi` è la lista di _chiavi() delle note."""
     import math
-    n = len(note)
+    n = len(chiavi)
     if not n or not tokens:
         return {}
     df = dict.fromkeys(tokens, 0)
-    for _p, fm, _b in note:
-        chiavi = _trigger_words(fm) | _parole(str(campo(fm, "name") or "").lower()) \
-            | _parole(str(campo(fm, "description") or "").lower())
-        for tok in tokens:
-            if colpisce(tok, chiavi):
+    aghi = {}  # ago -> le parole del messaggio che lo cercano
+    for tok in df:
+        aghi.setdefault(_ago(tok), []).append(tok)
+    for trig, name, desc in chiavi:
+        for ago in aghi.keys() & (trig | name | desc):
+            for tok in aghi[ago]:
                 df[tok] += 1
     soglia = max(RARA_MIN, RARA * n)  # con poche note ogni parola sembra comune: sotto la soglia pesa pieno
     pieno = math.log(1 + n / (soglia + 0.5))
@@ -929,10 +943,11 @@ def rank(tokens, memory_dir=None, want_body=False, min_score=1, min_distinct=1):
     min_distinct=2 (retrieve) scarta i match da un solo token che colpisce piu' campi.
     """
     note = list(iter_notes(memory_dir, want_body=want_body))
-    pesi = pesi_rarita(tokens, note)
+    chiavi = [_chiavi(fm) for _p, fm, _body in note]
+    pesi = pesi_rarita(tokens, chiavi)
     scored = []
-    for p, fm, body in note:
-        s, matched = score_detail(fm, tokens, body=body, pesi=pesi)
+    for (p, fm, body), sue in zip(note, chiavi):
+        s, matched = score_detail(fm, tokens, body=body, pesi=pesi, chiavi=sue, basta=min_distinct)
         if s >= min_score and len(matched) >= min_distinct:
             scored.append((s, p, fm))
     scored.sort(key=lambda x: (-x[0], x[1].name, str(x[1])))
