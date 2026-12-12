@@ -22,9 +22,11 @@ La rotazione è il secondo tempo, anche se il passo dopo chiede la persona (vedi
 - **Fasi del fine leggero:** FASE 1, poi 2, 3 senza `structural-completeness-reviewer`, 4, 5, 7 solo se è
   cambiato un fatto durevole del progetto o se il progetto non ha ancora la scheda, 8, e la 9 con `python3 $ARTURO_CODICE/bin/fine-coda.py --leggero`.
   Saltano la FASE 6 (la retention aspetta il fine completo) e la FASE 10.
-- **Un handoff per giornata.** Prima del blocco della FASE 4 cerca nel mirror l'ultimo handoff con
-  `- Rotazione: <oggi>`: se c'è, riscrivi quello e aggiorna la sua riga `- Sessione:`. Se non c'è, il
-  nuovo handoff porta `- Rotazione: <AAAA-MM-GG>` sotto `- Sessione:`.
+- **Un handoff per giornata e per filone.** Prima del blocco della FASE 4 lancia
+  `python3 $ARTURO_CODICE/bin/fine-assorbi.py --rotazione --slug "<slug>" --filone "<filone>"`, col filone della riga
+  `- Filone:` che scriverai (senza filone togli l'opzione). Con `RISCRIVI: <file>` leggi quel file, tieni le sue
+  decisioni e i vicoli ciechi che valgono ancora, riscrivilo e aggiorna la riga `- Sessione:`. Con `NUOVO` ne
+  nasce uno, con `- Rotazione: <AAAA-MM-GG>` sotto `- Sessione:`. Non riscrivere mai l'handoff di un altro filone.
 - **Il piano sopravvive al /clear.** Se la sessione lavora su un piano, l'handoff porta
   `- Piano: <percorso in ~/.claude/plans/> · step <N> di <M> fatto`, e la Ripartenza nomina lo step dopo.
 - **Le note si salvano anche qui, e si annunciano dopo.** Nel fine leggero la FASE 8 salva le note nuove

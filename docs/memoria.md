@@ -27,10 +27,16 @@ Ogni cosa ricordata è una nota: un file di testo con poche righe in testa e il 
   che scrivi tu. `/inizio` la rilegge anche se apri Claude dalla home, e all'avvio Arturo la indica a
   Claude. `arturo memoria scheda <progetto>` te la mostra.
 - Se chiudi una sessione senza `/fine`, Arturo salva da solo cosa stavi facendo: le ultime richieste,
-  i file scritti e il lavoro rimasto aperto. Non usa Claude e non decide niente: legge solo la
-  conversazione. Una richiesta con dentro una password non viene copiata. Al prossimo `/inizio` lo
-  vedi in cima, e il primo `/fine` lo completa senza farne un doppione. Una sessione senza richieste
-  né file non lascia niente, e a memoria spenta il salvataggio non parte.
+  l'ultima risposta di Claude, i file scritti e il lavoro rimasto aperto. Non usa Claude e non decide niente:
+  legge solo la conversazione. Una richiesta o una risposta con dentro una password non viene copiata. Al
+  prossimo `/inizio` lo vedi in cima, e il primo `/fine` lo completa senza farne un doppione. Una sessione senza
+  richieste né file non lascia niente, e a memoria spenta il salvataggio non parte.
+- Vale anche fuori da un progetto, per esempio dalla home o da una cartella di documenti. Quei lavori stanno in
+  `data/handoffs/senza-progetto/`, gli ultimi 30. Quando riapri Claude nella home, Arturo gli indica gli ultimi tre
+  della settimana; in un'altra cartella, quelli fatti lì.
+- Se scrivi "dove eravamo rimasti col preventivo di Rossi?", Arturo cerca anche nei lavori salvati e indica a
+  Claude i due più vicini. Vale per un messaggio breve con una frase come "dove eravamo", "a che punto siamo",
+  "riprendiamo" o "ti ricordi".
 - A fine sessione `/fine` salva da solo le note nuove, senza chiederti niente, e nella chiusura te
   le elenca: "Ho ricordato: 1. … 2. …". Se una non ti serve, scrivi "togli" e il numero: la nota va
   nell'archivio (`data/memory/_archive/`), non viene cancellata. Se una nota nuova parla di una cosa
@@ -40,16 +46,19 @@ Ogni cosa ricordata è una nota: un file di testo con poche righe in testa e il 
   Arturo non propone a Claude da 90 giorni diventa dormiente: lo segna una riga in testa, il file non
   si sposta, e Arturo continua a proporla quando c'entra. La prima volta che torna proposta, l'igiene
   dopo toglie il segno. L'igiene segnala anche i collegamenti rotti e le note quasi uguali, che
-  conviene unire, e lo fa senza Claude e senza cancellare niente.
+  conviene unire (le storie e le note `stato: dormiente` restano fuori), e lo fa senza Claude e senza cancellare niente.
 - L'igiene dice anche la precisione del richiamo: quante note proposte Claude ha poi letto nella
   settimana. Una nota che Arturo propone tante volte e Claude non apre mai perde punti: un punto ogni
   10 proposte senza lettura, al massimo tre, e solo per le proposte degli ultimi 30 giorni. La prima
-  lettura azzera il conto, una ricerca con grep no. Due righe uguali del registro contano una volta.
+  lettura azzera il conto. Vale come lettura solo la nota aperta nella tua sessione: una ricerca con grep,
+  un suggerimento di Arturo o la lettura di un subagent no. Due righe uguali del registro contano una volta.
   Le note di `errori/` non perdono punti: la loro regola arriva già nella riga del richiamo. Le
   letture le registra un hook della persona: senza, il conto non parte.
 - Quando un comando fallisce, Arturo guarda il testo dell'errore. Se una nota porta quel testo nel
   campo `firma:`, Arturo dice a Claude dov'è la lezione già scritta, una volta per sessione. Così lo
-  stesso errore non si risolve da capo ogni volta. Col campo `comando:` la lezione arriva prima del
+  stesso errore non si risolve da capo ogni volta. La firma vale solo se il comando è partito e ha fallito:
+  un comando fermato da una guardia ("BLOCCATO: ...", "hook error") o un input non valido non la fanno
+  scattare, e `arturo memoria controlla` te lo dice. Col campo `comando:` la lezione arriva prima del
   comando. Valgono le note di tutte le cartelle della memoria, anche quelle che Claude Code scrive nei progetti.
 - Ogni nota che Claude scrive passa da un controllo. Se dentro c'è una password, o un testo che
   prova a dare ordini a Claude di nascosto, Claude riceve un avviso. La nota resta scritta, e Claude la può correggere.
@@ -92,7 +101,11 @@ I preventivi partono dal modello dell'anno scorso, con le tariffe del listino.
   Claude Code scrive il tipo anche dentro `metadata:`, e vale lo stesso.
 - Facoltativi: `alias` (altri nomi del progetto), `cartella` (dove sta il progetto), `triggers`
   (parole che devono richiamare la nota), `firma` (pezzi esatti di un messaggio d'errore, almeno 8
-  caratteri: quando un comando fallisce con quel testo, Arturo propone la nota).
+  caratteri: quando un comando fallisce con quel testo, Arturo propone la nota), `comando` (espressioni
+  regolari su un comando Bash: la nota arriva prima che parta), `regola` (la regola in una riga, fino a 220
+  caratteri: Arturo la mostra al posto di `description`, che può restare più lunga), `nel_claude_md: true`
+  (la regola intera sta già nel tuo `CLAUDE.md`, che ha il link `[[nome]]`: Arturo non propone la nota.
+  Col solo link la propone).
 
 Il campo `answers` (le domande a cui la nota risponde, una convenzione di chi mantiene Arturo) pesa
 al massimo due punti, come il corpo: una lista lunga non fa uscire la nota a ogni messaggio.
@@ -109,8 +122,8 @@ La scheda finisce con un collegamento alla storia, `[[<nome>-storia]]`.
 
 Una nota nuova scritta in `~/.claude/data/memory/` va da sola nella cartella del suo tipo: `user`
 in `profilo/`, `feedback` in `feedback/`, `project` in `progetti/`, `reference` in `reference/`.
-`arturo memoria controlla` trova le note senza queste righe, le righe che non si leggono e i
-collegamenti rotti.
+`arturo memoria controlla` trova le note senza queste righe, le righe che non si leggono, le chiavi
+scritte due volte e i collegamenti rotti.
 Un `[[nome]]` senza nota non è un errore. Se la nota sta in `_archive/`, il controllo lo mette fra le
 archiviate e mostra il successore, quando la nota ne ha uno (`superseded_by` o `unito_in`). Gli altri
 link senza nota restano "da scrivere".

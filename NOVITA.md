@@ -13,6 +13,83 @@ modo di lavorare.
 
 ---
 
+## 2026-12-12 — Il contatore dei dati d'uso dice il vero
+
+**Cosa cambia**:
+- Se tenevi già `~/.claude` in un tuo repository git, il plugin lo prendeva per un sì ai dati d'uso. Ora non parte
+  niente finché non rispondi, e Arturo te lo chiede una volta.
+- Quando cambia cosa esce, prima lo leggi e poi parte: l'avvio che te lo dice non manda gli eventi. Uno script che usa
+  `claude -p` non consuma più l'avviso al posto tuo.
+- Il conto delle note proposte e aperte torna giusto: dalla 0.2.32 valeva sempre zero.
+- Sul server un giorno d'uso è un giorno in cui c'eri tu. Le rotazioni e le sessioni aperte da sole non contano più, e
+  chi torna dopo una pausa non risulta attivo tutto in un giorno. Cosa esce dal tuo computer non cambia.
+
+**Il principio dietro**: un numero sbagliato è peggio di nessun numero, perché decide cosa correggere.
+
+---
+
+## 2026-12-12 — Arturo ritrova i lavori che non hai chiuso con /fine
+
+**Cosa cambia**:
+- Se chiudi una sessione senza `/fine` fuori da un progetto (dalla home, da una cartella di documenti), il lavoro
+  resta salvato. Quando torni lì, Arturo indica a Claude cosa stavi facendo. Prima non restava niente.
+- Il salvataggio automatico tiene anche l'ultima risposta di Claude, con il risultato e la domanda rimasta aperta.
+  Prima teneva solo le tue richieste e i nomi dei file.
+- "Dove eravamo rimasti col preventivo di Rossi?" ora cerca anche nei lavori salvati, non solo nelle note.
+- Due `/fine` nello stesso minuto non si sovrascrivono più neanche mentre scrivono, e un lavoro salvato lo riprende
+  una sessione sola (seguito della segnalazione n. 122).
+
+**Il principio dietro**: chi torna su un lavoro non deve ricordarsi un comando per ritrovarlo. Cosa resta sul tuo
+computer e come lo spegni è in `docs/privacy.md`.
+
+---
+
+## 2026-12-12 — Il lavoro programmato e le decisioni non si perdono più
+
+**Cosa cambia**:
+- `/inizio` non scarta più un todo di Claude che ha una data davanti. Quelli in "più avanti" escono dopo 90 giorni,
+  non dopo 30. Quando qualcosa esce, leggi il titolo e il progetto, non solo il numero.
+- Due lavori diversi sullo stesso progetto nello stesso giorno tengono ognuno il suo handoff. Prima la rotazione del
+  secondo poteva cancellare decisioni e vicoli ciechi del primo.
+- Se chiudi con `/fine` una sessione senza niente da salvare, Arturo non ti dice più "l'ultima volta non hai chiuso
+  con /fine".
+- L'ultimo handoff scritto con `/fine` resta in vista in `/inizio` e nell'archivio, anche dopo molte sessioni chiuse
+  senza.
+- `/inizio` non stampa più due volte l'elenco dei todo.
+
+**Il principio dietro**: nel dubbio si tiene. Un handoff in più si unisce in un minuto, uno riscritto non torna.
+
+---
+
+## 2026-12-12 — La memoria conta e unisce meglio le note
+
+**Cosa cambia**:
+- Due computer che cambiano la stessa nota non lasciano più una riga in testa scritta due volte: gli elenchi si
+  sommano, un valore solo viene dalla versione più recente. `arturo memoria controlla` segnala le chiavi doppie.
+- Una nota solo citata nel tuo `CLAUDE.md` torna fra le proposte. Se la regola intera sta già lì, scrivi
+  `nel_claude_md: true` in testa alla nota.
+- Una preferenza sulla tua voce, o sul tono di un tuo progetto, non viene più scambiata per quella di un'altra persona.
+- Il campo `regola:` vale anche quando un comando fallisce, e `controlla` avvisa sulle firme che non scattano mai.
+- L'igiene non propone più di unire le storie dei progetti, e la precisione conta solo le note aperte davvero.
+- `arturo memoria cerca` lascia traccia nel registro e non dà più punti a parole come "qual" e "devo".
+
+**Il principio dietro**: la memoria serve se dice una cosa sola e la dice al momento giusto. Una revisione ha trovato
+note con due date opposte, conti gonfiati e lezioni che non arrivavano mai.
+
+---
+
+## 2026-12-12 — L'aggiornamento dice quali impostazioni restano tue
+
+**Cosa cambia**:
+- Se un rilascio cambia la barra in basso, la lingua o lo stile e tu avevi già scelto i tuoi, restano i tuoi.
+  Ora l'avvio dopo l'aggiornamento te lo dice una volta, col comando per prendere quelli di Arturo.
+- Con una config in `CLAUDE_CONFIG_DIR`, l'intestazione di Arturo e l'interruttore delle sue parti leggono quella
+  config, non `~/.claude`.
+
+**Il principio dietro**: una scelta fatta al posto tuo va detta, anche quando ti dà ragione.
+
+---
+
 ## 2026-12-12 — Revisione prima del rilascio: guardie, permessi e sync
 
 **Cosa cambia**:

@@ -7,8 +7,11 @@ guardava il testo dell'errore. Questo sì.
 Una nota della memoria porta nel frontmatter il campo `firma:`, una lista di
 sottostringhe esatte del messaggio d'errore (confronto in minuscolo, almeno 8
 caratteri). Quando un tool fallisce e il testo contiene una firma, l'hook inietta
-il pointer della nota (nome e description, i primi 220 caratteri come
-memory-retrieve), una volta sola per nota e per sessione, al massimo due per errore.
+il pointer della nota (nome e regola, il campo `regola:` o la description, i primi 220
+caratteri come memory-retrieve), una volta sola per nota e per sessione, al massimo due per errore.
+Scatta solo quando il tool è partito e ha fallito: Claude Code non chiama PostToolUseFailure per un
+comando fermato da un hook PreToolUse ("BLOCCATO: ...", "hook error") né per un input che non passa la
+validazione. Per quelli serve `comando:` (memory-comando.py); `arturo memoria controlla` avvisa (12/12/2026).
 Legge tutta data/memory, compreso _archive: una nota archiviata che torna utile
 si dichiara, invece di ri-derivare la lezione. Dall'11/12/2026 legge anche le note
 vive delle altre radici del richiamo (melchior_match.radici): le memory/ dei progetti
@@ -33,6 +36,7 @@ CACHE = mm.CLAUDE_DIR / "cache" / "melchior-firme.json"
 STATE_DIR = mm.CLAUDE_DIR / "session-env"
 DESC_LEN = 220
 MAX_NOTE = 2  # al massimo due pointer per errore
+FORMA = 4  # cambia con le colonne della cache: 4 dal 12/12/2026, la regola prima della description
 
 
 def _stato_dirs():
@@ -47,11 +51,11 @@ def _stato_dirs():
 
 
 def firme():
-    """Lista di (firma minuscola, nome, description, archiviata, percorso breve, percorso), con cache per mtime."""
+    """Lista di (firma minuscola, nome, regola, archiviata, percorso breve, percorso), con cache per mtime."""
     files, stato = _stato_dirs()
     try:
         c = json.loads(CACHE.read_text(encoding="utf-8"))
-        if c.get("stato") == stato and c.get("forma") == 3:
+        if c.get("stato") == stato and c.get("forma") == FORMA:
             return [tuple(x) for x in c["firme"]]
     except Exception:
         pass
@@ -67,11 +71,11 @@ def firme():
         for f in mm._lista(mm.campo(fm, "firma")):
             f = str(f).strip().lower()
             if len(f) >= 8:  # una firma corta matcherebbe errori qualunque
-                out.append((f, p.stem, str(mm.campo(fm, "description") or "")[:DESC_LEN],
+                out.append((f, p.stem, str(mm.campo(fm, "regola") or mm.campo(fm, "description") or "")[:DESC_LEN],
                             "_archive" in p.parts, mm.breve(p), str(p)))
     try:
         CACHE.parent.mkdir(parents=True, exist_ok=True)
-        CACHE.write_text(json.dumps({"stato": stato, "forma": 3, "firme": out}, ensure_ascii=False), encoding="utf-8")
+        CACHE.write_text(json.dumps({"stato": stato, "forma": FORMA, "firme": out}, ensure_ascii=False), encoding="utf-8")
     except OSError:
         pass
     return out

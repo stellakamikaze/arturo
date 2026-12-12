@@ -144,21 +144,19 @@ SLUG=$(python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo contesto --slug 2>/dev/null)
 [ -n "$SLUG" ] || SLUG=$(basename "$(git rev-parse --show-toplevel 2>/dev/null || pwd)" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g')   # senza arturo: il nome della cartella
 HDIR=${CLAUDE_CONFIG_DIR:-~/.claude}/data/handoffs/"$SLUG"
 mkdir -p "$HDIR"
-HANDOFF_FILE="$HDIR/HANDOFF_$(date +%Y-%m-%d_%H-%M).md"
-GIA=$(grep -lx -- "- Sessione: ${CLAUDE_CODE_SESSION_ID:-?}" "$HDIR"/HANDOFF_*.md 2>/dev/null | sort -r | head -1)
-if [ -n "$GIA" ]; then HANDOFF_FILE="$GIA"   # /fine rilanciato riscrive il suo
-elif [ -e "$HANDOFF_FILE" ]; then N=$(python3 ${CLAUDE_PLUGIN_ROOT}/bin/handoff-nome.py "$HDIR") && HANDOFF_FILE="$HDIR/$N"; fi
+N=$(python3 ${CLAUDE_PLUGIN_ROOT}/bin/handoff-nome.py --prenota "$HDIR") || N="HANDOFF_$(date +%Y-%m-%d_%H-%M).md"
+HANDOFF_FILE="$HDIR/$N"   # /fine rilanciato ritrova il suo, un'altra sessione ne prende un altro
 ULTIMO=$(ls "$HDIR"/HANDOFF_*.md 2>/dev/null | sort -r | head -1)
-if [ -z "$GIA" ] && [ -n "$ULTIMO" ] && grep -qx -- "- Salvato: in automatico" "$ULTIMO"; then
-  python3 ${CLAUDE_PLUGIN_ROOT}/bin/fine-assorbi.py --handoff "$ULTIMO" --slug "$SLUG"   # ASSORBI o SOLO LETTURA
+if [ ! -e "$HANDOFF_FILE" ] && [ -n "$ULTIMO" ] && grep -qx -- "- Salvato: in automatico" "$ULTIMO"; then
+  python3 ${CLAUDE_PLUGIN_ROOT}/bin/fine-assorbi.py --handoff "$ULTIMO" --slug "$SLUG" --verso "$HANDOFF_FILE"
 fi
 echo "Handoff: $HANDOFF_FILE"
 ```
 
-**Salvato in automatico.** Le righe `ASSORBI:` e `SOLO LETTURA:` nominano l'handoff di una sessione chiusa
+**Salvato in automatico.** Le righe `ASSORBITO:` e `SOLO LETTURA:` nominano l'handoff di una sessione chiusa
 senza `/fine` (`bin/salva-automatico.py`). Leggilo e porta nel nuovo handoff ciò che vale ancora: richieste,
-file, lavoro aperto. Solo con `ASSORBI:` lancia `mv "<quel file>" "<file stampato dopo Handoff:>"` e scrivi
-lì il modello, senza doppione. Con `SOLO LETTURA:` il file resta com'è: la regola sta in `bin/fine-assorbi.py`.
+ultima risposta, file, lavoro aperto. Con `ASSORBITO:` è già il file stampato dopo "Handoff:": riscrivilo col
+modello. Con `SOLO LETTURA:` il file resta com'è: la regola sta in `bin/fine-assorbi.py`.
 
 **Sessione senza progetto** (`cartella: nessuna` o NON TROVATO): se il lavoro riprende nei giorni dopo,
 leggi `${CLAUDE_PLUGIN_ROOT}/shared/fine-senza-progetto.md` prima del blocco qui sopra. Dice lo slug e l'handoff breve.

@@ -46,3 +46,28 @@ test('una parte spenta non scatta: con ARTURO_PARTI=apri all\'avvio si registra 
   await $.session.start({ cwd: '/progetto', surface: 'terminal', isInteractive: true })
   expect(comandi).toEqual(['apri'])
 })
+
+// Su Windows il mod risolve /profili in C:\profili con le barre rovesce: il confronto usa la forma con /.
+const normale = (p: string) => p.replace(/\\/g, '/').replace(/^[A-Za-z]:/, '')
+
+test('con CLAUDE_CONFIG_DIR la testata e l\'interruttore leggono la config scelta, mai ~/.claude', async ($, on) => {
+  const letti: string[] = []
+  const ambiente: Record<string, string> = { HOME: '/casa', CLAUDE_CONFIG_DIR: '/profili/lavoro' }
+  on('env.get', (_$, e) => ({ value: ambiente[e.name] }) as never)
+  on('fs.read', (_$, e) => {
+    letti.push(normale(e.path))
+    return { value: '' } as never
+  })
+  on('fs.write', (_$, e) => {
+    letti.push(normale(e.path))
+    return { value: undefined } as never
+  })
+  on('command.register', async (_$, e) => ({ value: { command: e.name } }) as never)
+  on('session.start', async (_$, e) => ({ cwd: e.cwd }))
+  await $.session.start({ cwd: '/progetto', surface: 'terminal', isInteractive: true })
+  expect(letti).toContain('/profili/lavoro/arturo/parti.json')
+  expect(letti).toContain('/profili/lavoro/cache/deriva.json')
+  expect(letti).toContain('/profili/lavoro/session-env/aggiornamento.json')
+  expect(letti).toContain('/profili/lavoro/session-env/roadmap-vista.json')
+  expect(letti.filter(x => x.startsWith('/casa/.claude'))).toEqual([])
+})

@@ -1719,7 +1719,8 @@ def _applica_plugin(r: Path) -> int:
         # Col clone l'evento lo scrive aggiorna-applica.sh; col plugin mancava (14/11/2026, #5610).
         _segnala_ostacolo(r, {"versione": versione}, "automatico")
         _esito(r, versione, "APPLICATO", riga[:240],
-               impostazioni=next((x[:400] for x in righe if x.startswith("IMPOSTAZIONI NON APPLICATE")), ""))
+               impostazioni=next((x[:500] for x in righe if x.startswith(
+                   ("IMPOSTAZIONI NON APPLICATE", "IMPOSTAZIONI TENUTE"))), ""))
         return 0
     if rc in (3, 4):
         # Il motivo senza la cornice: l'avvio e la barra hanno già le loro parole.
@@ -1742,10 +1743,25 @@ def _applica_plugin(r: Path) -> int:
     return 1
 
 
+NOMI_TENUTE = {"statusLine": "la barra in basso", "language": "la lingua", "outputStyle": "lo stile delle risposte"}
+
+
+def _tenute(uscita: str) -> str:
+    """Le righe TENUTA di impostazioni.py in una sola. Escono una volta: il blocco scritto dopo toglie il conflitto
+    dal giro seguente, e fino alla 0.2.33 l'aggiornamento le buttava via (#7493)."""
+    voci = re.findall(r"^TENUTA: (\S+) ", uscita, re.M)
+    if not voci:
+        return ""
+    nomi = ", ".join(f"{NOMI_TENUTE[v]} ({v})" if v in NOMI_TENUTE else v for v in voci)
+    return (f"IMPOSTAZIONI TENUTE: Arturo ha una versione nuova di queste voci, ma restano le tue: {nomi}. Per prendere "
+            "quella di Arturo: arturo impostazioni applica --di-arturo <voce>.")
+
+
 def applica_impostazioni(copia: Path) -> str:
     """Le voci di settings.json che il plugin non porta (permessi, regole di blocco, env, autoMode), dal frammento
     della copia appena verificata: senza, un rilascio che aggiungeva una regola deny non arrivava mai (finding 18
-    del 7/11/2026). La riga da dire, vuota se è andato tutto bene."""
+    del 7/11/2026). La riga da dire: IMPOSTAZIONI NON APPLICATE, oppure IMPOSTAZIONI TENUTE con le preferenze
+    rimaste della persona. Vuota se non c'è niente da dire."""
     script = copia / "bin" / "impostazioni.py"
     if not (copia / "impostazioni" / "arturo.json").is_file() or not script.is_file():
         return ""
@@ -1755,7 +1771,7 @@ def applica_impostazioni(copia: Path) -> str:
     except (OSError, subprocess.SubprocessError) as errore:
         return f"IMPOSTAZIONI NON APPLICATE ({str(errore)[:120]}): le voci nuove di Arturo arrivano con /setup."
     if p.returncode == 0:
-        return ""
+        return _tenute(p.stdout)
     motivo = next((x.strip() for x in (p.stderr + p.stdout).splitlines() if x.strip()), "motivo sconosciuto")
     return (f"IMPOSTAZIONI NON APPLICATE: {motivo[:240]} Le voci nuove di Arturo in settings.json (permessi, regole di "
             "blocco) arrivano con /setup, che chiede a te le voci in conflitto.")
@@ -1783,11 +1799,11 @@ def impostazioni_indietro(copia: Path, orsa: Path) -> str:
     if controllo["firma"] != "ok" or controllo["cambiati"] or controllo["mancano"]:
         return ""  # la deriva dell'avvio dice già che la copia non torna
     riga = applica_impostazioni(copia)
-    if riga:
+    if riga.startswith("IMPOSTAZIONI NON APPLICATE"):
         return riga
     versione = leggi(copia / ".claude-plugin" / "plugin.json").get("version") or "installata"
     return (f"IMPOSTAZIONI APPLICATE: le voci nuove della versione {versione} di Arturo (permessi, regole di blocco) "
-            "sono ora in settings.json.")
+            "sono ora in settings.json." + (f" {riga}" if riga else ""))
 
 
 def rinvio_in_attesa(r: Path, stato: dict) -> bool:

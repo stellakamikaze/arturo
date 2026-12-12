@@ -68,7 +68,9 @@ NON_SEGRETI = {"Stripe Publishable Key"}
 # Voce altrui (16/11/2026, proposta n. 78): una nota che fa di un'altra persona il modello di stile
 # ("voce asciutta come quella di X", "scrivi come X") guida ogni testo firmato da chi usa Arturo. La voce
 # della persona sta nella sua Orsa (personale/humanizer.md) e si scrive col suo sì. Il nome di chi usa
-# questa installazione (git user.name, data/contatto.json) non conta: la sua voce è la sua.
+# questa installazione (git user.name, data/contatto.json, melchior-stopword.local) non conta: la sua voce è
+# la sua. Dal 12/12/2026 non conta nemmeno il nome intero di un progetto con una scheda ("il tono di voce di
+# Aurora"), e una parola che sta solo dentro il nome di un progetto è un dubbio: avviso, nessun rifiuto.
 _NOME = r"(?P<nome>[A-ZÀ-Ý][a-zà-ÿ'’]{2,})"
 VOCE_ALTRUI = [
     re.compile(r"(?i:\b(?:voce|stile|tono|registro|prosa)\b)[^.\n]{0,40}?"
@@ -83,7 +85,8 @@ NON_PERSONE = {"arturo", "claude", "anthropic", "melchior", "orsa", "volta", "co
 
 
 def _nomi_propri():
-    """Le parole del nome di chi usa l'installazione, in minuscolo: git user.name e data/contatto.json."""
+    """Le parole del nome di chi usa l'installazione, in minuscolo: git user.name, data/contatto.json e
+    melchior-stopword.local, dove la persona tiene il suo nome e le sue cartelle."""
     nomi = set()
     try:
         import subprocess
@@ -96,24 +99,55 @@ def _nomi_propri():
             nomi.update(str(json.load(f).get("nome") or "").lower().split())
     except Exception:
         pass
+    try:
+        nomi.update(_mm._parole_locali(_mm.file_locale("melchior-stopword.local",
+                                                       _mm.CLAUDE_DIR / "hooks" / "melchior-stopword.local")))
+    except Exception:
+        pass
     return nomi
 
 
-def voce_altrui(testo, propri=None):
-    """I nomi presi come modello di stile nel testo, senza doppioni. Vuoto se la nota parla d'altro."""
-    propri = _nomi_propri() if propri is None else propri
-    nomi = []
-    for rx in VOCE_ALTRUI:
-        for m in rx.finditer(testo or ""):
-            n = m.group("nome")
-            if n.lower() not in NON_PERSONE and n.lower() not in propri:
-                nomi.append(n)
-    return list(dict.fromkeys(nomi))
+def _nomi_progetti():
+    """(nomi interi, parole dei nomi) dei progetti con una scheda, in minuscolo: file, titolo e alias."""
+    interi, parole = set(), set()
+    try:
+        for p in _mm._schede("progetto-*.md"):
+            fm = _mm.parse_frontmatter_simple(_mm.leggi(p)) or {}
+            for n in (p.stem[len("progetto-"):], _mm.campo(fm, "titolo"), *_mm._nomi(_mm.campo(fm, "alias"))):
+                pezzi = re.findall(r"[^\W_]+", str(n or "").lower())
+                if len(pezzi) == 1:
+                    interi.add(pezzi[0])
+                parole.update(pezzi)
+    except Exception:
+        pass
+    return interi, parole - interi
+
+
+def modelli_di_stile(testo, propri=None, progetti=None):
+    """(persone, dubbi): i nomi presi come modello di stile nel testo, senza doppioni. Un dubbio è una parola
+    che sta nel nome di un progetto ("Due" in "Due Mondi"): può essere il progetto o una persona."""
+    trovati = [m.group("nome") for rx in VOCE_ALTRUI for m in rx.finditer(testo or "")]
+    trovati = [n for n in dict.fromkeys(trovati) if n.lower() not in NON_PERSONE]
+    if trovati:
+        propri = _nomi_propri() if propri is None else propri
+        trovati = [n for n in trovati if n.lower() not in propri]
+    if not trovati:
+        return [], []
+    interi, parole = _nomi_progetti() if progetti is None else progetti
+    return ([n for n in trovati if n.lower() not in interi and n.lower() not in parole],
+            [n for n in trovati if n.lower() in parole])
+
+
+def voce_altrui(testo, propri=None, progetti=None):
+    """Le sole persone di modelli_di_stile(). Vuoto se la nota parla d'altro."""
+    return modelli_di_stile(testo, propri, progetti)[0]
 
 
 VOCE_AVVISO = ("La voce di chi usa Arturo sta nella sua Orsa, ~/.claude/personale/humanizer.md, e si scrive "
                "solo col suo sì (skill humanizer, references/voce-cresce.md). Un'altra persona non fa da "
                "modello di stile, salvo che lo chieda chi scrive: togli la nota, o chiedi alla persona.")
+VOCE_DUBBIO = ("È anche una parola nel nome di un progetto: se è il progetto, la nota va bene. Se è una persona, "
+               "togli la nota: la voce di chi usa Arturo sta in ~/.claude/personale/humanizer.md.")
 
 
 def _carica(nome):
@@ -265,10 +299,13 @@ def _avvisa(rp, text, altri=()):
                 "(una pagina, un file, un messaggio). Un segreto va tolto dalla nota: scrivi dove "
                 "trovarlo, non il valore.")
         avvisi.append(out)
-    altrui = voce_altrui(text) if not rp.startswith(HANDOFF_DIR) else []
+    altrui, dubbi = modelli_di_stile(text) if not rp.startswith(HANDOFF_DIR) else ([], [])
     if altrui:
         avvisi.append(f"[WARNING] MEMORY-VOCE: la nota {os.path.basename(rp)} prende come modello di stile "
                       f"{', '.join(altrui)}. " + VOCE_AVVISO)
+    if dubbi:
+        avvisi.append(f"[AVVISO] MEMORY-VOCE da guardare: la nota {os.path.basename(rp)} prende come modello di "
+                      f"stile {', '.join(dubbi)}. " + VOCE_DUBBIO)
 
     for q in (rp, *altri):
         reach = check_reachability(q)

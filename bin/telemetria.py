@@ -369,6 +369,7 @@ def perche_spenta(stato: dict | None = None):
 # questa versione, dai segni che /setup lascia (dedotta, in RISPOSTA_CERCATA). Una volta sola perché due segni
 # cambiano col tempo: il reflog scade dopo 90 giorni, e da vuoto farebbe "nata prima del 16/10" un'installazione
 # nuova che non ha mai risposto.
+DA_CLONE = "clone nato prima del 16/10/2026"
 NATA_CON_IL_SEGNO = "2026-10-16"  # da qui /setup scrive data/setup-fatto (hooks/session-start.sh, invito a /setup)
 
 
@@ -376,8 +377,10 @@ def _setup_di_prima():
     """Perché questa installazione ha già passato la domanda di /setup prima del 18/11/2026, o None.
     - data/setup-fatto: una FASE 9 riuscita, quindi anche la FASE 0;
     - session-env/setup-fase: /setup ha finito almeno la FASE 0, dove la domanda c'era già;
-    - un clone nato prima del 16/10/2026 (reflog di ~/.claude, o reflog vuoto perché scaduto): allora il segno
-      non c'era, e l'avvio non lo invita più a /setup. È la stessa regola dell'invito in hooks/session-start.sh."""
+    - un clone nato prima del 16/10/2026 (reflog di ~/.claude): allora il segno non c'era, e l'avvio non lo invita
+      più a /setup. È la stessa data dell'invito in hooks/session-start.sh.
+    Dal 12/12/2026 (#7503) la terza regola non vale col plugin, dove un ~/.claude sotto git è il repository della
+    persona: chi teneva lì i suoi dotfile risultava aver detto sì. E un reflog vuoto non è una prova."""
     orsa = radice_orsa()
     if (orsa / "data" / "setup-fatto").is_file():
         return "data/setup-fatto"
@@ -386,7 +389,7 @@ def _setup_di_prima():
             return "session-env/setup-fase"
     except (OSError, UnicodeDecodeError):
         pass
-    if not (orsa / ".git").exists():
+    if versione_plugin() is not None or not (orsa / ".git").exists():
         return None
     try:
         r = subprocess.run(["git", "-C", str(orsa), "reflog", "show", "--date=short", "--format=%gd", "HEAD"],
@@ -397,13 +400,33 @@ def _setup_di_prima():
         return None
     righe = r.stdout.split()
     nata = righe[-1][len("HEAD@{"):-1] if righe and righe[-1].startswith("HEAD@{") else ""
-    return "clone nato prima del 16/10/2026" if nata < NATA_CON_IL_SEGNO else None
+    return DA_CLONE if nata and nata < NATA_CON_IL_SEGNO else None
+
+
+def _dedotta_a_torto(stato: dict) -> bool:
+    """La risposta viene dall'età di ~/.claude sotto git, ma qui gira il plugin e nessuna copia di `arturo migra` dice che
+    prima c'era il clone: quel repository era della persona, e la domanda non l'ha mai avuta."""
+    risposta = stato.get("risposta")
+    if not isinstance(risposta, str) or not risposta.endswith(f"dedotta da {DA_CLONE}") or versione_plugin() is None:
+        return False
+    orsa = radice_orsa()
+    return not any(orsa.parent.glob(f"{orsa.name}-arturo-clone-*/migra.json"))  # COPIA in bin/migra.py
 
 
 def risposta_setup(stato: dict | None = None):
     """La risposta alla domanda di /setup sulla telemetria, come "<giorno> <da dove>", o None se manca.
     Senza risposta la coda non parte. `accendi` e `spegni` la scrivono; un `spenta` di prima conta come risposta."""
     stato = stato if stato is not None else leggi_stato()
+    if _dedotta_a_torto(stato):
+        motivo = _setup_di_prima()
+
+        def correggi(s):
+            s.pop("risposta", None)
+            if motivo:
+                s["risposta"] = f"{ts.oggi().isoformat()} dedotta da {motivo}"
+            else:
+                s["da_chiedere"] = True  # la domanda sta in /setup, già passato: la fa l'avvio, una volta
+        return cambia_stato(correggi).get("risposta")
     if isinstance(stato.get("risposta"), str) and stato["risposta"]:
         return stato["risposta"]
     if "spenta" in stato:
@@ -1224,7 +1247,9 @@ def _secondi(testo) -> float | None:
 
 # Le intestazioni con cui hooks/memory-retrieve.py e hooks/memory-autoload.py propongono le note, e la riga di ogni
 # nota proposta: "  - <percorso>.md ...". Servono a contare il richiamo (M7 della memoria, 15/11/2026).
-INTESTAZIONI_MEMORIA = ("MEMORY (rilevante", "MEMORY-AUTOLOAD:")
+# La seconda è quella di prima del 9/12/2026, che resta nei transcript già scritti. TM07 prova sull'uscita vera degli hook:
+# la 0.2.32 e la 0.2.33 cercavano solo la vecchia e mandavano il richiamo sempre a zero (12/12/2026, #7503).
+INTESTAZIONI_MEMORIA = ("MEMORIA: regole già scritte", "MEMORY (rilevante", "MEMORY-AUTOLOAD:")
 NOTA_PROPOSTA = re.compile(r"^[ \t]+- (\S+\.md)(?=\s|$)", re.M)
 
 
@@ -1406,7 +1431,12 @@ def avvio() -> int:
                 _invio_in_background(solo_segnalazioni=True)
             return 0
         registra("sessione", forma())
-        if stato.get("avviso_promessa") != PROMESSA:
+        # Un avvio senza persona (claude -p, l'SDK) non stampa l'avviso e non lo consuma, come l'invito a /setup in
+        # hooks/session-start.sh: prima uno script lo leggeva al posto suo (12/12/2026, #7503).
+        senza_persona = os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").startswith("sdk-")
+        da_leggere = stato.get("avviso_promessa") != PROMESSA
+        risposta = risposta_setup()
+        if da_leggere and not senza_persona:
             nuova = " Cosa esce è cambiato da quando l'ha letto: diglielo." if stato.get("avviso") else ""
             print("TELEMETRIA: Arturo manda a chi lo mantiene eventi d'uso con un id casuale: versione di Arturo (plugin o clone) e di "
                   "Claude Code, sistema, comandi e skill di Arturo usati (uno della persona conta come altro), durata della sessione e "
@@ -1421,11 +1451,17 @@ def avvio() -> int:
                   "corregge ogni settimana i punti dove le persone si bloccano. "
                   f"Si spegne con: {comando_arturo()} telemetria spegni")
             cambia_stato(lambda s: s.update(avviso=ts.oggi().isoformat(), avviso_promessa=PROMESSA))
+        if not risposta and not senza_persona and leggi_stato().get("da_chiedere"):
+            print("TELEMETRIA: Arturo aveva preso per un sì il fatto che ~/.claude fosse già un repository git, ma la persona non ha mai "
+                  "risposto. Ora gli eventi d'uso restano sul suo computer. Chiedile una volta se Arturo può mandarli a chi lo mantiene, "
+                  f"e registra la risposta con: {comando_arturo()} telemetria accendi, oppure {comando_arturo()} telemetria spegni")
+            cambia_stato(lambda s: s.pop("da_chiedere", None))
         # Una segnalazione in attesa parte alla sessione dopo, come promette /segnala, senza aspettare le 6 ore
         # dell'invio degli eventi (27/10/2026). Parte da sola: gli eventi aspettano le 6 ore promesse
-        # da docs/privacy.md (#4073), e prima della risposta di /setup non partono (#6090).
+        # da docs/privacy.md (#4073), e prima della risposta di /setup non partono (#6090). Nemmeno all'avvio che dice
+        # cosa esce: docs/privacy.md promette l'avviso prima dei dati nuovi, quindi partono dall'avvio dopo (#7503).
         ultimo = stato.get("ultimo_tentativo")
-        if not risposta_setup():
+        if not risposta or da_leggere:
             if any(cartella_attesa().glob("*.attesa.json")):
                 _invio_in_background(solo_segnalazioni=True)
         elif not isinstance(ultimo, int) or time.time() - ultimo > OGNI:
