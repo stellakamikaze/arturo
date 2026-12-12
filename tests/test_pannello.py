@@ -58,6 +58,8 @@ GENERATI = (".claude-plugin/types", "tsconfig.json")
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import igiene  # noqa: E402
 
+from leggi_testi import testo_aggiorna, testo_readme  # noqa: E402
+
 
 def read(path: Path) -> str:
     return path.read_text(encoding="utf-8")
@@ -461,7 +463,7 @@ DIFF_ATTESI = ("hooks/guardia.py", "settings.json", "skills/todo/scripts/vecchio
 
 def blocco_di_aggiorna(repo: Path) -> str:
     """Il blocco bash del Passo 1 di /aggiorna che mostra il codice che gira da solo."""
-    testo = read(repo / "commands" / "aggiorna.md")
+    testo = testo_aggiorna(repo)
     dopo = testo.split("**Leggi cosa cambia nel codice che gira da solo**", 1)
     assert len(dopo) == 2, 'il passo "Leggi cosa cambia" di /aggiorna manca'
     m = re.search(r"```bash\n(.*?)```", dopo[1], re.S)
@@ -517,7 +519,7 @@ def diff_di_aggiorna(repo: Path) -> dict:
 
 
 def test_u10(repo: Path) -> None:
-    aggiorna = read(repo / "commands" / "aggiorna.md")
+    aggiorna = testo_aggiorna(repo)
     visti = diff_di_aggiorna(repo)
     assert "bash" in visti, "U10 bash mancante: il diff di /aggiorna non si prova"
     for shell, file in visti.items():
@@ -583,7 +585,7 @@ def test_u11(repo: Path) -> None:
     for lista, atteso in LISTE_DEL_MOD:
         uscita = apertura.mod_dal_json(lista)
         assert uscita == atteso, f"U11 bin/apertura.py: con {lista} il controllo dice {uscita!r}, atteso {atteso!r}"
-    assert "/dafare" in read(repo / "README.md"), "U11 il README non nomina /dafare"
+    assert "/dafare" in testo_readme(repo), "U11 il README non nomina /dafare"
     novita = read(repo / "NOVITA.md")
     # Piu' entry dello stesso giorno: conta che la entry ci sia, non che stia in cima.
     prima = re.search(r"^## 2026-10-03 — Il pannello delle cose da fare$", novita, re.M)
@@ -602,7 +604,7 @@ def test_u11(repo: Path) -> None:
 
 
 def test_u12(repo: Path) -> None:
-    readme = read(repo / "README.md")
+    readme = testo_readme(repo)
     vere = len([d for d in (repo / "skills").iterdir() if (d / "SKILL.md").is_file()])
     scritti = re.findall(r"\*\*(\d+) skill\*\*", readme) + re.findall(r"^skills/\s+(\d+) skill", readme, re.M)
     assert scritti and all(int(n) == vere for n in scritti), f"U12 il README dice {scritti} skill, ce ne sono {vere}"

@@ -23,16 +23,22 @@ import os, sys
 from pathlib import Path
 sys.path.insert(0, os.path.expanduser("~/.claude/bin"))
 import telemetria
+from radici import radice_arturo, radice_orsa
+skill = sorted(p.parent.name for p in (radice_orsa() / "skills").glob("*/SKILL.md"))
+if radice_arturo() != Path(os.path.realpath(radice_orsa())):
+    # Col plugin le skill di Arturo stanno nella sua cartella: queste le ha messe la persona, o un altro strumento.
+    print("DA CHIEDERE: quali di queste le hai scritte tu?" if skill else "NESSUNA")
+    print(*skill, sep="\n")
+    sys.exit()
 di_arturo = telemetria.file_di_arturo()
 if di_arturo is None:
     sys.exit("NON SO: git non risponde e non distinguo le skill tue da quelle di Arturo")
-for skill in sorted((Path.home() / ".claude" / "skills").glob("*/SKILL.md")):
-    if f"skills/{skill.parent.name}/SKILL.md" not in di_arturo:
-        print(skill.parent.name)
+print(*(n for n in skill if f"skills/{n}/SKILL.md" not in di_arturo), sep="\n")
 EOF
 ```
 
-Se esce `NON SO`, dillo alla persona e chiedile il nome della skill: non proporre una skill a caso.
+Se esce `DA CHIEDERE`, leggi la `description` delle skill elencate, togli quelle che dicono di chi sono e chiedi
+alla persona quali ha scritto: una skill installata da un altro progetto non si propone. Se esce `NON SO`, dillo alla persona e chiedile il nome della skill: non proporre una skill a caso.
 Se la persona l'ha nominata, usa quella. Se ce n'è una sola, proponi quella. Se non ce n'è
 nessuna, diglielo e proponi `/creaskill`. Una skill che arriva con Arturo non si propone: per
 cambiarla serve `/segnala`.

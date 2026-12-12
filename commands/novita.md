@@ -87,7 +87,10 @@ Linguaggio semplice, zero gergo non spiegato. Se le entry nuove sono più di una
 Con più di 10 entry `non vista`, il racconto una per volta dura ore.
 
 1. Lancia una volta `python3 ~/.claude/bin/arturo segnala stato`. Apri con le entry che correggono le sue segnalazioni, col numero.
-2. Raggruppa il resto in pochi temi, una o due frasi per tema, con le entry che ne fanno parte.
+2. Leggi `~/.claude/VERSIONI.md`: ogni versione ha la data e due righe su cosa porta. Prendi le versioni uscite dalla
+   data della prima entry `non vista` in poi e raccontale in pochi temi, una o due frasi per tema. Per ogni tema di'
+   cosa può fare la persona adesso che prima non poteva. Apri un'entry di `NOVITA.md` solo per un tema che le
+   versioni non spiegano, o uscito dopo l'ultima versione. Se `VERSIONI.md` manca, raggruppa le entry per temi.
 3. Chiedi se vuole approfondire un tema. Il racconto del Passo 2 vale per le entry che sceglie.
 4. Quando ha letto il riassunto, segna come viste tutte le entry che copre, con il ciclo del Passo 3.
 

@@ -312,7 +312,7 @@ def test_q11(repo: Path) -> None:
             assert sigla.split()[0] in sigle or re.fullmatch(r"\d\.\d+\.\d+", sigla), f"Q11 fonte senza URL: {sigla}"
     assert not re.search("[\u201c\u201d\u00ab\u00bb]", testo), "Q11 virgolette non dritte"
     for lettore in ("agents/ui-ux-consultant.md", "shared/metodo-casi.md", "docs/impeccable.md", "docs/hallmark.md",
-                    "README.md"):
+                    "docs/riferimento.md" if (repo / "docs" / "riferimento.md").is_file() else "README.md"):
         assert "regole-interfaccia.md" in read(repo / lettore), f"Q11 {lettore} non porta alle regole"
 
 

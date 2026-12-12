@@ -160,6 +160,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import igiene  # noqa: E402  i nomi della config dell'autore, solo come impronte (#3505)
 
+from leggi_testi import testo_aggiorna, testo_readme  # noqa: E402
+
 # Su Windows "bash" per nome è quello di WSL: si prende il bash del PATH (Git Bash).
 BASH = shutil.which("bash") or "bash"
 
@@ -1109,7 +1111,7 @@ def test_f18(repo: Path) -> None:
     assert all(f"':(exclude){p}'" in applica for p in ("data/handoffs", "data/todo", "data/memory")), \
         "F18 aggiorna-applica.sh ha cambiato gli archivi esclusi"
     inizio = read(repo / "bin" / "sync-config.sh")  # dal 2/12/2026 il sync di /inizio sta lì (INI-4)
-    aggiorna = read(repo / "commands" / "aggiorna.md")
+    aggiorna = testo_aggiorna(repo)
     riga_inizio = next(r for r in inizio.splitlines() if "MODIFICATI=$(git -C" in r)
     riga_aggiorna = next(r for r in aggiorna.splitlines() if r.startswith("git status --short"))
     assert escluso in riga_inizio, "F18 /inizio si ferma su un archivio della persona modificato"
@@ -1663,7 +1665,7 @@ def test_f31(repo: Path) -> None:
     for pezzo in ("Cinque domande", "Come capisci che è venuto bene?", "Ti fermi quando lo sai fare da solo",
                   "## Finito quando", "## Attrezzi", "non consegna finché una riga dice no"):
         assert pezzo in crea, f"F31 /creaskill non dice {pezzo!r}"
-    assert "uattro domande" not in crea + read(repo / "README.md"), "F31 restano le quattro domande di /creaskill"
+    assert "uattro domande" not in crea + testo_readme(repo), "F31 restano le quattro domande di /creaskill"
     assert (repo / "shared" / "metodo-casi.md").is_file(), "F31 manca shared/metodo-casi.md"  # base vecchia
     metodo = read(repo / "shared" / "metodo-casi.md")
     verificato = metodo[metodo.index("## Skill e attrezzi"):metodo.index("## Errori e correzioni")]
@@ -2059,7 +2061,7 @@ def test_f43(repo: Path) -> None:
     descrizione = fine.split("\n---", 1)[0]
     assert "a ogni passo chiuso" not in descrizione and "dopo l'avviso CONTEXT WARNING" in descrizione, \
         f"F43 la description di /fine non lega --rotazione all'avviso del contesto: {descrizione!r}"
-    readme = " ".join(read(repo / "README.md").split())
+    readme = " ".join(testo_readme(repo).split())
     assert "`skills/arturo/hooks/rotazione/`" in readme, "F43 il README non descrive il mod rotazione"
     voce = readme[readme.index("`skills/arturo/hooks/rotazione/`"):][:900]
     assert "soglia della rotazione" in voce and "Il salvataggio invece parte a ogni compito finito" not in voce, \
