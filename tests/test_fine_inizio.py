@@ -114,7 +114,8 @@ solo con --rotazione, e commands/fine.md resta sotto il tetto di 30 KB dell'audi
 F45 revisione del 4/12/2026, rilievo n. 27 e doppione 4: /fine fa suo un salvataggio automatico solo se è di questa
 sessione, o della sessione chiusa prima di questa nello stesso progetto. Uno scritto a sessione aperta, di un
 altro progetto o senza la trascrizione di questa sessione si legge e basta. La regola sta solo in
-bin/fine-assorbi.py, che il blocco di "Dove va l'handoff" lancia.
+bin/fine-assorbi.py, che il blocco di "Dove va l'handoff" lancia. Dal 12/12/2026 (#7504) con --verso lo
+spostamento lo fa lo script: riesce a una sessione sola e non sovrascrive un handoff che esiste.
 F46 revisione del 4/12/2026, rilievo n. 35: con CLAUDE_CONFIG_DIR bin/inventario-sessione.py cerca la trascrizione
 nella cartella di Claude Code, non in ~/.claude/projects.
 F47 revisione del 4/12/2026, mossa 5: commands/fine.md resta sotto i 20 KB (20000 byte). Le parti lette in un
@@ -124,7 +125,8 @@ Le regole dei todo stanno in fine-handoff.md, che la FASE 4 fa leggere sempre. N
 copiata in commands/fine.md.
 F48 segnalazioni n. 122 e 132 (#7162, #7230, 7/12/2026): due /fine nello stesso minuto non scelgono lo stesso
 handoff, perché bin/handoff-nome.py salta al minuto libero; un /fine rilanciato riprende il suo. /fine fa leggere
-con Read l'handoff che esiste già prima di riscriverlo.
+con Read l'handoff che esiste già prima di riscriverlo. Dal 12/12/2026 (#7504) il nome si prenota: vale anche
+nei minuti in cui il file non è ancora scritto.
 F49 segnalazione n. 136 (#7378, 9/12/2026): con CLAUDE_CONFIG_DIR il blocco di "Dove va l'handoff" crea l'handoff
 in <config>/data/handoffs/<slug>, dove fine-coda.py trova l'handoff della sessione e handoff-retention.py lavora;
 in ~/.claude non nasce niente.
@@ -2082,8 +2084,10 @@ def test_f45(repo: Path) -> None:
     assert "bin/fine-assorbi.py" in codice, "F45 il blocco dell'handoff non chiede a fine-assorbi.py se assorbire"
     regola = " ".join(fine[fine.index("**Salvato in automatico.**"):].split("\n\n", 1)[0].split()) \
         if "**Salvato in automatico.**" in fine else ""
-    assert "Solo con `ASSORBI:`" in regola and "`SOLO LETTURA:`" in regola, \
-        f"F45 /fine propone il mv su ogni salvataggio automatico: {regola[:300]!r}"
+    assert "Con `ASSORBITO:`" in regola and "Con `SOLO LETTURA:` il file resta com'è" in regola, \
+        f"F45 /fine non distingue il salvataggio suo da quello di un'altra sessione: {regola[:300]!r}"
+    assert '--verso "$HANDOFF_FILE"' in codice and "`mv" not in regola, \
+        "F45 lo spostamento lo fa ancora Claude con un mv, minuti dopo la decisione (#7504)"
     script = serve(repo, "bin/fine-assorbi.py", "F45")
     import time as _time
 
@@ -2132,17 +2136,49 @@ def test_f45(repo: Path) -> None:
         normale = hdir / "HANDOFF_2026-12-01_08-00.md"
         normale.write_text("# Session Handoff\n- Sessione: s-prima\n", encoding="utf-8")
         assert decide(normale, "s-mia").returncode == 2, "F45 un handoff scritto da /fine risulta un salvataggio"
+
+        # --verso (#7504): lo spostamento riesce a una sessione sola, e il file porta l'id nuovo e quello vecchio.
+        def sposta(f: Path, sid: str, verso: Path) -> subprocess.CompletedProcess:
+            return lab.run([sys.executable, "-B", str(script), "--handoff", str(f), "--slug", "libro", "--sessione", sid,
+                            "--projects", str(cl / "projects"), "--verso", str(verso)])
+        sessione("s-due", ora - 500)
+        conteso = automatico("HANDOFF_2026-12-01_09-10.md", "s-prima", ora - 3600)
+        mio, suo = hdir / "HANDOFF_2026-12-01_09-20.md", hdir / "HANDOFF_2026-12-01_09-21.md"
+        r = sposta(conteso, "s-mia", mio)
+        assert r.returncode == 0 and r.stdout.startswith("ASSORBITO:") and mio.exists() and not conteso.exists(), \
+            f"F45 --verso non sposta il salvataggio: rc {r.returncode} {r.stdout!r} {r.stderr[-200:]!r}"
+        righe = mio.read_text(encoding="utf-8").splitlines()
+        assert "- Sessione: s-mia" in righe and "- Assorbito da /fine, era della sessione s-prima" in righe \
+            and "- Sessione: s-prima" not in righe and "- Salvato: in automatico" in righe, \
+            f"F45 il salvataggio assorbito non dice di chi è e di chi era: {righe!r}"
+        r = sposta(conteso, "s-due", suo)
+        assert r.returncode != 0 and "ASSORBITO:" not in r.stdout and not suo.exists(), \
+            f"F45 due sessioni assorbono lo stesso salvataggio: {r.stdout!r}"
+        pieno = automatico("HANDOFF_2026-12-01_09-11.md", "s-prima", ora - 3600)
+        prima = mio.read_text(encoding="utf-8")
+        r = sposta(pieno, "s-mia", mio)
+        assert r.returncode == 1 and pieno.exists() and mio.read_text(encoding="utf-8") == prima, \
+            f"F45 --verso sovrascrive un handoff che esiste: {r.stdout!r}"
         for f in hdir.glob("HANDOFF_*.md"):
             f.unlink()
         # Il blocco di /fine: l'ultimo salvataggio è di una sessione parallela, quindi solo lettura.
         automatico("HANDOFF_2026-12-01_09-05.md", "s-altra", ora - 60)
         r = lab.run([BASH, "-c", codice], cwd=progetto, CLAUDE_CODE_SESSION_ID="s-mia")
-        assert "SOLO LETTURA:" in r.stdout and "ASSORBI:" not in r.stdout, \
+        assert "SOLO LETTURA:" in r.stdout and "ASSORBI" not in r.stdout, \
             f"F45 il blocco di /fine propone di assorbire il salvataggio di un'altra sessione: {r.stdout!r} {r.stderr!r}"
         automatico("HANDOFF_2026-12-01_09-06.md", "s-mia", ora - 60)
         r = lab.run([BASH, "-c", codice], cwd=progetto, CLAUDE_CODE_SESSION_ID="s-mia")
         assert "Handoff:" in r.stdout and "HANDOFF_2026-12-01_09-06.md" in r.stdout, \
             f"F45 il blocco di /fine non ritrova il salvataggio della sessione: {r.stdout!r}"
+        # Il blocco con un salvataggio da assorbire: il file stampato dopo "Handoff:" è già il salvataggio.
+        for f in hdir.iterdir():
+            f.unlink()
+        vecchio = automatico("HANDOFF_2026-12-01_09-07.md", "s-prima", ora - 3600)
+        r = lab.run([BASH, "-c", codice], cwd=progetto, CLAUDE_CODE_SESSION_ID="s-mia")
+        rimasti = list(hdir.glob("HANDOFF_*.md"))
+        assert "ASSORBITO:" in r.stdout and not vecchio.exists() and len(rimasti) == 1 \
+            and "Handoff: " in r.stdout and rimasti[0].name in r.stdout.split("Handoff: ", 1)[1], \
+            f"F45 il blocco di /fine non assorbe il salvataggio della sessione di prima: {r.stdout!r} {r.stderr[-300:]!r}"
     con_lab(repo, prova)
 
 
@@ -2235,6 +2271,30 @@ def test_f48(repo: Path) -> None:
         m = re.search(r"Handoff: (\S+)", r.stdout)
         assert m and su_disco(m.group(1)).exists() and os.path.samefile(su_disco(m.group(1)), mio), \
             f"F48 un /fine rilanciato non riprende il suo handoff: {r.stdout!r}"
+
+        # La prenotazione (#7504): il file nasce minuti dopo il nome, e fino ad allora il minuto risultava libero.
+        vuota = lab.handoffs / "saggio"
+        vuota.mkdir()
+
+        def prenota(sid: str) -> str:
+            r = lab.run([sys.executable, "-B", str(cl / "bin" / "handoff-nome.py"), "--prenota", str(vuota),
+                         "--sessione", sid])
+            assert r.returncode == 0 and r.stdout.strip(), f"F48 --prenota non dà un nome: {r.stdout!r} {r.stderr[-300:]!r}"
+            return r.stdout.strip()
+        uno, due = prenota("s-uno"), prenota("s-due")
+        assert uno != due, f"F48 due sessioni prenotano lo stesso handoff, non ancora scritto: {uno}"
+        assert prenota("s-uno") == uno, "F48 la stessa sessione non riprende il nome che si è prenotata"
+        segni = sorted(p.name for p in vuota.iterdir())
+        assert segni == sorted(f".{n}.lock" for n in (uno, due)), f"F48 prenotazioni inattese: {segni}"
+        # Un /fine mai finito non tiene il nome per sempre, e un handoff scritto libera il suo segno.
+        ieri = time.time() - 25 * 3600
+        os.utime(vuota / f".{uno}.lock", (ieri, ieri))
+        (vuota / due).write_text("# Session Handoff\n- Sessione: s-due\n", encoding="utf-8")
+        tre = prenota("s-tre")
+        assert tre != due and not (vuota / f".{due}.lock").exists(), f"F48 il segno di un handoff già scritto resta: {tre}"
+        if (vuota / f".{uno}.lock").exists():  # lo stesso minuto, ripreso da s-tre
+            assert (vuota / f".{uno}.lock").read_text(encoding="utf-8").strip() == "s-tre", \
+                "F48 una prenotazione di ieri tiene ancora il nome"
     con_lab(repo, prova)
 
 

@@ -104,7 +104,7 @@ def righe_index(ix) -> dict:
     for r in ix.leggi_index(cx.handoff_dir() / "INDEX.md"):
         cartella = r["file"].split("/")[0] if "/" in r["file"] else ix.slug_etichetta(r["etichetta"])
         s = cx.slug(cartella)
-        if not s or s == cx.SENZA_PROGETTO:
+        if not s:
             continue
         v = fuori.setdefault(s, {"file": "", "stato": "", "prossimo": "", "etichette": set()})
         v["etichette"].add(r["etichetta"])

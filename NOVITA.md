@@ -13,6 +13,22 @@ modo di lavorare.
 
 ---
 
+## 2026-12-12 — Arturo ritrova i lavori che non hai chiuso con /fine
+
+**Cosa cambia**:
+- Se chiudi una sessione senza `/fine` fuori da un progetto (dalla home, da una cartella di documenti), il lavoro
+  resta salvato. Quando torni lì, Arturo indica a Claude cosa stavi facendo. Prima non restava niente.
+- Il salvataggio automatico tiene anche l'ultima risposta di Claude, con il risultato e la domanda rimasta aperta.
+  Prima teneva solo le tue richieste e i nomi dei file.
+- "Dove eravamo rimasti col preventivo di Rossi?" ora cerca anche nei lavori salvati, non solo nelle note.
+- Due `/fine` nello stesso minuto non si sovrascrivono più neanche mentre scrivono, e un lavoro salvato lo riprende
+  una sessione sola (seguito della segnalazione n. 122).
+
+**Il principio dietro**: chi torna su un lavoro non deve ricordarsi un comando per ritrovarlo. Cosa resta sul tuo
+computer e come lo spegni è in `docs/privacy.md`.
+
+---
+
 ## 2026-12-12 — La memoria conta e unisce meglio le note
 
 **Cosa cambia**:

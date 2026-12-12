@@ -27,10 +27,16 @@ Ogni cosa ricordata è una nota: un file di testo con poche righe in testa e il 
   che scrivi tu. `/inizio` la rilegge anche se apri Claude dalla home, e all'avvio Arturo la indica a
   Claude. `arturo memoria scheda <progetto>` te la mostra.
 - Se chiudi una sessione senza `/fine`, Arturo salva da solo cosa stavi facendo: le ultime richieste,
-  i file scritti e il lavoro rimasto aperto. Non usa Claude e non decide niente: legge solo la
-  conversazione. Una richiesta con dentro una password non viene copiata. Al prossimo `/inizio` lo
-  vedi in cima, e il primo `/fine` lo completa senza farne un doppione. Una sessione senza richieste
-  né file non lascia niente, e a memoria spenta il salvataggio non parte.
+  l'ultima risposta di Claude, i file scritti e il lavoro rimasto aperto. Non usa Claude e non decide niente:
+  legge solo la conversazione. Una richiesta o una risposta con dentro una password non viene copiata. Al
+  prossimo `/inizio` lo vedi in cima, e il primo `/fine` lo completa senza farne un doppione. Una sessione senza
+  richieste né file non lascia niente, e a memoria spenta il salvataggio non parte.
+- Vale anche fuori da un progetto, per esempio dalla home o da una cartella di documenti. Quei lavori stanno in
+  `data/handoffs/senza-progetto/`, gli ultimi 30. Quando riapri Claude nella home, Arturo gli indica gli ultimi tre
+  della settimana; in un'altra cartella, quelli fatti lì.
+- Se scrivi "dove eravamo rimasti col preventivo di Rossi?", Arturo cerca anche nei lavori salvati e indica a
+  Claude i due più vicini. Vale per un messaggio breve con una frase come "dove eravamo", "a che punto siamo",
+  "riprendiamo" o "ti ricordi".
 - A fine sessione `/fine` salva da solo le note nuove, senza chiederti niente, e nella chiusura te
   le elenca: "Ho ricordato: 1. … 2. …". Se una non ti serve, scrivi "togli" e il numero: la nota va
   nell'archivio (`data/memory/_archive/`), non viene cancellata. Se una nota nuova parla di una cosa

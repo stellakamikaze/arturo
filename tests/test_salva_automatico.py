@@ -437,6 +437,7 @@ def prova(lab: Lab) -> list:
     if lab.tutti() != prima:
         rossi.append(f"SV18 un saluto fuori da un progetto lascia un handoff: {r.stdout.strip()!r}")
     senza = lab.h / "senza-progetto"
+    senza.mkdir(exist_ok=True)  # col veleno SV18 il salvataggio non l'ha creata
     di_fine = senza / "HANDOFF_2026-01-01_00-00.md"
     di_fine.write_text("# Session Handoff\n- Sessione: s-vecchia\n", encoding="utf-8")
     for n in range(32):
