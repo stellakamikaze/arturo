@@ -44,7 +44,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from testi_comandi import testo_readme  # noqa: E402
+from leggi_testi import testo_readme  # noqa: E402
 
 OGGI = "2026-10-03"  # un sabato
 VIETATI_JS = ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function",

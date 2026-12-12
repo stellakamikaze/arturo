@@ -36,7 +36,7 @@ import tempfile
 from pathlib import Path
 from typing import Callable, Dict
 
-from testi_comandi import testo_aggiorna  # noqa: E402
+from leggi_testi import testo_aggiorna  # noqa: E402
 
 # Su Windows "bash" per nome è quello di WSL: si prende il bash del PATH (Git Bash).
 BASH = shutil.which("bash") or "bash"

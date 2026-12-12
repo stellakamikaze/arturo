@@ -160,7 +160,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import igiene  # noqa: E402  i nomi della config dell'autore, solo come impronte (#3505)
 
-from testi_comandi import testo_aggiorna, testo_readme  # noqa: E402
+from leggi_testi import testo_aggiorna, testo_readme  # noqa: E402
 
 # Su Windows "bash" per nome è quello di WSL: si prende il bash del PATH (Git Bash).
 BASH = shutil.which("bash") or "bash"

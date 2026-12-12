@@ -44,7 +44,7 @@ from server_locale import ServerLocale  # noqa: E402
 from salti_windows import dichiara  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from testi_comandi import testo_readme  # noqa: E402
+from leggi_testi import testo_readme  # noqa: E402
 
 NODE = shutil.which("node") or "node"
 

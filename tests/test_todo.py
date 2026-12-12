@@ -60,7 +60,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from testi_comandi import testo_readme  # noqa: E402
+from leggi_testi import testo_readme  # noqa: E402
 
 BASH = shutil.which("bash") or "bash"
 OGGI = "2026-10-03"  # un sabato

@@ -86,7 +86,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from testi_comandi import testo_aggiorna  # noqa: E402
+from leggi_testi import testo_aggiorna  # noqa: E402
 
 BASH = shutil.which("bash") or "bash"
 NODE = shutil.which("node") or "node"

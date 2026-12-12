@@ -58,7 +58,7 @@ GENERATI = (".claude-plugin/types", "tsconfig.json")
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import igiene  # noqa: E402
 
-from testi_comandi import testo_aggiorna, testo_readme  # noqa: E402
+from leggi_testi import testo_aggiorna, testo_readme  # noqa: E402
 
 
 def read(path: Path) -> str:
