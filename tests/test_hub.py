@@ -24,6 +24,9 @@ HU11 nella voce `pre` una guardia che sfora il suo tetto chiede conferma (riliev
 HU12 nella voce `pre` l'uscita forzata al tetto complessivo, con una guardia ancora in corso, chiede conferma.
 HU13 ogni tetto della TABELLA sta sotto il tetto complessivo della sua voce meno il margine: un tetto più
      lungo non scatta mai (il 30 del dispatcher, "Cosa togliere" della revisione del 4/12/2026).
+HU14 un promemoria della memoria (hub.SUGGERIMENTI) che sfora il suo tetto, o resta in corso all'uscita forzata,
+     non chiede conferma; una guardia lenta nella stessa voce la chiede ancora (revisione pre-rilascio del
+     12/12/2026, reperto 3; approccio della PR 210).
 
 Sulla base 9cbb926 (dev prima di hub) sono tutti rossi: hub.py non c'è. Sulla base be7c688 (il dev prima della
 revisione del 4/12/2026) sono rossi HU10-HU13.
@@ -40,8 +43,8 @@ import tempfile
 import time
 from pathlib import Path
 
-CASI = ["HU01", "HU02", "HU03", "HU04", "HU05", "HU06", "HU07", "HU08", "HU09", "HU10", "HU11", "HU12", "HU13"]
-DISCRIMINANTI = {"9cbb926": list(CASI), "be7c688": ["HU09", "HU10", "HU11", "HU12", "HU13"]}
+CASI = ["HU01", "HU02", "HU03", "HU04", "HU05", "HU06", "HU07", "HU08", "HU09", "HU10", "HU11", "HU12", "HU13", "HU14"]
+DISCRIMINANTI = {"9cbb926": list(CASI), "be7c688": ["HU09", "HU10", "HU11", "HU12", "HU13", "HU14"]}
 
 FINTI = {
     "allow.py": 'import json,sys; sys.stdin.read(); print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow", "permissionDecisionReason": "va"}}))',
@@ -254,6 +257,26 @@ def prova(repo: Path) -> list[str]:
         if hso.get("permissionDecision") != "ask" or "fermo.py" not in str(hso.get("permissionDecisionReason")) or durata > 6:
             rossi.append(f"HU12 uscita forzata con una guardia in corso: atteso ask entro 6 s, avuto {out[:200]!r} "
                          f"in {durata:.1f} s")
+
+        # Un promemoria lento, copiato accanto a hub col suo nome vero: la voce si prova su una copia del repo.
+        copia = os.path.join(tmp, "repo14")
+        shutil.copytree(repo / "hooks", os.path.join(copia, "hooks"))
+        promemoria = Path(copia, "hooks", "memory-comando.py")
+        promemoria.write_text(FINTI["deny_tardi.py"].replace("time.sleep(3)", "time.sleep(2)"), encoding="utf-8")
+        t = _tabella(tmp, {"pre": [["Bash", None, "hooks/memory-comando.py", [], 1, None]]})
+        rc, out, err, _ = _hub(Path(copia), "pre", bash, t, casa)
+        if rc != 0 or "permissionDecision" in out:
+            rossi.append(f"HU14 un promemoria oltre il tetto chiede conferma: rc={rc} {out[:200]!r}")
+        t = _tabella(tmp, {"pre": [["Bash", None, "hooks/memory-comando.py", [], 1, None],
+                                   ["Bash", None, f("deny_tardi.py"), [], 1, None]]})
+        rc, out, err, _ = _hub(Path(copia), "pre", bash, t, casa)
+        if (_json(out).get("hookSpecificOutput") or {}).get("permissionDecision") not in ("ask", "deny"):
+            rossi.append(f"HU14 dopo un promemoria lento una guardia lenta non chiede: {out[:200]!r}")
+        promemoria.write_text(FINTI["fermo.py"], encoding="utf-8")
+        t = _tabella(tmp, {"pre": [["Bash", None, "hooks/memory-comando.py", [], 30, None]]})
+        rc, out, err, _ = _hub(Path(copia), "pre", bash, t, casa, {"ARTURO_HUB_TETTO": "3"})
+        if rc != 0 or "permissionDecision" in out:
+            rossi.append(f"HU14 un promemoria in corso all'uscita forzata chiede conferma: rc={rc} {out[:200]!r}")
 
         oltre = [f"{voce} {os.path.basename(r[2])} {r[4]}" for voce, righe in hub.TABELLA.items() for r in righe
                  if float(r[4]) > hub.TETTO_VOCE[voce] - hub.MARGINE]

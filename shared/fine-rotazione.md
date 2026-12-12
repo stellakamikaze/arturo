@@ -12,7 +12,7 @@ passo dopo nello stesso contesto (23/11/2026: prima partiva a ogni compito chius
 Arturo 136 rotazioni a settimana costavano circa 6 ore). Un compito conta quando ha
 lasciato una traccia da salvare: un commit, un file, un documento, una decisione, un todo cambiato.
 Un'azione senza traccia (accendere la musica, leggere uno stato) non lo fa partire.
-La rotazione è il secondo tempo, e solo se il passo dopo è di Claude: dopo la coda il tool `ruota` del mod
+La rotazione è il secondo tempo, anche se il passo dopo chiede la persona (vedi sotto): dopo la coda il tool `ruota` del mod
 `rotazione` fa `/clear` e `/inizio` da solo, e il lavoro riparte sul passo dopo.
 
 - **Una volta al giorno è completo.** Se `~/.claude/data/handoffs/<slug>/.ultimo-fine-completo` non porta la

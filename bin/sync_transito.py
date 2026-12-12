@@ -642,8 +642,9 @@ def segna_blocco(rc, motivo=""):
             f.unlink(missing_ok=True)
         return
     try:
-        parti = f.read_text(encoding="utf-8").split()
-        dal, avvisato = float(parti[0]), len(parti) > 1
+        # Solo la prima riga: la seconda è il motivo, e le sue parole non vogliono dire "avvisato".
+        parti = f.read_text(encoding="utf-8").splitlines()[0].split()
+        dal, avvisato = float(parti[0]), len(parti) > 1 and parti[1] == "avvisato"
     except (OSError, ValueError, IndexError):
         dal, avvisato = time.time(), False
     minuti = int((time.time() - dal) // 60)

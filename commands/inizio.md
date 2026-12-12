@@ -37,7 +37,8 @@ Il contesto stampa `rotazione: sì` quando la sessione l'ha aperta il mod `rotaz
 - Se l'handoff ha la riga `- Piano: <percorso>`, leggi il piano e prendi lo step dopo quello fatto.
 - `prompt-master` in rotazione non si carica: il brief pieno l'ha avuto lo step prima, e la skill si carica al
   primo messaggio vero della persona. La ripartenza porta solo la riga "Brief: <compito>". Poi parti subito.
-- A compito chiuso vale di nuovo `/fine --rotazione`, e il giro riparte se il passo dopo è di Claude.
+- A compito chiuso vale di nuovo `/fine --rotazione`, e il giro riparte; se il passo dopo chiede la persona, la
+  domanda viaggia con `--in-attesa`.
 - Con la riga `in attesa: <domanda>` non parti: la sessione di prima ha fatto una domanda alla persona dopo
   la rotazione, e la risposta non è arrivata (segnalazione n. 65). La ripartenza è la riga "Ripreso…" e
   sotto la domanda, con le parole di risposta in grassetto. Aspetti la risposta prima di ogni lavoro.
@@ -126,8 +127,9 @@ ha scelto l'unico progetto che somiglia al nome: scrivilo nella prima riga della
 persona corregge subito se intendeva un altro progetto. `FILONI NOTI` elenca i filoni di tutti gli
 handoff del progetto.
 
-Lo script legge e non scrive niente. Calcola lo slug del progetto come `/fine`
-(`basename | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g'`), così
+Lo script legge e non scrive niente. Calcola lo slug del progetto come `/fine`: quello della scheda che nomina
+la cartella, altrimenti il nome della cartella (da un worktree, il repository principale)
+`basename | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g'`, così
 ritrova gli handoff e i todo della cartella. Stampa, in quest'ordine:
 - `PROGETTO` e la riga `cartella:` (il percorso, oppure `nessuna`);
 - la riga `quota:` con la finestra di 5 ore e quella della settimana, come le ha viste la barra in

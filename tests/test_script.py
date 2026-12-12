@@ -168,6 +168,15 @@ def test_z03(repo: Path) -> None:
         r = bgjob("status", "lungo")
         assert r.returncode in (1, 3), f"Z03 dopo stop il job risulta ancora vivo: {r.returncode} {r.stdout}"
 
+        # "status foo" non prende il job "foo-25", che in ordine alfabetico viene dopo (revisione del 12/12/2026).
+        for nome, esito in (("foo-20261212-101010", "0"), ("foo-25-20261201-090000", "7")):
+            (Path(d) / "jobs" / nome).mkdir(parents=True)
+            (Path(d) / "jobs" / nome / "pid").write_text("999999\n", encoding="utf-8")
+            (Path(d) / "jobs" / nome / "exit").write_text(esito + "\n", encoding="utf-8")
+        r = bgjob("status", "foo")
+        assert "foo-20261212-101010" in r.stdout and "foo-25-" not in r.stdout, \
+            f"Z03 status foo risolve il job di un altro nome: {r.stdout}"
+
         # Git Bash: il ps non ha -o, l'ora di avvio si legge da /proc/<pid>/stat.
         finti = Path(d) / "gitbash"
         finti.mkdir()
@@ -204,6 +213,7 @@ def test_z04(repo: Path) -> None:
                                        "progetto@z": [{"scope": "project", "projectPath": "/p"}]}})
         env = dict(os.environ, HOME=str(casa), USERPROFILE=str(casa),
                    PATH=str(finti) + os.pathsep + os.environ.get("PATH", ""))
+        env.pop("CLAUDE_CONFIG_DIR", None)  # lo script legge la config in uso: qui è quella della casa finta
         r = lancia([BASH, str(sp), "--dry-run"], "Z04", env=env)
         elencati = [riga[4:] for riga in r.stdout.splitlines() if riga.startswith("  - ")]
         assert r.returncode == 0 and elencati == ["orfano@y"], \

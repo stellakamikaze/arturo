@@ -15,6 +15,7 @@ PF07 ricerca ricorsiva nella home (rg, grep -r, Grep): chiede. Senza ricorsione 
 PF08 l'altra config con un profilo di un altro committente è vietata da sola, con le sue cartelle. Stesso
      committente: niente.
 PF09 il percorso più preciso vince: una cartella dell'azienda dentro una radice vietata si legge.
+     Anche con un jolly: ~/.claude/hooks/*.py con ~/.claude/hooks in collegamenti-ammessi.txt.
 PF10 profilo.json rotto: chiede. Il transcript dice la config anche se CLAUDE_CONFIG_DIR manca.
 PF11 avvio e rigido: account diverso dà la riga PROFILO e il messaggio si ferma (uscita 2). Account giusto: niente.
 PF12 arturo profili lega scrive il profilo con l'organizzazione del login, e non ne riscrive uno che c'è.
@@ -163,7 +164,14 @@ def pf08(s: Scena) -> None:
 def pf09(s: Scena) -> None:
     (s.privato / "lavoro").mkdir()
     s.profilo({"committente": "Azienda", "radici_vietate": ["~/Privato"], "cartelle": ["~/Privato/lavoro"]})
-    vuole("PF09", [("dentro", "niente", s.bash("cat ~/Privato/lavoro/a.md")), ("fuori", "deny", s.bash("cat ~/Privato/a.md"))])
+    vuole("PF09", [("dentro", "niente", s.bash("cat ~/Privato/lavoro/a.md")), ("fuori", "deny", s.bash("cat ~/Privato/a.md")),
+                   ("jolly dentro", "niente", s.bash("cat ~/Privato/lavoro/*.md")),
+                   ("jolly fuori", "deny", s.bash("cat ~/Priv*/lavoro/a.md"))])
+    s.profilo({"committente": "Azienda", "radici_vietate": ["~/.claude"]})
+    (s.azienda / "arturo" / "collegamenti-ammessi.txt").write_text("~/.claude/hooks\n", encoding="utf-8")
+    vuole("PF09 ammesso", [("ls jolly", "niente", s.bash("ls ~/.claude/hooks/*.py")),
+                           ("Read jolly", "niente", s.chiedi("Read", file_path=str(s.personale / "hooks" / "*.py"))),
+                           ("fuori", "deny", s.bash("ls ~/.cl*/x"))])
 
 
 def pf10(s: Scena) -> None:
@@ -236,7 +244,8 @@ VELENI = [
     ("PF06", "hooks/profilo.py", "        fuori.append(os.path.realpath(scritto))\n", "        pass\n"),
     ("PF07", "hooks/profilo.py", "                if v != q and dentro(v, q):", "                if False:"),
     ("PF08", "hooks/profilo.py", "        for altra, d in self._altre():", "        for altra, d in []:"),
-    ("PF09", "hooks/profilo.py", "if dentro(q, a)), default=0):", "if False), default=0):"),
+    ("PF09", "hooks/profilo.py", "if dentro(q, a)), default=0)\n", "if False), default=0)\n"),
+    ("PF09", "hooks/profilo.py", "            if len(v) < permessa:\n", "            if False:\n"),
     ("PF10", "hooks/profilo.py", "        _decidi(\"ask\", f\"Il profilo", "        _decidi(\"allow\", f\"Il profilo"),
     ("PF11", "hooks/profilo.py", "        elif a[\"uuid\"] != atteso:", "        elif False:"),
     ("PF12", "bin/profili.py", "    if os.path.lexists(str(f)):", "    if False:"),

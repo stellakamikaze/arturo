@@ -33,7 +33,7 @@ arturo migra indietro  toglie plugin e catalogo messi dalla migrazione, riporta 
 - **Il CLAUDE.md** resta della persona. Le regole consigliate che `/setup` ci aveva scritto col plugin arrivano anche col metodo all'avvio: il rapporto le conta, e dopo la migrazione `arturo personale regole-doppie` le elenca e con `--togli` le toglie, con la copia in `CLAUDE.md.prima-del-plugin` (#4874, banco `tests/test_regole_doppie_2026_11_06.py`). Si toglie solo una riga uguale per intero alla regola, e senza un seguito rientrato: una riga che le somiglia si elenca e resta.
 - Il banco `tests/test_migra_2026_11_05.py` (MG01-MG20) prova tutto con la CLI vera, in un `CLAUDE_CONFIG_DIR` di prova: rapporto, sessione aperta, migrazione, ritorno identico file per file, tag non firmato, conflitto nei settings dopo l'installazione, `upstream` senza e con `--unica-macchina` (MG07, MG18).
 
-## Con più computer (22/11/2026)
+## Con più computer
 
 Chi usa Arturo su più computer ha `~/.claude` come repository suo, con Arturo come `upstream`, e lo tiene allineato con `/fine` e `/inizio`. La migrazione toglie i file di Arturo con un commit in quel repository. Alla prima sincronizzazione il commit arriva agli altri computer e lì toglie Arturo e le guardie. Per questo si migra un computer alla volta, in quest'ordine:
 

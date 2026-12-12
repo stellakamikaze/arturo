@@ -1052,7 +1052,7 @@ def coda(a, ap, suoi):
         # personale/ e i .local sono ignorati da Arturo: senza un remote privato restano fuori
         rc, _, err = git("add", "-A", "--", *extra)
         if rc != 0:
-            esiti.append(f"path dell'aggancio personale fuori dal commit: il remote non risulta privato")
+            esiti.append("path dell'aggancio personale fuori dal commit: il remote non risulta privato")
         extra = []
     if extra:
         ok, err = aggiungi_forzati(file_privati(CL, extra, saltati))

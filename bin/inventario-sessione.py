@@ -40,7 +40,7 @@ TEMPO
   dentro perché sui Mac senza coreutils `timeout` non esiste (30/10/2026). INVENTARIO_TIMEOUT lo cambia.
 """
 import argparse, glob, json, os, re, shlex, subprocess, sys, tempfile, threading
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parent.parent / "hooks"))

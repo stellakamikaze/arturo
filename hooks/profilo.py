@@ -214,19 +214,23 @@ class Regole:
         """(percorso, di chi è) se `p` cade in una radice vietata. Vince il percorso più preciso."""
         for q in forme(p, base):
             no = max((v for v in self.vietate if dentro(q, v[0])), key=lambda v: len(v[0]), default=None)
-            if no and len(no[0]) >= max((len(a) for a in self.permesse if dentro(q, a)), default=0):
+            permessa = max((len(a) for a in self.permesse if dentro(q, a)), default=0)
+            if no and len(no[0]) >= permessa:
                 return q, no[1]
             if any(c in q for c in "*?["):
-                trovato = self._jolly(q)
+                trovato = self._jolly(q, permessa)
                 if trovato:
                     return trovato
         return None
 
-    def _jolly(self, q: str) -> Optional[Tuple[str, str]]:
-        """`~/.cl*/x`: i pezzi del percorso con un jolly combaciano con quelli di una radice vietata?"""
+    def _jolly(self, q: str, permessa: int = 0) -> Optional[Tuple[str, str]]:
+        """`~/.cl*/x`: i pezzi del percorso con un jolly combaciano con quelli di una radice vietata?
+        Una radice vietata più corta della cartella permessa che contiene `q` non conta (`~/.claude/hooks/*.py`)."""
         pezzi = q.split(os.sep)
         for v, di in self.vietate:
             suoi = v.split(os.sep)
+            if len(v) < permessa:
+                continue
             if len(pezzi) >= len(suoi) and all(fnmatch.fnmatchcase(b, a) for a, b in zip(pezzi, suoi)):
                 return q, di
         return None

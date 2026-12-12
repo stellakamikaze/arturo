@@ -758,7 +758,10 @@ _SEGRETI_CASA = re.compile(r"^(?:\.ssh(?:/.*)?|\.aws/(?!config$).+|\.gnupg(?:/.*
                            r"\.(?:zsh_history|zhistory|bash_history|sh_history|psql_history|mysql_history|"
                            r"python_history|node_repl_history)|\.local/share/fish/fish_history|"
                            # 4/12/2026 (revisione, rilievi 5 e 14): rclone e gcloud tengono token e chiavi.
-                           r"\.config/rclone/rclone\.conf|\.config/gcloud(?:/.*)?)$")
+                           r"\.config/rclone/rclone\.conf|\.config/gcloud(?:/.*)?|"
+                           # 12/12/2026 (revisione pre-rilascio, reperto 2): il token OAuth di Claude Code su
+                           # Linux e Windows, anche in un'altra config (~/.claude-azienda, CLAUDE_CONFIG_DIR).
+                           r"\.claude[^/]*/\.credentials\.json)$")
 _CRONOLOGIE = (".zsh_history", ".zhistory", ".bash_history", ".sh_history", ".psql_history", ".mysql_history",
                ".python_history", ".node_repl_history")
 _SSH_PUBBLICI = re.compile(r"^\.ssh(?:/(?:config|config\.d(?:/.*)?|known_hosts(?:\.old)?|authorized_keys|"
@@ -771,7 +774,7 @@ _GLOB_CARATTERI = re.compile(r"[*?\[]")
 # Gli stessi segreti di _SEGRETI_CASA, come elenchi: un glob si confronta pezzo per pezzo con ognuno (#6279).
 _SEGRETI_CASA_FILE = (".netrc", ".git-credentials", ".pypirc", ".npmrc", ".claude.json", ".config/gh/hosts.yml",
                       ".docker/config.json", ".kube/config", ".local/share/fish/fish_history",
-                      ".config/rclone/rclone.conf") + _CRONOLOGIE
+                      ".config/rclone/rclone.conf", ".claude/.credentials.json") + _CRONOLOGIE
 _SEGRETI_CASA_CARTELLE = (".ssh", ".aws", ".gnupg", ".secrets", ".claude/data/credentials", ".config/gcloud")
 # `shopt -s dotglob` e `setopt globdots`: con queste `*` trova anche i nomi che cominciano col punto.
 _PUNTO_NEI_GLOB = re.compile(r"dotglob|glob_?dots", re.IGNORECASE)

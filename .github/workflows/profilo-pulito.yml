@@ -4,7 +4,8 @@
 # una CLAUDE_CONFIG_DIR vuota, fa il primo avvio, accende la sandbox, aggiorna e toglie Arturo coi comandi del README.
 # Il gate (gate.yml) lo fa girare sui tre sistemi a ogni rilascio; al push lo farebbe solo se il push tocca le sue
 # fonti. Niente segreti, niente login, permessi in sola lettura, azioni fissate a un commit.
-# La versione di Claude Code è fissata: si alza a mano, dopo una run verde con la versione nuova.
+# La versione di Claude Code è fissata: si alza a mano, dopo una run verde con la versione nuova, insieme a
+# CLAUDE_CODE_FISSATA di gate.yml (stesso banco, stessa versione).
 name: profilo pulito
 
 on:
@@ -17,6 +18,9 @@ on:
 permissions:
   contents: read
 
+env:
+  CLAUDE_CODE_FISSATA: "2.1.337" # uguale a gate.yml
+
 concurrency:
   group: profilo-pulito-${{ github.ref }}
   cancel-in-progress: true
@@ -27,7 +31,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -37,7 +41,7 @@ jobs:
         with:
           node-version: "22"
       - name: Claude Code
-        run: npm install -g @anthropic-ai/claude-code@2.1.337
+        run: npm install -g "@anthropic-ai/claude-code@$CLAUDE_CODE_FISSATA"
       - name: Profilo pulito
         run: |
           python3 --version; node --version; claude --version

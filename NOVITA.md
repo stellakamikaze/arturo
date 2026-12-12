@@ -13,6 +13,40 @@ modo di lavorare.
 
 ---
 
+## 2026-12-12 — Revisione prima del rilascio: guardie, permessi e sync
+
+**Cosa cambia**:
+- Un comando con un jolly dentro una cartella ammessa dal profilo, come `ls ~/.claude/hooks/*.py`, non viene più
+  bloccato.
+- La lettura del file dei token di Claude Code di un'altra config (`~/.claude-*/.credentials.json`) ora chiede
+  conferma, come in Bash.
+- Il promemoria della memoria prima dei comandi, se non finisce in tempo, non chiede più conferma: resta solo nel
+  registro.
+- L'avviso "sync della config ferma" torna a uscire anche dal secondo giro fermo in poi.
+- `arturo permessi` non rompe più un `settings.json` che è un collegamento, non dice "già presente" per una regola
+  diversa e non si ferma se `autoMode` ha una forma inattesa.
+- `bgjob.sh status NOME` non prende più il lavoro di un altro nome che comincia allo stesso modo.
+- La pulizia dei plugin vecchi e il freno dei mod cambiati seguono la config in `CLAUDE_CONFIG_DIR`.
+
+**Il principio dietro**: prima di un rilascio, una revisione di tutto Arturo con una verifica che prova a smentire
+ogni reperto.
+
+---
+
+## 2026-12-11 — Quattro correzioni: guardie, Windows, /setup e Scoperta
+
+**Cosa cambia**:
+- Con la config in `CLAUDE_CONFIG_DIR`, le guardie (`block-dangerous` e `protect_claude_md`) proteggono quella
+  cartella come `~/.claude`. Anche `~/.claude` resta protetta.
+- Su Windows un aggiornamento non lascia più una copia del rilascio in `%TEMP%`.
+- `/setup` legge anche una sottocartella sola e Google Drive su Windows, e scrape trova il Python di Homebrew anche
+  fuori dal PATH (segnalazione n. 98 e segnalazione n. 110).
+- In un worktree la Scoperta confronta il file del worktree, e un cambio di ramo non conta più come modifica a mano.
+
+**Il principio dietro**: le stesse garanzie con ogni config e su ogni sistema.
+
+---
+
 ## 2026-12-11 — Un italiano che suona italiano
 
 **Cosa cambia**: Arturo scrive frasi complete e rilegge quello che scrive. Evita i calchi dall'inglese ("fare senso",
@@ -94,8 +128,10 @@ metà degli avvii.
 
 ## 2026-12-11 — Le note degli altri computer arrivano già a /inizio
 
-**Cosa cambia**: se usi il ramo `sync` su più computer, `/inizio` scarica subito handoff e note scritti sugli altri.
-Prima arrivavano al primo salvataggio. Chi non usa il ramo `sync` non vede differenze.
+**Cosa cambia**: se tieni Arturo come copia dentro `~/.claude` e usi il ramo `sync` su più computer, `/inizio`
+scarica subito handoff e note scritti sugli altri. Prima arrivavano al primo salvataggio. Col plugin i dati degli
+altri computer arrivano ancora al primo giro (`docs/ramo-sync.md`, Limiti di oggi). Chi non usa il ramo `sync` non
+vede differenze.
 
 **Il principio dietro**: si riparte da dove eri, anche su un altro computer.
 

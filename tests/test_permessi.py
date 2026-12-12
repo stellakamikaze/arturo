@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PM01-PM06: arturo permessi scrive le regole della modalità auto della persona (revisione del 10/12/2026,
+"""PM01-PM09: arturo permessi scrive le regole della modalità auto della persona (revisione del 10/12/2026,
 proposta 7). Ogni caso gira in una config finta (CLAUDE_CONFIG_DIR in una cartella temporanea).
 
 PM01 aggiungi su settings.json senza autoMode: allow nasce con "$defaults" in testa e la regola firmata.
@@ -8,6 +8,9 @@ PM03 le regole che c'erano (di Arturo) restano, nello stesso ordine; c'è la cop
 PM04 elenco mostra solo le regole della persona, con le parole; togli 1 la toglie e lascia le altre.
 PM05 settings.json rotto: esce 1 e il file resta identico.
 PM06 senza --parole o con una regola troppo corta: esce 1 e non scrive.
+PM07 settings.json collegamento simbolico: la regola va nel file vero e il collegamento resta (revisione 12/12).
+PM08 una regola che è solo l'inizio di una regola già scritta entra lo stesso, non "Già presente".
+PM09 autoMode che non è un oggetto: elenco non cade con un traceback.
 """
 from __future__ import annotations
 
@@ -91,6 +94,37 @@ def test_pm06(repo: Path) -> None:
     r2 = lancia(repo, c, "aggiungi", "allow", "--parole", "sì")
     assert r1.returncode == 1 and r2.returncode == 1, f"PM06 esce {r1.returncode} e {r2.returncode}"
     assert json.loads((c / "settings.json").read_text(encoding="utf-8")) == {}, "PM06 ha scritto"
+
+
+def test_pm07(repo: Path) -> None:
+    c = config_con(None)
+    vero = Path(tempfile.mkdtemp(prefix="pm-vero-")) / "settings.json"
+    vero.write_text("{}", encoding="utf-8")
+    try:
+        (c / "settings.json").symlink_to(vero)
+    except OSError:
+        return  # Windows senza privilegio per i collegamenti: il caso non si può montare
+    r = lancia(repo, c, "aggiungi", REGOLA, "--parole", "sì")
+    assert r.returncode == 0, f"PM07 aggiungi esce {r.returncode}: {r.stderr}"
+    assert (c / "settings.json").is_symlink(), "PM07 il collegamento è diventato un file normale"
+    a = json.loads(vero.read_text(encoding="utf-8"))["autoMode"]["allow"]
+    assert any(x.startswith(REGOLA) for x in a), f"PM07 la regola non è nel file vero: {a}"
+
+
+def test_pm08(repo: Path) -> None:
+    lunga = "Pushing to remote repositories owned by the user, NOT covered: force push"
+    c = config_con({"autoMode": {"allow": ["$defaults", lunga]}})
+    corta = "Pushing to remote repositories"
+    r = lancia(repo, c, "aggiungi", corta, "--parole", "sì")
+    a = allow(c)
+    assert r.returncode == 0 and "Già presente" not in r.stdout, f"PM08 {r.stdout!r}"
+    assert any(x.startswith(corta + " (Rule added") for x in a), f"PM08 regola corta non entrata: {a}"
+
+
+def test_pm09(repo: Path) -> None:
+    c = config_con({"autoMode": ["non", "un", "oggetto"]})
+    r = lancia(repo, c, "elenco")
+    assert r.returncode == 0 and "Traceback" not in r.stderr, f"PM09 elenco: {r.returncode} {r.stderr!r}"
 
 
 def main() -> int:

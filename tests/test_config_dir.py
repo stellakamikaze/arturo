@@ -5,12 +5,14 @@
 Sei segnalazioni (n. 111, 123, 124, 125, 136, 138) avevano la stessa causa: uno script cercava la config in
 ~/.claude e ignorava CLAUDE_CONFIG_DIR, la cartella della config scelta dalla persona. Si correggevano una alla
 volta. Questo banco le trova tutte nel codice: hooks/, bin/, skills/, tools/ e scripts/, nei file .py, .sh, .js,
-.mjs e .ts. Fuori: tests/, i commenti e le docstring di Python.
+.mjs, .ts e .tsx. Fuori: tests/, i commenti e le docstring di Python.
 
 Una riga conta come percorso fisso se costruisce la radice dalla cartella di casa:
   Python   Path.home() / ".claude", expanduser("~/.claude..."), os.path.join(<casa>, ".claude")
   shell    $HOME/.claude, ${HOME}/.claude
   node     path.join(os.homedir(), '.claude')
+  mod      `${home}/.claude/...`, con la casa di casa() in skills/arturo/hooks/parti.ts (dal 12/12/2026: la
+           revisione pre-rilascio della 0.2.33 ne ha trovate 6 che il banco non vedeva, nei file .ts e .tsx)
 Passa se la stessa riga nomina la variabile o una radice già risolta: CLAUDE_CONFIG_DIR, ARTURO_RADICE,
 ARTURO_CODICE, ORSA_RADICE. È la forma `os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude"`.
 
@@ -38,7 +40,7 @@ from pathlib import Path
 from typing import Dict, List, Set, Tuple
 
 CARTELLE = ("hooks", "bin", "skills", "tools", "scripts")
-ESTENSIONI = {".py", ".sh", ".js", ".mjs", ".ts"}
+ESTENSIONI = {".py", ".sh", ".js", ".mjs", ".ts", ".tsx"}
 ELENCO = Path("tests") / "config-dir-eccezioni.txt"
 
 FISSI = {
@@ -46,9 +48,10 @@ FISSI = {
             re.compile(r"expanduser\(\s*['\"]~/\.claude\b"),
             re.compile(r"path\.join\([^)]*(?:expanduser\(\s*['\"]~['\"]\s*\)|home\(\)|['\"]HOME['\"]\]?\)?)\s*,\s*['\"]\.claude\b")],
     ".sh": [re.compile(r"\$\{?HOME\}?/\.claude\b")],
-    ".js": [re.compile(r"homedir\(\)\s*,\s*['\"]\.claude\b"), re.compile(r"\$\{?HOME\}?/\.claude\b")],
+    ".js": [re.compile(r"homedir\(\)\s*,\s*['\"]\.claude\b"), re.compile(r"\$\{?HOME\}?/\.claude\b"),
+            re.compile(r"\$\{(?:home|dir|casa)\}/\.claude(?![\w-])")],
 }
-FISSI[".mjs"] = FISSI[".ts"] = FISSI[".js"]
+FISSI[".mjs"] = FISSI[".ts"] = FISSI[".tsx"] = FISSI[".js"]
 RISOLTA = re.compile(r"CLAUDE_CONFIG_DIR|ARTURO_RADICE|ARTURO_CODICE|ORSA_RADICE")
 
 

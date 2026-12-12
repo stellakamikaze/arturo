@@ -169,6 +169,7 @@
       "mcp__playwright-ff__browser_run_code_unsafe",
       "mcp__claude-in-chrome__javascript_tool",
       "Read(~/.claude/.credentials.json)",
+      "Read(**/.credentials.json)",
       "Read(~/.claude/data/credentials/**)"
     ],
     "ask": [

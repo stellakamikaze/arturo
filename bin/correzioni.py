@@ -3,7 +3,7 @@
 Nasce dal Computer Club N.3 (27/10/2026, [0:01:09]): "tre volte di fila ho fatto un errore, tu me
 l'hai fatto notare tutte e tre le volte". Detta in chat, una correzione resta lontana nel contesto
 dopo qualche giro, sparisce con una compattazione e non arriva mai ai subagenti. Scritta qui, torna
-davanti a Claude a ogni messaggio (inject-now.sh), dopo una compattazione (session-start.sh) e
+davanti a Claude a ogni messaggio (inject-now.py dentro hooks/hub.py prompt), dopo una compattazione (session-start.sh) e
 all'avvio di un subagente (subagent-memory-context.py).
 
 Cosa è una correzione lo decide Claude: questo modulo conserva e ristampa, non riconosce niente. Una cosa la
