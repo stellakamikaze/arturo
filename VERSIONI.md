@@ -4,6 +4,10 @@ Una versione è uno stato consegnato e usabile. Ogni versione ha il suo tag git 
 
 Questo file parte il 30/11/2026 dagli ultimi tag; le versioni prima stanno nei tag e in `NOVITA.md`.
 
+## v0.2.33 · 12/12/2026
+La barra e la lingua della persona restano dopo un aggiornamento; Arturo risponde in un italiano naturale e con la voce della persona; la config in CLAUDE_CONFIG_DIR è protetta come ~/.claude; una revisione di tutto Arturo ha corretto guardie, permessi, sync della config e testi.
+Dove: plugin firmato, tag v0.2.33
+
 ## v0.2.32 · 9/12/2026
 Il brief prima del lavoro diventa una scelta di Claude e la sessione ruota all'80% del contesto usato; la memoria porta al massimo tre note con la regola leggibile, e la lezione prima del comando; Arturo non passa più all'inglese a metà lavoro; meno todo generati in automatico.
 Dove: plugin firmato, tag v0.2.32
