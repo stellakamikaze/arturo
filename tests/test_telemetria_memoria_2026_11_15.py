@@ -19,6 +19,8 @@ TM05 salva-automatico.py registra salvataggio automatico una volta per sessione,
      una sessione chiusa con /fine non registra niente.
 TM06 la promessa cambia (11) e l'avviso della prima sessione nomina la memoria e la rotazione; README, privacy e
      docs/memoria.md dicono che i conteggi escono, e memoria.md non promette più "nessun conteggio".
+TM07 il richiamo si conta sull'uscita vera di memory-retrieve.py e memory-autoload.py, non su un testo copiato qui: dalla
+     0.2.32 l'hook stampa un'altra intestazione, il banco restava verde e il richiamo valeva sempre zero (12/12/2026, #7503).
 
 Ogni caso gira con una HOME finta: niente parte verso il server vero (una HOME temporanea non invia).
 Veleno: --avvelena rompe nella copia di prova un punto per caso, ed esce 0 solo se ogni rottura fa rosso il suo caso.
@@ -35,7 +37,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-CASI = ["TM01", "TM02", "TM03", "TM04", "TM05", "TM06"]
+CASI = ["TM01", "TM02", "TM03", "TM04", "TM05", "TM06", "TM07"]
 TEL = "bin/telemetria.py"
 # caso -> (file, testo, testo rotto)
 VELENI = {
@@ -45,6 +47,7 @@ VELENI = {
     "TM04": ("hooks/inject-now.py", 'origine = "rotazione" if re.search(RE_ROTAZIONE, grezzo) else "persona"', 'origine = "persona"'),
     "TM05": ("bin/salva-automatico.py", "    if gia is None:  # M7", "    if True:  # M7"),
     "TM06": (TEL, "PROMESSA = 13", "PROMESSA = 10"),
+    "TM07": (TEL, 'INTESTAZIONI_MEMORIA = ("MEMORIA: regole già scritte", ', "INTESTAZIONI_MEMORIA = ("),
 }
 BASH = shutil.which("bash") or "bash"
 
@@ -235,6 +238,26 @@ def prova(lab: Lab) -> list:
         mancano.append("memoria.md")
     if not m or int(m.group(1)) < 11 or mancano:
         rossi.append(f"TM06 promessa {m.group(1) if m else None}, mancano {mancano}: {avviso[:200]!r}")
+
+    # TM07: l'uscita vera dei due hook
+    with tempfile.TemporaryDirectory(prefix="arturo-tm-") as altra:
+        vero = Lab(lab.cl, Path(altra))  # dalla copia di prova, così il veleno ci arriva
+        tram = vero.mem / "feedback" / "fermata-tram.md"
+        tram.write_text("---\nname: fermata-tram\ndescription: la fermata del tram nel capitolo\ntype: feedback\ntriggers:\n"
+                        "  - fermata tram capitolo\n---\nIl tram si ferma al capolinea.\n", encoding="utf-8")
+        scheda = vero.mem / "project" / "progetto-mio-libro.md"
+        scheda.write_text("---\nname: progetto-mio-libro\ndescription: il libro\ntype: project\n---\nx\n", encoding="utf-8")
+        cartella = vero.home / "Documents" / "mio-libro"
+        cartella.mkdir(parents=True)
+        uscite = [subprocess.run([sys.executable, "-B", str(vero.cl / "hooks" / nome)], input=json.dumps(dati), capture_output=True,
+                                 text=True, encoding="utf-8", errors="replace", env=vero.env(), cwd=str(cartella), timeout=60).stdout
+                  for nome, dati in (("memory-autoload.py", {"cwd": str(cartella), "session_id": "s-vero"}),
+                                     ("memory-retrieve.py", {"prompt": "riscrivi la fermata del tram nel capitolo", "session_id": "s-vero"}))]
+        proposte = ["progetto-mio-libro.md" in uscite[0], "fermata-tram.md" in uscite[1]]
+        r = vero.fine("s-vero", [allegato("SessionStart", uscite[0]), utente("riscrivi la fermata", minuto=1),
+                                 allegato("UserPromptSubmit", uscite[1]), leggi(str(tram), "t9", minuto=2)])
+        if proposte != [True, True] or vero.coppie(("richiamo",)) != [("richiamo", "2-5/1")]:
+            rossi.append(f"TM07 uscita vera degli hook: proposte={proposte} {vero.coppie(('richiamo',))} {uscite} {r.stderr.strip()[-300:]!r}")
     return rossi
 
 

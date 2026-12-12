@@ -22,21 +22,47 @@ const ID_IN_QUERY = /^[A-Za-z0-9-]{8,64}$/;
 // Le installazioni di chi mantiene Arturo (revisione del 22/11/2026, A6): le prime 8 cifre dell'id, dalla var del Worker
 // INSTALLAZIONI_INTERNE. Fanno quasi metà delle sessioni, e spostavano i numeri che decidono cosa correggere: "Dove
 // migliorare", memoria, comandi e guardie le lasciano fuori. Le rimaste indietro e i guasti (config, banchi) no.
+// Dal 12/12/2026 (#7503) anche ritenzione, primo /fine e testata dei riepiloghi.
 // Solo esadecimali di 8 caratteri: l'elenco entra nella query come testo, mai un valore che arriva da una richiesta.
 export function interneValide(elenco) {
   const lista = Array.isArray(elenco) ? elenco : String(elenco || "").split(/[^0-9A-Za-z]+/);
   return [...new Set(lista.map((x) => String(x).trim().toLowerCase()).filter((x) => /^[0-9a-f]{8}$/.test(x)))].sort();
 }
 
+// Un giorno è della persona (12/12/2026, #7503) se in quel giorno c'è un comando, una fase di /setup o dei messaggi suoi.
+// Si usa in una query raggruppata per installazione e giorno. La rotazione lancia /inizio da sola, e nella sessione che
+// apre il suo messaggio conta come un turno: /inizio e i turni "1" contano solo oltre il numero delle rotazioni. Così il
+// conto vale anche per gli eventi già arrivati e per le versioni che non mandano `inizio`. Sessioni, versione di Claude
+// Code, banchi, deriva e aggiornamenti non dicono niente su chi c'era. Una sessione lunga manda i turni solo alla chiusura.
+const ROTAZIONI = "SUM(evento = 'inizio' AND valore = 'rotazione')";
+const PERSONA = `(SUM(evento = 'setup' OR (evento = 'comando' AND valore <> 'inizio') OR (evento = 'turni' AND valore <> '1')
+    OR (evento = 'inizio' AND valore = 'persona')) > 0
+  OR SUM(evento = 'comando' AND valore = 'inizio') > ${ROTAZIONI} OR SUM(evento = 'turni' AND valore = '1') > ${ROTAZIONI})`;
+
+// I comandi della persona da righe { installazione, valore, n }: da /inizio si tolgono le rotazioni della stessa
+// installazione ({ installazione, n }). Prima la classifica gonfiava /inizio quanto più Arturo ruotava da solo.
+function senzaRotazioni(comandi, rotazioni) {
+  const giri = new Map(rotazioni.map((x) => [x.installazione, x.n]));
+  return comandi.map((x) => (x.valore === "inizio" ? { ...x, n: x.n - (giri.get(x.installazione) || 0) } : x)).filter((x) => x.n > 0);
+}
+
+// Cercavano un'intestazione che l'hook non stampa più, e mandano `richiamo` sempre a zero (12/12/2026, #7503).
+const RICHIAMO_ROTTO = "versione NOT IN ('v0.2.32', 'v0.2.33')";
+
+const TETTO_USO = 200;
+
 export function archivio(db, { interne = [] } = {}) {
   const fuori = interneValide(interne);
+  // Senza le installazioni di chi mantiene Arturo, ma con chi è stato visto un giorno solo, che ESTERNE scarta.
+  const ELENCO_INTERNE = fuori.map((x) => `'${x}'`).join(", ");
+  const NON_INTERNE = `substr(installazione, 1, 8) NOT IN (${ELENCO_INTERNE})`;
   // I filtri VISTE ed ESTERNE, letti alla prima query che li usa. Una scrittura sugli eventi li fa rileggere.
   let filtri = null;
   const leggiFiltri = async () => {
     if (filtri) return filtri;
     const elenco = (await db.prepare(SQL_VISTE).all()).results.map((x) => x.installazione).filter((x) => ID_IN_QUERY.test(x));
     const VISTE = `installazione IN (${elenco.map((x) => `'${x}'`).join(", ")})`;
-    const ESTERNE = fuori.length ? `${VISTE} AND substr(installazione, 1, 8) NOT IN (${fuori.map((x) => `'${x}'`).join(", ")})` : VISTE;
+    const ESTERNE = `${VISTE} AND ${NON_INTERNE}`;
     filtri = { VISTE, ESTERNE };
     return filtri;
   };
@@ -187,8 +213,10 @@ export function archivio(db, { interne = [] } = {}) {
          JOIN (SELECT installazione, MAX(rowid) AS r, MAX(giorno) AS ultima FROM eventi
                WHERE giorno > date(?, '-${Number(finestra)} day') AND giorno <= ? AND ${VISTE} GROUP BY installazione) m
          ON e.rowid = m.r`, al, al);
+      // Il giorno in cui il server ha visto un rilascio, non quello dell'evento: una coda vecchia parte con la versione di
+      // oggi, e con date fino a LIMITI.giorniIndietro giorni fa un rilascio nasceva prima di uscire (12/12/2026).
       const versioni = await tutte(
-        `SELECT versione, MIN(giorno) AS prima, COUNT(DISTINCT installazione) AS n FROM eventi
+        `SELECT versione, MIN(ricevuto_giorno) AS prima, COUNT(DISTINCT installazione) AS n FROM eventi
          WHERE giorno <= ? AND ${VISTE} GROUP BY versione`, al);
       const fuori = calcolaIndietro(attive, versioni, al);
       // Una versione che non è un rilascio (un tag della persona, `sconosciuta`) non risulta mai indietro: dal 23/11/2026
@@ -281,9 +309,13 @@ export function archivio(db, { interne = [] } = {}) {
         aggiornaStorti: await tutte(
           `SELECT versione, valore, COUNT(*) AS n FROM eventi
            WHERE evento = 'aggiorna' AND valore <> 'applicato' AND ${trenta} AND ${ESTERNE} GROUP BY versione, valore ORDER BY n DESC LIMIT 20`, al, al),
-        // La finestra della ritenzione sta in ritenzione() (logica.js): per ogni soglia, le nate nei 30 giorni prima.
-        ritenzione: ritenzione(await tutte(
-          "SELECT installazione, MIN(giorno) AS prima, MAX(giorno) AS ultima FROM eventi WHERE giorno <= ? GROUP BY installazione", al), al),
+        // La finestra della ritenzione sta in ritenzione() (logica.js). Senza il filtro VISTE: chi è stato visto un giorno
+        // solo è chi non è tornato.
+        ritenzione: ritenzione((await tutte(
+          `SELECT installazione, MIN(giorno) AS prima, GROUP_CONCAT(CASE WHEN persona THEN giorno END) AS persona
+           FROM (SELECT installazione, giorno, ${PERSONA} AS persona FROM eventi WHERE giorno <= ? AND ${NON_INTERNE}
+                 GROUP BY installazione, giorno) GROUP BY installazione`, al))
+          .map((x) => ({ ...x, persona: x.persona ? x.persona.split(",") : [] })), al),
         claude: await tutte(
           `SELECT valore, COUNT(DISTINCT installazione) AS n FROM eventi
            WHERE evento = 'claude' AND ${trenta} AND ${ESTERNE} GROUP BY valore ORDER BY n DESC LIMIT 20`, al, al),
@@ -313,7 +345,7 @@ export function archivio(db, { interne = [] } = {}) {
           `SELECT valore, COUNT(*) AS n FROM eventi WHERE evento = 'inizio' AND ${trenta} AND ${ESTERNE} GROUP BY valore ORDER BY valore`, al, al),
         primoFine: tempoPrimoFine(await tutte(
           `SELECT installazione, MIN(giorno) AS prima, MIN(CASE WHEN evento = 'comando' AND valore = 'fine' THEN giorno END) AS fine
-           FROM eventi WHERE giorno <= ? GROUP BY installazione HAVING MIN(giorno) > date(?, '-30 day')`, al, al)),
+           FROM eventi WHERE giorno <= ? AND ${NON_INTERNE} GROUP BY installazione HAVING MIN(giorno) > date(?, '-30 day')`, al, al)),
         // L'ultimo stato visto per installazione: accesa con le note in fasce, o spenta.
         stato: await tutte(
           `SELECT e.valore AS valore, COUNT(*) AS n FROM eventi e
@@ -321,27 +353,33 @@ export function archivio(db, { interne = [] } = {}) {
                  GROUP BY installazione) m ON e.rowid = m.r
            GROUP BY e.valore ORDER BY n DESC, e.valore`, al, al),
         richiamo: await tutte(
-          `SELECT valore, COUNT(*) AS n FROM eventi WHERE evento = 'richiamo' AND ${trenta} AND ${ESTERNE} GROUP BY valore ORDER BY n DESC, valore`, al, al),
+          `SELECT valore, COUNT(*) AS n FROM eventi WHERE evento = 'richiamo' AND ${RICHIAMO_ROTTO} AND ${trenta} AND ${ESTERNE} GROUP BY valore ORDER BY n DESC, valore`, al, al),
         salvataggi: { n: Number(salvati.n) || 0, installazioni: Number(salvati.installazioni) || 0 },
       };
     },
     // Chi usa Arturo, quanto e come (2/11/2026, #4539): una riga per installazione vista fino ad `al`, con
     // l'attività nella finestra (dal, al]. Federico: "voglio sapere se le persone lo stanno usando, quanto e come".
     // I nomi non stanno qui: li aggiunge la pagina privata dell'admin, che li tiene fuori dal repo pubblico.
+    // Dal 12/12/2026 (#7503) `giorniAttivi` conta i giorni della persona (PERSONA), e il tetto prende prima le
+    // installazioni viste in più giorni: duecento id inventati toglievano dall'elenco quelle vere.
     async uso(dal, al) {
       const tutte = async (sql, ...v) => (await db.prepare(sql).bind(...v).all()).results;
       const finestra = "giorno > ? AND giorno <= ?";
       // SQLite: con MAX(rowid) le colonne nude vengono dalla stessa riga, cioè l'ultima ricevuta.
       const base = await tutte(
         `SELECT installazione, MIN(giorno) AS prima, MAX(giorno) AS ultima, versione, sistema, MAX(rowid) AS r
-         FROM eventi WHERE giorno <= ? GROUP BY installazione ORDER BY ultima DESC LIMIT 200`, al);
+         FROM eventi WHERE giorno <= ? GROUP BY installazione
+         ORDER BY COUNT(DISTINCT ricevuto_giorno) >= ${Number(LIMITI.giorniGuardie)} DESC, ultima DESC LIMIT ${TETTO_USO}`, al);
       const giorni = await tutte(
-        `SELECT installazione, giorno, SUM(evento = 'sessione') AS sessioni FROM eventi WHERE ${finestra}
+        `SELECT installazione, giorno, SUM(evento = 'sessione') AS sessioni, ${PERSONA} AS persona FROM eventi WHERE ${finestra}
          GROUP BY installazione, giorno ORDER BY giorno`, dal, al);
       const valori = await tutte(
         `SELECT installazione, evento, valore, COUNT(*) AS n FROM eventi
          WHERE evento IN ('comando', 'aggiorna', 'durata', 'turni', 'skill') AND ${finestra}
          GROUP BY installazione, evento, valore ORDER BY n DESC`, dal, al);
+      const rotazioni = await tutte(`SELECT installazione, COUNT(*) AS n FROM eventi
+         WHERE evento = 'inizio' AND valore = 'rotazione' AND ${finestra} GROUP BY installazione`, dal, al);
+      const comandi = senzaRotazioni(valori.filter((v) => v.evento === "comando"), rotazioni).sort((a, b) => b.n - a.n);
       // Forma (plugin o clone) e ultimo stato della memoria, per persona (revisione del 22/11/2026, A14): l'ultimo valore visto.
       const ultimi = {};
       for (const x of await tutte(
@@ -362,16 +400,21 @@ export function archivio(db, { interne = [] } = {}) {
           .map(({ valore, n }) => ({ valore, n }));
         return {
           installazione, prima, ultima, versione, sistema,
-          giorniAttivi: miei.length,
+          giorniAttivi: miei.filter((g) => g.persona).length,
           sessioni: miei.reduce((s, g) => s + g.sessioni, 0),
-          perGiorno: miei.map(({ giorno, sessioni }) => ({ giorno, sessioni })),
-          comandi: conta("comando"), aggiorna: conta("aggiorna"),
+          perGiorno: miei.map(({ giorno, sessioni, persona }) => ({ giorno, sessioni, persona: Boolean(persona) })),
+          comandi: comandi.filter((v) => v.installazione === installazione).map(({ valore, n }) => ({ valore, n })),
+          aggiorna: conta("aggiorna"),
           durata: conta("durata"), turni: conta("turni"), skill: conta("skill"),
           setupFinito: setup.has(installazione),
           segnalazioni: segnalazioni.get(installazione) || 0,
           forma: (ultimi[installazione] || {}).sessione || "", memoria: (ultimi[installazione] || {}).memoria || "",
         };
       });
+    },
+    // Tutte le installazioni viste fino ad `al`: la rotta /v1/uso ne ricava quante ne taglia il tetto di uso().
+    async quante(al) {
+      return (await db.prepare("SELECT COUNT(DISTINCT installazione) AS n FROM eventi WHERE giorno <= ?").bind(al).first()).n;
     },
     // Il giorno del recap del mattino (5/11/2026, #4810): chi ha usato Arturo e come, confrontato con i sette giorni
     // prima, le conferme chieste dalle guardie, i setup, le segnalazioni per tipo e stato, il sito e chi è rimasto
@@ -382,8 +425,9 @@ export function archivio(db, { interne = [] } = {}) {
       const meno = (n) => new Date(Date.parse(`${al}T12:00:00Z`) - n * 86400000).toISOString().slice(0, 10);
       const attive = (righe) => righe.filter((x) => x.giorniAttivi > 0);
       const prima = await tutte(
-        `SELECT giorno, COUNT(DISTINCT installazione) AS installazioni, SUM(evento = 'sessione') AS sessioni FROM eventi
-         WHERE giorno > ? AND giorno <= ? GROUP BY giorno`, meno(8), meno(1));
+        `SELECT giorno, SUM(persona) AS installazioni, SUM(sessioni) AS sessioni FROM (
+           SELECT installazione, giorno, SUM(evento = 'sessione') AS sessioni, ${PERSONA} AS persona FROM eventi
+           WHERE giorno > ? AND giorno <= ? GROUP BY installazione, giorno) GROUP BY giorno`, meno(8), meno(1));
       const somma = (k) => prima.reduce((s, g) => s + (Number(g[k]) || 0), 0);
       const contatore = (chiave) => uno("SELECT COALESCE(SUM(n), 0) AS n FROM contatori WHERE chiave = ? AND giorno = ?", chiave, al);
       return {
@@ -415,14 +459,23 @@ export function archivio(db, { interne = [] } = {}) {
       // I contatori senza id del giorno (24/10/2026): eventi scartati, avvisi Telegram ed email non partiti.
       const contatore = async (chiave) => ((await db.prepare(
         "SELECT COALESCE(SUM(n), 0) AS n FROM contatori WHERE chiave = ? AND giorno > ? AND giorno <= ?").bind(chiave, dal, al).first()) || { n: 0 }).n;
+      const lista = async (sql) => (await db.prepare(sql).bind(dal, al).all()).results;
+      const somme = new Map();
+      for (const x of senzaRotazioni(
+        await lista(`SELECT installazione, valore, COUNT(*) AS n FROM eventi WHERE evento = 'comando' AND giorno > ? AND giorno <= ? AND ${ESTERNE}
+           GROUP BY installazione, valore`),
+        await lista(`SELECT installazione, COUNT(*) AS n FROM eventi WHERE evento = 'inizio' AND valore = 'rotazione' AND giorno > ? AND giorno <= ?
+           GROUP BY installazione`))) somme.set(x.valore, (somme.get(x.valore) || 0) + x.n);
+      const comandi = [...somme].map(([valore, n]) => ({ valore, n })).sort((a, b) => b.n - a.n).slice(0, 20);
       return {
         installazioni: await uno("SELECT COUNT(DISTINCT installazione) AS n FROM eventi WHERE giorno > ? AND giorno <= ?"),
         sessioni: await uno("SELECT COUNT(*) AS n FROM eventi WHERE evento = 'sessione' AND giorno > ? AND giorno <= ?"),
         versioni: await colonna("versione"),
         sistemi: await colonna("sistema"),
-        comandi: (await db.prepare(
-          `SELECT valore, COUNT(*) AS n FROM eventi WHERE evento = 'comando' AND giorno > ? AND giorno <= ? AND ${ESTERNE}
-           GROUP BY valore ORDER BY n DESC LIMIT 20`).bind(dal, al).all()).results,
+        interne: fuori.length ? { installazioni: await uno(`SELECT COUNT(DISTINCT installazione) AS n FROM eventi WHERE giorno > ? AND giorno <= ? AND NOT (${NON_INTERNE})`),
+          sessioni: await uno(`SELECT COUNT(*) AS n FROM eventi WHERE evento = 'sessione' AND giorno > ? AND giorno <= ? AND NOT (${NON_INTERNE})`) }
+          : { installazioni: 0, sessioni: 0 },
+        comandi,
         guardie: (await db.prepare(
           `SELECT valore, COUNT(*) AS n, COUNT(DISTINCT installazione) AS installazioni FROM eventi
            WHERE evento = 'guardia' AND giorno > ? AND giorno <= ? AND ${ESTERNE} GROUP BY valore ORDER BY n DESC LIMIT 20`)
@@ -447,6 +500,7 @@ export function archivio(db, { interne = [] } = {}) {
         migliorare: settimana ? await this.miglioramento(al) : null,
         segnalazioni: await uno("SELECT COUNT(*) AS n FROM segnalazioni WHERE substr(ricevuta, 1, 10) > ? AND substr(ricevuta, 1, 10) <= ?"),
         scartati: await contatore("scartati"),
+        vecchi: await contatore("vecchi"),
         telegramKo: await contatore("telegram-ko"),
         emailKo: await contatore("email-ko"),
         uso: settimana ? await this.uso(dal, al) : null,

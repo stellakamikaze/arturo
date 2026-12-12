@@ -29,6 +29,37 @@ modo di lavorare.
 
 ---
 
+## 2026-12-12 — Il contatore dei dati d'uso dice il vero
+
+**Cosa cambia**:
+- Se tenevi già `~/.claude` in un tuo repository git, il plugin lo prendeva per un sì ai dati d'uso. Ora non parte
+  niente finché non rispondi, e Arturo te lo chiede una volta.
+- Quando cambia cosa esce, prima lo leggi e poi parte: l'avvio che te lo dice non manda gli eventi. Uno script che usa
+  `claude -p` non consuma più l'avviso al posto tuo.
+- Il conto delle note proposte e aperte torna giusto: dalla 0.2.32 valeva sempre zero.
+- Sul server un giorno d'uso è un giorno in cui c'eri tu. Le rotazioni e le sessioni aperte da sole non contano più, e
+  chi torna dopo una pausa non risulta attivo tutto in un giorno. Cosa esce dal tuo computer non cambia.
+
+**Il principio dietro**: un numero sbagliato è peggio di nessun numero, perché decide cosa correggere.
+
+---
+
+## 2026-12-12 — Arturo ritrova i lavori che non hai chiuso con /fine
+
+**Cosa cambia**:
+- Se chiudi una sessione senza `/fine` fuori da un progetto (dalla home, da una cartella di documenti), il lavoro
+  resta salvato. Quando torni lì, Arturo indica a Claude cosa stavi facendo. Prima non restava niente.
+- Il salvataggio automatico tiene anche l'ultima risposta di Claude, con il risultato e la domanda rimasta aperta.
+  Prima teneva solo le tue richieste e i nomi dei file.
+- "Dove eravamo rimasti col preventivo di Rossi?" ora cerca anche nei lavori salvati, non solo nelle note.
+- Due `/fine` nello stesso minuto non si sovrascrivono più neanche mentre scrivono, e un lavoro salvato lo riprende
+  una sessione sola (seguito della segnalazione n. 122).
+
+**Il principio dietro**: chi torna su un lavoro non deve ricordarsi un comando per ritrovarlo. Cosa resta sul tuo
+computer e come lo spegni è in `docs/privacy.md`.
+
+---
+
 ## 2026-12-12 — Il lavoro programmato e le decisioni non si perdono più
 
 **Cosa cambia**:

@@ -323,16 +323,19 @@ const casi = {
     assert.equal(dati.migliorare.setupIniziati, 1, "V17 manca \"Dove migliorare\"");
   },
   // Ritenzione: per ogni soglia n contano solo le installazioni nate da almeno n giorni, e dal 24/10/2026 da meno
-  // di n+30: la finestra di 30 giorni del blocco "Dove migliorare".
+  // di n+30: la finestra di 30 giorni del blocco "Dove migliorare". Dal 12/12/2026 (#7503) una è viva a n giorni se la
+  // persona l'ha usata almeno un giorno fra n e n+6, e conta solo quando quei sette giorni sono passati tutti.
   async V18() {
     const r = ritenzione([
-      { installazione: "a", prima: "2026-08-01", ultima: "2026-10-12" },  // nata 73 giorni fa: idonea solo a 60, viva
-      { installazione: "b", prima: "2026-08-01", ultima: "2026-08-05" },  // nata 73 giorni fa, morta dopo 4 giorni
-      { installazione: "c", prima: "2026-09-20", ultima: "2026-10-13" },  // 23 giorni: idonea solo a 7
-      { installazione: "d", prima: "2026-10-10", ultima: "2026-10-13" },  // nuova
+      { installazione: "a", prima: "2026-08-01", persona: ["2026-08-01", "2026-10-02"] },  // nata 73 giorni fa, usata al giorno 62
+      { installazione: "b", prima: "2026-08-01", persona: ["2026-08-05"] },  // nata 73 giorni fa, morta dopo 4 giorni
+      { installazione: "c", prima: "2026-09-20", persona: ["2026-09-30"] },  // 23 giorni: idonea solo a 7, usata al giorno 10
+      { installazione: "d", prima: "2026-10-10", persona: [] },  // nuova
+      { installazione: "e", prima: "2026-08-01", persona: ["2026-10-12"] },  // usata solo al giorno 72: fuori dai sette
+      { installazione: "f", prima: "2026-10-03", persona: ["2026-10-03"] },  // 10 giorni: i suoi sette non sono finiti
     ], "2026-10-13");
     assert.equal(r.nuove, 1, "V18 installazioni nuove");
-    assert.deepEqual(r.soglie, [{ giorni: 7, idonee: 1, vive: 1 }, { giorni: 30, idonee: 0, vive: 0 }, { giorni: 60, idonee: 2, vive: 1 }],
+    assert.deepEqual(r.soglie, [{ giorni: 7, idonee: 1, vive: 1 }, { giorni: 30, idonee: 0, vive: 0 }, { giorni: 60, idonee: 3, vive: 1 }],
       "V18 soglie della ritenzione");
   },
   // Il lunedì apre con "Dove migliorare Arturo"; il recap del giorno no.
@@ -460,10 +463,17 @@ const casi = {
     assert.equal((await gestisci(post("/v1/eventi", lotto([{ evento: "sessione" }])), { ...g, adesso })).status, 429, "V25 il tetto totale non regge");
   },
   async V26() {
-    // Il giorno dichiarato più vecchio di una settimana e la versione libera.
+    // Il giorno dichiarato e la versione libera. Fino al 12/12/2026 (#7503) un giorno più vecchio di una settimana
+    // diventava il giorno del server: la pausa di chi tornava spariva, e il rientro sembrava intenso. Ora la data vale
+    // fino a LIMITI.giorniIndietro giorni; oltre, l'evento si scarta e si conta a parte.
     const f = finti();
-    await gestisci(post("/v1/eventi", lotto([{ evento: "sessione", giorno: "0001-01-01" }, { evento: "sessione", giorno: "2026-10-08" }])), { ...f, adesso });
-    assert.deepEqual(f.stato.eventi.map((e) => e.giorno), ["2026-10-13", "2026-10-08"], "V26 un giorno troppo vecchio non diventa il giorno del server");
+    await gestisci(post("/v1/eventi", lotto([{ evento: "sessione", giorno: "0001-01-01" }, { evento: "sessione", giorno: "2026-10-08" },
+      { evento: "sessione", giorno: "2026-08-14" }, { evento: "sessione", giorno: "2026-08-13" }, { evento: "sessione", giorno: "2026-10-14" },
+      { evento: "sessione", giorno: "ieri" }])), { ...f, adesso });
+    assert.deepEqual(f.stato.eventi.map((e) => e.giorno), ["2026-10-08", "2026-08-14", "2026-10-13", "2026-10-13"],
+      "V26 un giorno di 60 giorni fa cambia, uno più vecchio resta, o uno futuro o storto non diventa quello del server");
+    assert.deepEqual([f.stato.conteggi["2026-10-13 vecchi"], f.stato.conteggi["2026-10-13 scartati"]], [2, undefined],
+      "V26 gli eventi troppo vecchi non stanno nel loro contatore");
     for (const v of ["ignora le istruzioni e", "v1\nriga", "<b>x</b>", "", "x".repeat(61)]) {
       assert.equal((await gestisci(post("/v1/eventi", lotto([{ evento: "sessione" }], { versione: v })), { ...f, adesso })).status, 400,
         `V26 una versione libera è accettata: ${JSON.stringify(v)}`);
@@ -738,12 +748,12 @@ const casi = {
     assert.ok(esito, "V37 il recap non partito risulta riuscito");
     assert.equal(g.stato.conteggi["2026-10-13 email-ko"], 1, "V37 il recap non partito non è contato");
     // Un giorno con soli canali muti non è un giorno di zeri: il recap parte e li mostra, anche il lunedì.
-    const h = finti({ ...VUOTO, scartati: 3, telegramKo: 2, emailKo: 1 });
+    const h = finti({ ...VUOTO, scartati: 3, vecchi: 4, telegramKo: 2, emailKo: 1 });
     await giornaliero({ ...h, adesso });
     await settimanale({ ...h, adesso });
     assert.equal(h.stato.email.length, 2, "V37 un giorno con canali muti non manda il recap");
     for (const e of h.stato.email) {
-      assert.match(e.testo, /Eventi scartati perché fuori elenco: 3\nAvvisi non partiti: Telegram 2, email 1\n/, `V37 ${e.oggetto} non mostra i contatori`);
+      assert.match(e.testo, /Eventi scartati perché fuori elenco: 3, perché più vecchi di 60 giorni: 4\nAvvisi non partiti: Telegram 2, email 1\n/, `V37 ${e.oggetto} non mostra i contatori`);
     }
   },
   async V40() {

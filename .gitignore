@@ -73,6 +73,8 @@ HANDOFF_*.md
 !data/handoffs/**/HANDOFF_*.md
 # Il cestino della retention (n. 26): resta sul computer, fuori da git
 data/handoffs/.cestino/
+# Il nome che un /fine in corso si è prenotato (bin/handoff-nome.py): vale su questo computer.
+data/handoffs/**/.HANDOFF_*.lock
 
 # Client secret OAuth (onboarding gws) — MAI committare
 client_secret*.json

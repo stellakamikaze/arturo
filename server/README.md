@@ -18,6 +18,8 @@ Un Worker Cloudflare con un database D1. Riceve quattro cose e solo quelle:
   segreto di commit-secret-gate, mai il nome del fornitore, e le famiglie del canale di comms-guard, mai il servizio). `comando` accetta solo i comandi di
   `commands/` (`COMANDI`) e `altro`. Il lotto passa in parte: la risposta è `200 {accettati, scartati}`,
   gli eventi fuori elenco non si salvano e si contano nel contatore `scartati` del giorno, senza id.
+  Dal 12/12/2026 un evento con una data di oltre 60 giorni fa (`LIMITI.giorniIndietro`) si scarta e va nel contatore
+  `vecchi`: prima, oltre i 7 giorni, prendeva la data di arrivo.
   Il `400` resta per il lotto malformato (installazione, versione o sistema storti, JSON rotto).
   Di `deriva` si salvano solo i nomi di Arturo dove la persona crea cose sue: i file della radice, le
   voci di `skills/`, `agents/`, `commands/` e `hooks/` e gli hook di `settings.json` (`DERIVA_NOMI` e `DERIVA_HOOK`).
@@ -130,6 +132,11 @@ feedback e le segnalazioni più vecchi di 12 mesi si cancellano il lunedì (le s
 - **Ogni mattina alle 7 ora italiana** (06:00 UTC, alle 8 con l'ora legale) arriva il recap del giorno prima, solo se
   quel giorno ci sono stati eventi, segnalazioni, feedback o download dal sito. Ha anche le config rotte e la deriva cambiata.
   Conta gli eventi arrivati prima del cron: le sessioni della sera spesso arrivano dopo, e le conta il lunedì.
+- **Un giorno d'uso è un giorno con la persona (12/12/2026, #7503)**: un comando, una fase di `/setup` o dei messaggi
+  suoi (`PERSONA` in `archivio.js`). Le rotazioni si tolgono. Vale per i giorni attivi, la media del recap e la
+  ritenzione: viva dopo N giorni vuol dire usata almeno un giorno fra N e N+6. Ritenzione, primo `/fine` e testata
+  del riepilogo tengono fuori `INSTALLAZIONI_INTERNE`. `/v1/uso` dà 200 installazioni al massimo e dice in `tagliate`
+  quante ne restano fuori.
 - **Il recap dice quanto e come si usa Arturo (5/11/2026)**: quante installazioni l'hanno usato e quante sessioni,
   confrontate con la media dei sette giorni prima; una riga per installazione con versione, sistema, sessioni, giorni
   attivi nella settimana, comandi, skill, durata e messaggi in fasce; comandi e skill più usati, setup, guardie
