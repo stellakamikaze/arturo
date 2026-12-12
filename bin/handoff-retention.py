@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Retention degli handoff di un progetto: tiene i più recenti PER FILONE.
 
+L'ultimo handoff scritto con /fine di ogni filone resta sempre, anche oltre il keep: i salvataggi automatici
+non hanno decisioni né vicoli ciechi, e cinque di fila lo spingevano fuori (#7503, 12/12/2026).
+
 Uso: handoff-retention.py <slug> [--keep 5] [--dry-run | --applica] [--radice DIR] [--elenco PATH]
 La chiave del filone è quella di index-rigenera.py (la stessa funzione, importata).
 L'ordine viene dalla data nel nome del file, mai dalla data del file: dopo un pull o un
@@ -44,6 +47,7 @@ from pathlib import Path
 
 QUI = Path(__file__).resolve().parent
 CESTINO = ".cestino"
+SALVATO_AUTO = "- Salvato: in automatico"  # la marca di bin/salva-automatico.py
 GIORNI_NEL_CESTINO = 30
 
 
@@ -131,9 +135,10 @@ def main(argv=None):
     uscita = []
     for k in sorted(gruppi):
         g = gruppi[k]
-        escono = g[a.keep:]
+        vero = next((h for h in g if SALVATO_AUTO not in h["testo"].splitlines()), None)
+        escono = [h for h in g[a.keep:] if h is not vero]
         coda = f", escono {len(escono)}" if escono else ""
-        print(f"FILONE {k}: {len(g)} file, tengo {min(len(g), a.keep)}{coda}")
+        print(f"FILONE {k}: {len(g)} file, tengo {len(g) - len(escono)}{coda}")
         uscita += [(k, h) for h in escono]
 
     sys.path.insert(0, str(QUI))

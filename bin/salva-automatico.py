@@ -20,6 +20,8 @@ Non scrive niente quando:
     data/ e dal CLAUDE.md della persona. Con quel lavoro scrive un handoff automatico nuovo, accanto a quello
     di /fine, con la riga "- Dopo il /fine: <file>" e solo il lavoro venuto dopo;
   - il transcript non ha né una richiesta scritta dalla persona né un file scritto;
+  - /fine è arrivato in fondo alla coda senza scrivere un handoff (uscita breve a sessione vuota), la sessione
+    non ha scritto file e dopo non c'è lavoro;
   - la sessione è headless (claude -p: entrypoint sdk-*);
   - la memoria è spenta (ARTURO_MEMORIA=0 o "accesa": false nelle impostazioni);
   - la sessione sta fuori da un progetto e non ha né un file scritto né una richiesta di almeno quattro parole.
@@ -155,7 +157,8 @@ def testo_utente(r: dict) -> str:
     comando = re.search(r"<command-name>\s*(/?[\w:.-]+)\s*</command-name>", c)
     if comando:
         nome = "/" + comando.group(1).lstrip("/")
-        if nome in COMANDI_MUTI:
+        # Col plugin i comandi arrivano come /arturo:fine: senza il prefisso sono gli stessi (#7503).
+        if nome.replace("/arturo:", "/", 1) in COMANDI_MUTI:
             return ""
         arg = re.search(r"<command-args>(.*?)</command-args>", c, re.S)
         return f"{nome} {arg.group(1).strip() if arg else ''}".strip()
@@ -200,12 +203,14 @@ def leggi_transcript(path: Path) -> dict:
     richieste, todo, task, attesi, headless, sid, risposta = [], {}, {}, {}, False, "", ""
     # Il lavoro dopo l'ultimo /fine: la persona usa /fine anche a metà, come salvataggio, e poi continua.
     fine_visto, richieste_dopo, file_dopo = False, [], []
+    # L'ultimo /fine è arrivato in fondo: la sua coda ha stampato la riga "coda: …" (#7503).
+    fine_completa, code = False, set()
     for r in righe(path):
         if str(r.get("entrypoint", "")).startswith("sdk"):
             headless = True
         sid = sid or str(r.get("sessionId") or "")
         if e_fine(r):
-            fine_visto, richieste_dopo, file_dopo = True, [], []
+            fine_visto, richieste_dopo, file_dopo, fine_completa, code = True, [], [], False, set()
         t = testo_utente(r)
         if t:
             richieste.append(t)
@@ -221,8 +226,10 @@ def leggi_transcript(path: Path) -> dict:
                 nome, inp = c.get("name", ""), c.get("input") or {}
                 # La rotazione lancia /fine --rotazione col tool Skill, senza un prompt della persona.
                 if nome == "Skill" and isinstance(inp, dict) and str(inp.get("skill", "")).strip() in ("fine", "arturo:fine"):
-                    fine_visto, richieste_dopo, file_dopo = True, [], []
+                    fine_visto, richieste_dopo, file_dopo, fine_completa, code = True, [], [], False, set()
                     continue
+                if fine_visto and nome == "Bash" and "fine-coda.py" in str(inp.get("command") or ""):
+                    code.add(c.get("id"))
                 if nome in SCRIVE and isinstance(inp, dict) and isinstance(inp.get(SCRIVE[nome]), str):
                     if inp[SCRIVE[nome]] not in file_dopo:
                         file_dopo.append(inp[SCRIVE[nome]])
@@ -235,18 +242,22 @@ def leggi_transcript(path: Path) -> dict:
                     tid = str(inp["taskId"]).lstrip("#")
                     if tid in task and inp.get("status"):
                         task[tid] = (task[tid][0], str(inp["status"]))
-            elif c.get("type") == "tool_result" and c.get("tool_use_id") in attesi:
-                titolo = attesi.pop(c["tool_use_id"])
+            elif c.get("type") == "tool_result" and c.get("tool_use_id") in code | set(attesi):
                 cont = c.get("content")
                 testo = cont if isinstance(cont, str) else " ".join(
                     x.get("text", "") for x in cont or [] if isinstance(x, dict))
+                if c["tool_use_id"] in code:
+                    fine_completa = fine_completa or bool(re.search(r"(?m)^coda: ", testo))
+                    continue
+                titolo = attesi.pop(c["tool_use_id"])
                 n = re.search(r"#(\d+)", testo or "")
                 if n and titolo:
                     task[n.group(1)] = (titolo, "pending")
     aperti = [f"{t} ({s.replace('_', ' ')})" for t, s in list(todo.values()) + list(task.values())
               if t and s not in ("completed", "deleted")]
     return {"richieste": richieste, "aperti": aperti, "risposta": risposta, "headless": headless, "sid": sid,
-            "fine_visto": fine_visto, "richieste_dopo": richieste_dopo, "file_dopo": file_dopo}
+            "fine_visto": fine_visto, "fine_completa": fine_completa, "richieste_dopo": richieste_dopo,
+            "file_dopo": file_dopo}
 
 
 def lavoro_dopo_fine(letto: dict) -> tuple:
@@ -633,6 +644,11 @@ def salva_sessione(sid: str, transcript: Path, dati: dict) -> int:
         richieste_vere = [r for r in da_salvare if not re.match(r"^/(?:[\w-]+:)?inizio(\s|$)", r)]
         if not richieste_vere and not file:
             print("NIENTE: transcript senza richieste e senza file scritti")
+            return 0
+        # L'uscita breve di /fine a sessione vuota non scrive un handoff: un salvataggio qui direbbe "non hai
+        # chiuso con /fine" a chi l'ha fatto. Un /fine interrotto, o con file scritti, si salva (#7503).
+        if letto["fine_completa"] and not file and not any(lavoro_dopo_fine(letto)):
+            print("NIENTE: la sessione ha chiuso con /fine, senza lavoro da salvare")
             return 0
         if fuori_progetto and not file and not any(len(r.split()) >= PAROLE_LAVORO for r in richieste_vere):
             print("NIENTE: fuori da un progetto, senza file scritti e senza una richiesta di lavoro")

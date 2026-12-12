@@ -256,7 +256,8 @@ progetto resta senza il primo commit finché la persona non sceglie l'identità.
 Leggi in ordine, se esistono:
 1. il `CLAUDE.md` del progetto. Le decisioni chiuse e gli errori della `SCHEDA DEL PROGETTO` della FASE 1
    valgono come vincoli: non si rimettono in discussione;
-2. l'ultimo handoff per intero: il percorso è nella riga "da leggere per intero" della FASE 1.
+2. l'ultimo handoff per intero: il percorso è nella riga "da leggere per intero" della FASE 1. Se le righe
+   sono due, l'ultimo è un salvataggio automatico: leggi anche quello di `/fine`, che ha decisioni e vicoli ciechi.
    Se la FASE 1 segnala un handoff nella cartella del progetto più recente dello store (lasciato
    da una versione vecchia di `/fine`), leggi quello.
 
@@ -274,20 +275,20 @@ ls next.config.* 2>/dev/null && echo "HAS_NEXT=true"
 I todo stanno nell'archivio `~/.claude/data/todo/eventi.jsonl`, scritto da `/fine` e dalle
 richieste della persona ("ricordami di…"). È la fonte di verità: la tabella `## Task Pendenti`
 dell'handoff è solo la fotografia dell'ultima sessione. La lista del progetto l'hai già dalla
-FASE 1: questo blocco aggiunge gli avvisi di rinumerazione, i todo di "generale", il git log per
+FASE 1, con gli avvisi di rinumerazione: questo blocco aggiunge i todo di "generale", il git log per
 il confronto e il pannello.
 
 ```bash
 # Le letture partono insieme e il comando aspetta la più lenta: con una fonte esterna dei task ognuna
 # può aspettare la rete fino a 90 s (#6368). Il progetto è quello della cartella (FASE 1 ci è entrata),
-# calcolato dalla CLI come per "ricordami di…". Gli avvisi ("Attenzione: …") restano visibili: dopo il
-# pull un todo può aver cambiato numero.
+# calcolato dalla CLI come per "ricordami di…".
 python3 ~/.claude/bin/arturo apertura
 ```
 
 Poi lancia `python3 ~/.claude/bin/arturo todo scadi`: scarta i todo di Claude fermi da più di 30 giorni,
-in tutti i progetti, col motivo "scaduto". I todo della persona non scadono. Se la riga dice "Scaduti",
-mettila nel "Da allora" con i numeri: `arturo todo riprendi ID` ne riapre uno.
+in tutti i progetti, col motivo "scaduto". Restano quelli con una data davanti, e quelli in "più avanti" fino a
+90 giorni. I todo della persona non scadono. Se la riga dice "Scaduti", riporta nel "Da allora" ogni titolo col
+suo progetto: `arturo todo riprendi ID` ne riapre uno.
 
 **Il lunedì** lancia anche `python3 ~/.claude/bin/arturo todo settimana`
 e `python3 ~/.claude/bin/arturo todo decisioni`. `settimana` tiene in "settimana" al massimo 15 todo della persona:
@@ -299,9 +300,8 @@ Con "Nessuna decisione in attesa." non mostri niente.
 
 Le sezioni escono in quest'ordine:
 - `PROGETTO`: il progetto dei todo della cartella.
-- `TODO DEL PROGETTO`: la lista che hai già dalla FASE 1, con gli avvisi di rinumerazione.
 - `TODO DI GENERALE`: i todo presi fuori da un progetto (nella HOME, in /setup, in una cartella senza git fuori dalla base dei progetti). Se il
-  progetto è `generale`, la sezione rimanda alla lista sopra.
+  progetto è `generale`, la sezione rimanda alla lista della FASE 1.
 - `GIT LOG`: gli ultimi 20 commit, per il confronto del punto 1.
 - `PANNELLO`: "mod caricato" se il pannello /dafare c'è. I comandi di un mod non compaiono fra quelli
   che vedi, e la riga li legge da `claude plugin list --json`.
@@ -348,7 +348,7 @@ correggere: **8 a te**, **7 scarta**.
 ---
 
 Perché è fatta così:
-- **Prima le avvertenze.** Se la lettura della FASE 4 stampa righe "Attenzione:", riportale in cima,
+- **Prima le avvertenze.** Se la FASE 1 o la FASE 4 stampa righe "Attenzione:", riportale in cima,
   una riga ciascuna, con parole tue: "#1 adesso è #2, dopo il merge con l'altro computer". Un'altra
   sessione sullo stesso progetto (FASE 1) sta lì accanto.
 - **Da allora** (2-4 frasi) unisce la Ripartenza degli handoff e cosa è cambiato dopo: i commit

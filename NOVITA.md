@@ -29,6 +29,23 @@ computer e come lo spegni è in `docs/privacy.md`.
 
 ---
 
+## 2026-12-12 — Il lavoro programmato e le decisioni non si perdono più
+
+**Cosa cambia**:
+- `/inizio` non scarta più un todo di Claude che ha una data davanti. Quelli in "più avanti" escono dopo 90 giorni,
+  non dopo 30. Quando qualcosa esce, leggi il titolo e il progetto, non solo il numero.
+- Due lavori diversi sullo stesso progetto nello stesso giorno tengono ognuno il suo handoff. Prima la rotazione del
+  secondo poteva cancellare decisioni e vicoli ciechi del primo.
+- Se chiudi con `/fine` una sessione senza niente da salvare, Arturo non ti dice più "l'ultima volta non hai chiuso
+  con /fine".
+- L'ultimo handoff scritto con `/fine` resta in vista in `/inizio` e nell'archivio, anche dopo molte sessioni chiuse
+  senza.
+- `/inizio` non stampa più due volte l'elenco dei todo.
+
+**Il principio dietro**: nel dubbio si tiene. Un handoff in più si unisce in un minuto, uno riscritto non torna.
+
+---
+
 ## 2026-12-12 — La memoria conta e unisce meglio le note
 
 **Cosa cambia**:

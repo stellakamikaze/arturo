@@ -93,6 +93,7 @@ class Simile(ErroreTodo):
 
 SOGLIA_SIMILE = 0.6  # parole del titolo in comune sul totale; tarata l'8/12/2026 su 1655 task aperti veri
 GIORNI_SCADENZA = 30  # un todo di Claude senza un passo da tanto non è più lavoro
+GIORNI_PIU_AVANTI = 90  # la stessa soglia per un todo messo apposta in "più avanti"
 DI_NUOVO = "di nuovo il "  # la nota che una fonte automatica lascia sul suo todo aperto (#7364)
 # Le decisioni in blocco (#7364): i todo della persona da decidere arrivano insieme, una volta a settimana.
 VERBI_DECISIONE = re.compile(r"^\s*(decidere|valutare|scegliere|provare)\b", re.I)
@@ -919,12 +920,20 @@ def scadi(file: Path | None = None, giorni: int = GIORNI_SCADENZA, prova: bool =
     """Scarta i todo di Claude senza un passo da più di `giorni` giorni, in ogni progetto: [(todo, giorni)].
 
     Freno ai todo generati (8/12/2026): un todo "io" fermo da un mese non è più lavoro, ed era il grosso
-    dell'arretrato. Contano gli stessi di fermi_da. Diventano scartati col motivo "scaduto: fermo da N giorni",
+    dell'arretrato. Contano gli stessi di fermi_da, con due riguardi (#7503, 12/12/2026): con una scadenza i
+    giorni partono da lì, se è dopo l'ultimo passo, e un todo con la data davanti non esce mai; in "più avanti"
+    la soglia è GIORNI_PIU_AVANTI. Prima un lavoro programmato spariva prima della sua data. Diventano scartati col motivo "scaduto: fermo da N giorni",
     e `riprendi` li riapre. I todo della persona non scadono mai: decide lei. Con `prova` non scrive niente.
     """
     file = file or percorso()
     todo, _ = carica(file)
-    vecchi = sorted((x for p in {t["progetto"] for t in todo.values()} for x in fermi_da(todo, p, giorni)),
+
+    def esce(t: dict, fermo: int) -> bool:
+        if t["scadenza"]:
+            fermo = min(fermo, (oggi() - dt.date.fromisoformat(t["scadenza"])).days)
+        return fermo > (max(giorni, GIORNI_PIU_AVANTI) if t["quando"] == "più avanti" else giorni)
+
+    vecchi = sorted((x for p in {t["progetto"] for t in todo.values()} for x in fermi_da(todo, p, giorni) if esce(*x)),
                     key=lambda x: x[0]["id"])
     if prova or not vecchi:
         return vecchi

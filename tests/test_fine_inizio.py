@@ -130,6 +130,10 @@ nei minuti in cui il file non è ancora scritto.
 F49 segnalazione n. 136 (#7378, 9/12/2026): con CLAUDE_CONFIG_DIR il blocco di "Dove va l'handoff" crea l'handoff
 in <config>/data/handoffs/<slug>, dove fine-coda.py trova l'handoff della sessione e handoff-retention.py lavora;
 in ~/.claude non nasce niente.
+F50 revisione del 12/12/2026 (#7503): la rotazione riscrive l'handoff di oggi solo se è di questa sessione, o dello
+stesso filone e scritto prima che questa si aprisse. Nel dubbio ne nasce uno nuovo: lo decide bin/fine-assorbi.py
+--rotazione. Prima bastava la data, e il secondo filone del giorno cancellava decisioni e vicoli ciechi del primo.
+F51 revisione del 12/12/2026 (#7503): la retention tiene sempre l'ultimo handoff non automatico di ogni filone.
 
 Dal 3/11/2026 (#4190) /fine tiene in shared/ i blocchi di un caso solo: il modello dell'handoff
 (shared/fine-handoff.md) e il passo del worktree (shared/fine-worktree.md). F08, F13, F16 e F19 leggono
@@ -2340,6 +2344,78 @@ def test_f49(repo: Path) -> None:
     con_lab(repo, prova)
 
 
+def test_f50(repo: Path) -> None:
+    """La rotazione riscrive solo l'handoff di oggi del suo filo, mai quello di un altro filone (#7503)."""
+    corpo = read(serve(repo, "shared/fine-rotazione.md", "F50"))
+    voce = " ".join(corpo[corpo.index("**Un handoff per giornata"):].split("\n- **", 1)[0].split())
+    assert "fine-assorbi.py --rotazione" in voce and "`NUOVO`" in voce and "--filone" in voce, \
+        f"F50 la rotazione sceglie ancora a occhio l'handoff da riscrivere: {voce!r}"
+    script = serve(repo, "bin/fine-assorbi.py", "F50")
+    import time as _time
+
+    def prova(lab: Lab) -> None:
+        hdir = lab.handoffs / "libro"
+        hdir.mkdir()
+        trascrizioni = lab.home / ".claude" / "projects" / "-libro"
+        trascrizioni.mkdir(parents=True)
+        ora, oggi = _time.time(), _time.strftime("%Y-%m-%d")
+        iso = _time.strftime("%Y-%m-%dT%H:%M:%S.000Z", _time.gmtime(ora - 600))
+        (trascrizioni / "s-mia.jsonl").write_text(
+            json.dumps({"type": "user", "timestamp": iso, "message": {"content": "riprendi"}}) + "\n", encoding="utf-8")
+
+        def rotazione(ora_nome: str, sid: str, quando: float, filone: str = "", giorno: str = oggi) -> Path:
+            f = hdir / f"HANDOFF_{giorno}_{ora_nome}.md"
+            f.write_text("# Session Handoff\n## Progetto\n- Nome: libro / Status: in progress\n"
+                         + (f"- Filone: {filone}\n" if filone else "")
+                         + f"- Sessione: {sid}\n- Rotazione: {giorno}\n## Ripartenza\nx\n", encoding="utf-8")
+            os.utime(f, (quando, quando))
+            return f
+
+        def decide(sid: str = "s-mia", filone: str = "") -> str:
+            r = lab.run([sys.executable, "-B", str(script), "--rotazione", "--slug", "libro", "--filone", filone,
+                         "--sessione", sid, "--cartella", str(hdir), "--projects", str(trascrizioni.parent)])
+            assert r.returncode == 0, f"F50 rc {r.returncode}: {r.stdout!r} {r.stderr[-300:]!r}"
+            return r.stdout.strip()
+
+        assert decide(filone="Copertina").startswith("NUOVO"), "F50 senza handoff di oggi"
+        copertina = rotazione("09-00", "s-prima", ora - 3600, "Copertina")
+        rotazione("09-30", "s-terza", ora - 3000, "Indice dei nomi")
+        rotazione("08-00", "s-ieri", ora - 90000, "Stampa", "2026-01-01")
+        assert decide(filone="libro/copertina") == f"RISCRIVI: {copertina}", \
+            f"F50 lo stesso filone scritto in altro modo: {decide(filone='libro/copertina')!r}"
+        for filone, perche in (("Note dell'editor", "un filone diverso"), ("", "nessun filone, e quelli di oggi lo hanno"),
+                               ("Stampa", "la rotazione di un altro giorno")):
+            assert decide(filone=filone).startswith("NUOVO"), f"F50 {perche}: riscrive {decide(filone=filone)!r}"
+        # Lo stesso filone in una sessione parallela: l'handoff nato mentre questa era aperta non è suo.
+        rotazione("10-00", "s-parallela", ora - 60, "Copertina")
+        assert decide(filone="Copertina").startswith("NUOVO"), "F50 riscrive l'handoff di una sessione parallela"
+        mio = rotazione("10-05", "s-mia", ora - 30, "Copertina")
+        assert decide(filone="Copertina") == f"RISCRIVI: {mio}", "F50 non ritrova l'handoff di questa sessione"
+        assert decide(sid="s-ignota", filone="Copertina").startswith("NUOVO"), "F50 senza trascrizione riscrive"
+        mio.unlink()
+        senza = rotazione("11-00", "s-prima", ora - 3600)
+        assert decide() == f"RISCRIVI: {senza}", "F50 un progetto senza filoni non riusa il suo handoff di oggi"
+    con_lab(repo, prova)
+
+
+def test_f51(repo: Path) -> None:
+    """I salvataggi automatici non spingono fuori l'ultimo handoff scritto con /fine (#7503)."""
+    script = serve(repo, "bin/handoff-retention.py", "F51")
+    with tempfile.TemporaryDirectory(prefix="arturo-retention-") as tmp:
+        radice = Path(tmp)
+        auto = documento("libro").replace("Status: in progress\n", "Status: x\n- Salvato: in automatico\n", 1)
+        assert "- Salvato: in automatico" in auto.splitlines(), "F51 il documento di prova non ha la marca"
+        file = {f"libro/HANDOFF_2026-12-{g:02d}_10-00.md": documento("libro", vicolo="VICOLO") for g in (1, 2)}
+        file.update({f"libro/HANDOFF_2026-12-{g:02d}_10-00.md": auto for g in range(3, 9)})
+        scrivi(radice, file)
+        r = subprocess.run([sys.executable, "-B", str(script), "libro", "--radice", str(radice), "--elenco",
+                            str(radice / "elenco.txt")], capture_output=True, text=True, encoding="utf-8", timeout=60)
+        escono = [x.split()[3] for x in r.stdout.splitlines() if x.startswith("=== IN USCITA")]
+        assert escono == ["libro/HANDOFF_2026-12-03_10-00.md", "libro/HANDOFF_2026-12-01_10-00.md"], \
+            f"F51 in uscita {escono}: l'ultimo handoff di /fine è quello del 2/12 {r.stderr[-200:]!r}"
+        assert "8 file, tengo 6, escono 2" in r.stdout, f"F51 il conto: {r.stdout[:200]!r}"
+
+
 TESTS = {"F01": test_f01, "F02": test_f02, "F03": test_f03, "F04": test_f04, "F05": test_f05,
          "F06": test_f06, "F07": test_f07, "F08": test_f08, "F09": test_f09, "F10": test_f10,
          "F11": test_f11, "F12": test_f12, "F13": test_f13, "F14": test_f14, "F15": test_f15,
@@ -2350,7 +2426,7 @@ TESTS = {"F01": test_f01, "F02": test_f02, "F03": test_f03, "F04": test_f04, "F0
          "F33": test_f33, "F34": test_f34, "F35": test_f35, "F36": test_f36, "F37": test_f37,
          "F38": test_f38, "F39": test_f39, "F40": test_f40, "F41": test_f41, "F42": test_f42,
          "F43": test_f43, "F44": test_f44, "F45": test_f45, "F46": test_f46,
-         "F47": test_f47, "F48": test_f48, "F49": test_f49}
+         "F47": test_f47, "F48": test_f48, "F49": test_f49, "F50": test_f50, "F51": test_f51}
 
 
 def main() -> int:

@@ -2,7 +2,8 @@
 
 `/fine` legge questo file nella FASE 6 se il dry-run di `bin/handoff-retention.py` stampa almeno un
 blocco `=== IN USCITA`. Lo store tiene gli ultimi 5 handoff per progetto, o per filone se l'handoff ha
-la riga "- Filone:". Nessun handoff esce senza essere letto.
+la riga "- Filone:". L'ultimo scritto con `/fine` resta sempre, anche dopo cinque salvataggi automatici. Nessun
+handoff esce senza essere letto.
 
 ## Una scelta per ogni voce
 
