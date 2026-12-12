@@ -24,7 +24,9 @@ modo di lavorare.
 
 **Il principio dietro**: un requisito scritto va provato. Ora ogni modifica prova il pannello
 sulla versione minima e sull'ultima uscita.
-=======
+
+---
+
 ## 2026-12-12 — Arturo si accorge quando ripeti la stessa correzione
 
 **Cosa cambia**:
