@@ -72,7 +72,8 @@ def problemi(radice):
         if not os.path.exists(impostazioni):
             continue
         try:
-            with open(impostazioni, encoding="utf-8") as f:
+            # utf-8-sig: Claude Code legge anche un file col BOM, che alcuni editor di Windows scrivono.
+            with open(impostazioni, encoding="utf-8-sig") as f:
                 dati = json.load(f)
         except Exception as errore:
             if nome == "settings.json":
@@ -84,6 +85,10 @@ def problemi(radice):
             for evento, relativo in script_mancanti(radice, dati):
                 trovati.append(f"hook mancante: {nome} lancia ~/.claude/{relativo} su {evento}, ma il file non c'è")
 
+    # Solo il repository della radice: rev-parse risale le cartelle, e un rebase a metà nei dotfiles della HOME
+    # passava per un guasto di ~/.claude (12/12/2026, #7503).
+    if not os.path.exists(os.path.join(radice, ".git")):
+        return trovati
     rc, _ = git(radice, "rev-parse", "--git-dir")
     if rc != 0:
         return trovati

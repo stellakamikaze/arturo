@@ -159,7 +159,7 @@ def _settings_rischiosi(rp, ti):
 
     dopo = json.loads(_testo_dopo(rp, ti))
     try:
-        with open(rp, encoding='utf-8') as fh:
+        with open(rp, encoding='utf-8-sig') as fh:
             prima = json.load(fh)
     except (OSError, ValueError):
         prima = {}
@@ -195,7 +195,8 @@ def _testo_dopo(path, ti):
     if isinstance(ti.get('content'), str):
         testo = ti['content']
     else:
-        with open(path, encoding='utf-8') as fh:
+        # utf-8-sig: un settings col BOM di Windows è valido, e senza questo ogni modifica era negata (#7503).
+        with open(path, encoding='utf-8-sig') as fh:
             testo = fh.read()
         modifiche = ti.get('edits') if isinstance(ti.get('edits'), list) else [ti]
         for m in modifiche:

@@ -12,6 +12,8 @@ proprio codice in ~/.claude/bin o ~/.claude/hooks funziona solo col clone: passa
                     messaggi che dicono alla persona quale comando lanciare.
   file_locale(nome) una preferenza della persona (*.local): ~/.claude/arturo/<nome>, o il vecchio
                     percorso dato come ripiego finché la persona non l'ha spostata.
+  senza_persona()   la sessione l'ha aperta uno script (claude -p, l'SDK): un avviso che esce una volta sola non
+                    si stampa e non si consuma. La stessa regola di SENZA_PERSONA in session-start.sh.
   scrivi_atomico()  un file scritto tutto o niente, con un temporaneo dal nome unico.
   prendi_lucchetto(), lascia_lucchetto(), togli_se_uguale(), processo_vivo()
                     il lucchetto fra processi di fine-coda, sync_transito e aggiornamenti: uno solo, qui
@@ -34,6 +36,11 @@ from typing import Callable, Iterator, NamedTuple, Optional
 # La cartella di data/handoffs dove bin/salva-automatico.py mette il lavoro fatto fuori da un progetto (#7504). Non è
 # un progetto: bin/contesto.py la nomina all'avvio, bin/progetti.py la salta.
 SENZA_PROGETTO = "senza-progetto"
+
+
+def senza_persona() -> bool:
+    """Vero se nessuno legge questa sessione: CLAUDE_CODE_ENTRYPOINT è sdk-* (claude -p, l'SDK)."""
+    return os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").startswith("sdk-")
 
 
 def scrivi_atomico(path, testo: str) -> None:

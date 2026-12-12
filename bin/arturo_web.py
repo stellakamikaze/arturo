@@ -514,6 +514,9 @@ class ServerLocale(ThreadingHTTPServer):
     la domanda dura 35 secondi prima che la pagina si apra (runner macOS di GitHub, #6454, 23/11/2026). Il nome
     serve solo ai CGI, che qui non ci sono."""
 
+    # Con la coda di partenza, 5, il Mac chiude le connessioni in più quando ne arrivano 8 insieme (W14, 12/12/2026).
+    request_queue_size = 64
+
     def server_bind(self) -> None:
         socketserver.TCPServer.server_bind(self)
         self.server_name, self.server_port = str(self.server_address[0]), self.server_address[1]

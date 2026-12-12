@@ -89,6 +89,12 @@ if [ -z "${ARTURO_AVVIO_CORPO:-}" ] && [ "${ARTURO_AVVIO_TETTO_MS:-7500}" != 0 ]
   exit 0
 fi
 
+# Un avvio senza persona (claude -p, l'SDK: CLAUDE_CODE_ENTRYPOINT sdk-*): nessuno legge. Un avviso che esce una
+# volta sola, o una volta al giorno, non si stampa e non si consuma, o l'avvio vero dopo tace (#6881, e dal 12/12/2026
+# tutti: #7503). La stessa regola per gli script Python è senza_persona() in hooks/radici.py.
+SENZA_PERSONA=0
+case "${CLAUDE_CODE_ENTRYPOINT:-}" in sdk-*) SENZA_PERSONA=1 ;; esac
+
 PROJECT_ROOT="${PWD}"
 PROJECT_NAME="${PROJECT_ROOT%/}"
 PROJECT_NAME="${PROJECT_NAME##*/}"   # lo legge personale/session-start.sh, eseguito in fondo
@@ -151,9 +157,11 @@ passi_esegui() {
 # Il git di ~/.claude si chiede una volta: prima lo chiedevano cinque blocchi, un processo git ciascuno.
 # Un solo git anche per i percorsi che servono dopo: rebase a metà e copia di prova in attesa (#7256).
 # I percorsi relativi sono relativi a ~/.claude.
+# Solo se il repository è proprio ~/.claude: rev-parse risale le cartelle, e con i dotfiles in un repository sulla HOME
+# l'avvio faceva il fetch di quello e gliene attribuiva lo stato (12/12/2026, #7503).
 CONFIG_GIT=0
 CONFIG_GIT_DIR="" CONFIG_REBASE_MERGE="" CONFIG_REBASE_APPLY="" ATTESA=""
-if _righe=$(git -C "$ORSA_RADICE" rev-parse --git-dir --git-path rebase-merge --git-path rebase-apply \
+if [ -e "$ORSA_RADICE/.git" ] && _righe=$(git -C "$ORSA_RADICE" rev-parse --git-dir --git-path rebase-merge --git-path rebase-apply \
     --git-path arturo-aggiorna-copia 2>/dev/null); then
   CONFIG_GIT=1
   { IFS= read -r CONFIG_GIT_DIR; IFS= read -r CONFIG_REBASE_MERGE; IFS= read -r CONFIG_REBASE_APPLY
@@ -442,7 +450,15 @@ if [ "$CONFIG_GIT" = 1 ]; then
   # Un fetch riuscito vale 6 ore. Un tentativo senza esito vale 30 minuti: fino al 22/11/2026 il marcatore
   # del tentativo fermava i nuovi per 6 ore anche quando il fetch era morto con l'hook (#6370). I 30
   # minuti bastano a un fetch lento per finire senza che ne parta un secondo.
-  if [ $((ADESSO - RIUSCITO_T)) -gt 21600 ] && [ $((ADESSO - SCORSO)) -gt 1800 ]; then
+  # Col plugin ~/.claude sotto git è il repository della persona: senza un remoto non c'è niente da scaricare, e gli
+  # aggiornamenti di Arturo li controlla aggiornamenti.py sul catalogo. L'avviso "da più di 7 giorni non riesco a
+  # controllare gli aggiornamenti" usciva a ogni avvio, ed era falso (12/12/2026, #7503).
+  CONFIG_REMOTO=1
+  if [ "$CODICE_A_PARTE" = 1 ]; then
+    leggi_tutto _config_testo "$CONFIG_GIT_DIR/config"
+    case "$_config_testo" in *'[remote "origin"]'*|*'[remote "upstream"]'*) ;; *) CONFIG_REMOTO=0 ;; esac
+  fi
+  if [ "$CONFIG_REMOTO" = 1 ] && [ $((ADESSO - RIUSCITO_T)) -gt 21600 ] && [ $((ADESSO - SCORSO)) -gt 1800 ]; then
     mkdir -p "$ORSA_RADICE/session-env" 2>/dev/null
     printf '%s' "$ADESSO" > "$MARCATORE" 2>/dev/null
     [ "$RIUSCITO_T" -gt 0 ] || [ -s "$PRIMO" ] || printf '%s' "$ADESSO" > "$PRIMO" 2>/dev/null
@@ -475,8 +491,12 @@ if [ "$CONFIG_GIT" = 1 ]; then
     leggi DA_T "$PRIMO"
     case "$DA_T" in (*[!0-9]*|"") DA_T=0 ;; esac
   fi
-  if [ "$DA_T" -gt 0 ] && [ $((ADESSO - DA_T)) -gt 604800 ]; then
-    echo "ARTURO: da piu' di 7 giorni non riesco a controllare gli aggiornamenti (rete, proxy o credenziali). Prova /aggiorna per vedere l'errore."
+  if [ "$CONFIG_REMOTO" = 1 ] && [ "$DA_T" -gt 0 ] && [ $((ADESSO - DA_T)) -gt 604800 ]; then
+    if [ "$CODICE_A_PARTE" = 1 ]; then
+      echo "CONFIG: da più di 7 giorni non riesco a scaricare dal repository di $ORSA_MOSTRA (rete, proxy o credenziali). L'errore lo mostra: git -C $ORSA_MOSTRA fetch"
+    else
+      echo "ARTURO: da piu' di 7 giorni non riesco a controllare gli aggiornamenti (rete, proxy o credenziali). Prova /aggiorna per vedere l'errore."
+    fi
   fi
   # Indietro e avanti in un solo git: a sinistra i commit solo di origin/main, a destra quelli solo di HEAD.
   BEHIND=0 AHEAD=0
@@ -485,9 +505,9 @@ if [ "$CONFIG_GIT" = 1 ]; then
   case "$AHEAD" in (*[!0-9]*|"") AHEAD=0 ;; esac
   # Se origin e' il repo originale di Arturo, chi usa non puo' pusharci: commit locali
   # "avanti" sono normali e l'avviso sarebbe solo rumore. Tace solo in quel caso.
-  # L'indirizzo serve solo con commit avanti: senza, niente git.
+  # L'indirizzo serve solo con commit avanti, o col plugin con commit indietro: senza, niente git.
   ORIGIN_URL=""
-  [ "$AHEAD" -gt 0 ] && ORIGIN_URL=$(git -C "$ORSA_RADICE" remote get-url origin 2>/dev/null || echo "")
+  { [ "$AHEAD" -gt 0 ] || { [ "$CODICE_A_PARTE" = 1 ] && [ "$BEHIND" -gt 0 ]; }; } && ORIGIN_URL=$(git -C "$ORSA_RADICE" remote get-url origin 2>/dev/null || echo "")
   case "$ORIGIN_URL" in
     https://github.com/stellakamikaze/arturo | https://github.com/stellakamikaze/arturo.git | \
     git@github.com:stellakamikaze/arturo | git@github.com:stellakamikaze/arturo.git | \
@@ -499,6 +519,11 @@ if [ "$CONFIG_GIT" = 1 ]; then
   if [ "${AHEAD:-0}" -gt 0 ] && [ "$ORIGIN_ARTURO" -eq 0 ]; then
     echo "CONFIG: $ORSA_MOSTRA e' AVANTI di $AHEAD commit non pushati"
   fi
+  # Col plugin /inizio non scarica ancora il repository della persona (bin/sync-config.sh): handoff, note e todo
+  # salvati su un'altra macchina mancavano senza che nessuno lo dicesse (12/12/2026, #7503).
+  if [ "$CODICE_A_PARTE" = 1 ] && [ "$BEHIND" -gt 0 ] && [ -n "$ORIGIN_URL" ] && [ "$ORIGIN_ARTURO" -eq 0 ]; then
+    echo "CONFIG: le tue altre macchine hanno salvato $BEHIND commit che qui mancano (handoff, note, todo). Prima di riprendere un lavoro fatto altrove, dillo alla persona in una riga e scaricali con: git -C $ORSA_MOSTRA pull --rebase origin main"
+  fi
   # Gli aggiornamenti di Arturo (bin/aggiornamenti.py, 16/10/2026): si installano da soli alla
   # chiusura, solo i rilasci con tag firmati. Qui, senza rete, l'annuncio una volta, l'esito
   # dell'ultima installazione e l'avviso se uno non può installarsi da solo.
@@ -506,7 +531,9 @@ if [ "$CONFIG_GIT" = 1 ]; then
     # ARTURO_BASH: un rinvio si installa da qui, staccato, col bash di questo hook (3/11/2026).
     # ARTURO_AVVIO: il "source" dell'hook. Il rinvio si installa solo con "startup", mai dopo /clear,
     # /compact o una ripresa, col processo di prima vivo (#4732, 4/11/2026).
-    passo ARTURO_AVVIO="$AVVIO_SOURCE" ARTURO_BASH="$BASH" "$ARTURO_CODICE/bin/aggiornamenti.py" stato
+    # ARTURO_SESSIONE: come nel ramo del plugin qui sotto. Chi ha il plugin e tiene ~/.claude sotto git passa di qui, e
+    # senza l'id la barra non diceva mai "riapri Claude Code" (12/12/2026, #7503).
+    passo ARTURO_AVVIO="$AVVIO_SOURCE" ARTURO_BASH="$BASH" ARTURO_SESSIONE="$AVVIO_SESSIONE" "$ARTURO_CODICE/bin/aggiornamenti.py" stato
   elif [ "${BEHIND:-0}" -gt 0 ]; then
     # Senza la verifica della firma /aggiorna non applica niente (17/10/2026, #3504): main non si applica mai.
     echo "ARTURO: manca bin/aggiornamenti.py, che verifica la firma dei rilasci: finche' non torna, nessun aggiornamento si installa. Si rimette con: git -C $ORSA_MOSTRA restore bin/aggiornamenti.py"
@@ -598,7 +625,7 @@ if [ -f "$NOVITA_FILE" ]; then
   # Una volta a settimana (5/12/2026, revisione delle notifiche): la stessa riga a ogni avvio era rumore, con
   # 263 voci ripetute per giorni. La settimana dell'ultima volta sta in session-env/novita-ricordata.
   NOVITA_RICORDATA="$ORSA_RADICE/session-env/novita-ricordata"
-  if [ "${NON_VISTE:-0}" -gt 0 ] && { leggi _ricordata "$NOVITA_RICORDATA"; [ "$_ricordata" != "$NOVITA_SETTIMANA" ]; }; then
+  if [ "$SENZA_PERSONA" = 0 ] && [ "${NON_VISTE:-0}" -gt 0 ] && { leggi _ricordata "$NOVITA_RICORDATA"; [ "$_ricordata" != "$NOVITA_SETTIMANA" ]; }; then
     mkdir -p "$ORSA_RADICE/session-env" 2>/dev/null
     echo "$NOVITA_SETTIMANA" > "$NOVITA_RICORDATA" 2>/dev/null
     echo "NOVITA': $NON_VISTE aggiornamenti dell'harness non ancora letti (ultimo: $ULTIMA_NOVITA) — digita /novita per fartelo raccontare"
@@ -624,7 +651,7 @@ fi
 
 # Chi ha ancora il clone in ~/.claude (strati F4, 5/11/2026): una riga al giorno su come passare al plugin.
 # Col plugin migra.py non stampa niente.
-if [ -f "$ARTURO_CODICE/bin/migra.py" ]; then
+if [ "$SENZA_PERSONA" = 0 ] && [ -f "$ARTURO_CODICE/bin/migra.py" ]; then
   passo "$ARTURO_CODICE/bin/migra.py" avviso
 fi
 
@@ -642,18 +669,23 @@ passi_esegui || true
 # o reflog vuoto perché scaduto) poteva aver finito senza segno, e lì non si chiede. Gli aggiornamenti
 # non contano: arrivano anche da soli, a chi /setup non l'ha mai aperto.
 # Il reflog si legge solo senza il segno: con /setup finito niente git e niente tail (#7256).
-# Un avvio senza persona (claude -p, l'SDK: CLAUDE_CODE_ENTRYPOINT sdk-*) non invita e non consuma l'invito
-# del giorno: prima un claude -p di uno script lo segnava, e l'avvio vero dopo taceva fino a domani (#6881).
-INVITO_SETUP=1
-case "${CLAUDE_CODE_ENTRYPOINT:-}" in sdk-*) INVITO_SETUP=0 ;; esac
+# Vale anche col plugin e le impostazioni già applicate (12/12/2026, #7503): quel passo viene per primo in /setup, e chi
+# chiudeva la finestra lì restava coi permessi larghi e senza nessuno che gli proponesse di finire. Tace con un blocco
+# "migrato" o "adottato", o con la copia lasciata da arturo migra: chi viene dal clone aveva già la sua config.
+SETUP_A_META=0
 NATA_SETUP=""
-if [ "$INVITO_SETUP" = 1 ] && [ -d "$ORSA_RADICE/.git" ] && [ ! -f "$ORSA_RADICE/data/setup-fatto" ]; then
+if [ "$SENZA_PERSONA" = 0 ] && [ "$CODICE_A_PARTE" = 1 ] && [ ! -f "$ORSA_RADICE/data/setup-fatto" ] \
+  && [ -f "$ORSA_RADICE/data/arturo-impostazioni.lock" ]; then
+  leggi_tutto _blocco "$ORSA_RADICE/data/arturo-impostazioni.lock"
+  case "$_blocco" in *'"migrato": true'*|*'"adottato": true'*) ;; *) SETUP_A_META=1 ;; esac
+  for _v in "$ORSA_RADICE"-arturo-clone-*/migra.json; do [ -f "$_v" ] && SETUP_A_META=0; done
+fi
+if [ "$SENZA_PERSONA" = 0 ] && [ "$CODICE_A_PARTE" = 0 ] && [ -d "$ORSA_RADICE/.git" ] && [ ! -f "$ORSA_RADICE/data/setup-fatto" ]; then
   NATA_SETUP=$(git -C "$ORSA_RADICE" reflog show --date=short --format=%gd HEAD 2>/dev/null | tail -1)
   NATA_SETUP=${NATA_SETUP#HEAD@\{}
   NATA_SETUP=${NATA_SETUP%\}}
 fi
-if [ -d "$ORSA_RADICE/.git" ] && [ ! -f "$ORSA_RADICE/data/setup-fatto" ] \
-  && [[ "$NATA_SETUP" > "2026-10-15" ]]; then
+if [ "$SETUP_A_META" = 1 ] || [[ "$NATA_SETUP" > "2026-10-15" ]]; then
   if { leggi _invito "$ORSA_RADICE/session-env/setup-invito"; [ "$_invito" != "$OGGI_SETUP" ]; }; then
     mkdir -p "$ORSA_RADICE/session-env" && printf '%s\n' "$OGGI_SETUP" > "$ORSA_RADICE/session-env/setup-invito"
     # /setup scrive in session-env/setup-fase il numero dell'ultima fase finita (1/11/2026). Entra nella
@@ -669,7 +701,7 @@ fi
 # Col plugin l'invito non partiva mai: ~/.claude non è il repository di Arturo (review del 10/11/2026, #5266).
 # Un plugin non porta permessi, regole di blocco e barra: li unisce /setup, che scrive il file di blocco
 # data/arturo-impostazioni.lock. Senza blocco e senza setup-fatto l'invito esce, una volta al giorno.
-if [ "$INVITO_SETUP" = 1 ] && [ "$CODICE_A_PARTE" = 1 ] \
+if [ "$SENZA_PERSONA" = 0 ] && [ "$CODICE_A_PARTE" = 1 ] \
   && [ -f "$ARTURO_CODICE/.claude-plugin/plugin.json" ] \
   && [ ! -f "$ORSA_RADICE/data/arturo-impostazioni.lock" ] && [ ! -f "$ORSA_RADICE/data/setup-fatto" ]; then
   if { leggi _invito "$ORSA_RADICE/session-env/setup-invito"; [ "$_invito" != "$OGGI_SETUP" ]; }; then
@@ -688,7 +720,7 @@ SEGNALA_STATO="$ORSA_RADICE/session-env/segnala.json"
 # Il file si legge una volta, in bash: prima due grep e un tr (#7256).
 leggi_tutto _segnala "$SEGNALA_STATO"
 case "${ARTURO_SEGNALAZIONI:-}" in [Mm][Aa][Nn][Uu][Aa][Ll][Ii]) _manuali=1 ;; *) _manuali=0 ;; esac
-if [ "$RIPRESA" != 1 ] && [[ "$_segnala" != *'"pausa": "sempre"'* ]] && [ "$_manuali" != 1 ] \
+if [ "$SENZA_PERSONA" = 0 ] && [ "$RIPRESA" != 1 ] && [[ "$_segnala" != *'"pausa": "sempre"'* ]] && [ "$_manuali" != 1 ] \
    && [[ "$_segnala" != *'"modo": "manuali"'* ]] && [ ! -f "$ORSA_RADICE/session-env/segnalazioni-annuncio" ]; then
   python3 "$ARTURO_CODICE/bin/arturo" segnala avviso 2>/dev/null || true
 fi
@@ -697,7 +729,7 @@ fi
 # sessione lo sistema una volta per tutte (bin/schede_mac.py, 29/10/2026). Il segno si controlla qui,
 # così le sessioni dopo non avviano Python. La riga SCHEDE: dice alla persona cosa è cambiato. Sta in fondo,
 # prima delle aggiunte della persona: se il timeout di 10 secondi lo ferma, il resto dell'avvio è già uscito.
-if [ "$TERM_PROGRAM" = "Apple_Terminal" ] && [ -f "$ARTURO_CODICE/bin/schede_mac.py" ] \
+if [ "$SENZA_PERSONA" = 0 ] && [ "$TERM_PROGRAM" = "Apple_Terminal" ] && [ -f "$ARTURO_CODICE/bin/schede_mac.py" ] \
    && ! grep -q '"fatto": true' "$ORSA_RADICE/data/schede-terminale.json" 2>/dev/null; then
   python3 "$ARTURO_CODICE/bin/arturo" schede applica --una-volta 2>/dev/null
 fi

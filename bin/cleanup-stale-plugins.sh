@@ -24,7 +24,7 @@ settings = os.path.join(base, "settings.json")
 locale = os.path.join(base, "settings.local.json")
 installed = os.path.join(base, "plugins", "installed_plugins.json")
 try:
-    with open(settings, encoding="utf-8") as f:
+    with open(settings, encoding="utf-8-sig") as f:
         nominati = set(json.load(f).get("enabledPlugins", {}))
 except (OSError, ValueError, AttributeError) as e:
     print("ERRORE: settings.json assente o illeggibile: %s" % e, file=sys.stderr)

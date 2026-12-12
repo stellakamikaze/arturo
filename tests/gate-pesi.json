@@ -84,6 +84,7 @@
  "banco:test_hub.py": 4.7,
  "banco:test_humanizer_origine.py": 3.0,
  "banco:test_igiene.py": 21.7,
+ "banco:test_ingresso.py": 8.0,
  "banco:test_impacchetta_2026_11_03.py": 18.9,
  "banco:test_injection_scanner.py": 1.4,
  "banco:test_intervista_2026_11_15.py": 3.8,
