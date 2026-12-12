@@ -747,7 +747,7 @@ def prova(repo: Path, solo: str | None = None) -> list:
 AGG = "bin/aggiornamenti.py"
 VELENI = [
     ("PC29", AGG, "        return _tenute(p.stdout)\n", '        return ""\n'),
-    ("PC29", AGG, '("IMPOSTAZIONI NON APPLICATE", "IMPOSTAZIONI TENUTE")', '("IMPOSTAZIONI NON APPLICATE",)'),
+    ("PC29", AGG, '"IMPOSTAZIONI DA DECIDERE", "IMPOSTAZIONI TENUTE")', '"IMPOSTAZIONI DA DECIDERE")'),
     ("PC29", AGG, '(f" {riga}" if riga else "")', '""'),
     ("PC01", AGG, '"manuale" if manuali(r) else "pronto"', '"manuale"'),
     ("PC02", AGG, 'and stato.get("stato") == "pronto" and fallito != nuova', 'and False and fallito != nuova'),

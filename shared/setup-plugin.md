@@ -10,8 +10,10 @@ Prima di andare avanti applica le impostazioni che un plugin non può portare (p
   scritto Arturo: un aggiornamento cambia solo quelle voci;
 - una riga `TENUTA: <voce>` dice che la persona aveva già quella voce (la barra in basso, la lingua, lo
   stile) e che resta la sua: dillo in una frase. Se vuole quella di Arturo: `applica --di-arturo <voce>`;
-- se dice che una voce è cambiata sia da te sia da Arturo (permessi, sandbox, `env`), mostra le due versioni e
-  chiedi quale tenere. Se vuole quella di Arturo: `applica --di-arturo <voce>`;
+- una riga `DA DECIDERE: <voce>` dice che la persona e Arturo hanno valori diversi (permessi, sandbox, `env`).
+  Le altre voci, con le regole di blocco, sono già scritte. Mostra i due valori e chiedi quale tenere: la sua
+  resta con `applica --mia <voce>`, quella di Arturo arriva con `applica --di-arturo <voce>`. Le voci si possono
+  decidere tutte in un comando solo;
 - se elenca hook doppi (li lascia un Arturo installato prima come clone), spiega che scatterebbero due
   volte e, col sì, lancia `applica --togli-doppi`. Gli hook tuoi, che il plugin non porta, restano;
 - chiudi con `impostazioni stato`: deve dire "già applicate" senza hook doppi.

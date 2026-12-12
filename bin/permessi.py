@@ -52,7 +52,7 @@ def leggi() -> dict:
     if not f.exists():
         return {}
     try:
-        dati = json.loads(f.read_text(encoding="utf-8"))
+        dati = json.loads(f.read_text(encoding="utf-8-sig"))  # col BOM di Windows, come Claude Code
     except (OSError, ValueError) as e:
         raise Errore(f"{f} non è JSON valido ({e}): non scrivo niente. Correggilo prima.")
     if not isinstance(dati, dict):

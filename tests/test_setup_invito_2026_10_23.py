@@ -12,9 +12,12 @@ SI04 (1/11/2026) con session-env/setup-fase la riga dice "ultima fase finita: N"
      Entra solo un numero di fase valido: un testo qualunque nel file non arriva nel contesto.
 SI05 (12/11/2026, #5266) col plugin, senza data/arturo-impostazioni.lock, la riga SETUP propone /setup e dice
      che un plugin non porta permessi e regole di blocco; una volta al giorno. Prima col plugin non usciva mai.
-SI06 col plugin e il file di blocco (o setup-fatto) la riga non esce: le impostazioni ci sono già.
+SI06 col plugin la riga non esce con setup-fatto, né con un blocco di chi viene dal clone: "migrato" o "adottato", o
+     la copia lasciata da arturo migra. Dal 12/12/2026 (#7503) il blocco da solo non basta più a tacere.
 SI07 (7/12/2026, #6881) un avvio senza persona (claude -p, CLAUDE_CODE_ENTRYPOINT=sdk-cli) non invita e non
      consuma l'invito del giorno: l'avvio interattivo dopo lo riceve, col clone e col plugin.
+SI08 (12/12/2026, #7503) /setup chiuso dopo le impostazioni (il blocco c'è, setup-fatto no): la riga esce, con
+     l'ultima fase finita. Prima quel passo, il primo, spegneva l'invito per sempre.
 
 Sulla base f4ae0aa ogni controllo deve fallire con un AssertionError che comincia con il suo codice.
 """
@@ -141,13 +144,18 @@ def test_si05(repo: Path) -> None:
 
 
 def test_si06(repo: Path) -> None:
-    for segno in ("arturo-impostazioni.lock", "setup-fatto"):
+    blocco = "arturo-impostazioni.lock"
+    for segno, testo in (("setup-fatto", "2026-12-12"), (blocco, '{\n  "migrato": true\n}'),
+                         (blocco, '{\n  "adottato": true\n}'), (blocco, "{}")):
         with tempfile.TemporaryDirectory() as t:
             radice = Path(t)
             home, codice = plugin(repo, radice)
             assert avvio_plugin(home, codice, radice), "SI06 col plugin senza impostazioni l'avvio non propone /setup"
             (home / ".claude" / "data").mkdir(exist_ok=True)
-            (home / ".claude" / "data" / segno).write_text("{}\n", encoding="utf-8")
+            (home / ".claude" / "data" / segno).write_text(testo + "\n", encoding="utf-8")
+            if testo == "{}":  # migrato con una versione che non scriveva il segno: resta la copia di migra.py
+                (home / ".claude-arturo-clone-2026-11-20").mkdir()
+                (home / ".claude-arturo-clone-2026-11-20" / "migra.json").write_text("{}", encoding="utf-8")
             (home / ".claude" / "session-env" / "setup-invito").write_text("2026-01-01\n", encoding="utf-8")
             dopo = avvio_plugin(home, codice, radice)
             assert dopo == [], f"SI06 col plugin e data/{segno} l'invito esce ancora: {dopo!r}"
@@ -170,8 +178,23 @@ def test_si07(repo: Path) -> None:
                 f"SI07 ({forma}) dopo un claude -p l'avvio interattivo non riceve l'invito: {vero!r}"
 
 
+def test_si08(repo: Path) -> None:
+    with tempfile.TemporaryDirectory() as t:
+        radice = Path(t)
+        home, codice = plugin(repo, radice)
+        (home / ".claude" / "data").mkdir()
+        (home / ".claude" / "data" / "arturo-impostazioni.lock").write_text('{"versione": "0.2.33"}\n', encoding="utf-8")
+        (home / ".claude" / "session-env").mkdir()
+        (home / ".claude" / "session-env" / "setup-fase").write_text("2\n", encoding="utf-8")
+        prima = avvio_plugin(home, codice, radice)
+        assert len(prima) == 1 and "ultima fase finita: 2" in prima[0], \
+            f"SI08 col plugin e /setup interrotto dopo le impostazioni nessuno propone di finirlo: {prima!r}"
+        seconda = avvio_plugin(home, codice, radice)
+        assert seconda == [], f"SI08 l'invito torna nello stesso giorno: {seconda!r}"
+
+
 TESTS = {"SI01": test_si01, "SI02": test_si02, "SI03": test_si03, "SI04": test_si04, "SI05": test_si05,
-         "SI06": test_si06, "SI07": test_si07}
+         "SI06": test_si06, "SI07": test_si07, "SI08": test_si08}
 
 
 def main() -> int:

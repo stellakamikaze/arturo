@@ -62,7 +62,7 @@ import os
 import re
 from pathlib import Path
 sys.path.append(str(Path(os.path.realpath(__file__)).parent))
-from radici import file_locale, radice_orsa  # noqa: E402
+from radici import file_locale, radice_orsa, senza_persona  # noqa: E402
 
 CLAUDE_DIR = radice_orsa()
 MEMORY_DIR = CLAUDE_DIR / "data" / "memory"
@@ -126,7 +126,10 @@ def accendi_al_primo_avvio():
     Se l'ambiente non decide e le impostazioni non dicono "accesa", scrive "accesa": true e
     restituisce AVVISO_ACCESA. Negli altri casi restituisce None e non scrive: chi ha scelto resta
     com'è, un file illeggibile non si sovrascrive (perderebbe le cartelle), una scrittura che non
-    riesce non ripete l'avviso a ogni avvio."""
+    riesce non ripete l'avviso a ogni avvio. Un avvio senza persona (claude -p) non la accende: la accende, e lo
+    dice, il primo avvio che qualcuno legge (12/12/2026, #7503)."""
+    if senza_persona():
+        return None
     if os.environ.get("ARTURO_MEMORIA", "").strip() in ("1", "0"):
         return None
     if IMPOSTAZIONI.exists():

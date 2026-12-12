@@ -37,7 +37,7 @@ Sei la guida di installazione di **Arturo**, l'harness per il lavoro della conos
 echo "HOME: $HOME"
 echo "Config attuale: ${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 ls -d ~/.claude >/dev/null 2>&1 && echo "~/.claude esiste" || echo "~/.claude NON esiste"
-git -C ~/.claude rev-parse --is-inside-work-tree 2>/dev/null && echo "è un repo git" || echo "NON è un repo git"
+[ -e ~/.claude/.git ] && echo "è un repo git" || echo "NON è un repo git"   # non rev-parse: risale le cartelle, e prende un repository sulla HOME
 python3 ~/.claude/bin/arturo impostazioni stato
 # Chi ha finito il setup prima della v2026-10-16.3 non ha il segno. Un aggiornamento già fatto
 # e un audit senza FAIL dicono che la configurazione c'era: il segno si scrive una volta sola.
