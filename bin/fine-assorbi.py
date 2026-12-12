@@ -15,12 +15,20 @@ In ogni altro caso (un altro progetto, un salvataggio scritto mentre questa sess
 trascrizione di questa sessione per saperlo) esce 1 con SOLO LETTURA: /fine lo legge e scrive un handoff nuovo.
 Un file senza la marca o illeggibile esce 2.
 
+Con --rotazione decide quale handoff di oggi riscrive il fine leggero (shared/fine-rotazione.md). Stampa
+"RISCRIVI: <file>" o "NUOVO: <motivo>", sempre con uscita 0. Riscrive quello con "- Rotazione: <oggi>" che è di
+questa sessione; oppure dello stesso filone (la chiave di index-rigenera.py, uguale anche se il nome è scritto in
+altro modo) e scritto prima che questa sessione si aprisse. Nel dubbio NUOVO: due file si uniscono, uno riscritto
+è perso (#7503, 12/12/2026: prima bastava la data, e il secondo filone del giorno cancellava il primo).
+
 Uso: python3 bin/fine-assorbi.py --handoff FILE --slug SLUG [--sessione ID] [--projects DIR]
+     python3 bin/fine-assorbi.py --rotazione --slug SLUG [--filone NOME] [--cartella DIR] [--sessione ID]
 """
 from __future__ import annotations
 
 import argparse
 import glob
+import importlib.util
 import json
 import os
 import re
@@ -83,17 +91,55 @@ def decidi(handoff: Path, slug: str, sid: str, projects: str) -> tuple:
     return 0, f"ASSORBI: {handoff} (la sessione chiusa prima di questa, senza /fine)"
 
 
+def rotazione(cartella: Path, slug: str, filone: str, sid: str, projects: str) -> str:
+    """La riga per il fine leggero: RISCRIVI col file del filo di questa sessione, o NUOVO col motivo."""
+    spec = importlib.util.spec_from_file_location("index_rigenera", str(Path(__file__).with_name("index-rigenera.py")))
+    ir = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ir)
+    oggi = []
+    for f in sorted(cartella.glob("HANDOFF_*.md"), key=lambda p: p.name, reverse=True):
+        try:
+            testo, scritto = f.read_text(encoding="utf-8", errors="replace"), f.stat().st_mtime
+        except OSError:
+            continue
+        if campo(testo, "Rotazione") == datetime.now().strftime("%Y-%m-%d"):
+            oggi.append((f, testo, scritto))
+    for f, testo, _ in oggi:
+        if sid and campo(testo, "Sessione") == sid:
+            return f"RISCRIVI: {f}"
+    chiave = ir.chiave(slug, f"## Progetto\n- Filone: {filone}\n" if filone else "")
+    stessi = [x for x in oggi if ir.chiave(slug, x[1]) == chiave]
+    if not stessi:
+        return f"NUOVO: nessuna rotazione di oggi per {chiave}"
+    f, _, scritto = stessi[0]
+    inizio = inizio_sessione(sid, projects) if sid else None
+    if inizio is None:
+        return f"NUOVO: senza la trascrizione di questa sessione non so se {f.name} è di un'altra"
+    if scritto >= inizio:
+        return f"NUOVO: {f.name} è di un'altra sessione, scritto mentre questa era aperta"
+    return f"RISCRIVI: {f}"
+
+
 def main(argv: list) -> int:
     for flusso in (sys.stdout, sys.stderr):  # su Windows la pipe è in cp1252
         if hasattr(flusso, "reconfigure"):
             flusso.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser()
-    ap.add_argument("--handoff", required=True)
+    cosa = ap.add_mutually_exclusive_group(required=True)
+    cosa.add_argument("--handoff")
+    cosa.add_argument("--rotazione", action="store_true")
+    ap.add_argument("--filone", default="")
+    ap.add_argument("--cartella", default="")
     ap.add_argument("--slug", default="")
     ap.add_argument("--sessione", default=os.environ.get("CLAUDE_CODE_SESSION_ID", ""))
     ap.add_argument("--projects", default="")
     a = ap.parse_args(argv)
     projects = a.projects or str(radice_orsa() / "projects")
+    if a.rotazione:
+        slug = a.slug.strip()
+        cartella = Path(a.cartella) if a.cartella else radice_orsa() / "data" / "handoffs" / slug
+        print(rotazione(cartella, slug, a.filone.strip(), a.sessione.strip(), projects))
+        return 0
     uscita, riga = decidi(Path(a.handoff), a.slug.strip(), a.sessione.strip(), projects)
     print(riga)
     return uscita
