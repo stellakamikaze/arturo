@@ -59,6 +59,7 @@
  "banco:test_glob_segreti_2026_11_21.py": 6.3,
  "banco:test_guardia_confronto_download_2026_11_30.py": 1.5,
  "banco:test_guardie_cieche_2026_11_11.py": 51.0,
+ "banco:test_guardie_dodici_dicembre_2026_12_12.py": 30.0,
  "banco:test_guardie_involucri.py": 4.5,
  "banco:test_guardie_lineari_2026_11_22.py": 43.6,
  "banco:test_guardie_memoria_sblocco_2026_11_11.py": 34.4,
