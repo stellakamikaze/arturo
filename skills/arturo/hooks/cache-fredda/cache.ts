@@ -30,22 +30,10 @@ export function avviso(c: Cache): string | undefined {
 // guardie non stanno più qui dal 3/11/2026 (un avviso invasivo, che chi usa Arturo non può riparare):
 // tests/banchi-avvio.sh li manda da solo a chi mantiene Arturo, con la telemetria.
 
-// Le cartelle di config di gws in ~/.config: gws (quella di default) e gws-<nome>, una per account.
-export function cartelleGws(nomi: readonly string[]): string[] {
-  return nomi.filter(n => /^gws(?:[-_][\w.-]+)?$/.test(n)).sort()
-}
-
-// Esito di `gws auth status` per un account che ha fatto il login: vero se il token è buono.
-export function tokenBuono(exitCode: number, stdout: string): boolean {
-  if (exitCode !== 0) return false
-  const i = stdout.indexOf('{')
-  if (i < 0) return false
-  try {
-    const d = JSON.parse(stdout.slice(i)) as { has_refresh_token?: unknown; token_valid?: unknown }
-    return d.has_refresh_token === true && d.token_valid === true
-  } catch {
-    return false
-  }
+// Gli account gws col login da rifare, dall'esito che hooks/gws-token-health.py lascia in session-env/gws-health.cache.
+// Contano solo le righe "!" sul login: "?" (non verificato), "-" (mancante) e le credenziali in chiaro no.
+export function gwsDaRifare(testo: string): string[] {
+  return [...testo.matchAll(/^\s*! (gws[\w-]*): (?:token invalido|manca refresh token)/gm)].map(m => m[1] ?? '').sort()
 }
 
 export const SEGNALI_VUOTI: Segnali = { gwsKo: [] }

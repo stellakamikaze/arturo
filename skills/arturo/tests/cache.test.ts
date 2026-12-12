@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { avvisi, avviso, cacheFredda, cartelleGws, SEGNALI_VUOTI, SOGLIA_TOKEN, tokenBuono, TTL_ABBONAMENTO, TTL_CREDITI, ttlDa } from '../hooks/cache-fredda/cache'
+import { avvisi, avviso, cacheFredda, gwsDaRifare, SEGNALI_VUOTI, SOGLIA_TOKEN, TTL_ABBONAMENTO, TTL_CREDITI, ttlDa } from '../hooks/cache-fredda/cache'
 import type { Cache } from '../types'
 
 describe('cache fredda', () => {
@@ -34,15 +34,20 @@ describe('cache fredda', () => {
 })
 
 describe('token gws in errore', () => {
-  test('le cartelle di gws: quella di default e una per account', () => {
-    expect(cartelleGws(['gws-personale', 'git', 'gws', 'gws-lavoro', 'gwsx', 'gh'])).toEqual(['gws', 'gws-lavoro', 'gws-personale'])
+  const esito = [
+    'GWS TOKEN HEALTH:',
+    '  ! gws-lavoro: token invalido per a@b.example - rifai login',
+    '  ! gws: manca refresh token - rifai login',
+    '  ! gws-casa: credentials.json in chiaro - rimuovi',
+    '  - gws-altro: nessuna credenziale (mai fatto login)',
+    '  ? gws-lento: non verificato (auth status oltre 30s)',
+    '  fix: GOOGLE_WORKSPACE_CLI_CONFIG_DIR=/x/gws-lavoro gws auth login -s drive',
+  ].join('\n')
+  test('conta solo il login da rifare, non le credenziali in chiaro né il non verificato', () => {
+    expect(gwsDaRifare(esito)).toEqual(['gws', 'gws-lavoro'])
   })
-  test('token buono solo con refresh token e token valido', () => {
-    expect(tokenBuono(0, 'banner\n{"has_refresh_token": true, "token_valid": true}')).toBe(true)
-    expect(tokenBuono(0, '{"has_refresh_token": true, "token_valid": false}')).toBe(false)
-    expect(tokenBuono(0, '{"has_refresh_token": false, "token_valid": true}')).toBe(false)
-    expect(tokenBuono(1, '{"has_refresh_token": true, "token_valid": true}')).toBe(false)
-    expect(tokenBuono(0, 'niente JSON')).toBe(false)
+  test('esito vuoto, o senza file: nessun account', () => {
+    expect(gwsDaRifare('')).toEqual([])
   })
 })
 

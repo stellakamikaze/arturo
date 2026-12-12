@@ -146,7 +146,8 @@ def test_q03(repo: Path) -> None:
     parte = repo / "skills" / "arturo" / "hooks" / "cache-fredda"
     assert (parte / "register.ts").is_file(), "Q03 manca la parte skills/arturo/hooks/cache-fredda"
     register = read(parte / "register.ts")
-    assert "auth', 'status'" in register, "Q03 cache-fredda non legge gws"
+    # Dal 12/12/2026 il controllo dei token lo fa solo hooks/gws-token-health.py: il mod legge il suo esito.
+    assert "gws-health.cache" in register and "$.process.run" not in register, "Q03 cache-fredda non legge l'esito di gws, o rilancia gws"
     # Dal 3/11/2026 i banchi rossi non stanno più sotto il prompt: li riceve chi mantiene Arturo.
     cache = read(repo / "skills" / "arturo" / "hooks" / "cache-fredda" / "cache.ts")
     assert "banchi-ultimo-esito.txt" not in register and "leggiBanchi" not in cache, \

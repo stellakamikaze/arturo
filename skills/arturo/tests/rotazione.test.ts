@@ -454,7 +454,7 @@ test('finding 69: $.session.usage che fallisce a fine turno non lascia la rotazi
 })
 
 // #6334: il freno vive nel mod, non nelle istruzioni al modello.
-type Motore = Parameters<Parameters<typeof test>[1]>[0]
+type Motore = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0]
 async function giro($: Motore, clock: { advance(ms: number): Promise<unknown> }, traccia: string): Promise<string> {
   const r = await $.tool.call({ tool: TOOL, progetto: 'arturo', compito: 'step', traccia } as never)
   await $.turn.complete(fineTurno('answer'))

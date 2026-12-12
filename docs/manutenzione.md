@@ -32,7 +32,8 @@ Senza cambi dopo l'ultimo tag, niente rilascio.
 repository pubblico e senza segreti. A ogni push su `dev` fa `--toccati` sui file cambiati dal push prima
 (`ARTURO_GATE_BASE`, GS12); un push senza "prima" fa il giro completo. Sul tag `v*`, e a mano da Actions
 ("Run workflow", oppure `gh workflow run gate.yml --ref dev`), fa `--rilascio`. Il nome della run dice il
-modo: "gate toccati" o "gate rilascio". Il rilascio gira in 4 parti per sistema, 12 computer in tutto
+modo: "gate toccati", "gate tag" o "gate rilascio", quello a mano. Sul tag il giro si salta se il commit ha già
+un "gate rilascio" verde (dal 12/12/2026): resta dopo un rilascio con `--sicurezza`. Il rilascio gira in 4 parti per sistema, 12 computer in tutto
 (dal 24/11/2026: prima Windows durava 109 minuti). `tests/esegui_gate.py --parte I/N` divide i lavori coi
 pesi di `tests/gate-pesi.json`; server, shell, js e audit girano nella parte 1. Quando le parti si
 sbilanciano, rifai i pesi dal log di una run verde:
@@ -40,7 +41,13 @@ sbilanciano, rifai i pesi dal log di una run verde:
 Al push su `dev` (dal 1/12/2026) il job `scelta` chiede a `tests/matrice_gate.py` sistemi e parti: Linux in
 una parte, Windows in 2, il Mac solo se il push tocca uno script `.sh`, il workflow o un file di codice che
 nomina macOS. I veleni oltre 120 secondi nei pesi (`VELENO_PESANTE`) aspettano il rilascio: la riga
-"VELENI RIMANDATI AL RILASCIO" li elenca. Il rilascio resta completo sui tre sistemi.
+"VELENI RIMANDATI AL RILASCIO" li elenca. Dal 12/12/2026 aspettano il rilascio anche le controprove dei banchi
+che non sono cambiati, né loro, né i moduli di `tests/` che importano, né la loro riga negli elenchi. Il rilascio resta completo sui tre sistemi.
+
+**Le versioni di Claude Code** (dal 12/12/2026). La minima sta in `tests/mod_versioni.py` (`MINIMA`), la fissata in
+`gate.yml` e `profilo-pulito.yml`. A ogni push e pull request verso `dev`, `mod-versioni` prova il mod su minima, fissata
+e ultima. Di notte il gate prova l'ultimo tag `v*` con l'ultima versione, non la testa di `main`.
+
 Lo script di firma di chi rilascia cerca sul commit l'ultima run "gate rilascio" finita, prima di prendere la chiave:
 
 - verde sui tre sistemi: il rilascio esce, anche il giorno dopo il precedente;

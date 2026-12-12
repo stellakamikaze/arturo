@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MX01-MX08: la matrice del gate in CI, cioè tests/matrice_gate.py (1/12/2026).
+"""MX01-MX10: la matrice del gate in CI, cioè tests/matrice_gate.py (1/12/2026).
 
 Al push su dev il gate girava in una parte per sistema, e il Mac aspettava nella coda di GitHub fino a 15
 minuti per poi essere annullato. Ora il job scelta di .github/workflows/gate.yml chiede a matrice_gate.py
@@ -18,12 +18,14 @@ MX08 --solo-base: la base è la run verde più recente nella storia di HEAD, non
      push annullato tiene il Mac nel giro dopo (rilievo n. 24).
 MX09 il README dice quali sistemi provano i banchi (5/12/2026, verso l'apertura pubblica): il paragrafo
      "Sistemi provati" nomina i tre runner di matrice_gate.py e dice che WSL non ha una prova automatica.
+MX10 il tag con un "gate rilascio" già verde sullo stesso commit ha la matrice vuota; senza, e a mano, fa il giro
+     completo (12/12/2026, #7503).
 
 Ogni caso gira su un repository finto. Sulla base b5b6312 (dev prima della correzione) matrice_gate.py non
 c'è, e ogni caso è rosso col suo codice. Con --avvelena tre copie rotte: una tiene sempre il Mac (rossi MX02),
 una legge anche i testi (rossi MX02), una divide Windows in una parte sola (rossi MX02, MX03). Una gira di notte
 anche con la versione già fissata, una non passa la versione alle voci (rossi MX07). Una prende il primo sha
-verde senza guardare la storia (rossi MX08).
+verde senza guardare la storia (rossi MX08). Una salta il giro anche a mano, una non lo salta mai (rossi MX10).
 """
 from __future__ import annotations
 
@@ -38,7 +40,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 RADICE = Path(__file__).resolve().parent.parent
-CASI = ["MX01", "MX02", "MX03", "MX04", "MX05", "MX06", "MX07", "MX08", "MX09"]
+CASI = ["MX01", "MX02", "MX03", "MX04", "MX05", "MX06", "MX07", "MX08", "MX09", "MX10"]
 GIT_ENV = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid", "GIT_COMMITTER_NAME": "t",
            "GIT_COMMITTER_EMAIL": "t@example.invalid", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
 VELENI = [
@@ -49,6 +51,8 @@ VELENI = [
     (["MX07"], '"parte": f"{i}/{PARTI_RILASCIO}", "claude": ultima}', '"parte": f"{i}/{PARTI_RILASCIO}"}'),
     (["MX08"], '["git", "-C", str(root), "merge-base", "--is-ancestor", sha, "HEAD"], capture_output=True).returncode == 0',
      '["git", "-C", str(root), "cat-file", "-e", sha], capture_output=True).returncode == 0'),
+    (["MX10"], '    if gia_verde and evento == "push" and tipo == "tag":\n', "    if gia_verde:\n"),
+    (["MX10"], '    if gia_verde and evento == "push" and tipo == "tag":\n', "    if False:\n"),
 ]
 RILASCIO = sorted(f"{s} {i}/4" for s in ("ubuntu-latest", "macos-latest", "windows-latest") for i in range(1, 5))
 SENZA_MAC = ["ubuntu-latest 1/1", "windows-latest 1/2", "windows-latest 2/2"]
@@ -192,8 +196,19 @@ def mx09(script: Path, base: Path) -> Optional[str]:
     return None
 
 
+def mx10(script: Path, base: Path) -> Optional[str]:
+    repo = Repo(base)
+
+    def giro(evento: str, tipo: str, verde: str) -> List[str]:
+        return voci(lancia(script, repo.root, "--evento", evento, "--tipo", tipo, "--prima", "", "--gia-verde", verde))
+    trovate = (giro("push", "tag", "123"), giro("push", "tag", ""), giro("workflow_dispatch", "branch", "123"))
+    if trovate != ([], RILASCIO, RILASCIO):
+        return f"tag verde, tag senza run, a mano: voci {[len(t) for t in trovate]}, attese [0, 12, 12]"
+    return None
+
+
 PROVE = {"MX01": mx01, "MX02": mx02, "MX03": mx03, "MX04": mx04, "MX05": mx05, "MX06": mx06, "MX07": mx07,
-         "MX08": mx08, "MX09": mx09}
+         "MX08": mx08, "MX09": mx09, "MX10": mx10}
 
 
 def prova(script: Path, solo: Optional[List[str]] = None) -> List[str]:
@@ -256,7 +271,7 @@ def main() -> int:
         return 1
     for r in rossi:
         print("ROSSO", r)
-    print(f"MX01-MX09: {len(CASI) - len(rossi)}/{len(CASI)} verdi")
+    print(f"MX01-MX10: {len(CASI) - len(rossi)}/{len(CASI)} verdi")
     return 1 if rossi else 0
 
 

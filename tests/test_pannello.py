@@ -75,7 +75,7 @@ def mod(repo: Path) -> Path:
 def claude() -> str:
     trovato = shutil.which("claude")
     assert trovato, ("claude mancante: il banco del pannello prova il mod con claude plugin validate, "
-                     "claude plugin test e claude -p. Installa Claude Code (2.1.287 o successivo).")
+                     "claude plugin test e claude -p. Installa Claude Code (2.1.314 o successivo).")
     return trovato
 
 
@@ -594,7 +594,13 @@ def test_u11(repo: Path) -> None:
     assert "/dafare" in entry and "<!-- Nota dell'autore: la scrive Federico prima del rilascio su main. -->" in entry, \
         "U11 la entry di NOVITA non nomina /dafare o non ha il segnaposto della nota dell'autore"
     setup = read(repo / "commands" / "setup.md")
-    assert "2.1.287" in setup and "claude --version" in setup, "U11 /setup non controlla la versione di Claude Code"
+    assert "claude --version" in setup, "U11 /setup non controlla la versione di Claude Code"
+    # La versione minima sta in tests/mod_versioni.py (12/12/2026): qui la stessa, e nessun'altra.
+    trovata = re.search(r'^MINIMA = "([\d.]+)"$', read(repo / "tests" / "mod_versioni.py"), re.M)
+    assert trovata, "U11 tests/mod_versioni.py non dice la versione minima"
+    for nome in ("commands/setup.md", "commands/diagnosi.md", "skills/todo/SKILL.md", "docs/riferimento.md"):
+        dette = set(re.findall(r"\b2\.1\.\d{3}\b", read(repo / nome)))
+        assert dette == {trovata.group(1)}, f"U11 {nome} dice {sorted(dette)}, la minima è {trovata.group(1)}"
     diagnosi = read(repo / "commands" / "diagnosi.md")
     # 16/10/2026: docs/referente.md è uscito, le managed settings che spengono il mod le spiega /diagnosi.
     for parola in ("skills-dir", "strictKnownMarketplaces", "blockedMarketplaces", "arturo@skills-dir"):

@@ -15,14 +15,19 @@
 #     n. 54). Gli altri giri usano la versione fissata in CLAUDE_CODE_FISSATA: un rilascio di Claude Code non
 #     cambia più il gate da un giorno all'altro. Un rosso di notte dice che la prossima versione rompe Arturo,
 #     prima che arrivi a chi lo usa: si corregge, poi si alza CLAUDE_CODE_FISSATA. GitHub fa girare la notte
-#     solo dal ramo principale del repository, quindi dal codice rilasciato.
+#     solo dal ramo principale del repository, e il lavoro prende l'ultimo tag v*: un commit finito su main senza
+#     rilascio dava un rosso che non veniva da Claude Code (10 e 11/12/2026, #7503);
+#   - sul tag, niente secondo giro se il commit ha già una run "gate rilascio" verde, quella lanciata a mano prima
+#     della firma: la matrice è vuota. Dopo un rilascio con --sicurezza, senza quella run, il giro resta.
 # Il nome della run dice il modo. scripts/firma-rilascio-arturo.sh della config di chi rilascia cerca una run
-# "gate rilascio" verde sul commit prima di firmare (docs/manutenzione.md): la notte si chiama "gate notturno".
+# "gate rilascio" verde sul commit prima di firmare (docs/manutenzione.md): la notte si chiama "gate notturno", il
+# tag "gate tag", perché una matrice vuota è verde senza aver provato niente.
 # Niente segreti, permessi in sola lettura, azioni fissate a un commit.
 name: gate
 run-name: >-
   ${{ github.event_name == 'schedule' && 'gate notturno' ||
-  ((github.event_name == 'push' && github.ref_type == 'branch') && 'gate toccati' || 'gate rilascio') }}
+  ((github.event_name == 'push' && github.ref_type == 'branch') && 'gate toccati' ||
+  (github.event_name == 'push' && 'gate tag' || 'gate rilascio')) }}
   ${{ github.sha }}
 
 on:
@@ -56,6 +61,7 @@ jobs:
     outputs:
       matrice: ${{ steps.matrice.outputs.matrice }}
       base: ${{ steps.matrice.outputs.base }}
+      rif: ${{ steps.matrice.outputs.rif }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -78,17 +84,26 @@ jobs:
             base=$(python3 tests/matrice_gate.py --solo-base --prima "$PRIMA" --verdi verdi.txt)
           fi
           ultima=""
+          rif="$GITHUB_SHA"
           if [ "$EVENTO" = schedule ]; then
             ultima=$(npm view @anthropic-ai/claude-code version)
+            rif=$(git describe --tags --abbrev=0 --match 'v*')
+          fi
+          verde=""
+          if [ "$EVENTO" = push ] && [ "$TIPO" = tag ]; then
+            # La run lanciata a mano prima della firma, sullo stesso commit. Senza risposta il giro si fa.
+            verde=$(gh api "repos/$REPO/actions/workflows/gate.yml/runs?head_sha=$GITHUB_SHA&status=success&per_page=50" \
+              --jq '[.workflow_runs[] | select(.display_title | startswith("gate rilascio"))][0].id // ""') || verde=""
           fi
           matrice=$(python3 tests/matrice_gate.py --evento "$EVENTO" --tipo "$TIPO" --prima "$base" \
-            --claude-fissata "$CLAUDE_CODE_FISSATA" --claude-ultima "$ultima")
+            --claude-fissata "$CLAUDE_CODE_FISSATA" --claude-ultima "$ultima" --gia-verde "$verde")
+          echo "rif=$rif" >> "$GITHUB_OUTPUT"
           echo "base=$base" >> "$GITHUB_OUTPUT"
           echo "matrice=$matrice" >> "$GITHUB_OUTPUT"
           echo "$matrice"
 
   gate:
-    # Di notte la matrice è vuota se l'ultima Claude Code è già quella fissata: niente da provare.
+    # La matrice è vuota di notte, se l'ultima Claude Code è già quella fissata, e sul tag col gate già verde.
     if: github.repository == 'stellakamikaze/arturo' && needs.scelta.outputs.matrice != '{"include":[]}'
     needs: scelta
     strategy:
@@ -109,6 +124,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          ref: ${{ needs.scelta.outputs.rif }}
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:

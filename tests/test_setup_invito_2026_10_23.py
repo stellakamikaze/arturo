@@ -27,9 +27,9 @@ import argparse
 import os
 import shutil
 import subprocess
-import tempfile
 from pathlib import Path
 
+from pulizia import cartella
 from salti_windows import SaltoWindows, dichiara, link
 
 # Il bash del PATH: un "bash" senza percorso, su Windows, apre il bash.exe di WSL in System32 (#6455).
@@ -62,7 +62,7 @@ def avvio(home: Path, radice: Path, **extra: str) -> list:
 
 
 def test_si01(repo: Path) -> None:
-    with tempfile.TemporaryDirectory() as t:
+    with cartella() as t:
         radice = Path(t)
         home = installazione(repo, radice)
         prima = avvio(home, radice)
@@ -72,7 +72,7 @@ def test_si01(repo: Path) -> None:
 
 
 def test_si02(repo: Path) -> None:
-    with tempfile.TemporaryDirectory() as t:
+    with cartella() as t:
         radice = Path(t)
         home = installazione(repo, radice)
         assert avvio(home, radice), "SI02 un'installazione nuova non riceve l'invito"
@@ -85,10 +85,10 @@ def test_si02(repo: Path) -> None:
 
 
 def test_si03(repo: Path) -> None:
-    with tempfile.TemporaryDirectory() as t:
+    with cartella() as t:
         radice = Path(t)
         assert avvio(installazione(repo, radice), radice), "SI03 un'installazione nuova non riceve l'invito"
-    with tempfile.TemporaryDirectory() as t:
+    with cartella() as t:
         radice = Path(t)
         vecchia = avvio(installazione(repo, radice, nata="2026-10-14"), radice)
         assert vecchia == [], f"SI03 un'installazione del 14/10 riceve l'invito: {vecchia!r}"
@@ -96,7 +96,7 @@ def test_si03(repo: Path) -> None:
 
 def test_si04(repo: Path) -> None:
     def riga(contenuto: str) -> list:
-        with tempfile.TemporaryDirectory() as t:
+        with cartella() as t:
             radice = Path(t)
             home = installazione(repo, radice)
             (home / ".claude" / "session-env").mkdir()
@@ -133,7 +133,7 @@ def avvio_plugin(home: Path, codice: Path, radice: Path, **extra: str) -> list:
 
 
 def test_si05(repo: Path) -> None:
-    with tempfile.TemporaryDirectory() as t:
+    with cartella() as t:
         radice = Path(t)
         home, codice = plugin(repo, radice)
         prima = avvio_plugin(home, codice, radice)
@@ -147,7 +147,7 @@ def test_si06(repo: Path) -> None:
     blocco = "arturo-impostazioni.lock"
     for segno, testo in (("setup-fatto", "2026-12-12"), (blocco, '{\n  "migrato": true\n}'),
                          (blocco, '{\n  "adottato": true\n}'), (blocco, "{}")):
-        with tempfile.TemporaryDirectory() as t:
+        with cartella() as t:
             radice = Path(t)
             home, codice = plugin(repo, radice)
             assert avvio_plugin(home, codice, radice), "SI06 col plugin senza impostazioni l'avvio non propone /setup"
@@ -163,7 +163,7 @@ def test_si06(repo: Path) -> None:
 
 def test_si07(repo: Path) -> None:
     for forma in ("clone", "plugin"):
-        with tempfile.TemporaryDirectory() as t:
+        with cartella() as t:
             radice = Path(t)
             if forma == "clone":
                 home = installazione(repo, radice)
@@ -179,7 +179,7 @@ def test_si07(repo: Path) -> None:
 
 
 def test_si08(repo: Path) -> None:
-    with tempfile.TemporaryDirectory() as t:
+    with cartella() as t:
         radice = Path(t)
         home, codice = plugin(repo, radice)
         (home / ".claude" / "data").mkdir()

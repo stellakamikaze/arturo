@@ -96,7 +96,7 @@ nuovo:
 
 ```bash
 claude plugin list --json | python3 -c 'import json,sys; v=[p for p in json.load(sys.stdin) if p.get("id") in ("arturo@skills-dir", "arturo@arturo")]; print(("mod caricato: " if any(p.get("enabled") for p in v) else "mod spento: ") + v[0]["id"] if v else "mod NON caricato: né arturo@skills-dir né arturo@arturo")'
-echo "versione di Claude Code: $(claude --version) (il pannello chiede la 2.1.287 o successiva, le guardie la 2.1.300)"
+echo "versione di Claude Code: $(claude --version) (il pannello, la copertura dei segreti e le guardie chiedono la 2.1.314 o successiva)"
 ```
 
 Col plugin il mod arriva dentro il plugin Arturo, con l'id `arturo@arturo`: se è spento,
