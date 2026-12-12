@@ -220,7 +220,7 @@ Il nome Arturo viene da Arktouros, "il guardiano dell'orsa", la stella che i nav
 3. Se dici sì, la proposta entra nella tua Orsa, e ogni automazione si annulla; se dici no, la stessa proposta non torna.
 4. Dalla sessione dopo, Claude lavora con la regola, la skill o l'automazione che hai accettato.
 
-Oggi il ciclo gira in tre modi: quando correggi un testo riscritto, Claude ti propone di aggiungere la correzione a `personale/humanizer.md`; una correzione che vale sempre entra nel `CLAUDE.md` con `/fine`; e un lavoro che ripeti diventa una skill tua con `/creaskill`, oppure una proposta di `/guidami`. La Scoperta aggiunge un quarto modo: a ogni `/fine` può arrivare al massimo una proposta ricavata dalle versioni dei file.
+Oggi il ciclo gira in tre modi: quando correggi un testo riscritto, Claude ti propone di aggiungere la correzione a `personale/humanizer.md`; una correzione che vale sempre entra nel `CLAUDE.md` con `/fine`, che ti propone la regola quando la stessa correzione torna in più sessioni; e un lavoro che ripeti diventa una skill tua con `/creaskill`, oppure una proposta di `/guidami`. La Scoperta aggiunge un quarto modo: a ogni `/fine` può arrivare al massimo una proposta ricavata dalle versioni dei file.
 
 Per vedere a che punto è la tua Orsa, chiedi a Claude "cosa c'è nella mia Orsa?" (`arturo orsa`). Ti mostra in una pagina le tue regole, la tua voce, le tue skill, quello che Arturo ricorda, le automazioni che hai accettato e i todo, e per ogni parte ti dice come si cambia. La pagina legge soltanto, e di `CLAUDE.md` mostra i titoli, non il testo.
 

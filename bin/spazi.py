@@ -21,8 +21,11 @@ Volta non è uno spazio di Arturo: resta una prova di chi mantiene Arturo (16/11
 
 Una volta sola: uno spazio proposto non torna, qualunque sia la risposta. Per l'Orsa vale per ogni
 correzione: una correzione diversa che si ripete è una proposta nuova.
-Quando tace: proposte spente (anche ARTURO_SPAZI=0), /setup mai finito (data/setup-fatto), una proposta
-negli ultimi INTERVALLO giorni, nessun segnale. In rotazione arturo contesto non la chiede, come la domanda
+Le parole devono somigliarsi: la stessa correzione detta con altre parole la riconosce Claude in /fine
+(bin/correzioni_ripetute.py, 12/12/2026, #7508), e una regola già proposta lì qui non torna.
+Quando tace: proposte spente (anche ARTURO_SPAZI=0), /setup mai finito (data/setup-fatto) e nessuna prova che
+Arturo sia in uso (uso_provato, 12/12/2026: un'installazione senza il segno taceva per sempre), una proposta negli
+ultimi INTERVALLO giorni, nessun segnale. In rotazione arturo contesto non la chiede, come la domanda
 dell'intervista, e non la chiede nemmeno quando oggi c'è già quella domanda: una richiesta sola per /inizio.
 Lo stato sta in ~/.claude/data/spazi/stato.json, fuori da git: date e risposte, e per l'Orsa le parole
 chiave della correzione già proposta, non le frasi della persona. Solo libreria standard, Python 3.8 o
@@ -50,6 +53,7 @@ INTERVALLO = 7          # giorni fra una proposta e la successiva
 SOGLIA_HANDOFF = 15
 SOGLIA_RIGHE = 250
 SOGLIA_ORSA = 3
+SOGLIA_USO = 3          # handoff, o sessioni con una correzione, che provano l'uso quando manca il segno di /setup
 GIORNI_ORSA = 14
 SIMILI = 0.5            # quota di parole in comune perché due correzioni siano la stessa
 CODICE = QUI.parent
@@ -118,6 +122,16 @@ def spente(stato: dict) -> bool:
 
 def setup_fatto() -> bool:
     return (radice_orsa() / "data" / "setup-fatto").is_file()
+
+
+def uso_provato() -> bool:
+    """True se la persona lavora già con Arturo anche senza il segno di /setup: chi ha installato prima del
+    16/10/2026 o ha copiato la config non l'ha, e le proposte tacevano per sempre (#7508)."""
+    try:
+        handoff = sum(1 for _ in (radice_orsa() / "data" / "handoffs").rglob("HANDOFF_*.md"))
+    except OSError:
+        handoff = 0
+    return handoff >= SOGLIA_USO or len({s for s, _, _ in correzioni_recenti()}) >= SOGLIA_USO
 
 
 # --- Il segnale della voce: il file della voce manca o non ha testi -----------------------------------
@@ -223,8 +237,17 @@ def correzioni_recenti() -> List[tuple]:
     return fuori
 
 
+def regole_proposte() -> List[set]:
+    """Le parole delle regole già proposte in /fine (bin/correzioni_ripetute.py)."""
+    try:
+        dati = json.loads((radice_orsa() / "data" / "correzioni" / "regole" / "stato.json").read_text(encoding="utf-8"))
+        return [parole(str(r.get("testo") or "")) for r in dati["regole"].values()]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return []
+
+
 def segnale_orsa(stato: dict) -> Optional[dict]:
-    gia = [set(p) for p in stato["orsa"] if isinstance(p, list)]
+    gia = [set(p) for p in stato["orsa"] if isinstance(p, list)] + regole_proposte()
     gruppi: List[Dict] = []
     for sessione, testo, skill in correzioni_recenti():
         p = parole(testo)
@@ -269,7 +292,7 @@ def segnale_orsa(stato: dict) -> Optional[dict]:
 def perche_tace(stato: dict) -> Optional[str]:
     if spente(stato):
         return "spente"
-    if not setup_fatto():
+    if not setup_fatto() and not uso_provato():
         return "/setup non è ancora finito"
     ultima = stato.get("ultima")
     try:
