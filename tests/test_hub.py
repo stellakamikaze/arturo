@@ -27,6 +27,9 @@ HU13 ogni tetto della TABELLA sta sotto il tetto complessivo della sua voce meno
 HU14 un promemoria della memoria (hub.SUGGERIMENTI) che sfora il suo tetto, o resta in corso all'uscita forzata,
      non chiede conferma; una guardia lenta nella stessa voce la chiede ancora (revisione pre-rilascio del
      12/12/2026, reperto 3; approccio della PR 210).
+HU15 nella voce `pre` una guardia di hub.GUARDIE che esce con un codice diverso da 0 e 2 chiede conferma e dice come
+     ripararla; un deny di un'altra guardia vince ancora (#7503, 12/12/2026).
+HU16 un evento vuoto o illeggibile nella voce `pre` chiede conferma; nelle altre voci resta muto.
 
 Sulla base 9cbb926 (dev prima di hub) sono tutti rossi: hub.py non c'è. Sulla base be7c688 (il dev prima della
 revisione del 4/12/2026) sono rossi HU10-HU13.
@@ -43,8 +46,8 @@ import tempfile
 import time
 from pathlib import Path
 
-CASI = ["HU01", "HU02", "HU03", "HU04", "HU05", "HU06", "HU07", "HU08", "HU09", "HU10", "HU11", "HU12", "HU13", "HU14"]
-DISCRIMINANTI = {"9cbb926": list(CASI), "be7c688": ["HU09", "HU10", "HU11", "HU12", "HU13", "HU14"]}
+CASI = ["HU01", "HU02", "HU03", "HU04", "HU05", "HU06", "HU07", "HU08", "HU09", "HU10", "HU11", "HU12", "HU13", "HU14", "HU15", "HU16"]
+DISCRIMINANTI = {"9cbb926": list(CASI), "be7c688": ["HU09", "HU10", "HU11", "HU12", "HU13", "HU14", "HU15", "HU16"]}
 
 FINTI = {
     "allow.py": 'import json,sys; sys.stdin.read(); print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow", "permissionDecisionReason": "va"}}))',
@@ -277,6 +280,30 @@ def prova(repo: Path) -> list[str]:
         rc, out, err, _ = _hub(Path(copia), "pre", bash, t, casa, {"ARTURO_HUB_TETTO": "3"})
         if rc != 0 or "permissionDecision" in out:
             rossi.append(f"HU14 un promemoria in corso all'uscita forzata chiede conferma: rc={rc} {out[:200]!r}")
+
+        # Una guardia vera rotta, col suo nome: si prova sulla stessa copia del repo.
+        Path(copia, "hooks", "block-dangerous.py").write_text(FINTI["rotto.py"], encoding="utf-8")
+        guardia = ["Bash", None, "hooks/block-dangerous.py", [], 5, None]
+        rc, out, err, _ = _hub(Path(copia), "pre", bash, _tabella(tmp, {"pre": [guardia]}), casa)
+        hso = _json(out).get("hookSpecificOutput") or {}
+        motivo = str(hso.get("permissionDecisionReason"))
+        if rc != 0 or hso.get("permissionDecision") != "ask" or "block-dangerous.py" not in motivo or "/diagnosi" not in motivo:
+            rossi.append(f"HU15 guardia rotta: atteso ask che la nomina e dice /diagnosi, avuto rc={rc} {out[:200]!r}")
+        else:
+            t = _tabella(tmp, {"pre": [guardia, ["Bash", None, f("deny.py"), [], 5, None]]})
+            rc, out, err, _ = _hub(Path(copia), "pre", bash, t, casa)
+            if (_json(out).get("hookSpecificOutput") or {}).get("permissionDecision") != "deny":
+                rossi.append(f"HU15 col deny di un'altra guardia vince l'ask: {out[:200]!r}")
+
+        ambiente = dict(os.environ, ARTURO_TELEMETRIA="0", PYTHONIOENCODING="utf-8", HOME=casa, USERPROFILE=casa)
+        ambiente.pop("ARTURO_HUB_TABELLA", None)
+        for voce, corpo, chiede in (("pre", b"", True), ("pre", b"{ rotto", True), ("post", b"", False)):
+            p = subprocess.run([sys.executable, str(repo / "hooks" / "hub.py"), voce], input=corpo, capture_output=True,
+                               timeout=60, env=ambiente)
+            avuto = '"ask"' in p.stdout.decode("utf-8", "replace")
+            if p.returncode != 0 or avuto != chiede:
+                rossi.append(f"HU16 voce {voce}, evento {corpo!r}: atteso ask={chiede}, avuto rc={p.returncode} ask={avuto}")
+                break
 
         oltre = [f"{voce} {os.path.basename(r[2])} {r[4]}" for voce, righe in hub.TABELLA.items() for r in righe
                  if float(r[4]) > hub.TETTO_VOCE[voce] - hub.MARGINE]

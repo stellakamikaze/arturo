@@ -52,13 +52,18 @@ CHIEDE CONFERMA (permissionDecision:"ask", exit 0):
   lo stesso comando non salva prima, git stash clear (regole git-ramo e git-stash)
 - git worktree remove --force su un worktree con file modificati o nuovi (regola git-worktree,
   segnalazione n. 55, 4/11/2026)
-- docker distruttivo su volumi (`docker volume rm`, `system prune --volumes`)
+- docker distruttivo su volumi (`docker volume rm` e `prune`, `system prune --volumes`)
+- dal 12/12/2026 (#7503): Read e Grep sui segreti di ogni progetto (.env, chiavi .pem, credenziali), mv, cp e `>`
+  che coprono un file senza una copia (regola sposta-cartella), rm di più di tre file senza una copia e rimraf o
+  del-cli di npm (regola rm-cartella)
 
 Fail-open su parsing (i casi catastrofici su path root restano nei deny).
 """
 import bisect
 import collections
 import datetime
+import filecmp
+import itertools
 import json
 import re
 import sys
@@ -69,6 +74,7 @@ import stat
 import subprocess
 import threading
 import time
+import unicodedata
 import importlib.util
 import fnmatch
 import glob
@@ -1009,12 +1015,55 @@ _GREP_SOLO_METADATI = re.compile(r"^-[A-Za-z]*[clLq][A-Za-z]*$|^--(count|files-w
 _GREP_OPT_CON_ARG = frozenset(("-A", "-B", "-C", "-m", "-d", "-D", "--context", "--max-count"))
 
 
+# Le opzioni di jq e yq che prendono valori staccati, e quali di quei valori sono file letti (12/12/2026, #7503).
+_JQ_CON_VALORE = {"--arg": (2, False), "--argjson": (2, False), "--slurpfile": (2, True), "--rawfile": (2, True),
+                  "--indent": (1, False), "-L": (1, False)}
+_YQ_CON_VALORE = {"-p": (1, False), "--input-format": (1, False), "-o": (1, False), "--output-format": (1, False),
+                  "-I": (1, False), "--indent": (1, False), "-s": (1, False), "--split-exp": (1, False)}
+
+
+def _senza_filtro(binario: str, args: list) -> list:
+    """Gli argomenti di jq e yq senza il filtro: `jq '.env' package.json` legge il campo env, non un file .env.
+
+    Con -f o --from-file il filtro sta in un file, e ogni argomento libero resta un file letto. `yq .env` con un solo
+    argomento legge il file, se c'è."""
+    con_valore = dict(_JQ_CON_VALORE, **(_YQ_CON_VALORE if binario == "yq" else {}))
+    tolto = any(a.startswith(("--from-file", "--expression")) or
+                (re.match(r"^-[A-Za-z]*f[A-Za-z]*$", a) and a not in con_valore) for a in args)
+    fuori, i = [], 0
+    if binario == "yq":
+        liberi = [a for a in args if not a.startswith("-") and a not in ("eval", "e", "eval-all", "ea")]
+        if len(liberi) == 1:
+            q = _resolve(liberi[0], os.path.normpath(_CWD[0]) if _CWD[0] else None)
+            tolto = tolto or bool(q and os.path.isfile(q))
+    while i < len(args):
+        a = args[i]
+        if a in con_valore:
+            quanti, legge = con_valore[a]
+            if legge:
+                fuori.extend(args[i + quanti:i + quanti + 1])
+            i += 1 + quanti
+            continue
+        if not a.startswith("-") and binario == "yq" and a in ("eval", "e", "eval-all", "ea") and not tolto:
+            i += 1
+            continue
+        if not a.startswith("-") and not tolto:
+            tolto = True
+            i += 1
+            continue
+        fuori.append(a)
+        i += 1
+    return fuori
+
+
 def _senza_pattern(binario: str, args: list) -> list:
-    """Toglie il pattern di grep o lo script di sed: è testo, non un file letto.
+    """Toglie il pattern di grep, lo script di sed o il filtro di jq e yq: è testo, non un file letto.
 
     `grep -e P` e `sed -e S` hanno il pattern esplicito, e allora nessun
     argomento posizionale è pattern. `grep -f F` e `sed -f F` LEGGONO F: resta.
     """
+    if binario in ("jq", "yq"):
+        return _senza_filtro(binario, args)
     if binario not in ("grep", "egrep", "fgrep", "rg", "sed"):
         return args
     esplicito = ("-e", "--regexp", "--expression")
@@ -1166,7 +1215,7 @@ def _reads_secret_flat(cmd: str) -> bool:
 
 # --- Docker distruttivo su volumi -> ask ---
 DOCKER_DESTRUCTIVE_RE = re.compile(
-    r"\bdocker\s+volume\s+rm\b|\bdocker\s+system\s+prune\b[^|]*--volumes",
+    r"\bdocker\s+volume\s+(?:rm|prune)\b|\bdocker\s+system\s+prune\b[^|]*--volumes",
     re.IGNORECASE,
 )
 
@@ -3597,6 +3646,30 @@ def _variabile_innocua(nome, command):
     return _fc._nome(os.path.basename(valore)) in _VARIABILE_AMMESSI
 
 
+# I programmi di npm che cancellano una cartella come rm -r, e chi li lancia senza installarli (12/12/2026, #7503).
+_NPM_CANCELLA = frozenset(("rimraf", "del-cli"))
+_NPM_LANCIA = {"npx": (), "bunx": (), "pnpx": (), "pnpm": ("dlx", "exec"), "yarn": ("dlx",), "npm": ("exec", "x"),
+               "bun": ("x",)}
+
+
+def _npm_cancella(nome, args):
+    """I bersagli di rimraf o del-cli, anche dietro npx, pnpm dlx o bunx. None se il comando è un altro."""
+    if nome in _NPM_LANCIA:
+        resto = list(args)
+        if _NPM_LANCIA[nome]:
+            if not resto or resto[0] not in _NPM_LANCIA[nome]:
+                return None
+            resto = resto[1:]
+        while resto and resto[0].startswith("-"):
+            resto = resto[2 if resto[0] in ("-p", "--package") else 1:]
+        if not resto:
+            return None
+        nome, args = resto[0], resto[1:]
+    if nome.split("@", 1)[0] not in _NPM_CANCELLA:
+        return None
+    return [a for a in _senza_redirezioni(args) if not a.startswith(("-", "!"))]
+
+
 def _rm_segments(command):
     """(bersagli, catena dei cd) per ogni `rm` ricorsivo; bersagli None per `xargs rm -r`.
 
@@ -3633,6 +3706,10 @@ def _rm_segments(command):
             if _variabile_innocua(nome, command):
                 continue  # `C=~/.local/bin/claude; $C rm <id>`: il programma è claude, non rm (20/11/2026)
             out.append((None, cwd_decl))  # `RM='rm -rf'; $RM x`: il programma è una variabile (finding 2)
+            continue
+        npm = _npm_cancella(nome, args)
+        if npm:
+            out.append((npm, cwd_decl))
             continue
         if nome == "xargs" and "rm" in [forma._nome(a) for a in args]:
             dopo = args[[forma._nome(a) for a in args].index("rm") + 1:]
@@ -4135,6 +4212,220 @@ def _sposta_cartella(command, cwd):
     return None
 
 
+# --- File coperti o cancellati senza una copia (12/12/2026, #7503) ---
+# Banco: tests/test_guardie_dodici_dicembre_2026_12_12.py. I nomi di regola sono quelli che c'erano (sposta-cartella,
+# rm-cartella): un nome nuovo va anche in server/logica.js.
+_SESSIONE_NATA = [None]  # quando è nato il transcript della sessione, dove il disco lo sa dire
+_VOCI_MAX = 2000         # quante voci di un glob si guardano
+_CARTELLE_GIT_MAX = 12   # in quante cartelle si chiede a git
+_RM_MOLTI = 3            # oltre questo numero di file un rm non ricorsivo chiede
+_DOCUMENTI = (".docx", ".pages", ".xlsx", ".pdf", ".odt", ".rtf", ".key", ".numbers", ".pptx")
+
+
+def _nascita(p):
+    """Quando è nato il file, o None: Linux non lo dà a Python."""
+    try:
+        return getattr(os.stat(p), "st_birthtime", None)
+    except OSError:
+        return None
+
+
+def _espandi_glob(p):
+    """I percorsi che la shell mette al posto di `p`, fino a _VOCI_MAX. Senza glob resta `p`."""
+    if not _GLOB_CARATTERI.search(p) or os.path.lexists(p):
+        return [p]
+    return sorted(itertools.islice(glob.iglob(p), _VOCI_MAX))
+
+
+def _uguali_a_head(percorsi):
+    """Quelli fra `percorsi` che git traccia e che sono uguali all'ultimo commit: `git checkout` li ridà."""
+    cartelle = {}
+    for p in percorsi:
+        cartelle.setdefault(os.path.dirname(p), []).append(p)
+    uguali = set()
+    for cartella, file in list(cartelle.items())[:_CARTELLE_GIT_MAX]:
+        nomi = [os.path.basename(p) for p in file]
+        tracciati = _git_esegui(cartella, "ls-files", "-z", "--", *[":(literal)" + n for n in nomi])
+        if not tracciati:
+            continue
+        cambiati = _git_esegui(cartella, "diff", "--no-ext-diff", "--name-only", "--relative", "-z", "HEAD", "--",
+                               *[":(literal)" + n for n in nomi])
+        if cambiati is None:
+            continue
+        nfc = lambda s: unicodedata.normalize("NFC", s)  # noqa: E731 - macOS scrive gli accenti in due forme
+        puliti = {nfc(n) for n in tracciati.split("\0") if n} - {nfc(n) for n in cambiati.split("\0") if n}
+        uguali.update(p for p, n in zip(file, nomi) if nfc(n) in puliti)
+    return uguali
+
+
+def _si_perdono(percorsi):
+    """Quelli fra `percorsi` il cui contenuto non torna: file veri e non vuoti, fuori dalle cartelle temporanee e da
+    quelle che si rifanno da sole, non nati in questa sessione e senza una copia uguale in git."""
+    veri = []
+    for p in dict.fromkeys(percorsi):
+        try:
+            if not os.path.isfile(p) or os.path.islink(p) or not os.path.getsize(p):
+                continue
+        except OSError:
+            continue
+        reale = _reale(p) or p
+        if any(_temporaneo(q) or _rigenerabile(q) for q in (p, reale)):
+            continue
+        nato = _nascita(p)
+        if nato and _SESSIONE_NATA[0] and nato >= _SESSIONE_NATA[0]:
+            continue
+        veri.append(p)
+    uguali = _uguali_a_head(veri) if veri else set()
+    return [p for p in veri if p not in uguali]
+
+
+_FOR_IN = re.compile(r"\bfor\s+([A-Za-z_]\w*)\s+in\s+([^;\n]*?)\s*(?:;|\n)\s*do\b")
+
+
+def _rm_molti(command, cwd):
+    """I file che rm e unlink non ricorsivi cancellano senza ritorno, se sono più di _RM_MOLTI; se no lista vuota.
+    Conta anche `for f in *.docx; do rm "$f"; done`."""
+    testo = _fc.testo_shell(command)
+    cicli = {}
+    for m in _FOR_IN.finditer(testo):
+        try:
+            cicli.setdefault(m.group(1), []).extend(shlex.split(m.group(2)))
+        except ValueError:
+            pass
+    trovati = []
+    for nome, args, cds in _programmi_con_cd(testo):
+        if _fc._nome(nome) not in ("rm", "unlink") or _fc._ricorsivo(args):
+            continue
+        bersagli = []
+        for a in _senza_redirezioni(args):
+            if a.startswith("-"):
+                continue
+            m = re.search(r"\$(?:\{(\w+)\}|(\w+))", a)
+            voci = cicli.get(m.group(1) or m.group(2)) if m else None
+            bersagli += [a[:m.start()] + v + a[m.end():] for v in voci] if voci else [a]
+        for base in _basi_dopo_cd(cds, cwd):
+            for a in dict.fromkeys(bersagli):
+                for parola in _espandi_graffe(a):
+                    p = _resolve(parola, base)
+                    if p:
+                        trovati += _espandi_glob(p)
+    if len(set(trovati)) <= _RM_MOLTI:
+        return []
+    persi = _si_perdono(trovati)
+    return persi if len(persi) > _RM_MOLTI else []
+
+
+def _sorgenti_e_destinazione(args):
+    """(sorgenti, destinazione o None, opzioni) di un mv o di un cp."""
+    liberi, opzioni, destinazione, i, fine = [], [], None, 0, False
+    args = _senza_redirezioni(args)
+    while i < len(args):
+        a = args[i]
+        if not fine and a == "--":
+            fine = True
+        elif not fine and a in ("-t", "--target-directory") and i + 1 < len(args):
+            destinazione = args[i + 1]
+            i += 1
+        elif not fine and a.startswith("--target-directory="):
+            destinazione = a.split("=", 1)[1]
+        elif not fine and a.startswith("-") and a != "-":
+            opzioni.append(a)
+        else:
+            liberi.append(a)
+        i += 1
+    if destinazione is None and len(liberi) >= 2:
+        destinazione, liberi = liberi[-1], liberi[:-1]
+    return liberi, destinazione, opzioni
+
+
+def _non_copre(opzioni) -> bool:
+    """True se mv o cp non coprono da soli un file che c'è: -n, -i (chiede), -b e --backup (tengono il vecchio)."""
+    return any(o.startswith(("--no-clobber", "--interactive", "--backup")) or re.match(r"^-[A-Za-z]*[nib]", o)
+               for o in opzioni)
+
+
+def _stesso_contenuto(a, b) -> bool:
+    try:
+        return os.path.isfile(a) and (os.path.samefile(a, b) or (
+            os.path.getsize(a) == os.path.getsize(b) <= 50_000_000 and filecmp.cmp(a, b, shallow=False)))
+    except OSError:
+        return False
+
+
+def _cartella_in_git(p) -> bool:
+    """True se git traccia tutto quello che c'è nella cartella, uguale all'ultimo commit."""
+    return bool(_git_esegui(p, "ls-files", "--", ".")) and \
+        _git_esegui(p, "status", "--porcelain", "--ignored", "--untracked-files=all", "--", ".") == ""
+
+
+def _copre(command, cwd):
+    """Il motivo se un mv, un cp o un `>` coprono un file che non torna, o se un mv porta in una cartella temporanea
+    una cartella o un gruppo di file della home. None se non si perde niente."""
+    testo = _fc.testo_shell(command)
+    coperti, via = [], []
+    salvi = set()  # già copiati o spostati altrove prima, nello stesso comando
+    casa = os.path.normpath(_home())
+    programmi = _programmi_con_cd(testo)
+    # `jq … dati.json > tmp && mv tmp dati.json`: il file nuovo nasce dal vecchio, come con sed -i.
+    redirezioni = [b for i in _fc.istruzioni(testo) for b in _bersagli_redirezione(i)]
+    letti = set()
+    for nome, args, cds in programmi:
+        nome = _fc._nome(nome)
+        for base in [b for b in _basi_dopo_cd(cds, cwd) if b]:
+            if nome not in ("mv", "cp"):
+                letti.update(q for q in (_resolve(a, base) for a in args if not a.startswith("-")) if q)
+                continue
+            sorgenti, destinazione, opzioni = _sorgenti_e_destinazione(args)
+            dest = _resolve(destinazione, base) if destinazione else None
+            if not dest:
+                continue
+            espansi = []
+            for s in dict.fromkeys(x for s in sorgenti for x in _espandi_graffe(s)):
+                p = _resolve(s, base)
+                if not p:
+                    continue
+                trovati = _espandi_glob(p)
+                espansi += trovati
+                if nome == "mv" and _temporaneo(os.path.join(dest, "x")) and p.startswith(casa + os.sep):
+                    gruppo = trovati != [p]
+                    for q in trovati:
+                        if os.path.isdir(q) and not os.path.islink(q):
+                            nata = _nascita(q)
+                            if not (_rigenerabile(q) or _temporaneo(q) or _cartella_in_git(q) or
+                                    (nata and _SESSIONE_NATA[0] and nata >= _SESSIONE_NATA[0])):
+                                via.append(q)
+                        elif gruppo:
+                            via += _si_perdono([q])
+            if not _non_copre(opzioni):
+                nuovi = {q for q in (_resolve(r, base) for r in redirezioni) if q}
+                in_cartella = os.path.isdir(dest)
+                for s in espansi:
+                    if os.path.isdir(s):
+                        continue  # una cartella in un'altra: cp -R unisce, mv non copre una cartella piena
+                    bersaglio = os.path.join(dest, os.path.basename(s)) if in_cartella else dest
+                    if bersaglio in salvi or (s in nuovi and bersaglio in letti) or _stesso_contenuto(s, bersaglio):
+                        continue
+                    coperti.append(bersaglio)
+            salvi.update(espansi)
+    basi = [b for b in _basi_dopo_cd(programmi[-1][2] if programmi else (), cwd) if b]
+    for istruzione in _fc.istruzioni(testo):
+        for _, b in _fc.redirezioni_che_coprono(istruzione):
+            if b.lower().endswith(_DOCUMENTI):
+                coperti += [q for q in (_resolve(b, base) for base in basi) if q and q not in salvi]
+    coperti = _si_perdono(coperti)
+    if coperti:
+        altri = f" e altri {len(coperti) - 1} file" if len(coperti) > 1 else ""
+        return (f"Il comando copre {coperti[0]}{altri}: quello che c'è dentro adesso va perso, e non passa dal "
+                "Cestino. Con `mv -n` o `cp -n` un file che c'è già non si tocca; per tenerli tutti e due cambia il "
+                "nome. Conferma solo se il contenuto di adesso non serve più.")
+    if via:
+        altri = f" e altri {len(via) - 1}" if len(via) > 1 else ""
+        return (f"mv porta {via[0]}{altri} in una cartella temporanea, che il sistema svuota da solo: è come "
+                "cancellare. Per toglierli con la possibilità di ripensarci spostali nel Cestino (~/.Trash). Conferma "
+                "solo se non servono più.")
+    return None
+
+
 # S9: perl e ruby che cancellano una cartella intera.
 _PERL_RUBY_CANCELLA = re.compile(r"\b(?:remove_tree|rmtree)\s*\(?|\bFileUtils\.(?:rm_rf|rm_r|remove_dir|remove_entry\w*)\b|"
                                  r"\brm_rf\s*\(")
@@ -4491,6 +4782,35 @@ def _percorsi_dello_strumento(percorso: str, data: dict) -> list:
     return list(dict.fromkeys((q, vero)))
 
 
+def _segreto_di_progetto(percorso: str) -> bool:
+    """True se il file è un segreto in qualunque cartella: un .env, una chiave .pem, le credenziali di un servizio
+    (12/12/2026, #7503). Prima Read e Grep chiedevano solo sui segreti della home, e il .env di un progetto passava.
+    Il nome .env conta solo in fondo: `.env/lib/x.py` è un ambiente Python. Un file d'esempio e un certificato
+    pubblico non sono segreti."""
+    dritto = re.sub(r"/+", "/", percorso.replace("\\", "/")).rstrip("/")
+    nome = dritto.rsplit("/", 1)[-1]
+    if not nome or _ESEMPIO.search(nome):
+        return False
+    if ENV_RE.search(nome) or _CARTELLA_SEGRETA.search(dritto):
+        return True
+    for m in SECRET_PATH_RE.finditer(dritto):
+        # `service-account-tools/package.json`: la coda attraversa la barra, e il segreto è solo un nome di file
+        if "/" in m.group(1) and re.match(r"service-account|client_secret", m.group(1), re.IGNORECASE):
+            continue
+        return not _pem_pubblico(percorso)
+    return False
+
+
+def _glob_di_segreti(glob_: str) -> bool:
+    """True se il `glob` di Grep sceglie file segreti (`**/.env*`, `*.{md,pem}`). Uno che comincia con `!` li
+    toglie."""
+    for pezzo in glob_.split():
+        for voce in ([pezzo] if "{" in pezzo else pezzo.split(",")):
+            if not voce.startswith("!") and any(_segreto_di_progetto(p) for p in _espandi_graffe(voce)):
+                return True
+    return False
+
+
 def main() -> int:
     try:
         if hasattr(signal, "SIGALRM"):
@@ -4528,6 +4848,12 @@ def main() -> int:
                 "Lettura di un file segreto della home (password, token, cronologia dei comandi, chiavi di un "
                 "servizio): il contenuto finirebbe nel contesto, e da lì può uscire verso altri. Conferma solo "
                 "se serve davvero.")
+        _CWD[0] = data.get("cwd") or _home()
+        if any(_segreto_di_progetto(q) for q in _percorsi_dello_strumento(percorso, data) or [percorso]):
+            return _ask("segreto",
+                f"Lettura di {os.path.basename(percorso)}: di solito contiene password o chiavi, e il contenuto "
+                "finirebbe nella conversazione. Per sapere quali variabili ci sono bastano i nomi. Conferma solo se "
+                "serve davvero.")
         return 0
     # Grep stampa le righe dei file che legge: su una chiave di ~/.ssh o sulla cartella intera vale come
     # Read (review del 7/11/2026, finding 4). settings.json gli manda anche il tool Grep.
@@ -4548,6 +4874,15 @@ def main() -> int:
                 "Ricerca con Grep in una cartella che contiene un file segreto della home (password, token, "
                 "chiavi): le righe trovate finirebbero nel contesto. Cerca in una cartella più precisa, o "
                 "conferma solo se serve davvero.")
+        # Solo col contenuto: negli altri modi escono nomi di file e conteggi.
+        ingresso = data.get("tool_input") or {}
+        if ingresso.get("output_mode") == "content":
+            _CWD[0] = data.get("cwd") or _home()
+            if any(_segreto_di_progetto(q) for q in risolti) or _glob_di_segreti(str(ingresso.get("glob") or "")):
+                return _ask("segreto",
+                    "Ricerca con Grep in un file che di solito contiene password o chiavi: le righe trovate "
+                    "finirebbero nella conversazione. Per sapere solo se una voce c'è basta l'elenco dei file. "
+                    "Conferma solo se serve davvero.")
         return 0
     if data.get("tool_name") not in ("Bash", "Monitor"):  # Monitor lancia comandi shell (19/10/2026)
         return 0
@@ -4563,6 +4898,7 @@ def main() -> int:
     _ASSEGNATE.update(_assegnazioni(command))
     _COMANDO[0] = command
     _CWD[0] = cwd
+    _SESSIONE_NATA[0] = _nascita(data.get("transcript_path") or "")
 
     # 1) Blocco duro
     if not _inert_reference(command):
@@ -4845,6 +5181,17 @@ def main() -> int:
     except Exception:
         return _ask("rm-illeggibile", "rm ricorsivo che la guardia non riesce a leggere: controlla prima di confermare.")
 
+    # 5-bis) rm e unlink non ricorsivi su molti file che non tornano -> ask (12/12/2026, #7503)
+    try:
+        molti = _rm_molti(command, cwd)
+    except Exception:
+        return _ask("rm-illeggibile", "rm che la guardia non riesce a leggere: controlla prima di confermare.")
+    if molti:
+        return _ask("rm-cartella",
+            f"{_effetto(molti)}Non passano dal Cestino e non c'è una copia uguale in git. Per toglierli con la "
+            "possibilità di ripensarci spostali nel Cestino (~/.Trash). Conferma solo se vuoi davvero cancellarli."
+        )
+
     # 6) find che cancella -> ask
     try:
         cancella = _find_delete(command)
@@ -4902,6 +5249,14 @@ def main() -> int:
             "I programmi che la cercano lì non la trovano più, e in /tmp sparisce al riavvio. Conferma solo se "
             "vuoi davvero spostarla."
         )
+
+    # 7-ter-b) mv, cp o `>` che coprono un file che non torna -> ask (12/12/2026, #7503)
+    try:
+        coperto = _copre(command, cwd)
+    except Exception:
+        coperto = None
+    if coperto:
+        return _ask("sposta-cartella", coperto)
 
     # 7-quater) docker run con la home, la radice o un albero protetto montati in scrittura -> ask (S9)
     try:

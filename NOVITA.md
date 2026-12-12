@@ -13,6 +13,22 @@ modo di lavorare.
 
 ---
 
+## 2026-12-12 — Le guardie proteggono anche i tuoi documenti
+
+**Cosa cambia**:
+- Claude chiede conferma prima di coprire un file con `mv`, `cp` o `>`, se quello che c'era non torna. Non chiede per
+  i file temporanei, per quelli che git ha già uguali e per quelli nati nella sessione.
+- Chiede anche prima di cancellare più di tre file insieme, di svuotare il Cestino, o di cancellare nel cloud con
+  `rclone` e `gws`. Ti propone la via con cui puoi ripensarci.
+- Le password di un progetto (`.env`, chiavi, credenziali) ora sono protette come quelle della tua home.
+- Se un progetto prova a spegnere le guardie o a togliere le conferme dai suoi settings, te lo dice.
+- Se una guardia si rompe, Claude chiede invece di andare avanti senza controllo, e ti dice come ripararla.
+- `jq '.env' package.json` non fa più scattare una domanda a vuoto.
+
+**Il principio dietro**: si chiede quando qualcosa non torna, e si tace quando c'è una copia.
+
+---
+
 ## 2026-12-12 — Il lavoro programmato e le decisioni non si perdono più
 
 **Cosa cambia**:
