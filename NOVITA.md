@@ -28,6 +28,39 @@ modo di lavorare.
 
 ---
 
+## 2026-12-12 — Arturo ritrova i lavori che non hai chiuso con /fine
+
+**Cosa cambia**:
+- Se chiudi una sessione senza `/fine` fuori da un progetto (dalla home, da una cartella di documenti), il lavoro
+  resta salvato. Quando torni lì, Arturo indica a Claude cosa stavi facendo. Prima non restava niente.
+- Il salvataggio automatico tiene anche l'ultima risposta di Claude, con il risultato e la domanda rimasta aperta.
+  Prima teneva solo le tue richieste e i nomi dei file.
+- "Dove eravamo rimasti col preventivo di Rossi?" ora cerca anche nei lavori salvati, non solo nelle note.
+- Due `/fine` nello stesso minuto non si sovrascrivono più neanche mentre scrivono, e un lavoro salvato lo riprende
+  una sessione sola (seguito della segnalazione n. 122).
+
+**Il principio dietro**: chi torna su un lavoro non deve ricordarsi un comando per ritrovarlo. Cosa resta sul tuo
+computer e come lo spegni è in `docs/privacy.md`.
+
+---
+
+## 2026-12-12 — Il lavoro programmato e le decisioni non si perdono più
+
+**Cosa cambia**:
+- `/inizio` non scarta più un todo di Claude che ha una data davanti. Quelli in "più avanti" escono dopo 90 giorni,
+  non dopo 30. Quando qualcosa esce, leggi il titolo e il progetto, non solo il numero.
+- Due lavori diversi sullo stesso progetto nello stesso giorno tengono ognuno il suo handoff. Prima la rotazione del
+  secondo poteva cancellare decisioni e vicoli ciechi del primo.
+- Se chiudi con `/fine` una sessione senza niente da salvare, Arturo non ti dice più "l'ultima volta non hai chiuso
+  con /fine".
+- L'ultimo handoff scritto con `/fine` resta in vista in `/inizio` e nell'archivio, anche dopo molte sessioni chiuse
+  senza.
+- `/inizio` non stampa più due volte l'elenco dei todo.
+
+**Il principio dietro**: nel dubbio si tiene. Un handoff in più si unisce in un minuto, uno riscritto non torna.
+
+---
+
 ## 2026-12-12 — La memoria conta e unisce meglio le note
 
 **Cosa cambia**:

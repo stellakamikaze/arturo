@@ -89,7 +89,7 @@ def ultimi_handoff() -> dict:
     except OSError:
         return fuori
     for d in voci:
-        if d.name.startswith(".") or not cx.e_cartella(d) or collegata(d):
+        if d.name.startswith(".") or d.name == cx.SENZA_PROGETTO or not cx.e_cartella(d) or collegata(d):
             continue
         lista = cx.handoff_di(d.name)
         s = cx.slug(d.name)

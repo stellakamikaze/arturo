@@ -4,9 +4,9 @@
 AP01 arturo apertura lancia insieme le letture che aspettano la rete: le chiamate alla fonte esterna dei
      todo e `claude plugin list` si sovrappongono tutte. Prima /inizio le lanciava in fila, e ognuna
      poteva aspettare la rete fino a 90 s. Il nome del progetto lo dà Arturo senza la fonte (INI-2).
-AP02 l'uscita ha l'ordine dei comandi in fila: PROGETTO, TODO DEL PROGETTO, TODO DI GENERALE, GIT LOG,
-     PANNELLO, con il testo della fonte, il commit e "mod caricato". "--progetto ." arriva alla fonte
-     già tradotto nel nome del progetto (INI-2, 1/12/2026).
+AP02 l'uscita ha l'ordine dei comandi in fila: PROGETTO, TODO DI GENERALE, GIT LOG, PANNELLO, con il testo
+     della fonte, il commit e "mod caricato". Dal 12/12/2026 (#7503) la lista del progetto non c'è: l'ha
+     appena stampata arturo contesto, e con 120 todo la copia pesava circa 6 KB a ogni /inizio.
 
 Sulla base 2120b4d (il dev prima) il comando non c'è: AP01 e AP02 sono rossi.
 Su Windows il banco salta: il claude finto è uno script senza estensione, e lì il PATH non lo trova.
@@ -106,19 +106,20 @@ def prova(lab: Lab) -> list:
     fini = [t["fine"] for t in tempi.values() if "fine" in t]
     fonti = [n for n in tempi if n.startswith("fonte-")]
     claude = [n for n in tempi if n.startswith("claude-")]
-    # AP01: due letture della fonte (todo del progetto, generale) e claude, tutte sovrapposte.
+    # AP01: la lettura della fonte (generale) e claude, sovrapposte. Il nome del progetto non passa dalla fonte.
     insieme = bool(inizi) and len(fini) == len(inizi) and max(inizi) < min(fini)
-    if r.returncode != 0 or len(fonti) < 2 or len(claude) != 1 or not insieme:
+    if r.returncode != 0 or len(fonti) != 1 or len(claude) != 1 or not insieme:
         rossi.append(f"AP01 letture insieme: rc={r.returncode} fonte={len(fonti)} claude={len(claude)} "
                      f"sovrapposte={insieme} {r.stderr[-200:]!r}")
     # AP02
     out = r.stdout
-    attese = ["PROGETTO libro", "TODO DEL PROGETTO", "FONTE---progetto libro", "TODO DI GENERALE",
+    attese = ["PROGETTO libro", "TODO DI GENERALE",
               "FONTE---progetto generale", "GIT LOG", "COMMIT-DEL-LIBRO", "PANNELLO", "mod caricato"]
     posti = [out.find(a) for a in attese]
-    if r.returncode != 0 or -1 in posti or posti != sorted(posti):
+    doppia = "FONTE---progetto libro" in out
+    if r.returncode != 0 or -1 in posti or posti != sorted(posti) or doppia:
         mancanti = [a for a, p in zip(attese, posti) if p == -1]
-        rossi.append(f"AP02 uscita in ordine: rc={r.returncode} mancanti={mancanti} {out[-400:]!r} {r.stderr[-200:]!r}")
+        rossi.append(f"AP02 uscita in ordine: rc={r.returncode} mancanti={mancanti} doppia={doppia} {out[-400:]!r} {r.stderr[-200:]!r}")
     return rossi
 
 

@@ -9,7 +9,7 @@ scrittura, e il pannello li passa negli argv e negli inversi. X04 un evento con 
 crea (orologio indietro) resta suo. X05 l'Annulla della pagina risponde 409 se il todo e' cambiato
 nel frattempo. X06 /aggiorna mostra guardie e permessi interi e l'elenco completo del codice che
 gira da solo, mod compresi, senza taglio. X07 un todo preso in ~/.claude e' "generale", e la
-FASE 4 di /inizio mostra il progetto e "generale", senza una variabile di un altro blocco. X08
+FASE 1 di /inizio mostra i todo del progetto e la FASE 4 quelli di "generale", senza una variabile di un altro blocco. X08
 fuori da git /fine legge lo stesso progetto di "ricordami di…". X09 il blocco todo di /fine regge
 una HOME con uno spazio e non usa variabili fra le chiamate. X10 /inizio non butta gli avvisi.
 X11 il perche' di un todo tu lo dice la persona.
@@ -387,7 +387,13 @@ def test_x07(repo: Path) -> None:
         codice = blocco(fase4, "## FASE 4", "X07")
         assert "$SLUG" not in codice, "X07 la FASE 4 usa $SLUG, che nasce in un altro blocco"
         r = c.bash(righe_todo(codice), libro, "X07")
-        assert "Scrivere il capitolo tre" in r.stdout, f"X07 /inizio non mostra i todo del progetto: {r.stdout}"
+        # Dal 12/12/2026 (#7503) i todo del progetto li stampa solo la FASE 1, con `arturo contesto`.
+        fase1 = inizio[:inizio.index("## FASE 4")]
+        assert "bin/arturo contesto --stdin" in fase1, "X07 la FASE 1 di /inizio non lancia arturo contesto"
+        prima = c.arturo("contesto", cwd=libro, codice="X07")
+        assert "Scrivere il capitolo tre" in prima.stdout, f"X07 /inizio non mostra i todo del progetto: {prima.stdout}"
+        assert "Lavoro di un altro progetto" not in prima.stdout, \
+            f"X07 la FASE 1 mostra i todo di un altro progetto: {prima.stdout}"
         assert "Chiamare il commercialista" in r.stdout, f'X07 /inizio libro non mostra i todo di "generale": {r.stdout}'
         assert "Lavoro di un altro progetto" not in r.stdout, f"X07 /inizio mostra i todo di ogni progetto: {r.stdout}"
     con_casa(repo, prova)
@@ -436,8 +442,14 @@ def test_x10(repo: Path) -> None:
         c.installa()
         c.scrivi_righe([crea("a" * 32, 1, "Mandare il preventivo", ora(0), progetto="generale"),
                         crea("b" * 32, 1, "Firmare il contratto", ora(1), progetto="generale")])
-        r = c.bash("{\n" + righe + "\n} 2>&1", c.home, "X10")
+        # Dal 12/12/2026 (#7503) la lista del progetto e i suoi avvisi li stampa la FASE 1.
+        r = c.arturo("contesto", "generale", cwd=c.home, codice="X10")
         assert "Attenzione" in r.stdout and "ora è #2" in r.stdout, f"X10 la rinumerazione non arriva: {r.stdout!r}"
+        libro = c.home / "libro"
+        libro.mkdir()
+        subprocess.run(["git", "init", "-q"], cwd=str(libro), env=c.env(), check=True, capture_output=True)
+        r = c.bash("{\n" + righe + "\n} 2>&1", libro, "X10")
+        assert "Attenzione" in r.stdout and "ora è #2" in r.stdout, f"X10 la FASE 4 butta gli avvisi: {r.stdout!r}"
     con_casa(repo, prova)
 
 

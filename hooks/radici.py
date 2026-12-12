@@ -31,6 +31,11 @@ from pathlib import Path
 from typing import Callable, Iterator, NamedTuple, Optional
 
 
+# La cartella di data/handoffs dove bin/salva-automatico.py mette il lavoro fatto fuori da un progetto (#7504). Non è
+# un progetto: bin/contesto.py la nomina all'avvio, bin/progetti.py la salta.
+SENZA_PROGETTO = "senza-progetto"
+
+
 def scrivi_atomico(path, testo: str) -> None:
     """Scrive `testo` in `path`: chi legge trova il file vecchio o quello nuovo, mai mezzo. A capo sempre \\n.
 

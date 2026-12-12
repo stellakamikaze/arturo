@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """arturo apertura: le letture della FASE 4 di /inizio, tutte insieme (#6368, 22/11/2026).
 
-Il progetto della cartella, i todo del progetto, quelli di "generale", il git log e il controllo del
-pannello non leggono l'uno il risultato dell'altro. Con una fonte esterna dei task ogni lettura dei
+Il progetto della cartella, i todo di "generale", il git log e il controllo del pannello non leggono l'uno il risultato dell'altro. Con una fonte esterna dei task ogni lettura dei
 todo può aspettare la rete fino a 90 s, e così `claude plugin list`: in fila i tempi si sommavano.
 Qui partono insieme e /inizio aspetta la più lenta. L'uscita ha l'ordine dei comandi in fila.
+I todo del progetto non ci sono: li ha appena stampati `arturo contesto` nella FASE 1 (#7503, 12/12/2026).
 
 Solo libreria standard, Python 3.8 o successivo.
 """
@@ -69,18 +69,16 @@ def main(argv: list) -> int:
     if argv and argv[0] in ("-h", "--help", "aiuto", "help"):
         print(__doc__)
         return 0
-    with ThreadPoolExecutor(max_workers=5) as pool:
+    with ThreadPoolExecutor(max_workers=4) as pool:
         nome = pool.submit(todo, "progetto")
-        progetto = pool.submit(todo, "--progetto", ".")
         generale = pool.submit(todo, "--progetto", "generale")
         storia = pool.submit(lancia, ["git", "log", "--oneline", "-20"], False)
         mod = pool.submit(pannello)
         codice_nome, testo_nome = nome.result()
         slug = testo_nome.strip().splitlines()[-1].strip() if codice_nome == 0 and testo_nome.strip() else ""
         righe = [f"PROGETTO {slug}" if slug else "PROGETTO", *([] if slug else testo_nome.rstrip("\n").splitlines()), ""]
-        righe += blocco("TODO DEL PROGETTO", progetto.result()[1])
         if slug == "generale":
-            righe += ["TODO DI GENERALE", "  è il progetto della cartella: la lista è quella sopra", ""]
+            righe += ["TODO DI GENERALE", "  è il progetto della cartella: la lista è quella di arturo contesto", ""]
         else:
             righe += blocco("TODO DI GENERALE", generale.result()[1])
         codice_git, testo_git = storia.result()
