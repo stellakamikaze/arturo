@@ -11,7 +11,7 @@ SP03 una proposta a settimana: un secondo segnale il giorno dopo tace, dopo sett
 SP04 Melchior esce a memoria spenta con quindici handoff o un CLAUDE.md lungo; a memoria accesa tace.
 SP05 Volta non è uno spazio (resta una prova di chi mantiene Arturo, #5703): non si propone, "si volta" è
      rifiutato e spazi.py non legge la cronologia delle conversazioni.
-SP06 tace spenta, con ARTURO_SPAZI=0 e senza /setup; accendi la riprende.
+SP06 tace spenta e con ARTURO_SPAZI=0; accendi la riprende.
 SP07 arturo contesto stampa SPAZIO, ma non in rotazione e non il giorno della domanda dell'intervista.
 SP08 si e no scrivono la risposta, e lo stato non tiene il testo delle correzioni.
 SP09 arturo nome scrive il nome nell'Orsa, e l'avvio (session-start.sh) lo dice a Claude.
@@ -23,6 +23,8 @@ SP13 una correzione ripetuta nata dentro una skill della persona (campo `skill`,
      su tre, vale il CLAUDE.md.
 SP14 lo spazio voce (27/11/2026, #6815): senza personale/humanizer.md, o col solo modello vuoto, propone
      /voce, e prima dell'Orsa; tace con una voce scritta, senza /setup, in rotazione e la seconda volta.
+SP15 senza il segno di /setup ma con prove d'uso (tre handoff, o correzioni in tre sessioni) le proposte parlano;
+     con due handoff tacciono (12/12/2026, #7508).
 
 Con --avvelena ogni controllo riceve una copia del repository rotta nel punto che sorveglia, e deve
 fallire col suo codice e il motivo atteso (VELENI).
@@ -184,9 +186,6 @@ def test_sp06(b: Banco) -> None:
     for s in ("s1", "s2", "s3"):
         b.correzione(s, CORREZIONE)
     casi = {"ARTURO_SPAZI=0": b.lancia("proponi", ARTURO_SPAZI="0")}
-    (b.claude / "data" / "setup-fatto").unlink()
-    casi["senza /setup"] = b.lancia("proponi")
-    (b.claude / "data" / "setup-fatto").write_text(giorno(-2) + "\n", encoding="utf-8")
     b.lancia("spegni")
     casi["spente"] = b.lancia("proponi")
     parlano = [k for k, r in casi.items() if _spazio(r.stdout)]
@@ -307,8 +306,6 @@ def test_sp13(b: Banco) -> None:
 
 def test_sp14(b: Banco) -> None:
     voce = b.claude / "personale" / "humanizer.md"
-    for s in ("s1", "s2", "s3"):
-        b.correzione(s, CORREZIONE)
     voce.unlink()
     r = b.lancia("--stdin", script="contesto.py", stdin="libro -- --rotazione scrivere il capitolo\n")
     assert r.returncode == 0 and "SPAZIO" not in r.stdout and not b.stato(), \
@@ -316,6 +313,8 @@ def test_sp14(b: Banco) -> None:
     (b.claude / "data" / "setup-fatto").unlink()
     assert not _spazio(b.lancia("proponi").stdout), "SP14 lo spazio voce parla senza /setup"
     (b.claude / "data" / "setup-fatto").write_text(giorno(-2) + "\n", encoding="utf-8")
+    for s in ("s1", "s2", "s3"):
+        b.correzione(s, CORREZIONE)
     r = b.lancia("proponi")
     assert _spazio(r.stdout) == "voce" and "/voce" in r.stdout and "humanizer.md" in r.stdout, \
         f"SP14 senza la voce lo spazio voce non viene prima dell'Orsa: {r.stdout[-300:]}"
@@ -332,9 +331,31 @@ def test_sp14(b: Banco) -> None:
     assert _spazio(r.stdout) == "orsa", f"SP14 lo spazio voce parla con la voce già scritta: {r.stdout[-200:]}"
 
 
+def test_sp15(b: Banco) -> None:
+    (b.claude / "data" / "setup-fatto").unlink()
+    voce = b.claude / "personale" / "humanizer.md"
+    testo = voce.read_text(encoding="utf-8")
+    voce.unlink()
+    h = b.claude / "data" / "handoffs" / "libro"
+    h.mkdir(parents=True)
+    for n in (1, 2):
+        (h / f"HANDOFF_2026-10-0{n}_10-00.md").write_text("# h\n", encoding="utf-8")
+    assert not _spazio(b.lancia("proponi").stdout), "SP15 due handoff bastano come prova d'uso"
+    (h / "HANDOFF_2026-10-03_10-00.md").write_text("# h\n", encoding="utf-8")
+    r = b.lancia("proponi")
+    assert _spazio(r.stdout) == "voce", f"SP15 senza il segno di /setup tre handoff non bastano: {r.stdout[-200:]}"
+    shutil.rmtree(h)
+    (b.claude / "data" / "spazi" / "stato.json").unlink()
+    voce.write_text(testo, encoding="utf-8")
+    for s in ("s1", "s2", "s3"):
+        b.correzione(s, CORREZIONE)
+    r = b.lancia("proponi")
+    assert _spazio(r.stdout) == "orsa", f"SP15 correzioni in tre sessioni non provano l'uso: {r.stdout[-200:]}"
+
+
 CASI = [(f"SP{n:02d}", f) for n, f in enumerate(
     (test_sp01, test_sp02, test_sp03, test_sp04, test_sp05, test_sp06, test_sp07, test_sp08, test_sp09,
-     test_sp10, test_sp11, test_sp12, test_sp13, test_sp14), start=1)]
+     test_sp10, test_sp11, test_sp12, test_sp13, test_sp14, test_sp15), start=1)]
 
 VELENI = (
     ("SP01", [("bin/spazi.py", 'if len(g["sessioni"]) >= SOGLIA_ORSA]', 'if len(g["sessioni"]) >= 2]')],
@@ -346,8 +367,7 @@ VELENI = (
      "memoria accesa"),
     ("SP05", [("bin/spazi.py", 'SPAZI = ("voce", "orsa", "melchior")', 'SPAZI = ("voce", "orsa", "melchior", "volta")')],
      "accettata come spazio"),
-    ("SP06", [("bin/spazi.py", "    if not setup_fatto():\n        return \"/setup non è ancora finito\"\n", "")],
-     "devono tacere"),
+    ("SP06", [("bin/spazi.py", '    if spente(stato):\n        return "spente"\n', "")], "devono tacere"),
     ("SP07", [("bin/contesto.py", "righe += domanda or sezione_spazio()",
                "righe += domanda + sezione_spazio()")], "stesso /inizio"),
     ("SP08", [("bin/spazi.py", '    voce["risposta"] = risposta\n', "")], "non ha le risposte"),
@@ -360,6 +380,8 @@ VELENI = (
      "non propone la skill"),
     ("SP14", [("bin/spazi.py", "    if voce_presente():\n        return None", "    if not voce_presente():\n        return None")],
      "non viene prima"),
+    ("SP15", [("bin/spazi.py", "    if not setup_fatto() and not uso_provato():", "    if not setup_fatto():")],
+     "tre handoff non bastano"),
 )
 
 
