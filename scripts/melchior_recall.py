@@ -23,14 +23,33 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "hooks"))
 import melchior_match as mm  # noqa: E402
 
 
-def tokenize(text):
-    """Token della query/documento: LISTA (servono le frequenze), non set."""
+# Le parole che fanno la domanda ("qual è la pec?"): stanno in poche note, quindi la BM25 le premiava come rare e
+# la nota giusta scendeva (12/12/2026). "quanto" e "abbiamo" restano: un trigger può essere "quanto abbiamo in banca".
+# Solo qui: il richiamo dell'hook ha i suoi pesi.
+VUOTE = frozenset({
+    "qual", "quali", "chi", "perché", "perche", "devo", "deve", "dobbiamo", "posso", "possiamo", "voglio", "vorrei",
+    "questi", "queste", "quello", "quella", "quelli", "quelle",
+})
+
+
+def _con_vuote(text):
     out = []
     for w in re.findall(r"[\w']+", (text or "").lower()):
         w = w.strip("'")
         if len(w) > 2 and w not in mm.STOPWORDS:
             out.append(w)
     return out
+
+
+def tokenize(text):
+    """Token della query/documento: LISTA (servono le frequenze), non set."""
+    return [w for w in _con_vuote(text) if w not in VUOTE]
+
+
+def povera(text):
+    """True se la domanda ha meno di due parole. Le VUOTE contano: "chi devo pagare" è una domanda vera, anche se
+    poi si cerca solo "pagare"."""
+    return len(set(_con_vuote(text))) < 2
 
 
 class Index:
@@ -47,9 +66,9 @@ class Index:
     def rank(self, text, n=8):
         """BM25 k1=1.5 b=0.75. Ritorna [(score, path, fm, matched)] per score>0,
         ordinati score desc poi name. Query con <2 token distinti: []."""
-        q_tokens = tokenize(text)
-        if len(set(q_tokens)) < 2:
+        if povera(text):
             return []
+        q_tokens = tokenize(text)
         k1, b = 1.5, 0.75
         results = []
         for doc in self.docs:
@@ -149,7 +168,7 @@ def main(argv=None):
 
     memory_dir = Path(args.memory_dir) if args.memory_dir else None
 
-    if len(set(tokenize(args.testo))) < 2:
+    if povera(args.testo):
         print("query troppo povera (<2 token)", file=sys.stderr)
         return 0
 

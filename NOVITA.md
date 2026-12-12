@@ -13,6 +13,23 @@ modo di lavorare.
 
 ---
 
+## 2026-12-12 — La memoria conta e unisce meglio le note
+
+**Cosa cambia**:
+- Due computer che cambiano la stessa nota non lasciano più una riga in testa scritta due volte: gli elenchi si
+  sommano, un valore solo viene dalla versione più recente. `arturo memoria controlla` segnala le chiavi doppie.
+- Una nota solo citata nel tuo `CLAUDE.md` torna fra le proposte. Se la regola intera sta già lì, scrivi
+  `nel_claude_md: true` in testa alla nota.
+- Una preferenza sulla tua voce, o sul tono di un tuo progetto, non viene più scambiata per quella di un'altra persona.
+- Il campo `regola:` vale anche quando un comando fallisce, e `controlla` avvisa sulle firme che non scattano mai.
+- L'igiene non propone più di unire le storie dei progetti, e la precisione conta solo le note aperte davvero.
+- `arturo memoria cerca` lascia traccia nel registro e non dà più punti a parole come "qual" e "devo".
+
+**Il principio dietro**: la memoria serve se dice una cosa sola e la dice al momento giusto. Una revisione ha trovato
+note con due date opposte, conti gonfiati e lezioni che non arrivavano mai.
+
+---
+
 ## 2026-12-12 — L'aggiornamento dice quali impostazioni restano tue
 
 **Cosa cambia**:
