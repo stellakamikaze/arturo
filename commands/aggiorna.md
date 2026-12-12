@@ -69,7 +69,9 @@ senza firma: la verifica la fa Arturo, prima.
   (la regola arriva con `/setup`), prepara quel comando da lanciare con `!`, su una riga sola. Fa `claude plugin update` e controlla la copia
   installata col suo MANIFEST firmato, poi unisce a settings.json le voci nuove del frammento
   (`impostazioni applica`). Con `APPLICATO` chiedi di riavviare Claude Code, poi `/novita`. Una riga
-  `IMPOSTAZIONI NON APPLICATE` sotto dice quale voce è in conflitto: proponi `/setup`, che la decide con lei.
+  `IMPOSTAZIONI NON APPLICATE` sotto dice quale voce è in conflitto: proponi `/setup`, che la decide con lei. Una riga
+  `IMPOSTAZIONI TENUTE` dice quali preferenze restano della persona (barra, lingua, stile): dillo in una frase, col
+  comando per prendere quelle di Arturo.
 - `AGGIORNAMENTO IN CORSO`: la chiusura di un'altra sessione sta già installando la versione nuova.
   Diglielo in una frase e proponi di riprovare tra un minuto: non rilanciare da solo.
 - `rc=3` (`POSSIBILE COMPROMISSIONE`) o `rc=4` (`FIRMA NON VERIFICABILE`): vale quello che dice il

@@ -32,7 +32,7 @@ import {
   SCADENZA_CLEAR_MS,
   spenta,
 } from './rotazione'
-import { type Avanti, type Evento, casa, parteSpenta, stato } from '../parti'
+import { type Avanti, type Evento, casa, configInUso, parteSpenta, stato } from '../parti'
 
 const CHIAVE_ULTIMA = 'ultima-rotazione'
 // i giri fatti dall'ultimo messaggio della persona (#6334)
@@ -302,12 +302,6 @@ export async function fineSessione($: EngineInterface, e: Evento<'session.end'>,
   stato($, 'rotazione', undefined)
   $.clock.after(ATTESA_INIZIO_MS, () => lanciaInizio($, rot))
   return r
-}
-
-// La config in uso: CLAUDE_CONFIG_DIR se la persona ne ha scelta una (arturo profili), altrimenti ~/.claude, come
-// hooks/radici.py e statusline.js. Fino alla 0.2.33 il freno dei mod e il registro guardavano sempre ~/.claude.
-async function configInUso($: EngineInterface, home: string): Promise<string> {
-  return (await $.env.get('CLAUDE_CONFIG_DIR').catch(() => undefined)) || (home ? `${home}/.claude` : '')
 }
 
 // L'ultima decisione, in un file da leggere quando una rotazione non parte (ultime 40 righe).

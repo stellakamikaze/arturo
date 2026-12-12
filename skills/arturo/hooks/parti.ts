@@ -27,6 +27,13 @@ export async function casa($: EngineInterface): Promise<string> {
   return (await $.env.get('HOME').catch(() => undefined)) ?? (await $.env.get('USERPROFILE').catch(() => undefined)) ?? ''
 }
 
+// La config in uso: CLAUDE_CONFIG_DIR se la persona ne ha scelta una (arturo profili), altrimenti ~/.claude, come
+// hooks/radici.py e statusline.js. Fino alla 0.2.33 l'interruttore delle parti e la testata guardavano
+// sempre ~/.claude (#7493).
+export async function configInUso($: EngineInterface, home: string): Promise<string> {
+  return (await $.env.get('CLAUDE_CONFIG_DIR').catch(() => undefined)) || (home ? `${home}/.claude` : '')
+}
+
 // Letto una volta per caricamento del modulo: cambiare il file vale dalla sessione dopo. ARTURO_PARTI, se c'è,
 // vince sul file e accende solo le parti che nomina (ARTURO_PARTI=testata,rotazione): serve a provarne una.
 export function soloQueste(valore: string | undefined): Set<string> | null {
@@ -42,9 +49,9 @@ export function parteSpenta($: EngineInterface, parte: Parte): Promise<boolean> 
   ).then(async solo => {
     const daEnv = soloQueste(solo)
     if (daEnv !== null) return daEnv
-    const home = await casa($).catch(() => '')
-    if (home === '') return new Set<string>()
-    const t = await $.fs.read(`${home}/.claude/arturo/parti.json`).then(
+    const config = await configInUso($, await casa($).catch(() => ''))
+    if (config === '') return new Set<string>()
+    const t = await $.fs.read(`${config}/arturo/parti.json`).then(
       x => (typeof x === 'string' ? x : null),
       () => null,
     )

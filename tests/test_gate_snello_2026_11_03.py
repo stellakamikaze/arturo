@@ -462,6 +462,11 @@ def test_gs13(esecutore: Path) -> None:
         and '"pyyaml==$PYYAML_FISSATA"' in comandi and '"@anthropic-ai/claude-code@$CLAUDE_CODE"' in comandi \
         and "${{ matrix.claude || env.CLAUDE_CODE_FISSATA }}" in testo and "--claude-ultima" in passi_scelta, \
         f"GS13 Claude Code o PyYAML senza versione fissata, o la notte non prova l'ultima: {ambiente}"
+    # profilo-pulito.yml fa girare lo stesso banco: alzata una sola delle due, il push e il rilascio provano due
+    # Claude Code diversi (#7493).
+    pulito = f.with_name("profilo-pulito.yml")
+    altra = str((yaml.safe_load(pulito.read_text(encoding="utf-8")).get("env") or {}).get("CLAUDE_CODE_FISSATA", ""))
+    assert altra == fissata, f"GS13 CLAUDE_CODE_FISSATA diversa: gate.yml {fissata!r}, profilo-pulito.yml {altra!r}"
     assert "setup-bun" not in " ".join(azioni), "GS13 setup-bun è tornato: nessun banco usa bun"
     assert "ARTURO_GATE_BASE=$PRIMA" in comandi and "MODO=--toccati" in comandi and "MODO=--rilascio" in comandi \
         and 'bash tests/verifica-allineamento.sh "$MODO"' in comandi, f"GS13 il modo del gate non segue l'evento: {comandi[-600:]}"

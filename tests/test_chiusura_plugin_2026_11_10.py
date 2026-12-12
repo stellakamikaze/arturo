@@ -46,6 +46,9 @@ PC27 (25/11/2026, #6683) la chiusura aspetta claude mentre npm lo reinstalla: fu
      ~/.local/bin manca e compare dopo 2 s, e il plugin update parte lo stesso.
 PC28 (11/12/2026, #6443) la cartella dove /aggiorna scarica il rilascio sparisce anche se git ci lascia file in sola
      lettura: su Windows restava in %TEMP% a ogni aggiornamento.
+PC29 (12/12/2026, #7493) una preferenza della persona che il rilascio cambia (la barra in basso) resta sua, e l'avvio
+     dopo la chiusura lo dice una volta, col comando per prendere quella di Arturo; con una copia arrivata fuori da
+     /aggiorna lo dice l'avvio che unisce le impostazioni.
 
 Rilasci, catalogo, chiavi e CLI finta sono quelli di test_fiducia_2026_11_05.py: niente rete, niente CLI vera.
 Sulla base 62786fd sono tutti rossi. --avvelena: ogni copia rotta fa rosso il caso suo.
@@ -69,7 +72,7 @@ from salti_windows import attesi_senza_salti, dichiara  # noqa: E402
 
 CASI = ["PC01", "PC02", "PC03", "PC04", "PC05", "PC06", "PC07", "PC08", "PC09", "PC10", "PC11", "PC12", "PC13",
         "PC14", "PC15", "PC16", "PC17", "PC18", "PC19", "PC20", "PC21", "PC22", "PC23", "PC24", "PC25", "PC26", "PC27",
-        "PC28"]
+        "PC28", "PC29"]
 DISCRIMINANTI = list(CASI)
 BASH = shutil.which("bash") or "bash"
 
@@ -677,7 +680,37 @@ def caso_pc28(repo, tmp, chiavi) -> list:
     return []
 
 
-GRUPPI = [(("PC28",), caso_pc28), (("PC27",), caso_pc27), (("PC26",), caso_pc26), (("PC24",), caso_pc24), (("PC25",), caso_pc25), (("PC23",), caso_pc23), (("PC01", "PC02"), caso_pc01_pc02), (("PC03",), caso_pc03), (("PC04",), caso_pc04), (("PC05",), caso_pc05),
+def caso_pc29(repo, tmp, chiavi) -> list:
+    barra = {"type": "command", "command": "bash ~/mia-barra.sh"}
+    frammento = {"permissions": {"deny": [fd.DENY_NUOVA]}, "statusLine": {"type": "command", "command": "node barra.js"}}
+    comando = "arturo impostazioni applica --di-arturo"
+    rossi = []
+    # La chiusura installa e scrive l'esito; l'avvio dopo lo dice, quello dopo ancora tace.
+    s = Scena(repo, tmp / "pc29", chiavi, frammento=frammento)
+    file = s.orsa / "settings.json"
+    file.write_text(json.dumps(dict(leggi(file), statusLine=barra)), encoding="utf-8")
+    s.agg("applica")
+    avvio = s.agg("stato", copia=s.nuova, ARTURO_SESSIONE="")
+    avvio2 = s.agg("stato", copia=s.nuova, ARTURO_SESSIONE="")
+    if leggi(file).get("statusLine") != barra or fd.DENY_NUOVA not in _deny(s) or "TENUTE" not in avvio.stdout \
+            or "la barra in basso (statusLine)" not in avvio.stdout or comando not in avvio.stdout \
+            or "TENUTE" in avvio2.stdout:
+        rossi.append(f"PC29 barra della persona alla chiusura: {leggi(file)}, esito {leggi(s.file_esito)}, avvio "
+                     f"{avvio.stdout[-200:]!r} poi {avvio2.stdout[-80:]!r}")
+    # La copia nuova arrivata da claude plugin update: le impostazioni le unisce l'avvio.
+    f = Scena(repo, tmp / "pc29b", chiavi, frammento=frammento)
+    file = f.orsa / "settings.json"
+    file.write_text(json.dumps(dict(leggi(file), statusLine=barra)), encoding="utf-8")
+    (f.orsa / "plugins" / "installed_plugins.json").write_text(json.dumps({"plugins": {"arturo@arturo": [
+        {"scope": "user", "installPath": str(f.nuova), "version": "0.4.0", "gitCommitSha": f.sha}]}}), encoding="utf-8")
+    fuori = f.agg("stato", copia=f.nuova)
+    if leggi(file).get("statusLine") != barra or "IMPOSTAZIONI APPLICATE" not in fuori.stdout \
+            or "la barra in basso (statusLine)" not in fuori.stdout:
+        rossi.append(f"PC29 barra della persona con la copia arrivata da fuori: {leggi(file)}, {fuori.stdout[-200:]!r}")
+    return rossi
+
+
+GRUPPI = [(("PC29",), caso_pc29), (("PC28",), caso_pc28), (("PC27",), caso_pc27), (("PC26",), caso_pc26), (("PC24",), caso_pc24), (("PC25",), caso_pc25), (("PC23",), caso_pc23), (("PC01", "PC02"), caso_pc01_pc02), (("PC03",), caso_pc03), (("PC04",), caso_pc04), (("PC05",), caso_pc05),
           (("PC06",), caso_pc06), (("PC07",), caso_pc07), (("PC08",), caso_pc08), (("PC09",), caso_pc09),
           (("PC10",), caso_pc10), (("PC11",), caso_pc11), (("PC12",), caso_pc12), (("PC13",), caso_pc13),
           (("PC14",), caso_pc14), (("PC15",), caso_pc15), (("PC16",), caso_pc16), (("PC17",), caso_pc17),
@@ -704,6 +737,9 @@ def prova(repo: Path, solo: str | None = None) -> list:
 # (caso, file, testo giusto, testo rotto): ogni veleno toglie la riga che il caso sorveglia.
 AGG = "bin/aggiornamenti.py"
 VELENI = [
+    ("PC29", AGG, "        return _tenute(p.stdout)\n", '        return ""\n'),
+    ("PC29", AGG, '("IMPOSTAZIONI NON APPLICATE", "IMPOSTAZIONI TENUTE")', '("IMPOSTAZIONI NON APPLICATE",)'),
+    ("PC29", AGG, '(f" {riga}" if riga else "")', '""'),
     ("PC01", AGG, '"manuale" if manuali(r) else "pronto"', '"manuale"'),
     ("PC02", AGG, 'and stato.get("stato") == "pronto" and fallito != nuova', 'and False and fallito != nuova'),
     ("PC03", "hooks/session-end.sh", 'elif [ -f "$ARTURO_CODICE/.claude-plugin/plugin.json" ] && [ ! -e "$ARTURO_CODICE/.git" ]; then',
