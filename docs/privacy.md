@@ -79,6 +79,13 @@ Se prima di Arturo usavi Claude, ChatGPT o Gemini nel browser o nell'app, `/setu
 - **Come lo usi e come lo togli.** `/inizio` e la memoria lo usano per ritrovare i tuoi lavori. La Scoperta lo usa per proporti una sintesi o una pagina su un lavoro che torna da mesi: legge titoli, temi, date e numero di conversazioni dell'indice, sul tuo computer e senza rete. `arturo storico mostra` ti fa vedere cosa contiene, `arturo storico togli <lavoro>` toglie un lavoro solo, `arturo storico cancella` lo cancella tutto. La cancellazione non tocca gli allegati copiati nei progetti, l'esportazione, la cronologia di `/setup`, che se ne va da sola dopo 90 giorni, e le note che la memoria ha preso su quei lavori, che togli dalla memoria. Come si lanciano i comandi: [I tuoi diritti](#i-tuoi-diritti).
 - **Cosa esce in telemetria.** Solo il passaggio per la fase, `setup fase:2a`. I comandi `arturo storico` non mandano eventi. Mai conteggi, titoli, temi o nomi di file.
 
+## Il salvataggio di una sessione chiusa senza /fine
+
+- **Cosa legge.** Quando chiudi una sessione senza `/fine`, uno script sul tuo computer legge quella conversazione. Non usa un modello e non va in rete.
+- **Cosa resta.** Un file in `~/.claude/data/handoffs/` con le tue ultime cinque richieste, l'ultima risposta di Claude (dal 12/12/2026, al massimo 900 caratteri circa), i file scritti e il lavoro aperto. Un testo in cui il controllo trova un possibile segreto non viene copiato. Fuori da un progetto il file porta anche la cartella in cui lavoravi, e restano gli ultimi 30.
+- **Dove va.** Segue i tuoi handoff: se la tua `~/.claude` è collegata a un repository privato, va anche lì. A chi mantiene Arturo non arriva mai il testo, solo il fatto che un salvataggio c'è stato, se la telemetria è accesa.
+- **Come lo spegni.** Con `arturo memoria spegni`: a memoria spenta il salvataggio non parte.
+
 ## L'intervista che continua
 
 Nelle prime sei settimane dopo `/setup`, `/inizio` ti fa al massimo una domanda al giorno sul tuo lavoro, per esempio per chi lavori o quale lavoro rifai ogni mese.

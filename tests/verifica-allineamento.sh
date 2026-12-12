@@ -292,6 +292,8 @@ BANCHI=(
   test_avvio_processi.py
   # Il salvataggio automatico di una sessione chiusa senza /fine (M4, #5672).
   test_salva_automatico.py
+  # Il ritorno su un lavoro chiuso senza /fine: avvio, domanda di ripresa, prenotazione del nome (12/12/2026, #7504).
+  test_ripresa_lavori.py
   # Gli eventi della memoria nella telemetria: memoria, richiamo, salvataggio, inizio (M7, #5672).
   test_telemetria_memoria_2026_11_15.py
   # Il log degli accessi di Melchior col nome canonico della macchina (O10, #6416).
@@ -895,6 +897,8 @@ VELENI=(
   test_regola_worktree.py
   # Il salvataggio automatico (M4, #5672): ogni rottura di salva-automatico.py, dell'hook o di contesto.py fa rosso il suo caso SV.
   test_salva_automatico.py
+  # La ripresa dei lavori salvati (#7504): ogni rottura di contesto.py, progetti.py, memory-retrieve.py o .gitignore fa rosso il suo caso LS.
+  test_ripresa_lavori.py
   # La telemetria della memoria (M7, #5672): ogni rottura di telemetria.py, inject-now.sh o salva-automatico.py fa rosso il suo caso TM.
   test_telemetria_memoria_2026_11_15.py
   # Il nome canonico (#6416): ogni rottura di access_host() in melchior_match.py fa rosso il suo caso MC.
