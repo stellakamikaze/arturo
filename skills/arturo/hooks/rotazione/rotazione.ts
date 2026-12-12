@@ -166,7 +166,7 @@ export function pluginAggiornati(testo: string | null, avvio: number): string[] 
     for (const [nome, voci] of Object.entries(dati.plugins ?? {})) {
       if (!Array.isArray(voci)) continue
       const quando = voci.map(v => Date.parse(String((v as { lastUpdated?: unknown }).lastUpdated ?? '')))
-      if (quando.some(t => Number.isFinite(t) && t > avvio)) out.push(nome.split('@')[0])
+      if (quando.some(t => Number.isFinite(t) && t > avvio)) out.push(nome.split('@')[0] ?? nome)
     }
     return out.sort()
   } catch {

@@ -1,8 +1,8 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import { type Avanti, type Evento, parteSpenta, stato } from '../parti'
-import { avvisi, cacheFredda, cartelleGws, SEGNALI_VUOTI, tokenBuono, ttlDa, VUOTA } from './cache'
+import { type Avanti, casa, configInUso, type Evento, parteSpenta, stato } from '../parti'
+import { avvisi, cacheFredda, gwsDaRifare, SEGNALI_VUOTI, ttlDa, VUOTA } from './cache'
 
 // Gli avvisi stanno nella riga sotto il prompt (stato() di parti.ts, una riga per tutto il mod), accanto a quelli di Claude Code: non
 // coprono la fascia di /dafare. Solo eccezioni: cache fredda e token gws in errore.
@@ -30,26 +30,21 @@ async function rinnovata($: EngineInterface): Promise<void> {
   await mostra($)
 }
 
-// Un account conta solo se ha fatto il login (credentials.enc o credentials.json): una cartella
-// preparata e mai usata non è un token in errore. Se gws non parte, l'account non si giudica.
-async function gwsInErrore($: EngineInterface, home: string, nome: string, windows: boolean): Promise<boolean> {
-  const dir = `${home}/.config/${nome}`
-  const credenziali = await Promise.all(['credentials.enc', 'credentials.json'].map(f => $.fs.stat(`${dir}/${f}`).then(() => true, () => false)))
-  if (!credenziali.some(Boolean)) return false
-  const argv = windows ? ['cmd', '/c', 'gws', 'auth', 'status'] : ['gws', 'auth', 'status']
-  const r = await $.process.run(argv, { env: { GOOGLE_WORKSPACE_CLI_CONFIG_DIR: dir }, timeoutMs: 10_000 }).catch(() => undefined)
-  if (r === undefined) return false
-  return !tokenBuono(r.exitCode, r.stdout)
-}
-
+// Il controllo dei token lo fa hooks/gws-token-health.py, al massimo ogni 6 ore: qui si legge il suo esito, senza
+// lanciare gws una seconda volta (12/12/2026). Senza il file non si mostra niente. Un login più nuovo dell'esito
+// lo supera: l'avviso va via senza aspettare il controllo dopo.
 async function gws($: EngineInterface): Promise<void> {
-  const home = (await $.env.get('HOME')) ?? (await $.env.get('USERPROFILE')) ?? ''
+  const home = await casa($)
   if (home === '') return
-  const windows = (await $.env.get('OS')) === 'Windows_NT'
-  const voci = await $.fs.list(`${home}/.config`).catch(() => [])
-  const nomi = cartelleGws(voci.filter(v => v.kind !== 'file').map(v => v.name))
-  const esiti = await Promise.all(nomi.map(n => gwsInErrore($, home, n, windows)))
-  const ko = nomi.filter((_, i) => esiti[i])
+  const cartella = `${await configInUso($, home)}/session-env`
+  const esito = (await $.fs.list(cartella).catch(() => [])).find(v => v.name === 'gws-health.cache')
+  const testo = esito === undefined ? '' : await $.fs.read(`${cartella}/gws-health.cache`).catch(() => '')
+  const ko: string[] = []
+  for (const nome of gwsDaRifare(typeof testo === 'string' ? testo : '')) {
+    const voci = await $.fs.list(`${home}/.config/${nome}`).catch(() => [])
+    const rifatto = voci.some(v => /^credentials\.(enc|json)$/.test(v.name) && v.mtimeMs > (esito?.mtimeMs ?? 0))
+    if (!rifatto) ko.push(nome)
+  }
   await update($, segnali, s => ({ ...s, gwsKo: ko }))
   await mostra($)
 }
@@ -57,8 +52,8 @@ async function gws($: EngineInterface): Promise<void> {
 export async function avvio($: EngineInterface, e: Evento<'session.start'>, next: Avanti<'session.start'>) {
   if (await parteSpenta($, 'cache-fredda')) return next(e)
   $.clock.every(UN_MINUTO, () => void controlla($))
-  // I controlli partono dopo l'avvio, per non rallentarlo, e poi tornano da soli.
-  $.clock.after(20_000, () => void gws($).catch(() => undefined))
+  // Dopo un minuto: il controllo che l'hook lancia all'avvio dura fino a 45 secondi.
+  $.clock.after(UN_MINUTO, () => void gws($).catch(() => undefined))
   $.clock.every(SEI_ORE, () => void gws($).catch(() => undefined))
   return next(e)
 }

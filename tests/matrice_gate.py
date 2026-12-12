@@ -8,6 +8,8 @@ annullava il lavoro. Qui la regola:
   - push su dev: Linux in una parte, Windows in 2 parti, il Mac in una parte solo se il push tocca un file
     del Mac (uno script .sh, il workflow, o un file di codice che nomina macOS, Darwin, launchctl, osascript...).
     Il gate del rilascio prova sempre il Mac: la firma lo aspetta (docs/manutenzione.md);
+  - tag v* con --gia-verde (12/12/2026, #7503): il commit ha già una run "gate rilascio" verde, la matrice è vuota.
+    Prima ogni rilascio rifaceva il giro completo sullo stesso commit, circa 4,6 ore di macchina;
   - di notte (schedule, revisione del 4/12/2026, rilievo n. 54): Linux in 4 parti con l'ultima versione di Claude
     Code, se è diversa da quella fissata nel workflow. Ogni voce porta la versione in "claude". Con la stessa
     versione la matrice è vuota e il gate non parte.
@@ -88,7 +90,9 @@ def notte(fissata: str, ultima: str) -> Tuple[dict, str]:
     return {"include": voci}, f"notte: Claude Code {ultima} al posto di {fissata}, Linux in 4 parti"
 
 
-def matrice(root: Path, evento: str, tipo: str, prima: str) -> Tuple[dict, str]:
+def matrice(root: Path, evento: str, tipo: str, prima: str, gia_verde: str = "") -> Tuple[dict, str]:
+    if gia_verde and evento == "push" and tipo == "tag":
+        return {"include": []}, f"tag: il commit ha già il gate rilascio verde, run {gia_verde}"
     toccati = evento == "push" and tipo == "branch" and bool(prima.strip("0")) and subprocess.run(
         ["git", "-C", str(root), "cat-file", "-e", f"{prima}^{{commit}}"], capture_output=True).returncode == 0
     if not toccati:
@@ -112,6 +116,7 @@ def main(argv: "List[str] | None" = None) -> int:
     p.add_argument("--verdi", default="", help="file con gli sha delle run verdi, dal più nuovo")
     p.add_argument("--claude-fissata", default="")
     p.add_argument("--claude-ultima", default="")
+    p.add_argument("--gia-verde", default="", help="run \"gate rilascio\" verde sullo stesso commit")
     p.add_argument("--tipo", default="")
     p.add_argument("--prima", default="")
     p.add_argument("--root", default=".")
@@ -132,7 +137,7 @@ def main(argv: "List[str] | None" = None) -> int:
     if a.evento == "schedule":
         dati, motivo = notte(a.claude_fissata, a.claude_ultima)
     else:
-        dati, motivo = matrice(root, a.evento, a.tipo, a.prima)
+        dati, motivo = matrice(root, a.evento, a.tipo, a.prima, a.gia_verde)
     print(json.dumps(dati, separators=(",", ":")))
     print(motivo, file=sys.stderr)
     return 0

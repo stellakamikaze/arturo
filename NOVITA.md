@@ -13,6 +13,20 @@ modo di lavorare.
 
 ---
 
+## 2026-12-12 — La versione di Claude Code che serve davvero
+
+**Cosa cambia**:
+- `/setup` e `/diagnosi` ora chiedono Claude Code 2.1.314 o successivo. Prima dicevano 2.1.287, ma con una versione così
+  il pannello `/dafare` e la copertura delle password nell'uscita dei comandi potevano mancare.
+- Se la tua è più vecchia, `/setup` ti dice cosa manca e come aggiornare: `claude update`, poi riapri Claude Code.
+- Il controllo degli account Google (`gws`) gira una volta sola, non due. L'avviso sotto il prompt va via appena rifai il
+  login.
+
+**Il principio dietro**: un requisito scritto va provato. Ora ogni modifica prova il pannello
+sulla versione minima e sull'ultima uscita.
+
+---
+
 ## 2026-12-12 — Arturo pesa meno
 
 **Cosa cambia**:

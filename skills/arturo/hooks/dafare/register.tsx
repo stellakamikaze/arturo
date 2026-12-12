@@ -161,8 +161,9 @@ export function normalizzaVista(dato: unknown): Vista | 'versione' | 'forma' {
   if (!Array.isArray(d.gruppi)) return 'forma'
   const gruppi = oggetti(d.gruppi).flatMap(g => {
     const tipo = testo(g.tipo, '')
-    if (!(tipo in GRUPPI)) return []
-    const [titoloGruppo, descrizione] = GRUPPI[tipo]
+    const gruppo = Object.hasOwn(GRUPPI, tipo) ? GRUPPI[tipo] : undefined
+    if (gruppo === undefined) return []
+    const [titoloGruppo, descrizione] = gruppo
     const todo = oggetti(g.todo).flatMap(t => {
       if (typeof t.id !== 'number' || typeof t.titolo !== 'string') return []
       const chi = t.chi === 'tu' || t.chi === 'decidi' || t.chi === 'io' ? t.chi : tipo === 'fermo' ? 'io' : tipo

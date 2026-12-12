@@ -6,6 +6,8 @@
 # fonti. Niente segreti, niente login, permessi in sola lettura, azioni fissate a un commit.
 # La versione di Claude Code è fissata: si alza a mano, dopo una run verde con la versione nuova, insieme a
 # CLAUDE_CODE_FISSATA di gate.yml (stesso banco, stessa versione).
+# Il lavoro mod-versioni (12/12/2026, #7503) prova il mod sulla versione minima che /setup dichiara, su quella
+# fissata e sull'ultima uscita: un'API nuova usata nel mod alzava il minimo senza che nessuno lo sapesse.
 name: profilo pulito
 
 on:
@@ -47,3 +49,33 @@ jobs:
           python3 --version; node --version; claude --version
           python3 tests/test_profilo_pulito.py --repo .
           python3 tests/test_profilo_pulito.py --repo . --avvelena
+
+  mod-versioni:
+    if: github.repository == 'stellakamikaze/arturo'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        versione: [minima, fissata, ultima]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+      - name: Il mod su questa versione di Claude Code
+        env:
+          VERSIONE: ${{ matrix.versione }}
+        run: |
+          case "$VERSIONE" in
+            minima) v=$(python3 tests/mod_versioni.py --minima); modo="" ;;
+            fissata) v="$CLAUDE_CODE_FISSATA"; modo="--strict" ;;
+            *) v=latest; modo="" ;;
+          esac
+          npm install -g "@anthropic-ai/claude-code@$v"
+          python3 tests/mod_versioni.py $modo

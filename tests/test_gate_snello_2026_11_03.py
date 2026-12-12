@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GS01-GS23: il gate snello (3/11/2026), cioè tests/esegui_gate.py che fa girare i lavori del gate in parallelo.
+"""GS01-GS24: il gate snello (3/11/2026), cioè tests/esegui_gate.py che fa girare i lavori del gate in parallelo.
 
 GS01 un lavoro rosso non ferma gli altri: due rossi in liste diverse (un banco e una controprova) escono
      tutti e due nel rapporto, i verdi girano lo stesso e l'esecutore esce 1.
@@ -58,6 +58,9 @@ GS22 un banco che stampa un salto con print invece di salti_windows.dichiara() f
 GS23 senza ARTURO_GATE_BASE --toccati parte dal merge-base con origin/dev (5/12/2026): un cambio già in commit
      sul ramo fa girare il suo banco, e la riga BASE lo dice. Senza origin/dev il gate si ferma e chiede la
      variabile, senza far girare niente. Con HEAD come base il giro era vuoto e verde.
+GS24 con --toccati una controprova gira solo se è cambiato il banco, un modulo di tests/ che importa o la sua riga
+     in verifica-allineamento.sh: un cambio al codice provato la lascia al rilascio, e la riga lo dice. Il banco
+     gira lo stesso. Con --rilascio la controprova torna (12/12/2026, #7503).
 
 Ogni caso gira su un repository finto con banchi finti, così misura l'esecutore e non i banchi veri.
 Con --avvelena girano tre esecutori rotti. Uno ignora il codice d'uscita dei lavori: GS01 e GS04 devono
@@ -65,7 +68,8 @@ essere rossi. Uno salta sempre le controprove: rossi GS05, GS06 e GS07. Uno non 
 Uno non confronta gli elenchi: rosso GS09. Uno dà a ogni parte tutti i lavori: rossi GS14 e GS15. Uno ignora
 i pesi: rosso GS15. Uno confronta gli elenchi in ogni parte: rosso GS15. Uno passa ai banchi l'ambiente intero: rosso GS10. Uno non passa
 la base del sito utente: rosso GS11. Uno confronta sempre da HEAD: rosso GS12. Uno non rimanda mai i veleni
-pesanti: rosso GS16. Uno li rimanda anche al rilascio: rosso GS16. Uno senza catena delle fonti, uno senza
+pesanti: rosso GS16. Uno li rimanda anche al rilascio: rosso GS16. Uno che rifà sempre le controprove, uno che
+non guarda gli elenchi: rosso GS24. Uno senza catena delle fonti, uno senza
 sottocomandi: rosso GS17. Uno che non guarda la cartella: rosso GS18. Due che saltano gli elenchi con --toccati:
 rosso GS19. Uno che non legge l'esito della sintassi: rosso GS20. Uno che non cerca i salti stampati: rosso GS22.
 Uno che senza la variabile confronta da HEAD: rosso GS23. Quattro copie rotte di verifica-allineamento.sh: rosso GS21.
@@ -133,6 +137,8 @@ VELENI = (
     (("GS15",), "if a.elenchi and parte == 1 and not", "if a.elenchi and not"),
     (("GS16",), 'x.tipo == "veleno" and v_pesi.get(x.id, 0.0) > VELENO_PESANTE]', "False]"),
     (("GS16",), "        if not rilascio:\n            v_pesi", "        if True:\n            v_pesi"),
+    (("GS24",), "            if ferme:\n", "            if False:\n"),
+    (("GS24",), "if x.tipo == \"controprova\" and x.banco not in righe\n", "if x.tipo == \"controprova\"\n"),
     (("GS17",), "            coda = sorted(fonti)\n", "            coda = []\n"),
     (("GS17",), "        return {f for n, f in self.comandi().items() if n in nomi}\n", "        return set()\n"),
     (("GS18",), "    sopra = repo_sopra(fixture)\n    if sopra is not None:\n",
@@ -430,6 +436,9 @@ def test_gs13(esecutore: Path) -> None:
         f"GS13 manca il giro notturno con l'ultima Claude Code, col suo nome: {notte} {dati.get('run-name')}"
     assert dati.get("permissions") == {"contents": "read"} and "secrets." not in testo, \
         "GS13 il workflow non è in sola lettura o usa un segreto"
+    # Sul tag la run si chiama "gate tag": può avere la matrice vuota, e la firma non la deve scambiare per una prova.
+    assert "'gate tag' || 'gate rilascio'" in str(dati.get("run-name")), \
+        f"GS13 la run del tag si chiama come quella che la firma cerca: {dati.get('run-name')}"
     assert "gate rilascio" in str(dati.get("run-name")) and "gate toccati" in str(dati.get("run-name")), \
         f"GS13 il nome della run non dice il modo: {dati.get('run-name')}"
     lavoro = (dati.get("jobs") or {}).get("gate") or {}
@@ -447,6 +456,10 @@ def test_gs13(esecutore: Path) -> None:
         and "ARTURO_GATE_PARTE: ${{ matrix.parte }}" in testo, \
         f"GS13 la matrice non viene da tests/matrice_gate.py, o la parte non arriva al gate: {strategia}"
     passi = lavoro.get("steps") or []
+    # Di notte si prova l'ultimo tag, non la testa di main (12/12/2026).
+    presa = next((p.get("with") or {} for p in passi if "checkout" in p.get("uses", "")), {})
+    assert presa.get("ref") == "${{ needs.scelta.outputs.rif }}" and "git describe --tags" in passi_scelta \
+        and "--gia-verde" in passi_scelta, f"GS13 la notte non prova l'ultimo tag: {presa}"
     azioni = [p["uses"] for p in passi if "uses" in p]
     assert azioni and all(len(a.split("@")[1].split()[0]) == 40 for a in azioni), f"GS13 azioni non fissate a un commit: {azioni}"
     comandi = "\n".join(p.get("run", "") for p in passi)
@@ -688,11 +701,45 @@ def test_gs23(esecutore: Path) -> None:
             f"GS23 senza origin/dev e senza ARTURO_GATE_BASE il gate non si ferma: {r.returncode} {(r.stdout + r.stderr)[-300:]!r}"
 
 
+def test_gs24(esecutore: Path) -> None:
+    with tempfile.TemporaryDirectory() as t:
+        lab = Lab(Path(t), esecutore)
+        (lab.root / "hooks").mkdir()
+        (lab.root / "hooks" / "provato.py").write_text("VALORE = 1\n", encoding="utf-8")
+        lab.scrivi("usa_aiuto.py", BANCHI["usa_aiuto.py"] + "# prova hooks/provato.py\n")
+        elenco = lab.root / "tests" / "verifica-allineamento.sh"
+        elenco.write_text('CONTROPROVE=(\n  "ok_a.py HEAD"\n)\n', encoding="utf-8")
+        lab.commit("codice provato")
+        liste = ("--lavori", "1", "--banchi", "usa_aiuto.py", "--controprove", "usa_aiuto.py HEAD")
+        contro, banco = "controprova:usa_aiuto.py@HEAD", "banco:usa_aiuto.py"
+
+        def giro(f: Path, testo: str, *altro: str) -> "tuple[List[str], str]":
+            prima = f.read_text(encoding="utf-8")
+            f.write_text(testo, encoding="utf-8")
+            # La cache delle controprove di GS05 non deve decidere questo caso.
+            (lab.root / ".git" / "arturo-gate-controprove.json").unlink() \
+                if (lab.root / ".git" / "arturo-gate-controprove.json").exists() else None
+            r = lab.esegui("--toccati", *altro, *liste)
+            f.write_text(prima, encoding="utf-8")
+            return sorted(ordine(r.stdout)), r.stdout
+        fatti, uscita = giro(lab.root / "hooks" / "provato.py", "VALORE = 2\n")
+        assert fatti == [banco] and "CONTROPROVE RIMANDATE AL RILASCIO: 1" in uscita, \
+            f"GS24 un cambio al codice provato rifà la controprova, o non lo dice: {fatti} {uscita[-300:]!r}"
+        fatti, uscita = giro(lab.root / "hooks" / "provato.py", "VALORE = 2\n", "--rilascio")
+        assert fatti == [banco, contro], f"GS24 al rilascio la controprova non torna: {fatti} {uscita[-300:]!r}"
+        fatti, uscita = giro(lab.root / "tests" / "aiuto.py", "VALORE = 2\n")
+        assert fatti == [banco, contro], f"GS24 cambia un modulo del banco e la controprova non gira: {fatti} {uscita[-300:]!r}"
+        lab.scrivi("usa_aiuto.py", BANCHI["usa_aiuto.py"] + "# prova hooks/provato.py e verifica-allineamento.sh\n")
+        lab.commit("il banco nomina gli elenchi")
+        fatti, uscita = giro(elenco, 'CONTROPROVE=(\n  "ok_a.py HEAD"\n  "usa_aiuto.py HEAD"\n)\n')
+        assert fatti == [banco, contro], f"GS24 riga nuova negli elenchi e la controprova non gira: {fatti} {uscita[-300:]!r}"
+
+
 TESTS = {"GS01": test_gs01, "GS02": test_gs02, "GS03": test_gs03, "GS04": test_gs04, "GS05": test_gs05,
          "GS06": test_gs06, "GS07": test_gs07, "GS08": test_gs08, "GS09": test_gs09, "GS10": test_gs10,
          "GS11": test_gs11, "GS12": test_gs12, "GS13": test_gs13, "GS14": test_gs14, "GS15": test_gs15,
          "GS16": test_gs16, "GS17": test_gs17, "GS18": test_gs18, "GS19": test_gs19, "GS20": test_gs20,
-         "GS21": test_gs21, "GS22": test_gs22, "GS23": test_gs23}
+         "GS21": test_gs21, "GS22": test_gs22, "GS23": test_gs23, "GS24": test_gs24}
 
 
 def avvelena(repo: Path) -> None:

@@ -288,6 +288,15 @@ def cambiati(root: Path, base: str) -> Set[str]:
                                                                        "--exclude-standard"))
 
 
+ELENCHI = "tests/verifica-allineamento.sh"
+
+
+def mossi_elenchi(root: Path, base: str) -> str:
+    """Le righe cambiate degli elenchi del gate: una controprova con la riga nuova o un'altra base si rifà."""
+    p = subprocess.run(["git", "-C", str(root), "diff", "-U0", base, "--", ELENCHI], capture_output=True)
+    return "\n".join(r for r in p.stdout.decode("utf-8", "replace").splitlines() if r.startswith(("+", "-")))
+
+
 class Fonti:
     """Le fonti dei banchi di un repository (regola nel docstring del modulo), coi tracciati letti una volta."""
 
@@ -615,6 +624,15 @@ def esegui(a: argparse.Namespace) -> int:
                 paralleli = [x for x in paralleli if x not in rimandati]
                 print(f"VELENI RIMANDATI AL RILASCIO: {len(rimandati)} oltre {VELENO_PESANTE:.0f}s nei pesi ("
                       + ", ".join(x.banco for x in rimandati) + ")", flush=True)
+            # Una controprova dice se il banco sa diventare rosso sulla base: cambia solo col banco, con un modulo di
+            # tests/ che importa o con la sua riga negli elenchi. Le altre le rifà il rilascio (12/12/2026, #7503).
+            righe = mossi_elenchi(root, base) if ELENCHI in mossi else ""
+            ferme = [x for x in paralleli if x.tipo == "controprova" and x.banco not in righe
+                     and not {f for f in fonti.di(x.banco) if f.startswith("tests/") and f != ELENCHI} & mossi]
+            if ferme:
+                paralleli = [x for x in paralleli if x not in ferme]
+                print(f"CONTROPROVE RIMANDATE AL RILASCIO: {len(ferme)}, banco e moduli di tests/ non sono cambiati",
+                      flush=True)
         if not paralleli and not in_fila:
             print(f"PARZIALE: nessun lavoro ha una fonte fra i {len(mossi)} file cambiati, niente da fare")
             return 1 if incompleti else 0
