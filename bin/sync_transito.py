@@ -30,8 +30,8 @@ Prima del commit la guardia dei segreti (hooks/commit-secret-gate.py) legge le r
 ferma il giro (exit 7), e il file la nomina senza mostrare il valore. Più di 25 file cancellati in un giro
 fermano il commit (exit 4): di solito è un pull di main fatto a mano, che toglie dal disco i path di transito.
 
-Un conflitto nel rebase si risolve da solo (24/11/2026): una nota di data/memory tiene le righe di tutte e due le
-versioni, un handoff e ogni altro file la versione scritta per ultimo. Un giro fermo da 10 minuti stampa una volta
+Un conflitto nel rebase si risolve da solo (24/11/2026): una nota di data/memory unisce il frontmatter per chiave e
+tiene le righe di tutte e due le versioni nel corpo, un handoff e ogni altro file la versione scritta per ultimo. Un giro fermo da 10 minuti stampa una volta
 la riga AVVISO col motivo: vale per le uscite 4, 6, 7 e 9 e per un rebase di main lasciato a metà (#6566). Un push
 rifiutato (un pre-push che blocca, un remote che rifiuta) esce 9 e dice la riga BLOCK o error, non l'ultima (#6654). Un file
 con le righe <<<<<<< e >>>>>>> fra le righe nuove non entra nel ramo (#5528).
@@ -65,6 +65,7 @@ QUI = Path(__file__).resolve().parent
 sys.path.append(str(QUI.parent / "hooks"))
 import radici  # noqa: E402
 from radici import radice_orsa  # noqa: E402
+import melchior_match as mm  # noqa: E402
 
 def bash_vero(sistema=os.name, cerca=shutil.which):
     """Il bash per lanciare gh. Su Windows "bash" senza percorso apre il bash.exe di WSL in System32 (#6455), e
@@ -430,6 +431,10 @@ def commit(guardia, esiti):
     return 0
 
 
+# Una voce di un elenco fra quadre. Le virgolette valgono solo a inizio voce: un apostrofo (l'agenzia) non apre niente.
+RE_VOCE_QUADRA = re.compile(r"""\s*("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^,]+)\s*(?:,|$)""")
+
+
 def piu_nuovo(rel):
     """Nel rebase "ours" (stadio 2) è origin/sync, "theirs" (stadio 3) il commit locale che si riapplica. Vince
     quello scritto per ultimo: conta la data d'autore, che il rebase non cambia. A pari data vince il locale."""
@@ -453,17 +458,123 @@ def unione_righe(base, a, b):
         return fa.read_bytes() if p.returncode >= 0 else None
 
 
+def _blocchi(righe):
+    """{chiave: righe del suo blocco} di un pezzo di frontmatter, nell'ordine in cui compare. Le chiavi sono quelle
+    al rientro della prima; ciò che sta prima (commenti) va sotto "". Di una chiave doppia vale l'ultima, come in YAML."""
+    out, rientro, ultima_chiave = {}, None, ""
+    for r in righe:
+        dentro = len(r) - len(r.lstrip())
+        k = mm.CHIAVE_RE.match(r.strip())
+        if k and (rientro is None or dentro == rientro) and not mm._voce(r.strip()):
+            rientro, ultima_chiave = dentro, k.group(1)
+            out[ultima_chiave] = [r]
+        else:
+            out.setdefault(ultima_chiave, []).append(r)
+    return out
+
+
+def _forma(blocco):
+    """("elenco", voci) · ("mappa", righe figlie) · ("scalare", None) del blocco di una chiave."""
+    valore = mm.CHIAVE_RE.match(blocco[0].strip()).group(2).strip()
+    figli = [r for r in blocco[1:] if r.strip()]
+    if valore.startswith("["):
+        tutto = " ".join([valore] + [r.strip() for r in figli])
+        if not tutto.endswith("]"):
+            return "scalare", None
+        return "elenco", [v.strip() for v in RE_VOCE_QUADRA.findall(tutto[1:-1]) if v.strip()]
+    if valore or not figli:
+        return "scalare", None
+    if not mm._voce(figli[0].strip()):
+        return "mappa", figli
+    voci = []
+    for r in figli:
+        if mm._voce(r.strip()):
+            voci.append(r.strip()[1:].strip())
+        elif voci:
+            voci[-1] += " " + r.strip()
+    return "elenco", voci
+
+
+def _unisci_elenco(base, nuovo, vecchio):
+    """Le voci della versione più recente, poi quelle che ha solo l'altra. Una voce che c'era e che una delle due
+    ha tolto resta tolta. Si confronta il valore, senza le virgolette."""
+    chiave = mm._scalare
+    prima, n, v = ({chiave(x) for x in voci} for voci in (base, nuovo, vecchio))
+    tolte = {x for x in prima if x not in n or x not in v}
+    out = {}
+    for x in nuovo + vecchio:
+        if chiave(x) not in tolte:
+            out.setdefault(chiave(x), x)
+    return list(out.values())
+
+
+def _unisci_righe_fm(base, nuovo, vecchio):
+    """Due frontmatter (righe, senza i ---) uniti chiave per chiave: vale chi ha cambiato; se hanno cambiato tutti e
+    due, gli elenchi si sommano, le mappe si uniscono allo stesso modo e uno scalare viene dal più recente."""
+    b, n, v = _blocchi(base), _blocchi(nuovo), _blocchi(vecchio)
+    out = []
+    for k in list(n) + [k for k in v if k not in n]:
+        rb, rn, rv = b.get(k), n.get(k), v.get(k)
+        if rn == rv or rv == rb:
+            scelto = rn
+        elif rn == rb:
+            scelto = rv
+        elif rn is None or rv is None:  # tolta da una parte e cambiata dall'altra: resta la cambiata
+            scelto = rn or rv
+        else:
+            scelto = rn
+            if k:
+                (tn, dn), (tv, dv) = _forma(rn), _forma(rv)
+                tb, db = _forma(rb) if rb else (None, None)
+                if tn == tv == "mappa":
+                    scelto = [rn[0]] + _unisci_righe_fm(db if tb == "mappa" else [], dn, dv)
+                elif tn == tv == "elenco":
+                    voci = _unisci_elenco(db if tb == "elenco" else [], dn, dv)
+                    testa = rn[0][:len(rn[0]) - len(rn[0].lstrip())] + k + ":"
+                    if mm.CHIAVE_RE.match(rn[0].strip()).group(2).strip():
+                        scelto = [f"{testa} [{', '.join(voci)}]"]
+                    else:
+                        riga = next(r for r in rn[1:] if r.strip())
+                        davanti = riga[:len(riga) - len(riga.lstrip())]
+                        scelto = [testa] + [f"{davanti}- {x}" for x in voci]
+        out += scelto or []
+    return out
+
+
+def unione_nota(base, a, b, recente_a):
+    """Due versioni di una nota: il frontmatter si unisce per chiave, il corpo per righe. `recente_a` dice se la
+    più recente è a. Prima anche il frontmatter si univa per righe: una nota usciva con `updated:` o `alias:`
+    due volte, e valeva l'ultima (12/12/2026). Senza frontmatter da tutte e due le parti, o con un testo non UTF-8,
+    torna l'unione per righe di prima."""
+    try:
+        testi = [(x or b"").decode("utf-8") for x in (base, a, b)]
+    except UnicodeDecodeError:
+        return unione_righe(base, a, b)
+    teste = [mm.FRONTMATTER_RE.match(t) for t in testi]
+    if not teste[1] or not teste[2]:
+        return unione_righe(base, a, b)
+    righe = [t.group(1).splitlines() if t else [] for t in teste]
+    corpi = [t[m.end():] if m else "" for t, m in zip(testi, teste)]
+    nuova, vecchia = (1, 2) if recente_a else (2, 1)
+    corpo = unione_righe(*(c.encode("utf-8") for c in corpi))
+    if corpo is None:
+        return None
+    fine = "\r\n" if testi[nuova].startswith("---\r\n") else "\n"
+    testa = ["---", *_unisci_righe_fm(righe[0], righe[nuova], righe[vecchia]), "---", ""]
+    return fine.join(testa).encode("utf-8") + corpo
+
+
 def risolvi(rel):
     """Un file in conflitto nel rebase, senza persona davanti (24/11/2026, scelta di chi mantiene Arturo). Una nota di
-    data/memory tiene le righe di tutte e due le versioni, e qualche riga può uscire doppia; se una versione l'ha
-    cancellata e l'altra cambiata, resta la cambiata. Un handoff, e ogni altro file, prende la versione scritta per
+    data/memory unisce il frontmatter per chiave e tiene le righe di tutte e due le versioni nel corpo, dove qualche
+    riga può uscire doppia; se una versione l'ha cancellata e l'altra cambiata, resta la cambiata. Un handoff, e ogni altro file, prende la versione scritta per
     ultimo. La versione che perde resta nella storia del ramo. (ok, come)."""
     stadi = {n: blob([f"--git-dir={SYNC}"], f":{n}:{rel}") for n in (1, 2, 3)}
     unito = None
     if rel.startswith("data/memory/"):
         if stadi[2] is not None and stadi[3] is not None:
-            unito = unione_righe(stadi[1], stadi[2], stadi[3])
-            come = "righe unite"
+            unito = unione_nota(stadi[1], stadi[2], stadi[3], piu_nuovo(rel) == 2)
+            come = "versioni unite"
         else:
             unito = stadi[2] if stadi[2] is not None else stadi[3]
             come = "tenuta la versione cambiata"

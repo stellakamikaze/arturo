@@ -168,6 +168,11 @@ def note_archiviate(dirs) -> dict:
     return fuori
 
 
+# Le firme che nessun errore porta (12/12/2026): Claude Code chiama PostToolUseFailure solo quando il tool è
+# partito e ha fallito. Il rifiuto di una sessione isolata in un worktree lo dà il tool, e quello scatta.
+FIRMA_MUTA = re.compile(r"^\s*(?:BLOCCATO\b|BLOCKED\b)|\bhook error\b|InputValidationError|tool_use_error", re.I)
+
+
 def controlla(dirs=None) -> dict:
     dirs = cartelle() if dirs is None else dirs
     errori, avvisi, da_scrivere, archiviate = [], [], [], []
@@ -199,6 +204,10 @@ def controlla(dirs=None) -> dict:
             avvisi.append({"file": dove, "motivo": f"type \"{t}\" fuori dai quattro di Claude Code ({', '.join(TIPI)})"})
         for grave, motivo in mm.problemi_frontmatter(testo):
             (errori if grave else avvisi).append({"file": dove, "motivo": motivo})
+        for f in mm._lista(campo(fm, "firma")):
+            if FIRMA_MUTA.search(str(f)):
+                avvisi.append({"file": dove, "motivo": f'la firma "{f}" non scatta mai: il blocco di un hook e un '
+                               "input non valido non arrivano alle firme. Usa comando: con un'espressione sul comando"})
         for n, r in righe_utili(testo):
             for w in WIKILINK.finditer(r):
                 b = bersaglio(w.group(1))
@@ -319,12 +328,14 @@ def comando_cerca(argv: list) -> int:
         print('Uso: arturo memoria cerca "testo" [-n N] [--json]', file=sys.stderr)
         return 2
     testo = " ".join(a.testo)
-    if len(set(mr.tokenize(testo))) < 2:
+    if mr.povera(testo):
         print("Scrivi almeno due parole che dicono di cosa parla la nota.", file=sys.stderr)
         return 2
     # Il recall profondo di Melchior (scripts/melchior_recall.py) su tutte le radici.
     # --solo-frontmatter è la sua controprova: serve solo al banco.
     risultati = mr.build(controprova=a.solo_frontmatter).rank(testo, n=a.n)
+    if not a.solo_frontmatter:  # la controprova del banco non è una ricerca
+        mm.registra_accessi([p for _s, p, _fm, _c in risultati], "recall")
     if a.json:
         print(json.dumps([{"punti": round(s, 3), "nome": str(campo(fm, "name") or p.stem), "file": breve(p),
                            "tipo": tipo(fm), "parole": colpiti, "description": str(campo(fm, "description") or "")}
@@ -408,13 +419,13 @@ def motivi_scanner(testo: str) -> list:
         return []
 
 
-def voce_altrui(testo: str) -> list:
-    """I nomi presi come modello di stile (proposta n. 78): lo stesso controllo dell'hook della memoria."""
+def modelli_di_stile(testo: str) -> tuple:
+    """(persone, dubbi) presi come modello di stile (proposta n. 78): il controllo dell'hook della memoria."""
     motivi_scanner("")
     try:
-        return list(_SCANNER[0].voce_altrui(testo)) if _SCANNER[0] is not None else []
+        return _SCANNER[0].modelli_di_stile(testo) if _SCANNER[0] is not None else ([], [])
     except Exception:
-        return []
+        return [], []
 
 
 def cartella_con_tilde(cartella: str) -> str:
@@ -685,12 +696,15 @@ def comando_nota(argv: list) -> int:
     if motivi:
         print(f"nota {nome} non salvata: " + "; ".join(motivi), file=sys.stderr)
         return 5
-    altrui = voce_altrui("\n".join([descrizione, testo]))
+    altrui, dubbi = modelli_di_stile("\n".join([descrizione, testo]))
     if altrui:
         print(f"nota {nome} non salvata: prende come modello di stile {', '.join(altrui)}. La voce della persona "
               "sta nella sua Orsa, ~/.claude/personale/humanizer.md, e la scrive la skill humanizer col suo sì.",
               file=sys.stderr)
         return 7
+    if dubbi:
+        print(f"AVVISO: la nota prende come modello di stile {', '.join(dubbi)}. {_SCANNER[0].VOCE_DUBBIO}",
+              file=sys.stderr)
     gia = [q for q in note_curate() if q.stem == nome]
     if gia:
         print(f"la nota {nome} c'è già: {breve(gia[0])}. Aggiorna quella invece di farne una nuova.", file=sys.stderr)
@@ -917,11 +931,15 @@ def igiene(prova: bool = False) -> dict:
     voci, altrui = [], []
     for _d, p in file_note(cartelle()):
         testo_nota = leggi(p)
-        nomi = voce_altrui(testo_nota)
+        nomi = modelli_di_stile(testo_nota)[0]
         if nomi:
             altrui.append((breve(p), nomi))
         fm, _ = frontmatter(testo_nota)
-        parole = _parole_titolo(p, fm if isinstance(fm, dict) else {})
+        fm = fm if isinstance(fm, dict) else {}
+        # Le storie di schede diverse si somigliano tutte: 218 coppie su 218 il 12/12/2026, nessuna da unire.
+        if a_riposo(p, fm):
+            continue
+        parole = _parole_titolo(p, fm)
         if len(parole) >= 3:
             voci.append((p, parole))
     coppie = []
@@ -960,6 +978,12 @@ def precisione_richiamo(ora=None) -> dict | None:
     return {"proposte": p["proposte"], "lette": p["lette"], "mai_lette": mai[:MAX_COPPIE], "mai_lette_totali": len(mai)}
 
 
+def a_riposo(p: Path, fm) -> bool:
+    """La storia di una scheda (<nome>-storia) o una nota `stato: dormiente`: Arturo non la propone da sola, e
+    l'igiene non la divide né la mette in coppia."""
+    return p.stem.endswith("-storia") or str(campo(fm, "stato") or "") == "dormiente"
+
+
 def note_pesanti() -> list:
     """[(percorso breve, KiB)] delle note curate sopra SOGLIA_PESANTE: vanno divise in una scheda corta e
     in una storia (docs/memoria.md, "Note lunghe")."""
@@ -969,7 +993,7 @@ def note_pesanti() -> list:
             kib = p.stat().st_size // 1024
         except OSError:
             continue
-        if kib * 1024 >= SOGLIA_PESANTE and not p.stem.endswith("-storia")                 and str(_chiave_fm(leggi(p), "stato") or "").strip("\"'") != "dormiente":
+        if kib * 1024 >= SOGLIA_PESANTE and not a_riposo(p, frontmatter(leggi(p))[0]):
             out.append((breve(p), kib))
     return sorted(out, key=lambda x: (-x[1], x[0]))
 

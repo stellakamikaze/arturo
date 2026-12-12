@@ -321,15 +321,15 @@ def registra_accessi(paths, context, log_path=None):
 
 
 # --- Proposte non lette e precisione (revisione del 22/11/2026, O7) --------------------------
-# Il log ha due famiglie di righe: le proposte del richiamo (`prompt`) e le consultazioni vere
-# (`read`, `grep`, `bash-read`, `recall`, `firma`). Le consultazioni le scrive un hook della persona
-# (nella config di chi mantiene Arturo, memory-read-log.py): una macchina che non ne ha mai scritta
-# una non registra le letture, e lì una proposta non letta non dice niente. Quelle macchine non contano.
+# Il log ha tre famiglie di righe: le proposte del richiamo (`prompt`), gli altri suggerimenti di Arturo
+# (`recall`, `firma`, `comando`, `cwd`) e le consultazioni (`read`, `bash-read`, `grep`). Le consultazioni le
+# scrive un hook della persona (nella config di chi mantiene Arturo, memory-read-log.py): una macchina che non
+# ne ha mai scritta una non registra le letture, e lì una proposta non letta non dice niente. Non conta.
 PROPOSTA = "prompt"
-LETTURE = frozenset({"read", "grep", "bash-read", "recall", "firma", "comando"})
-# Un grep tocca la nota ma non la legge: dice che la macchina registra, non che la regola è arrivata. Il conto
-# delle proposte non lette lo azzera solo una lettura vera (9/12/2026: i grep tenevano a zero note mai aperte).
-AZZERANO = LETTURE - {"grep"}
+# Una sola definizione di lettura (12/12/2026): la sessione principale ha aperto la nota. Un grep la tocca e
+# non la legge; firma, comando e recall la suggeriscono; un subagent la apre per il suo lavoro.
+LETTURE = frozenset({"read", "bash-read"})
+REGISTRANO = LETTURE | {"grep"}  # i contesti che scrive solo l'hook della persona: dicono che la macchina registra
 GIORNI_NON_LETTE = 30   # le proposte più vecchie non pesano più: una nota si riprende da sola
 PASSO_NON_LETTE = 10    # un punto in meno ogni 10 proposte senza una lettura in mezzo
 TETTO_NON_LETTE = 3     # al massimo 3 punti: una nota che risponde bene resta sopra la soglia
@@ -337,7 +337,8 @@ TETTO_NON_LETTE = 3     # al massimo 3 punti: una nota che risponde bene resta s
 
 def _righe_log(log_dir=None):
     """(ts, nome, contesto, host) di ogni riga dei log per macchina, coi soli host che registrano le
-    letture. ts è il testo ISO: si confronta come stringa. Un file illeggibile si salta."""
+    letture e senza le righe dei subagent (colonna 6 = `sub`). ts è il testo ISO: si confronta come
+    stringa. Un file illeggibile si salta."""
     cartella = Path(log_dir) if log_dir is not None else ACCESS_LOG_DIR
     try:
         files = sorted(cartella.glob("*.log"))
@@ -352,6 +353,9 @@ def _righe_log(log_dir=None):
                     p = r.rstrip("\n").split("\t")
                     if len(p) < 4:
                         continue
+                    legge = legge or p[2] in REGISTRANO
+                    if len(p) >= 6 and p[5] == "sub":
+                        continue
                     riga = (p[0], p[1], p[2], p[3])
                     # Una riga doppia (stesso secondo, nota, contesto e macchina) è un'eco del sync o di
                     # due hook sullo stesso evento: una macchina ne aveva 9.439 in un mese (9/12/2026).
@@ -359,7 +363,6 @@ def _righe_log(log_dir=None):
                         continue
                     viste.add(riga)
                     righe.append(riga)
-                    legge = legge or p[2] in LETTURE
         except OSError:
             continue
         if legge:
@@ -370,7 +373,7 @@ def _righe_log(log_dir=None):
 
 def non_lette(log_dir=None, ora=None, giorni=GIORNI_NON_LETTE):
     """{nome della nota: proposte dopo l'ultima lettura}, contando solo gli ultimi `giorni`. Una
-    lettura su qualunque macchina azzera il conto (un grep no). Senza letture registrate il dizionario è vuoto."""
+    lettura su qualunque macchina azzera il conto (un grep o un subagent no). Senza letture registrate il dizionario è vuoto."""
     from datetime import datetime, timedelta
     ora = ora or datetime.now()
     da = (ora - timedelta(days=giorni)).isoformat(timespec="seconds")
@@ -378,7 +381,7 @@ def non_lette(log_dir=None, ora=None, giorni=GIORNI_NON_LETTE):
     for ts, nome, contesto, _host in _righe_log(log_dir):
         if ts < da:
             continue
-        if contesto in AZZERANO:
+        if contesto in LETTURE:
             conto.pop(nome, None)
         elif contesto == PROPOSTA:
             conto[nome] = conto.get(nome, 0) + 1
@@ -401,7 +404,7 @@ def penalita_non_lette(n):
 
 def precisione(log_dir=None, ora=None, giorni=7, minuti=60):
     """Quante proposte del richiamo Claude ha poi letto: una proposta conta letta se la stessa nota
-    ha una consultazione sulla stessa macchina entro `minuti` (il criterio della revisione del
+    ha una lettura (LETTURE) sulla stessa macchina entro `minuti` (il criterio della revisione del
     22/11/2026). {"proposte", "lette", "per_nota": {nome: [proposte, lette]}}, o None se nessuna
     macchina registra le letture."""
     from datetime import datetime, timedelta
@@ -614,6 +617,34 @@ def cartella_nuova(nome_file, fm):
 _FRA_VIRGOLETTE = re.compile(r'"(?:[^"\\]|\\.)*"|\'(?:[^\']|\'\')*\'')
 
 
+def chiavi_doppie(righe):
+    """Le chiavi scritte due volte allo stesso livello: al primo, o dentro una mappa come `metadata:`
+    (nome `metadata.updated`). In YAML vale l'ultima, e la prima si perde in silenzio."""
+    doppie, viste, madre, rientro = [], set(), None, None
+    for r in righe:
+        if not r.strip() or r.lstrip().startswith("#"):
+            continue
+        dentro = len(r) - len(r.lstrip())
+        k = CHIAVE_RE.match(r.strip())
+        if dentro == 0:
+            if not k:
+                continue
+            nome = k.group(1)
+            # Solo una chiave senza valore apre una mappa: le righe di un testo `>` non sono chiavi.
+            madre, rientro = (nome if not k.group(2).strip() else None), None
+        else:
+            if madre is None:
+                continue
+            rientro = dentro if rientro is None else rientro
+            if dentro != rientro or not k:
+                continue
+            nome = f"{madre}.{k.group(1)}"
+        if nome in viste and nome not in doppie:
+            doppie.append(nome)
+        viste.add(nome)
+    return doppie
+
+
 def problemi_frontmatter(text):
     """[(grave, motivo)] del blocco di frontmatter, [] se non c'è o se si legge. grave=True vuol
     dire che il blocco non si legge come YAML: chi usa PyYAML non vede la nota. Prima le regole
@@ -622,7 +653,8 @@ def problemi_frontmatter(text):
     if not m:
         return []
     righe = m.group(1).splitlines()
-    out = []
+    out = [(False, f'chiave doppia "{k}": vale solo l\'ultima, l\'altra si perde. Tieni quella giusta')
+           for k in chiavi_doppie(righe)]
     for i, r in enumerate(righe):
         k = CHIAVE_RE.match(r)
         if not k or r[:1] in (" ", "\t"):

@@ -162,13 +162,20 @@ def testo_utile(prompt):
 
 
 def gia_nel_claude_md():
-    """Gli slug linkati ([[nome]]) nel CLAUDE.md della persona: la regola è già nel contesto fisso,
-    e una proposta in più spreca un posto (il 21% delle proposte dal 9/11 al 9/12/2026)."""
+    """Gli slug linkati ([[nome]]) nel CLAUDE.md della persona. Da solo il link non dice che la regola è nel
+    contesto fisso: spesso il CLAUDE.md ha una frase e il contenuto sta nella nota. Vedi regola_in_contesto()."""
     try:
         testo = (radice_orsa() / "CLAUDE.md").read_text(encoding="utf-8", errors="replace")
     except OSError:
         return set()
     return set(re.findall(r"\[\[([^\]|#]+)", testo))
+
+
+def regola_in_contesto(p, fm, linkate):
+    """True se la regola intera è già nel CLAUDE.md, quindi proporla spreca un posto: la nota è linkata lì e lo
+    dichiara con `nel_claude_md: true`. Fino al 12/12/2026 bastava il link, e una nota solo citata non usciva
+    mai. Se il link sparisce dal CLAUDE.md la nota torna da sola, anche col campo."""
+    return p.stem in linkate and str(mm.campo(fm, "nel_claude_md") or "").lower() in ("true", "sì", "si", "yes")
 
 
 def scegli(prompt, seen=frozenset()):
@@ -189,7 +196,7 @@ def scegli(prompt, seen=frozenset()):
     # `arturo memoria igiene` è un'altra cosa: quella nota si propone ancora (docs/memoria.md).
     fissi = gia_nel_claude_md()
     scored = [(s, p, fm) for s, p, fm in scored
-              if str(mm.campo(fm, "stato") or "") != "dormiente" and p.stem not in fissi]
+              if str(mm.campo(fm, "stato") or "") != "dormiente" and not regola_in_contesto(p, fm, fissi)]
     if not scored:
         return []
     soglia = scored[0][0] * TAGLIO_RELATIVO
