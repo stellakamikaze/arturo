@@ -933,9 +933,12 @@ def test_f09(repo: Path) -> None:
     fine = read(repo / "commands" / "fine.md")
     assert "**Dove va l'handoff.**" in fine, "F09 manca la sezione dell'handoff"
     codice = blocchi(fine.split("**Dove va l'handoff.**", 1)[1])[0]
-    assert "CLAUDE_CODE_SESSION_ID" in codice, "F09 /fine rilanciato crea un secondo handoff della stessa sessione"
+    # Dal 12/12/2026 (#7504) l'id della sessione lo legge bin/handoff-nome.py, non più il blocco.
+    assert "handoff-nome.py --prenota" in codice, "F09 /fine rilanciato crea un secondo handoff della stessa sessione"
 
     def prova(lab: Lab) -> None:
+        for cartella in ("bin", "hooks"):
+            shutil.copytree(repo / cartella, lab.home / ".claude" / cartella, ignore=shutil.ignore_patterns("__pycache__"))
         progetto = lab.progetti / "Il Libro"
         progetto.mkdir()
         lab.git(progetto, "init", "-q")
