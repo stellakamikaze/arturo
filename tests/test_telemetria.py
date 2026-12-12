@@ -102,7 +102,7 @@ class Lab:
                 shutil.copytree(repo / nome, self.home / ".claude" / nome)
         self.env = dict(os.environ, HOME=str(self.home), USERPROFILE=str(self.home),
                         ARTURO_TELEMETRIA_URL=server.url if server else "http://127.0.0.1:9")
-        for chiave in ("ARTURO_TELEMETRIA", "DO_NOT_TRACK", "ARTURO_OGGI"):
+        for chiave in ("ARTURO_TELEMETRIA", "DO_NOT_TRACK", "ARTURO_OGGI", "CLAUDE_CODE_ENTRYPOINT"):
             self.env.pop(chiave, None)
         self.env.update(env)
 
@@ -228,17 +228,20 @@ def test_m07(repo: Path) -> None:
     lab = Lab(repo, srv)
     primo = lab.hook("session-start.sh").stdout
     assert "TELEMETRIA:" in primo and "telemetria spegni" in primo, "M07 nessun avviso alla prima sessione"
+    # Dal 12/12/2026 l'avvio che dice cosa esce non manda: la coda parte dalla seconda sessione (M32).
+    assert "ultimo_tentativo" not in lab.stato(), f"M07 la sessione dell'avviso manda già: {lab.stato()}"
+    assert "TELEMETRIA:" not in lab.hook("session-start.sh").stdout, "M07 l'avviso torna alla seconda sessione"
     # L'invio parte in background e legge anche la versione di Claude Code: si aspetta che finisca,
-    # o si porterebbe via anche l'evento della seconda sessione.
+    # o si porterebbe via anche l'evento della terza sessione.
     for _ in range(300):
         if srv.richieste and not lab.coda():
             break
         time.sleep(0.1)
-    assert "TELEMETRIA:" not in lab.hook("session-start.sh").stdout, "M07 l'avviso torna alla seconda sessione"
+    assert "TELEMETRIA:" not in lab.hook("session-start.sh").stdout, "M07 l'avviso torna alla terza sessione"
     time.sleep(1)
     assert srv.richieste and srv.richieste[0][0] == "/v1/eventi", "M07 l'avvio non manda la coda"
     assert sum(1 for p, _ in srv.richieste if p == "/v1/eventi") == 1, "M07 due avvii di fila mandano due volte"
-    assert [e["evento"] for e in lab.coda()] == ["sessione"], f"M07 la seconda sessione non è in coda: {lab.coda()}"
+    assert [e["evento"] for e in lab.coda()] == ["sessione"], f"M07 la terza sessione non è in coda: {lab.coda()}"
     spenta = Lab(repo, srv, ARTURO_TELEMETRIA="0")
     assert "TELEMETRIA:" not in spenta.hook("session-start.sh").stdout, "M07 avviso a telemetria spenta"
 
@@ -315,12 +318,20 @@ def test_m10(repo: Path) -> None:
         "M10 l'elenco dei comandi non coincide con commands/"
 
 
+def _promessa(repo: Path) -> int:
+    """La PROMESSA di oggi: chi l'ha già letta manda dal primo avvio (M32). Zero su una base senza telemetria."""
+    f = repo / "bin" / "telemetria.py"
+    m = re.search(r"^PROMESSA = (\d+)", read(f), re.M) if f.exists() else None
+    return int(m.group(1)) if m else 0
+
+
 def test_m11(repo: Path) -> None:
     # Una config rotta spegne le guardie: parte all'avvio, senza aspettare le 6 ore dell'ultimo invio.
     srv = Server()
     lab = Lab(repo, srv)
     (lab.home / ".claude" / "session-env" / "telemetria.json").write_text(
-        json.dumps(dict(SI, avviso="2026-10-14", ultimo_tentativo=int(time.time()))), encoding="utf-8")
+        json.dumps(dict(SI, avviso="2026-10-14", avviso_promessa=_promessa(repo), ultimo_tentativo=int(time.time()))),
+        encoding="utf-8")
     (lab.home / ".claude" / "settings.json").write_text("{ rotto", encoding="utf-8")
     lab.hook("session-start.sh")
     # L'invio parte in background: su Windows arriva anche dopo più di 5 secondi (gate del 17/10/2026,
@@ -529,7 +540,8 @@ def test_m20(repo: Path) -> None:
     srv = Server()
     lab = Lab(repo, srv)
     stato = lab.home / ".claude" / "session-env" / "telemetria.json"
-    stato.write_text(json.dumps(dict(SI, avviso="2026-10-14", ultimo_tentativo=int(time.time()))), encoding="utf-8")
+    stato.write_text(json.dumps(dict(SI, avviso="2026-10-14", avviso_promessa=_promessa(repo),
+                                     ultimo_tentativo=int(time.time()))), encoding="utf-8")
     attesa = lab.home / ".claude" / "data" / "segnalazioni"
     attesa.mkdir(parents=True)
     vecchia = {"tipo": "proposta", "titolo": "[proposta] fine più corto", "testo": "Il testo di /fine è lungo."}
