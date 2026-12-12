@@ -7,7 +7,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { archivio } from "./archivio.js";
 import { recapSettimana } from "./recap.js";
-import { settimanale, giornaliero, pulizia, gestisci, testoUso, testoMigliorare } from "./logica.js";
+import { settimanale, giornaliero, pulizia, gestisci, testoUso, testoMigliorare, testoRiepilogo } from "./logica.js";
 
 function d1(sql = readFileSync(new URL("./schema.sql", import.meta.url), "utf8")) {
   const db = new DatabaseSync(":memory:");
@@ -78,8 +78,8 @@ const casi = {
     const a = await con([
       ["2026-10-05", "aaaaaaaa", "aggiorna", "rifiutato", "v2026-10-05"], ["2026-10-06", "cccccccc", "aggiorna", "rifiutato", "v2026-10-05"],
       ["2026-10-06", "cccccccc", "aggiorna", "applicato", "v2026-10-05"],
-      ["2026-08-01", "aaaaaaaa", "sessione"], ["2026-10-12", "aaaaaaaa", "sessione"],
-      ["2026-08-01", "bbbbbbbb", "sessione"],
+      ["2026-08-01", "aaaaaaaa", "sessione"], ["2026-10-02", "aaaaaaaa", "comando", "fine"],
+      ["2026-08-01", "bbbbbbbb", "sessione"], ["2026-10-12", "bbbbbbbb", "sessione"],
       ["2026-10-12", "aaaaaaaa", "claude", "2.1.290"], ["2026-10-12", "cccccccc", "claude", "2.1.290"],
     ]);
     const m = await a.miglioramento(AL);
@@ -264,7 +264,7 @@ const casi = {
       ["2026-09-07", "ferma000", "sessione"], ["2026-09-08", "ferma000", "setup", "fase:4"],  // ferma da 35 giorni: fuori
       ["2026-10-02", "nuova000", "sessione"], ["2026-10-03", "nuova000", "setup", "fase:2"],  // ferma da 10 giorni: dentro
       ["2026-03-27", "antica00", "sessione"], ["2026-07-05", "antica00", "sessione"],  // nata 200 giorni fa: fuori da ogni soglia
-      ["2026-08-04", "giovane0", "sessione"], ["2026-10-08", "giovane0", "sessione"],  // nata 70 giorni fa, viva 65: dentro a 60
+      ["2026-08-04", "giovane0", "sessione"], ["2026-10-08", "giovane0", "turni", "2-5"],  // nata 70 giorni fa, usata al 65: dentro a 60
     ]);
     const m = await a.miglioramento(AL);
     assert.equal(m.setupIniziati, 1, "Q19 i setup iniziati contano oltre i 30 giorni");
@@ -434,7 +434,8 @@ const casi = {
   async QG1() {
     const a = await con([
       ["2026-10-06", "aaaaaaaa-1", "sessione"], ["2026-10-06", "bbbbbbbb-2", "sessione"],
-      ["2026-10-10", "aaaaaaaa-1", "sessione"],
+      ["2026-10-06", "aaaaaaaa-1", "turni", "2-5"], ["2026-10-06", "bbbbbbbb-2", "turni", "1"], ["2026-10-07", "bbbbbbbb-2", "claude", "2.1.290"],
+      ["2026-10-10", "aaaaaaaa-1", "sessione"], ["2026-10-10", "aaaaaaaa-1", "turni", "6-20"],
       ["2026-10-13", "aaaaaaaa-1", "sessione"], ["2026-10-13", "aaaaaaaa-1", "sessione"],
       ["2026-10-13", "aaaaaaaa-1", "comando", "fine"], ["2026-10-13", "aaaaaaaa-1", "skill", "todo"],
       ["2026-10-13", "aaaaaaaa-1", "durata", "5-30m"], ["2026-10-13", "aaaaaaaa-1", "chiede", "exfil-guard.py"],
@@ -674,6 +675,89 @@ const casi = {
     const resto = (await base.prepare("SELECT giorno || ' ' || chiave AS k FROM contatori ORDER BY 1").all()).results.map((r) => r.k);
     assert.deepEqual(resto, ["2026-10-12 eventi", "2026-10-12 segnala:1b2c3d4e-aaaa-bbbb", `${AL} segnala-ip:def`],
       "QP1 le impronte di ieri restano, o se ne va un altro contatore");
+  },
+  // Il contatore dice il vero (12/12/2026, #7503): un giorno è della persona se c'è un comando, un setup o dei messaggi
+  // suoi. La rotazione lancia /inizio da sola e il suo messaggio conta come turno: quei due si tolgono. Le sessioni, la
+  // versione di Claude Code e i banchi non dicono niente su chi c'era.
+  async QU3() {
+    const io = "aaaaaaaa-1";
+    const a = await con([
+      ["2026-10-07", io, "sessione"], ["2026-10-07", io, "claude", "2.1.290"], ["2026-10-07", io, "banchi", "exfil-guard"],  // nessuno
+      ["2026-10-08", io, "sessione"], ["2026-10-08", io, "comando", "inizio"], ["2026-10-08", io, "inizio", "rotazione"],
+      ["2026-10-08", io, "turni", "1"],  // solo la rotazione
+      ["2026-10-09", io, "comando", "inizio"], ["2026-10-09", io, "inizio", "rotazione"], ["2026-10-09", io, "turni", "2-5"],  // poi la persona scrive
+      ["2026-10-10", io, "comando", "inizio"], ["2026-10-10", io, "inizio", "persona"],
+      ["2026-10-11", io, "comando", "inizio"],  // una versione di prima, senza l'evento inizio
+      ["2026-10-12", io, "turni", "1"],
+    ]);
+    const uso = (await a.uso("2026-10-06", AL))[0];
+    assert.equal(uso.giorniAttivi, 4, "QU3 i giorni attivi contano un giorno senza persona, o ne perdono uno");
+    assert.deepEqual(uso.perGiorno.map((g) => [g.giorno.slice(8), g.persona]),
+      [["07", false], ["08", false], ["09", true], ["10", true], ["11", true], ["12", true]], "QU3 il giorno non dice se c'era la persona");
+    assert.deepEqual(uso.comandi, [{ valore: "inizio", n: 2 }], "QU3 la rotazione conta come /inizio della persona");
+    const r = await a.riepilogo("2026-10-06", AL);
+    assert.deepEqual(r.comandi, [{ valore: "inizio", n: 2 }], "QU3 il riepilogo conta la rotazione come /inizio della persona");
+    const solo = await con([["2026-10-08", io, "comando", "inizio"], ["2026-10-08", io, "inizio", "rotazione"], ["2026-10-09", io, "sessione"]]);
+    assert.deepEqual((await solo.riepilogo("2026-10-06", AL)).comandi, [], "QU3 un comando a zero resta nell'elenco");
+    const g = await a.giorno("2026-10-08");
+    assert.deepEqual([g.uso.length, g.media.installazioni], [0, 0], "QU3 il recap del giorno conta la rotazione come uso");
+  },
+  // Il tetto di 200 righe di uso(): prima le installazioni viste in più giorni, e la rotta dice quante ne taglia.
+  async QU4() {
+    const a = await con([["2026-10-01", "vera-0001", "sessione"], ["2026-10-02", "vera-0001", "comando", "fine"]]);
+    for (let i = 0; i < 205; i++) {
+      await a.scriviEventi([{ giorno: "2026-10-12", installazione: `finta${String(i).padStart(4, "0")}`, versione: "v1", sistema: "Darwin",
+        evento: "sessione", valore: "" }], "2026-10-12T10:00:00Z");
+    }
+    const uso = await a.uso("2026-10-01", AL);
+    assert.deepEqual([uso.length, uso[0].installazione], [200, "vera-0001"], "QU4 duecento id di un giorno solo tolgono l'installazione vera");
+    const token = "t".repeat(40);
+    const json = await (await gestisci(new Request("https://arturo.example/v1/uso?dal=2026-10-01&al=2026-10-13", { headers: { authorization: "Bearer " + token } }),
+      { archivio: a, posta: async () => {}, adesso: new Date("2026-10-13T10:00:00Z"), token })).json();
+    assert.deepEqual([json.installazioni.length, json.tagliate], [200, 6], "QU4 la rotta non dice quante installazioni taglia");
+  },
+  // Le installazioni di chi mantiene Arturo fuori da ritenzione e primo /fine, e separate nella testata. Chi è stato
+  // visto un giorno solo resta nella ritenzione: è proprio chi non è tornato.
+  async QI2() {
+    const a = archivio(d1(), { interne: "aaaaaaaa" });
+    const riga = (giorno, installazione, evento, valore = "") => a.scriviEventi([{ giorno, installazione, versione: "v1", sistema: "Darwin", evento, valore }],
+      `${giorno}T10:00:00Z`);
+    await riga("2026-09-20", "aaaaaaaa-1", "comando", "fine");  // interna, tornata
+    await riga("2026-09-28", "aaaaaaaa-1", "comando", "fine");
+    await riga("2026-09-20", "bbbbbbbb-1", "comando", "fine");  // tornata al giorno 8
+    await riga("2026-09-28", "bbbbbbbb-1", "comando", "fine");
+    await riga("2026-09-20", "cccccccc-1", "comando", "inizio");  // un giorno solo
+    await riga("2026-09-20", "dddddddd-1", "comando", "inizio");  // tornano solo le sessioni, senza persona
+    await riga("2026-09-28", "dddddddd-1", "sessione");
+    await riga("2026-10-12", "aaaaaaaa-1", "sessione");
+    await riga("2026-10-12", "bbbbbbbb-1", "sessione");
+    await riga("2026-10-12", "bbbbbbbb-1", "sessione");
+    const m = await a.miglioramento(AL);
+    assert.deepEqual(m.ritenzione.soglie[0], { giorni: 7, idonee: 3, vive: 1 }, "QI2 la ritenzione conta le interne, o un giorno senza persona");
+    assert.deepEqual(m.memoria.primoFine, { nate: 3, conFine: 1, mediana: 0 }, "QI2 il primo /fine conta le interne");
+    const r = await a.riepilogo("2026-10-06", AL, { settimana: true });
+    assert.deepEqual([r.installazioni, r.sessioni, r.interne], [2, 3, { installazioni: 1, sessioni: 1 }], "QI2 la testata non separa le interne");
+    assert.match(testoRiepilogo(r, "t"), /Installazioni attive: 1, più 1 di chi mantiene Arturo\nSessioni: 2, più 1 di chi mantiene Arturo\n/,
+      "QI2 il testo somma le interne");
+    const html = recapSettimana(r, { lunedi: "2026-10-07", domenica: AL }).html;
+    assert.match(html, /La settimana di Arturo: 1 installazione attiva, 2 sessioni/, "QI2 il titolo dell'email somma le interne");
+  },
+  // Le versioni 0.2.32 e 0.2.33 mandano il richiamo sempre a zero (cercavano un'intestazione che l'hook non stampa più):
+  // quei numeri non entrano nella misura della memoria.
+  async QR1() {
+    const a = await con([["2026-10-10", "aaaaaaaa", "richiamo", "0/0", "v0.2.32"], ["2026-10-11", "aaaaaaaa", "richiamo", "0/0", "v0.2.33"],
+      ["2026-10-12", "aaaaaaaa", "richiamo", "2-5/1", "v0.2.34"], ["2026-10-09", "aaaaaaaa", "richiamo", "1/0", "v0.2.31"]]);
+    assert.deepEqual((await a.miglioramento(AL)).memoria.richiamo, [{ valore: "1/0", n: 1 }, { valore: "2-5/1", n: 1 }],
+      "QR1 il richiamo conta le versioni che lo mandano rotto");
+  },
+  // Un evento di settembre spedito oggi da una versione uscita oggi non fa nascere quella versione a settembre: il giorno
+  // di un rilascio è quello in cui il server lo ha visto, altrimenti chi è fermo da un giorno risulta fermo da un mese.
+  async QV2() {
+    const a = await con([["2026-10-10", "aaaaaaaa", "sessione", "", "v0.1.16"], ["2026-10-12", "aaaaaaaa", "sessione", "", "v0.1.16"],
+      ["2026-10-11", "bbbbbbbb", "sessione", "", "v0.1.16"]]);
+    await a.scriviEventi([{ giorno: "2026-09-01", installazione: "bbbbbbbb", versione: "v0.1.17", sistema: "Darwin", evento: "sessione", valore: "" }],
+      "2026-10-12T10:00:00Z");
+    assert.deepEqual(await a.indietro("2026-10-13"), [], "QV2 un evento vecchio retrodata il rilascio che lo spedisce");
   },
 };
 

@@ -13,6 +13,21 @@ modo di lavorare.
 
 ---
 
+## 2026-12-12 — Il contatore dei dati d'uso dice il vero
+
+**Cosa cambia**:
+- Se tenevi già `~/.claude` in un tuo repository git, il plugin lo prendeva per un sì ai dati d'uso. Ora non parte
+  niente finché non rispondi, e Arturo te lo chiede una volta.
+- Quando cambia cosa esce, prima lo leggi e poi parte: l'avvio che te lo dice non manda gli eventi. Uno script che usa
+  `claude -p` non consuma più l'avviso al posto tuo.
+- Il conto delle note proposte e aperte torna giusto: dalla 0.2.32 valeva sempre zero.
+- Sul server un giorno d'uso è un giorno in cui c'eri tu. Le rotazioni e le sessioni aperte da sole non contano più, e
+  chi torna dopo una pausa non risulta attivo tutto in un giorno. Cosa esce dal tuo computer non cambia.
+
+**Il principio dietro**: un numero sbagliato è peggio di nessun numero, perché decide cosa correggere.
+
+---
+
 ## 2026-12-12 — La memoria conta e unisce meglio le note
 
 **Cosa cambia**:

@@ -2,7 +2,7 @@
 // Federico: il recap "deve far capire quanto e come Arturo è usato". Prima era il muro di testo di testoRiepilogo, con
 // le righe a zero ("nessuna") più numerose di quelle piene. Qui una riga a zero sparisce, e il suo nome va nel piede.
 // Il testo semplice resta in logica.js (testoRiepilogo), con in testa le righe di righeGiorno.
-import { LIMITI, task, idCorto, derivaPubblica, derivaInBreve, misureMemoria } from "./logica.js";
+import { LIMITI, task, idCorto, derivaPubblica, derivaInBreve, misureMemoria, senzaInterne } from "./logica.js";
 import { pagina, sezione, tabella, cifre, elenco, paragrafo, codice, crudo, esc } from "./email.js";
 
 const corto = (id) => (id || "").slice(0, 8);
@@ -194,7 +194,7 @@ export function recapGiorno(r, g, { giorno, leggi = "" } = {}) {
       r.banchi.map((x) => [codice(x.valore), `${idCorto(x.installazione)} · ${x.versione}`, breve(x.dal)])))),
     se(versioni, "versioni", () => sezione("Versioni e sistemi", paragrafo(versioni))),
   ];
-  const conti = `Eventi scartati perché fuori elenco: ${r.scartati || 0} · avvisi non partiti: Telegram ${r.telegramKo || 0}, email ${r.emailKo || 0}.`;
+  const conti = `Eventi scartati perché fuori elenco: ${r.scartati || 0}, troppo vecchi: ${r.vecchi || 0} · avvisi non partiti: Telegram ${r.telegramKo || 0}, email ${r.emailKo || 0}.`;
   if (!(r.deriva || []).length) vuote.push("deriva");
   if (!(r.config || []).length) vuote.push("config rotte");
   return {
@@ -214,6 +214,7 @@ export function recapGiorno(r, g, { giorno, leggi = "" } = {}) {
 // Il riepilogo del lunedì, con "Dove migliorare Arturo" in tabelle.
 export function recapSettimana(r, { lunedi, domenica } = {}) {
   const m = r.migliorare || {};
+  const attive = senzaInterne(r, "installazioni"), sessioni = senzaInterne(r, "sessioni"), interne = r.interne || {};
   const fare = daFare({ indietro: m.indietro || [], banchi: r.banchi, deriva: r.deriva, config: r.config }, domenica);
   const vuote = [];
   const se = (cond, nome, fai) => (cond ? fai() : (vuote.push(nome), ""));
@@ -235,8 +236,10 @@ export function recapSettimana(r, { lunedi, domenica } = {}) {
     .filter(Boolean).join(" · ");
 
   const blocchi = [
-    sezione("In cifre", cifre([{ valore: r.installazioni, etichetta: r.installazioni === 1 ? "installazione attiva" : "installazioni attive" },
-      { valore: r.sessioni, etichetta: "sessioni" }, { valore: r.segnalazioni, etichetta: "segnalazioni" }])),
+    sezione("In cifre", cifre([{ valore: attive, etichetta: attive === 1 ? "installazione attiva" : "installazioni attive" },
+      { valore: sessioni, etichetta: "sessioni" }, { valore: r.segnalazioni, etichetta: "segnalazioni" }]) +
+      (interne.installazioni ? paragrafo(`Più ${uno(interne.installazioni, "installazione", "installazioni")} di chi mantiene Arturo, ` +
+        `${uno(interne.sessioni, "sessione", "sessioni")}.`, { attenuato: true }) : "")),
     fare.length ? sezioneDaFare(fare) : "",
     se(uso.length, "chi lo usa", () => sezione("Chi lo usa", tabella(["Chi", "Giorni", "Sessioni", "Più usato"],
       uso.map((x) => [crudo(`${chi(x.installazione).html}<br><span style="color:#59606a;font-size:13px">ultimo ${esc(breve(x.ultima))}</span>`),
@@ -255,7 +258,7 @@ export function recapSettimana(r, { lunedi, domenica } = {}) {
       (m.aggiornaStorti || []).slice(0, DIECI).map((x) => [x.versione, x.valore, x.n]), { numeriche: [2] }))),
     se(rit.soglie.length, "ritenzione", () => sezione("Ritenzione", tabella(["Viva dopo", "Vive", "Su", "Quota"],
       rit.soglie.map((s) => [`${s.giorni} giorni`, s.vive, s.idonee, per(s.vive, s.idonee)]), { numeriche: [1, 2, 3] }),
-    { nota: `${uno(rit.nuove, "installazione nuova", "installazioni nuove")} negli ultimi 7 giorni.` })),
+    { nota: `${uno(rit.nuove, "installazione nuova", "installazioni nuove")} negli ultimi 7 giorni. Viva dopo N giorni: la persona l'ha usata almeno un giorno fra N e N+6.` })),
     se(m.memoria, "memoria", () => {
       // M7 della memoria (15/11/2026): le due misure del piano in cima, poi stato, richiamo e salvataggi.
       const x = misureMemoria(m.memoria);
@@ -291,10 +294,10 @@ export function recapSettimana(r, { lunedi, domenica } = {}) {
   return {
     html: pagina({
       testa: `Arturo · settimana dal ${breve(lunedi)} al ${breve(domenica)}`,
-      titolo: `La settimana di Arturo: ${uno(r.installazioni, "installazione attiva", "installazioni attive")}, ${uno(r.sessioni, "sessione", "sessioni")}`,
+      titolo: `La settimana di Arturo: ${uno(attive, "installazione attiva", "installazioni attive")}, ${uno(sessioni, "sessione", "sessioni")}`,
       blocchi,
       piede: [vuote.length ? `Niente da dire su: ${vuote.join(", ")}.` : "",
-        `Eventi scartati perché fuori elenco: ${r.scartati || 0} · avvisi non partiti: Telegram ${r.telegramKo || 0}, email ${r.emailKo || 0}.`,
+        `Eventi scartati perché fuori elenco: ${r.scartati || 0}, troppo vecchi: ${r.vecchi || 0} · avvisi non partiti: Telegram ${r.telegramKo || 0}, email ${r.emailKo || 0}.`,
         "Arriva ogni lunedì, anche vuoto: se manca, il server è fermo."].filter(Boolean),
     }),
     task: [...fare.map((x) => x.task).filter(Boolean), ...chiusure(m.sbloccate)],

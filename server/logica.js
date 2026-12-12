@@ -232,8 +232,9 @@ export const LIMITI = {
   avvisiInstallazioniPerGiorno: 20,
   avvisiSetupPerGiorno: 20,
   avvisiSegnalazioniPerGiorno: 30,
-  // Una data dichiarata dal client più vecchia di così diventa il giorno del server.
-  giorniIndietro: 7,
+  // Una data dichiarata dal client più vecchia di così si scarta e va nel contatore "vecchi". Fino al 12/12/2026 il limite
+  // era 7 e la data diventava il giorno del server: chi tornava dopo una pausa risultava attivo tutto insieme (#7503).
+  giorniIndietro: 60,
   guardieFrequenti: 5,
   // Le statistiche delle guardie contano solo installazioni viste in almeno tanti giorni diversi (#3507).
   giorniGuardie: 2,
@@ -367,6 +368,7 @@ export function validaLotto(dati, giornoServer) {
   if (!Array.isArray(eventi) || eventi.length === 0 || eventi.length > LIMITI.eventiPerLotto) return { motivo: "eventi mancanti o troppi" };
   const righe = [];
   let scartati = 0;
+  let vecchi = 0;
   const minimo = giorniFa(new Date(`${giornoServer}T12:00:00Z`), LIMITI.giorniIndietro);
   for (const e of eventi) {
     // Solo le chiavi proprie di EVENTI: "constructor" o "__proto__" non sono eventi.
@@ -376,13 +378,16 @@ export function validaLotto(dati, giornoServer) {
       scartati++;
       continue;
     }
-    // Un giorno nel futuro, troppo vecchio o malformato diventa il giorno del server.
-    const giorno = typeof e.giorno === "string" && GIORNO.test(e.giorno) && e.giorno <= giornoServer && e.giorno >= minimo
-      ? e.giorno : giornoServer;
+    // Un giorno nel futuro o malformato diventa il giorno del server; uno troppo vecchio si scarta e si conta.
+    const giorno = typeof e.giorno === "string" && GIORNO.test(e.giorno) && e.giorno <= giornoServer ? e.giorno : giornoServer;
+    if (giorno < minimo) {
+      vecchi++;
+      continue;
+    }
     righe.push({ giorno, installazione, versione: pubblica, sistema, evento: e.evento,
       valore: e.evento === "deriva" ? derivaPubblica(valore) : valore });
   }
-  return { righe, scartati, installazione };
+  return { righe, scartati, vecchi, installazione };
 }
 
 // Il contatto di chi segnala (10/11/2026): nome ed email che la persona ha dato una volta con `arturo contatto`,
@@ -666,17 +671,22 @@ const taskRotta = (installazione, tipo, giorno) =>
 const corto = (id) => id.slice(0, 8);
 const giorni = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
 
-// Da {installazione, prima, ultima} ai numeri della ritenzione. Per ogni soglia contano solo le
-// installazioni nate da almeno quei giorni: una nata ieri non può essere viva a 30 giorni.
+// Da {installazione, prima, persona} ai numeri della ritenzione: `persona` sono i giorni usati dalla persona (PERSONA in
+// archivio.js). Viva a n giorni vuol dire usata almeno un giorno fra n e n+6 dalla nascita. Fino al 12/12/2026 bastava un
+// evento qualsiasi dopo n giorni, anche una sessione aperta da sola mesi dopo (#7503). Per ogni soglia contano solo le
+// installazioni coi sette giorni già passati: una nata ieri non può essere viva a 30 giorni.
 // Dal 24/10/2026 anche la ritenzione ha la finestra di 30 giorni del blocco "Dove migliorare": per la soglia n
-// contano le installazioni nate fra n e n+30 giorni fa. Prima contava tutto lo storico, e le prime
+// contano le installazioni nate nei 30 giorni prima di n+6 giorni fa. Prima contava tutto lo storico, e le prime
 // installazioni di prova pesavano per sempre sul numero.
 export const FINESTRA = 30;
+const SETTIMANA = 6;  // da n a n+6: sette giorni
 export function ritenzione(righe, al) {
   const fuori = { nuove: righe.filter((x) => giorni(x.prima, al) < 7).length, soglie: [] };
   for (const n of RITENZIONE) {
-    const idonee = righe.filter((x) => giorni(x.prima, al) >= n && giorni(x.prima, al) < n + FINESTRA);
-    fuori.soglie.push({ giorni: n, idonee: idonee.length, vive: idonee.filter((x) => giorni(x.prima, x.ultima) >= n).length });
+    const fine = n + SETTIMANA;
+    const idonee = righe.filter((x) => giorni(x.prima, al) >= fine && giorni(x.prima, al) < fine + FINESTRA);
+    const viva = (x) => x.persona.some((g) => giorni(x.prima, g) >= n && giorni(x.prima, g) <= fine);
+    fuori.soglie.push({ giorni: n, idonee: idonee.length, vive: idonee.filter(viva).length });
   }
   return fuori;
 }
@@ -752,7 +762,7 @@ export function testoMigliorare(m) {
     "Aggiornamenti non applicati (versione, esito, volte):",
     ...righe(m.aggiornaStorti, (x) => `  ${x.versione}  ${x.valore}  ${x.n}`, "  nessuno"),
     "",
-    `Ritenzione: ${r.nuove} installazioni nuove negli ultimi 7 giorni. Per ogni soglia, le installazioni nate nei 30 giorni prima della soglia:`,
+    `Ritenzione: ${r.nuove} installazioni nuove negli ultimi 7 giorni. Viva dopo N giorni: la persona l'ha usata almeno un giorno fra N e N+6. Contano le nate nei 30 giorni prima:`,
     ...r.soglie.map((s) => `  vive dopo ${s.giorni} giorni: ${s.vive} su ${s.idonee} (${per(s.vive, s.idonee)})`),
     "",
     "Versioni di Claude Code (installazioni):",
@@ -834,6 +844,11 @@ export function testoBanchi(banchi) {
   ];
 }
 
+// La testata dei riepiloghi tiene a parte le installazioni di chi mantiene Arturo (12/12/2026, #7503): `installazioni` e
+// `sessioni` restano il totale, `interne` dice quante sono le sue.
+export const senzaInterne = (r, campo) => Math.max((r[campo] || 0) - ((r.interne || {})[campo] || 0), 0);
+const piuInterne = (r, campo) => ((r.interne || {})[campo] ? `, più ${r.interne[campo]} di chi mantiene Arturo` : "");
+
 export function testoRiepilogo(r, titolo, testa = []) {
   const elenco = (righe, vuoto = "nessuno") => righe.length ? righe.map((x) => `  ${x.n}  ${x.valore || "(vuoto)"}`).join("\n") : `  ${vuoto}`;
   const frequenti = r.guardieFrequenti
@@ -845,8 +860,8 @@ export function testoRiepilogo(r, titolo, testa = []) {
     "",
     ...testa,
     ...testoMigliorare(r.migliorare),
-    `Installazioni attive: ${r.installazioni}`,
-    `Sessioni: ${r.sessioni}`,
+    `Installazioni attive: ${senzaInterne(r, "installazioni")}${piuInterne(r, "installazioni")}`,
+    `Sessioni: ${senzaInterne(r, "sessioni")}${piuInterne(r, "sessioni")}`,
     "",
     "Config rotte:", elenco(r.config || [], "nessuna"),
     "", ...testoBanchi(r.banchi),
@@ -861,7 +876,7 @@ export function testoRiepilogo(r, titolo, testa = []) {
     ...frequenti,
     "", `Segnalazioni ricevute: ${r.segnalazioni}`,
     // I contatori senza id (24/10/2026): eventi fuori elenco scartati, avvisi ed email che non sono partiti.
-    "", `Eventi scartati perché fuori elenco: ${r.scartati || 0}`,
+    "", `Eventi scartati perché fuori elenco: ${r.scartati || 0}, perché più vecchi di ${LIMITI.giorniIndietro} giorni: ${r.vecchi || 0}`,
     `Avvisi non partiti: Telegram ${r.telegramKo || 0}, email ${r.emailKo || 0}`,
     "",
     ...testoUso(r.uso),
@@ -1065,7 +1080,8 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     const al = GIORNO.test(chiesto) ? chiesto : oggi(adesso);
     const da = url.searchParams.get("dal") || "";
     const dal = GIORNO.test(da) && da < al ? da : giorniFa(new Date(`${al}T12:00:00Z`), 30);
-    return risposta(200, { dal, al, installazioni: await archivio.uso(dal, al) });
+    const installazioni = await archivio.uso(dal, al);
+    return risposta(200, { dal, al, installazioni, tagliate: Math.max(await archivio.quante(al) - installazioni.length, 0) });
   }
   // Le segnalazioni, per la pagina privata di chi mantiene Arturo (27/10/2026): l'elenco senza testo, oppure una
   // segnalazione intera. Stesso token del riepilogo: senza, le email restavano l'unica traccia, e il testo si
@@ -1150,7 +1166,7 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     if (!await limite("eventi", request)) return risposta(429, { errore: "troppe richieste" });
     const { dati, errore } = await leggiJson(request, LIMITI.corpoEventi);
     if (errore) return errore;
-    const { righe, scartati, installazione, motivo } = validaLotto(dati, giorno);
+    const { righe, scartati, vecchi, installazione, motivo } = validaLotto(dati, giorno);
     if (motivo) return risposta(400, { errore: motivo });
     const gia = await archivio.contaEventi(installazione, giorno);
     if (gia + righe.length > LIMITI.eventiPerGiorno) return risposta(429, { errore: "troppi eventi oggi" });
@@ -1173,6 +1189,7 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     // Gli scartati si contano per giorno, senza l'id: dicono quanti eventi arrivano da client modificati o
     // non allineati. Si contano dopo i tetti, così un lotto rimandato dopo un 429 non conta due volte.
     if (scartati) await archivio.incrementa(giorno, "scartati", scartati);
+    if (vecchi) await archivio.incrementa(giorno, "vecchi", vecchi);
     if (!righe.length) return risposta(200, { accettati: 0, scartati });
     await archivio.scriviEventi(righe, adesso.toISOString());
     if (nuova && await archivio.incrementa(giorno, "avviso-installazione") <= LIMITI.avvisiInstallazioniPerGiorno) {

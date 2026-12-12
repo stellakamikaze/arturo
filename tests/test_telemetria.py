@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""M01-M20, M26-M30: la telemetria di Arturo (bin/telemetria.py) e il canale diretto di /segnala.
+"""M01-M20, M26-M32: la telemetria di Arturo (bin/telemetria.py) e il canale diretto di /segnala.
 
 Ogni caso gira con una HOME finta e un server HTTP finto su 127.0.0.1 (ARTURO_TELEMETRIA_URL):
 niente parte mai verso il server vero. Sulla base db96709, prima della telemetria, ogni controllo
@@ -15,6 +15,13 @@ M29 (18/11/2026, #6090): prima della risposta alla domanda della FASE 0 di /setu
 restano in coda, il sì (accendi) li manda, il no (spegni) li cancella; le segnalazioni in attesa partono come prima.
 Le installazioni di prima (setup finito o a metà, una scelta di accendi o spegni, un clone nato prima del 16/10)
 continuano a mandare, e si riconoscono una volta sola.
+
+M31 (12/12/2026, #7503): col plugin un ~/.claude già sotto git è il repository della persona, non il clone di Arturo: la
+sua età non vale come risposta. Una risposta dedotta così si toglie una volta e la domanda torna; resta a chi è passato
+dal clone al plugin, a chi ha finito /setup e a chi ha risposto. Un reflog vuoto non è una prova.
+
+M32 (12/12/2026, #7503): l'avvio che dice cosa esce non manda gli eventi, quello dopo sì; un avvio senza persona
+(claude -p, SDK) non stampa l'avviso, non lo consuma e, finché nessuno l'ha letto, non manda.
 
 M30 (revisione del 22/11/2026, A6): il sì del giudice dei permessi su una conferma di una guardia diventa `giudicata`.
 
@@ -736,6 +743,7 @@ def test_m29(repo: Path) -> None:
         srv.richieste.clear()
         vecchia = Lab(repo, srv, risposta=False)
         prepara(vecchia)
+        vecchia.arturo("telemetria", "avvio")  # dice cosa esce (M32)
         vecchia.arturo("telemetria", "avvio")
         assert ("sessione", "clone") in _aspetta_eventi(srv, 30), \
             f"M29 un'installazione di prima ({nome}) smette di mandare: {_eventi_partiti(srv)} {vecchia.stato()}"
@@ -751,11 +759,89 @@ def test_m29(repo: Path) -> None:
         f"M29 un clone nuovo col reflog scaduto manda senza risposta: {_eventi_partiti(srv)} {recente.coda()}"
 
 
+def _plugin(repo: Path, lab: Lab, *argomenti: str, **env) -> subprocess.CompletedProcess:
+    """telemetria.py dalla cache dei plugin della HOME finta: fuori da git e col suo plugin.json, quindi forma "plugin"."""
+    copia = lab.home / ".claude" / "plugins" / "cache" / "arturo" / "arturo" / "0.2.33"
+    if not copia.exists():
+        for nome in ("bin", "hooks"):
+            shutil.copytree(repo / nome, copia / nome, ignore=shutil.ignore_patterns("__pycache__"))
+        (copia / ".claude-plugin").mkdir()
+        (copia / ".claude-plugin" / "plugin.json").write_text('{"name": "arturo", "version": "0.2.33"}', encoding="utf-8")
+    return subprocess.run([sys.executable, "-B", str(copia / "bin" / "telemetria.py"), *argomenti], capture_output=True,
+                          text=True, encoding="utf-8", errors="replace", env=dict(lab.env, **env), timeout=60)
+
+
+def _scrivi_stato(lab: Lab, **campi) -> None:
+    f = lab.home / ".claude" / "session-env" / "telemetria.json"
+    f.parent.mkdir(exist_ok=True)
+    f.write_text(json.dumps(campi), encoding="utf-8")
+
+
+def test_m31(repo: Path) -> None:
+    srv = Server()
+    persona = Lab(repo, srv, risposta=False)
+    _clone(persona, "2026-01-10")  # i dotfile della persona, più vecchi del 16/10/2026
+    for _ in range(2):
+        _plugin(repo, persona, "avvio")
+    assert "ultimo_tentativo" not in persona.stato() and not persona.stato().get("risposta"), \
+        f"M31 il repository della persona vale come risposta: {persona.stato()}"
+    assert [e["valore"] for e in persona.coda()] == ["plugin", "plugin"], f"M31 la prova non gira dal plugin: {persona.coda()}"
+    # Chi ha già quella risposta la perde una volta, e l'avvio gliela chiede.
+    dedotta = {"risposta": "2026-12-01 dedotta da clone nato prima del 16/10/2026", "risposta_cercata": True, "avviso": "2026-12-01",
+               "avviso_promessa": 13}
+    _scrivi_stato(persona, **dedotta)
+    muto = _plugin(repo, persona, "avvio", CLAUDE_CODE_ENTRYPOINT="sdk-cli").stdout
+    uno, due = (_plugin(repo, persona, "avvio", CLAUDE_CODE_ENTRYPOINT="cli").stdout for _ in range(2))
+    assert "TELEMETRIA" not in muto and "telemetria accendi" in uno and "telemetria accendi" not in due, \
+        f"M31 la domanda non torna una volta sola a una persona: {muto!r} {uno!r} {due!r}"
+    assert "ultimo_tentativo" not in persona.stato(), f"M31 la risposta dedotta dal repository della persona resta: {persona.stato()}"
+    _plugin(repo, persona, "accendi")
+    _plugin(repo, persona, "avvio")
+    assert _aspetta_eventi(srv, 30), "M31 dopo il sì la coda non parte"
+    # Chi ha finito /setup resta, per quel motivo; chi è passato dal clone al plugin anche.
+    finito = Lab(repo, srv, risposta=False)
+    _scrivi_stato(finito, **dedotta)
+    (finito.home / ".claude" / "data").mkdir()
+    (finito.home / ".claude" / "data" / "setup-fatto").write_text("2026-11-02\n", encoding="utf-8")
+    _plugin(repo, finito, "avvio")
+    assert "setup-fatto" in finito.stato().get("risposta", ""), f"M31 chi ha finito /setup perde la risposta: {finito.stato()}"
+    migrato = Lab(repo, srv, risposta=False)
+    _scrivi_stato(migrato, **dedotta)
+    copia = migrato.home / ".claude-arturo-clone-20261201-100000"
+    copia.mkdir()
+    (copia / "migra.json").write_text(json.dumps({"passi": ["copia", "fuori"]}), encoding="utf-8")
+    _plugin(repo, migrato, "avvio")
+    assert migrato.stato().get("risposta") == dedotta["risposta"], f"M31 chi è passato dal clone perde la risposta: {migrato.stato()}"
+    # Un clone col reflog vuoto non dice quando è nato.
+    vuoto = Lab(repo, srv, risposta=False)
+    _clone(vuoto)
+    subprocess.run(["git", "-C", str(vuoto.home / ".claude"), "reflog", "expire", "--expire=now", "--all"], check=True, capture_output=True)
+    vuoto.arturo("telemetria", "avvio")
+    assert not vuoto.stato().get("risposta"), f"M31 un reflog vuoto vale come risposta: {vuoto.stato()}"
+
+
+def test_m32(repo: Path) -> None:
+    srv = Server()
+    lab = Lab(repo, srv)
+    _scrivi_stato(lab, avviso="2026-11-01", avviso_promessa=1, **SI)
+    lab.env["CLAUDE_CODE_ENTRYPOINT"] = "sdk-cli"
+    r = lab.arturo("telemetria", "avvio")
+    assert "TELEMETRIA" not in r.stdout and lab.stato().get("avviso_promessa") == 1, f"M32 un claude -p consuma l'avviso: {r.stdout!r} {lab.stato()}"
+    assert "ultimo_tentativo" not in lab.stato(), "M32 un claude -p manda prima che la persona legga cosa esce"
+    lab.env["CLAUDE_CODE_ENTRYPOINT"] = "cli"
+    r = lab.arturo("telemetria", "avvio")
+    assert "Cosa esce è cambiato" in r.stdout, f"M32 la persona non riceve l'avviso: {r.stdout!r}"
+    assert _aspetta_eventi(srv, 3) == [] and "ultimo_tentativo" not in lab.stato(), f"M32 l'avvio che avvisa manda già gli eventi: {srv.richieste}"
+    r = lab.arturo("telemetria", "avvio")
+    assert "TELEMETRIA" not in r.stdout and _aspetta_eventi(srv, 30), f"M32 all'avvio dopo gli eventi non partono: {r.stdout!r} {lab.stato()}"
+
+
 TESTS = {"M01": test_m01, "M02": test_m02, "M03": test_m03, "M04": test_m04, "M05": test_m05,
          "M06": test_m06, "M07": test_m07, "M08": test_m08, "M09": test_m09, "M10": test_m10,
          "M11": test_m11, "M12": test_m12, "M13": test_m13, "M14": test_m14, "M15": test_m15,
          "M16": test_m16, "M17": test_m17, "M18": test_m18, "M19": test_m19, "M20": test_m20,
-         "M26": test_m26, "M27": test_m27, "M28": test_m28, "M29": test_m29, "M30": test_m30}
+         "M26": test_m26, "M27": test_m27, "M28": test_m28, "M29": test_m29, "M30": test_m30,
+         "M31": test_m31, "M32": test_m32}
 
 
 def main() -> int:
