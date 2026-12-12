@@ -349,6 +349,7 @@ def test_rv07(repo: Path) -> int:
             ("chiave in una sottocartella", f"{h}/.ssh/chiavi/github", "ask"),
             ("barra doppia", f"{h}/.ssh//github", "ask"),
             ("config in config.d", f"{h}/.ssh/config.d/lavoro", "silent"),
+            ("chiave dentro config.d", f"{h}/.ssh/config.d/id_ed25519", "ask"),
         ]
         return 1 + verifica("RV07", casi, lambda c: _leggi(repo, c, home, temp))
 

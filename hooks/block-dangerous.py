@@ -4797,6 +4797,9 @@ def _segreto_di_progetto(percorso: str) -> bool:
         # `service-account-tools/package.json`: la coda attraversa la barra, e il segreto è solo un nome di file
         if "/" in m.group(1) and re.match(r"service-account|client_secret", m.group(1), re.IGNORECASE):
             continue
+        # I pezzi della config ssh in ~/.ssh/config.d si leggono come config: una chiave lì dentro resta un segreto.
+        if m.group(0).lstrip("/").lower().startswith(".ssh/") and re.search(r"(?:^|/)\.ssh/config\.d/", dritto, re.IGNORECASE):
+            continue
         return not _pem_pubblico(percorso)
     return False
 
