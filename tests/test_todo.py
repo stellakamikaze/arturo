@@ -59,6 +59,9 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from testi_comandi import testo_readme  # noqa: E402
+
 BASH = shutil.which("bash") or "bash"
 OGGI = "2026-10-03"  # un sabato
 GIT_ENV = {
@@ -368,7 +371,7 @@ def test_t11(repo: Path) -> None:
         "T11 /inizio ricrea i task con TaskCreate invece di leggere l'archivio"
     skill = read(repo / "skills" / "todo" / "SKILL.md")
     assert "ricordami" in skill and "python3 ~/.claude/bin/arturo todo" in skill, "T11 skill todo"
-    readme = read(repo / "README.md")
+    readme = testo_readme(repo)
     assert "bin/arturo" in readme, "T11 il README non racconta la CLI"
     vere = len([d for d in (repo / "skills").iterdir() if (d / "SKILL.md").is_file()])
     scritti = re.findall(r"\*\*(\d+) skill\*\*", readme) + re.findall(r"^skills/\s+(\d+) skill", readme, re.M)

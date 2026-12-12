@@ -50,14 +50,14 @@ NOME = "arturo"
 CARTELLE = ["agents", "bin", "docs", "firme", "hooks", "output-styles", "scripts", "shared", "skills", "tools"]
 # data/transito.paths: l'elenco dei path del ramo sync, che bin/sync_transito.py legge accanto a sé (0.2.24 non
 # l'aveva, e lo script installato non trovava nessun path di transito: #6621, 24/11/2026).
-FILE = ["LICENSE", "NOVITA.md", "PRODUCT.md", "README.md", "ROADMAP.md", "SECURITY.md", "package.json",
+FILE = ["LICENSE", "NOVITA.md", "PRODUCT.md", "README.md", "ROADMAP.md", "SECURITY.md", "VERSIONI.md", "package.json",
         "data/transito.paths"]
 IGNORA = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store", "node_modules")
 # Cartelle e file di ~/.claude che nel clone sono codice di Arturo e nel plugin stanno nella sua cartella.
 # output-styles resta fuori: nei testi ~/.claude/output-styles/ è la cartella degli stili della persona
 # (review del 7/11/2026, finding 78).
 CODICE = ("bin", "hooks", "shared", "tools", "scripts", "docs", "firme", "agents",
-          "commands", "tests", "NOVITA.md", "README.md")
+          "commands", "tests", "NOVITA.md", "README.md", "VERSIONI.md")
 # Un rimando a shared/ o docs/ senza ~/.claude davanti il pacchetto non lo riscrive: col plugin non si trova
 # (finding 77). Vale tra i backtick, dove un testo dà un percorso da aprire.
 RELATIVO = re.compile(r"(?<![\w/~$}.-])`(?:shared|docs)/[\w.-]")

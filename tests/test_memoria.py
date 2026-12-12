@@ -711,7 +711,7 @@ def test_y16(repo: Path) -> None:
         assert parola in testo, f"Y16 docs/memoria.md non dice \"{parola}\""
     # docs/privacy.md riceve la sezione Memoria con la bozza nuova della privacy (#5267, S6): fino al
     # sì di Federico la sezione sta nella bozza, e qui non si controlla.
-    for file in ("README.md", "docs/strati.md", "docs/come-e-fatto.md"):
+    for file in ("docs/riferimento.md", "docs/strati.md", "docs/come-e-fatto.md"):
         assert "memoria.md" in (repo / file).read_text(encoding="utf-8"), f"Y16 {file} non rimanda a docs/memoria.md"
 
 

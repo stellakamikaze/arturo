@@ -13,6 +13,23 @@ modo di lavorare.
 
 ---
 
+## 2026-12-12 — Arturo pesa meno
+
+**Cosa cambia**:
+- Con centinaia di note in memoria, un messaggio lungo o un testo incollato faceva aspettare Claude fino a 2 secondi.
+  Ora la ricerca dura circa 3 decimi e propone le stesse note.
+- Dopo ogni modifica parte in background un solo processo Python al posto di quattro.
+- `/aggiorna` legge un terzo del testo di prima, se hai Arturo come plugin.
+- `/novita`, quando hai molto arretrato, parte dalle versioni: pochi temi, non cento voci.
+- `/proponi` ora trova le tue skill anche col plugin.
+- Il README è quasi dimezzato. Il catalogo tecnico sta in `docs/riferimento.md`, e tre punti ora sono precisi: i
+  file del plugin non si modificano, la sincronizzazione fra computer vale per chi ha già un suo repository, e i dati
+  d'uso non partono finché non rispondi in `/setup`.
+
+**Il principio dietro**: uno strumento che cresce ogni giorno va anche alleggerito, senza togliere niente di ciò che usi.
+
+---
+
 ## 2026-12-12 — Il primo avvio non si perde più per strada
 
 **Cosa cambia**:

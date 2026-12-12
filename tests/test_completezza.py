@@ -10,6 +10,9 @@ import argparse
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from testi_comandi import testo_readme  # noqa: E402
+
 
 def read(path: Path) -> str:
     return path.read_text(encoding="utf-8")
@@ -23,13 +26,13 @@ def test_k1(repo: Path) -> None:
 
 
 def test_k2(repo: Path) -> None:
-    readme = read(repo / "README.md")
+    readme = testo_readme(repo)
     assert "regex `INTERNAL`" not in readme, "K2 il README cita la regex INTERNAL, che non esiste piu'"
     assert "INTERNAL_HOSTS" in readme, "K2 il README non dice dove aggiungere un host interno"
 
 
 def test_k3(repo: Path) -> None:
-    readme = read(repo / "README.md")
+    readme = testo_readme(repo)
     for promessa in ('"non eseguibile"', "WARN su `MEMORY.md`", "serve `gtimeout`"):
         assert promessa not in readme, f"K3 il README descrive un controllo che audit.sh non fa: {promessa}"
 

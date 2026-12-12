@@ -28,6 +28,9 @@ TOLTI = ("menu-contesto", "agent-flow", "blast-radius", "riscrivi-bash")
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import igiene  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from testi_comandi import testo_readme  # noqa: E402
+
 PERCORSO_MACCHINA = re.compile(r"/Users/")
 
 
@@ -89,7 +92,7 @@ def test_p03(repo: Path) -> None:
 
 
 def test_p08(repo: Path) -> None:
-    readme = (repo / "README.md").read_text(encoding="utf-8")
+    readme = testo_readme(repo)
     mancanti = [m for m in MOD if f"skills/arturo/hooks/{m}/" not in readme]
     assert not mancanti, f"P08 il README non nomina {mancanti}"
 

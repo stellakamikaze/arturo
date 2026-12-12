@@ -47,6 +47,9 @@ PAROLE = {9: "Nove", 10: "Dieci", 11: "Undici", 12: "Dodici"}
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from salti_windows import cartella_prova  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from testi_comandi import testo_readme  # noqa: E402
+
 
 def read(path: Path) -> str:
     return path.read_text(encoding="utf-8") if path.is_file() else ""
@@ -63,7 +66,7 @@ def test_rl01(repo: Path) -> None:
 
 
 def test_rl02(repo: Path) -> None:
-    readme = read(repo / "README.md")
+    readme = testo_readme(repo)
     comandi = len(list((repo / "commands").glob("*.md")))
     assert f"**{comandi} slash command**" in readme and f"{comandi} slash command (" in readme, \
         f"RL02 il README non conta {comandi} slash command"
@@ -300,7 +303,7 @@ STRUMENTI = ("aspetto_valori.py", "avvio-fetch.py", "avvio_passi.py", "controlla
 def test_rl10(repo: Path) -> None:
     # Review del 7/11/2026, finding 106: il README contava 4 strumenti con 38 file in hooks/, e metteva fra le skill
     # una voce senza cartella.
-    readme = read(repo / "README.md")
+    readme = testo_readme(repo)
     file = sorted(f.name for f in (repo / "hooks").iterdir() if f.is_file() and f.suffix in (".py", ".sh", ".js"))
     guardie = len(file) - len(STRUMENTI)
     assert set(STRUMENTI) <= set(file), f"RL10 strumenti che non stanno in hooks/: {sorted(set(STRUMENTI) - set(file))}"

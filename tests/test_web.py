@@ -43,6 +43,9 @@ from concurrent.futures import ThreadPoolExecutor
 from html.parser import HTMLParser
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from testi_comandi import testo_readme  # noqa: E402
+
 OGGI = "2026-10-03"  # un sabato
 VIETATI_JS = ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function",
               'setAttribute("style"', "setAttribute('style'")
@@ -812,7 +815,7 @@ def test_w15(repo: Path) -> None:
         assert "deciso" in c.todo("aiuto").stdout, "W15 l'aiuto dei todo non cita deciso"
     skill = read(repo / "skills" / "todo" / "SKILL.md")
     assert "arturo web" in skill and "deciso" in skill and "run_in_background" in skill, "W15 la skill todo"
-    readme = read(repo / "README.md")
+    readme = testo_readme(repo)
     # L'albero descrive bin/ una volta, come cartella (T11): la pagina sta nel testo, accanto alla CLI.
     assert "`arturo web`" in readme and "arturo todo aiuto`. Se chiedi di vederli in una pagina" in readme, \
         "W15 il README non racconta la pagina accanto alla CLI dei todo"

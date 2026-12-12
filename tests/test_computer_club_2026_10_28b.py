@@ -373,6 +373,21 @@ def test_cc15(repo: Path) -> None:
                            env=env, cwd=str(home), timeout=60)
     assert "mia" not in r.stdout, f"CC15 senza git ogni skill risulta tua: {r.stdout!r}"
     assert r.returncode != 0 and "NON SO" in r.stderr, f"CC15 senza git il blocco non dice NON SO: {r.returncode} {r.stderr!r}"
+    # Col plugin (#7503, 12/12/2026) diceva sempre NON SO: le skill della config si elencano, e si chiede di chi sono.
+    with tempfile.TemporaryDirectory(prefix="arturo-cc15-") as tmp:
+        home, codice, config = Path(tmp) / "home", Path(tmp) / "plugin", Path(tmp) / "altra-config"
+        home.mkdir()
+        for parte in ("bin", "hooks"):
+            shutil.copytree(repo / parte, codice / parte)
+        (config / "skills" / "verbale").mkdir(parents=True)
+        (config / "skills" / "verbale" / "SKILL.md").write_text("---\nname: verbale\n---\n", encoding="utf-8")
+        env = dict(os.environ, HOME=str(home), USERPROFILE=str(home), ARTURO_TELEMETRIA="0", CLAUDE_CONFIG_DIR=str(config))
+        env.pop("ARTURO_RADICE", None)
+        # Il pacchetto scrive il percorso del plugin al posto di ~/.claude/bin (bin/impacchetta.py).
+        r = subprocess.run([sys.executable, "-"], input=blocco.replace("~/.claude/bin", (codice / "bin").as_posix()),
+                           capture_output=True, text=True, encoding="utf-8", env=env, cwd=str(home), timeout=60)
+    assert r.returncode == 0 and "DA CHIEDERE" in r.stdout and "verbale" in r.stdout.splitlines(), \
+        f"CC15 col plugin /proponi non trova la skill della persona: {r.returncode} {r.stdout!r} {r.stderr!r}"
 
 
 def test_cc16(repo: Path) -> None:

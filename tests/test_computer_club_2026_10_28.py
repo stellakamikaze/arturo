@@ -43,6 +43,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from server_locale import ServerLocale  # noqa: E402
 from salti_windows import dichiara  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from testi_comandi import testo_readme  # noqa: E402
+
 NODE = shutil.which("node") or "node"
 
 
@@ -107,7 +110,7 @@ def test_cc03(repo: Path) -> None:
     assert voci == attese, f"CC03 le voci della skill concetti sono {voci}"
     assert len(re.findall(r"^In Arturo:", testo, re.M)) == len(attese), "CC03 una voce non dice dove trovi la cosa in Arturo"
     skill = len(list((repo / "skills").glob("*/SKILL.md")))
-    readme = read(repo / "README.md")
+    readme = testo_readme(repo)
     assert f"**{skill} skill**" in readme and f"{skill} skill (+ regole" in readme, \
         f"CC03 il README non conta {skill} skill"
 

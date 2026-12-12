@@ -294,7 +294,10 @@ def test_tf05(repo: Path) -> None:
     deriva = _carica_da(repo / "hooks" / "deriva.py", "deriva_tf05")
     dichiarati = deriva.hook_dichiarati(json.loads(read(repo / "settings.json")))
     lato_server = set(re.findall(r'"([^"]+)"', hook))
-    assert lato_server == dichiarati, f"TF05 hook della deriva diversi fra server e settings.json: {sorted(lato_server ^ dichiarati)}"
+    # Dal 12/12/2026 (#7503) li lancia hub.py: i client di prima mandano ancora il nome, e il server lo tiene.
+    usciti = {"melchior-postwrite.py", "scoperta-indice.py"}
+    assert lato_server - usciti == dichiarati - usciti, \
+        f"TF05 hook della deriva diversi fra server e settings.json: {sorted((lato_server ^ dichiarati) - usciti)}"
 
 
 def _combacia(matcher, strumento: str) -> bool:

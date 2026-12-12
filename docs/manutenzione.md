@@ -93,7 +93,7 @@ Una modifica è pronta per il rilascio quando passano tutte e quattro le cose:
    GS11): su un Mac PyYAML installato con `pip --user` sta sotto la HOME (22/11/2026, #6426).
    Un banco nuovo dichiara un salto solo con `dichiara()`, mai con una stampa sua.
    Un commit che insegna a una guardia un programma o un percorso nuovo aggiorna, nello stesso commit, il
-   `PATTERN_*` del pre-filtro che la chiama (`hooks/prefiltro_bash.py`, poi `genera`), il docstring della guardia e la sua riga nel README. Il ritardo si
+   `PATTERN_*` del pre-filtro che la chiama (`hooks/prefiltro_bash.py`, poi `genera`), il docstring della guardia e la sua riga in `docs/riferimento.md`. Il ritardo si
    era ripetuto su due commit di fila (#5261 e #5262); GC08 e GC10 di `test_guardie_cieche_2026_11_11.py`
    controllano la parte che si può controllare (#5361).
    **Il profilo pulito** (revisione del 4/12/2026, mossa 4). `tests/test_profilo_pulito.py` fa il giro di una
