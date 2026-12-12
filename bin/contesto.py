@@ -52,7 +52,7 @@ sys.path.insert(0, str(QUI))
 import todo_store as ts  # noqa: E402
 import riporti  # noqa: E402
 sys.path.append(str(Path(os.path.realpath(__file__)).parent.parent / "hooks"))
-from radici import radice_orsa  # noqa: E402
+from radici import SENZA_PROGETTO, radice_orsa  # noqa: E402
 
 GIORNI = 14
 GIORNI_SCADENZE = 7
@@ -64,6 +64,8 @@ MAX_RIPARTENZA = 700
 MAX_CARATTERI = 28000
 PAROLE_COMPITO = 4  # da quante parole un testo senza progetto è un compito e non un nome
 SALVATO_AUTO = "- Salvato: in automatico"  # la marca di bin/salva-automatico.py
+MAX_RISPOSTA = 920  # la testa e la coda dell'ultima risposta che salva-automatico.py tiene
+MAX_SENZA_PROGETTO = 3  # i lavori senza progetto che l'avvio nomina
 ETICHETTE = {"tu": "TOCCA A TE", "decidi": "DECIDI TU, POI FACCIO IO", "io": "FACCIO IO", "fermo": "FERMO"}
 
 
@@ -172,14 +174,14 @@ def handoff_di(s: str) -> list:
 
 
 def nomi_noti() -> set:
-    """Le cartelle dei progetti e quelle degli handoff."""
+    """Le cartelle dei progetti e quelle degli handoff, senza quella dei lavori che un progetto non ce l'hanno."""
     nomi = set()
     for d in (base_progetti(), handoff_dir()):
         try:
             nomi.update(p.name for p in d.iterdir() if p.is_dir() and not p.name.startswith("."))
         except OSError:
             continue
-    return nomi
+    return nomi - {SENZA_PROGETTO}
 
 
 def nomi_vecchi() -> dict:
@@ -350,6 +352,9 @@ def sezione_handoff(elenco: list, giorni: int, ir) -> list:
                 voci = [r.strip() for r in ir.sezione(testo, sez).splitlines() if r.strip()]
                 if voci:
                     righe.append(f"    {sez}: " + " · ".join(corto(v, 200) for v in voci[-5:]))
+            risposta = ir.sezione(testo, "Ultima risposta di Arturo").strip().lstrip("> ")
+            if risposta:
+                righe.append(f"    Ultima risposta di Arturo: {corto(risposta, MAX_RISPOSTA)}")
         corpo = ir.sezione(testo, "Ripartenza") or ir.sezione(testo, "Cosa stavamo facendo")
         corpo = "\n".join(r for r in corpo.splitlines() if not re.match(r"^\s*\**Prossimo passo", r))
         if corpo.strip():
@@ -790,17 +795,47 @@ def quando(data: str, ora: str) -> str:
     return f"{giorno} alle {ora}"
 
 
+def righe_senza_progetto(cartella: Path | None = None) -> list:
+    """I lavori chiusi senza /fine fuori da un progetto negli ultimi GIORNI_AVVIO giorni (#7504), dal più recente:
+    tutti, o solo quelli fatti in `cartella`. Una riga d'apertura e una per lavoro, al massimo MAX_SENZA_PROGETTO."""
+    limite = (ts.oggi() - dt.timedelta(days=GIORNI_AVVIO)).isoformat()
+    ir, righe = modulo_index(), []
+    for _, data, ora, percorso in handoff_di(SENZA_PROGETTO):
+        if data < limite or len(righe) >= MAX_SENZA_PROGETTO:
+            break
+        try:
+            testo = percorso.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        m = re.search(r"(?m)^- Cartella: (.+)$", testo)
+        dove = m.group(1).strip() if m else ""
+        if cartella is not None:
+            try:
+                if not dove or Path(os.path.expanduser(dove)).resolve() != cartella:
+                    continue
+            except OSError:
+                continue
+        voci = [r.strip() for r in ir.sezione(testo, "Ultime richieste").splitlines() if r.strip()]
+        ultima = f', ultima richiesta "{corto(re.sub(r"^[0-9]+[.] ", "", voci[-1]), 120)}"' if voci else ""
+        righe.append(f"  - {quando(data, ora)}{f' in {dove}' if dove else ''}{ultima}: {percorso}")
+    if not righe:
+        return []
+    return ["SENZA PROGETTO: lavori recenti chiusi senza /fine e salvati da Arturo. Se la persona ne riprende uno, "
+            "leggi il suo file prima di rispondere.", *righe]
+
+
 def righe_avvio() -> list:
     """Le righe di hooks/session-start.sh per la sessione aperta senza /inizio (segnalazione n. 70, #5599).
 
     Il progetto è quello della cartella in cui parte la sessione, anche da un suo worktree. Una riga se ha un
     handoff degli ultimi GIORNI_AVVIO giorni, una se ha todo di Claude fermi da più di GIORNI_FERMI giorni.
     Niente rete: con la fonte esterna dei todo la seconda riga non esce. Nella home e nella base dei progetti
-    non esce niente. Sola lettura, come il resto del contesto.
+    escono gli ultimi lavori senza progetto, in una cartella che non è un progetto quelli fatti lì (#7504). Sola
+    lettura, come il resto del contesto.
     """
     cwd, home, pb = Path.cwd().resolve(), Path.home().resolve(), base_progetti()
     if cwd in (home, pb.resolve() if pb.exists() else pb):
-        return []
+        return righe_senza_progetto()
     esterna = ts.comando_fonte()
     todo = {} if esterna else ts.carica()[0]
     for cartella in cartelle_avvio(cwd):
@@ -809,7 +844,7 @@ def righe_avvio() -> list:
         if s and (elenco or any(t["progetto"] == s for t in todo.values())):
             break
     else:
-        return []
+        return righe_senza_progetto(cwd)
     righe = []
     limite = (ts.oggi() - dt.timedelta(days=GIORNI_AVVIO)).isoformat()
     if elenco and elenco[0][1] >= limite:
@@ -912,6 +947,8 @@ def main(argv: list) -> int:
         simili = candidati(nome)
         print("Progetti simili: " + (", ".join(simili) if simili else "nessuno"))
         print(f"Cercato in: ./  {base_progetti()}/  ~/Documents/  ~/Projects/  ~/")
+        for r in righe_senza_progetto() if contenitore and not rotazione else []:
+            print(r)
         return 2
 
     ir = modulo_index()

@@ -7,9 +7,10 @@ in ~/.claude/data/handoffs/<slug>/ un handoff col nome solito (HANDOFF_<AAAA-MM-
 "- Salvato: in automatico". Il nome solito serve: /inizio, la retention e l'indice lo contano come un handoff
 normale, e il primo /fine vero lo riscrive al posto suo (commands/fine.md, FASE 4).
 
-Cosa entra: le ultime richieste della persona, i file scritti (come inventario-sessione.py), il lavoro aperto
-della sessione (TodoWrite, TaskCreate e TaskUpdate), branch e ultimo commit. Una richiesta con un possibile
-segreto o una frase da injection non entra: lo dice lo scanner della memoria (hooks/memory-write-scanner.py).
+Cosa entra: le ultime richieste della persona, l'ultima risposta di Arturo (testa e coda), i file scritti (come
+inventario-sessione.py), il lavoro aperto della sessione (TodoWrite, TaskCreate e TaskUpdate), branch e ultimo
+commit. Un testo con un possibile segreto o una frase da injection non entra: lo dice lo scanner della memoria
+(hooks/memory-write-scanner.py). Fino al 12/12/2026 la risposta mancava, e con lei il risultato del lavoro (#7504).
 La tabella Task Pendenti dice "Nessun task pendente nuovo": il gate dell'handoff resta verde, e i todo veri
 restano nell'archivio.
 
@@ -21,8 +22,12 @@ Non scrive niente quando:
   - il transcript non ha né una richiesta scritta dalla persona né un file scritto;
   - la sessione è headless (claude -p: entrypoint sdk-*);
   - la memoria è spenta (ARTURO_MEMORIA=0 o "accesa": false nelle impostazioni);
-  - la cartella non è un progetto (né git né CLAUDE.md), o è la home o la cartella dei progetti, senza un
-    /inizio <nome> nella sessione che porti a un progetto con handoff.
+  - la sessione sta fuori da un progetto e non ha né un file scritto né una richiesta di almeno quattro parole.
+
+Fuori da un progetto (né git né CLAUDE.md, o la home o la cartella dei progetti, senza un /inizio <nome> che porti
+a un progetto con handoff) l'handoff va in data/handoffs/senza-progetto/, con la riga "- Cartella: <percorso>".
+Restano gli ultimi 30 automatici, gli altri passano nel cestino degli handoff. Fino al 12/12/2026 quel lavoro non
+lasciava niente (#7504).
 Un secondo giro della stessa sessione riscrive il suo handoff automatico: nessun doppione. Due giri insieme
 (un congedo da Volta ne lancia più d'uno) passano uno alla volta, con una chiave per sessione (#5784).
 
@@ -52,11 +57,16 @@ from pathlib import Path
 QUI = Path(os.path.realpath(__file__)).parent
 sys.path.insert(0, str(QUI))
 sys.path.append(str(QUI.parent / "hooks"))
-from radici import radice_orsa  # noqa: E402
+from radici import SENZA_PROGETTO, radice_orsa  # noqa: E402
 
 MARCA = "- Salvato: in automatico"
+# Un automatico che il /fine di un'altra sessione ha fatto suo (bin/fine-assorbi.py): qui non si riscrive.
+ASSORBITO = "- Assorbito da /fine"
 MAX_RICHIESTE = 5
 MAX_RICHIESTA = 240
+TESTA_RISPOSTA = 600  # caratteri tenuti dell'ultima risposta: l'esito sta in testa, la domanda aperta in coda
+CODA_RISPOSTA = 300
+MAX_SENZA_PROGETTO = 30
 MAX_FILE = 30
 CHIAVE_ATTESA = 60  # secondi che un giro aspetta la chiave della sessione tenuta da un altro giro
 CHIAVE_VECCHIA = 300  # una chiave più vecchia l'ha lasciata un giro morto: si toglie
@@ -172,8 +182,22 @@ def e_fine(r: dict) -> bool:
     return isinstance(c, str) and bool(FINE.search(c))
 
 
+def testo_risposta(r: dict) -> str:
+    """Il testo che Arturo ha scritto alla persona in un record, o "": un subagent, un errore dell'API e i
+    messaggi messi dal programma non sono una risposta."""
+    if r.get("type") != "assistant" or r.get("isSidechain") or r.get("isApiErrorMessage"):
+        return ""
+    m = r.get("message")
+    if not isinstance(m, dict) or m.get("model") == "<synthetic>":
+        return ""
+    c = m.get("content")
+    if isinstance(c, list):
+        c = "\n".join(str(x.get("text") or "") for x in c if isinstance(x, dict) and x.get("type") == "text")
+    return c.strip() if isinstance(c, str) else ""
+
+
 def leggi_transcript(path: Path) -> dict:
-    richieste, todo, task, attesi, headless, sid = [], {}, {}, {}, False, ""
+    richieste, todo, task, attesi, headless, sid, risposta = [], {}, {}, {}, False, "", ""
     # Il lavoro dopo l'ultimo /fine: la persona usa /fine anche a metà, come salvataggio, e poi continua.
     fine_visto, richieste_dopo, file_dopo = False, [], []
     for r in righe(path):
@@ -186,6 +210,7 @@ def leggi_transcript(path: Path) -> dict:
         if t:
             richieste.append(t)
             richieste_dopo.append(t)
+        risposta = testo_risposta(r) or risposta
         m = r.get("message")
         if not isinstance(m, dict) or not isinstance(m.get("content"), list):
             continue
@@ -220,7 +245,7 @@ def leggi_transcript(path: Path) -> dict:
                     task[n.group(1)] = (titolo, "pending")
     aperti = [f"{t} ({s.replace('_', ' ')})" for t, s in list(todo.values()) + list(task.values())
               if t and s not in ("completed", "deleted")]
-    return {"richieste": richieste, "aperti": aperti, "headless": headless, "sid": sid,
+    return {"richieste": richieste, "aperti": aperti, "risposta": risposta, "headless": headless, "sid": sid,
             "fine_visto": fine_visto, "richieste_dopo": richieste_dopo, "file_dopo": file_dopo}
 
 
@@ -268,12 +293,13 @@ def handoff_con_sessione(sid: str) -> list:
     radice = radice_orsa() / "data" / "handoffs"
     riga = f"- Sessione: {sid}"
     fuori = []
+    # Un automatico assorbito porta l'id di questa sessione ma il lavoro di quella prima: riscriverlo lo perderebbe.
     for p in sorted(radice.glob("*/HANDOFF_*.md"), key=lambda q: q.name, reverse=True):
         try:
             righe_h = p.read_text(encoding="utf-8", errors="replace").splitlines()
         except OSError:
             continue
-        if riga in righe_h:
+        if riga in righe_h and not any(r.startswith(ASSORBITO) for r in righe_h):
             fuori.append((p, MARCA in righe_h))
     return fuori
 
@@ -287,6 +313,23 @@ def sicura(testo: str, scanner) -> str:
         except Exception:  # noqa: BLE001
             pass
     return una if len(una) <= MAX_RICHIESTA else una[:MAX_RICHIESTA - 1].rstrip() + "…"
+
+
+def risposta_sicura(testo: str, scanner) -> str:
+    """L'ultima risposta su una riga, testa e coda, o la frase che dice perché manca. Lo scanner vede il testo
+    intero, prima del taglio: un segreto spezzato a metà non si riconosce più."""
+    una = " ".join(testo.split())
+    if not una:
+        return ""
+    if scanner is not None:
+        try:
+            if scanner.trova(testo) or scanner.trova(una):
+                return "(risposta non copiata: lo scanner della memoria vi ha trovato un possibile segreto o un'istruzione nascosta)"
+        except Exception:  # noqa: BLE001
+            pass
+    if len(una) <= TESTA_RISPOSTA + CODA_RISPOSTA:
+        return una
+    return f"{una[:TESTA_RISPOSTA].rstrip()} […] {una[-CODA_RISPOSTA:].lstrip()}"
 
 
 def correzioni_della_sessione(sid: str, scanner) -> list:
@@ -305,12 +348,14 @@ def correzioni_della_sessione(sid: str, scanner) -> list:
 
 
 def componi(s: str, cartella: Path | None, sid: str, quando: dt.datetime, richieste: list, file: list,
-            aperti: list, correzioni: list = (), dopo: str = "") -> str:
+            aperti: list, correzioni: list = (), dopo: str = "", risposta: str = "", luogo: str = "") -> str:
     branch = git(cartella, "rev-parse", "--abbrev-ref", "HEAD") if cartella else ""
     commit = git(cartella, "log", "-1", "--format=%h - %s") if cartella else ""
     testa = [f"# Session Handoff - {quando:%Y-%m-%d %H:%M}", "## Progetto",
              f"- Nome: {s}" + (f" / Branch: {branch}" if branch else "") + " / Status: salvato in automatico",
              f"- Sessione: {sid}", MARCA]
+    if luogo:
+        testa.append(f"- Cartella: {luogo}")
     if dopo:
         testa.append(f"- Dopo il /fine: {dopo}")
     if commit:
@@ -331,6 +376,8 @@ def componi(s: str, cartella: Path | None, sid: str, quando: dt.datetime, richie
                    "Prossimo passo: riprendere da qui e chiudere con /fine, che completa questo salvataggio."]
     if richieste:
         out += ["## Ultime richieste"] + [f"{n}. {r}" for n, r in enumerate(richieste, 1)]
+    if risposta:  # con "> " davanti nessuna riga della risposta passa per un titolo o per un campo dell'handoff
+        out += ["## Ultima risposta di Arturo", f"> {risposta}"]
     if file:
         out += ["## File e materiali"] + [f"- {f}" for f in file[:MAX_FILE]]
         if len(file) > MAX_FILE:
@@ -363,12 +410,15 @@ def scrivi_nuovo(cartella: Path, quando: dt.datetime, testo: str) -> Path:
     più schede dello stesso progetto chiuse insieme sceglievano lo stesso minuto, e restava un handoff solo
     (revisione del 20/11, bug 17)."""
     cartella.mkdir(parents=True, exist_ok=True)
+    nomi = carica("handoff_nome", QUI / "handoff-nome.py")  # i minuti che un /fine in corso si è prenotato
     tmp = cartella / f".handoff-nuovo.tmp-{os.getpid()}"
     with open(tmp, "w", encoding="utf-8", newline="\n") as f:
         f.write(testo)
     try:
         for minuti in range(24 * 60):
             p = cartella / f"HANDOFF_{quando + dt.timedelta(minutes=minuti):%Y-%m-%d_%H-%M}.md"
+            if nomi is not None and nomi.prenotato(p):
+                continue
             try:
                 os.link(str(tmp), str(p))
                 return p
@@ -437,6 +487,35 @@ def scegli_progetto(cwd: Path, richieste: list) -> tuple:
     if cartella:
         return slug_del_progetto(cartella), cartella
     return "", None
+
+
+def breve(p: Path) -> str:
+    """Il percorso con ~ al posto della home: vale anche sull'altro computer della persona."""
+    try:
+        resto = p.relative_to(Path.home().resolve()).as_posix()
+    except (OSError, ValueError):
+        return p.as_posix()
+    return "~" if resto == "." else f"~/{resto}"
+
+
+def sfoltisci(cartella_h: Path) -> None:
+    """Gli automatici senza progetto oltre MAX_SENZA_PROGETTO passano nel cestino degli handoff, lo stesso di
+    bin/handoff-retention.py, che dopo 30 giorni lo svuota. Un handoff scritto da /fine non si tocca."""
+    auto = []
+    for p in sorted(cartella_h.glob("HANDOFF_*.md"), key=lambda q: q.name, reverse=True):
+        try:
+            if MARCA in p.read_text(encoding="utf-8", errors="replace").splitlines():
+                auto.append(p)
+        except OSError:
+            continue
+    cestino = cartella_h.parent / ".cestino" / cartella_h.name
+    for p in auto[MAX_SENZA_PROGETTO:]:
+        try:
+            cestino.mkdir(parents=True, exist_ok=True)
+            os.replace(str(p), str(cestino / p.name))
+            os.utime(str(cestino / p.name))  # i 30 giorni del cestino contano da oggi
+        except OSError:
+            continue
 
 
 @contextlib.contextmanager
@@ -521,7 +600,7 @@ def salva_sessione(sid: str, transcript: Path, dati: dict) -> int:
     letto = leggi_transcript(transcript)
     # L'handoff di /fine più recente della sessione, e l'automatico se è venuto dopo. Un /fine a metà non
     # chiude la sessione: fino al 22/11/2026 il lavoro venuto dopo si perdeva (A5, revisione del 20/11).
-    gia, dopo, dopo_fine = None, "", None
+    gia, dopo, dopo_fine, slug_fine = None, "", None, ""
     for p, automatico in handoff_con_sessione(sid):
         if automatico:
             gia = gia or p
@@ -530,7 +609,7 @@ def salva_sessione(sid: str, transcript: Path, dati: dict) -> int:
         if not dopo_fine[0] and not dopo_fine[1]:
             print(f"NIENTE: la sessione ha chiuso con /fine ({p.name})")
             return 0
-        dopo = p.name
+        dopo, slug_fine = p.name, p.parent.name
         break
     if letto["headless"]:
         print("NIENTE: sessione headless")
@@ -541,9 +620,9 @@ def salva_sessione(sid: str, transcript: Path, dati: dict) -> int:
     except OSError:
         pass
     s, cartella = scegli_progetto(cwd, letto["richieste"])
-    if not s:
-        print("NIENTE: la sessione non sta in un progetto")
-        return 0
+    fuori_progetto = not s
+    if fuori_progetto:  # dopo un /fine a metà il lavoro resta accanto all'handoff che quel /fine ha scritto
+        s = slug_fine or SENZA_PROGETTO
     if dopo_fine is not None:
         # Dopo un /fine a metà entra solo il lavoro venuto dopo: il resto sta già nel suo handoff.
         da_salvare, file = dopo_fine
@@ -555,18 +634,24 @@ def salva_sessione(sid: str, transcript: Path, dati: dict) -> int:
         if not richieste_vere and not file:
             print("NIENTE: transcript senza richieste e senza file scritti")
             return 0
+        if fuori_progetto and not file and not any(len(r.split()) >= PAROLE_LAVORO for r in richieste_vere):
+            print("NIENTE: fuori da un progetto, senza file scritti e senza una richiesta di lavoro")
+            return 0
 
     scanner = carica("memory_write_scanner", QUI.parent / "hooks" / "memory-write-scanner.py")
     richieste = [sicura(r, scanner) for r in da_salvare[-MAX_RICHIESTE:]]
     adesso = dt.datetime.now().replace(second=0, microsecond=0)
     cartella_h = radice_orsa() / "data" / "handoffs" / s
     testo = componi(s, cartella, sid, adesso, richieste, file, letto["aperti"],
-                    correzioni_della_sessione(sid, scanner), dopo)
+                    correzioni_della_sessione(sid, scanner), dopo,
+                    risposta_sicura(letto["risposta"], scanner), breve(cwd) if fuori_progetto else "")
     if gia is not None:  # l'handoff automatico della stessa sessione, a un giro dopo: si riscrive
         percorso = gia
         scrivi(percorso, testo)
     else:
         percorso = scrivi_nuovo(cartella_h, adesso, testo)
+        if s == SENZA_PROGETTO:
+            sfoltisci(cartella_h)
     if gia is None:  # M7 della memoria: un evento per sessione salvata, non uno per giro della stessa
         telemetria = carica("telemetria", QUI / "telemetria.py")
         if telemetria is not None and hasattr(telemetria, "registra"):

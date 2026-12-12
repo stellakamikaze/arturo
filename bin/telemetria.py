@@ -1224,7 +1224,9 @@ def _secondi(testo) -> float | None:
 
 # Le intestazioni con cui hooks/memory-retrieve.py e hooks/memory-autoload.py propongono le note, e la riga di ogni
 # nota proposta: "  - <percorso>.md ...". Servono a contare il richiamo (M7 della memoria, 15/11/2026).
-INTESTAZIONI_MEMORIA = ("MEMORY (rilevante", "MEMORY-AUTOLOAD:")
+# Dal 9/12/2026 (0.2.32) il richiamo apre con "MEMORIA: regole già scritte": finché qui mancava, le sue note non si
+# contavano più (#7504).
+INTESTAZIONI_MEMORIA = ("MEMORIA: regole già scritte", "MEMORY (rilevante", "MEMORY-AUTOLOAD:")
 NOTA_PROPOSTA = re.compile(r"^[ \t]+- (\S+\.md)(?=\s|$)", re.M)
 
 
