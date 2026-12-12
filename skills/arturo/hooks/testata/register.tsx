@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import { type Avanti, type Evento, parteSpenta } from '../parti'
+import { type Avanti, type Evento, configInUso, parteSpenta } from '../parti'
 import { radiciArturo } from './radici'
 import {
   AUTORE, COLONNE_MARCHIO, LARGHEZZA_MARCHIO, URL_AUTORE, URL_INVIA, URL_ROADMAP, blocco, dataRoadmap,
@@ -57,11 +57,12 @@ async function radici($: EngineInterface, home: string): Promise<string[]> {
 
 export async function componi($: EngineInterface): Promise<Testata> {
   const home = await casa($)
+  const config = await configInUso($, home)
   const [arturo, claude, deriva, agg] = await Promise.all([
     versione($, home),
     $.session.version().then(v => v.version, () => null),
-    leggi($, `${home}/.claude/cache/deriva.json`),
-    leggi($, `${home}/.claude/session-env/aggiornamento.json`),
+    leggi($, `${config}/cache/deriva.json`),
+    leggi($, `${config}/session-env/aggiornamento.json`),
   ])
   return {
     arturo,
@@ -80,7 +81,7 @@ async function invito($: EngineInterface): Promise<Invito> {
     data = md === null ? null : dataRoadmap(md)
     if (data !== null) break
   }
-  const percorso = `${home}/.claude/session-env/roadmap-vista.json`
+  const percorso = `${await configInUso($, home)}/session-env/roadmap-vista.json`
   const grezzo = await leggi($, percorso)
   const timbro = grezzo === null ? null : leggiTimbro(grezzo)
   const adessoS = (await $.clock.now()) / 1000

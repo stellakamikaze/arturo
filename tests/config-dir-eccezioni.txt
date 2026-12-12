@@ -6,8 +6,3 @@ hooks/block-dangerous.py	claude = os.path.join(_home(), ".claude")	le preferenze
 hooks/protect_claude_md.py	claude = os.path.expanduser('~/.claude')	le preferenze .local restano in ~/.claude, come in block-dangerous.py
 hooks/protect_claude_md.py	claude_dir = os.path.realpath(os.path.expanduser('~/.claude'))	protegge sempre ~/.claude; CLAUDE_CONFIG_DIR si aggiunge subito sotto
 hooks/protect_claude_md.py	home_claude = os.path.expanduser('~/.claude')	gli sblocchi si leggono solo in ~/.claude, come dice il messaggio della guardia
-# Dal 12/12/2026 il banco vede anche i percorsi del mod (${home}/.claude, file .tsx): queste righe c'erano già.
-skills/arturo/hooks/parti.ts	const t = await $.fs.read(`${home}/.claude/arturo/parti.json`).then(	da correggere
-skills/arturo/hooks/testata/register.tsx	leggi($, `${home}/.claude/cache/deriva.json`),	da correggere
-skills/arturo/hooks/testata/register.tsx	leggi($, `${home}/.claude/session-env/aggiornamento.json`),	da correggere
-skills/arturo/hooks/testata/register.tsx	const percorso = `${home}/.claude/session-env/roadmap-vista.json`	da correggere

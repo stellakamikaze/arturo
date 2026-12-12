@@ -13,6 +13,18 @@ modo di lavorare.
 
 ---
 
+## 2026-12-12 — L'aggiornamento dice quali impostazioni restano tue
+
+**Cosa cambia**:
+- Se un rilascio cambia la barra in basso, la lingua o lo stile e tu avevi già scelto i tuoi, restano i tuoi.
+  Ora l'avvio dopo l'aggiornamento te lo dice una volta, col comando per prendere quelli di Arturo.
+- Con una config in `CLAUDE_CONFIG_DIR`, l'intestazione di Arturo e l'interruttore delle sue parti leggono quella
+  config, non `~/.claude`.
+
+**Il principio dietro**: una scelta fatta al posto tuo va detta, anche quando ti dà ragione.
+
+---
+
 ## 2026-12-12 — Revisione prima del rilascio: guardie, permessi e sync
 
 **Cosa cambia**:

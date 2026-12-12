@@ -10,10 +10,10 @@ L'unione è a tre vie, con le regole di unisci-settings.py: base = il blocco, no
 della persona, loro = il frammento nuovo. Così Arturo cambia solo le voci che la persona ha lasciato
 com'erano. Se la stessa voce l'hanno cambiata tutte e due le parti, dipende dalla voce. Una preferenza (barra
 in basso, lingua, stile) resta quella della persona, e una riga TENUTA lo dice: fino all'11/12/2026 una barra
-sua fermava tutta l'unione, regole di blocco comprese (#7479). La riga TENUTA si vede solo con `stato` o
-`applica` lanciati a mano, e una volta sola: l'aggiornamento automatico (aggiornamenti.applica_impostazioni)
-scarta l'uscita quando va bene, e il blocco scritto dopo toglie il conflitto dal giro seguente (revisione del
-12/12/2026). Permessi, sandbox, autoMode ed env no: lì l'unione si ferma e decide la persona.
+sua fermava tutta l'unione, regole di blocco comprese (#7479). La riga TENUTA esce una volta sola,
+perché il blocco scritto dopo toglie il conflitto dal giro seguente: l'aggiornamento automatico la raccoglie
+(aggiornamenti.applica_impostazioni) e la dice all'avvio dopo. Permessi, sandbox,
+autoMode ed env no: lì l'unione si ferma e decide la persona.
 
   arturo impostazioni stato              applicato o no, e cosa cambierebbe
   arturo impostazioni applica [--prova]  unisce il frammento; --prova mostra senza scrivere
