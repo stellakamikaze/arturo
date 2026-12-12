@@ -518,7 +518,7 @@ VELENI = [
     ("IP03", "bin/impacchetta.py", """r'"${CLAUDE_PLUGIN_ROOT}/\\1"'""", """r'${CLAUDE_PLUGIN_ROOT}/\\1'"""),
     ("IP04", "bin/impacchetta.py", 'resto["outputStyle"] = f"{NOME}:{stile}"', "pass"),
     ("IP06", "bin/impostazioni.py", "    sospese = conflitti(unisci, base, nostro, loro)\n", "    sospese = []\n"),
-    ("IP25", "bin/impostazioni.py", "    base, nostro, tenute = preferenze(unisci, base, nostro, loro)\n", "    tenute = []\n"),
+    ("IP25", "bin/impostazioni.py", "    base, nostro, c.tenute = preferenze(unisci, base, nostro, loro)\n", "    c.tenute = []\n"),
     ("IP25", "bin/impostazioni.py", "                nostro[k] = suo\n", "                tenute.append(k)\n"),
     ("IP07", "hooks/session-start.sh", '|| printf \'%s\' "$_codice_nativo" > "$ORSA_RADICE/arturo/radice"', "|| true"),
     ("IP08", "bin/impacchetta.py", '        dati_hooks["modules"] = [f"../skills/{NOME}/hooks/register.tsx"]', "        pass"),

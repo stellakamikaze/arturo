@@ -70,7 +70,7 @@ def test_rl02(repo: Path) -> None:
     comandi = len(list((repo / "commands").glob("*.md")))
     assert f"**{comandi} slash command**" in readme and f"{comandi} slash command (" in readme, \
         f"RL02 il README non conta {comandi} slash command"
-    rotta = readme[readme.index("### I comandi"):]
+    rotta = readme[readme.index("## I comandi (`commands"):]
     rotta = rotta[:rotta.index("\n## ")] if "\n## " in rotta else rotta
     vetrina = len(re.findall(r"^- \*\*`/", rotta, re.MULTILINE))
     assert f"{PAROLE.get(vetrina, vetrina)} comandi, e Arturo" in rotta, \
@@ -313,7 +313,7 @@ def test_rl10(repo: Path) -> None:
     assert f"**{guardie} guardie e automazioni**" in readme and \
         f"{guardie} guardie e automazioni, più {len(STRUMENTI)} strumenti" in readme, \
         f"RL10 il README non conta {guardie} guardie e automazioni e {len(STRUMENTI)} strumenti in hooks/"
-    sezione = readme[readme.index("### Le skill"):readme.index("**Il mod di Arturo.**")]
+    sezione = readme[readme.index("## Le skill (`skills"):readme.index("**Il mod di Arturo.**")]
     voci = re.findall(r"^- \*\*`([\w-]+)`\*\*", sezione, re.MULTILINE)
     cartelle = {d.name for d in (repo / "skills").iterdir() if (d / "SKILL.md").is_file()}
     fuori = [v for v in voci if v not in cartelle]
