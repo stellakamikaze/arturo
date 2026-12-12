@@ -112,6 +112,12 @@ TABELLA = {
 # comparire 8 conferme in un giorno su un Windows carico. hub.log lo segna lo stesso.
 SUGGERIMENTI = {"hooks/memory-comando.py"}
 
+# Le guardie di `pre`: se una esce con un codice che non è 0 né 2 non ha deciso, e senza la sua decisione si chiede
+# conferma (12/12/2026, #7503). Prima il guasto finiva solo in hub.log, e lo strumento passava senza controlli.
+# Elenco chiuso: un hook che non decide, se si rompe, resta nel registro e basta (HU07).
+GUARDIE = {"hooks/block-dangerous.py", "hooks/protect_claude_md.py", "hooks/profilo.py", "hooks/web-egress-guard.py",
+           "hooks/dispatcher.py"}
+
 # Il timeout di hub in settings.json, per voce: il tetto complessivo parte da qui.
 TETTO_VOCE = {"pre": 30, "post": 30, "postfail": 15, "prompt": 10}
 MARGINE = 1.5
@@ -373,6 +379,13 @@ def _resto_avvio(dati):
     return "AVVIO: gli avvisi che il controllo di avvio non aveva finito di dare.\n" + testo if testo else ""
 
 
+def _rotta(nome):
+    """Il motivo dell'ask per una guardia che si è rotta."""
+    return ("Una guardia di Arturo è rotta (%s) e non ha controllato questa azione: senza la sua decisione chiedo "
+            "conferma. Per ripararla lancia /diagnosi, o /aggiorna se c'è una versione nuova. Il guasto è scritto in "
+            "%s." % (nome, os.path.join(_config_dir(), "session-env", "hub.log")))
+
+
 def main(argv):
     voce = argv[1] if len(argv) > 1 else ""
     if voce not in TETTO_VOCE:
@@ -380,16 +393,22 @@ def main(argv):
         return 64
     payload = sys.stdin.buffer.read()
     try:
-        dati = json.loads(payload.decode("utf-8") or "{}")
+        dati = json.loads(payload.decode("utf-8"))
     except ValueError:
-        dati = {}
-    if not isinstance(dati, dict):
+        dati = None
+    illeggibile = not isinstance(dati, dict) or not dati
+    if illeggibile:
         dati = {}
     evento = dati.get("hook_event_name") or {"pre": "PreToolUse", "post": "PostToolUse",
                                                "postfail": "PostToolUseFailure", "prompt": "UserPromptSubmit"}[voce]
     if voce == "prompt":
         _azzera_continua(dati)
     raccolta = Raccolta(evento)
+    if illeggibile and voce == "pre":
+        # Senza evento nessuna guardia sa cosa giudicare: lo strumento non passa in silenzio.
+        raccolta.aggiungi_decisione("ask", "Arturo non riesce a leggere cosa sta per fare Claude, e le guardie non "
+                                    "possono controllarlo. Conferma solo se sai di che azione si tratta. Se torna, "
+                                    "lancia /diagnosi.")
     if voce in ("prompt", "post"):
         resto = _resto_avvio(dati)
         if resto:
@@ -456,6 +475,8 @@ def main(argv):
             continue
         if codice not in (0, 2):
             registro.append("%s codice %s: %s" % (nome, codice, err.decode("utf-8", "replace")[:300]))
+            if voce == "pre" and nome in GUARDIE:
+                raccolta.aggiungi_decisione("ask", _rotta(nome))
         raccolta.aggiungi(codice, out, err)
         # Solo ora: un'uscita forzata prima di qui chiede ancora conferma per questo hook.
         in_corso[0] = None

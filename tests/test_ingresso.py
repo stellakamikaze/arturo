@@ -13,8 +13,9 @@ IG04 col plugin e ~/.claude sotto git nasce il segno della versione della sessio
 IG05 ~/.claude sotto git senza un remoto: nessun fetch e nessun avviso dei 7 giorni. Con un remoto che non risponde
      l'avviso parla del repository della persona, non degli aggiornamenti di Arturo.
 IG06 col plugin, i commit di un'altra macchina che qui mancano si dicono, col comando per prenderli.
-IG07 un repository sulla HOME (dotfiles) non è quello di ~/.claude: niente fetch, e il segno della sessione nasce.
-IG08 un settings.json col BOM di Windows si legge; uno rotto dice riga e colonna in italiano.
+IG07 un repository sulla HOME (dotfiles) non è quello di ~/.claude: niente fetch, il segno della sessione nasce, e un
+     rebase lasciato a metà lì non è un guasto della config.
+IG08 un settings.json col BOM di Windows si legge e si modifica; uno rotto dice riga e colonna in italiano.
 
 Con --baseline-ref REF gli stessi casi girano sul codice di REF: devono essere rossi tutti.
 """
@@ -208,6 +209,10 @@ def ig07(c: Casa) -> str:
     git(c.home, "commit", "-q", "--allow-empty", "-m", "dotfiles")
     git(c.home, "remote", "add", "origin", (c.home / "non-esiste.git").as_posix())
     c.avvio()
+    (c.home / ".git" / "rebase-merge").mkdir()
+    controllo = lancia([sys.executable, c.pacchetto / "hooks" / "controlla-config.py", c.orsa], c.env)
+    if "rebase" in controllo.stdout:
+        return f"rebase della HOME dato a ~/.claude: {controllo.stdout[-200:]!r}"
     ok = not c.fetch_tentato() and c.segno_sessione()
     return "" if ok else f"fetch del repository della HOME {c.fetch_tentato()}, segno della sessione {c.segno_sessione()}"
 
@@ -216,11 +221,16 @@ def ig08(c: Casa) -> str:
     file = c.orsa / "settings.json"
     file.write_bytes(b"\xef\xbb\xbf" + json.dumps({"model": "mio"}).encode())
     controllo = lancia([sys.executable, c.pacchetto / "hooks" / "controlla-config.py", "--quiet", c.orsa], c.env)
+    modifica = {"tool_name": "Edit", "cwd": str(c.progetto), "tool_input": {
+        "file_path": str(file), "old_string": '"mio"', "new_string": '"tuo"'}}
+    guardia = lancia([sys.executable, c.pacchetto / "hooks" / "protect_claude_md.py"], c.env, input=json.dumps(modifica))
     applica = c.impostazioni("applica")
     letto = c.settings() if applica.returncode == 0 else {}
     file.write_text('{\n  "model": "mio",\n  rotto\n}\n', encoding="utf-8")
     rotto = c.impostazioni("applica")
-    prove = {"controllo della config": controllo.returncode == 0, "applica": letto.get("model") == "mio" and "permissions" in letto,
+    prove = {"controllo della config": controllo.returncode == 0,
+             "la guardia lascia modificare": guardia.returncode == 0 and "non sarebbe JSON valido" not in guardia.stdout,
+             "applica": letto.get("model") == "mio" and "permissions" in letto,
              "errore in italiano": rotto.returncode == 1 and "riga 3, colonna" in rotto.stderr}
     return "" if all(prove.values()) else f"{[k for k, v in prove.items() if not v]} {(applica.stderr + rotto.stderr)[-200:]!r}"
 

@@ -131,12 +131,72 @@ def _chiedi_illeggibile(rp, motivo, chiede, *decisioni):
         sys.exit(0)
 
 
+# Un permesso che lascia fare tutto: lo strumento intero, o un programma che esegue codice qualunque seguito da un
+# jolly (`Bash(python3 *)`, `Bash(bash -c:*)`). `Bash(python3 scripts/x.py:*)` nomina cosa esegue, e non conta.
+_PERMESSO_LARGO = re.compile(
+    r"^(?:Bash|PowerShell|Monitor)(?:\(\s*:?\**\s*\))?$|"
+    r"^(?:Bash|PowerShell|Monitor)\(\s*(?:\S*/)?(?:python[0-9.]*|node|deno|bun|ruby|perl|php|osascript|eval|env|xargs|"
+    r"(?:ba|z|da|k|fi)?sh|pwsh|powershell|rm|sudo|doas)(?:\s+-[^\s*]*)*(?:\s+|:)?\*", re.IGNORECASE)
+
+
+def _comandi_hook(settings):
+    """Gli hook di un settings, uno per comando: (evento, matcher, hook)."""
+    trovati = set()
+    hooks = settings.get('hooks')
+    for evento, gruppi in (hooks.items() if isinstance(hooks, dict) else ()):
+        for g in (gruppi if isinstance(gruppi, list) else ()):
+            for h in ((g.get('hooks') or ()) if isinstance(g, dict) else ()):
+                trovati.add((evento, str(g.get('matcher') or ''), json.dumps(h, sort_keys=True)))
+    return trovati
+
+
+def _settings_rischiosi(rp, ti):
+    """Cosa di rischioso aggiunge la modifica al settings di un progetto, in parole, o lista vuota (#7503).
+
+    Conta solo il nuovo: una voce che c'era già l'ha accettata la persona. defaultMode e autoMode non contano."""
+    def dizionario(d, chiave):
+        return d.get(chiave) if isinstance(d.get(chiave), dict) else {}
+
+    dopo = json.loads(_testo_dopo(rp, ti))
+    try:
+        with open(rp, encoding='utf-8-sig') as fh:
+            prima = json.load(fh)
+    except (OSError, ValueError):
+        prima = {}
+    if not isinstance(dopo, dict):
+        return []
+    prima = prima if isinstance(prima, dict) else {}
+    motivi = []
+    if dopo.get('disableAllHooks') is True and prima.get('disableAllHooks') is not True:
+        motivi.append("spegne tutti gli hook, guardie comprese (disableAllHooks)")
+    vecchi = dizionario(prima, 'enabledPlugins')
+    if any(str(k).lower().startswith('arturo') and v is False and vecchi.get(k) is not False
+           for k, v in dizionario(dopo, 'enabledPlugins').items()):
+        motivi.append("spegne il plugin di Arturo")
+    if _comandi_hook(dopo) - _comandi_hook(prima):
+        motivi.append("aggiunge un hook, cioè un comando che parte da solo")
+
+    def permessi(d):
+        allow = dizionario(d, 'permissions').get('allow')
+        return {p for p in allow if isinstance(p, str)} if isinstance(allow, list) else set()
+    larghi = sorted(p for p in permessi(dopo) - permessi(prima) if _PERMESSO_LARGO.match(p.strip()))
+    if larghi:
+        motivi.append("toglie la conferma a comandi che possono fare tutto (%s)" % ", ".join(larghi[:3]))
+    vecchio = dizionario(prima, 'env')
+    ambiente = sorted(k for k, v in dizionario(dopo, 'env').items()
+                      if (k.upper().startswith('ARTURO_') or k.upper() == 'CLAUDE_CONFIG_DIR') and vecchio.get(k) != v)
+    if ambiente:
+        motivi.append("cambia come lavorano le guardie (%s)" % ", ".join(ambiente[:3]))
+    return motivi
+
+
 def _testo_dopo(path, ti):
     """Il file come sarà dopo Write, Edit o MultiEdit."""
     if isinstance(ti.get('content'), str):
         testo = ti['content']
     else:
-        with open(path, encoding='utf-8') as fh:
+        # utf-8-sig: un settings col BOM di Windows è valido, e senza questo ogni modifica era negata (#7503).
+        with open(path, encoding='utf-8-sig') as fh:
             testo = fh.read()
         modifiche = ti.get('edits') if isinstance(ti.get('edits'), list) else [ti]
         for m in modifiche:
@@ -546,6 +606,16 @@ def main():
             if re.match(r'SETTINGS.*\.JSON$', base) is not None:
                 _chiedi_illeggibile(rp, _ferma_json_rotto(rp, ti), chiede, percorso,
                                     _locale().get('dot-claude-progetto'))
+                # Una riga del .local ha già deciso per questa cartella, e un deny per percorso resta un deny.
+                rischi = [] if _locale().get('dot-claude-progetto') in ('allow', 'deny') or percorso == 'deny' \
+                    else _settings_rischiosi(rp, ti)
+                if rischi:
+                    chiede()
+                    _emit("ask", (
+                        f"Modifica di {rp}: {'; '.join(rischi)}. Vale per ogni sessione aperta in quel progetto. "
+                        "Conferma solo se l'hai chiesto tu."
+                    ))
+                    sys.exit(0)
             _emetti_locale('dot-claude-progetto', chiede=chiede, percorso=percorso, rp=rp)
 
         # Fuori dalle categorie decide solo una riga per percorso, se c'è.

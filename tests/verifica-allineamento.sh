@@ -332,6 +332,8 @@ BANCHI=(
   test_glob_segreti_2026_11_21.py
   # Gli aggiramenti delle guardie della revisione del 20/11, rilievi S4-S10 e S13 (21/11/2026, #6259).
   test_aggiramenti_2026_11_21.py
+  # Segreti dei progetti, file coperti da mv e cp, rm di molti file, cloud, settings di progetto (12/12/2026, #7503).
+  test_guardie_dodici_dicembre_2026_12_12.py
   # Un programma nascosto alle guardie con una parola pericolosa chiede conferma (22/11/2026, #6323).
   test_programmi_nascosti_2026_11_22.py
   # curl e wget in una lista python letterale sono un programma visibile per codice-nascosto (22/11/2026, #6353).
@@ -690,6 +692,8 @@ BASELINE=(
   "test_glob_segreti_2026_11_21.py e794f3e radice"
   # Gli aggiramenti della revisione del 20/11 (21/11/2026, #6259): 89 forme passano mute. 02808d8, il dev prima.
   "test_aggiramenti_2026_11_21.py 02808d8 radice"
+  # Le guardie del pacchetto 3 (12/12/2026, #7503): 46 forme passano mute e jq chiede a vuoto. f1aca290, il dev prima.
+  "test_guardie_dodici_dicembre_2026_12_12.py f1aca290 radice"
   # I programmi nascosti alle guardie (22/11/2026, #6323): le 11 forme passano mute. 0e37768, il dev prima.
   "test_programmi_nascosti_2026_11_22.py 0e37768 radice"
   # Le guardie veloci (22/11/2026, #6327, #5347): parole ed evento_bash.py non ci sono, block-dangerous oltre 8 s.
