@@ -931,9 +931,23 @@ def manda(opz: dict) -> int:
         print(f"DOMANDA: questa non parte da sola, perché {perche}. Mostra l'anteprima alla persona e chiedi "
               f"\"La mando?\". Dopo il sì: arturo segnala invia --canale arturo --file {pronta}")
         return 4
-    gia = next((v for v in recenti if v["impronta"] == impronta), None)
+    # La prenotazione si scrive prima dell'invio (11/12/2026): le n. 147-148 e 149-150 sono arrivate doppie, a pochi
+    # secondi. Scritta dopo, due manda insieme non si vedono, e uno che si rompe dopo l'invio riparte da capo.
+    gia = {}
+
+    def prenota(s: dict) -> None:
+        auto = _auto_recenti(s, adesso)
+        gia.update(next((v for v in auto if v["impronta"] == impronta), {}))
+        if not gia:
+            s["auto"] = auto + [{"quando": adesso.isoformat(timespec="seconds"), "impronta": impronta, "numero": None}]
+
+    try:
+        cambia_stato(prenota)
+    except OSError as e:
+        print(f"Non è partita: non riesco a scrivere {file_stato()} ({e.strerror or e}).", file=sys.stderr)
+        return 1
     if gia:
-        quale = f"è la n. {gia['numero']}" if gia.get("numero") else "è in coda"
+        quale = f"è la n. {gia['numero']}" if gia.get("numero") else "è in coda o è arrivata senza dare il numero"
         print(f"Già segnalata: la stessa segnalazione è partita il {gia['quando'][:16].replace('T', ' alle ')}, {quale}. "
               "Non parte niente di nuovo.")
         return 0
@@ -942,11 +956,11 @@ def manda(opz: dict) -> int:
     with contextlib.redirect_stdout(muto):
         esito = invia({"--canale": "arturo", "--file": str(pronta)}, riporta)
     if esito != 0:
+        cambia_stato(lambda s: s.__setitem__("auto", [v for v in _auto_recenti(s, adesso) if v["impronta"] != impronta]))
         return esito
     numero = riporta.get("numero")
-    cambia_stato(lambda s: s.__setitem__("auto", _auto_recenti(s, adesso)
-                                         + [{"quando": adesso.isoformat(timespec="seconds"), "impronta": impronta,
-                                             "numero": numero}]))
+    cambia_stato(lambda s: s.__setitem__("auto", [dict(v, numero=numero) if v["impronta"] == impronta else v
+                                                  for v in _auto_recenti(s, adesso)]))
     if numero and riporta.get("ricevuta"):
         print(f"Segnalato n. {numero}: {riporta['titolo']}. Per ritirarla: arturo segnala ritira {numero}")
     elif numero:

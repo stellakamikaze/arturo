@@ -1,6 +1,6 @@
 # La strada di Arturo
 
-Aggiornata il 2026-12-06
+Aggiornata il 2026-12-12
 
 Questa pagina dice su cosa lavora Arturo adesso, cosa viene dopo e cosa aspetta una decisione. La aggiorna chi mantiene Arturo, a ogni giro di lavoro. Le versioni uscite e le loro novità stanno in `NOVITA.md`. Ogni blocco ha il numero della versione con cui esce: oggi Arturo è alla 0.2, e la 1.0 sarà il rilascio pubblico. Ogni voce dice il suo strato: Protezione, Metodo, Memoria, Collegamenti, Scoperta e Orsa, oppure Ingresso e Misura, che servono a tutti (`docs/strati.md`).
 
@@ -10,7 +10,7 @@ Se una voce ti riguarda, o se manca qualcosa che ti serve, scrivilo sulla pagina
 Per le sessioni che sviluppano Arturo: questa è la mappa unica del lavoro (regola in docs/manutenzione.md).
 Una sessione parte da una voce e il suo /fine aggiorna "Stato" della voce e la data in testa.
 "Stato" dice cosa c'è nel rilascio firmato, non sui rami: "uscito nella 0.2.X" quando il tag lo contiene.
-Mai "su dev", "su un ramo di sviluppo" o "col prossimo rilascio": tests/test_roadmap_stato.py lo controlla.
+Mai "su dev", "su un ramo di sviluppo" o "col prossimo rilascio": tests/test_testi_pubblici.py (TP01) lo controlla.
 I task della voce stanno nel commento "task:", che il sito non mostra.
 Forma di una voce: "### Titolo {#ancora}", poi "Stato: ...", poi "Strato: ...", poi i paragrafi, poi il commento dei task.
 L'ancora non cambia mai: i commenti sul sito sono legati a lei.
@@ -42,7 +42,7 @@ Una revisione ha riletto i comandi, le skill e le guardie di Arturo. Ha trovato 
 
 ### Le correzioni della revisione di dicembre {#revisione-dicembre}
 
-Stato: in corso. Le correzioni dei nove gruppi sono uscite nella 0.2.29. Il secondo giro del 6/12 chiude i tre difetti con una seconda configurazione di Claude Code (PP08-PP10), altre falle delle guardie e il gate dei test: è pronto per la versione 0.2.30, non ancora firmata. Resta da provare `/apri` su un Windows vero.
+Stato: in corso. Le correzioni dei nove gruppi sono uscite nella 0.2.29. Il secondo giro del 6/12, che chiude i tre difetti con una seconda configurazione di Claude Code (PP08-PP10), altre falle delle guardie e il gate dei test, è uscito nella 0.2.30. Resta da provare `/apri` su un Windows vero.
 
 Strato: Protezione, Ingresso e Misura.
 
@@ -265,6 +265,9 @@ Queste voci aspettano una scelta di chi mantiene Arturo. Il lavoro collegato par
 
 ## Uscito di recente
 
+- 9 dicembre 2026, versione 0.2.32: il brief prima del lavoro diventa una scelta di Claude e la sessione ruota all'80% del contesto usato, la memoria porta al massimo tre note con la regola leggibile, e Arturo non passa più all'inglese a metà lavoro.
+- 7 dicembre 2026, versione 0.2.31: una notifica di sistema dice quale sessione ti aspetta, `/inizio` parte più in fretta e regge la sandbox, e due `/fine` nello stesso minuto scrivono due handoff.
+- 6 dicembre 2026, versione 0.2.30: il secondo giro della revisione di dicembre. Con una seconda configurazione di Claude Code Arturo resta in quella cartella, e le guardie chiudono altre falle.
 - 5 dicembre 2026, versione 0.2.29: le correzioni della revisione di dicembre. Le guardie chiedono conferma quando non finiscono in tempo, due sessioni che scrivono insieme non si cancellano il lavoro, `arturo impostazioni togli` toglie i permessi larghi e il README parte da cosa serve a chi arriva.
 - 22 novembre 2026, versione 0.2.23: il messaggio di avvio arriva anche su un computer carico, `/inizio` aspetta la lettura più lenta e non la somma, e un `/fine` su una sessione già chiusa non riparte.
 - 22 novembre 2026, versione 0.2.23: su un computer lento l'avvio si ferma da solo dopo 7,5 secondi e tiene gli avvisi già scritti.

@@ -125,7 +125,7 @@ GUARDIE = frozenset({"block-dangerous.py", "comms-guard.py", "commit-secret-gate
 # della guardia.
 FAMIGLIE_SEGRETI = ("segreto-cloud", "segreto-token", "segreto-password", "segreto-chiave-privata", "segreto-altro")
 REGOLE = {
-    "block-dangerous.py": frozenset({"avvio-automatico", "claude-md", "config", "docker-volumi", "find-delete", "git-clean",
+    "block-dangerous.py": frozenset({"avvio-automatico", "claude-md", "config", "config-git", "docker-volumi", "find-delete", "git-clean",
                                      "rm-cartella", "rm-ignoto", "rm-illeggibile", "rm-protetto", "rm-xargs",
                                      "rmtree-cartella", "rmtree-illeggibile", "rmtree-variabile", "sblocco",
                                      "sblocco-claude-md", "sed-w", "sed-e", "segreto", "git-ramo", "git-destinazione",
@@ -173,8 +173,8 @@ COMANDI = frozenset({"aggiorna", "creaskill", "diagnosi", "fine", "guidami", "in
 # Le skill di Arturo, le uniche di cui parte il nome (3/11/2026, #4540). Una skill della persona o di un plugin
 # esce come `altro`, come un comando. Il banco TS01 (tests/test_telemetria_fase2_2026_11_03.py) controlla che
 # l'elenco coincida con skills/ del repository e con SKILL in server/logica.js.
-SKILL = frozenset({"anatomy", "arturo", "concetti", "diagram-design", "humanizer", "italiano-semplificato", "monitor",
-                   "prompt-master", "revisione", "system-audit", "todo"})
+SKILL = frozenset({"anatomy", "arturo", "concetti", "diagram-design", "dichiarazione", "humanizer",
+                   "italiano-semplificato", "monitor", "prompt-master", "revisione", "system-audit", "todo"})
 # Un transcript più grande non si legge alla chiusura: la sessione esce senza durata, turni e skill.
 TRANSCRIPT_MASSIMO = 64 * 1024 * 1024
 # Le sessioni già contate da fine_sessione: una sessione ripresa con --resume e chiusa di nuovo non si conta due volte.
@@ -328,13 +328,22 @@ def copia_fuori_config() -> bool:
     un'installazione nuova con la versione "sconosciuta" (tre computer dell'autore, l'1/11 e il 3/11,
     ciascuno con un avviso su Telegram). Un'installazione vera ha il codice dentro la config: ~/.claude/bin
     o la cache dei plugin in ~/.claude/plugins. Il percorso si risolve: un link dalla config al clone conta
-    come il clone."""
+    come il clone. Fa eccezione il plugin installato: con <config>/plugins come link verso un'altra
+    config, il percorso non risolto sta in <config>/plugins e quello risolto nella cache di un plugin
+    (segnalazione n. 138, 9/12/2026). Un clone di sviluppo non ha plugins/cache nel percorso."""
     config = radice_orsa()
+    vero = Path(os.path.realpath(__file__))
     try:
-        Path(os.path.realpath(__file__)).relative_to(Path(os.path.realpath(config)))
+        vero.relative_to(Path(os.path.realpath(config)))
         return False
     except ValueError:
+        pass
+    try:
+        Path(os.path.abspath(__file__)).relative_to(Path(os.path.abspath(config)) / "plugins")
+    except ValueError:
         return True
+    parti = vero.parts
+    return not any(parti[i:i + 2] == ("plugins", "cache") for i in range(len(parti) - 1))
 
 
 def perche_spenta(stato: dict | None = None):

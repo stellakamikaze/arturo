@@ -10,7 +10,7 @@ elif [[ $# -gt 0 ]]; then
   exit 2
 fi
 
-CLAUDE_DIR="${HOME}/.claude"
+CLAUDE_DIR="${CLAUDE_CONFIG_DIR:-${HOME}/.claude}"
 SETTINGS="$CLAUDE_DIR/settings.json"
 # Il codice di Arturo sta due cartelle sopra questo script: ~/.claude col clone, la cartella del plugin
 # col plugin (review del 7/11/2026, finding 73). ~/.claude resta la cartella dei settings e dei dati.

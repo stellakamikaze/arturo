@@ -58,13 +58,17 @@ Fail-open su parsing (i casi catastrofici su path root restano nei deny).
 """
 import bisect
 import collections
+import datetime
 import json
 import re
 import sys
 import os
 import signal
 import shlex
+import stat
 import subprocess
+import threading
+import time
 import importlib.util
 import fnmatch
 import glob
@@ -268,6 +272,8 @@ PERCORSI_PROTETTI = (
     ("config", "file-claude", "arturo/radice", "~/.claude/arturo/radice", False),
     # L'ancora dei rilasci: fiducia.py verifica ogni aggiornamento con questa chiave.
     ("config", "file-claude", "arturo/rilasci.allowed_signers", "~/.claude/arturo/rilasci.allowed_signers", False),
+    # Il profilo della config: cambiarlo toglie i divieti di lettura verso un altro committente (#7123).
+    ("config", "file-claude", "arturo/profilo.json", "~/.claude/arturo/profilo.json", False),
     # Le preferenze della persona, comprese quelle delle guardie (strati F1, #4531): un .local può
     # allentare una guardia.
     ("config", "nome-cartella", "arturo/*.local", "~/.claude/arturo/block-dangerous.local", False),
@@ -752,7 +758,10 @@ _SEGRETI_CASA = re.compile(r"^(?:\.ssh(?:/.*)?|\.aws/(?!config$).+|\.gnupg(?:/.*
                            r"\.(?:zsh_history|zhistory|bash_history|sh_history|psql_history|mysql_history|"
                            r"python_history|node_repl_history)|\.local/share/fish/fish_history|"
                            # 4/12/2026 (revisione, rilievi 5 e 14): rclone e gcloud tengono token e chiavi.
-                           r"\.config/rclone/rclone\.conf|\.config/gcloud(?:/.*)?)$")
+                           r"\.config/rclone/rclone\.conf|\.config/gcloud(?:/.*)?|"
+                           # 12/12/2026 (revisione pre-rilascio, reperto 2): il token OAuth di Claude Code su
+                           # Linux e Windows, anche in un'altra config (~/.claude-azienda, CLAUDE_CONFIG_DIR).
+                           r"\.claude[^/]*/\.credentials\.json)$")
 _CRONOLOGIE = (".zsh_history", ".zhistory", ".bash_history", ".sh_history", ".psql_history", ".mysql_history",
                ".python_history", ".node_repl_history")
 _SSH_PUBBLICI = re.compile(r"^\.ssh(?:/(?:config|config\.d(?:/.*)?|known_hosts(?:\.old)?|authorized_keys|"
@@ -765,7 +774,7 @@ _GLOB_CARATTERI = re.compile(r"[*?\[]")
 # Gli stessi segreti di _SEGRETI_CASA, come elenchi: un glob si confronta pezzo per pezzo con ognuno (#6279).
 _SEGRETI_CASA_FILE = (".netrc", ".git-credentials", ".pypirc", ".npmrc", ".claude.json", ".config/gh/hosts.yml",
                       ".docker/config.json", ".kube/config", ".local/share/fish/fish_history",
-                      ".config/rclone/rclone.conf") + _CRONOLOGIE
+                      ".config/rclone/rclone.conf", ".claude/.credentials.json") + _CRONOLOGIE
 _SEGRETI_CASA_CARTELLE = (".ssh", ".aws", ".gnupg", ".secrets", ".claude/data/credentials", ".config/gcloud")
 # `shopt -s dotglob` e `setopt globdots`: con queste `*` trova anche i nomi che cominciano col punto.
 _PUNTO_NEI_GLOB = re.compile(r"dotglob|glob_?dots", re.IGNORECASE)
@@ -1236,6 +1245,81 @@ def _home():
     return os.path.expanduser("~")
 
 
+def _config_dir():
+    """La cartella della config di Claude Code: CLAUDE_CONFIG_DIR o ~/.claude, come radici.radice_orsa()."""
+    return os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(_home(), ".claude")
+
+
+def _radici_config():
+    """Le cartelle della config da proteggere: ~/.claude sempre, e anche CLAUDE_CONFIG_DIR se è un'altra (#7416).
+    Sempre tutte e due: un progetto può scrivere CLAUDE_CONFIG_DIR nell'env dei suoi settings, e cambiare cartella
+    al posto di aggiungerla toglierebbe la protezione a ~/.claude. Una CLAUDE_CONFIG_DIR che è la home, o la
+    contiene, non conta: proteggerebbe ogni file della persona."""
+    casa = os.path.normpath(_home())
+    radici = [os.path.join(casa, ".claude")]
+    altra = os.environ.get("CLAUDE_CONFIG_DIR")
+    if altra:
+        altra = os.path.normpath(os.path.abspath(os.path.expanduser(altra)))
+        for r in (altra, os.path.realpath(altra)):
+            sopra_casa = _piega(casa) == _piega(r) or _piega(casa).startswith(_piega(r).rstrip(os.sep) + os.sep)
+            if not sopra_casa and r not in radici:
+                radici.append(r)
+    return radici
+
+
+# Opzioni di `git init` che prendono un valore nel token dopo.
+_INIT_CON_VALORE = frozenset(("-b", "--initial-branch", "--separate-git-dir", "--template", "--object-format",
+                              "--ref-format", "--shared"))
+
+
+def _git_init_in_config(testo, cwd):
+    """True se il comando fa `git init` nella cartella della config che non è già un repository
+    (segnalazione n. 111, 27/11/2026). Su un secondo Mac con Arturo come plugin, Claude ha fatto git init
+    in ~/.claude, ha committato la cartella intera (sessioni, cronologia, backup di .claude.json) e l'ha
+    unita al repository di sync del primo Mac. Una config che è già un repository (Arturo come clone,
+    l'Orsa) non è toccata: lì git init non crea niente. Legge `cd X`, `git -C X init` e `git init X`."""
+    config = os.path.realpath(_config_dir())
+    if os.path.exists(os.path.join(config, ".git")):
+        return False
+    dove = cwd
+    for pezzo in re.split(r"&&|\|\||[;|\n]", testo):
+        try:
+            parole = shlex.split(pezzo, comments=True)
+        except ValueError:
+            parole = pezzo.split()
+        if not parole:
+            continue
+        if parole[0] in ("cd", "pushd") and len(parole) > 1:
+            dove = _resolve(parole[1], dove) if parole[1] != "-" else None
+            continue
+        if os.path.basename(parole[0]).lower() not in ("git", "git.exe"):
+            continue
+        base, i = dove, 1
+        while i < len(parole) and parole[i].startswith("-"):
+            if parole[i] == "-C" and i + 1 < len(parole):
+                base = _resolve(parole[i + 1], base)
+                i += 2
+            elif parole[i] in ("-c", "--git-dir", "--work-tree", "--namespace") and i + 1 < len(parole):
+                i += 2
+            else:
+                i += 1
+        if i >= len(parole) or parole[i] != "init":
+            continue
+        cartella, j = None, i + 1
+        while j < len(parole):
+            if parole[j] in _INIT_CON_VALORE:
+                j += 2
+                continue
+            if not parole[j].startswith("-"):
+                cartella = parole[j]
+                break
+            j += 1
+        bersaglio = _resolve(cartella, base) if cartella else base
+        if bersaglio and os.path.realpath(bersaglio) == config:
+            return True
+    return False
+
+
 def _projects_base():
     raw = os.environ.get("PROJECTS_BASE", "").strip()
     if raw:
@@ -1369,7 +1453,7 @@ def _resolve(target, cwd):
 def _log_di_job(p):
     """True per la cartella di un job di bin/bgjob.sh (~/.claude/data/logs/bgjobs/<job>):
     log rigenerabili e ignorati da git (3/10/2026). La cartella bgjobs stessa no."""
-    bgjobs = os.path.normpath(os.path.join(_home(), ".claude", "data", "logs", "bgjobs"))
+    bgjobs = os.path.normpath(os.path.join(_config_dir(), "data", "logs", "bgjobs"))
     return bool(p) and p.startswith(bgjobs + os.sep)
 
 
@@ -1425,11 +1509,15 @@ def _scratch_di_job(p):
     Nei 7 giorni al 20/11/2026 erano 50 conferme su 355, tutte su file di lavoro della sessione (#attrito)."""
     if not p:
         return False
-    jobs = _piega(os.path.normpath(os.path.join(_home(), ".claude", "jobs")))
-    try:
-        parti = os.path.relpath(_piega(os.path.normpath(p)), jobs).replace("\\", "/").split("/")
-    except ValueError:
-        return False  # su Windows un altro disco
+    parti = []
+    for radice in _radici_config():
+        try:
+            parti = os.path.relpath(_piega(os.path.normpath(p)), _piega(os.path.join(radice, "jobs")))
+        except ValueError:
+            parti = ""  # su Windows un altro disco
+        parti = parti.replace("\\", "/").split("/")
+        if parti[0] not in ("", ".", ".."):
+            break
     if len(parti) < 3 or parti[0] in ("", ".", "..") or re.search(r"[*?\[\]{}$]", parti[0]) or parti[1] != "tmp" or \
             any(x in ("", ".", "..") for x in parti[2:]):
         return False
@@ -1450,9 +1538,8 @@ def _is_protected_tree(p):
     # Git Bash scrive `/c/users/...` (review del 9/11/2026, #5096).
     p = _piega(p)
     h = _piega(os.path.normpath(_home()))
-    claude = _piega(os.path.normpath(os.path.join(_home(), ".claude")))
     base = _piega(_projects_base())
-    if p == claude or p.startswith(claude + os.sep):
+    if any(p == c or p.startswith(c + os.sep) for c in map(_piega, _radici_config())):
         return True
     if p == base:
         return True
@@ -1469,7 +1556,7 @@ def _protetto(regola, p):
         return False
     modo = _MAIUSCOLE[regola][0]
     piega = _piega if modo == "piega" else (lambda x: x)
-    home = _home()
+    home, radici = _home(), _radici_config()
     p = piega(p)
     cartella, nome = os.path.dirname(p), os.path.basename(p)
     if modo == "nome":
@@ -1491,15 +1578,15 @@ def _protetto(regola, p):
             if piega(pezzi[0]) in cartella.split(os.sep) and fnmatch.fnmatchcase(nome, piega(pezzi[-1])):
                 return True
             continue
-        base = os.path.join(home, ".claude") if forma not in ("albero-home", "file-home") else home
-        if forma in ("nome-radice", "nome-cartella"):
-            dove = piega(os.path.normpath(os.path.join(base, *pezzi[:-1])))
-            if cartella == dove and fnmatch.fnmatchcase(nome, piega(pezzi[-1])):
+        for base in radici if forma not in ("albero-home", "file-home") else [home]:
+            if forma in ("nome-radice", "nome-cartella"):
+                dove = piega(os.path.normpath(os.path.join(base, *pezzi[:-1])))
+                if cartella == dove and fnmatch.fnmatchcase(nome, piega(pezzi[-1])):
+                    return True
+                continue
+            bersaglio = piega(os.path.normpath(os.path.join(base, *pezzi)))
+            if p == bersaglio or (forma not in ("file-claude", "file-home") and p.startswith(bersaglio + os.sep)):
                 return True
-            continue
-        bersaglio = piega(os.path.normpath(os.path.join(base, *pezzi)))
-        if p == bersaglio or (forma not in ("file-claude", "file-home") and p.startswith(bersaglio + os.sep)):
-            return True
     return False
 
 
@@ -1537,7 +1624,7 @@ def _is_claude_md(p):
 
 def _is_claude_md_globale(p):
     """True per ~/.claude/CLAUDE.md e ~/.claude/CLAUDE.local.md."""
-    return _is_claude_md(p) and os.path.dirname(p) == os.path.normpath(os.path.join(_home(), ".claude"))
+    return _is_claude_md(p) and os.path.dirname(p) in _radici_config()
 
 
 def _preferenza(nome):
@@ -1698,20 +1785,19 @@ def _contiene_protetti(p, sopra=True):
     if not p:
         return False
     p = _piega(os.path.normpath(p))
-    claude = _piega(os.path.normpath(os.path.join(_home(), ".claude")))
-    if p == claude:
-        return True
-    if claude.startswith(p.rstrip(os.sep) + os.sep):
-        return sopra
-    if not p.startswith(claude + os.sep):
-        return False
-    if _protetto("config", p) or _protetto("config", os.path.join(p, "x")):
-        return True
-    for regola, forma, percorso, _es, _ris in PERCORSI_PROTETTI:
-        if regola == "config" and forma in ("albero-claude", "file-claude", "nome-cartella"):
-            bersaglio = _piega(os.path.normpath(os.path.join(_home(), ".claude", *percorso.split("/"))))
-            if bersaglio.startswith(p + os.sep):
-                return True
+    for radice in _radici_config():
+        claude = _piega(radice)
+        if p == claude or (sopra and claude.startswith(p.rstrip(os.sep) + os.sep)):
+            return True
+        if not p.startswith(claude + os.sep):
+            continue
+        if _protetto("config", p) or _protetto("config", os.path.join(p, "x")):
+            return True
+        for regola, forma, percorso, _es, _ris in PERCORSI_PROTETTI:
+            if regola == "config" and forma in ("albero-claude", "file-claude", "nome-cartella"):
+                bersaglio = _piega(os.path.normpath(os.path.join(radice, *percorso.split("/"))))
+                if bersaglio.startswith(p + os.sep):
+                    return True
     return False
 
 
@@ -1817,7 +1903,6 @@ def _writes_config(command, cwd, protetto=None, sed=True, cancella=False, crea=F
         """True se una cartella che riceve nomi ignoti sta in un albero protetto o, per la config, contiene
         o è sopra ~/.claude. Sopra ~/.claude un glob conta solo se può trovare il nome che porta lì: `cp *.pdf
         ~/` non crea `~/.claude`, `cp -R proj/ ~/` sì (revisione della PR del rilievo 1)."""
-        claude = _piega(os.path.normpath(os.path.join(_home(), ".claude")))
         punto = bool(_PUNTO_NEI_GLOB.search(command))
         for q in _risolti(parola, base, link):
             if protetto(q) or protetto(os.path.join(q, "x")) or (larga and _contiene_protetti(q, False)):
@@ -1826,9 +1911,11 @@ def _writes_config(command, cwd, protetto=None, sed=True, cancella=False, crea=F
                 continue
             if schema is None:
                 return True
-            figlio = os.path.relpath(claude, _piega(os.path.normpath(q))).split(os.sep)[0]
-            if _combacia(figlio, _piega(schema), punto):
-                return True
+            q = _piega(os.path.normpath(q))
+            for claude in map(_piega, _radici_config()):
+                if claude.startswith(q.rstrip(os.sep) + os.sep) and \
+                        _combacia(os.path.relpath(claude, q).split(os.sep)[0], _piega(schema), punto):
+                    return True
         return False
 
     def cartella_colpita(parola, base, sopra=False):
@@ -2234,6 +2321,76 @@ def _temporaneo(p):
     return False
 
 
+# Quanto conta _effetto: il tempo e i file. Oltre, la conferma dice "almeno".
+EFFETTO_SECONDI = 0.5
+EFFETTO_MAX = 20000
+
+
+def _misura(percorsi, esito, scade):
+    """Riempie esito con file, byte e data più recente dei percorsi. Non segue i link: rm non li segue."""
+    pila = list(percorsi)
+    while pila:
+        if time.monotonic() > scade or esito["file"] >= EFFETTO_MAX:
+            esito["parziale"] = True
+            break
+        p = pila.pop()
+        try:
+            st = os.lstat(p)
+            if stat.S_ISDIR(st.st_mode):
+                with os.scandir(p) as voci:
+                    pila.extend(v.path for v in voci)
+                continue
+        except OSError:
+            continue
+        esito["file"] += 1
+        esito["byte"] += st.st_size
+        esito["ultimo"] = max(esito["ultimo"], st.st_mtime)
+    esito["finito"] = True
+
+
+def _effetto(percorsi):
+    """L'effetto di una cancellazione, per chi non legge la shell (#6325): "Cancella 14 file (2,3 MB), l'ultimo
+    modificato oggi. ". Stringa vuota se non si sa. Il conto gira in un thread che non si aspetta oltre
+    EFFETTO_SECONDI: una cartella in rete, o una ferma sul permesso Documenti di macOS, non ferma la guardia."""
+    try:
+        veri = []
+        for p in percorsi:
+            if p:
+                veri += glob.glob(p) if any(c in p for c in "*?[") and not os.path.lexists(p) else [p]
+        # Un percorso dentro un altro dell'elenco si conta una volta.
+        veri = sorted({os.path.normpath(p) for p in veri})
+        veri = [p for p in veri if not any(q != p and p.startswith(q.rstrip(os.sep) + os.sep) for q in veri)]
+    except Exception:
+        return ""
+    esito = {"file": 0, "byte": 0, "ultimo": 0.0, "parziale": False, "finito": False}
+    conto = threading.Thread(target=_misura, args=(veri, esito, time.monotonic() + EFFETTO_SECONDI), daemon=True)
+    conto.start()
+    conto.join(EFFETTO_SECONDI + 0.2)
+    quanti = esito["file"]
+    if not quanti:
+        return ""
+    parziale = esito["parziale"] or not esito["finito"]
+    peso, unita = float(esito["byte"]), "byte"
+    for unita in ("byte", "KB", "MB", "GB"):
+        if peso < 1000 or unita == "GB":
+            break
+        peso /= 1000
+    misura = f"{peso:.0f}" if unita == "byte" or peso >= 10 else f"{peso:.1f}".replace(".", ",")
+    frase = f"Cancella {'almeno ' if parziale else ''}{quanti} file ({misura} {unita})"
+    if not parziale:  # su un conto a metà il file più recente può mancare
+        quando = datetime.date.fromtimestamp(esito["ultimo"])
+        giorni = (datetime.date.today() - quando).days
+        data = {0: "oggi", 1: "ieri"}.get(giorni, f"il {quando.day}/{quando.month}/{quando.year}")
+        frase += f", modificat{'o' if quanti == 1 else 'i'} {'' if quanti == 1 else 'fino a '}{data}"
+    return frase + ". "
+
+
+def _effetto_rm(targets, base_cwd):
+    """_effetto sui bersagli di un rm, senza quelli che si ricreano da soli."""
+    percorsi = [_resolve(t, base_cwd) if t not in BARE_TARGETS else base_cwd for t in (targets or ["."])]
+    return _effetto([p for p in percorsi if p and not (_rigenerabile(p) or _temporaneo(p))])
+
+
 def _rigenerabile(p):
     """True se il path è una cartella che si ricrea da sola, o sta dentro una di esse."""
     if _log_di_job(p) or _scratch_di_job(p):
@@ -2619,7 +2776,7 @@ _REGISTRO_MAX = 50
 def _registro_percorso(sessione):
     if not isinstance(sessione, str) or not _SESSIONE_RE.match(sessione):
         return None
-    return os.path.join(_home(), ".claude", "session-env", f"commit-{sessione}.json")
+    return os.path.join(_config_dir(), "session-env", f"commit-{sessione}.json")
 
 
 def _registro_job():
@@ -2630,7 +2787,7 @@ def _registro_job():
     job = os.path.basename(os.path.normpath(os.environ.get("CLAUDE_JOB_DIR", "") or ""))
     if not job or not _SESSIONE_RE.match(job):
         return None
-    return os.path.join(_home(), ".claude", "session-env", f"commit-job-{job}.json")
+    return os.path.join(_config_dir(), "session-env", f"commit-job-{job}.json")
 
 
 def _registro_leggi(percorso):
@@ -4469,6 +4626,18 @@ def main() -> int:
             "solo se stai cambiando le impostazioni di proposito."
         )
 
+    # 2-bis) git init nella config che non è un repository -> ask (segnalazione n. 111).
+    try:
+        init_config = _git_init_in_config(testo, cwd)
+    except Exception:
+        init_config = False
+    if init_config:
+        return _ask("config-git",
+            "Il comando crea un repository Git nella cartella della config di Claude Code. Lì ci sono le "
+            "sessioni, la cronologia e i backup: un commit e un push li portano fuori da questo computer. "
+            "Per collegare un secondo computer segui /setup, non git init. Conferma solo se lo vuoi davvero."
+        )
+
     # 2a) Scrittura shell su un CLAUDE.md -> ask (le istruzioni di ogni sessione futura).
     # Dal 31/10/2026 conta il percorso risolto, come per Edit e Write: ~/.claude/CLAUDE.md chiede sempre,
     # un CLAUDE.md di progetto tace se protect_claude_md.local dice "allow claude-md-progetto". La regex
@@ -4658,7 +4827,7 @@ def main() -> int:
                     )
                 if _is_protected_tree(p):
                     return _ask("rm-protetto",
-                        f"rm ricorsivo su un percorso protetto ({p}): memoria, "
+                        f"{_effetto_rm(targets, base_cwd)}rm ricorsivo su un percorso protetto ({p}): memoria, "
                         "progetti o config di Claude Code. Irreversibile: dal terminale "
                         "non passa dal cestino. Conferma solo se vuoi davvero cancellarlo."
                     )
@@ -4669,7 +4838,7 @@ def main() -> int:
                     )
                 if not (_rigenerabile(p) or _temporaneo(p)):
                     return _ask("rm-cartella",
-                        f"rm ricorsivo su una cartella ({p}). Dal terminale non passa "
+                        f"{_effetto_rm(targets, base_cwd)}rm ricorsivo su una cartella ({p}). Dal terminale non passa "
                         "dal cestino: se dentro c'è lavoro tuo, lo perdi. Conferma solo "
                         "se vuoi davvero cancellarla."
                     )
@@ -4705,7 +4874,7 @@ def main() -> int:
             if _is_protected_tree(p) or not (_rigenerabile(p) or _temporaneo(p)) or \
                     _is_protected_tree(reale) or not (_rigenerabile(reale) or _temporaneo(reale)):
                 return _ask("rmtree-cartella",
-                    f"{chi} su una cartella ({p}): la cancella intera, senza cestino. Se dentro "
+                    f"{_effetto([p])}{chi} su una cartella ({p}): la cancella intera, senza cestino. Se dentro "
                     "c'è lavoro tuo, lo perdi. Conferma solo se vuoi davvero cancellarla."
                 )
     except Exception:

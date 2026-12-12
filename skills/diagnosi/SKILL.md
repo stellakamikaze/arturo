@@ -25,7 +25,7 @@ parte solo dopo il sì della persona, e nessun file si cancella: si sposta, o re
 ```bash
 python3 ${CLAUDE_PLUGIN_ROOT}/hooks/controlla-config.py ~/.claude; echo "config rc=$?"
 python3 ${CLAUDE_PLUGIN_ROOT}/hooks/deriva.py ~/.claude
-head -3 ~/.claude/cache/banchi-ultimo-esito.txt 2>/dev/null || echo "banchi: nessun esito salvato"
+head -3 "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/cache/banchi-ultimo-esito.txt" 2>/dev/null || echo "banchi: nessun esito salvato"
 # I FAIL e i WARN stanno anche nelle prime righe: tail li tagliava (DIA-4).
 bash ${CLAUDE_PLUGIN_ROOT}/skills/system-audit/audit.sh 2>&1 | grep -E '^(FAIL|WARN) |^Totali:'
 claude doctor 2>&1 | tail -20
@@ -130,7 +130,7 @@ i todo aperti, le scadenze passate e gli AVVISI.
 Poi due controlli sugli handoff, in sola lettura:
 
 ```bash
-H=$(ls -t ~/.claude/data/handoffs/<slug>/HANDOFF_*.md 2>/dev/null | head -1)
+H=$(ls -t ${CLAUDE_CONFIG_DIR:-~/.claude}/data/handoffs/<slug>/HANDOFF_*.md 2>/dev/null | head -1)
 [ -n "$H" ] && { bash ${CLAUDE_PLUGIN_ROOT}/bin/handoff-gate.sh "$H"; echo "gate rc=$?"; } || echo "nessun handoff"
 python3 ${CLAUDE_PLUGIN_ROOT}/bin/index-rigenera.py --dry-run --diff; echo "indice rc=$?"
 ```

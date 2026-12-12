@@ -2,7 +2,7 @@
 
 Questa pagina dice perché handoff, stati dei progetti e memoria stanno su un ramo a parte, `sync`, e come
 un computer passa a quel ramo. Vale per chi tiene `~/.claude` come repository privato su GitHub e lo usa su
-più computer. Il codice sta in `bin/sync_transito.py`, il banco in `tests/test_sync_transito.py` (ST01-ST25).
+più computer. Il codice sta in `bin/sync_transito.py`, il banco in `tests/test_sync_transito.py` (ST01-ST30).
 
 ## Perché un ramo a parte (D5, 22/11/2026)
 
@@ -76,6 +76,7 @@ di passaggio vanno sul ramo `sync`.
 ```
 /fine (bin/fine-coda.py, passo 11)   sync_transito.py --subito      commit, push se è passato il minuto
 giro ogni minuto (facoltativo)       sync_transito.py --giro        lo stesso, senza aspettare /fine
+/inizio (bin/sync-config.sh)         --prima-del-pull, poi --dopo-il-pull, intorno al sync di main
 pull della config, prima             sync_transito.py --prima-del-pull main
 pull della config, dopo              sync_transito.py --dopo-il-pull <HEAD di main prima del pull>
 a mano                               sync_transito.py --stato       commit non spinti, ultimo push, lucchetto, blocco
@@ -90,7 +91,8 @@ a mano                               sync_transito.py --stato       commit non s
   l'autostash del pull non va in conflitto.
 - **`--dopo-il-pull <sha>`.** Rimette su disco i file che `main` ha smesso di tracciare, dal ramo sync.
   Ripristina solo i file che `main` adesso ignora: una cancellazione vera, come la pulizia degli handoff
-  vecchi su un altro computer, resta. Poi fa commit, fetch e rebase del ramo sync, anche dentro il minuto,
+  vecchi su un altro computer, resta. Se il pull non è partito, rimette anche i file che il passo prima aveva
+  riportato alla copia di `main`. Poi fa commit, fetch e rebase del ramo sync, anche dentro il minuto,
   così i dati degli altri computer arrivano subito.
 - **Il giro ogni minuto.** È facoltativo: senza, i dati partono a ogni `/fine`. Su un Mac lo fa un
   LaunchAgent con `StartInterval` a 60 secondi, che lancia `bin/sync_transito.py --giro` dalla cartella
@@ -99,10 +101,8 @@ a mano                               sync_transito.py --stato       commit non s
 
 ## Limiti di oggi
 
-- **Il pull di `/inizio` di Arturo non chiama ancora il ramo sync.** `bin/aggiorna-applica.sh`, in modo
-  `sync`, aggiorna solo `main`. Su un computer migrato i dati degli altri computer arrivano al primo giro
-  che spinge, perché il push fa prima un rebase su `origin/sync`, oppure al giro in entrata dei 5 minuti. La config che chiama
-  `--prima-del-pull` e `--dopo-il-pull` dal suo pull li riceve subito.
+- **Col plugin, `/inizio` non chiama il ramo sync.** `bin/sync-config.sh` lo chiama solo quando `~/.claude` è il clone
+  di Arturo: col plugin non fa nessun pull della config. Lì i dati degli altri computer arrivano al primo giro.
 - **Il commit che toglie i path da `main` non lo fa Arturo.** Finché `main` traccia ancora i path di
   transito, gli stessi file stanno su tutti e due i rami: funziona, e `main` riceve solo i commit di chi
   non ha migrato. Il commit che li toglie (passo 5 qui sotto) è un passo della persona.

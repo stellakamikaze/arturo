@@ -19,8 +19,9 @@ if [ "$ORSA_RADICE" = "$HOME/.claude" ]; then ORSA_MOSTRA="~/.claude"; else ORSA
 # butta tutto quello che ha stampato e chiude i processi figli. Su un Windows succedeva in 10 avvii su 11 dal
 # 20/11: lo stesso hook dura 4 secondi a macchina ferma e 11 sotto carico. Allora il lavoro lo fa una seconda
 # copia di questo file (ARTURO_AVVIO_CORPO=1), e questa ne passa le righe man mano. A 7,5 secondi smette di
-# aspettare, dice che mancano avvisi ed esce: le righe già uscite restano. La copia che lavora si ferma alla
-# prima riga che scrive dopo, perché nessuno la legge più. Lo stdin, il JSON di Claude Code, lo eredita lei;
+# aspettare, dice che mancano avvisi ed esce: le righe già uscite restano. Quelle che arrivano dopo le raccoglie
+# un lettore staccato in session-env/avvio-resto-<sessione>, e hub.py le dà al primo messaggio o comando (#7469,
+# 11/12/2026: su un Windows 53 avvii su 95 in una settimana perdevano gli ultimi avvisi). Lo stdin, il JSON di Claude Code, lo eredita lei;
 # il suo stderr va in session-env/avvio-errori.log, perché un figlio che tiene aperto lo stderr dell'hook
 # farebbe aspettare Claude Code fino al timeout. ARTURO_AVVIO_TETTO_MS cambia il tetto (i banchi), 0 lo spegne.
 if [ -z "${ARTURO_AVVIO_CORPO:-}" ] && [ "${ARTURO_AVVIO_TETTO_MS:-7500}" != 0 ]; then
@@ -32,6 +33,7 @@ if [ -z "${ARTURO_AVVIO_CORPO:-}" ] && [ "${ARTURO_AVVIO_TETTO_MS:-7500}" != 0 ]
   # aperto fino alla fine del lavoro, e Claude Code aspetta (#6454, 23/11/2026).
   exec 3< <(export ARTURO_AVVIO_CORPO=1; exec "$BASH" "${BASH_SOURCE[0]}" 2>"$ORSA_RADICE/session-env/avvio-errori.log")
   _tagliato=0
+  _sessione=""   # la dice la copia che lavora, che legge il JSON: una riga @ARTURO-SESSIONE, mai mostrata
   while :; do
     if [ -n "$_inizio_us" ]; then
       _ora_us=${EPOCHREALTIME//[.,]/}
@@ -44,10 +46,11 @@ if [ -z "${ARTURO_AVVIO_CORPO:-}" ] && [ "${ARTURO_AVVIO_TETTO_MS:-7500}" != 0 ]
       _resta_ms=$(( _tetto_ms - SECONDS * 1000 - 1000 ))
       _attesa=$(( _resta_ms / 1000 ))
     fi
-    if [ "$_resta_ms" -le 0 ] || [ "$_attesa" = 0 ]; then _tagliato=1; break; fi
+    if [ "$_resta_ms" -le 0 ] || [ "$_attesa" = 0 ]; then _tagliato=1; _riga=""; break; fi
     _riga=""
     _prima=$SECONDS
     if IFS= read -r -t "$_attesa" _riga <&3; then
+      case "$_riga" in @ARTURO-SESSIONE:*) _sessione="${_riga#*:}"; continue ;; esac
       printf '%s\n' "$_riga"
     else
       _rc=$?
@@ -61,8 +64,27 @@ if [ -z "${ARTURO_AVVIO_CORPO:-}" ] && [ "${ARTURO_AVVIO_TETTO_MS:-7500}" != 0 ]
     fi
   done
   if [ "$_tagliato" = 1 ]; then
+    # Il lettore staccato: niente stdin, stdout e stderr dell'hook, o Claude Code lo aspetterebbe. Il file prende
+    # il suo nome solo quando è intero. Un minuto senza righe lo chiude.
+    (
+      # La lettura interrotta dal tetto può aver preso mezza riga: si unisce a quella che segue.
+      _resto=""
+      _inizio_riga="$_riga"
+      while _riga=""; IFS= read -r -t 60 _riga <&3 || [ -n "$_riga" ]; do
+        _riga="$_inizio_riga$_riga"
+        _inizio_riga=""
+        case "$_riga" in
+          @ARTURO-SESSIONE:*) _sessione="${_riga#*:}" ;;
+          *) _resto="$_resto$_riga"$'\n' ;;
+        esac
+      done
+      [ -n "$_sessione" ] && [ -n "$_resto" ] || exit 0
+      _file="$ORSA_RADICE/session-env/avvio-resto-$_sessione"
+      find "$ORSA_RADICE/session-env" -maxdepth 1 -name 'avvio-resto-*' -mtime +1 -delete
+      printf '%s' "$_resto" > "$_file.tmp" && mv -f "$_file.tmp" "$_file"
+    ) </dev/null >/dev/null 2>&1 &
     printf '%s\n' "${_inizio_us:-$SECONDS}" >> "$ORSA_RADICE/session-env/avvio-tagli.log" 2>/dev/null
-    echo "AVVIO: il computer è lento in questo momento e il controllo di avvio si è fermato a $(( _tetto_ms / 1000 )) secondi, prima del limite di Claude Code. Mancano gli avvisi che venivano dopo le righe qui sopra: ripartono alla prossima sessione."
+    echo "AVVIO: il computer è lento in questo momento e il controllo di avvio si è fermato a $(( _tetto_ms / 1000 )) secondi, prima del limite di Claude Code. Gli avvisi rimasti arrivano da soli con un messaggio o un comando dei prossimi."
   fi
   exit 0
 fi
@@ -183,7 +205,8 @@ fi
 # Il puntatore sta dove lo leggono la barra e il lanciatore di scrape: ORSA_RADICE, definita in testa (lotto L10).
 # Una sessione aperta prima di un aggiornamento gira ancora dalla cartella della versione vecchia, e a
 # ogni /clear riportava radice indietro (27/11/2026: 0.2.26 installata, radice di nuovo a 0.2.25). radice_si_scrive dice no solo se la radice indicata esiste, sta nella stessa cartella dei
-# plugin e ha una versione più nuova. Un clone, una cartella sparita o un nome senza versione si scrivono.
+# plugin e ha una versione più nuova, oppure se indica un plugin installato e la sessione gira da fuori dai
+# plugin (--plugin-dir). Un clone, una cartella sparita o un nome senza versione si scrivono.
 # Su Windows pwd di Git Bash dà /c/... o /tmp/..., che Python, la barra e Read non aprono (gate CI Windows,
 # HS05-HS09, 1/12/2026, #6455): nel puntatore va la forma di Windows di pwd -W (C:/...). Fuori da Windows
 # pwd -W non esiste e resta la forma di pwd.
@@ -197,6 +220,12 @@ radice_si_scrive() {
   [ -n "$ora" ] && [ -d "$ora" ] || return 0
   # Le forme dello stesso percorso su Windows (/c/..., C:/..., C:\...) si confrontano per cartella vera.
   ora="$(forma_nativa "$ora")"; nuova="$(forma_nativa "$nuova")"
+  # Una sessione con --plugin-dir gira da una cartella fuori dai plugin installati (un banco come
+  # tests/scelta_skill.py, un clone provato a mano). Se radice indica un plugin installato che esiste, resta lì:
+  # il 9/12/2026 i banchi la riscrivevano verso una cartella temporanea, poi cancellata (#7396, HS15).
+  local plugin
+  plugin="$(forma_nativa "$ORSA_RADICE/plugins")"
+  [[ "$ora" == "$plugin"/* && "$nuova" != "$plugin"/* ]] && return 1
   [ "$(dirname "$ora")" = "$(dirname "$nuova")" ] || return 0
   a="$(basename "$ora")"; b="$(basename "$nuova")"
   [[ "$a" =~ ^[0-9]+(\.[0-9]+)*$ && "$b" =~ ^[0-9]+(\.[0-9]+)*$ ]] || return 0
@@ -271,13 +300,18 @@ _re='"source"[[:space:]]*:[[:space:]]*"([a-z]*)"'
 [[ $HOOK_INPUT =~ $_re ]] && AVVIO_SOURCE="${BASH_REMATCH[1]}"
 _re='"session_id"[[:space:]]*:[[:space:]]*"([A-Za-z0-9_-]*)"'
 [[ $HOOK_INPUT =~ $_re ]] && AVVIO_SESSIONE="${BASH_REMATCH[1]}"
-# Su resume le regole fisse dell'avvio (CONTEXT, RUOLI, SEGNALA) sono già nella trascrizione ripresa: una
+# Per il lettore in testa al file: in quale sessione dare gli avvisi arrivati dopo il tetto (#7469).
+[ -n "${ARTURO_AVVIO_CORPO:-}" ] && [ -n "$AVVIO_SESSIONE" ] && echo "@ARTURO-SESSIONE:$AVVIO_SESSIONE"
+# Su resume le regole fisse dell'avvio (CONTEXT) sono già nella trascrizione ripresa: una
 # seconda copia costava circa 1.300 caratteri a ogni ripresa (revisione del 4/12/2026, rilievo n. 21, parte
 # session-start.sh). Restano le righe che cambiano: codice, cartella, macchina, git, aggiornamenti e avvisi.
 RIPRESA=0
 [ "$AVVIO_SOURCE" = resume ] && RIPRESA=1
 if [ "$AVVIO_SOURCE" = compact ]; then
   echo "COMPACT APPENA AVVENUTO: il riassunto può aver perso dettagli. Riepiloga in poche righe file modificati, comandi di test e build, decisioni, task pendenti e ultimo errore. Poi riprendi da solo il lavoro in corso, come nella rotazione, senza chiedere un via. Ti fermi solo se prima del compact aspettavi una risposta della persona o eri a un freno."
+  # Il riassunto e l'istruzione di ripresa di Claude Code arrivano in inglese, e la sessione ripartiva in
+  # inglese anche con l'italiano chiesto (segnalazione n. 137, #7379, 9/12/2026).
+  echo "LINGUA: rispondi nella lingua in cui ti ha scritto la persona; se non si capisce, in quella del campo language dei settings (con Arturo, l'italiano). Il riassunto e l'istruzione di ripresa di Claude Code sono in inglese: non cambiano la lingua, nemmeno del riepilogo."
   # Il riassunto perde anche le note che il richiamo aveva già proposto: senza questo file tornano proponibili
   # (piano della memoria, passo 6, 9/12/2026). Lo stesso nome che scrive hooks/memory-retrieve.py.
   [ -n "$AVVIO_SESSIONE" ] && rm -f "$ORSA_RADICE/session-env/retrieve-$AVVIO_SESSIONE.seen"
@@ -293,9 +327,8 @@ fi
 CONTEXT_RISERVA="CONTEXT: a compito chiuso con una traccia (commit, file, decisione, todo) Arturo fa commit, push e chiude il todo, poi parte col passo dopo nello stesso contesto. /fine --rotazione parte solo dopo l'avviso CONTEXT WARNING, che dice la soglia, o dalle 18. Il tool ruota (mod rotazione) segue sempre: una domanda alla persona viaggia con la rotazione. Senza il mod, all'avviso il compito si chiude e si salva con /fine."
 [ "$RIPRESA" = 1 ] || passo --riserva="$CONTEXT_RISERVA" "$ARTURO_CODICE/bin/rotazione.py" riga
 
-# La mappa dei ruoli (strati F6, #4536): quale skill fa quale lavoro, dalla riga `ruolo:` delle skill di
-# Arturo e dell'Orsa. Senza ruoli la riga non esce.
-[ "$RIPRESA" = 1 ] || { [ -f "$ARTURO_CODICE/bin/ruoli.py" ] && passo "$ARTURO_CODICE/bin/ruoli.py" riga; }
+# La riga RUOLI (strati F6, #4536) è uscita dall'avvio il 9/12/2026 (snellimento, fase 5): la descrizione di
+# ogni skill di ruolo dice già quando chiamarla. bin/ruoli.py resta per elenco e banco scelta_skill.py.
 # Primo lotto. Se fallisce, python3 non parte: la riga PYTHON se il controllo lo conferma, e la riga CONTEXT di
 # riserva, che prima usciva anche quando rotazione.py non stampava niente.
 if ! passi_esegui "$HOOK_INPUT"; then
@@ -502,6 +535,34 @@ if [ -n "$A_COPIA" ] && [ -d "$A_COPIA" ]; then
   echo "ARTURO: una copia di prova con un conflitto aspetta${A_NATA:+ dal ${A_NATA/_/ alle }} ($([ "$A_MODO" = sync ] && echo "sync fra le tue macchine" || echo "aggiornamento")): finché aspetta, sync e aggiornamenti sono fermi. /aggiorna la conclude o la scarta."
 fi
 
+# Il ramo sync fermo (bin/sync_transito.py, .git-sync/bloccato-dal: ora del primo giro fermo, poi il motivo).
+# Il giro gira in background e la sua riga AVVISO finiva nel log: la config restava indietro per giorni senza
+# che nessuno lo sapesse (revisione del 10/12/2026, proposta 4). Oltre 10 minuti lo dice l'avvio. Senza processi.
+S_SEGNO="$ORSA_RADICE/.git-sync/bloccato-dal"
+if [ -f "$S_SEGNO" ] && [ "$ADESSO" -gt 0 ]; then
+  S_DAL="" S_MOTIVO=""
+  { IFS=' ' read -r S_DAL _ ; IFS= read -r S_MOTIVO; } < "$S_SEGNO" 2>/dev/null || true
+  S_DAL="${S_DAL%%.*}" S_MOTIVO="${S_MOTIVO%$'\r'}"
+  case "$S_DAL" in (*[!0-9]*|"") S_DAL=0 ;; esac
+  S_MIN=$(( (ADESSO - S_DAL) / 60 ))
+  if [ "$S_DAL" -gt 0 ] && [ "$S_MIN" -ge 10 ]; then
+    if [ "$S_MIN" -ge 2880 ]; then S_DA="$(( S_MIN / 1440 )) giorni"; elif [ "$S_MIN" -ge 120 ]; then S_DA="$(( S_MIN / 60 )) ore"; else S_DA="$S_MIN minuti"; fi
+    echo "SYNC: il salvataggio della config verso le altre macchine è fermo da $S_DA${S_MOTIVO:+ ($S_MOTIVO)}: note e handoff restano su questo computer. Dillo a Claude: legge data/logs/sync-transito.log, toglie il blocco e lancia sync_transito.py --subito."
+  fi
+fi
+
+# La rotazione parte dall'avviso di hooks/context-monitor.py, che legge le misure scritte da hooks/statusline.js.
+# Con un'altra barra in basso, o nessuna, l'avviso non arriva mai e la sessione non ruota da sola: la persona
+# ruotava a mano ("l'ho dovuta fare io a mano spesso", revisione del 10/12/2026, proposta 3). Senza processi.
+B_TESTO="" B_PEZZO=""
+for B_F in "$ORSA_RADICE/settings.json" "$ORSA_RADICE/settings.local.json"; do
+  [ -f "$B_F" ] && { leggi_tutto B_PEZZO "$B_F"; B_TESTO="$B_TESTO$B_PEZZO"; }
+done
+case "$B_TESTO" in
+  ""|*statusline.js*) ;;
+  *) echo "ROTAZIONE: la barra in basso non è quella di Arturo, e senza le sue misure l'avviso di contesto pieno non arriva: la sessione non salva e non riparte da sola. Dillo a Claude: arturo impostazioni applica la rimette." ;;
+esac
+
 # Col plugin NOVITA.md sta accanto al codice, non in ~/.claude.
 NOVITA_FILE="$ORSA_RADICE/NOVITA.md"
 [ -f "$NOVITA_FILE" ] || NOVITA_FILE="$ARTURO_CODICE/NOVITA.md"
@@ -620,19 +681,16 @@ fi
 # Segnalazioni (11/11/2026): di default Claude le scrive e le manda da solo a chi mantiene Arturo, e dice cosa è
 # partito. L'avviso esce una volta sola (arturo segnala avviso, segno in session-env/segnalazioni-annuncio). Con
 # "arturo segnalazioni manuali" o ARTURO_SEGNALAZIONI=manuali torna l'invito a proporre /segnala. "arturo segnala
-# basta" spegne la riga (stato in session-env/segnala.json). Il modo che vale lo decide comunque `manda`.
+# basta" spegne l'avviso (stato in session-env/segnala.json). Il modo che vale lo decide comunque `manda`.
+# Dal 9/12/2026 (snellimento, fase 5) la riga SEGNALA non esce più a ogni avvio: quando segnalare lo dice la
+# descrizione di /segnala, e il modo lo decide `manda`. Qui resta solo l'avviso, una volta.
 SEGNALA_STATO="$ORSA_RADICE/session-env/segnala.json"
 # Il file si legge una volta, in bash: prima due grep e un tr (#7256).
 leggi_tutto _segnala "$SEGNALA_STATO"
 case "${ARTURO_SEGNALAZIONI:-}" in [Mm][Aa][Nn][Uu][Aa][Ll][Ii]) _manuali=1 ;; *) _manuali=0 ;; esac
-if [ "$RIPRESA" != 1 ] && [[ "$_segnala" != *'"pausa": "sempre"'* ]]; then
-  if [ "$_manuali" = 1 ] || [[ "$_segnala" == *'"modo": "manuali"'* ]]; then
-    echo "SEGNALA: quando qualcosa di Arturo o di Claude Code si inceppa, la persona corregge un tuo comportamento o chiede una cosa che Arturo non sa fare, proponi una volta /segnala, con la bozza già scritta e --origine avvio in prepara. Vale per Arturo, non per i bug del progetto della persona."
-  else
-    [ -f "$ORSA_RADICE/session-env/segnalazioni-annuncio" ] \
-      || python3 "$ARTURO_CODICE/bin/arturo" segnala avviso 2>/dev/null || true
-    echo "SEGNALA: quando qualcosa di Arturo o di Claude Code si inceppa, la persona corregge un tuo comportamento o chiede una cosa che Arturo non sa fare, la segnalazione parte da sola: scrivi la bozza, mandala con manda e --origine avvio, poi di' alla persona in una riga cosa è partito, il numero e come ritirarla. Una volta per fatto, per Arturo e non per i bug del progetto della persona. Un tema di sicurezza segue SECURITY.md e non parte da solo."
-  fi
+if [ "$RIPRESA" != 1 ] && [[ "$_segnala" != *'"pausa": "sempre"'* ]] && [ "$_manuali" != 1 ] \
+   && [[ "$_segnala" != *'"modo": "manuali"'* ]] && [ ! -f "$ORSA_RADICE/session-env/segnalazioni-annuncio" ]; then
+  python3 "$ARTURO_CODICE/bin/arturo" segnala avviso 2>/dev/null || true
 fi
 
 # Nel Terminale di macOS il profilo accoda al titolo della scheda processo e cartella: la prima

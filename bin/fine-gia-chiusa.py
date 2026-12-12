@@ -5,7 +5,7 @@ Segnalazioni n. 79, 87 e 93: un mod della persona (chiusura-automatica) rilancia
 sessione ferma. Ogni giro carica /fine nel contesto, trova git pulito e niente da salvare, e consuma quota.
 Il mod non è di Arturo: qui Arturo ferma il giro da solo, qualunque cosa lo mandi.
 
-Lo lancia hooks/inject-now.sh (UserPromptSubmit) col JSON dell'hook su stdin, solo per un prompt /fine o
+Lo lancia hooks/inject-now.py (UserPromptSubmit, dentro hooks/hub.py prompt) col JSON dell'hook su stdin, solo per un prompt /fine o
 /arturo:fine. Esce 2 con una riga su stderr, e Claude Code scarta il prompt senza chiamare il modello, solo se:
   1. il prompt è /fine senza --forza o --full, e non comincia con salva (/fine salva risponde alla domanda di
      un /fine) né con il congedo di Volta, che ha già il suo controllo;

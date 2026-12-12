@@ -46,6 +46,7 @@ import os
 import re
 import shutil
 import statistics
+import subprocess
 import sys
 import time
 from collections import Counter, defaultdict
@@ -878,12 +879,31 @@ def pulisci_impronte() -> None:
                 pass
 
 
+def _git(radice: Path, *argomenti: str) -> str:
+    try:
+        r = subprocess.run(["git", "-C", str(radice), "-c", "core.quotepath=off", *argomenti], capture_output=True,
+                           text=True, encoding="utf-8", errors="replace", timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return r.stdout.strip("\n") if r.returncode == 0 else ""
+
+
+def _dal_ramo(dati: dict) -> set:
+    """I file che cambiano fra il ramo dell'impronta e quello di adesso: li ha cambiati git, non la persona."""
+    radice, testa = str(dati.get("radice") or ""), str(dati.get("testa") or "")
+    if not radice or not testa or _git(Path(radice), "rev-parse", "--abbrev-ref", "HEAD") == dati.get("ramo"):
+        return set()
+    cima = _git(Path(radice), "rev-parse", "--show-toplevel")
+    return {normalizza(os.path.join(cima, x))
+            for x in _git(Path(radice), "diff", "--name-only", "-z", testa, "HEAD").split("\0") if x and cima}
+
+
 def impronta(radice: Path, sessione: str) -> int:
     if not sessione or not progetto_valido(radice):
         return 0
     pulisci_impronte()
     modelli = esclusioni()
-    file, spazio = {}, MAX_BYTE_COPIE - _peso_copie()
+    file, vere, spazio = {}, {}, MAX_BYTE_COPIE - _peso_copie()
     for percorso in _file_di_testo(radice):
         assoluto = normalizza(str(percorso))
         if escluso(assoluto, modelli):
@@ -899,9 +919,12 @@ def impronta(radice: Path, sessione: str) -> int:
             copia.write_bytes(dati)
             spazio -= len(dati)
         file[assoluto] = impronta_
+        if str(percorso).replace(os.sep, "/") != assoluto:
+            vere[assoluto] = str(percorso)  # in un worktree il nome del file è quello del repository
     _scrivi_json(_file("impronte") / f"{sessione}.json",
                  {"cartella": normalizza(str(radice.resolve())), "ora": dt.datetime.now().isoformat(timespec="seconds"),
-                  "file": file})
+                  "radice": str(radice.resolve()), "testa": _git(radice, "rev-parse", "HEAD"),
+                  "ramo": _git(radice, "rev-parse", "--abbrev-ref", "HEAD"), "file": file, "vere": vere})
     return len(file)
 
 
@@ -927,13 +950,14 @@ def confronta(sessione: str) -> int:
     if not isinstance(dati, dict) or not isinstance(dati.get("file"), dict):
         return 0
     prima, claude, modelli = dati["file"], toccati_da_claude(sessione, _ora(dati.get("ora"))), esclusioni()
+    vere, claude = dati.get("vere") or {}, claude | _dal_ramo(dati)
     adesso = dt.datetime.now().isoformat(timespec="seconds")
     nuove = []
     for percorso, vecchia in prima.items():
         if percorso in claude or escluso(percorso, modelli):
             continue
         try:
-            testo = Path(percorso).read_bytes()
+            testo = Path(vere.get(percorso, percorso)).read_bytes()
         except OSError:
             continue
         if hashlib.sha256(testo).hexdigest() == vecchia:

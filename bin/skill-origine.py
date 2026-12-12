@@ -3,7 +3,7 @@
 
 Perché esiste: dal 2/12/2026 le due skill arrivano con Arturo, così il metodo le può chiedere a tutti e non
 solo a chi le ha installate a parte. Sono copie dell'origine così come sono, con LICENSE e credito accanto:
-Arturo non le riscrive. Questo script serve a chi mantiene Arturo; chi usa Arturo riceve le versioni nuove
+Arturo non le riscrive, salvo la riga description (chiave "descrizione" in ORIGINI). Questo script serve a chi mantiene Arturo; chi usa Arturo riceve le versioni nuove
 con i rilasci, come il resto.
 
   skill-origine.py controlla [NOME]     confronta l'ultimo commit di main dell'origine con skills/<nome>/ORIGINE.
@@ -39,12 +39,20 @@ GIT_ENV = dict(os.environ, GIT_TERMINAL_PROMPT="0", LANGUAGE="en")
 # `node examples/<nome>/build.mjs` rifà. Il CHANGELOG e i banchi degli script (*.test.mjs, circa 45 file che
 # Arturo non lancia) restano fuori anche loro: pesano nel pacchetto e non servono a usare la skill (revisione del
 # 4/12/2026, "Peso di terzi nel pacchetto"). La licenza resta in LICENSE.
+# descrizione: la riga description della SKILL.md che Arturo mette al posto di quella dell'origine. Le due
+# dell'origine superano i 1000 caratteri ed entrano nell'elenco delle skill a ogni sessione: sotto i 300 il
+# listing pesa meno e la scelta della skill resta chiara (snellimento, fase 6, 9/12/2026). Il resto del file
+# resta com'è.
 ORIGINI = {
     "diagram-design": {
         "url": "https://github.com/cathrynlavery/diagram-design",
         "percorso": "skills/diagram-design",
         "in_piu": ("LICENSE", "THIRD_PARTY_LICENSES.md", "PRIVACY.md"),
         "fuori": (),
+        "descrizione": "Disegna diagrammi e grafici in HTML, SVG o PNG: architettura, flowchart, sequenza, "
+                       "ER, timeline, Gantt, Sankey, swimlane, user journey, barre, linee, dispersione e altri "
+                       "40 tipi. Importa .drawio, Mermaid, .excalidraw e PlantUML. Usa per ogni diagramma dentro "
+                       "una pagina, un documento o un deck.",
     },
     "anatomy": {
         "url": "https://github.com/wheresryan22/anatomy",
@@ -53,8 +61,28 @@ ORIGINI = {
         "fuori": (".github/*", ".gitignore", ".gitattributes", "tests/*", "evals/*", "agents/*", "README.md",
                   "CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "SECURITY.md", "examples/*/*.html", "examples/*/*.pdf",
                   "CHANGELOG.md", "scripts/*.test.mjs"),
+        "descrizione": "Disegna figure SVG isometriche e interattive che spiegano un'idea tecnica come un oggetto "
+                       "fisico (un banco di prova, un quadrante, una cassettiera), per documenti, articoli e "
+                       "landing. Usa per illustrazioni isometriche o per mostrare come funziona un sistema, mai "
+                       "per schemi, flussi o grafici.",
     },
 }
+
+
+def sostituisci_descrizione(skill: Path, descrizione: str) -> bool:
+    """Mette la riga description di Arturo nel frontmatter della SKILL.md copiata, o la aggiunge se manca.
+    False se il file non ha un frontmatter."""
+    testo = skill.read_text(encoding="utf-8")
+    if not testo.startswith("---\n") or "\n---" not in testo[3:]:
+        return False
+    fine = testo.index("\n---", 3)
+    testa, resto = testo[:fine] + "\n", testo[fine:]
+    riga = "description: " + '"' + descrizione.replace("\\", "\\\\").replace('"', '\\"') + '"\n'
+    nuova, n = re.subn(r"(?ms)^description:.*?(?=^[A-Za-z_-]+:|\Z)", lambda _: riga, testa, count=1)
+    if not n:
+        nuova = testa + riga
+    skill.write_text(nuova.rstrip("\n") + resto, encoding="utf-8")
+    return True
 
 
 def url(nome: str) -> str:
@@ -144,6 +172,11 @@ def porta(nome: str, commit: str | None) -> int:
             shutil.copy2(p, dest)
     righe = [f"repository {url(nome)}", f"commit {commit}", f"percorso {conf['percorso'] or '.'}"]
     righe += [f"fuori {f}" for f in conf["fuori"]]
+    if conf.get("descrizione"):
+        if not sostituisci_descrizione(meta / "SKILL.md", conf["descrizione"]):
+            print(f"skill-origine: la SKILL.md di {nome} non ha il frontmatter, la description resta quella dell'origine", file=sys.stderr)
+            return 1
+        righe.append("descrizione di Arturo (bin/skill-origine.py, ORIGINI)")
     # Lo sha intero: git fetch di uno sha corto non trova il commit (come bin/humanizer-origine.py).
     (meta / "ORIGINE").write_text("\n".join(righe) + "\n", encoding="utf-8")
     print(f"skill-origine: portato {nome_repo(url(nome))} ({commit[:7]}) in skills/{nome}, {len(file)} file. "

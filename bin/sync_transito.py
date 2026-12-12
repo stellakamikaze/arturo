@@ -642,8 +642,9 @@ def segna_blocco(rc, motivo=""):
             f.unlink(missing_ok=True)
         return
     try:
-        parti = f.read_text(encoding="utf-8").split()
-        dal, avvisato = float(parti[0]), len(parti) > 1
+        # Solo la prima riga: la seconda è il motivo, e le sue parole non vogliono dire "avvisato".
+        parti = f.read_text(encoding="utf-8").splitlines()[0].split()
+        dal, avvisato = float(parti[0]), len(parti) > 1 and parti[1] == "avvisato"
     except (OSError, ValueError, IndexError):
         dal, avvisato = time.time(), False
     minuti = int((time.time() - dal) // 60)
@@ -653,8 +654,10 @@ def segna_blocco(rc, motivo=""):
         print(f"AVVISO: il ramo sync di questa macchina è fermo da {minuti} minuti ({motivo}) e le note non "
               f"partono. Guarda data/logs/sync-transito.log.")
         avvisato = True
+    # La seconda riga è il motivo: la legge l'avvio della sessione (hooks/session-start.sh, riga SYNC), che
+    # prima non sapeva niente di un giro fermo e la config restava indietro per giorni (revisione del 10/12/2026).
     try:
-        f.write_text(f"{dal}{' avvisato' if avvisato else ''}\n", encoding="utf-8")
+        f.write_text(f"{dal}{' avvisato' if avvisato else ''}\n{motivo}\n", encoding="utf-8")
     except OSError:
         pass
 
@@ -787,10 +790,37 @@ def libera_per_il_pull(ramo_main, esiti):
         nel_ramo = set(p for p in git("ls-tree", "-r", "-z", "--name-only", "HEAD", "--", *sporchi)[1]
                        .split("\0") if p) if sporchi else set()
         salvi += [p for p in sporchi if p in nel_ramo and p not in diversi]
+    if salvi:
+        # Se il pull poi non parte, questi file restano sul disco nella copia vecchia: l'elenco serve a rimetti_liberati.
+        liberati().write_text("\0".join(salvi), encoding="utf-8")
     for i in range(0, len(salvi), 200):
         git_main("checkout", "HEAD", "--", *salvi[i:i + 200])
     if salvi:
         esiti.append(f"{len(salvi)} file che il pull toglie tornati alla copia di main (la nuova sta nel ramo sync)")
+
+
+def liberati():
+    return SYNC / "liberati"
+
+
+def rimetti_liberati(esiti):
+    """I file che libera_per_il_pull ha riportato alla copia di main, se il pull non li ha tolti (conflitto, file
+    modificati, rete): senza, il commit dopo il pull porterebbe sul ramo sync la copia vecchia al posto della nuova
+    (#6483). Un file cambiato nel frattempo resta com'è."""
+    try:
+        elenco = [p for p in liberati().read_text(encoding="utf-8").split("\0") if p]
+    except OSError:
+        return
+    rimessi = [p for p in elenco if (CL / p).is_file()
+               and git_main("ls-files", "--error-unmatch", "--", p)[0] == 0
+               and git_main("diff", "--quiet", "HEAD", "--", p)[0] == 0]
+    for i in range(0, len(rimessi), 200):
+        rc, out, err = git("checkout", "HEAD", "--", *rimessi[i:i + 200])
+        if rc != 0:
+            raise RuntimeError(f"file spostati per il pull non rimessi: {ultima(err, out)}")
+    liberati().unlink(missing_ok=True)
+    if rimessi:
+        esiti.append(f"rimessi {len(rimessi)} file che il pull non ha tolto")
 
 
 def ripristina(main_prima, esiti):
@@ -860,6 +890,7 @@ def dopo_il_pull(main_prima):
         if a_meta():
             print("sync: STOP, rebase a metà in .git-sync. Guarda con git --git-dir=.git-sync status.")
             return 4
+        rimetti_liberati(esiti)
         ripristina(main_prima, esiti)
         rc = commit(guardia_segreti(), esiti)
         if rc == 0:
@@ -1001,4 +1032,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    for flusso in (sys.stdout, sys.stderr):  # su Windows la pipe è in cp1252 (#7451)
+        if hasattr(flusso, "reconfigure"):
+            flusso.reconfigure(encoding="utf-8", errors="replace")
     sys.exit(main(sys.argv[1:]))

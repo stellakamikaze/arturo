@@ -8,12 +8,19 @@ Prima di andare avanti applica le impostazioni che un plugin non può portare (p
 - col sì lancia `python3 $ARTURO_CODICE/bin/arturo impostazioni applica`. La prima volta salva una copia in
   `settings.json.prima-di-arturo`, e il file di blocco `data/arturo-impostazioni.lock` ricorda cosa ha
   scritto Arturo: un aggiornamento cambia solo quelle voci;
-- se dice che una voce è cambiata sia da te sia da Arturo, mostra le due versioni e chiedi quale tenere;
+- una riga `TENUTA: <voce>` dice che la persona aveva già quella voce (la barra in basso, la lingua, lo
+  stile) e che resta la sua: dillo in una frase. Se vuole quella di Arturo: `applica --di-arturo <voce>`;
+- se dice che una voce è cambiata sia da te sia da Arturo (permessi, sandbox, `env`), mostra le due versioni e
+  chiedi quale tenere. Se vuole quella di Arturo: `applica --di-arturo <voce>`;
 - se elenca hook doppi (li lascia un Arturo installato prima come clone), spiega che scatterebbero due
   volte e, col sì, lancia `applica --togli-doppi`. Gli hook tuoi, che il plugin non porta, restano;
 - chiudi con `impostazioni stato`: deve dire "già applicate" senza hook doppi.
 Il metodo di Arturo (`$ARTURO_CODICE/shared/metodo.md`) col plugin arriva da solo all'avvio di ogni sessione.
 
 Salta anche la FASE 7: col plugin `~/.claude` non è un repository, e la sincronizzazione tra macchine di
-`/setup` vale solo col clone. Dillo in una riga se la persona usa più computer. L'identità di Git della
+`/setup` vale solo col clone. Dillo in una riga se la persona usa più computer, e aggiungi che su un
+secondo computer non si fa `git init` in `~/.claude` per collegarlo al repository di un altro: la cartella
+ha sessioni, cronologia e backup, e un merge col repository di un clone toglie i file di Arturo
+(segnalazione n. 111). Su ogni computer si installa il plugin. La guardia chiede conferma a un `git init`
+in `~/.claude`. L'identità di Git della
 FASE 1 invece vale: `identita-git.sh` non chiede un repository in `~/.claude`.

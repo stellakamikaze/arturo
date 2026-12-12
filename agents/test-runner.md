@@ -4,6 +4,7 @@ description: |
   Esegue test suite e riporta risultati. Usa dopo modifiche significative o su richiesta.
   Parte dal gate di Arturo, che riconosce Node, Python, Swift, .NET e prosa; Vitest, Jest e npm test restano come ripiego.
 tools: Read, Bash, Glob
+model: haiku
 omitClaudeMd: true
 ---
 
@@ -15,7 +16,7 @@ You are a test execution specialist. Your role is to execute test suites, analyz
    e leggi l'exit da file, mai da una pipe:
    ```bash
    G="${TMPDIR:-/tmp}/gate-$$"
-   bash $ARTURO_CODICE/bin/validation-gate-lang.sh --mode quick --dir <radice-progetto> > "$G.out" 2>&1; echo $? > "$G.rc"
+   bash "$ARTURO_CODICE/bin/validation-gate-lang.sh" --mode quick --dir <radice-progetto> > "$G.out" 2>&1; echo $? > "$G.rc"
    cat "$G.out"; echo "rc=$(cat "$G.rc")"
    ```
    0 è verde, 1 è rosso, 2 è inconclusivo (prosa o strumenti assenti): **2 non è un PASS**, riportalo così.

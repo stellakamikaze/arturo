@@ -49,7 +49,8 @@ Ogni cosa ricordata è una nota: un file di testo con poche righe in testa e il 
   letture le registra un hook della persona: senza, il conto non parte.
 - Quando un comando fallisce, Arturo guarda il testo dell'errore. Se una nota porta quel testo nel
   campo `firma:`, Arturo dice a Claude dov'è la lezione già scritta, una volta per sessione. Così lo
-  stesso errore non si risolve da capo ogni volta.
+  stesso errore non si risolve da capo ogni volta. Col campo `comando:` la lezione arriva prima del
+  comando. Valgono le note di tutte le cartelle della memoria, anche quelle che Claude Code scrive nei progetti.
 - Ogni nota che Claude scrive passa da un controllo. Se dentro c'è una password, o un testo che
   prova a dare ordini a Claude di nascosto, Claude riceve un avviso. La nota resta scritta, e Claude la può correggere.
 
@@ -102,7 +103,8 @@ Una nota sopra 30 KiB si divide in due, e l'igiene elenca quelle da dividere:
 - la scheda, col nome di sempre: le regole che valgono oggi, la lista dei controlli e al massimo
   una decina di `answers` corte;
 - la storia, `<nome>-storia.md` nella stessa cartella: gli episodi datati e le domande lunghe, con
-  `stato: dormiente` in testa. Arturo non la propone da sola, ma `arturo memoria cerca` la trova.
+  `stato: dormiente` in testa. Arturo non la propone da sola. `arturo memoria cerca`
+  guarda anche lì e mostra la scheda: la stessa nota non occupa due posti.
 La scheda finisce con un collegamento alla storia, `[[<nome>-storia]]`.
 
 Una nota nuova scritta in `~/.claude/data/memory/` va da sola nella cartella del suo tipo: `user`

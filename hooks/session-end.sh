@@ -30,12 +30,13 @@ ARTURO_CODICE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." 2>/dev/null && pwd)"
 # il rilascio firmato con la strada di /aggiorna, e non rinvia. Fino alla 0.2.10 col plugin qui non partiva
 # niente. Un checkout di sviluppo (con .git, fuori da ~/.claude) non installa niente.
 AGGIORNA=""
-ORSA_AGG="$HOME/.claude"
-if [ -f "$HOME/.claude/bin/aggiornamenti.py" ]; then
-  AGGIORNA="$HOME/.claude/bin/aggiornamenti.py"
+ORSA="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"   # la cartella della persona (#7416)
+ORSA_AGG="$ORSA"
+if [ -f "$ORSA/bin/aggiornamenti.py" ]; then
+  AGGIORNA="$ORSA/bin/aggiornamenti.py"
 elif [ -f "$ARTURO_CODICE/.claude-plugin/plugin.json" ] && [ ! -e "$ARTURO_CODICE/.git" ]; then
   AGGIORNA="$ARTURO_CODICE/bin/aggiornamenti.py"
-  ORSA_AGG="${ARTURO_RADICE:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}}"
+  ORSA_AGG="${ARTURO_RADICE:-$ORSA}"
 fi
 if [ -n "$AGGIORNA" ] && [ -f "$AGGIORNA" ] && [ "${ARTURO_AGGIORNAMENTI:-}" != "manuali" ] && [ "$MOTIVO" != clear ]; then
   mkdir -p "$ORSA_AGG/session-env" 2>/dev/null
@@ -60,19 +61,20 @@ fi
 # Cleanup file temporanei sessione: deve avvenire anche su tree pulito, e prima dell'uscita qui sotto.
 # Uno sblocco della protezione config resta valido finché il file c'è: fino al 22/11/2026 una sessione
 # chiusa dalla home o da un worktree lo lasciava acceso (A6, revisione del 20/11).
+# Gli sblocchi stanno sempre in ~/.claude, dove li cerca protect_claude_md.py, anche con CLAUDE_CONFIG_DIR (#7416).
 # I file di sblocco di questa sessione, e quelli rimasti da più di un giorno: un'altra sessione ancora
 # aperta perdeva il suo sblocco a metà lavoro (30/10/2026). L'id arriva nel JSON dell'hook.
 SESSIONE=$(printf '%s' "$HOOK_INPUT" | sed -n 's/.*"session_id"[[:space:]]*:[[:space:]]*"\([A-Za-z0-9_-]*\)".*/\1/p' | head -1)
 if [ -n "$SESSIONE" ]; then
   rm -f ~/.claude/claude-md-unlock-"$SESSIONE" ~/.claude/config-unlock-"$SESSIONE" \
-        ~/.claude/system-unlock-"$SESSIONE" ~/.claude/session-env/retrieve-"$SESSIONE".seen 2>/dev/null
+        ~/.claude/system-unlock-"$SESSIONE" "$ORSA/session-env/retrieve-$SESSIONE.seen" 2>/dev/null
 fi
 find ~/.claude -maxdepth 1 \( -name 'claude-md-unlock-*' -o -name 'config-unlock-*' -o -name 'system-unlock-*' \) \
   -mtime +0 -exec rm -f {} + 2>/dev/null
 # I file seen di memory-retrieve.py, uno per sessione: nessuno li toglieva.
-find ~/.claude/session-env -maxdepth 1 -name 'retrieve-*.seen' -mtime +0 -exec rm -f {} + 2>/dev/null
+find "$ORSA/session-env" -maxdepth 1 -name 'retrieve-*.seen' -mtime +0 -exec rm -f {} + 2>/dev/null
 # I registri dei commit per sessione della regola git-amend (block-dangerous.py dopo, 3/11/2026).
-find ~/.claude/session-env -maxdepth 1 -name 'commit-*.json' -mtime +0 -exec rm -f {} + 2>/dev/null
+find "$ORSA/session-env" -maxdepth 1 -name 'commit-*.json' -mtime +0 -exec rm -f {} + 2>/dev/null
 # Le conferme chieste dalle guardie e rimaste senza esito (un no) le toglie `telemetria.py fine`, qui sopra:
 # solo quelle di questa sessione. Fino al 22/11/2026 qui si cancellava il file intero, con le conferme in attesa
 # delle altre sessioni aperte (revisione del 20/11, bug 21).
@@ -82,8 +84,8 @@ find ~/.claude/session-env -maxdepth 1 -name 'commit-*.json' -mtime +0 -exec rm 
 # variabili di qui: un loro errore non ferma la sessione. Girano anche fuori da un progetto (FIN-10):
 # prima l'uscita qui sotto le saltava. Fuori da un progetto SOLO_LETTURA e CHANGES restano vuote.
 personale() {
-  if [ -f "$HOME/.claude/personale/session-end.sh" ]; then
-    ( . "$HOME/.claude/personale/session-end.sh" ) || true
+  if [ -f "$ORSA/personale/session-end.sh" ]; then
+    ( . "$ORSA/personale/session-end.sh" ) || true
   fi
 }
 
@@ -104,7 +106,7 @@ fi
 # macOS: ripristina il titolo della finestra lasciato dalle versioni prima del 20/10/2026, che lo
 # impostavano via osascript all'avvio. Il file si cancella, quindi succede una volta sola (#3587).
 if [[ "$OSTYPE" == "darwin"* ]]; then
-  WID_FILE="$HOME/.claude/session-env/terminal-wid-$PROJECT_NAME"
+  WID_FILE="$ORSA/session-env/terminal-wid-$PROJECT_NAME"
   if [ -f "$WID_FILE" ]; then
     WID=$(cat "$WID_FILE")
     # Prima il file, poi osascript staccato: se macOS chiede il permesso di Automazione, osascript aspetta, l'hook

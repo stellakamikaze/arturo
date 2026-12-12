@@ -18,10 +18,11 @@ set -euo pipefail
 # Plugin installati che enabledPlugins non nomina, né accesi né spenti
 STALE=$(python3 - <<'PYEOF'
 import json, os, sys
-home = os.path.expanduser("~")
-settings = os.path.join(home, ".claude", "settings.json")
-locale = os.path.join(home, ".claude", "settings.local.json")
-installed = os.path.join(home, ".claude", "plugins", "installed_plugins.json")
+# La config in uso, la stessa su cui agisce claude plugin uninstall (revisione del 12/12/2026)
+base = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+settings = os.path.join(base, "settings.json")
+locale = os.path.join(base, "settings.local.json")
+installed = os.path.join(base, "plugins", "installed_plugins.json")
 try:
     with open(settings, encoding="utf-8") as f:
         nominati = set(json.load(f).get("enabledPlugins", {}))

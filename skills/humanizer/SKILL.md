@@ -2,9 +2,8 @@
 name: humanizer
 description: >-
   Riscrive un testo che suona scritto da un'IA perché suoni di chi lo firma, senza cambiare cosa
-  dice: toglie i contrasti inventati, le chiuse a sentenza, le terne automatiche, le lineette
-  ovunque, le parole gonfie, il tono da brochure, il grassetto di decorazione e i resti della chat.
-  Segue la voce della persona: un suo campione vince sulle regole.
+  dice: toglie contrasti inventati, chiuse a sentenza, terne, lineette, parole gonfie, tono da
+  brochure e resti della chat. Segue la voce della persona: un suo campione vince sulle regole.
 when_to_use: >-
   Usa quando la persona passa un testo e dice "rendilo umano", "suona da IA", "togli i tic",
   "de-slop", "riscrivilo come lo scriverei io", "rileggi questo post", oppure prima di consegnare
@@ -86,8 +85,9 @@ Cerca la voce in quest'ordine, e usa tutto quello che trovi, con il primo che vi
 1. **Un campione dato dalla persona** in questa conversazione: un testo suo, un'email inviata, un
    post. Leggilo prima e imitane la lunghezza delle frasi, le parole, la punteggiatura, gli attacchi
    e i passaggi.
-2. **`~/.claude/personale/humanizer.md`**, il file della sua voce nell'Orsa, che costruisce `/voce`
-   (modello in `references/voce-modello.md`). Ha quattro parti: `## I miei testi` (campioni), `## Le mie
+2. **`~/.claude/personale/humanizer.md`**, il file della sua voce nell'Orsa, che costruisce `/voce`. Se
+   `CLAUDE_CONFIG_DIR` è impostata (`echo "$CLAUDE_CONFIG_DIR"`), la radice è quella e non `~/.claude`.
+   Il modello sta in `references/voce-modello.md`. Ha quattro parti: `## I miei testi` (campioni), `## Le mie
    regole` (per esempio "uso le lineette", "mai il punto esclamativo"), `## Per tipo di testo` (email,
    CV e lettere, post, documenti) e `## Le mie correzioni` (un prima e un dopo per ogni correzione). Un
    file nato prima di `/voce` può avere solo tre parti. Leggilo per intero ogni volta.
@@ -194,6 +194,9 @@ un caso è dubbio. Qui sotto l'indice, con i numeri che il resto della skill cit
 
 **F. Scrivere per il lettore sbagliato**
 - §26 rispiegare il contesto a chi lo conosce già, in una risposta: `references/lettore-sbagliato.md`
+
+**G. Italiano tradotto**
+- §27 Calchi dall'inglese
 
 Il perché dei tic, utile per spiegarli a chi scrive, sta in `references/perche.md`.
 

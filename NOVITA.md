@@ -13,6 +13,343 @@ modo di lavorare.
 
 ---
 
+## 2026-12-12 — Revisione prima del rilascio: guardie, permessi e sync
+
+**Cosa cambia**:
+- Un comando con un jolly dentro una cartella ammessa dal profilo, come `ls $ARTURO_CODICE/hooks/*.py`, non viene più
+  bloccato.
+- La lettura del file dei token di Claude Code di un'altra config (`~/.claude-*/.credentials.json`) ora chiede
+  conferma, come in Bash.
+- Il promemoria della memoria prima dei comandi, se non finisce in tempo, non chiede più conferma: resta solo nel
+  registro.
+- L'avviso "sync della config ferma" torna a uscire anche dal secondo giro fermo in poi.
+- `arturo permessi` non rompe più un `settings.json` che è un collegamento, non dice "già presente" per una regola
+  diversa e non si ferma se `autoMode` ha una forma inattesa.
+- `bgjob.sh status NOME` non prende più il lavoro di un altro nome che comincia allo stesso modo.
+- La pulizia dei plugin vecchi e il freno dei mod cambiati seguono la config in `CLAUDE_CONFIG_DIR`.
+
+**Il principio dietro**: prima di un rilascio, una revisione di tutto Arturo con una verifica che prova a smentire
+ogni reperto.
+
+---
+
+## 2026-12-11 — Quattro correzioni: guardie, Windows, /setup e Scoperta
+
+**Cosa cambia**:
+- Con la config in `CLAUDE_CONFIG_DIR`, le guardie (`block-dangerous` e `protect_claude_md`) proteggono quella
+  cartella come `~/.claude`. Anche `~/.claude` resta protetta.
+- Su Windows un aggiornamento non lascia più una copia del rilascio in `%TEMP%`.
+- `/setup` legge anche una sottocartella sola e Google Drive su Windows, e scrape trova il Python di Homebrew anche
+  fuori dal PATH (segnalazione n. 98 e segnalazione n. 110).
+- In un worktree la Scoperta confronta il file del worktree, e un cambio di ramo non conta più come modifica a mano.
+
+**Il principio dietro**: le stesse garanzie con ogni config e su ogni sistema.
+
+---
+
+## 2026-12-11 — Un italiano che suona italiano
+
+**Cosa cambia**: Arturo scrive frasi complete e rilegge quello che scrive. Evita i calchi dall'inglese ("fare senso",
+"supportare") e le risposte da telegramma. A ogni avvio sa che email, CV e post seguono la tua voce, quella che
+costruisci con `/voce` (proposta n. 78).
+
+**Il principio dietro**: corto va bene, purché resti italiano.
+
+---
+
+## 2026-12-11 — La tua barra e la tua lingua restano
+
+**Cosa cambia**:
+- Se avevi già una barra in basso tua, `/setup` si fermava su `statusLine` e non applicava niente, nemmeno le
+  regole di sicurezza. Ora tiene la tua barra, la tua lingua e il tuo stile, e applica il resto.
+- Arturo risponde nella lingua in cui gli scrivi. Prima chi scriveva in inglese riceveva risposte in italiano.
+  Chi usa un'altra lingua la sceglie in `/setup`.
+
+**Il principio dietro**: una preferenza tua non si discute, e non deve bloccare la sicurezza.
+
+---
+
+## 2026-12-11 — Le lezioni sugli errori arrivano da tutta la memoria
+
+**Cosa cambia**: quando un comando sbaglia, o sta per sbagliare, Arturo ricorda a Claude la lezione già scritta. Prima
+guardava solo le note di una cartella. Ora guarda anche quelle che Claude scrive nei singoli progetti.
+
+**Il principio dietro**: una lezione serve solo se arriva prima di rifare lo stesso errore.
+
+---
+
+## 2026-12-11 — Le migliorie si fanno, i gesti si spiegano
+
+**Cosa cambia**:
+- Se chiedi migliorie o una revisione di una cosa tua, Claude fa subito tutte quelle che si possono annullare.
+  Ti chiede solo quelle rischiose o che cambiano direzione.
+- Quando serve un tuo gesto, Claude dice cosa fare, dove e a che serve. Un report apre con "Da fare tu".
+
+**Il principio dietro**: una domanda serve solo quando la risposta cambia il lavoro.
+
+---
+
+## 2026-12-11 — Su una richiesta larga, il piano dice il metodo
+
+**Cosa cambia**: se chiedi un piano per un lavoro largo, Claude scrive come procede: cosa guarda, con quali criteri
+decide, dove si ferma. Le singole modifiche le decide durante il lavoro (proposte n. 149 e n. 150).
+
+**Il principio dietro**: prima di guardare, una modifica già decisa è un'ipotesi.
+
+---
+
+## 2026-12-11 — Una segnalazione arriva una volta sola
+
+**Cosa cambia**: la stessa segnalazione automatica a volte partiva due volte in pochi secondi. Ora Arturo la segna
+prima di mandarla, e la seconda si ferma.
+
+**Il principio dietro**: un invio che non si annulla si segna prima di partire.
+
+---
+
+## 2026-12-11 — La ricerca nella memoria mostra la scheda, non la sua storia
+
+**Cosa cambia**: una nota lunga è divisa in scheda e storia. `arturo memoria cerca` le contava come due note, e le
+storie prendevano i primi posti. Ora esce solo la scheda, che porta alla storia.
+
+**Il principio dietro**: una ricerca dà pochi risultati, e ognuno deve valere un argomento diverso.
+
+---
+
+## 2026-12-11 — Su un computer lento gli avvisi di avvio arrivano tutti
+
+**Cosa cambia**: quando il computer è carico, il controllo di avvio si ferma prima di finire. Gli avvisi rimasti
+arrivano poco dopo, con un messaggio o un comando. Prima andavano persi: su un computer Windows succedeva in più di
+metà degli avvii.
+
+**Il principio dietro**: un avviso che non arriva è un problema che non vedi.
+
+---
+
+## 2026-12-11 — Le note degli altri computer arrivano già a /inizio
+
+**Cosa cambia**: se tieni Arturo come copia dentro `~/.claude` e usi il ramo `sync` su più computer, `/inizio`
+scarica subito handoff e note scritti sugli altri. Prima arrivavano al primo salvataggio. Col plugin i dati degli
+altri computer arrivano ancora al primo giro (`docs/ramo-sync.md`, Limiti di oggi). Chi non usa il ramo `sync` non
+vede differenze.
+
+**Il principio dietro**: si riparte da dove eri, anche su un altro computer.
+
+---
+
+## 2026-12-11 — La tua voce si trova anche con una config tua
+
+**Cosa cambia**:
+- Se tieni la config in una cartella diversa da `~/.claude`, `/voce` e la skill `humanizer` trovano la voce che hai
+  già salvato. Prima dicevano che mancava e rifacevano l'intervista (segnalazione n. 147 e segnalazione n. 148).
+- Lo stesso vale per i segni di `/setup` e `/novita`.
+
+**Il principio dietro**: i tuoi file stanno dove hai scelto tu.
+
+---
+
+## 2026-12-11 — Arturo ricorda quale Chrome usa quale account
+
+**Cosa cambia**:
+- Se hai più profili di Chrome, Arturo ti chiede una volta se ricordare quale usa l'account di lavoro. Dopo il tuo
+  sì comincia da quello giusto (proposta n. 75).
+- Ricorda il nome del profilo e il dominio dell'account, mai l'indirizzo. La mappa resta su questo computer:
+  `arturo browser` la mostra, `arturo browser dimentica` la cancella.
+
+**Il principio dietro**: una domanda sola, e la risposta resta tua.
+
+---
+
+## 2026-12-11 — Il commit a richiesta e l'ordine delle tabelle
+
+**Cosa cambia**:
+- Se il tuo CLAUDE.md vuole un ok prima di commit e push, Claude può chiudere il turno per chiedertelo. Prima la
+  guardia di fine turno gli diceva di eseguirli subito (segnalazione n. 141).
+- Se dai un ordine per più tabelle o slide dello stesso elenco, Claude lo tratta come una sequenza sola. Nel dubbio
+  ti fa una domanda prima di riordinare (segnalazione n. 143).
+
+**Il principio dietro**: una regola che hai scritto tu vale più di una guardia di serie.
+
+---
+
+## 2026-12-11 — Su Windows gli script di Arturo si leggono interi
+
+**Cosa cambia**:
+- Su Windows, in Git Bash, le righe stampate da Arturo non mostrano più caratteri illeggibili al posto di
+  accenti e punti (segnalazione n. 142). Vale per il controllo delle sessioni di prova e per altri 16 script.
+
+**Il principio dietro**: un difetto trovato in uno script si cerca in tutti quelli fatti allo stesso modo.
+
+---
+
+## 2026-12-11 — La dichiarazione d'uso dell'IA per un cliente
+
+**Cosa cambia**:
+- Chiedi "prepara la dichiarazione d'uso dell'IA per questa consegna" e Claude scrive la pagina: dove c'è IA, con
+  quale strumento, chi ha controllato. Ti chiede solo ciò che non può sapere. È la skill `dichiarazione`.
+- La pagina dice sempre la copertura, per esempio "3 file fuori registro". Prompt, script e metodo non ci entrano.
+- `arturo dichiarazione controlla` cerca nei file che escono il tuo nome, la cartella di casa e le tracce del
+  metodo. `pulisci` li toglie da una copia di docx, xlsx, pptx e png.
+- Le marcature di provenienza dell'IA (Content Credentials) restano sempre nel file.
+
+Il registro delle scritture sta in `data/provenienza/`, sul tuo computer, e nasce quando lanci il comando.
+
+**Il principio dietro**: chi compra un lavoro ha diritto di sapere dove c'è IA. Come l'hai usata è mestiere tuo.
+
+---
+
+## 2026-12-11 — Due config sullo stesso computer, ognuna col suo profilo
+
+**Cosa cambia**:
+- `arturo profili lega --committente NOME` lega una config di Claude Code a un committente e all'account con cui
+  sei entrato. Con `--vieta` dici quali cartelle quella config non deve leggere.
+- Se apri la sessione con l'account o nella cartella sbagliata, l'avvio lo dice con una riga PROFILO. Con
+  `--rigido` la sessione si ferma.
+- Claude non legge né modifica i file di un altro committente, né con Read né dalla shell.
+
+Senza profilo non cambia niente.
+
+**Il principio dietro**: con due account sullo stesso computer basta una cartella sbagliata per portare testi
+personali nell'account dell'azienda. Il controllo sta prima della lettura, perché dopo il testo è già uscito.
+
+---
+
+## 2026-12-11 — La conferma di una cancellazione dice quanti file spariscono
+
+**Cosa cambia**: quando un comando cancella una cartella, la domanda comincia dall'effetto: "Cancella 14 file
+(2,3 MB), modificati fino a oggi". Prima diceva solo il comando e il percorso. Su una cartella enorme o in rete
+il conto si ferma dopo mezzo secondo e la domanda dice "almeno".
+
+**Il principio dietro**: chi usa Arturo spesso non legge la shell. Per dire sì o no serve sapere cosa si perde,
+non come si chiama il comando.
+
+---
+
+## 2026-12-11 — arturo orsa: cosa c'è di tuo, in una pagina
+
+**Cosa cambia**:
+- Il comando `arturo orsa` mostra insieme le tue regole, la tua voce, le tue skill, la memoria, le automazioni
+  accettate e i todo. Per ogni parte dice come si cambia. Basta chiedere a Claude "cosa c'è nella mia Orsa?".
+- Il subagent che lancia i test usa un modello più leggero: lancia e riporta, e consuma meno quota. Gli altri
+  subagent, che danno un giudizio, restano sul modello della tua sessione.
+
+**Il principio dietro**: quello che Arturo sa di te stava in otto posti, ognuno col suo comando. Una cosa tua si
+corregge solo se la vedi.
+
+---
+
+## 2026-12-10 — L'avvio dice cosa ferma la sync e la rotazione; arturo permessi
+
+**Cosa cambia**:
+- Se la sync della config è ferma da oltre 10 minuti (rebase, merge o scanner dei segreti), l'avvio lo dice
+  con una riga SYNC: da quanto, perché e cosa fare. Prima te ne accorgevi giorni dopo.
+- Se la barra in basso non è quella di Arturo, l'avviso di contesto pieno non può arrivare e la sessione non
+  ruota. L'avvio lo dice con una riga ROTAZIONE.
+- In modalità auto il commit locale del progetto passa anche dentro `/fine`, senza una richiesta nel turno
+  (segnalazione n. 95).
+- Il comando `arturo permessi` aggiunge, elenca e toglie i permessi che dai a Claude in modalità auto, con una
+  copia di quelli di prima. Claude lo usa al posto di modificare i settings a mano.
+
+**Il principio dietro**: un blocco che non si vede costa più del blocco stesso. L'avvio è il momento in cui
+la persona legge, e lì va il motivo con il rimedio.
+
+---
+
+## 2026-12-10 — Sei correzioni dalle segnalazioni
+
+**Cosa cambia**:
+- Dopo la notifica di un comando in background o il report di un subagent, che arrivano in inglese, Claude
+  ricorda la lingua dei settings (segnalazione n. 140).
+- `git init` dentro la config, quando la config non è già un repository, chiede conferma. Su un secondo Mac
+  aveva mandato la cartella intera al repository di sync del primo (segnalazione n. 111).
+- La telemetria resta accesa col plugin installato anche se la cartella `plugins` è un link (segnalazione n. 138).
+- `/fine` da un worktree in una sessione in background salva le righe del CLAUDE.md prima di uscire, e copia i
+  file ignorati senza Edit e Write (segnalazione n. 139).
+- `/monitor` parte anche a inizio giornata, su richieste come "da cosa parto?".
+- In Volta, dopo il tuo sì a un permesso, la sessione torna "al lavoro" invece di restare "Ti aspetta" per
+  tutta la durata del comando.
+
+**Il principio dietro**: ogni correzione ha un banco che era rosso prima della correzione.
+
+---
+
+## 2026-12-09 — Rotazione e /fine: tre correzioni
+
+**Cosa cambia**:
+- Se un mod cambia mentre Claude Code è aperto, la rotazione si ferma e ti chiede di riaprire Claude Code.
+  Prima ruotava nello stesso processo, e la sessione nuova partiva senza quel mod, freni dell'invio compresi.
+- Dopo una rotazione la sessione prende il nome del progetto del compito. Un job in background teneva il nome
+  della sua prima richiesta anche dopo molti giri. Un nome che comincia con `prova-` resta.
+- Sulle macchine col ramo sync, la coda di `/fine` dice se le note della sessione sono sul ramo sync. Prima
+  diceva solo "niente da committare su main" ed elencava le note fra i file fuori dal commit, anche già salvate.
+
+**Il principio dietro**: `/clear` non ricarica i mod, quindi un cambio a sessione aperta chiede un processo
+nuovo. Un esito di salvataggio parla del posto dove il dato va davvero.
+
+---
+
+## 2026-12-09 — La lingua resta dopo la compattazione del contesto
+
+**Cosa cambia**: dopo una compattazione Arturo ricorda a Claude di rispondere nella lingua del campo `language`
+dei settings. Prima, in una sessione lunga, le risposte potevano ripartire in inglese, anche con l'italiano
+chiesto nel CLAUDE.md (segnalazione n. 137).
+
+**Il principio dietro**: il riassunto e l'istruzione di ripresa che Claude Code scrive dopo la compattazione
+sono in inglese. Un richiamo alla lingua deve arrivare nello stesso momento.
+
+---
+
+## 2026-12-09 — /fine scrive l'handoff nella config che stai usando
+
+**Cosa cambia**: segnalazione n. 136. Con `CLAUDE_CONFIG_DIR` su una config diversa da `~/.claude`, `/fine`
+creava l'handoff in `~/.claude/data/handoffs`. La coda di `/fine` e la pulizia degli handoff vecchi lo cercavano
+invece nella config attiva: la coda diceva solo "sync della config" e l'handoff restava fuori. Ora l'handoff
+nasce in `data/handoffs/<progetto>/` della config attiva, la stessa che usano coda e pulizia. Senza
+`CLAUDE_CONFIG_DIR` non cambia niente. Anche `/diagnosi` e `/guidami` ora leggono gli handoff della config attiva.
+
+**Il principio dietro**: chi scrive un file e chi lo cerca usano la stessa cartella.
+
+---
+
+## 2026-12-09 — Descrizioni delle skill più corte
+
+**Cosa cambia**: l'elenco delle skill che Claude legge a ogni sessione pesa meno. Le descrizioni di `anatomy` e
+`diagram-design` passano da oltre 1.000 caratteri a meno di 300, in italiano; quelle di `/concetti`,
+`/humanizer`, `/revisione`, `/monitor` e `/segnala` scendono sotto i 300. Le frasi che dicono quando usare una
+skill restano tutte. `bin/skill-origine.py` rimette la descrizione corta anche quando porta una versione nuova
+delle due skill dal loro repository.
+
+**Il principio dietro**: l'elenco delle skill entra in ogni sessione. Ogni descrizione dice cosa fa la skill e
+quando, e basta.
+
+---
+
+## 2026-12-09 — Meno righe fisse all'avvio e a ogni messaggio
+
+**Cosa cambia**: escono tre righe che Claude riceveva sempre. La riga CORREZIONI, che arrivava a ogni messaggio,
+ora sta una volta nel metodo: quando correggi Claude, lui registra la regola con `arturo correzione aggiungi` come
+prima. La riga SEGNALA dell'avvio ora sta nella descrizione di `/segnala`: le segnalazioni automatiche partono
+come prima, e `arturo segnalazioni manuali` le riporta alla domanda. La riga RUOLI dell'avvio esce: la descrizione
+di `/fine`, `/monitor` e `/system-audit` dice già quando usarle. Le correzioni che hai già dato tornano a ogni
+messaggio come prima.
+
+**Il principio dietro**: una regola sta dove serve, non in ogni messaggio.
+
+---
+
+## 2026-12-09 — Il metodo all'avvio è lungo la metà
+
+**Cosa cambia**: il metodo che entra a ogni sessione scende da circa 8.400 a 4.200 caratteri. Restano
+autonomia, freni, "fatto vuol dire verificato" e la forma delle risposte. Le regole che valgono solo per certi
+lavori (codice e test, diagnosi di un errore, interfacce, diagrammi, testi per l'esterno, sessioni di prova)
+stanno in `shared/metodo-casi.md`: Claude lo legge prima di quel lavoro. Una regola si chiarisce: i file che il
+compito tocca si modificano, un file fuori dal compito si propone.
+
+**Il principio dietro**: i modelli nuovi lavorano meglio con poche regole fisse. Ogni riga letta a ogni
+avvio deve servire quasi sempre.
+
+---
+
 ## 2026-12-09 — La memoria porta le note giuste, e la lezione prima del comando
 
 **Cosa cambia**: a ogni messaggio la memoria propone al massimo tre note, con la regola già leggibile invece

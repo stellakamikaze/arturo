@@ -108,6 +108,15 @@ Con `/revisione` chiedi ad Arturo di rileggere come lo hai usato e di proporti c
 - **Cosa resta sul computer.** Il registro della revisione, in `~/.claude/data/revisione/`: le proposte, le prove con parole tue corte e l'esito di ognuna. Serve alla revisione successiva per non riproporti un no. Se salvi `~/.claude` in un repository, questa cartella resta fuori. La togli cancellando la cartella.
 - **Cosa esce in telemetria.** Come per ogni skill di Arturo, il solo nome `revisione` alla chiusura della sessione. Mai proposte, prove o conteggi.
 
+## La dichiarazione d'uso dell'IA
+
+Con `arturo dichiarazione`, o chiedendola a Claude, prepari la pagina che dice a un cliente dove hai usato l'IA.
+
+- **Cosa legge.** Le sessioni di Claude Code salvate sul tuo computer, in `~/.claude/projects/`: quali file della consegna Claude ha scritto, quando e con quale modello. Il testo delle conversazioni non lo copia.
+- **Cosa resta sul computer.** Il registro di provenienza, in `~/.claude/data/provenienza/`: ora, sessione, percorso del file, strumento, modello, committente, organizzazione e impronta del file. Non si cancella da solo. Lo togli cancellando la cartella. Se salvi `~/.claude` in un repository tuo, controlla che questa cartella sia esclusa: contiene nomi di file e di clienti.
+- **Cosa esce.** Niente da solo. La pagina la mandi tu, e non contiene percorsi, prompt né comandi.
+- **Cosa esce in telemetria.** Il solo nome `dichiarazione` della skill, alla chiusura della sessione.
+
 ## Chi li riceve
 
 - **Cloudflare** ospita il server e il database (Workers e D1). È il solo posto dove stanno gli eventi e i testi.

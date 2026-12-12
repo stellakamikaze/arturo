@@ -21,6 +21,9 @@ persona, il via chiesto per un lavoro di Claude, un controllo promesso a un'ora 
 turno. Ognuna dà un block col suo motivo una volta sola: col secondo Stop (stop_hook_active) tace, perché un hook
 Stop che blocca ogni turno chiude la sessione in un giro infinito (errore-comune-impeccable-stop-hook-blocca-turni).
 
+Un commit o un push che il CLAUDE.md della persona o del progetto vuole dopo un ok (commit_a_richiesta(), 11/12/2026,
+segnalazione n. 141) è un freno: né il passo mio né il via chiesto danno un block.
+
 Tetto: al massimo TETTO continuazioni di fila senza un messaggio della persona. Il conto sta in
 <CLAUDE_CONFIG_DIR o ~/.claude>/cache/continua/<sessione>, e `hub.py prompt` lo azzera (azzera()). Anche
 con stop_hook_active vero (Claude sta già continuando per un hook Stop) il giro conta verso il tetto.
@@ -34,9 +37,10 @@ con l'hook spento o rotto. Fuori da Herdr (HC_TERMINAL_ID vuoto) non parte nessu
 (#7037) anche un turno che finisce con lavoro in background vivo (un comando con run_in_background, un
 Monitor) manda "working": prima Volta diceva "Aspetta un comando" mentre la shell girava (in_volo()).
 
-Si spegne con ARTURO_CONTINUA=0, e non gira dentro la chiamata al modello di titolo-sessione.py
-(ARTURO_TITOLO_FIGLIO), dove tace anche verso Herdr. Ogni errore: exit 0 in silenzio. Solo libreria standard,
-Python 3.8+. Banco: tests/test_continua.py (CN01-CN10).
+Si spegne con ARTURO_CONTINUA=0. Con ARTURO_CONTINUA=ombra non blocca, ma scrive nel registro "ombra-<esito>"
+per ogni turno che avrebbe fatto continuare: misura se l'hook serve (snellimento, 9/12/2026). Non gira dentro
+la chiamata al modello di titolo-sessione.py (ARTURO_TITOLO_FIGLIO), dove tace anche verso Herdr. Ogni errore: exit 0 in silenzio. Solo libreria standard,
+Python 3.8+. Banco: tests/test_continua.py (CN01-CN13).
 """
 from __future__ import annotations
 
@@ -103,6 +107,9 @@ PASSATO = [
     re.compile(r"\bfai\s+tu\s+la\s+rotazione\b", re.I),
     re.compile(r"\b(?:scrivi|manda|inoltra)\s+(?:tu\s+)?(?:all['’]\s*|alla\s+)(?:altra\s+)?sessione\b", re.I),
 ]
+# La risposta della persona a una sessione che aspetta lei non è un messaggio fra sessioni: "scrivi alla sessione:
+# "sì, in coda venerdì alle 18"" dopo il sì alla fiducia di una cartella (9/12/2026, due falsi positivi di fila).
+RISPOSTA_SUA = re.compile(r"\bsessione\b[^\n]{0,15}?[:,]?\s*[*_]*[\"“«]\s*(?:sì|si|no)\b", re.I)
 _PAROLA_VIA = r"(?:vai|procedi|ok|parti|correggi|avanti|fallo)"
 _FACCIO = (r"(?:parto|procedo|faccio|preparo|applico|scrivo|rivedo|avvio|correggo|sposto|lancio|metto|apro|sistemo"
            r"|chiudo|rifaccio|continuo|riparto)")
@@ -126,6 +133,36 @@ RINVIO_MIO = [
                + RINVIO_ORA.pattern, re.I),
 ]
 ARMA = {"Monitor", "ScheduleWakeup", "CronCreate", "RemoteTrigger"}
+
+# Il CLAUDE.md che vuole un ok prima di commit e push (segnalazione n. 141): l'hook chiedeva di eseguirli subito.
+COMMIT = re.compile(r"\b(?:commit\w*|push\w*)\b", re.I)
+VUOLE_OK = re.compile(r"\b(?:ok|okay|conferm\w*|consenso|approvazion\w*|autorizzazion\w*|via\s+libera|chied\w+"
+                      r"|(?:mio|suo|un)\s+(?:s[iì]|via)|ask|approval)\b", re.I)
+LIBERO = re.compile(r"\bsenza\s+(?:chied\w+|conferm\w*|(?:un\s+|il\s+mio\s+)?(?:ok|consenso|approvazion\w*))"
+                    r"|\bnon\s+(?:serve\s+|servono\s+)?(?:chied\w+|conferm\w*|aspett\w+|(?:il\s+mio\s+)?ok)\b"
+                    r"|\bwithout\s+asking\b", re.I)
+# "Mai un commit senza il mio ok": la negazione davanti ribalta LIBERO.
+VIETATO = re.compile(r"\b(?:mai|non|niente|nessun|never)\b[^.;]{0,40}\b(?:commit\w*|push\w*)\b[^.;]{0,40}\bsenza\b"
+                     r"|\bsenza\b[^.;]{0,40}\b(?:niente|nessun|non|mai)\b[^.;]{0,20}\b(?:commit\w*|push\w*)\b", re.I)
+
+
+def commit_a_richiesta(cwd) -> bool:
+    """Vero se un CLAUDE.md (della persona, o del progetto da cwd in su) vuole un ok prima di commit o push."""
+    file = [Path(str(radice_orsa())) / "CLAUDE.md"]
+    if cwd:
+        qui = Path(str(cwd))
+        for c in [qui] + list(qui.parents)[:8]:
+            file += [c / "CLAUDE.md", c / "CLAUDE.local.md", c / ".claude" / "CLAUDE.md"]
+    for f in file:
+        try:
+            righe = f.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            continue
+        for r in righe:
+            for frase in re.split(r"(?<=[.;])\s", r):
+                if COMMIT.search(frase) and VUOLE_OK.search(frase) and (not LIBERO.search(frase) or VIETATO.search(frase)):
+                    return True
+    return False
 
 
 def passo_mio(fine: str) -> bool:
@@ -207,13 +244,16 @@ def armato_nel_turno(strumenti: list) -> bool:
     return any(nome in ARMA or (nome == "Bash" and inp.get("run_in_background")) for nome, inp in strumenti)
 
 
-def chiusura(testo: str, strumenti: list) -> str:
+def chiusura(testo: str, strumenti: list, frenato: bool = False) -> str:
     """Il difetto della chiusura del turno (#6403): 'passato', 'via', 'rinvio', oppure 'niente'."""
     fine = str(testo or "")[-FINESTRA:]
-    if any(r.search(fine) for r in PASSATO) and not ruota_nel_turno(strumenti):
+    passati = [r for r in PASSATO if r.search(fine)]
+    if passati == [PASSATO[3]] and RISPOSTA_SUA.search(fine):
+        passati = []
+    if passati and not ruota_nel_turno(strumenti):
         return "passato"
     righe_via = "\n".join(m.string[m.string.rfind("\n", 0, m.start()) + 1:] for r in VIA for m in [r.search(fine)] if m)
-    if righe_via and not SPESA.search(righe_via) and not any(r.search(fine) for r in FRENO):
+    if righe_via and not frenato and not SPESA.search(righe_via) and not any(r.search(fine) for r in FRENO):
         return "via"
     promessa = any(r.search(fine) for r in RINVIO_MIO) or (passo_mio(fine) and RINVIO_ORA.search(righe_del_passo(fine)))
     if promessa and not armato_nel_turno(strumenti):
@@ -343,12 +383,17 @@ def main() -> bool:
     strumenti = strumenti_del_turno(str(dati.get("transcript_path") or ""))
     attivo = bool(dati.get("stop_hook_active"))
     esito, motivo = "block", MOTIVO
-    if decidi(testo) != "continua" or ruota_nel_turno(strumenti):
+    frenato = bool(COMMIT.search(str(testo or "")[-FINESTRA:])) and commit_a_richiesta(dati.get("cwd"))
+    if frenato or decidi(testo) != "continua" or ruota_nel_turno(strumenti):
         # La chiusura si controlla una volta sola per turno: col secondo Stop Claude può confermarla.
-        difetto = "niente" if attivo else chiusura(testo, strumenti)
+        difetto = "niente" if attivo else chiusura(testo, strumenti, frenato)
         if difetto == "niente":
             return False
         esito, motivo = difetto, {"passato": MOTIVO_PASSATO, "via": MOTIVO_VIA, "rinvio": MOTIVO_RINVIO}[difetto]
+    if os.environ.get("ARTURO_CONTINUA") == "ombra":
+        # Prova di una settimana (snellimento, fase 5, 9/12/2026): niente block, il registro conta i casi.
+        registra("ombra-" + esito, sessione, 0, attivo)
+        return False
     f = cartella() / sessione
     giri = leggi_conto(f)
     if giri >= TETTO:

@@ -8,9 +8,16 @@ Dentro il worktree la guardia di Claude Code rifiuta ogni git rivolto al tree pr
 `-C` o con un `cd` (26/10/2026, mediterranea-landing). Per questo il ramo si segna e si controlla da
 dentro, e il merge parte solo dopo l'uscita, nella cartella corrente.
 
+Una sessione in background ha un limite in più. Dopo l'uscita dal worktree Claude Code rifiuta ogni Edit e
+Write nel tree principale ("This background session hasn't isolated its changes yet", segnalazione
+n. 139). Per questo, in background, le righe nuove del `CLAUDE.md` del progetto (FASE 7) si scrivono
+prima di uscire, nel worktree, ed entrano nel commit del passo 1. Fuori, i file si copiano con `cp` dal
+Bash (passo 7), mai con Edit o Write.
+
 ## Riportare il lavoro
 
-1. Il commit della FASE 3 va sul branch del worktree.
+1. Il commit della FASE 3 va sul branch del worktree. In una sessione in background contiene anche le
+   righe del `CLAUDE.md` della FASE 7.
 2. Guarda i file ignorati con `git status --short --ignored` (righe `!!`). I file di lavoro fuori da
    git, come una cartella `lavoro/`, esistono solo lì.
 3. Segna il ramo come chiuso, da dentro il worktree: `python3 $ARTURO_CODICE/bin/arturo riporto segna <branch>`.
@@ -26,8 +33,8 @@ dentro, e il merge parte solo dopo l'uscita, nella cartella corrente.
 6. Se il fast-forward non riesce perché l'altra sessione ha committato nel frattempo, e il tree
    principale non ha modifiche, prova `git merge --no-edit <branch>`. Al primo conflitto lancia
    `git merge --abort`. Rebase e merge con conflitti non si fanno a fine sessione.
-7. Merge riuscito: copia nel tree principale, allo stesso percorso, i file ignorati che sono lavoro
-   della sessione. Cache, dipendenze e build si rigenerano (`node_modules`, `__pycache__`, `.venv`,
+7. Merge riuscito: copia nel tree principale con `cp`, allo stesso percorso, i file ignorati che sono
+   lavoro della sessione. Cache, dipendenze e build si rigenerano (`node_modules`, `__pycache__`, `.venv`,
    `dist`) e restano fuori. Un file che esiste già nel tree principale non si sovrascrive: il worktree
    resta e l'handoff lo dice.
 8. Solo dopo la copia lancia `git worktree remove <percorso del worktree>` e `git branch -d <branch>`:

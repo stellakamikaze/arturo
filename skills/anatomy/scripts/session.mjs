@@ -31,7 +31,7 @@ function walk(dir, out = []) {
   return out;
 }
 
-export function sessionFiles(sessionId, root = join(homedir(), ".claude", "projects")) {
+export function sessionFiles(sessionId, root = join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude"), "projects")) {
   if (!sessionId || !/^[0-9a-f-]{8,64}$/i.test(sessionId) || !existsSync(root)) return [];
   for (const project of readdirSync(root)) {
     const main = join(root, project, `${sessionId}.jsonl`);

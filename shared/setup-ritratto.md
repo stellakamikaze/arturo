@@ -81,7 +81,8 @@ Rispondi sì, sì ma senza [cartella], oppure no."
 3. Col sì: `python3 $ARTURO_CODICE/bin/ritratto.py scan --radici '<percorso 1>' '<percorso 2>'`, con
    `--senza-sessioni` se la 2b ha avuto un no. Copia ogni percorso alla lettera dall'uscita di
    `cartelle`, fra apici singoli, uno per argomento: senza apici bash spezza un percorso con uno
-   spazio. Una cartella negata dal sistema dà un ritratto parziale, non un errore.
+   spazio. Se la persona vuole solo una sottocartella di un percorso stampato, passa quella: lo scan la
+   accetta. Così arrivi anche ai progetti oltre i tre livelli. Una cartella negata dal sistema dà un ritratto parziale, non un errore.
 
 ## Il ritratto
 Mostralo prima di usarlo, in cinque blocchi. Ogni riga ha la sua fonte

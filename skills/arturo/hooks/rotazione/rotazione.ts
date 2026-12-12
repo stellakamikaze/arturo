@@ -149,6 +149,70 @@ export function messaggioDellaPersona(testo: unknown): boolean {
   return typeof testo === 'string' && testo.trim() !== '' && !/^\/\S*inizio\s.*\s--\s+--rotazione\s/.test(testo.trim())
 }
 
+// Un mod cambiato a processo aperto (#7409, 9/12/2026): il processo perde il mod intero, hook e freni compresi, e
+// /clear non lo ricarica. La sessione ruotata nello stesso processo partirebbe senza: un'email di prova è partita
+// senza l'anteprima del suo mod di invio. Qui i nomi dei mod con un file più nuovo dell'avvio del processo.
+export type FileMod = { mod: string; mtimeMs: number }
+export function modCambiati(file: readonly FileMod[], avvio: number): string[] {
+  return [...new Set(file.filter(f => f.mtimeMs > avvio).map(f => f.mod))].sort()
+}
+
+// I plugin installati (plugins/installed_plugins.json) aggiornati dopo l'avvio del processo.
+export function pluginAggiornati(testo: string | null, avvio: number): string[] {
+  if (!testo) return []
+  try {
+    const dati = JSON.parse(testo) as { plugins?: Record<string, unknown> }
+    const out: string[] = []
+    for (const [nome, voci] of Object.entries(dati.plugins ?? {})) {
+      if (!Array.isArray(voci)) continue
+      const quando = voci.map(v => Date.parse(String((v as { lastUpdated?: unknown }).lastUpdated ?? '')))
+      if (quando.some(t => Number.isFinite(t) && t > avvio)) out.push(nome.split('@')[0])
+    }
+    return out.sort()
+  } catch {
+    return []
+  }
+}
+
+export function testoModCambiati(nomi: readonly string[], progetto: string): string {
+  return (
+    `Rotazione fermata: ${nomi.join(', ')} è cambiato dopo l'avvio di questo processo. /clear non lo ricarica: ` +
+    'la sessione nuova partirebbe senza i suoi hook, freni dell\'invio compresi. Non ruotare e non richiamare ' +
+    `ruota: chiudi il turno dicendo alla persona di chiudere e riaprire Claude Code, poi /inizio ${progetto}.`
+  )
+}
+
+// Il nome della sessione dopo una rotazione (#7409): un job in background tiene il nome della sua prima richiesta
+// anche dopo molti /clear, e la riga di stato mostrava il nome di un altro lavoro su una sessione di Arturo. Il nome nuovo è il progetto con le prime parole del compito. Un nome "prova-" resta: lo legge /fine.
+// Un nome che comincia già col progetto resta com'è.
+export function nomeDopoRotazione(attuale: string | undefined, r: Rotazione): string | undefined {
+  const slug = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+  const progetto = slug(r.progetto)
+  if (!progetto) return undefined
+  // Senza il nome attuale non si sa se è un nome di prova: resta com'è.
+  const prima = (attuale ?? '').trim().toLowerCase()
+  if (!prima || prima.startsWith('prova-') || prima === progetto || prima.startsWith(`${progetto}-`)) return undefined
+  const parole = slug(r.compito).split('-').filter(Boolean).slice(0, 3)
+  return [progetto, ...parole].join('-').slice(0, 48).replace(/-+$/, '')
+}
+
+// Il nome attuale dalla trascrizione: l'ultima riga "custom-title" o "agent-name".
+export function nomeDaTrascrizione(testo: string): string | undefined {
+  let nome: string | undefined
+  for (const riga of testo.split('\n')) {
+    if (!riga.includes('"custom-title"') && !riga.includes('"agent-name"')) continue
+    try {
+      const d = JSON.parse(riga) as { type?: unknown; customTitle?: unknown; agentName?: unknown }
+      const v = d.type === 'custom-title' ? d.customTitle : d.type === 'agent-name' ? d.agentName : undefined
+      if (typeof v === 'string' && v.trim()) nome = v.trim()
+    } catch {
+      // una riga rotta non decide
+    }
+  }
+  return nome
+}
+
 // "0", "no", "off", "spenta" spengono la rotazione; vuoto o assente la lasciano accesa.
 export function spenta(valore: string | undefined): boolean {
   return valore !== undefined && /^(0|no|off|spent[ao]|false)$/i.test(valore.trim())

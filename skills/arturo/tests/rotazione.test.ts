@@ -8,7 +8,11 @@ import {
   domandaAperta,
   GIRI_MAX,
   messaggioDellaPersona,
+  modCambiati,
+  nomeDaTrascrizione,
+  nomeDopoRotazione,
   nomeTool,
+  pluginAggiornati,
   spenta,
   testoDomande,
   tettoGiri,
@@ -487,4 +491,122 @@ test('#6334: il tetto di giri ferma il giro, un messaggio della persona lo azzer
   expect(d.toast.at(-1)).toContain('2 giri di fila senza un tuo messaggio')
   await $.prompt.submit({ text: 'continua pure' } as never)
   expect(await giro($, clock, 'commit 4')).toContain('Rotazione armata')
+})
+
+// #7409: un mod cambiato a processo aperto sparisce, e /clear non lo ricarica.
+describe('#7409 mod cambiati', () => {
+  test('modCambiati: solo i mod con un file più nuovo dell avvio, senza doppi', () => {
+    const file = [
+      { mod: 'invio', mtimeMs: 100 },
+      { mod: 'invio', mtimeMs: 300 },
+      { mod: 'invio', mtimeMs: 400 },
+      { mod: 'altro', mtimeMs: 150 },
+    ]
+    expect(modCambiati(file, 200)).toEqual(['invio'])
+    expect(modCambiati(file, 500)).toEqual([])
+  })
+  test('pluginAggiornati: lastUpdated dopo l avvio, testo rotto o assente non conta', () => {
+    const testo = JSON.stringify({
+      plugins: {
+        'invio@miei-mod': [{ lastUpdated: '2026-12-09T19:39:00.000Z' }],
+        'arturo@arturo': [{ lastUpdated: '2026-12-09T11:49:11.929Z' }],
+      },
+    })
+    const avvio = Date.parse('2026-12-09T14:21:00.000Z')
+    expect(pluginAggiornati(testo, avvio)).toEqual(['invio'])
+    expect(pluginAggiornati('{rotto', avvio)).toEqual([])
+    expect(pluginAggiornati(null, avvio)).toEqual([])
+  })
+})
+
+describe('#7409 nome della sessione', () => {
+  const rot = { progetto: 'arturo', compito: 'Correggere sul ramo i tre difetti' }
+  test('un nome di un altro lavoro prende progetto e prime parole del compito', () => {
+    expect(nomeDopoRotazione('analisi-di-un-thread', rot)).toBe('arturo-correggere-sul-ramo')
+  })
+  test('un nome prova-, uno già del progetto o uno sconosciuto restano', () => {
+    expect(nomeDopoRotazione('prova-5877', rot)).toBeUndefined()
+    expect(nomeDopoRotazione('arturo-rotazione', rot)).toBeUndefined()
+    expect(nomeDopoRotazione('arturo', rot)).toBeUndefined()
+    expect(nomeDopoRotazione(undefined, rot)).toBeUndefined()
+  })
+  test('nomeDaTrascrizione: l ultima riga custom-title o agent-name', () => {
+    const righe = [
+      JSON.stringify({ type: 'custom-title', customTitle: 'analisi-di-un-thread' }),
+      '{rotta',
+      JSON.stringify({ type: 'user', message: { content: 'custom-title' } }),
+      JSON.stringify({ type: 'agent-name', agentName: 'altro-nome' }),
+    ].join('\n')
+    expect(nomeDaTrascrizione(righe)).toBe('altro-nome')
+    expect(nomeDaTrascrizione('')).toBeUndefined()
+  })
+})
+
+// Su Windows il mod risolve /casa in C:\casa con le barre rovesce: il confronto usa la forma con /.
+const normale = (p: string) => p.replace(/\\/g, '/').replace(/^[A-Za-z]:/, '')
+
+function cartellaMod(on: Parameters<typeof motore>[0], mtimeMod: number, trascrizione = '') {
+  on('session.info', () => ({ value: { transcriptPath: '/casa/t.jsonl' } }) as never)
+  on('fs.list', (_, e) => {
+    const p = normale((e as { path: string }).path)
+    if (p === '/casa/.claude/mods')
+      return { value: [{ name: 'invio', kind: 'dir', size: 0, mtimeMs: 0 }, { name: '_archive', kind: 'dir', size: 0, mtimeMs: 0 }] } as never
+    if (p === '/casa/.claude/mods/invio') return { value: [{ name: 'hooks', kind: 'dir', size: 0, mtimeMs: 0 }] } as never
+    if (p === '/casa/.claude/mods/invio/hooks')
+      return { value: [{ name: 'invio.ts', kind: 'file', size: 10, mtimeMs: mtimeMod }] } as never
+    if (p === '/casa/.claude/mods/_archive') return { value: [{ name: 'x.ts', kind: 'file', size: 1, mtimeMs: 9_999 }] } as never
+    throw new Error(`ENOENT ${p}`)
+  })
+  on('fs.read', (_, e) => {
+    const p = normale((e as { path: string }).path)
+    if (p === '/casa/t.jsonl') return { value: trascrizione }
+    throw new Error(`ENOENT ${p}`)
+  })
+  on('fs.write', () => ({ value: undefined }))
+}
+
+test('#7409: un mod cambiato dopo l avvio del processo ferma la rotazione e dice di riaprire', async ($, on) => {
+  const d = motore(on, { env: { HOME: '/casa' } })
+  cartellaMod(on, 5_000)
+  const clock = mock.clock(on, { now: 1_000 })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  const r = JSON.stringify(await $.tool.call({ tool: TOOL, progetto: 'arturo', compito: 'step 2', traccia: 'commit a' } as never))
+  expect(r).toContain('Rotazione fermata')
+  expect(r).toContain('invio')
+  expect(r).toContain('riaprire Claude Code')
+  await $.turn.complete(fineTurno('answer'))
+  await clock.advance(10_000)
+  expect(d.comandi).toEqual([])
+  expect(d.toast.at(-1)).toContain('riapri Claude Code')
+})
+
+test('#7409: un mod più vecchio dell avvio non ferma; dopo /clear il nome di un altro lavoro diventa del progetto', async ($, on) => {
+  const d = motore(on, { env: { HOME: '/casa' } })
+  cartellaMod(on, 500, JSON.stringify({ type: 'agent-name', agentName: 'analisi-di-un-thread' }))
+  const clock = mock.clock(on, { now: 1_000 })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  const r = JSON.stringify(await $.tool.call({ tool: TOOL, progetto: 'arturo', compito: 'step due del piano', traccia: 'commit a' } as never))
+  expect(r).toContain('Rotazione armata')
+  await $.turn.complete(fineTurno('answer'))
+  await clock.advance(1_000)
+  await $.session.end(fine)
+  await clock.advance(2_000)
+  expect(d.comandi).toEqual([
+    { command: 'clear', args: '' },
+    { command: 'rename', args: 'arturo-step-due-del' },
+    { command: 'inizio', args: 'arturo -- --rotazione step due del piano' },
+  ])
+})
+
+test('#7409: un nome prova- resta dopo la rotazione', async ($, on) => {
+  const d = motore(on, { env: { HOME: '/casa' } })
+  cartellaMod(on, 500, JSON.stringify({ type: 'custom-title', customTitle: 'prova-rotazione' }))
+  const clock = mock.clock(on, { now: 1_000 })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await $.tool.call({ tool: TOOL, progetto: 'arturo', compito: 'step', traccia: 'commit a' } as never)
+  await $.turn.complete(fineTurno('answer'))
+  await clock.advance(1_000)
+  await $.session.end(fine)
+  await clock.advance(2_000)
+  expect(d.comandi.map(c => c.command)).toEqual(['clear', 'inizio'])
 })

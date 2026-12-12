@@ -29,6 +29,8 @@ import fine_turno  # noqa: E402  la regex BUSTA, comune con memory-retrieve.py e
 
 # Il codice sta accanto a questo file (docs/strati.md).
 A = os.path.dirname(QUI)
+LINGUA = ("LINGUA: rispondi nella lingua in cui ti scrive la persona; se non si capisce, in quella del campo language "
+          "dei settings (con Arturo, l'italiano). Questa notifica è in inglese: non cambia la lingua della risposta.")
 GIORNI = ("lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica")
 
 # Il hook scatta anche sui report dei subagent e sui messaggi fra sessioni (hooks.md, UserPromptSubmit): lì il
@@ -46,10 +48,10 @@ RE_ROTAZIONE = r'"prompt"\s*:\s*"/(arturo:)?inizio[^"]*--rotazione'
 # Dal 9/9 al 9/12/2026 qui c'era la riga BRIEF su ogni messaggio che non è un comando. Il piano di
 # snellimento del 9/12 ha passato il brief da obbligo a giudizio (shared/metodo.md, Prima di lavorare):
 # lo decide la descrizione della skill prompt-master, senza testo in più a ogni turno.
-CORREZIONE = """\
-CORREZIONI: se la persona corregge un errore, un modo di fare o una parola, la regola si registra in
-una riga prima di rifare, con arturo correzione aggiungi "..." , e vale per tutta la sessione.
-"""
+# --- Promemoria CORREZIONI: tolto il 9/12/2026 -----------------------------------
+# Fino al 9/12/2026 qui c'era la riga CORREZIONI su ogni messaggio che non è un comando. Il piano di
+# snellimento (fase 5) l'ha portata nel metodo (shared/metodo.md, Come rispondi), che entra una volta
+# all'avvio. Il blocco delle correzioni già scritte torna invece a ogni messaggio (correzioni.py blocco).
 
 
 def _casa():
@@ -135,6 +137,10 @@ def main():
     print(ora())
     entrata = leggi_entrata()
     if busta(entrata):
+        # La notifica di un comando in background o il report di un subagent arrivano in inglese, e la
+        # sessione dopo rispondeva in inglese per più turni (segnalazione n. 140, 10/12/2026). Una riga sola,
+        # come la riga LINGUA di session-start.sh dopo il compact.
+        print(LINGUA)
         return 0
     grezzo = entrata.decode("utf-8", "replace")
 
@@ -184,8 +190,6 @@ def main():
         # Su un comando di Arturo o su una skill senza la lista non stampa niente.
         script("hooks/estensione-skill.py", ["--prompt"], entrata)
 
-    if not comando and os.path.isfile(os.path.join(A, "bin", "correzioni.py")):
-        sys.stdout.write(CORREZIONE)
     return 0
 
 

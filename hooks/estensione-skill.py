@@ -4,7 +4,7 @@ della persona in uso (21/11/2026, #6277).
 
 La persona estende una skill di Arturo senza copiarla: scrive ~/.claude/personale/<skill>.md, fuori
 da git, e gli aggiornamenti non lo toccano (docs/strati.md, "Estendere una skill senza copiarla").
-Quando la persona scrive /<nome>, lo dice già inject-now.sh. Quando la skill la sceglie il modello
+Quando la persona scrive /<nome>, lo dice già inject-now.py (dentro hooks/hub.py prompt). Quando la skill la sceglie il modello
 col tool Skill, nessun prompt passa da inject-now: lo fa questo hook, che mette il file nel contesto
 subito dopo il corpo della skill.
 
@@ -13,7 +13,7 @@ data/correzioni/<sessione>.skill: `arturo correzione aggiungi` lo scrive nella c
 quale skill portarla. Se la skill ha "## Finito quando", l'hook mette nel contesto quella lista e
 l'elenco di "## Attrezzi": le regole di /creaskill restavano testo che nessuno ricordava all'apertura.
 Con `--prompt` legge il JSON di UserPromptSubmit e fa lo stesso per una skill scritta a mano con
-/<nome> (lo lancia inject-now.sh, l'uscita è testo e non JSON).
+/<nome> (lo lancia inject-now.py dentro hooks/hub.py prompt, l'uscita è testo e non JSON).
 
 Sulle aggiunte personali tace se:
 - la skill non è di Arturo (né in skills/ né in commands/ accanto a questo file);
