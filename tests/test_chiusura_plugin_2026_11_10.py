@@ -703,7 +703,16 @@ def caso_pc29(repo, tmp, chiavi) -> list:
     file.write_text(json.dumps(dict(leggi(file), statusLine=barra)), encoding="utf-8")
     (f.orsa / "plugins" / "installed_plugins.json").write_text(json.dumps({"plugins": {"arturo@arturo": [
         {"scope": "user", "installPath": str(f.nuova), "version": "0.4.0", "gitCommitSha": f.sha}]}}), encoding="utf-8")
+    # Controllo appena fatto e copia già verificata: senza, l'avvio lancia `controlla --subito` staccato, che su
+    # Windows tiene aperto il log mentre il banco cancella la cartella (come in FD20).
+    f.file_stato.parent.mkdir(exist_ok=True)
+    f.file_stato.write_text(json.dumps({"stato": "aggiornato", "plugin": True, "controllato": time.time()}),
+                            encoding="utf-8")
+    (f.file_stato.parent / "plugin-verificato.json").write_text(json.dumps({
+        "sha": f.sha, "tag": "plugin-v0.4.0", "versione": "0.4.0", "quando": time.time()}), encoding="utf-8")
     fuori = f.agg("stato", copia=f.nuova)
+    if f.log.exists():
+        rossi.append("PC29 l'avvio ha lanciato un controllo staccato: il banco lo lascerebbe in corsa")
     if leggi(file).get("statusLine") != barra or "IMPOSTAZIONI APPLICATE" not in fuori.stdout \
             or "la barra in basso (statusLine)" not in fuori.stdout:
         rossi.append(f"PC29 barra della persona con la copia arrivata da fuori: {leggi(file)}, {fuori.stdout[-200:]!r}")
