@@ -13,6 +13,8 @@ TS02 un transcript di 40 minuti con tre messaggi della persona dà durata 30m-2h
 TS03 la stessa sessione chiusa due volte si conta una volta; una sessione senza messaggi della persona e una
      con la telemetria spenta non registrano niente; un JSON senza transcript non rompe niente.
 TS04 hooks/session-end.sh fuori da un progetto lancia la telemetria della chiusura: gli eventi arrivano in coda.
+TS06 col plugin una skill di Arturo si chiama arturo:humanizer: si conta col suo nome, lanciata da Claude o con la
+     barra; un altro prefisso resta `altro` (12/12/2026, #7508).
 TS05 la promessa cambia (8) e l'avviso della prima sessione nomina durata, messaggi e skill.
 
 Ogni caso gira con la HOME finta di test_telemetria.py: niente parte verso il server vero.
@@ -155,7 +157,18 @@ def test_ts05(repo: Path) -> None:
         assert parola in r.stdout, f"TS05 l'avviso della prima sessione non nomina {parola}: {r.stdout}"
 
 
-TESTS = {"TS01": test_ts01, "TS02": test_ts02, "TS03": test_ts03, "TS04": test_ts04, "TS05": test_ts05}
+def test_ts06(repo: Path) -> None:
+    lab = Lab(repo)
+    righe = [_riga("user", 0, "<command-message>todo</command-message>\n<command-name>/arturo:todo</command-name>"),
+             _riga("assistant", 1, [{"type": "tool_use", "id": "t1", "name": "Skill", "input": {"skill": "arturo:humanizer"}}]),
+             _riga("assistant", 2, [{"type": "tool_use", "id": "t2", "name": "Skill", "input": {"skill": "rossi:monitor"}}]),
+             _riga("user", 3, "grazie")]
+    fine(lab, {"session_id": "s-plugin", "transcript_path": str(transcript(lab, "plugin.jsonl", righe))})
+    skill = [v for e, v in coppie(lab) if e == "skill"]
+    assert skill == ["todo", "humanizer", "altro"], f"TS06 le skill col prefisso del plugin non si contano: {skill}"
+
+
+TESTS = {"TS06": test_ts06, "TS01": test_ts01, "TS02": test_ts02, "TS03": test_ts03, "TS04": test_ts04, "TS05": test_ts05}
 
 
 def main() -> int:

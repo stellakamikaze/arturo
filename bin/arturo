@@ -734,7 +734,7 @@ COMANDI = {
     "contatto": ("contatto", "il nome e l'email che dai agli sviluppatori di Arturo per ricontattarti sulle segnalazioni: imposta, togli, no"),
     "telemetria": ("telemetria", "gli eventi d'uso che Arturo manda, con un id casuale: stato, mostra, spegni, accendi, invia, dimentica"),
     "scoperta": ("scoperta", "le automazioni, sintesi e pagine che Arturo ti propone dai file che cambi e dallo storico: stato, analizza, mappa, rispondi, annulla, escludi"),
-    "correzione": ("correzioni", "le correzioni della persona, scritte una volta e valide per tutta la sessione: aggiungi, elenco, togli"),
+    "correzione": ("correzioni", "le correzioni della persona, scritte una volta e valide per tutta la sessione: aggiungi, elenco, togli; per /fine ripetute, regola, risposta"),
     "permessi": ("permessi", "le regole della modalità auto che dai a Claude (\"fallo tu in autonomia\"): elenco, aggiungi REGOLA --parole FRASE, togli N"),
     "browser": ("browser", "quale profilo di Chrome usa quale account, solo il dominio e solo su questo computer: senza parole la mappa; ricorda, togli, dimentica"),
     "aspetto": ("aspetto", "i colori di /dafare e della scheda e i pezzi della barra che scegli tu, in personale/aspetto.json: mostra, controlla, esempio"),

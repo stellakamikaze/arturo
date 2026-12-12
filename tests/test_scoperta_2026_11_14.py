@@ -54,6 +54,7 @@ VELENI = [
     (["SC03"], "bin/scoperta.py", '        uno = storia / sessione / f"{impronta_}@v1"', '        uno = storia / sessione / f"{impronta_}@v0"'),
     (["SC03"], "bin/scoperta.py", 'return re.sub(r"/\\.claude/worktrees/[^/]+(?=/|$)", "", p)', "return p"),
     (["SC03"], "bin/scoperta.py", "v.piu >= 3 * max(1, v.meno)", "v.piu >= 30 * max(1, v.meno)"),
+    (["SC03"], "bin/scoperta.py", "        if 2 * scritti <= len(gruppo):", "        if not scritti:"),
     (["SC04"], "bin/scoperta.py", '"~/.claude/data/handoffs/*/HANDOFF_*", ', ""),
     (["SC05"], "bin/scoperta.py", "PER_SESSIONE = 1", "PER_SESSIONE = 5"),
     (["SC05"], "bin/scoperta.py", "PER_SETTIMANA = 2", "PER_SETTIMANA = 9"),
@@ -169,6 +170,12 @@ class Lab:
         for k in (3, 2, 1):
             self.sessione(oggi - dt.timedelta(days=k, hours=-2),
                           {coppia / "a.csv": f"x,{k}\n", coppia / "b.md": f"riga {k}\n"}, coppia)
+        # Due script e uno script con la sua nota, sempre insieme: lavoro normale sul codice, non una proposta (#7508).
+        for k in (3, 2, 1):
+            self.sessione(oggi - dt.timedelta(days=k, hours=-4),
+                          {coppia / "uno.js": f"x={k}\n", coppia / "due.js": f"y={k}\n"}, coppia)
+            self.sessione(oggi - dt.timedelta(days=k, hours=-6),
+                          {coppia / "tre.py": f"x={k}\n", coppia / "tre.md": f"riga {k}\n"}, coppia)
         (coppia / "a.csv").write_text("x,0\n", encoding="utf-8")
         (coppia / "b.md").write_text("riga 0\n", encoding="utf-8")
         handoff = self.cl / "data" / "handoffs" / "libro"
@@ -245,6 +252,9 @@ def sc03(lab: Lab) -> str:
         return "il report che si aggiorna letto come un file che cresce"
     if not any(x["segnale"] == "insieme" and len(x["file"]) == 2 and x["file"][0].endswith("a.csv") for x in trovati):
         return "a.csv e b.md insieme non trovati"
+    codice = [x["file"] for x in trovati if x["segnale"] == "insieme" and any(f.endswith((".js", ".py")) for f in x["file"])]
+    if codice:
+        return f"file di codice proposti insieme: {codice}"
     return ""
 
 

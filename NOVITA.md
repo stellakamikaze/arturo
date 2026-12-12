@@ -13,6 +13,26 @@ modo di lavorare.
 
 ---
 
+## 2026-12-12 — Arturo si accorge quando ripeti la stessa correzione
+
+**Cosa cambia**:
+- Se correggi la stessa cosa in almeno 3 sessioni, anche con parole diverse, `/fine` ti propone la regola. Vedi le tue
+  correzioni con le date, e rispondi **regola sì** o **regola no**. Prima Arturo confrontava le parole, e non se ne
+  accorgeva quasi mai.
+- La regola va nel tuo `CLAUDE.md`, oppure nella tua skill se le correzioni sono nate lì. Al massimo una proposta per
+  sessione e due a settimana. Una regola già proposta non torna.
+- Le proposte di `/inizio` arrivano anche a chi usa Arturo da prima che `/setup` lasciasse il suo segno.
+- La Scoperta non ti propone più un'automazione solo perché due file di codice cambiano insieme.
+- Nei dati d'uso una skill di Arturo lanciata dal plugin si conta col suo nome. Prima finiva sotto "altro".
+
+**Come è stato provato**: 75 correzioni vere di due computer, 51 sessioni. Nove dicevano la stessa regola: Arturo le ha
+messe insieme 6 volte su 6, con Opus e con Sonnet. Su 37 correzioni tutte diverse non ha proposto niente, 6 volte su 6.
+
+**Il principio dietro**: chi corregge non ripete una frase, ripete un'idea. Cosa legge Claude e cosa resta sul tuo
+computer è in `docs/privacy.md`.
+
+---
+
 ## 2026-12-12 — Le guardie proteggono anche i tuoi documenti
 
 **Cosa cambia**:

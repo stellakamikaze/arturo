@@ -101,7 +101,8 @@ Quando vede un segnale nel tuo lavoro, `/inizio` ti propone uno spazio: Melchior
 - **Cosa legge.** Uno script sul tuo computer, `bin/spazi.py`, senza un modello e senza rete. Non legge la cronologia delle tue conversazioni con Claude. Per Melchior conta i tuoi handoff e le righe del tuo CLAUDE.md. Per l'Orsa legge le correzioni che Claude ha scritto con `arturo correzione` negli ultimi 14 giorni.
 - **Dove va.** A Claude arriva solo la proposta, col segnale che l'ha fatta nascere: quanti handoff o quante righe, oppure il testo della correzione e in quante sessioni l'hai fatta. Passa dalla conversazione con Anthropic, come ogni richiesta che scrivi a Claude. Non va a chi mantiene Arturo e non entra nella telemetria.
 - **Cosa resta.** Lo stato in `~/.claude/data/spazi/`, fuori dalla copia Git di `~/.claude`: quali spazi ti ha già proposto, con le date e la tua risposta, e per l'Orsa le parole chiave della correzione già proposta. Mai le tue frasi.
-- **Come fermi le proposte.** Rispondi **no** e quello spazio non torna. `arturo spazi spegni` ferma tutte le proposte.
+- **La correzione che torna con altre parole.** Dal 12/12/2026 `/fine` può far leggere a Claude le correzioni degli ultimi 14 giorni, quelle scritte con `arturo correzione` in tutte le tue sessioni, per capire se dicono la stessa cosa. Succede solo se sono in almeno 3 sessioni e ce n'è una nuova. L'elenco passa dalla conversazione con Anthropic. In `~/.claude/data/correzioni/regole/` restano la regola proposta, scritta da Claude, la data e la tua risposta. Niente va a chi mantiene Arturo o nella telemetria.
+- **Come fermi le proposte.** Rispondi **no** e quello spazio o quella regola non torna. `arturo spazi spegni` ferma tutte le proposte.
 
 Il nome che scegli con `arturo nome` sta in `~/.claude/personale/nome.txt` e resta sul tuo computer. All'avvio di ogni sessione Arturo lo passa a Claude, quindi il nome passa dalla conversazione con Anthropic, come il tuo CLAUDE.md.
 

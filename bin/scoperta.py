@@ -10,7 +10,9 @@ Le modifiche fatte a mano le vede il confronto fra l'impronta di /inizio e quell
 Tre segnali:
   cadenza   lo stesso file, o la stessa famiglia di file, cambiato in almeno 3 giorni con un ritmo;
   campi     gli stessi campi o paragrafi cambiati ogni volta;
-  insieme   gruppi di file toccati insieme in almeno 3 sessioni.
+  insieme   gruppi di file toccati insieme in almeno 3 sessioni. Un gruppo fatto per metà o più di file di
+            codice non conta: due script che cambiano insieme sono lavoro normale, non un'automazione da
+            proporre (12/12/2026, #7508).
 
 Dal 16/11/2026 (Fase D, #5702, bin/scoperta_forme.py) una proposta ha una forma: automazione (una skill),
 sintesi (un documento che raccoglie un lavoro lungo) o pagina (una pagina web locale da un modello della
@@ -548,13 +550,15 @@ def _insieme(volte: list) -> list:
             for y in gruppo:
                 if x < y:
                     usate.add((x, y))
+        scritti = sum(1 for f in gruppo if os.path.splitext(f)[1].lower() in SCRITTURA)
+        if 2 * scritti <= len(gruppo):
+            continue
         giorni = sorted({giorno_di[s] for s in comuni})
         prove = sorted((v for v in volte if v.sessione in comuni and famiglia(v.percorso) in gruppo), key=lambda v: v.ora)
-        scritti = sum(1 for f in gruppo if os.path.splitext(f)[1].lower() in SCRITTURA)
         gruppi.append({
             "id": _firma("insieme", "\n".join(sorted(gruppo))), "segnale": "insieme", "famiglia": "", "file": sorted(gruppo),
             "ritmo": "", "campi": [], "volte": len(comuni), "nuovi": 0, "aggiunta": False,
-            "forza": round(len(comuni) * (1 + 0.2 * len(gruppo)) * (1.5 if scritti else 1), 2), "prove": prove,
+            "forza": round(len(comuni) * (1 + 0.2 * len(gruppo)) * 1.5, 2), "prove": prove,
             "giorni": [str(g) for g in giorni],
         })
     return gruppi

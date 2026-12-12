@@ -246,10 +246,11 @@ NOTA
 --se-dovuta`. Con exit 3 o 4 taci. Con exit 0 il blocco `IGIENE DELLA MEMORIA` va nella Chiusura solo se ha
 coppie da unire o link rotti: le coppie le unisci tu solo se la persona dice sì.
 
-**La Scoperta.** Lancia sempre `python3 ~/.claude/bin/arturo scoperta confronta`: salva le modifiche fatte a
-mano dall'impronta di `/inizio`. Fuori dal Modo rotazione lancia poi `python3 ~/.claude/bin/arturo scoperta
-proponi`. Con exit 3 taci. Con exit 0 leggi `~/.claude/shared/fine-scoperta.md`: dice come proporla e cosa
-fare al sì e al no.
+**Le proposte.** Lancia sempre `python3 ~/.claude/bin/arturo scoperta confronta`: salva le modifiche a mano
+dall'impronta di `/inizio`. Fuori dal Modo rotazione lancia poi `python3 ~/.claude/bin/arturo correzione
+ripetute`: con exit 0 leggi `~/.claude/shared/fine-correzioni.md`. Se non ne esce una regola, lancia
+`python3 ~/.claude/bin/arturo scoperta proponi`. Con exit 0 leggi `~/.claude/shared/fine-scoperta.md`. Con
+exit 3 taci.
 
 ## FASE 9 · Config Sync, in una chiamata
 
