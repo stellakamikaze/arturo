@@ -511,7 +511,7 @@ function finestraCompattazione() {
   let finestra = 0;
   for (const nome of ['settings.json', 'settings.local.json']) {
     try {
-      const v = JSON.parse(fs.readFileSync(path.join(CLAUDE_DIR, nome), 'utf8')).autoCompactWindow;
+      const v = JSON.parse(fs.readFileSync(path.join(CLAUDE_DIR, nome), 'utf8').replace(/^\uFEFF/, '')).autoCompactWindow;
       if (Number.isInteger(v) && v > 0) finestra = v;
     } catch (e) { /* file assente o rotto: conta l'altro */ }
   }

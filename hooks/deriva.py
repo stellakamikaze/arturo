@@ -77,7 +77,7 @@ def hook_dichiarati(impostazioni: dict) -> set:
 
 def leggi_json(percorso: Path) -> dict:
     try:
-        dati = json.loads(percorso.read_text(encoding="utf-8"))
+        dati = json.loads(percorso.read_text(encoding="utf-8-sig"))
         return dati if isinstance(dati, dict) else {}
     except (OSError, ValueError, UnicodeDecodeError):
         return {}

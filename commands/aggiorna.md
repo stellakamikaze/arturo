@@ -62,14 +62,15 @@ senza firma: la verifica la fa Arturo, prima.
   riavviare Claude Code. Un plugin spento resta spento.
 - `GIÀ AGGIORNATO`: diglielo in una frase e chiudi. Se il plugin è arrivato da un'altra strada
   (`claude plugin update`, il pannello `/plugin`), sotto c'è `IMPOSTAZIONI APPLICATE`, da dire nella stessa
-  frase, o `IMPOSTAZIONI NON APPLICATE`: proponi `/setup`, come sotto.
+  frase, o `IMPOSTAZIONI NON APPLICATE` o `IMPOSTAZIONI DA DECIDERE`: proponi `/setup`, come sotto.
 - Una riga `plugin-v…` con `rc=0`: è la versione nuova, verificata. `/aggiorna` è già la richiesta della
   persona: niente altro sì, lancia subito `python3 ~/.claude/bin/aggiornamenti.py plugin`. La regola
   `autoMode` "Arturo's own updater" lo fa passare dal classificatore. Se il classificatore lo nega lo stesso
   (la regola arriva con `/setup`), prepara quel comando da lanciare con `!`, su una riga sola. Fa `claude plugin update` e controlla la copia
   installata col suo MANIFEST firmato, poi unisce a settings.json le voci nuove del frammento
   (`impostazioni applica`). Con `APPLICATO` chiedi di riavviare Claude Code, poi `/novita`. Una riga
-  `IMPOSTAZIONI NON APPLICATE` sotto dice quale voce è in conflitto: proponi `/setup`, che la decide con lei. Una riga
+  `IMPOSTAZIONI DA DECIDERE` sotto dice quale voce è in conflitto, `IMPOSTAZIONI NON APPLICATE` perché l'unione non è
+  riuscita: proponi `/setup`, che la decide con lei. Una riga
   `IMPOSTAZIONI TENUTE` dice quali preferenze restano della persona (barra, lingua, stile): dillo in una frase, col
   comando per prendere quelle di Arturo.
 - `AGGIORNAMENTO IN CORSO`: la chiusura di un'altra sessione sta già installando la versione nuova.

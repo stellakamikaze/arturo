@@ -184,7 +184,7 @@ def prova(repo: Path) -> list[str]:
         frammento.write_text(json.dumps(nuovo), encoding="utf-8")
         prima = (orsa / "settings.json").read_text(encoding="utf-8")
         terzo = esegui(arturo + ["applica"], env=env)
-        if not ok or terzo.returncode != 1 or (orsa / "settings.json").read_text(encoding="utf-8") != prima \
+        if not ok or terzo.returncode != 4 or (orsa / "settings.json").read_text(encoding="utf-8") != prima \
                 or "permissions.defaultMode" not in terzo.stderr:
             rossi.append(f"IP06 impostazioni applica: {(primo.stdout + secondo.stdout + terzo.stderr)[-200:]!r}")
         frammento.write_text(json.dumps(imp), encoding="utf-8")
@@ -517,7 +517,7 @@ VELENI = [
     ("IP22", "shared/inizio-risposta.md", "`~/.claude/commands/creaskill.md` e seguilo", "`/creaskill` e seguilo"),
     ("IP03", "bin/impacchetta.py", """r'"${CLAUDE_PLUGIN_ROOT}/\\1"'""", """r'${CLAUDE_PLUGIN_ROOT}/\\1'"""),
     ("IP04", "bin/impacchetta.py", 'resto["outputStyle"] = f"{NOME}:{stile}"', "pass"),
-    ("IP06", "bin/impostazioni.py", "        return attuale, None, frammento, f\"{_dove(", "        return attuale, frammento, frammento, None and f\"{_dove("),
+    ("IP06", "bin/impostazioni.py", "    sospese = conflitti(unisci, base, nostro, loro)\n", "    sospese = []\n"),
     ("IP25", "bin/impostazioni.py", "    base, nostro, tenute = preferenze(unisci, base, nostro, loro)\n", "    tenute = []\n"),
     ("IP25", "bin/impostazioni.py", "                nostro[k] = suo\n", "                tenute.append(k)\n"),
     ("IP07", "hooks/session-start.sh", '|| printf \'%s\' "$_codice_nativo" > "$ORSA_RADICE/arturo/radice"', "|| true"),

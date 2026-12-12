@@ -72,7 +72,8 @@ def problemi(radice):
         if not os.path.exists(impostazioni):
             continue
         try:
-            with open(impostazioni, encoding="utf-8") as f:
+            # utf-8-sig: Claude Code legge anche un file col BOM, che alcuni editor di Windows scrivono.
+            with open(impostazioni, encoding="utf-8-sig") as f:
                 dati = json.load(f)
         except Exception as errore:
             if nome == "settings.json":

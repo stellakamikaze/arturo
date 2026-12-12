@@ -13,6 +13,22 @@ modo di lavorare.
 
 ---
 
+## 2026-12-12 — Il primo avvio non si perde più per strada
+
+**Cosa cambia**:
+- Se `/setup` si interrompe dopo il primo passo, l'avvio ti propone di finirlo e ti dice da dove riparti.
+- Se tu e Arturo avete un'impostazione diversa, le regole di blocco arrivano lo stesso e resta la tua finché non
+  scegli. "Tengo la mia" ora ha un comando, `arturo impostazioni applica --mia <voce>`, e vale anche negli
+  aggiornamenti.
+- Uno script che usa `claude -p` non consuma più gli avvisi che escono una volta sola: li leggi tu.
+- Se tieni `~/.claude` in un tuo repository, la barra ti dice quando riaprire Claude Code, non leggi più il falso
+  avviso sugli aggiornamenti fermi, e sai quando un'altra tua macchina ha salvato qualcosa che qui manca.
+- Un `settings.json` salvato da un editor di Windows non ferma più il setup.
+
+**Il principio dietro**: chi comincia deve arrivare in fondo, anche se si ferma a metà o ha già le sue abitudini.
+
+---
+
 ## 2026-12-12 — Il contatore dei dati d'uso dice il vero
 
 **Cosa cambia**:

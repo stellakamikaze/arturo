@@ -179,6 +179,8 @@ BANCHI=(
   test_moduli_2026_10_21.py
   test_unisci_settings_2026_10_22.py
   test_setup_invito_2026_10_23.py
+  # L'ingresso col plugin: impostazioni in conflitto, avvisi, repository della persona (12/12/2026, #7503).
+  test_ingresso.py
   test_reinstalla_2026_10_23.py
   test_copie_2026_10_23.py
   test_telemetria_f1_2026_10_24.py
@@ -550,6 +552,8 @@ BASELINE=(
   "test_unisci_settings_2026_10_22.py dbb37e7"
   # L'avvio invita a finire /setup (23/10/2026): f4ae0aa, l'ultimo dev prima.
   "test_setup_invito_2026_10_23.py f4ae0aa"
+  # L'ingresso (12/12/2026, #7503): tutti e otto i casi rossi su c99bb50e, il dev prima.
+  "test_ingresso.py c99bb50e"
   # La reinstallazione riporta memoria, todo e scelte della persona (#3825): f4ae0aa, la regressione.
   "test_reinstalla_2026_10_23.py f4ae0aa"
   # Le copie dello stesso testo (cancellazione, lista del ripristino) restano uguali (#3852): f4ae0aa.

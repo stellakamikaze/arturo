@@ -101,7 +101,7 @@ def git_persona(r: Path, *argomenti, stdin: str = "") -> subprocess.CompletedPro
 
 def leggi_json(f: Path) -> dict:
     try:
-        dati = json.loads(f.read_text(encoding="utf-8"))
+        dati = json.loads(f.read_text(encoding="utf-8-sig"))  # col BOM di Windows, come Claude Code
         return dati if isinstance(dati, dict) else {}
     except (OSError, ValueError):
         return {}
@@ -534,7 +534,8 @@ def scrivi_settings(a: dict, copia: Path) -> None:
         raise Ferma("dopo l'unione restano hook che lanciano file di Arturo da ~/.claude")
     scrivi_json(orsa / "settings.json", unito)
     versione = leggi_json(copia / ".claude-plugin" / "plugin.json").get("version", "")
-    scrivi_json(orsa / "data" / "arturo-impostazioni.lock", {"versione": versione, "frammento": frammento})
+    scrivi_json(orsa / "data" / "arturo-impostazioni.lock", {"versione": versione, "frammento": frammento,
+                                                            "migrato": True})
     voci = [r for r in chiavi_diverse(attuale, unito) if not r.startswith("hooks")]
     print(f"IMPOSTAZIONI: {len(tolti)} hook di Arturo tolti, {len(voci)} voci cambiate")
 

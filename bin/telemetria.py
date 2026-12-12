@@ -63,7 +63,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(os.path.realpath(__file__)).parent))
 import todo_store as ts  # noqa: E402
 sys.path.append(str(Path(os.path.realpath(__file__)).parent.parent / "hooks"))
-from radici import comando_arturo, radice_arturo, radice_orsa  # noqa: E402
+from radici import comando_arturo, radice_arturo, radice_orsa, senza_persona as _senza_persona  # noqa: E402
 
 URL = "https://arturo-dati.stellakamikaze.org"
 # L'elenco chiuso. Lo stesso elenco sta in server/logica.js e nel README (banco M09).
@@ -1433,7 +1433,7 @@ def avvio() -> int:
         registra("sessione", forma())
         # Un avvio senza persona (claude -p, l'SDK) non stampa l'avviso e non lo consuma, come l'invito a /setup in
         # hooks/session-start.sh: prima uno script lo leggeva al posto suo (12/12/2026, #7503).
-        senza_persona = os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").startswith("sdk-")
+        senza_persona = _senza_persona()
         da_leggere = stato.get("avviso_promessa") != PROMESSA
         risposta = risposta_setup()
         if da_leggere and not senza_persona:

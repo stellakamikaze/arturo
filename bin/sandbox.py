@@ -81,7 +81,7 @@ def _file_spenta() -> Path:
 def _leggi(percorso: Path) -> dict:
     if not percorso.exists():
         return {}
-    testo = percorso.read_text(encoding="utf-8")
+    testo = percorso.read_text(encoding="utf-8-sig")  # col BOM di Windows, come Claude Code
     return json.loads(testo) if testo.strip() else {}
 
 
