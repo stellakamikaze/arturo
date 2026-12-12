@@ -128,7 +128,8 @@ persona corregge subito se intendeva un altro progetto. `FILONI NOTI` elenca i f
 handoff del progetto.
 
 Lo script legge e non scrive niente. Calcola lo slug del progetto come `/fine`: quello della scheda che nomina
-la cartella, altrimenti il nome della cartella in kebab-case (da un worktree, il repository principale), così
+la cartella, altrimenti il nome della cartella (da un worktree, il repository principale)
+`basename | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g'`, così
 ritrova gli handoff e i todo della cartella. Stampa, in quest'ordine:
 - `PROGETTO` e la riga `cartella:` (il percorso, oppure `nessuna`);
 - la riga `quota:` con la finestra di 5 ore e quella della settimana, come le ha viste la barra in
