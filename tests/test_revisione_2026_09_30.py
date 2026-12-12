@@ -28,7 +28,7 @@ from pathlib import Path
 
 import firme_prova  # dal 17/10/2026 /aggiorna applica solo l'ultimo tag firmato (#3504)
 
-from testi_comandi import testo_aggiorna  # noqa: E402
+from leggi_testi import testo_aggiorna  # noqa: E402
 
 BASH = shutil.which("bash") or "bash"
 GIT_ENV = {

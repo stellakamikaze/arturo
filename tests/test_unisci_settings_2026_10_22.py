@@ -27,7 +27,7 @@ import tempfile
 from pathlib import Path
 from typing import Callable, Dict
 
-from testi_comandi import testo_aggiorna  # noqa: E402
+from leggi_testi import testo_aggiorna  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("aggiorna_sicuro", Path(__file__).with_name("test_aggiorna_sicuro.py"))
 assert _spec and _spec.loader

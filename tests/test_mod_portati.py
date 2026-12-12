@@ -29,7 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import igiene  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from testi_comandi import testo_readme  # noqa: E402
+from leggi_testi import testo_readme  # noqa: E402
 
 PERCORSO_MACCHINA = re.compile(r"/Users/")
 

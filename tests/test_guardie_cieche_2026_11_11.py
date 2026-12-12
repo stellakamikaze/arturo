@@ -39,6 +39,8 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+
+from leggi_testi import testo_readme
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from salti_windows import dichiara  # noqa: E402
 
@@ -336,7 +338,7 @@ def test_gc10(b: Banco):
     casi = [(f"docstring nomina {v}", v.replace("*", "") in doc, True) for v in voci]
     readme = b.hooks.parent / "README.md"
     assert readme.is_file(), f"GC10 manca {readme}"
-    riga = next((r for r in readme.read_text(encoding="utf-8").splitlines()
+    riga = next((r for r in testo_readme(readme.parent).splitlines()  # col catalogo, docs/riferimento.md
                  if r.startswith("- `protect_claude_md.py`")), "")
     for pezzo in ("`bin/`", "plugins/installed_plugins.json", "plugins/known_marketplaces.json"):
         casi.append((f"README nomina {pezzo}", pezzo in riga, True))

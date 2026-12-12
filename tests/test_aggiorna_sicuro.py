@@ -45,7 +45,7 @@ from typing import Callable, Dict, List
 
 import firme_prova  # dal 17/10/2026 /aggiorna applica solo l'ultimo tag firmato (#3504)
 
-from testi_comandi import testo_aggiorna  # noqa: E402
+from leggi_testi import testo_aggiorna  # noqa: E402
 
 GIT_ENV = {
     "GIT_AUTHOR_NAME": "prova", "GIT_AUTHOR_EMAIL": "prova@example.invalid",
