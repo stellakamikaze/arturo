@@ -39,8 +39,11 @@ VIA = ("ARTURO_CODICE", "ARTURO_RADICE", "ARTURO_SESSIONE", "ARTURO_MEMORIA", "A
 
 
 def lancia(comando, env, **altro):
-    altro.setdefault("stdin" if "input" not in altro else "errors", subprocess.DEVNULL if "input" not in altro else "replace")
-    return subprocess.run([str(c) for c in comando], env=env, capture_output=True, encoding="utf-8", timeout=120, **altro)
+    # errors="replace": su Windows il codice di prima scrive in cp1252, e con una lettera accentata stdout era None.
+    if "input" not in altro:
+        altro.setdefault("stdin", subprocess.DEVNULL)
+    return subprocess.run([str(c) for c in comando], env=env, capture_output=True, encoding="utf-8", errors="replace",
+                          timeout=120, **altro)
 
 
 def git(cartella: Path, *argomenti) -> str:
