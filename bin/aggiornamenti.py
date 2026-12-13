@@ -1550,7 +1550,13 @@ def _controlla_installata(orsa: Path, prima: dict, tag: str, sha: str, rimessa: 
     fiducia.fissa_ancora(copia, orsa)
     segna_verificato(radice(), sha, tag)
     segna_aggiornato(radice())
-    impostazioni = applica_impostazioni(copia)
+    # Permessi e modalità auto li accetta la persona in /setup, che scrive il blocco: senza, un aggiornamento li
+    # dava tutti a chi aveva rimandato /setup (revisione del 13/12/2026, #7523).
+    if (orsa / "data" / "arturo-impostazioni.lock").is_file():
+        impostazioni = applica_impostazioni(copia)
+    else:
+        impostazioni = ("IMPOSTAZIONI DA SCEGLIERE: permessi e regole di blocco di Arturo non sono in settings.json, "
+                        "perché /setup non è ancora finito. Li applica /setup, dopo il sì della persona.")
     if rimessa:
         print(f"RIMESSO: {tag}. La copia del plugin è di nuovo come il rilascio firmato. Riavvia Claude Code per usarla.")
     else:

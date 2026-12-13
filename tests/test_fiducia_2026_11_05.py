@@ -68,6 +68,11 @@ FD27 il controllo dell'ora (`controlla --subito`) fa lo stesso: tag non firmato 
      controllo dopo; tag firmato = sha segnato e stato aggiornato;
 FD28 un aggiornamento riuscito di /aggiorna segna lo sha nuovo, e l'avvio dopo tace.
 
+FD29 (13/12/2026, #7523) MANIFEST firmato con la chiave buona, e il file dei firmatari cambiato dopo la firma: l'avvio
+     non porta la chiave di un altro nell'ancora, né la prima volta né sopra un'ancora già scritta; una guardia
+     cambiata dalla persona non ferma invece la chiave nuova di un rilascio. La cache della testata dice firma e
+     /setup da finire.
+
 Sulla base 809868a (il dev prima di F3) sono tutti rossi: fiducia.py, il MANIFEST e `plugin` non ci
 sono. Su a442b38 (prima del lotto L4) è rosso FD14. Su 78dc1a2 è rosso FD20. Con --avvelena una copia del repository rotta in un punto alla volta deve far fallire il caso
 che lo sorveglia.
@@ -86,7 +91,7 @@ from pathlib import Path
 
 CASI = ["FD01", "FD02", "FD03", "FD04", "FD05", "FD06", "FD07", "FD08", "FD09", "FD10", "FD11", "FD12", "FD13",
         "FD14", "FD15", "FD16", "FD17", "FD18", "FD19", "FD20", "FD21", "FD22", "FD23", "FD24", "FD25", "FD26",
-        "FD27", "FD28"]
+        "FD27", "FD28", "FD29"]
 CLI = ["FD06", "FD07", "FD08", "FD09", "FD21"]  # i casi con la CLI vera di Claude Code
 DISCRIMINANTI = list(CASI)
 CLAUDE = shutil.which("claude")
@@ -275,6 +280,41 @@ def caso_fd03(repo: Path, tmp: Path, chiavi: dict) -> list:
             or "possibile compromissione" not in rifirmata.stdout or cache.get("firma") != "non-torna":
         return [f"FD03 deriva del plugin: pulita {pulita.stdout.strip()[:80]!r}, ancora {ancora}, cambiata "
                 f"{cambiata.stdout.strip()[:100]!r}, rifirmata {rifirmata.stdout.strip()[:100]!r}, cache {cache}"]
+    return []
+
+
+def caso_fd29(repo: Path, tmp: Path, chiavi: dict) -> list:
+    privata, firmatari = chiavi["rilasci"]
+    due = firmatari.read_bytes() + chiavi["altra"][1].read_bytes()
+    copia = copia_plugin(repo, tmp / "fd29" / "cache", "0.3.0", firmatari, privata)
+    orsa = tmp / "fd29" / "orsa"
+    (orsa / "plugins").mkdir(parents=True)
+    (orsa / "plugins" / "installed_plugins.json").write_text(json.dumps({"plugins": {"arturo@arturo": [
+        {"scope": "user", "installPath": str(copia), "version": "0.3.0", "gitCommitSha": "a" * 40}]}}), encoding="utf-8")
+    ancora, dentro = orsa / "arturo" / "rilasci.allowed_signers", copia / "firme" / "rilasci.allowed_signers"
+    deriva = [sys.executable, copia / "hooks" / "deriva.py", orsa]
+    dentro.write_bytes(due)
+    esegui(deriva, env=ambiente(orsa))
+    prima_volta = ancora.is_file()
+    ancora.parent.mkdir(exist_ok=True)
+    ancora.write_bytes(firmatari.read_bytes())
+    detta = esegui(deriva, env=ambiente(orsa)).stdout
+    dopo = ancora.read_bytes()
+    cache = json.loads((orsa / "cache" / "deriva.json").read_text(encoding="utf-8"))
+    # Il rilascio dopo, firmato con la chiave di prima, porta due chiavi; la persona ha cambiato una guardia.
+    f = modulo_fiducia(repo)
+    f.scrivi_manifest(copia)
+    f.firma(copia, privata)
+    guardia = copia / "hooks" / "block-dangerous.py"
+    guardia.write_text(guardia.read_text(encoding="utf-8") + "\n# mia\n", encoding="utf-8")
+    (orsa / "data").mkdir()
+    (orsa / "data" / "arturo-impostazioni.lock").write_text("{}", encoding="utf-8")
+    esegui(deriva, env=ambiente(orsa))
+    finita = json.loads((orsa / "cache" / "deriva.json").read_text(encoding="utf-8"))
+    if prima_volta or dopo != firmatari.read_bytes() or "firme/rilasci.allowed_signers" not in detta \
+            or ancora.read_bytes() != due or (cache.get("firma"), cache.get("setup"), finita.get("setup")) != ("ok", "manca", ""):
+        return [f"FD29 firmatari cambiati dopo la firma: ancora nata {prima_volta}, rimasta {dopo == firmatari.read_bytes()}, "
+                f"avvio {detta[:120]!r}, chiave nuova di un rilascio {ancora.read_bytes() == due}, cache {cache} poi {finita}"]
     return []
 
 
@@ -893,7 +933,8 @@ def prova(repo: Path, solo: str | None = None) -> list:
                     ("FD03", lambda: caso_fd03(repo, tmp, chiavi)), ("FD04", lambda: caso_fd04(repo, tmp, chiavi)),
                     ("FD05", lambda: caso_fd05(repo, tmp)), ("FD10", lambda: caso_fd10(repo, tmp)),
                     ("FD11", lambda: caso_fd11(repo, tmp)), ("FD15", lambda: caso_fd15(repo, tmp)),
-                    ("FD19", lambda: caso_fd19(repo, tmp, chiavi)), ("FD22", lambda: caso_fd22(repo, tmp, chiavi))]
+                    ("FD19", lambda: caso_fd19(repo, tmp, chiavi)), ("FD22", lambda: caso_fd22(repo, tmp, chiavi)),
+                    ("FD29", lambda: caso_fd29(repo, tmp, chiavi))]
         for codice, fn in semplici:
             if solo in (None, codice):
                 try:
@@ -952,7 +993,7 @@ VELENI = [
     ("FD13", "bin/aggiornamenti.py", '    if controllo["firma"] != "ok":\n        compromesso = controllo["firma"]',
      '    if False:\n        compromesso = controllo["firma"]'),
     ("FD13", "bin/aggiornamenti.py", "    if diversi:\n        motivo = f", "    if False:\n        motivo = f"),
-    ("FD14", "bin/aggiornamenti.py", "    impostazioni = applica_impostazioni(copia)\n", '    impostazioni = ""\n'),
+    ("FD14", "bin/aggiornamenti.py", "        impostazioni = applica_impostazioni(copia)\n", '        impostazioni = ""\n'),
     ("FD12", "bin/aggiornamenti.py", "    voci[utente] = prima\n", "    pass\n"),
     ("FD16", "bin/aggiornamenti.py", "        if not dentro or dentro.group(1) != tag:", "        if False:"),
     ("FD17", "bin/aggiornamenti.py", '    if tipo.returncode == 0 and tipo.stdout.strip() != "tag":', "    if False:"),
@@ -981,6 +1022,7 @@ VELENI = [
      '    if False and leggi(file_verificato(r)).get("sha")'),
     ("FD27", "bin/aggiornamenti.py", '    rc_copia, motivo_copia = verifica_installata(r, orsa) if not estranea else (0, "")',
      '    rc_copia, motivo_copia = 0, ""'),
+    ("FD29", "hooks/fiducia.py", "        if plugin(cartella) and (leggi_manifest(", "        if False and (leggi_manifest("),
     ("FD28", "bin/aggiornamenti.py", "    segna_verificato(radice(), sha, tag)\n    segna_aggiornato", "    segna_aggiornato"),
 ]
 

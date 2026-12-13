@@ -45,7 +45,7 @@ export function leggiDeriva(json: string): Deriva | null {
   try {
     const d = JSON.parse(json) as Record<string, unknown>
     if (typeof d.misurata !== 'boolean') return null
-    return { misurata: d.misurata, file: elenco(d.file), guardie: elenco(d.guardie), hook: elenco(d.hook), config: elenco(d.config) }
+    return { misurata: d.misurata, firma: testo(d.firma, 30), setup: testo(d.setup, 30), file: elenco(d.file), guardie: elenco(d.guardie), hook: elenco(d.hook), config: elenco(d.config) }
   } catch {
     return null
   }
@@ -62,14 +62,21 @@ export function leggiAggiornamento(json: string): Aggiornamento | null {
   }
 }
 
+// La firma della copia del plugin manca o non torna: viene prima di tutto, perché il resto lo dice quella copia.
+function firmaRotta(d: Deriva | null): boolean {
+  return d !== null && (d.firma === 'manca' || d.firma === 'non-torna')
+}
+
 // La deriva in poche parole: quella che conta per prima. null = non si dice niente.
 export function parolaDeriva(d: Deriva | null): string | null {
+  if (firmaRotta(d)) return 'firma di Arturo non valida'
   if (d === null || !d.misurata) return null
   if (d.hook.includes('tutti')) return 'deriva: hook spenti'
   if (d.hook.length > 0) return `deriva: ${d.hook.length === 1 ? '1 hook di Arturo manca' : `${d.hook.length} hook di Arturo mancano`}`
   if (d.config.length > 0) return 'deriva: config da riparare'
   if (d.guardie.length > 0) return `deriva: ${d.guardie.length === 1 ? '1 guardia cambiata' : `${d.guardie.length} guardie cambiate`}`
   if (d.file.length > 0) return `deriva: ${d.file.length === 1 ? '1 file di Arturo cambiato' : `${d.file.length} file di Arturo cambiati`}`
+  if (d.firma === 'non-verificabile') return 'firma di Arturo non controllata'
   return 'deriva: nessuna'
 }
 
@@ -132,6 +139,7 @@ export function parolaVersione(v: string | null): string | null {
 
 // Lo stato in una frase che si capisce. null = niente da dire (la riga resta corta).
 export function statoChiaro(t: Testata): string | null {
+  if (firmaRotta(t.deriva)) return 'la firma di questa copia di Arturo non è valida: non affidarle documenti e scrivi /segnala'
   const a = t.aggiornamento
   if (a !== null) {
     const quando = /^v(\d{4}-\d{2}-\d{2})/.exec(a.versione)
@@ -149,6 +157,8 @@ export function statoChiaro(t: Testata): string | null {
   if (d.config.length > 0) return 'la configurazione va riparata: scrivi /diagnosi'
   if (d.guardie.length > 0) return `${n(d.guardie.length, 'hai cambiato una guardia', 'hai cambiato # guardie')} di Arturo: /versione le elenca`
   if (d.file.length > 0) return `${n(d.file.length, 'hai cambiato un file', 'hai cambiato # file')} di Arturo: /versione li elenca`
+  if (d.setup === 'manca') return 'configurazione da finire: scrivi /setup'
+  if (d.firma === 'non-verificabile') return 'la firma di Arturo non si può controllare su questo computer: scrivi /diagnosi'
   return 'configurazione in ordine'
 }
 

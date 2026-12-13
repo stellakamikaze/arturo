@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PC01-PC28: col plugin un rilascio firmato si installa da solo alla chiusura della sessione (10/11/2026).
+"""PC01-PC30: col plugin un rilascio firmato si installa da solo alla chiusura della sessione (10/11/2026).
 
 Dal 6/11/2026 Arturo è un plugin di Claude Code, e da allora un rilascio nuovo arrivava solo con /aggiorna:
 hooks/session-end.sh lanciava ~/.claude/bin/aggiornamenti.py, che col plugin non c'è, e `applica` col plugin non
@@ -49,6 +49,8 @@ PC28 (11/12/2026, #6443) la cartella dove /aggiorna scarica il rilascio sparisce
 PC29 (12/12/2026, #7493) una preferenza della persona che il rilascio cambia (la barra in basso) resta sua, e l'avvio
      dopo la chiusura lo dice una volta, col comando per prendere quella di Arturo; con una copia arrivata fuori da
      /aggiorna lo dice l'avvio che unisce le impostazioni.
+PC30 (13/12/2026, #7523) chi ha installato il plugin e rimandato /setup riceve il rilascio nuovo ma nessun permesso:
+     settings.json resta com'era, il blocco non nasce, e /aggiorna dice che li applica /setup.
 
 Rilasci, catalogo, chiavi e CLI finta sono quelli di test_fiducia_2026_11_05.py: niente rete, niente CLI vera.
 Sulla base 62786fd sono tutti rossi. --avvelena: ogni copia rotta fa rosso il caso suo.
@@ -72,7 +74,7 @@ from salti_windows import attesi_senza_salti, dichiara  # noqa: E402
 
 CASI = ["PC01", "PC02", "PC03", "PC04", "PC05", "PC06", "PC07", "PC08", "PC09", "PC10", "PC11", "PC12", "PC13",
         "PC14", "PC15", "PC16", "PC17", "PC18", "PC19", "PC20", "PC21", "PC22", "PC23", "PC24", "PC25", "PC26", "PC27",
-        "PC28", "PC29"]
+        "PC28", "PC29", "PC30"]
 DISCRIMINANTI = list(CASI)
 BASH = shutil.which("bash") or "bash"
 
@@ -719,7 +721,21 @@ def caso_pc29(repo, tmp, chiavi) -> list:
     return rossi
 
 
-GRUPPI = [(("PC29",), caso_pc29), (("PC28",), caso_pc28), (("PC27",), caso_pc27), (("PC26",), caso_pc26), (("PC24",), caso_pc24), (("PC25",), caso_pc25), (("PC23",), caso_pc23), (("PC01", "PC02"), caso_pc01_pc02), (("PC03",), caso_pc03), (("PC04",), caso_pc04), (("PC05",), caso_pc05),
+def caso_pc30(repo, tmp, chiavi) -> list:
+    s = Scena(repo, tmp / "pc30", chiavi, frammento={"permissions": {"allow": ["Bash(ls:*)"], "deny": [fd.DENY_NUOVA],
+                                                                     "defaultMode": "auto"}})
+    blocco, file = s.orsa / "data" / "arturo-impostazioni.lock", s.orsa / "settings.json"
+    blocco.unlink()
+    prima = file.read_bytes()
+    p = s.agg("plugin")
+    if "APPLICATO" not in p.stdout or s.installato() != s.sha or file.read_bytes() != prima or blocco.exists() \
+            or "IMPOSTAZIONI DA SCEGLIERE" not in p.stdout:
+        return [f"PC30 aggiornamento prima di /setup: rc {p.returncode}, {p.stdout[-200:]!r}, settings {leggi(file)}, "
+                f"blocco {blocco.exists()}"]
+    return []
+
+
+GRUPPI = [(("PC30",), caso_pc30), (("PC29",), caso_pc29), (("PC28",), caso_pc28), (("PC27",), caso_pc27), (("PC26",), caso_pc26), (("PC24",), caso_pc24), (("PC25",), caso_pc25), (("PC23",), caso_pc23), (("PC01", "PC02"), caso_pc01_pc02), (("PC03",), caso_pc03), (("PC04",), caso_pc04), (("PC05",), caso_pc05),
           (("PC06",), caso_pc06), (("PC07",), caso_pc07), (("PC08",), caso_pc08), (("PC09",), caso_pc09),
           (("PC10",), caso_pc10), (("PC11",), caso_pc11), (("PC12",), caso_pc12), (("PC13",), caso_pc13),
           (("PC14",), caso_pc14), (("PC15",), caso_pc15), (("PC16",), caso_pc16), (("PC17",), caso_pc17),
@@ -800,6 +816,7 @@ VELENI = [
     ("PC26", AGG, '        _segnala_ostacolo(r, {"versione": versione}, "non-partito")\n', '        pass\n'),
     ("PC27", AGG, "        if time.monotonic() >= scade:\n            _SENZA_CLAUDE.append(True)\n",
      "        if True:\n            _SENZA_CLAUDE.append(True)\n"),
+    ("PC30", AGG, '    if (orsa / "data" / "arturo-impostazioni.lock").is_file():\n        impostazioni', "    if True:\n        impostazioni"),
     ("PC28", AGG, "            funzione(percorso)\n        except (OSError, TypeError):", "            pass\n        except (OSError, TypeError):"),
 ]
 
