@@ -123,7 +123,7 @@ Poi apri un terminale nuovo, scrivi `claude` e poi `/setup`.
 
 ### Togliere Arturo
 
-`/setup` scrive in `settings.json` permessi larghi, come la modalità auto, che valgono solo con le guardie di Arturo accese. Prima di spegnere o togliere il plugin, lancia `arturo impostazioni togli`: toglie quei permessi e lascia le regole di blocco e le tue voci. Poi `claude plugin uninstall arturo@arturo`. I passi stanno in [`docs/migrazione.md`](docs/migrazione.md#togliere-arturo), e cosa resta sul computer in [Come si toglie](#come-si-toglie).
+`/setup` scrive in `settings.json` permessi larghi, come la modalità auto, che valgono solo con le guardie di Arturo accese. Prima di spegnere o togliere il plugin, lancia `arturo impostazioni togli`: toglie quei permessi e lascia le regole di blocco e le tue voci. Per toglierlo del tutto basta `arturo lascia`, che lo fa da sé e poi lancia `claude plugin uninstall arturo@arturo`. I passi stanno in [`docs/migrazione.md`](docs/migrazione.md#togliere-arturo), e cosa resta sul computer in [Come si toglie](#come-si-toglie).
 
 ### Arturo dentro `~/.claude` (la forma di prima)
 
@@ -155,26 +155,21 @@ Se non sai cosa chiedere, scrivi `/guidami`. Se qualcosa non funziona, scrivi `/
 
 ## Come si toglie
 
-Chiudi Claude Code. Poi scrivi queste tre righe nel Terminale (macOS e Linux) o in Git Bash (Windows):
+Chiudi Claude Code. Poi scrivi questa riga nel Terminale (macOS e Linux) o in Git Bash (Windows):
 
 ```bash
-cp ~/.claude/settings.json.prima-di-arturo ~/.claude/settings.json
-claude plugin uninstall arturo@arturo
-claude plugin marketplace remove arturo
+python3 "$(cat ~/.claude/arturo/radice)/bin/arturo" lascia
 ```
 
-1. La prima riga rimette le impostazioni di Claude Code com'erano prima di `/setup`. Toglie i permessi, le regole di blocco e la barra in basso di Arturo.
-2. La seconda riga toglie Arturo. La terza toglie l'indirizzo da cui Claude Code lo scaricava.
+Ti mostra cosa farà e chiede conferma. Toglie da `settings.json` le voci che ha scritto Arturo: i permessi, le regole di blocco, la barra in basso, lo stile e la sandbox, se l'aveva accesa lui. Le voci che avevi prima tornano, quelle che hai cambiato o aggiunto tu restano. Poi toglie il plugin e l'indirizzo da cui Claude Code lo scaricava.
 
-Tre cose da sapere:
+- Per vedere prima cosa farebbe, aggiungi `--prova` in fondo alla riga: non cambia niente.
+- **Non togliere Arturo solo con `claude plugin uninstall`.** `/setup` dà a Claude permessi larghi, perché le guardie di Arturo li controllano. Senza Arturo resterebbero i permessi senza le guardie.
+- La copia di `settings.json` di prima resta in `~/.claude/settings.json.prima-di-lasciare`.
 
-- **Non saltare la prima riga.** `/setup` dà a Claude permessi larghi, perché le guardie di Arturo li controllano. Se togli Arturo e lasci i permessi, restano i permessi senza le guardie.
-- La prima riga cancella le modifiche che hai fatto tu a `settings.json` dopo `/setup`. Per tenerle, prima di chiudere Claude Code chiedigli di lanciare `arturo impostazioni togli`, e salta la prima riga: toglie solo i permessi larghi e lascia le regole di blocco e le tue voci.
-- Se non hai mai lanciato `/setup`, il file `settings.json.prima-di-arturo` non c'è: salta la prima riga.
+**Cosa resta.** Restano i file che sono tuoi: i todo, la memoria e i riepiloghi in `~/.claude/data`, le tue aggiunte in `~/.claude/personale`, il tuo `~/.claude/CLAUDE.md` e le skill che hai creato in `~/.claude/skills`. Claude Code continua a funzionare, senza Arturo. Se non ti servono, cancella queste cartelle a mano, insieme a `~/.claude/arturo`. Se in `/setup` hai detto sì al comando breve, nel profilo della shell resta una riga `alias arturo=`: il comando ti dice dove, e la togli con un editor di testo.
 
-**Cosa resta.** Restano i file che sono tuoi: i todo, la memoria e i riepiloghi in `~/.claude/data`, le tue aggiunte in `~/.claude/personale`, il tuo `~/.claude/CLAUDE.md` e le skill che hai creato in `~/.claude/skills`. Claude Code continua a funzionare, senza Arturo. Se non ti servono, cancella queste cartelle a mano, insieme a `~/.claude/arturo`. Se in `/setup` hai detto sì al comando breve, nel profilo della shell resta una riga `alias arturo=`: toglila con un editor di testo.
-
-**I dati sul server.** Prima di togliere Arturo puoi far cancellare gli eventi d'uso e le segnalazioni che ha mandato: chiedi a Claude "cancella i miei dati dal server di Arturo", e lui lancia `arturo telemetria dimentica`. Dopo, scrivi a federico@stellakamikaze.org.
+**I dati sul server.** Per cancellare anche quelli, aggiungi `--dati-server` alla riga qui sopra: ritira una per una le segnalazioni mandate da questo computer e cancella gli eventi d'uso. Se vuoi tenere Arturo e cancellare solo gli eventi, c'è `arturo telemetria dimentica`: le segnalazioni non collegate al tuo id si ritirano col loro numero, `arturo segnala ritira N`. Dopo aver tolto Arturo, scrivi a federico@stellakamikaze.org.
 
 Se hai ancora la forma di prima, con Arturo copiato dentro `~/.claude`, questi comandi non valgono: i passi stanno in [`docs/migrazione.md`](docs/migrazione.md).
 

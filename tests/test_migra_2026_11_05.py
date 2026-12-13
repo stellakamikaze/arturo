@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MG01-MG20: arturo migra, dal clone in ~/.claude al plugin (strati F4, #4534, docs/migrazione.md).
+"""MG01-MG21: arturo migra, dal clone in ~/.claude al plugin (strati F4, #4534, docs/migrazione.md).
 
 Un clone di prova con le modifiche tipiche di chi usa Arturo da settimane: una riga aggiunta a /inizio,
 una guardia cambiata, un hook e un permesso suoi in settings.json, CLAUDE.md, todo e una skill sua.
@@ -49,6 +49,8 @@ MG19 la CLI di Claude Code si lancia col percorso di shutil.which: su Windows np
 MG20 `claude plugin install` che fallisce su SSH riprova una volta via HTTPS, con ARTURO_AGGIORNAMENTI=manuali in
      tutti e due i lanci, e la CLI si trova anche in ~/.local/bin senza PATH (revisione del 4/12/2026, rilievo n. 18:
      migra.py aveva un _claude suo, senza il ripiego di #5880). which e run sono finti.
+MG21 il blocco scritto dalla migrazione distingue le voci che la persona aveva aggiunto da quelle del settings.json
+     del clone: senza, `impostazioni togli` non toglieva niente (#7523, 13/12/2026).
 
 Sulla base 53450c6 (il dev prima di F4) sono tutti rossi: arturo migra non c'è. Su a442b38 (prima del lotto L4)
 sono rossi MG09, MG11, MG15 e MG16. Con --avvelena una copia
@@ -69,8 +71,8 @@ import tempfile
 from pathlib import Path
 
 CASI = ["MG01", "MG02", "MG03", "MG04", "MG05", "MG06", "MG07", "MG08",
-        "MG09", "MG10", "MG11", "MG12", "MG13", "MG14", "MG15", "MG16", "MG17", "MG18", "MG19", "MG20"]
-UNITA = CASI[8:17] + ["MG19", "MG20"]
+        "MG09", "MG10", "MG11", "MG12", "MG13", "MG14", "MG15", "MG16", "MG17", "MG18", "MG19", "MG20", "MG21"]
+UNITA = CASI[8:17] + ["MG19", "MG20", "MG21"]
 DISCRIMINANTI = list(CASI)
 CLAUDE = shutil.which("claude")
 RIGA_MIA = "Riga mia della prova: i miei progetti stanno in ~/lavoro.\n"
@@ -366,6 +368,23 @@ def prova_unita(repo: Path, solo: str | None = None) -> list:
                         errore = "" if "dopo l'unione restano" in str(e) else f"Ferma diversa: {e}"
                     if errore or impronta(orsa) != prima:
                         rossi.append(f"MG12 hook di Arturo dopo l'unione: {errore}, {differenze(prima, impronta(orsa))}")
+                elif caso == "MG21":
+                    plugin = tmp / "plugin"
+                    (plugin / "impostazioni").mkdir(parents=True)
+                    for parte in ("bin", "hooks"):
+                        shutil.copytree(repo / parte, plugin / parte, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+                    (plugin / "impostazioni" / "arturo.json").write_text(json.dumps({"permissions": {
+                        "allow": ["Read", "Bash(mio:*)"], "defaultMode": "auto"}}), encoding="utf-8")
+                    del_clone = {"permissions": {"allow": ["Read"], "defaultMode": "auto"}}
+                    (orsa / "settings.json").write_text(json.dumps(del_clone), encoding="utf-8")
+                    git(orsa, "commit", "-qam", "settings di Arturo")
+                    del_clone["permissions"]["allow"].append("Bash(mio:*)")
+                    (orsa / "settings.json").write_text(json.dumps(del_clone), encoding="utf-8")
+                    with contextlib.redirect_stdout(uscita):
+                        m.scrivi_settings(a, plugin)
+                    gia = leggi(orsa / "data" / "arturo-impostazioni.lock").get("gia")
+                    if gia != {"permissions": {"allow": ["Bash(mio:*)"]}}:
+                        rossi.append(f"MG21 il blocco non distingue le voci della persona da quelle del clone: gia {gia}")
                 elif caso == "MG13":
                     (orsa / "settings.json").write_text(json.dumps({"cleanupPeriodDays": 30, "statusLine": {
                         "type": "command", "command": "bash ~/.claude/hooks/b.sh"}}), encoding="utf-8")
@@ -756,6 +775,7 @@ VELENI = [
     ("MG16", "bin/migra.py", "personale.regole_consigliate(radice_arturo()))[0])", "personale.regole_consigliate(radice_arturo())))"),
     ("MG19", "bin/aggiornamenti.py", '    scelto = (shutil.which(dato) if dato else None) or shutil.which("claude")\n',
      '    scelto = None\n'),
+    ("MG21", "bin/migra.py", '"migrato": True, "gia": gia})', '"migrato": True})'),
     ("MG20", "bin/migra.py", 'env_extra={"ARTURO_AGGIORNAMENTI": "manuali"}', "env_extra={}"),
     ("MG20", "bin/aggiornamenti.py",
      '    if argomenti[:1] in (("install",), ("update",), ("marketplace",)) and errore_ssh(esito):\n',

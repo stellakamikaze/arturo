@@ -13,6 +13,22 @@ modo di lavorare.
 
 ---
 
+## 2026-12-13 — Arturo si toglie con un comando, e lascia le tue scelte
+
+**Cosa cambia**:
+- `arturo lascia` toglie Arturo dal computer: permessi, regole di blocco, barra, stile, sandbox e plugin. Le impostazioni
+  che avevi prima tornano, quelle che hai cambiato dopo restano. Con `--prova` vedi prima cosa farebbe.
+- Con `--dati-server` ritira anche le segnalazioni mandate da quel computer e cancella gli eventi d'uso.
+- `arturo impostazioni togli` ora funziona anche per chi è passato al plugin con `arturo migra`. Prima, dopo il primo
+  aggiornamento, rispondeva "niente da togliere" e lasciava i permessi larghi.
+- Se il disco si riempie o il computer si spegne mentre Arturo scrive le impostazioni, la volta dopo riparte da lì.
+
+**Da sapere**: va lanciato con Claude Code chiuso. I tuoi todo, la memoria e i riepiloghi restano in `~/.claude`.
+
+**Il principio dietro**: uno strumento di cui ti fidi deve anche lasciarti andare senza rovinarti niente.
+
+---
+
 ## 2026-12-13 — Ogni lavoro torna nel suo progetto
 
 **Cosa cambia**:

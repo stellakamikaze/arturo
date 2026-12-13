@@ -707,6 +707,7 @@ COMANDI = {
     "dichiarazione": ("dichiarazione", "la dichiarazione d'uso dell'IA per una consegna, e il controllo dei file che escono: prepara, registra, controlla, pulisci"),
     "sandbox": ("sandbox", "la sandbox di Claude Code, accesa da /setup sul Mac (non su Windows): i comandi leggono e scrivono solo dove serve, le chiavi restano fuori: stato, accendi, spegni"),
     "impostazioni": ("impostazioni","col plugin, le voci di Arturo in settings.json (permessi, barra, stile): stato, applica, adotta, togli"),
+    "lascia": ("lascia", "toglie Arturo da questo computer e lascia i tuoi file: --prova (cosa farebbe), --dati-server (anche i dati mandati)"),
     "migra": ("migra", "porta Arturo dal clone in ~/.claude al plugin: --prova (il rapporto), la migrazione, indietro"),
     "aggiornamenti": ("aggiornamenti", "Arturo si aggiorna da solo alla chiusura, solo coi rilasci firmati: stato, controlla, applica, manuali, automatici"),
 }
