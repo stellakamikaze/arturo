@@ -51,6 +51,17 @@ IP23 il pacchetto porta data/transito.paths uguale al repository: bin/sync_trans
 IP24 arturo impostazioni togli (revisione del 4/12/2026, rilievo n. 30): dopo applica toglie allow, defaultMode e
      autoMode.allow di Arturo, tiene il permesso che la persona aveva prima di Arturo e quello aggiunto dopo, le
      regole deny e soft_deny e la barra, lascia settings.json.prima-di-togli; un applica dopo rimette tutto;
+IP26 togli riconosce i permessi di Arturo anche senza una copia di prima buona (#7523, 13/12/2026): un blocco "migrato"
+     di una versione di prima, con settings.json.prima-di-arturo nata dopo; un'installazione partita senza
+     settings.json, dopo un aggiornamento; un settings.json arrivato senza il blocco. La voce della persona uguale a
+     una di Arturo arrivata dopo resta;
+IP27 il disco pieno fra settings.json e il blocco (#7523): togli dopo toglie i permessi, un applica dopo completa e
+     il blocco resta senza in_corso; se è settings.json a non scriversi, il blocco torna com'era;
+IP28 togli toglie le eccezioni di Arturo da una sandbox che la persona aveva già accesa, e lascia quella accesa da
+     Arturo con le sue eccezioni (#7523);
+IP29 arturo lascia: settings.json torna alle voci della persona, quelle di prima e quelle cambiate dopo, escono
+     sandbox, registri, plugin e catalogo; --prova e una sessione aperta non cambiano niente; una CLI che fallisce
+     dà uscita 1 e il comando da rifare (#7523);
 IP10 un hook di Arturo rimasto nei settings della persona (un clone di prima) è doppio: applica si ferma con
      rc 1 e il file intatto, applica --togli-doppi lo toglie e tiene l'hook proprio della persona.
 
@@ -71,7 +82,7 @@ import tempfile
 from pathlib import Path
 
 CASI = ["IP01", "IP02", "IP03", "IP04", "IP05", "IP06", "IP07", "IP08", "IP09", "IP10", "IP11", "IP12", "IP13", "IP14", "IP15",
-        "IP16", "IP17", "IP18", "IP19", "IP20", "IP21", "IP22", "IP23", "IP24", "IP25"]
+        "IP16", "IP17", "IP18", "IP19", "IP20", "IP21", "IP22", "IP23", "IP24", "IP25", "IP26", "IP27", "IP28", "IP29"]
 DISCRIMINANTI = list(CASI)
 BASH = shutil.which("bash") or "bash"
 
@@ -504,7 +515,212 @@ def prova(repo: Path) -> list[str]:
         if not all(controlli.values()):
             rossi.append(f"IP25 preferenze della persona: {[k for k, v in controlli.items() if not v]}, "
                          f"{(primo7.stdout[-100:] + primo7.stderr + presa7.stderr + vecchia8.stderr)[-240:]!r}")
+        for caso, controllo in (("IP26", ip26), ("IP27", ip27), ("IP28", ip28), ("IP29", ip29)):
+            try:
+                controllo(Pacchetto(pacchetto, tmp / caso, imp))
+            except (AssertionError, OSError, ValueError, KeyError, AttributeError) as e:
+                rossi.append(f"{caso} {type(e).__name__}: {str(e)[:300]}")
+            finally:
+                frammento.write_text(json.dumps(imp), encoding="utf-8")
     return rossi
+
+
+class Pacchetto:
+    """Il plugin generato e una cartella dove ogni prova ha le sue Orse."""
+
+    def __init__(self, codice: Path, base: Path, imp: dict):
+        self.codice, self.base, self.imp = codice, base, imp
+        base.mkdir()
+
+    def orsa(self, nome: str, settings=None, **file) -> Path:
+        cartella = self.base / nome
+        (cartella / "data").mkdir(parents=True)
+        if settings is not None:
+            (cartella / "settings.json").write_text(json.dumps(settings), encoding="utf-8")
+        for rel, dati in file.items():
+            (cartella / rel).write_text(json.dumps(dati), encoding="utf-8")
+        return cartella
+
+    def env(self, orsa: Path) -> dict:
+        env = {**os.environ, "CLAUDE_CONFIG_DIR": str(orsa), "ARTURO_TELEMETRIA": "0", "ARTURO_ALTRE_SESSIONI": "0",
+               "HOME": str(self.base), "USERPROFILE": str(self.base)}
+        for variabile in ("CLAUDE_PLUGIN_ROOT", "ARTURO_CODICE", "ARTURO_RADICE"):
+            env.pop(variabile, None)
+        return env
+
+    def arturo(self, orsa: Path, *argomenti, **altro):
+        return esegui([sys.executable, str(self.codice / "bin" / "arturo"), *argomenti],
+                      env=dict(self.env(orsa), **altro), stdin=subprocess.DEVNULL)
+
+    def frammento(self, dati: dict) -> None:
+        (self.codice / "impostazioni" / "arturo.json").write_text(json.dumps(dati), encoding="utf-8")
+
+
+def dati_di(orsa: Path, nome: str = "settings.json") -> dict:
+    f = orsa / nome
+    return json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+
+
+BLOCCO = "data/arturo-impostazioni.lock"
+
+
+def larghi(settings: dict) -> tuple:
+    permessi = settings.get("permissions") or {}
+    return permessi.get("allow") or [], permessi.get("defaultMode"), (settings.get("autoMode") or {}).get("allow")
+
+
+def ip26(p: Pacchetto) -> None:
+    allow = p.imp["permissions"]["allow"]
+    con_mio = json.loads(json.dumps(p.imp))
+    con_mio["permissions"]["allow"].append("Bash(mio:*)")
+    migrata = p.orsa("migrata", con_mio)
+    (migrata / "settings.json.prima-di-arturo").write_text(json.dumps(con_mio), encoding="utf-8")
+    (migrata / BLOCCO).write_text(json.dumps({"versione": "0.2.30", "frammento": p.imp, "migrato": True}), encoding="utf-8")
+    vuota = p.orsa("vuota")
+    assert p.arturo(vuota, "impostazioni", "applica").returncode == 0, "applica senza settings.json non riesce"
+    dopo = json.loads(json.dumps(p.imp))
+    dopo["permissions"]["allow"] += ["Bash(nuovo-di-arturo:*)", "Bash(mio:*)"]
+    p.frammento(dopo)
+    for orsa, resta in ((migrata, ["Bash(mio:*)"]), (vuota, [])):
+        r = p.arturo(orsa, "impostazioni", "applica")
+        assert r.returncode == 0 and "Bash(nuovo-di-arturo:*)" in larghi(dati_di(orsa))[0], \
+            f"{orsa.name}: l'aggiornamento non arriva: {r.stderr[-200:]}"
+        assert (orsa / "settings.json.prima-di-arturo").exists(), f"{orsa.name}: manca la copia che ingannava togli"
+        r = p.arturo(orsa, "impostazioni", "togli")
+        assert larghi(dati_di(orsa)) == (resta, None, None), \
+            f"{orsa.name}: dopo togli restano {len(larghi(dati_di(orsa))[0])} allow, {larghi(dati_di(orsa))[1]}: {r.stdout[-120:]}"
+    # Un blocco scritto prima del 13/12/2026, senza gia: vale la copia di prima, se è nata prima.
+    vecchia = p.orsa("vecchia", p.imp)
+    (vecchia / "settings.json.prima-di-arturo").write_text(json.dumps({"permissions": {"allow": allow[:1]}}), encoding="utf-8")
+    (vecchia / BLOCCO).write_text(json.dumps({"versione": "0.2.30", "frammento": p.imp}), encoding="utf-8")
+    p.arturo(vecchia, "impostazioni", "togli")
+    assert larghi(dati_di(vecchia)) == (allow[:1], None, None), f"blocco vecchio: {larghi(dati_di(vecchia))[0][:3]}"
+    senza = p.orsa("senza", p.imp)
+    p.arturo(senza, "impostazioni", "togli")
+    assert larghi(dati_di(senza)) == ([], None, None), "senza il blocco togli lascia i permessi di Arturo"
+    # Adottate: tutto quello che c'è è della persona.
+    sue = p.orsa("sue", p.imp)
+    assert p.arturo(sue, "impostazioni", "adotta").returncode == 0, "adotta non riesce"
+    p.arturo(sue, "impostazioni", "togli")
+    assert larghi(dati_di(sue))[0] == allow, "togli porta via le voci di chi ha adottato"
+
+
+# Lancia impostazioni.py con la scrittura numero N che fallisce per disco pieno.
+DISCO_PIENO = """import runpy, sys
+sys.argv = sys.argv[1:]
+rotta, file = int(sys.argv.pop(0)), sys.argv[0]
+import os
+vera, conta = os.replace, [0]
+def replace(a, b):
+    conta[0] += 1
+    if conta[0] >= rotta:
+        raise OSError(28, "No space left on device")
+    vera(a, b)
+os.replace = replace
+runpy.run_path(file, run_name="__main__")
+"""
+
+
+def ip27(p: Pacchetto) -> None:
+    lancio = p.base / "disco_pieno.py"
+    lancio.write_text(DISCO_PIENO, encoding="utf-8")
+
+    def pieno(orsa: Path, rotta: int, azione: str):
+        r = esegui([sys.executable, str(lancio), str(rotta), str(p.codice / "bin" / "impostazioni.py"), azione],
+                   env=p.env(orsa))
+        assert r.returncode == 1 and "Traceback" not in r.stderr, \
+            f"scrittura {rotta} fallita: rc {r.returncode}, {r.stderr[-200:]}"
+
+    mio = p.imp["permissions"]["allow"][0]
+    for seguito in ("togli", "applica"):
+        orsa = p.orsa("fra-" + seguito, {"permissions": {"allow": [mio]}})
+        pieno(orsa, 3, "applica")  # 1 il blocco in corso, 2 settings.json, 3 il blocco definitivo
+        assert larghi(dati_di(orsa))[1] == "auto", "la prova non si ferma dopo settings.json"
+        r = p.arturo(orsa, "impostazioni", seguito)
+        assert r.returncode == 0, f"{seguito} dopo il disco pieno: {r.stderr[-200:]}"
+        if seguito == "applica":
+            assert dati_di(orsa, BLOCCO).get("frammento") == p.imp and "in_corso" not in dati_di(orsa, BLOCCO), \
+                "il blocco resta a metà dopo un applica riuscito"
+            p.arturo(orsa, "impostazioni", "togli")
+        assert larghi(dati_di(orsa)) == ([mio], None, None), \
+            f"{seguito}: togli dopo il disco pieno lascia {len(larghi(dati_di(orsa))[0])} allow"
+    prima = {"permissions": {"allow": [mio]}}
+    orsa = p.orsa("settings", prima)
+    pieno(orsa, 2, "applica")
+    assert dati_di(orsa) == prima and not (orsa / BLOCCO).exists(), "settings.json non scritto, e il blocco dice di sì"
+    # Il computer spento fra le due scritture: il blocco in corso c'è, settings.json è ancora quello di prima.
+    spenta = p.orsa("spenta", prima)
+    (spenta / BLOCCO).write_text(json.dumps({"versione": "x", "frammento": p.imp, "in_corso": {"frammento": {}},
+                                             "gia": prima}), encoding="utf-8")
+    assert p.arturo(spenta, "impostazioni", "applica").returncode == 0, "applica dopo lo spegnimento non riesce"
+    assert dati_di(spenta)["permissions"].get("deny") == p.imp["permissions"]["deny"], \
+        "dopo lo spegnimento le regole di blocco non arrivano più"
+
+
+def ip28(p: Pacchetto) -> None:
+    mia = {"enabled": True, "excludedCommands": ["mio *"], "filesystem": {"allowWrite": ["/tmp/mio"]}}
+    for nome, di_prima in (("sua", {"sandbox": mia}), ("di-arturo", {})):
+        orsa = p.orsa(nome, di_prima)
+        assert p.arturo(orsa, "impostazioni", "applica").returncode == 0, "applica non riesce"
+        accesa = esegui([sys.executable, str(p.codice / "bin" / "arturo"), "sandbox", "accendi"], env=p.env(orsa))
+        if sys.platform == "win32":  # lì accendi non scrive niente: si scrive come farebbe sul Mac
+            sys.path.insert(0, str(p.codice / "bin"))
+            modulo = carica(p.codice / "bin" / "sandbox.py")
+            nuovi, aggiunte = modulo.aggiungi(dati_di(orsa))
+            (orsa / "settings.json").write_text(json.dumps(nuovi), encoding="utf-8")
+            (orsa / "data" / "arturo-sandbox.json").write_text(json.dumps({"aggiunte": aggiunte}), encoding="utf-8")
+        assert accesa.returncode == 0 and "git push *" in dati_di(orsa)["sandbox"]["excludedCommands"], "sandbox non scritta"
+        r = p.arturo(orsa, "impostazioni", "togli")
+        dopo = dati_di(orsa).get("sandbox") or {}
+        if nome == "sua":
+            assert dopo.get("excludedCommands") == ["mio *"] and dopo.get("filesystem") == mia["filesystem"] \
+                and "network" not in dopo and dopo.get("enabled") is True, f"restano le eccezioni di Arturo: {str(dopo)[:200]}"
+            assert dopo.get("credentials"), "togli porta via anche le chiavi chiuse"
+        else:
+            assert dopo.get("enabled") is True and "git push *" in dopo["excludedCommands"], "togli rompe la sandbox di Arturo"
+            assert "arturo sandbox spegni" in r.stdout, f"togli non dice che la sandbox resta: {r.stdout[-200:]}"
+
+
+def ip29(p: Pacchetto) -> None:
+    registro = p.base / "chiamate.txt"
+    claude = p.base / ("claude.cmd" if os.name == "nt" else "claude")
+    claude.write_text(f'@echo %*>>"{registro}"\r\n@exit /b %ESITO_FINTO%\r\n' if os.name == "nt" else
+                      f'#!/bin/sh\necho "$@" >> "{registro}"\nexit "$ESITO_FINTO"\n', encoding="utf-8")
+    claude.chmod(0o755)
+    mie = {"model": "opus", "language": "english", "permissions": {"allow": [p.imp["permissions"]["allow"][0]],
+                                                                    "defaultMode": "plan"}}
+    orsa = p.orsa("via", mie)
+    (orsa / "plugins").mkdir()
+    (orsa / "plugins" / "installed_plugins.json").write_text(json.dumps({"plugins": {"arturo@arturo": [
+        {"scope": "user", "installPath": str(p.codice)}]}}), encoding="utf-8")
+    (orsa / "plugins" / "known_marketplaces.json").write_text('{"arturo": {}}', encoding="utf-8")
+    assert p.arturo(orsa, "impostazioni", "applica", "--di-arturo", "permissions.defaultMode").returncode == 0, "applica"
+    dati = dati_di(orsa)
+    dati["permissions"]["allow"].append("Bash(dopo:*)")
+    dati["cleanupPeriodDays"] = 7
+    (orsa / "settings.json").write_text(json.dumps(dati), encoding="utf-8")
+    esegui([sys.executable, str(p.codice / "bin" / "arturo"), "sandbox", "accendi"], env=p.env(orsa))
+    intatto = dati_di(orsa)
+    finto = {"ARTURO_CLAUDE": str(claude), "ESITO_FINTO": "0"}
+    r = p.arturo(orsa, "lascia", "--prova", **finto)
+    assert r.returncode == 0 and dati_di(orsa) == intatto and not registro.exists(), f"--prova cambia qualcosa: {r.stderr[-200:]}"
+    r = p.arturo(orsa, "lascia", "--si", **dict(finto, ARTURO_ALTRE_SESSIONI="1"))
+    assert r.returncode == 1 and dati_di(orsa) == intatto and not registro.exists(), "parte con una sessione aperta"
+    r = p.arturo(orsa, "lascia", **finto)
+    assert r.returncode == 1 and dati_di(orsa) == intatto, "senza conferma e senza terminale va avanti"
+    r = p.arturo(orsa, "lascia", "--si", **dict(finto, ESITO_FINTO="1"))
+    assert r.returncode == 1 and "claude plugin uninstall arturo@arturo" in r.stderr, f"CLI fallita: {r.returncode} {r.stderr[-200:]}"
+    attesi = {"model": "opus", "language": "english", "cleanupPeriodDays": 7,
+              "permissions": {"allow": [mie["permissions"]["allow"][0], "Bash(dopo:*)"], "defaultMode": "plan"}}
+    dopo = dati_di(orsa)
+    assert dopo == attesi, f"settings dopo lascia: {json.dumps(dopo, ensure_ascii=False)[:280]}"
+    assert dati_di(orsa, "settings.json.prima-di-lasciare") == intatto, "manca la copia di prima"
+    assert not (orsa / BLOCCO).exists() and not (orsa / "data" / "arturo-sandbox.json").exists(), "restano i registri"
+    registro.unlink()
+    r = p.arturo(orsa, "lascia", "--si", **finto)
+    chiamate = [x.strip() for x in registro.read_text(encoding="utf-8").splitlines()]
+    assert r.returncode == 0 and "FATTO" in r.stdout and dati_di(orsa) == attesi, f"secondo giro: {r.stderr[-200:]}"
+    assert chiamate == ["plugin uninstall arturo@arturo", "plugin marketplace remove arturo"], f"chiamate {chiamate}"
 
 
 # (caso, file, testo giusto, testo rotto): ogni veleno toglie la riga che il caso sorveglia.
@@ -545,14 +761,26 @@ VELENI = [
     ("IP20", "hooks/subagent-memory-context.py", '"cerca prima di agire: " + radici.comando_arturo() + " memoria cerca \\"parole chiave\\" "',
      '"cerca prima di agire: python3 ~/.claude/scripts/melchior_recall.py \\"parole chiave\\" "'),
     ("IP14", "skills/system-audit/audit.sh", 'CODICE="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." 2>/dev/null && pwd)"', 'CODICE="$CLAUDE_DIR"'),
-    ("IP11", "bin/impostazioni.py", '_scrivi(blocco_file, {"versione": versione, "frammento": frammento, "adottato": True})',
-     '_scrivi(orsa() / "settings.json", frammento)'),
+    ("IP11", "bin/impostazioni.py", '_scrivi(blocco_file, {"versione": versione, "frammento": frammento, "adottato": True,',
+     '_scrivi(orsa() / "settings.json", {"versione": versione, "frammento": frammento, "adottato": True,'),
     ("IP12", "bin/impostazioni.py", "    if mancano and not forza:\n", "    if False:\n"),
     ("IP13", "bin/impostazioni.py", "    trovati = doppi(settings)\n", "    trovati = []\n"),
     ("IP23", "bin/impacchetta.py", '\n        "data/transito.paths"]', "]"),
     ("IP24", "bin/impostazioni.py", 'LARGHI = (("permissions", "allow"), ("permissions", "defaultMode"), ', "LARGHI = ("),
     ("IP24", "bin/impostazioni.py", "            mie = gia if isinstance(gia, list) else []\n", "            mie = []\n"),
-    ("IP24", "bin/impostazioni.py", "    _scrivi(blocco_file, dict(blocco, frammento=base))\n", ""),
+    ("IP24", "bin/impostazioni.py", "    scrivi_coppia(radice, nuovi, dict(blocco, frammento=base, gia=gia), blocco_prima)\n",
+     "    _scrivi(settings_file, nuovi)\n"),
+    ("IP26", "bin/impostazioni.py", "                    gia=gia_persona)\n", "                    )\n"),
+    ("IP26", "bin/impostazioni.py", "    return 2 * sum(x in miei for x in suoi) > len(suoi)\n", "    return False\n"),
+    ("IP27", "bin/impostazioni.py", '        _scrivi(file, dict(blocco, in_corso={"frammento": prima.get("frammento") or {}}))\n', ""),
+    ("IP27", "bin/impostazioni.py", "                    file.unlink()\n", "                    pass\n"),
+    ("IP27", "bin/impostazioni.py", "    blocco = ripreso(c.blocco_prima, attuale)\n",
+     '    blocco = {k: v for k, v in c.blocco_prima.items() if k != "in_corso"}\n'),
+    ("IP28", "bin/impostazioni.py", "    nuovi, restano = sandbox.senza_aperture(nuovi, registro)\n", "    restano = registro\n"),
+    ("IP28", "bin/sandbox.py", 'if not via or any(v["via"] == ["enabled"] for v in aggiunte):', "if not via:"),
+    ("IP29", "bin/lascia.py", "    vie = [via for via, _ in impostazioni._foglie(base)]\n", "    vie = impostazioni.LARGHI\n"),
+    ("IP29", "bin/lascia.py", "    aperte = aggiornamenti.processi_claude()\n", "    aperte = 0\n"),
+    ("IP29", "bin/lascia.py", "    if da_rifare:\n        problemi", "    if False:\n        problemi"),
 ]
 
 

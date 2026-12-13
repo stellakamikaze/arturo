@@ -188,6 +188,15 @@ def chiavi_diverse(prima, dopo, via="") -> list:
     return [f"{via}: cambia"]
 
 
+def settings_del_clone(orsa: Path, base: str) -> dict:
+    """Il settings.json che Arturo aveva nel clone, senza le modifiche della persona. Vuoto se non si legge."""
+    mostra = git(orsa, "show", f"{base}:settings.json")
+    try:
+        return json.loads(mostra.stdout) if mostra.returncode == 0 else {}
+    except ValueError:
+        return {}
+
+
 def settings_nuovi(orsa: Path, base: str, albero: set, frammento: dict) -> tuple:
     """(attuale, unito, hook tolti): settings.json senza gli hook di Arturo, unito al frammento del plugin.
 
@@ -198,11 +207,7 @@ def settings_nuovi(orsa: Path, base: str, albero: set, frammento: dict) -> tuple
     impacchetta = _modulo("impacchetta_migra", radice_arturo() / "bin" / "impacchetta.py")
     unisci = _modulo("unisci_settings_migra", radice_arturo() / "bin" / "unisci-settings.py")
     attuale = leggi_json(orsa / "settings.json")
-    mostra = git(orsa, "show", f"{base}:settings.json")
-    try:
-        di_arturo = json.loads(mostra.stdout) if mostra.returncode == 0 else {}
-    except ValueError:
-        di_arturo = {}
+    di_arturo = settings_del_clone(orsa, base)
     tolti = hook_di_arturo(attuale, albero, orsa)
     restante = senza_hook(attuale, tolti)
     base, nostro = impacchetta.impostazioni(di_arturo), impacchetta.impostazioni(restante)
@@ -532,10 +537,17 @@ def scrivi_settings(a: dict, copia: Path) -> None:
     attuale, unito, tolti = settings_nuovi(orsa, a["base"], a["albero"], locale(frammento))
     if impostazioni.doppi(unito) or hook_di_arturo(unito, a["albero"], orsa):
         raise Ferma("dopo l'unione restano hook che lanciano file di Arturo da ~/.claude")
+    # Le voci che la persona aveva aggiunto da sé nel clone e che ora porta anche Arturo: `impostazioni togli` le
+    # lascia. Le altre erano del settings.json di Arturo (#7523). Un clone che non si legge non ne dà nessuna.
+    gia, del_clone = {}, settings_del_clone(orsa, a.get("base") or "")
+    if del_clone and hasattr(impostazioni, "voci_della_persona"):
+        impacchetta = _modulo("impacchetta_migra", radice_arturo() / "bin" / "impacchetta.py")
+        gia = impostazioni.voci_della_persona({}, locale(impacchetta.impostazioni(del_clone)),
+                                              impacchetta.impostazioni(attuale), locale(frammento))
     scrivi_json(orsa / "settings.json", unito)
     versione = leggi_json(copia / ".claude-plugin" / "plugin.json").get("version", "")
     scrivi_json(orsa / "data" / "arturo-impostazioni.lock", {"versione": versione, "frammento": frammento,
-                                                            "migrato": True})
+                                                            "migrato": True, "gia": gia})
     voci = [r for r in chiavi_diverse(attuale, unito) if not r.startswith("hooks")]
     print(f"IMPOSTAZIONI: {len(tolti)} hook di Arturo tolti, {len(voci)} voci cambiate")
 

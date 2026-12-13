@@ -43,7 +43,17 @@ nomina e `applica` esce con 4; tutte le altre voci, regole di blocco comprese, s
                                          di blocco (deny, ask, soft_deny), la barra e le altre scelte. Serve
                                          quando Arturo è spento o lo togli: quei permessi valgono solo con
                                          le sue guardie accese. Copia di prima in settings.json.prima-di-togli;
-                                         un `applica` dopo li rimette
+                                         un `applica` dopo li rimette. Se la sandbox era già accesa prima di
+                                         Arturo, escono anche le eccezioni che `arturo sandbox accendi` ci aveva
+                                         messo. Per togliere Arturo del tutto: `arturo lascia`
+
+Il blocco tiene anche `gia`: le voci uguali a quelle di Arturo che la persona aveva già per conto suo. `togli` e
+`arturo lascia` le riconoscono da lì, e le lasciano. Fino al 13/12/2026 lo capivano da settings.json.prima-di-arturo:
+dopo una migrazione, o per chi partiva senza settings.json, quella copia nasceva coi permessi di Arturo già dentro, e
+`togli` non toglieva niente (#7523).
+
+I due file si scrivono uno dopo l'altro. Il blocco va per primo, col segno `in_corso` e il frammento di prima: se il
+computer si spegne nel mezzo, il giro dopo legge dai settings cosa era arrivato (#7523).
 
 Nel clone (Arturo dentro ~/.claude) settings.json è già quello di Arturo: non c'è niente da applicare.
 """
@@ -269,12 +279,97 @@ def _una_voce(loro: dict, voce: str) -> tuple:
     return via, suo
 
 
+def _foglie(frammento: dict, via: tuple = ()):
+    """(via, valore) per ogni voce del frammento. La barra è una voce sola: metà barra non fa niente."""
+    for k, v in frammento.items():
+        if isinstance(v, dict) and via + (k,) != ("statusLine",):
+            yield from _foglie(v, via + (k,))
+        else:
+            yield via + (k,), v
+
+
+def voci_della_persona(gia: dict, base: dict, nostro: dict, loro: dict) -> dict:
+    """`gia` con le voci di `loro` (il frammento) che in `nostro` ci sono già e Arturo non aveva scritto (`base`):
+    le ha messe la persona. Ha la forma dei settings. Di un valore solo tiene quello della persona, anche diverso."""
+    nuova = json.loads(json.dumps(gia))
+    for via, suo in _foglie(loro):
+        mio, vecchio, note = _prendi(nostro, via), _prendi(base, via), _prendi(nuova, via)
+        if mio is _VUOTO:
+            continue
+        if isinstance(suo, list) and isinstance(mio, list):
+            note = note if isinstance(note, list) else []
+            scritte = vecchio if isinstance(vecchio, list) else []
+            sue = [x for x in mio if x in suo and x not in scritte and x not in note]
+            if sue:
+                _metti(nuova, via, note + sue)
+        elif vecchio is _VUOTO and note is _VUOTO:
+            _metti(nuova, via, mio)
+    return nuova
+
+
+def con_arturo_dentro(settings: dict, frammento: dict) -> bool:
+    """Vero se questi settings hanno più di metà degli allow di Arturo: li ha scritti lui, non la persona."""
+    suoi, miei = (_prendi(x, ("permissions", "allow")) for x in (frammento, settings))
+    if not isinstance(suoi, list) or not isinstance(miei, list) or len(suoi) < 10:
+        return False
+    return 2 * sum(x in miei for x in suoi) > len(suoi)
+
+
+def gia_di(blocco: dict, prima: dict, base: dict) -> dict:
+    """Le voci che la persona aveva già, per un blocco che ha un frammento. Uno scritto prima del 13/12/2026 non le
+    tiene: si ricavano dalla copia di prima di Arturo, se è nata davvero prima: dopo una migrazione nasceva
+    al primo aggiornamento, coi permessi di Arturo già dentro."""
+    if isinstance(blocco.get("gia"), dict):
+        return blocco["gia"]
+    if not blocco.get("adottato") and con_arturo_dentro(prima, base):
+        return {}
+    return voci_della_persona({}, {}, prima, base)
+
+
+def ripreso(blocco: dict, settings: dict) -> dict:
+    """Il blocco senza `in_corso`. Se la scrittura si è fermata nel mezzo, il frammento da tenere è quello di prima più
+    le voci di quello nuovo che nei settings ci sono: così una voce non arrivata arriva al giro dopo."""
+    in_corso = blocco.get("in_corso")
+    if not isinstance(in_corso, dict):
+        return blocco
+    frammento = locale(in_corso.get("frammento") or {})
+    for via, suo in _foglie(locale(blocco.get("frammento") or {})):
+        mio, vecchio = _prendi(settings, via), _prendi(frammento, via)
+        if isinstance(suo, list) and isinstance(mio, list):
+            vecchio = vecchio if isinstance(vecchio, list) else []
+            _metti(frammento, via, vecchio + [x for x in suo if x in mio and x not in vecchio])
+        elif mio == suo:
+            _metti(frammento, via, suo)
+    return dict({k: v for k, v in blocco.items() if k != "in_corso"}, frammento=frammento)
+
+
+def scrivi_coppia(radice: Path, settings, blocco: dict, prima: dict) -> None:
+    """settings.json (None = non cambia) e il blocco che dice cosa ci ha scritto Arturo, senza che uno resti indietro
+    rispetto all'altro. `prima` è il blocco che c'era: torna lui se settings.json non si scrive (disco pieno)."""
+    file = radice / "data" / "arturo-impostazioni.lock"
+    if settings is not None:
+        _scrivi(file, dict(blocco, in_corso={"frammento": prima.get("frammento") or {}}))
+        try:
+            _scrivi(radice / "settings.json", settings)
+        except OSError:
+            try:
+                if prima:
+                    _scrivi(file, prima)
+                else:
+                    file.unlink()
+            except OSError:
+                pass  # resta in_corso: lo scioglie il giro dopo
+            raise
+    _scrivi(file, blocco)
+
+
 class Calcolo:
     """L'esito di calcola(): i settings di adesso e quelli uniti, e il blocco da scrivere."""
 
     def __init__(self):
         self.clone = False  # Arturo è un clone in ~/.claude: niente da unire
         self.attuale = self.unito = self.blocco = None
+        self.blocco_prima = {}  # com'era sul disco
         self.tenute = []  # voci rimaste della persona, da dire una volta
         self.da_decidere = []  # (voce, valore della persona, valore di Arturo)
 
@@ -287,14 +382,22 @@ def calcola(togli_doppi: bool = False, di_arturo: tuple = (), mie: tuple = ()) -
         c.clone = True
         return c
     settings_file = orsa() / "settings.json"
-    blocco = _leggi(orsa() / "data" / "arturo-impostazioni.lock")
+    c.blocco_prima = _leggi(orsa() / "data" / "arturo-impostazioni.lock")
     frammento = _leggi(frammento_file)
     attuale = _leggi(settings_file)
+    blocco = ripreso(c.blocco_prima, attuale)
     unisci = _unione()
     base = blocco.get("frammento", unisci.MANCA)
     base = base if base is unisci.MANCA else locale(base)
     nostro = senza_ripetuti(senza_doppi(attuale) if togli_doppi else attuale)
     loro = locale(frammento)
+    prima = _leggi(orsa() / "settings.json.prima-di-arturo")
+    if base is not unisci.MANCA:
+        gia_persona = voci_della_persona(gia_di(blocco, prima, base), base, nostro, loro)
+    elif not con_arturo_dentro(nostro, loro):
+        gia_persona = voci_della_persona({}, {}, nostro, loro)
+    else:  # un clone di prima, o una scrittura rimasta a metà prima del 13/12/2026: quei permessi sono di Arturo
+        gia_persona = {} if con_arturo_dentro(prima, loro) else voci_della_persona({}, {}, prima, loro)
     nostro = json.loads(json.dumps(nostro))
     for voce in di_arturo:
         _metti(nostro, *_una_voce(loro, voce))
@@ -326,7 +429,8 @@ def calcola(togli_doppi: bool = False, di_arturo: tuple = (), mie: tuple = ()) -
         _metti(base, via, suo)
     c.attuale, c.unito = attuale, unisci.unisci(base, nostro, loro)
     c.blocco = {k: v for k, v in blocco.items() if k != "mie"}  # i segni "adottato" e "migrato" restano
-    c.blocco.update(versione=_leggi(CODICE / ".claude-plugin" / "plugin.json").get("version", ""), frammento=nuovo)
+    c.blocco.update(versione=_leggi(CODICE / ".claude-plugin" / "plugin.json").get("version", ""), frammento=nuovo,
+                    gia=gia_persona)
     if gia or mie:
         c.blocco["mie"] = sorted({*gia, *mie})
     return c
@@ -392,7 +496,9 @@ def adotta(forza: bool = False) -> int:
               "se vuoi davvero lasciarle fuori. Non ho scritto niente.", file=sys.stderr)
         return 1
     versione = _leggi(CODICE / ".claude-plugin" / "plugin.json").get("version", "")
-    _scrivi(blocco_file, {"versione": versione, "frammento": frammento, "adottato": True})
+    # Con adotta Arturo non scrive niente: tutto quello che c'è, anche uguale al suo, è della persona.
+    _scrivi(blocco_file, {"versione": versione, "frammento": frammento, "adottato": True,
+                          "gia": voci_della_persona({}, {}, settings, locale(frammento))})
     print(f"IMPOSTAZIONI: adottate ({versione or 'versione senza numero'}). settings.json non è cambiato; "
           "da qui arrivano solo i cambi futuri di Arturo.")
     if mancano:
@@ -434,12 +540,12 @@ def _metti(dati: dict, via, valore) -> None:
         catena[i - 1].pop(via[i - 1], None)
 
 
-def senza_larghi(settings: dict, base: dict, prima: dict) -> tuple:
-    """(settings, base) senza i permessi larghi che Arturo ha scritto (base = il frammento del blocco) e la
-    persona non ha cambiato. Una voce che la persona aveva già prima di Arturo (settings.json.prima-di-arturo)
-    resta. Nella base nuova le voci tolte mancano: un `applica` dopo le vede come nuove e le rimette."""
+def senza_arturo(settings: dict, base: dict, prima: dict, vie=LARGHI) -> tuple:
+    """(settings, base) senza le voci di `vie` che Arturo ha scritto (base = il frammento del blocco) e la
+    persona non ha cambiato. Una voce che la persona aveva già per conto suo (`prima`, da gia_di) resta, o torna.
+    Nella base nuova le voci tolte mancano: un `applica` dopo le vede come nuove e le rimette."""
     nuovi, nuova_base = json.loads(json.dumps(settings)), json.loads(json.dumps(base))
-    for via in LARGHI:
+    for via in vie:
         nostro, suo, gia = _prendi(nuovi, via), _prendi(base, via), _prendi(prima, via)
         if suo is _VUOTO or nostro is _VUOTO:
             continue
@@ -455,6 +561,13 @@ def senza_larghi(settings: dict, base: dict, prima: dict) -> tuple:
     return nuovi, nuova_base
 
 
+def _sandbox():
+    spec = importlib.util.spec_from_file_location("sandbox_arturo", CODICE / "bin" / "sandbox.py")
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
 def togli(cartella: Path = None) -> int:
     """I permessi larghi di Arturo escono da settings.json di `cartella` (l'Orsa, se manca). La chiama anche
     aggiornamenti.py quando spegne una copia non verificata: col plugin spento allow e modalità auto restavano
@@ -465,28 +578,44 @@ def togli(cartella: Path = None) -> int:
         return 0
     radice = cartella or orsa()
     settings_file = radice / "settings.json"
-    blocco_file = radice / "data" / "arturo-impostazioni.lock"
+    registro_file = radice / "data" / "arturo-sandbox.json"
     try:
-        blocco = _leggi(blocco_file)
+        blocco_prima = _leggi(radice / "data" / "arturo-impostazioni.lock")
         settings = _leggi(settings_file)
         prima = _leggi(radice / "settings.json.prima-di-arturo")
+        blocco = ripreso(blocco_prima, settings)
+        frammento = _leggi(CODICE / "impostazioni" / "arturo.json")
+        registro = _leggi(registro_file)
     except (OSError, ValueError) as e:
         print(f"IMPOSTAZIONI: non leggo i settings o il blocco ({e}): non tolgo niente.", file=sys.stderr)
         return 1
     if not isinstance(blocco.get("frammento"), dict):
-        print("IMPOSTAZIONI: Arturo non ha scritto voci in settings.json (manca il blocco): niente da togliere.")
-        return 0
-    nuovi, base = senza_larghi(settings, locale(blocco["frammento"]), prima)
+        if not con_arturo_dentro(settings, locale(frammento)):
+            print("IMPOSTAZIONI: Arturo non ha scritto voci in settings.json (manca il blocco): niente da togliere.")
+            return 0
+        # I permessi ci sono e il registro no: una scrittura rimasta a metà, o un settings.json arrivato col
+        # repository della persona da un altro computer (docs/migrazione.md, Con più computer).
+        blocco = {"frammento": frammento}
+    base = locale(blocco["frammento"])
+    gia = gia_di(blocco, prima, base)
+    nuovi, base = senza_arturo(settings, base, gia)
+    sandbox = _sandbox()
+    nuovi, restano = sandbox.senza_aperture(nuovi, registro)
     righe = _differenze(settings, nuovi)
     if not righe:
         print("IMPOSTAZIONI: nessun permesso largo di Arturo in settings.json: niente da togliere.")
         return 0
     shutil.copy2(settings_file, radice / "settings.json.prima-di-togli")
-    _scrivi(settings_file, nuovi)
-    _scrivi(blocco_file, dict(blocco, frammento=base))
+    scrivi_coppia(radice, nuovi, dict(blocco, frammento=base, gia=gia), blocco_prima)
+    if restano != registro:
+        _scrivi(registro_file, restano)
     print(f"IMPOSTAZIONI: tolte {len(righe)} voci di Arturo che allargano i permessi (copia di prima in "
           "settings.json.prima-di-togli). Restano le regole di blocco. Con Arturo di nuovo acceso, "
           "`arturo impostazioni applica` le rimette.")
+    if restano != registro:
+        print("Escono anche le eccezioni che Arturo aveva messo nella tua sandbox: le rimette `arturo sandbox accendi`.")
+    elif sandbox.accesa(nuovi) and registro.get("aggiunte"):
+        print("La sandbox accesa da Arturo resta: protegge anche senza di lui. La toglie `arturo sandbox spegni`.")
     return 0
 
 
@@ -550,9 +679,12 @@ def main(argv: list) -> int:
     copia = orsa() / "settings.json.prima-di-arturo"
     if righe and settings_file.exists() and not copia.exists():
         shutil.copy2(settings_file, copia)
-    if righe:
-        _scrivi(settings_file, unito)
-    _scrivi(orsa() / "data" / "arturo-impostazioni.lock", c.blocco)
+    try:
+        scrivi_coppia(orsa(), unito if righe else None, c.blocco, c.blocco_prima)
+    except OSError as e:
+        print(f"IMPOSTAZIONI: non sono riuscito a scrivere ({e}). Rilancia lo stesso comando: riparte da dove si è "
+              "fermato.", file=sys.stderr)
+        return 1
     return esito
 
 

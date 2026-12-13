@@ -7,7 +7,7 @@ Prima di andare avanti applica le impostazioni che un plugin non può portare (p
 - mostra le voci che `stato` elenca e chiedi conferma, perché cambiano `~/.claude/settings.json`;
 - col sì lancia `python3 ~/.claude/bin/arturo impostazioni applica`. La prima volta salva una copia in
   `settings.json.prima-di-arturo`, e il file di blocco `data/arturo-impostazioni.lock` ricorda cosa ha
-  scritto Arturo: un aggiornamento cambia solo quelle voci;
+  scritto Arturo e cosa la persona aveva già: un aggiornamento cambia solo quelle voci;
 - una riga `TENUTA: <voce>` dice che la persona aveva già quella voce (la barra in basso, la lingua, lo
   stile) e che resta la sua: dillo in una frase. Se vuole quella di Arturo: `applica --di-arturo <voce>`;
 - una riga `DA DECIDERE: <voce>` dice che la persona e Arturo hanno valori diversi (permessi, sandbox, `env`).

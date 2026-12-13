@@ -271,8 +271,8 @@ def test_tp10(repo: Path) -> None:
 def test_tp11(repo: Path) -> None:
     for rel in ("README.md", "docs/migrazione.md"):
         togli = sezione(read(repo / rel), "Togliere Arturo")
-        assert "impostazioni togli" in togli and "claude plugin uninstall" in togli, \
-            f"TP11 {rel} non dice come togliere Arturo con arturo impostazioni togli"
+        assert "impostazioni togli" in togli and "claude plugin uninstall" in togli and "lascia" in togli, \
+            f"TP11 {rel} non dice come togliere Arturo con arturo impostazioni togli e arturo lascia"
     assert '"togli"' in read(repo / "bin" / "impostazioni.py"), "TP11 bin/impostazioni.py non ha il comando togli"
 
 

@@ -336,15 +336,17 @@ def pp07(p: Profilo) -> None:
     righe = blocco_del_readme((p.repo / "README.md").read_text(encoding="utf-8"), TITOLO_TOGLIE)
     assert righe, f'PP07 il README non ha la sezione "{TITOLO_TOGLIE}" con i comandi in un blocco bash'
     testo = "\n".join(righe)
-    for serve in ("claude plugin uninstall arturo@arturo", "claude plugin marketplace remove arturo",
-                  "settings.json.prima-di-arturo"):
+    for serve in ("arturo/radice", "bin/arturo", " lascia"):
         assert serve in testo, f'PP07 la sezione "{TITOLO_TOGLIE}" del README non dice: {serve}'
     for riga in righe:
-        r = esegui([BASH, "-c", riga.replace("~/.claude", p.config.as_posix())], env=p.env, cwd=str(p.lavoro))
+        # --si al posto della risposta alla domanda, e le altre sessioni aperte su questo computer non contano.
+        riga = riga.replace("~/.claude", p.config.as_posix()) + (" --si" if riga.endswith(" lascia") else "")
+        r = esegui([BASH, "-c", riga], env=dict(p.env, ARTURO_ALTRE_SESSIONI="0"), cwd=str(p.lavoro))
         assert r.returncode == 0, f"PP07 un comando della disinstallazione del README fallisce: {riga}: {coda(r)}"
     s = p.settings()
     restano = [k for k in ("hooks", "permissions", "statusLine", "outputStyle", "autoMode", "sandbox") if s.get(k)]
     assert not restano, f"PP07 dopo la disinstallazione del README restano in settings.json le voci di Arturo: {restano}"
+    assert s.get("language") == "english", "PP07 la disinstallazione cancella una scelta fatta dalla persona dopo /setup"
     assert not (s.get("enabledPlugins") or {}).get("arturo@arturo"), "PP07 dopo la disinstallazione il plugin è ancora acceso"
     assert "arturo" not in (s.get("extraKnownMarketplaces") or {}), "PP07 dopo la disinstallazione il catalogo di Arturo resta"
     assert p.installato() is None, "PP07 dopo la disinstallazione Claude Code ha ancora il plugin di Arturo"

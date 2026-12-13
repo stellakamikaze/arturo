@@ -1797,7 +1797,8 @@ def impostazioni_indietro(copia: Path, orsa: Path) -> str:
     Senza blocco tace: la prima unione la fa /setup. La riga da dire, vuota se non c'era niente da fare."""
     frammento = leggi(copia / "impostazioni" / "arturo.json")
     blocco = leggi(orsa / "data" / "arturo-impostazioni.lock")
-    if not frammento or not blocco or blocco.get("frammento") == frammento:
+    # Un blocco in_corso è una scrittura rimasta a metà: si rifà anche col frammento uguale (#7523).
+    if not frammento or not blocco or (blocco.get("frammento") == frammento and not blocco.get("in_corso")):
         return ""
     # Solo la copia installata scrive nell'Orsa: una sessione rimasta aperta sulla copia di prima (dopo un /clear)
     # riportava indietro settings.json, e toglieva la regola di blocco appena arrivata (review del 10/11/2026).
