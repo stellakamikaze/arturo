@@ -725,8 +725,9 @@ def pulita(dati: dict) -> bool:
     return all(redigi(x, tieni)[0] == x for x in parti if isinstance(x, str))
 
 
-def invia(opz: dict, riporta: dict | None = None) -> int:
-    """`riporta`, se c'è, riceve numero, esito e copia: li legge manda per la sua riga finale."""
+def invia(opz: dict, riporta: dict | None = None, automatica: bool = False) -> int:
+    """`riporta`, se c'è, riceve numero, esito e copia: li legge manda per la sua riga finale. Con `automatica` la
+    persona non ha detto sì: se il server non risponde, la coda lo ricorda (#7523)."""
     canale, file = opz.get("--canale"), opz.get("--file")
     if canale not in CANALI or not file:
         print(f"Errore: servono --canale ({', '.join(CANALI)}) e --file", file=sys.stderr)
@@ -801,7 +802,8 @@ def invia(opz: dict, riporta: dict | None = None) -> int:
         else:
             attesa = telemetria.cartella_attesa()
             attesa.mkdir(parents=True, exist_ok=True)
-            ts.scrivi_json_atomico(attesa / f"{adesso:%Y-%m-%d_%H%M%S}_{tipo}.attesa.json", dati_server)
+            ts.scrivi_json_atomico(attesa / f"{adesso:%Y-%m-%d_%H%M%S}_{tipo}.attesa.json",
+                                   dict(dati_server, **{telemetria.AUTOMATICA: True}) if automatica else dati_server)
             # Il codice dice a chi mantiene Arturo dove guardare: rete o server (segnalazione del 27/10/2026).
             motivo = f"risposta {status}" if status else "nessuna risposta dalla rete"
             print(f"Il server ora non risponde ({motivo}): la segnalazione è salvata e parte da sola "
@@ -954,7 +956,7 @@ def manda(opz: dict) -> int:
 
     riporta, muto = {}, io.StringIO()
     with contextlib.redirect_stdout(muto):
-        esito = invia({"--canale": "arturo", "--file": str(pronta)}, riporta)
+        esito = invia({"--canale": "arturo", "--file": str(pronta)}, riporta, automatica=True)
     if esito != 0:
         cambia_stato(lambda s: s.__setitem__("auto", [v for v in _auto_recenti(s, adesso) if v["impronta"] != impronta]))
         return esito
@@ -1015,6 +1017,14 @@ def _copie() -> list:
     return copie
 
 
+def _in_attesa_automatica(f: Path) -> bool:
+    try:
+        dati = json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(dati, dict) and dati.get(telemetria.AUTOMATICA) is True
+
+
 STATO_IN_PAROLE = {
     "ricevuta": "arrivata, chi mantiene Arturo deve ancora guardarla",
     "serve-info": "chi mantiene Arturo ti chiede altre informazioni: rispondi con /segnala seguito",
@@ -1040,6 +1050,8 @@ def stato() -> int:
     # Lo stato si legge col codice di lettura (#6770): il codice intero resta per seguito e ritira.
     codici, sportello, rete = telemetria.letture(), telemetria.leggi_sportello(), True
     rifiutate = {f.name.replace(".rifiutata.json", "") for f in cartella_copie().glob("*.rifiutata.json")}
+    automatiche = {f.name.replace(".attesa.json", "") for f in cartella_copie().glob("*.attesa.json")
+                   if _in_attesa_automatica(f)}
     for c in copie:
         numero, esito, risposta = c["numero"], c["esito"], {}
         if numero and numero in codici and rete:
@@ -1060,6 +1072,9 @@ def stato() -> int:
                 dove += f", la correzione esce con la versione {risposta['versione_fix']}"
         elif numero:
             dove = "arrivata, la correzione non è ancora uscita"
+        elif esito.startswith("in attesa") and c["file"] in automatiche and telemetria.automatiche_ferme():
+            dove = ("ferma su questo computer: era una segnalazione automatica, e ora partono solo col sì della persona. "
+                    "Riparte con: arturo segnalazioni automatiche")
         elif esito.startswith("in attesa"):
             dove = "in attesa: parte da sola appena il server risponde"
         else:

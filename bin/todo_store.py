@@ -728,9 +728,7 @@ def scrivi_stato(progetto: str, riga: str, file: Path | None = None) -> dict:
     voce = {"v": 1, "ts": _adesso(), "progetto": progetto, "riga": riga}
     destino = percorso_stati(file)
     with Lucchetto(destino):
-        destino.parent.mkdir(parents=True, exist_ok=True)
-        with open(destino, "a", encoding="utf-8", newline="\n") as f:
-            f.write(json.dumps(voce, ensure_ascii=False) + "\n")
+        _scrivi_molti([voce], destino)  # riparte da una riga nuova se l'ultima non ha l'a capo (#7523)
     letto = stati(file).get(progetto)
     if not letto or letto["riga"] != riga:
         raise ErroreTodo("la riga di stato non si rilegge dal file: niente è cambiato")
@@ -748,9 +746,7 @@ def togli_stato(progetto: str, file: Path | None = None) -> None:
     voce = {"v": 1, "ts": _adesso(), "progetto": progetto, "riga": "", "tolto": True}
     destino = percorso_stati(file)
     with Lucchetto(destino):
-        destino.parent.mkdir(parents=True, exist_ok=True)
-        with open(destino, "a", encoding="utf-8", newline="\n") as f:
-            f.write(json.dumps(voce, ensure_ascii=False) + "\n")
+        _scrivi_molti([voce], destino)  # riparte da una riga nuova se l'ultima non ha l'a capo (#7523)
     if progetto in stati(file):
         raise ErroreTodo("la riga di stato si rilegge ancora dal file: niente è cambiato")
 

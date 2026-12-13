@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PV01-PV06: le sessioni di prova, marcate dal nome prova- (#5877, prima /revisione del 17/11/2026).
+"""PV01-PV08: le sessioni di prova, marcate dal nome prova- (#5877, prima /revisione del 17/11/2026).
 
 PV01 un transcript con custom-title prova-… (dopo un altro nome) è di prova: rc 0, anche senza claude agents;
 PV02 un nome qualunque, o nessun nome, non è di prova: rc 1; senza id di sessione rc 2;
@@ -11,6 +11,8 @@ PV06 prova- solo nel nome che Claude Code inventa (agent-name, e name di claude 
      e --elimina non lancia niente (#6321: /fine eliminava una sessione vera senza handoff).
 PV07 (25/11/2026, #6683) --elimina aspetta claude mentre npm lo reinstalla: fuori dal PATH, il comando manca e
      compare dopo 1,5 s, e claude rm parte lo stesso.
+PV08 (13/12/2026, #7523) un titolo prova-di-stampa scelto dalla persona non è di prova: senza --segna rc 1 e niente
+     claude rm. Dopo un /clear, che cambia l'id della sessione, basta l'id del lavoro in background.
 
 Senza rete né Claude: una HOME di prova e un claude finto (ARTURO_CLAUDE) che risponde ad agents --json e
 scrive su file le chiamate rm. Sulla base 22e5935 (il dev prima) sono tutti rossi. --avvelena: ogni veleno
@@ -28,7 +30,7 @@ import tempfile
 import time
 from pathlib import Path
 
-CASI = ["PV01", "PV02", "PV03", "PV04", "PV05", "PV06", "PV07"]
+CASI = ["PV01", "PV02", "PV03", "PV04", "PV05", "PV06", "PV07", "PV08"]
 FINTO = """#!/usr/bin/env python3
 import json, os, sys
 if sys.argv[1:2] == ["agents"]:
@@ -55,7 +57,8 @@ def prova(repo: Path, solo: str = "") -> list:
         cartella = orsa / "projects" / "-tmp-prova"
         cartella.mkdir(parents=True)
         nomi = {"11111111-aaaa": ["arturo-vecchio", "prova-5877"], "22222222-bbbb": ["arturo-lavoro"],
-                "33333333-cccc": [], "44444444-dddd": ["prova-mb"], "55555555-eeee": ["prova-qui"]}
+                "33333333-cccc": [], "44444444-dddd": ["prova-mb"], "55555555-eeee": ["prova-qui"],
+                "77777777-aaaa": ["prova-di-stampa"], "88888888-bbbb": ["prova-ruotata"]}
         inventati = {"66666666-ffff": "prova-risposta", "22222222-bbbb": "prova-lavoro"}
         for sid, lista in nomi.items():
             righe = [json.dumps({"type": "user", "message": {"role": "user", "content": "Rispondi solo: ok"}})]
@@ -72,7 +75,9 @@ def prova(repo: Path, solo: str = "") -> list:
             {"id": "ab12cd34", "kind": "background", "sessionId": "44444444-dddd", "name": "prova-mb"},
             {"kind": "interactive", "sessionId": "55555555-eeee", "name": "prova-qui"},
             {"id": "ef56ab78", "kind": "background", "sessionId": "22222222-bbbb", "name": "arturo-lavoro"},
-            {"id": "aa99bb00", "kind": "background", "sessionId": "66666666-ffff", "name": "prova-risposta"}]))
+            {"id": "aa99bb00", "kind": "background", "sessionId": "66666666-ffff", "name": "prova-risposta"},
+            {"id": "cd78ef90", "kind": "background", "sessionId": "77777777-aaaa", "name": "prova-di-stampa"},
+            {"id": "99998888", "kind": "background", "sessionId": "88888888-bbbb", "name": "prova-ruotata"}]))
         env = {**os.environ, "HOME": str(tmp / "casa"), "USERPROFILE": str(tmp / "casa"), "CLAUDE_CONFIG_DIR": str(orsa),
                "ARTURO_CLAUDE": str(finto), "FINTO_AGENTS": str(agents), "FINTO_RM": str(rm),
                "ARTURO_PROVA_ATTESA": "1", "PYTHONDONTWRITEBYTECODE": "1", "PYTHONIOENCODING": "utf-8"}
@@ -80,6 +85,10 @@ def prova(repo: Path, solo: str = "") -> list:
 
         def lancia(*args):
             return esegui([sys.executable, str(script), *args], env)
+
+        # Chi lancia la prova registra l'id: intero, o corto come lo stampa claude --bg.
+        for ident in ("11111111-aaaa", "22222222-bbbb", "44444444", "55555555-eeee", "66666666-ffff", "99998888"):
+            lancia("--segna", ident)
 
         if not solo or solo == "PV01":
             rc, out = lancia("--session", "11111111-aaaa")
@@ -114,7 +123,7 @@ def prova(repo: Path, solo: str = "") -> list:
             fase0 = fine.split("## FASE 0", 1)[1].split("## FASE 1", 1)[0] if "## FASE 0" in fine else ""
             if "## FASE 0" not in fine or "~/.claude/bin/prova.py --elimina" not in fase0 \
                     or fine.index("## FASE 0") > fine.index("## FASE 1") or "--name prova-" not in metodo \
-                    or "/rename" not in fase0 or "/rename" not in metodo:
+                    or "prova.py --segna" not in metodo or "/rename" not in fase0 or "/rename" not in metodo:
                 rossi.append(f"PV05 testi: FASE 0 {bool(fase0)}, prova.py {'prova.py --elimina' in fase0}, "
                              f"metodo {'--name prova-' in metodo}, /rename {'/rename' in fase0}/{'/rename' in metodo}")
         if not solo or solo == "PV06":
@@ -124,6 +133,16 @@ def prova(repo: Path, solo: str = "") -> list:
             dopo = rm.read_text(encoding="utf-8") if rm.is_file() else ""
             if rc != 1 or dopo != prima:
                 rossi.append(f"PV06 nome inventato: rc {rc}, rm in più {dopo[len(prima):]!r} · {out[:120]!r}")
+        if not solo or solo == "PV08":
+            prima = rm.read_text(encoding="utf-8") if rm.is_file() else ""
+            rc, out = lancia("--session", "77777777-aaaa", "--elimina")
+            time.sleep(2)
+            dopo = rm.read_text(encoding="utf-8") if rm.is_file() else ""
+            rc2, out2 = lancia("--session", "88888888-bbbb")
+            rc3, _ = lancia("--segna", "x")
+            if rc != 1 or dopo != prima or rc2 != 0 or rc3 != 2:
+                rossi.append(f"PV08 titolo della persona: rc {rc}/{rc2}/{rc3}, rm in più {dopo[len(prima):]!r} · "
+                             f"{out[:120]!r} · {out2[:120]!r}")
         if not solo or solo == "PV07":
             prima = rm.read_text(encoding="utf-8") if rm.is_file() else ""
             tardi = tmp / "tardi" / "claude"
@@ -155,6 +174,7 @@ VELENI = [
     ("PV05", "commands/fine.md", "`python3 ~/.claude/bin/prova.py --elimina; echo \"rc=$?\"`", "`true`"),
     ("PV06", "bin/prova.py", "    nome = nome_da_transcript(file)\n",
      '    nome = str(voce_agents(sid).get("name") or "") or nome_da_transcript(file)\n'),
+    ("PV08", "bin/prova.py", "    if not segnata(sid):\n", "    if False:\n"),
     ("PV07", "bin/prova.py", "        if time.monotonic() >= scade:\n            _SENZA_CLAUDE.append(True)\n",
      "        if True:\n            _SENZA_CLAUDE.append(True)\n"),
 ]

@@ -955,19 +955,61 @@ class _UnInvio:
 
 
 def invia_segnalazioni_in_attesa() -> int:
-    """Le segnalazioni approvate ma non partite: sono un sì della persona, partono anche a telemetria spenta."""
+    """Le segnalazioni non partite. Quelle approvate sono un sì della persona e partono anche a telemetria spenta. Quelle
+    automatiche partono solo finché il modo automatico vale ancora (#7523)."""
     with _UnInvio("segnalazioni-invio") as preso:
         return _invia_segnalazioni_in_attesa() if preso else 0
 
 
+AUTOMATICA = "automatica"  # il campo di una segnalazione in attesa nata senza la domanda: resta sul computer
+
+
+def automatiche_ferme() -> bool:
+    """Vero se adesso una segnalazione non può partire da sola. Se il modo non si legge, resta ferma."""
+    try:
+        import segnala
+        return segnala.modo_segnalazioni()[0] != "automatiche"
+    except Exception:  # noqa: BLE001 - nel dubbio niente parte senza la persona
+        return True
+
+
+def rivedi_attesa(dati: dict) -> dict:
+    """Una segnalazione in attesa con le scelte di adesso (#7523, revisione del 13/12/2026): il contatto tolto se ne va e
+    quello cambiato si aggiorna, l'id se ne va con la telemetria spenta o dopo `dimentica`. Prima partiva tutto com'era
+    al momento del guasto di rete."""
+    nuovi = dict(dati)
+    if "contatto" in nuovi:
+        import contatto
+        adesso = contatto.contatto()
+        if adesso:
+            nuovi["contatto"] = adesso
+        else:
+            del nuovi["contatto"]
+    if "installazione" in nuovi:
+        stato = leggi_stato()
+        if perche_spenta(stato) or nuovi["installazione"] != stato.get("id"):
+            del nuovi["installazione"]
+    return nuovi
+
+
 def _invia_segnalazioni_in_attesa() -> int:
     partite = 0
+    ferme = automatiche_ferme()
     for f in sorted(cartella_attesa().glob("*.attesa.json")):
         try:
             dati = json.loads(f.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        status, risposta = posta_json("/v1/segnalazioni", dati)
+        if not isinstance(dati, dict):
+            continue
+        rivisti = rivedi_attesa(dati)
+        if rivisti != dati:
+            # Il contatto tolto non resta nemmeno sul disco, in una segnalazione che non parte.
+            dati = rivisti
+            ts.scrivi_json_atomico(f, dati)
+        if dati.get(AUTOMATICA) is True and ferme:
+            continue
+        status, risposta = posta_json("/v1/segnalazioni", {k: v for k, v in dati.items() if k != AUTOMATICA})
         if 200 <= status < 300:
             _segna_numero(f, dati, risposta.get("numero"))
             salva_codice(risposta.get("numero"), risposta.get("codice"))

@@ -13,6 +13,22 @@ modo di lavorare.
 
 ---
 
+## 2026-12-13 — Una scelta cambiata vale anche per ciò che è in attesa
+
+**Cosa cambia**:
+- Una segnalazione automatica ferma per la rete non parte più se nel frattempo hai spento la telemetria o hai scelto le
+  segnalazioni a mano. Se hai tolto il contatto, parte senza nome ed email, e spariscono anche dalla copia in attesa.
+- Se il file con le scelte della memoria si rovina, la memoria resta spenta e Arturo te lo dice. Prima si riaccendeva.
+- Una scheda di progetto molto lunga non perde più la fine quando Arturo aggiunge una decisione, e due note con lo stesso
+  nome non si coprono.
+- Una sessione che chiami "prova-di-stampa" si chiude come le altre, con il suo riassunto.
+- Se hai rimandato `/setup`, un aggiornamento non aggiunge permessi al posto tuo.
+- Se una guardia manca o si rompe, Arturo chiede invece di lasciar passare il comando.
+
+**Il principio dietro**: nel dubbio Arturo si ferma e chiede. Una scelta tua vale dal momento in cui la fai.
+
+---
+
 ## 2026-12-12 — La versione di Claude Code che serve davvero
 
 **Cosa cambia**:
