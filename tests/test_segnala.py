@@ -420,7 +420,9 @@ def test_s18(repo: Path) -> None:
     s = modulo(repo)
     casi = (("connessione a fe80::1ff:fe23:4567:890a fallita", "fe80::1ff"), ("server 2001:db8:85a3::8a2e:370:7334", "8a2e"),
             ("ssh mrossi@studio-rossi fallito", "mrossi"), ("git clone mario@nas01:repo", "nas01"),
-            ("~\\OneDrive - Rossi Srl\\Documenti\\a.txt", "Rossi"),("~/SharePoint - Bianchi Spa/x", "Bianchi"))
+            ("~\\OneDrive - Rossi Srl\\Documenti\\a.txt", "Rossi"),("~/SharePoint - Bianchi Spa/x", "Bianchi"),
+            # Fuori dalla home le cartelle della persona (RE_CARTELLE) non arrivano: qui pulisce solo RE_CLOUD_ORG.
+            ("D:\\OneDrive - Verdi Studio\\a.txt", "Verdi"), ("la cartella OneDrive - Neri Srl", "Neri"))
     for caso, dato in casi:
         pulito = s.redigi(caso)[0]
         assert dato not in pulito, f"S18 il dato resta: {caso!r} -> {pulito!r}"
