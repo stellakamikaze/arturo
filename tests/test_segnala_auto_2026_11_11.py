@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SA01-SA09: le segnalazioni partono da sole (11/11/2026).
+"""SA01-SA10: le segnalazioni partono da sole (11/11/2026).
 
 Decisione di chi mantiene Arturo: la segnalazione parte senza la domanda "La mando?", per tutti, con un
 interruttore e un avviso al primo avvio. `arturo segnala manda` prepara e invia in un passo sul canale arturo.
@@ -16,6 +16,8 @@ SA06 l'avviso esce una volta sola; prima dell'avviso niente parte da solo; in mo
 SA07 torna la domanda anche con: telemetria spenta, arturo segnala basta, un altro canale scelto, un nome di
      documento da controllare. manda rifiuta --tieni.
 SA08 con la rete giù la segnalazione va in coda, e la riga lo dice.
+SA10 una segnalazione in coda segue le scelte di adesso (#7523): l'automatica resta ferma a telemetria spenta o in
+     modo manuale, e quella approvata parte senza il contatto tolto e senza l'id dimenticato.
 SA09 i testi: l'avvio ha la riga dei due modi, /segnala usa manda, privacy, README e NOVITA dicono
      l'interruttore, /proponi resta col sì.
 
@@ -34,7 +36,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_sportello_2026_11_04 import Lab  # noqa: E402
-from test_contatto_2026_11_10 import Server, NUMERO  # noqa: E402
+from test_contatto_2026_11_10 import Server, NUMERO, salva_contatto  # noqa: E402
 
 TITOLO = "La sessione si ferma"
 
@@ -199,6 +201,55 @@ def test_sa08(repo: Path) -> None:
     assert len(auto) == 1 and auto[0].get("numero") is None, f"SA08 l'invio in coda non conta per il tetto: {auto}"
 
 
+def test_sa10(repo: Path) -> None:
+    def in_coda(lab: Lab) -> list:
+        return [json.loads(f.read_text(encoding="utf-8"))
+                for f in sorted((lab.claude / "data" / "segnalazioni").glob("*.attesa.json"))]
+
+    def con_rete(lab: Lab, server: Server) -> None:
+        lab.env["ARTURO_TELEMETRIA_URL"] = server.url
+
+    for nome, comando, riaccende in (("la telemetria spenta", ("telemetria", "spegni"), ("telemetria", "accendi")),
+                                     ("le segnalazioni a mano", ("segnalazioni", "manuali"), ("segnalazioni", "automatiche"))):
+        server, lab = Server(), lab_con_avviso(repo, None)
+        salva_contatto(lab)
+        r = manda(lab)
+        assert r.returncode == 0 and len(in_coda(lab)) == 1, f"SA10 la segnalazione non va in coda: {r.stdout!r} {r.stderr[-200:]!r}"
+        lab.arturo(*comando)
+        lab.arturo("contatto", "togli")
+        con_rete(lab, server)
+        lab.arturo("telemetria", "segnalazioni")
+        coda = in_coda(lab)
+        assert not server.segnalazioni() and len(coda) == 1, f"SA10 con {nome} l'automatica in coda parte: {server.segnalazioni()}"
+        assert "contatto" not in coda[0], f"SA10 il contatto tolto resta nella coda: {coda[0]}"
+        r = lab.arturo("segnala", "stato")
+        assert "ferma su questo computer" in r.stdout, f"SA10 lo stato non dice che è ferma: {r.stdout!r}"
+        lab.arturo(*riaccende)
+        lab.arturo("telemetria", "segnalazioni")
+        arrivate = server.segnalazioni()
+        assert len(arrivate) == 1 and not in_coda(lab), f"SA10 col modo automatico di nuovo acceso non parte: {arrivate}"
+        assert "contatto" not in arrivate[0] and "automatica" not in arrivate[0], \
+            f"SA10 al server arriva il contatto tolto o il segno della coda: {arrivate[0]}"
+
+    # Approvata dalla persona: parte anche a mano, coi dati di adesso.
+    server, lab = Server(), lab_con_avviso(repo, None)
+    salva_contatto(lab)
+    _r, _dati, percorso = lab.prepara("Non parte.", "--pacchetto", "collega")
+    lab.arturo("segnala", "invia", "--canale", "arturo", "--file", str(percorso))
+    coda = in_coda(lab)
+    assert len(coda) == 1 and coda[0].get("installazione") and coda[0].get("contatto"), f"SA10 la coda non ha id e contatto: {coda}"
+    tel = lab.claude / "session-env" / "telemetria.json"
+    tel.write_text(json.dumps(dict(json.loads(tel.read_text(encoding="utf-8")), id="nuovo-id-dopo-dimentica")), encoding="utf-8")
+    lab.arturo("contatto", "togli")
+    lab.arturo("segnalazioni", "manuali")
+    con_rete(lab, server)
+    lab.arturo("telemetria", "segnalazioni")
+    arrivate = server.segnalazioni()
+    assert len(arrivate) == 1, f"SA10 una segnalazione approvata non parte in modo manuale: {arrivate}"
+    assert "contatto" not in arrivate[0] and "installazione" not in arrivate[0], \
+        f"SA10 parte col contatto tolto o con l'id dimenticato: {arrivate[0]}"
+
+
 def test_sa09(repo: Path) -> None:
     leggi = lambda nome: (repo / nome).read_text(encoding="utf-8")  # noqa: E731
     avvio = leggi("hooks/session-start.sh")
@@ -236,6 +287,10 @@ VELENI = [
     ("SA07", "bin/segnala.py", '            if any(x == "--tieni" or x.startswith("--tieni=") for x in resto):', "            if False:"),
     ("SA08", "bin/segnala.py", "                                                  for v in _auto_recenti(s, adesso)]))",
      "                                                  for v in []]))"),
+    ("SA10", "bin/telemetria.py", "        if dati.get(AUTOMATICA) is True and ferme:", "        if False:"),
+    ("SA10", "bin/telemetria.py", '    if "contatto" in nuovi:\n', "    if False:\n"),
+    ("SA10", "bin/telemetria.py", 'nuovi["installazione"] != stato.get("id"):', "False:"),
+    ("SA10", "bin/telemetria.py", "{k: v for k, v in dati.items() if k != AUTOMATICA})", "dati)"),
 ]
 
 
@@ -264,7 +319,7 @@ def avvelena(repo: Path) -> int:
 
 
 TESTS = {"SA01": test_sa01, "SA02": test_sa02, "SA03": test_sa03, "SA04": test_sa04, "SA05": test_sa05,
-         "SA06": test_sa06, "SA07": test_sa07, "SA08": test_sa08, "SA09": test_sa09}
+         "SA06": test_sa06, "SA07": test_sa07, "SA08": test_sa08, "SA09": test_sa09, "SA10": test_sa10}
 
 
 def main() -> int:

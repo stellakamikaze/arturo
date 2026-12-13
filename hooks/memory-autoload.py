@@ -7,7 +7,7 @@ solo la garanzia deterministica: se CWD = dir di progetto, la sua scheda
 `progetto-<nome>.md` viene proposta per match esatto sul filename, in qualunque
 radice della memoria (melchior_match.radici).
 
-Memoria spenta (melchior_match.memoria_accesa): esce subito, senza output. Al primo avvio senza
+Memoria spenta (melchior_match.memoria_accesa): esce subito, senza output, salvo l'avviso delle impostazioni illeggibili. Al primo avvio senza
 scelta nelle impostazioni la accende e lo dice una volta (melchior_match.accendi_al_primo_avvio).
 Zero-dipendenze. Non-blocking: errore → exit 0 silenzioso.
 """
@@ -32,6 +32,9 @@ def main():
     if avviso:
         print(avviso)
     if not mm.memoria_accesa():
+        rotto = mm.avviso_illeggibile()
+        if rotto:
+            print(rotto)
         return
     # argv opzionale come hint manuale (es. da /inizio <progetto>), altrimenti CWD.
     # Retention v2 (2026-08-01): il canale era muto da settimane perché matcha solo

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PF01-PF13: il profilo lega una config a un committente e ferma le letture verso le altre (11/12/2026, #7123).
+"""PF01-PF14: il profilo lega una config a un committente e ferma le letture verso le altre (11/12/2026, #7123).
 
 Ogni caso ha una HOME finta con la config personale (~/.claude) e quella dell'azienda (~/.claude-azienda, in
 CLAUDE_CONFIG_DIR). Il profilo dell'azienda vieta ~/.claude e ~/Privato.
@@ -20,6 +20,10 @@ PF10 profilo.json rotto: chiede. Il transcript dice la config anche se CLAUDE_CO
 PF11 avvio e rigido: account diverso dà la riga PROFILO e il messaggio si ferma (uscita 2). Account giusto: niente.
 PF12 arturo profili lega scrive il profilo con l'organizzazione del login, e non ne riscrive uno che c'è.
 PF13 hub.py chiama profilo.py su Read, Bash e sul messaggio: il no arriva in fondo.
+PF14 (13/12/2026, #7523) sul Mac una cartella vietata con un accento: la forma NFC e la NFD dello stesso file hanno lo
+     stesso divieto. Altrove il confronto resta quello del disco, e il caso si salta.
+
+PF06 prova anche che profilo.json, collegamenti-ammessi.txt e parti.json non cambiano senza una domanda (#7523).
 
 --avvelena toglie una regola per volta da una copia di hooks/: il caso che la prova deve diventare rosso.
 """
@@ -142,6 +146,12 @@ def pf06(s: Scena) -> None:
     (s.azienda / "arturo" / "collegamenti-ammessi.txt").write_text("~/Privato/nota.md\n", encoding="utf-8")
     vuole("PF06 ammesso", [("Read", "niente", s.chiedi("Read", file_path=str(s.progetto / "porta.md"))),
                            ("cat", "niente", s.bash("cat porta.md"))])
+    # Chi scrive l'eccezione toglie il divieto: né Write né la shell passano in silenzio.
+    for nome in ("profilo.json", "collegamenti-ammessi.txt", "parti.json"):
+        f = s.azienda / "arturo" / nome
+        avuti = (s.chiedi("Write", via="hooks/protect_claude_md.py", file_path=str(f), content="x"),
+                 s.chiedi("Bash", via="hooks/hub.py", args=("pre",), command=f"echo x >> {f.as_posix()}"))
+        assert "niente" not in avuti, f"PF06 {nome} cambia senza domanda: Write {avuti[0]}, shell {avuti[1]}"
 
 
 def pf07(s: Scena) -> None:
@@ -233,7 +243,22 @@ def pf13(s: Scena) -> None:
     assert r.returncode == 2 and "Sessione ferma" in r.stderr, f"PF13 prompt: {r.returncode} {r.stderr!r}"
 
 
-TESTS = {f"PF{n:02d}": globals()[f"pf{n:02d}"] for n in range(1, 14)}
+def pf14(s: Scena) -> None:
+    if sys.platform != "darwin":
+        raise SaltoWindows("le due forme degli accenti sono lo stesso file solo sul Mac")
+    import unicodedata
+    nfc, nfd = (unicodedata.normalize(f, "Città privata") for f in ("NFC", "NFD"))
+    (s.home / nfc).mkdir()
+    (s.home / nfc / "nota.md").write_text("uno\n", encoding="utf-8")
+    assert os.path.samefile(str(s.home / nfc / "nota.md"), str(s.home / nfd / "nota.md")), "PF14 il disco li distingue"
+    for nel_profilo in (nfc, nfd):
+        s.profilo({"committente": "Azienda", "radici_vietate": [f"~/{nel_profilo}"]})
+        vuole("PF14", [(f"{cosa} {forma}", "deny", avuto) for forma, nome in (("NFC", nfc), ("NFD", nfd))
+                       for cosa, avuto in (("Read", s.chiedi("Read", file_path=str(s.home / nome / "nota.md"))),
+                                           ("cat", s.bash(f'cat "$HOME/{nome}/nota.md"')))])
+
+
+TESTS = {f"PF{n:02d}": globals()[f"pf{n:02d}"] for n in range(1, 15)}
 
 # (caso che deve diventare rosso, file, testo, veleno)
 VELENI = [
@@ -242,6 +267,8 @@ VELENI = [
     ("PF04", "hooks/profilo.py", "    testo = fc._togli_heredoc(comando, lambda h: h.dati())\n", "    testo = comando\n"),
     ("PF05", "hooks/profilo.py", "    if qui:\n        return (\"deny\",) + qui\n", ""),
     ("PF06", "hooks/profilo.py", "        fuori.append(os.path.realpath(scritto))\n", "        pass\n"),
+    ("PF06", "hooks/protect_claude_md.py", "'arturo/profilo.json', 'arturo/collegamenti-ammessi.txt',", "'arturo/profilo.json',"),
+    ("PF06", "hooks/block-dangerous.py", '    ("config", "file-claude", "arturo/parti.json", "~/.claude/arturo/parti.json", False),\n', ""),
     ("PF07", "hooks/profilo.py", "                if v != q and dentro(v, q):", "                if False:"),
     ("PF08", "hooks/profilo.py", "        for altra, d in self._altre():", "        for altra, d in []:"),
     ("PF09", "hooks/profilo.py", "if dentro(q, a)), default=0)\n", "if False), default=0)\n"),
@@ -250,7 +277,8 @@ VELENI = [
     ("PF11", "hooks/profilo.py", "        elif a[\"uuid\"] != atteso:", "        elif False:"),
     ("PF12", "bin/profili.py", "    if os.path.lexists(str(f)):", "    if False:"),
     ("PF13", "hooks/hub.py", "        (EDIT + \"|Read|Grep|Bash|Monitor\", None, \"hooks/profilo.py\", [], 5, None),\n", ""),
-]
+] + ([("PF14", "hooks/profilo.py", 'unicodedata.normalize("NFC", p.casefold())', "p.casefold()")]
+     if sys.platform == "darwin" else [])
 
 
 def prova(repo: Path, solo=None) -> list:

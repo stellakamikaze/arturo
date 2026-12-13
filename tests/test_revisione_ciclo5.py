@@ -202,6 +202,17 @@ def test_x01(repo: Path) -> None:
                 pass
             else:
                 raise AssertionError("X01 una scrittura che non arriva nel registro viene confermata")
+        # Lo stesso per lo stato dei progetti, che sta in progetti.jsonl (#7523).
+        ts.scrivi_stato("alfa", "in bozza", file)
+        destino = ts.percorso_stati(file)
+        destino.write_bytes(destino.read_bytes().rstrip(b"\n"))  # l'ultima riga cambiata a mano, senza a capo
+        try:
+            ts.scrivi_stato("beta", "in stampa", file)
+        except ts.ErroreTodo as e:
+            raise AssertionError(f"X01 lo stato di un progetto si incolla alla riga di prima: {e}")
+        destino.write_bytes(destino.read_bytes().rstrip(b"\n"))
+        ts.togli_stato("beta", file)
+        assert list(ts.stati(file)) == ["alfa"], f"X01 gli stati dopo una riga senza a capo: {ts.stati(file)}"
 
 
 # --- X02 ----------------------------------------------------------------------------------------

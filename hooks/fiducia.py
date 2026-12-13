@@ -166,10 +166,15 @@ def firmatari_per(cartella: Path, orsa: Path) -> Path:
 
 
 def fissa_ancora(cartella: Path, orsa: Path) -> bool:
-    """Copia la chiave della copia nell'ancora, solo dopo che la copia è stata verificata. Vero se è cambiata."""
+    """Copia la chiave della copia nell'ancora, solo dopo che la firma è stata verificata. Vero se è cambiata.
+    I byte fissati devono essere quelli del MANIFEST firmato: con la firma buona e il file dei firmatari cambiato
+    dopo, l'avvio fissava la chiave di un altro (revisione del 13/12/2026, #7523)."""
     sorgente, a = cartella / FIRMATARI, ancora(orsa)
     try:
         nuova = sorgente.read_bytes()
+        # Col clone (arturo migra) il MANIFEST non c'è: lì i firmatari li garantisce git.
+        if plugin(cartella) and (leggi_manifest(cartella) or {}).get(FIRMATARI) != hashlib.sha256(nuova).hexdigest():
+            return False
         if a.is_file() and a.read_bytes() == nuova:
             return False
         a.parent.mkdir(parents=True, exist_ok=True)

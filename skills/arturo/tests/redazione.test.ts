@@ -132,6 +132,18 @@ describe('redigi', () => {
     expect(text).toContain('Authorization: Bearer [REDATTO:bearer-token len=38 ')
   })
 
+  // Revisione del 13/12/2026 (#7523): le espressioni condivise perdevano la posizione fra due redazioni insieme.
+  test('due redazioni insieme tolgono ogni token, come in serie', async () => {
+    const token = (c: string) => 'ghp_' + c.repeat(36)
+    const testi = [`${token('a')} ${'x'.repeat(40)} ${token('b')}`, `${'y'.repeat(120)} ${token('c')}`]
+    const serie = [await redigi(testi[0]!), await redigi(testi[1]!)]
+    for (let giro = 0; giro < 20; giro += 1) {
+      expect(await Promise.all(testi.map(t => redigi(t)))).toEqual(serie)
+    }
+    expect(serie.map(r => r.count)).toEqual([2, 1])
+    expect(serie.some(r => r.text.includes('ghp_'))).toBe(false)
+  })
+
   // Segnalazione n. 118 (#7053): il link presigned di un caricamento è il lavoro da fare, non un segreto
   // da nascondere. Redatto, il PUT dopo media_upload non poteva partire.
   const CRED = 'AS' + 'IA' + 'Q'.repeat(16)

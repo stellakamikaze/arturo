@@ -76,7 +76,7 @@ TETTO_ANSWERS = 2      # answers pesa al massimo +2 per nota, come il corpo (sco
 # Log degli accessi: un file per macchina dal 19/10/2026, perché un file unico scritto da più
 # computer va in conflitto a ogni sincronizzazione della memoria. Si registrano solo le note di
 # MEMORY_DIR, per nome: chi legge il log le cerca lì. Il log resta sul computer e non entra
-# nella telemetria. Il nome della cartella contiene "melchior-access.log" apposta: chi sincronizza
+# nella telemetria; col ramo sync va sul GitHub privato della persona (docs/ramo-sync.md). Il nome della cartella contiene "melchior-access.log" apposta: chi sincronizza
 # la memoria esclude dai file cambiati ogni percorso che lo contiene. Non va rinominata.
 ACCESS_LOG_DIR = MEMORY_DIR / ".melchior-access.log.d"
 _NOME_NOTA = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*\.md$")
@@ -93,6 +93,16 @@ def leggi_impostazioni():
     return dati if isinstance(dati, dict) else {}
 
 
+def impostazioni_illeggibili():
+    """Vero se il file delle impostazioni c'è ma non si legge: la scelta della persona è lì dentro e non si vede."""
+    try:
+        return not isinstance(json.loads(IMPOSTAZIONI.read_text(encoding="utf-8")), dict)
+    except FileNotFoundError:
+        return False
+    except (OSError, ValueError):
+        return True
+
+
 def scrivi_impostazioni(dati):
     """Riscrive data/memoria/impostazioni.json in modo atomico (file temporaneo e replace)."""
     IMPOSTAZIONI.parent.mkdir(parents=True, exist_ok=True)
@@ -105,19 +115,29 @@ def memoria_accesa():
     """ARTURO_MEMORIA (1 o 0) vince, poi "accesa" nelle impostazioni, poi il default: accesa.
     Dal 14/11/2026 (M2 del piano della memoria) il default è accesa: chi l'ha spenta ha "accesa":
     false nelle impostazioni e resta spenta. Il codice non conta: col plugin il codice e l'Orsa stanno
-    in cartelle diverse, quindi decidono solo l'ambiente e la persona (strati F1, #4531)."""
+    in cartelle diverse, quindi decidono solo l'ambiente e la persona (strati F1, #4531).
+    Con le impostazioni illeggibili è spenta: un file rotto riaccendeva la memoria di chi l'aveva spenta (#7523)."""
     valore = os.environ.get("ARTURO_MEMORIA", "").strip()
     if valore in ("1", "0"):
         return valore == "1"
     scelta = leggi_impostazioni().get("accesa")
     if isinstance(scelta, bool):
         return scelta
-    return True
+    return not impostazioni_illeggibili()
 
 
 AVVISO_ACCESA = ("MEMORIA: da questo avvio Arturo ricorda i progetti della persona su questo computer: decisioni, "
                  "errori già visti, preferenze. Diglielo in una riga, con parole tue. Per spegnerla basta che lo "
                  "chieda a te: lanci tu \"arturo memoria spegni\".")
+
+
+def avviso_illeggibile():
+    """La riga dell'avvio quando la memoria è ferma perché le impostazioni non si leggono, o "" (#7523)."""
+    if senza_persona() or os.environ.get("ARTURO_MEMORIA", "").strip() in ("1", "0") or not impostazioni_illeggibili():
+        return ""
+    return (f"MEMORIA: {breve(IMPOSTAZIONI)} non si legge, quindi la memoria resta spenta: non so se la persona l'aveva "
+            "spenta. Diglielo in una riga e chiedi se la vuole accesa. Poi lancia tu \"arturo memoria accendi\" o "
+            "\"arturo memoria spegni\": il file rotto resta accanto, col nome che finisce in .rotto.")
 
 
 def accendi_al_primo_avvio():
@@ -852,12 +872,19 @@ def elenco_note(dirs=None):
 
 
 def leggi(p):
-    """Il testo di una nota, al massimo MAX_BYTE caratteri; "" se non si legge."""
+    """Il testo di una nota, al massimo MAX_BYTE caratteri; "" se non si legge. Serve a cercare: chi poi riscrive
+    la nota usa leggi_intera, altrimenti ne perde la coda (#7523)."""
     try:
         with open(str(p), "r", encoding="utf-8", errors="replace") as fh:
             return fh.read(MAX_BYTE)
     except OSError:
         return ""
+
+
+def leggi_intera(p):
+    """Tutto il testo di una nota, per chi la riscrive. Solleva OSError o ValueError se non si legge per intero."""
+    with open(str(p), "r", encoding="utf-8") as fh:
+        return fh.read()
 
 
 def _note_texts(memory_dir=None):

@@ -24,7 +24,9 @@ di passaggio vanno sul ramo `sync`.
 - **Un elenco solo** dice quali path passano dal ramo sync: `data/transito.paths`. Oggi sono
   `data/handoffs`, `data/progetti/stati.json` e `data/memory`. Lucchetti, copie `.bak-`, cartelle
   rigenerabili e file sensibili (`.env`, chiavi, `credentials.json`) restano fuori anche se stanno sotto
-  quei path.
+  quei path. Con `data/memory` viaggia anche il registro delle note proposte a Claude
+  (`.melchior-access.log.d/`, un file per computer): nome della nota, ora e nome del computer. È voluto, perché
+  l'igiene conta l'uso di una nota su tutti i computer.
 - **Un giro alla volta per computer.** Il lucchetto `.git-sync/lock` tiene il pid di chi lavora. Un giro
   che trova il lucchetto preso esce senza fare niente. Un lucchetto più vecchio di 10 minuti è di un
   processo morto, e il giro dopo lo riprende.
