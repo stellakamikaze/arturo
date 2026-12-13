@@ -43,12 +43,25 @@ import sys
 # [[:space:]] di bash scritta per intero: `\s` di Python conta anche gli spazi Unicode.
 _SPAZI = " \t\n\r\f\v"
 _RE_EXE = None
+# Gli argomenti di cp, mv, rm e simili sono file: lì `unica.exe` resta com'è, o la guardia cerca un file che non c'è
+# e una copia lo copre senza conferma (revisione del 13/12/2026, G11). Il nome del programma perde il suffisso.
+_RE_ARGOMENTI = None
 
 
 def _senza_exe(testo):
-    global _RE_EXE
+    global _RE_EXE, _RE_ARGOMENTI
     if ".exe" not in testo.lower():
         return testo
+    import re
+    if _RE_ARGOMENTI is None:
+        _RE_ARGOMENTI = re.compile(r"((?:^|[;&|(`\n])[ \t]*(?:[^\s;&|()`\"']*/)?(?:cp|mv|rm|unlink|ln|install|rsync)"
+                                   r"(?:\.exe)?)(?=[ \t])([^;&|()`\n]*)", re.I)
+    testo = _RE_ARGOMENTI.sub(lambda m: m.group(1) + re.sub(r"\.(exe)", "\0\\1", m.group(2), flags=re.I), testo)
+    return _toglie_exe(testo).replace("\0", ".")
+
+
+def _toglie_exe(testo):
+    global _RE_EXE
     if _RE_EXE is None:
         import re
         _RE_EXE = re.compile("^(.*[^" + _SPAZI + "/\\\\])\\.[Ee][Xx][Ee]([" + _SPAZI + ";&|()<>\"'`].*)?\\Z", re.S)

@@ -13,6 +13,25 @@ modo di lavorare.
 
 ---
 
+## 2026-12-13 — Altri modi di perdere un file, ora con una domanda
+
+**Cosa cambia**: Arturo ti chiede conferma in altri casi che prima passavano in silenzio.
+- Copiare una cartella dentro un'altra che ha già file con lo stesso nome ma un contenuto diverso.
+- Ordinare o accorciare un file scrivendo nello stesso file (`sort rubrica.csv > rubrica.csv`): il file resta vuoto.
+- Riportare un documento com'era con git quando ha modifiche non salvate, in qualunque modo sia scritto il comando.
+- Cancellare più di tre file con un piccolo programma Python.
+- Salvare in git da una sottocartella quando la password sta in un file della cartella principale, o pubblicare un'etichetta
+  (tag) che si porta dietro un vecchio salvataggio con una password.
+
+Non chiede più per una password che sta in un file fuori dal salvataggio che stai facendo.
+
+**Da sapere**: la domanda non arriva se il file è uguale all'ultimo salvataggio in git, se è temporaneo o se è nato in questa
+sessione.
+
+**Il principio dietro**: una domanda serve quando quello che perdi non torna. Negli altri casi è solo rumore.
+
+---
+
 ## 2026-12-13 — Arturo si toglie con un comando, e lascia le tue scelte
 
 **Cosa cambia**:

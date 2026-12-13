@@ -56,9 +56,13 @@ CHIEDE CONFERMA (permissionDecision:"ask", exit 0):
 - dal 12/12/2026 (#7503): Read e Grep sui segreti di ogni progetto (.env, chiavi .pem, credenziali), mv, cp e `>`
   che coprono un file senza una copia (regola sposta-cartella), rm di più di tre file senza una copia e rimraf o
   del-cli di npm (regola rm-cartella)
+- dal 13/12/2026 (#7523): cp -R che riscrive gli omonimi, cp verso un link, `sort f > f` (regola sposta-cartella),
+  git checkout di un file senza `--` e git switch -f con modifiche non salvate (git-scarta), un ciclo Python che
+  cancella più di tre file (rm-cartella)
 
 Fail-open su parsing (i casi catastrofici su path root restano nei deny).
 """
+import ast
 import bisect
 import collections
 import datetime
@@ -4104,14 +4108,36 @@ def _git_credenziali(testo) -> bool:
 
 
 # S9: git che butta via le modifiche non salvate, in ogni forma (`git -C dir reset --hard`, `--git-dir=`).
+def _checkout_senza_trattini(resto, basi):
+    """I percorsi di un `git checkout` scritto senza `--`, solo se buttano via modifiche: git legge la prima parola
+    come ramo o commit se esiste, e il resto come file (revisione del 13/12/2026, G06). Vuoto se è un cambio di
+    ramo, se il ramo è nuovo o se il repository non si legge."""
+    if any(re.match(r"^-[A-Za-z]*[bB]", a) or a.startswith("--orphan") for a in resto):
+        return []
+    liberi = [a for a in resto if not a.startswith("-")]
+    for base in basi:
+        if not liberi or not base or not os.path.isdir(base):
+            continue
+        ramo = _git_esegui(base, "rev-parse", "--verify", "--quiet", "--end-of-options", liberi[0] + "^{tree}")
+        percorsi = liberi[1:] if ramo else liberi
+        if percorsi and (_git_esegui(base, "status", "--porcelain", "--untracked-files=no", "--", *percorsi) or "").strip():
+            return percorsi
+    return []
+
+
 def _git_scarta(command, cwd):
-    """Il motivo se un git reset --hard, checkout -- <path> o restore <path> butta via modifiche che non stanno in
-    nessun commit. Tace quando la cartella è un repository pulito e il reset resta su HEAD."""
+    """Il motivo se un git reset --hard, un checkout o un restore di file, o uno switch forzato buttano via modifiche
+    che non stanno in nessun commit. Tace quando la cartella è un repository pulito e il reset resta su HEAD."""
+    copiati = set()  # i file che un cp ha già messo da parte, letti nell'ordine del comando
     for nome, args, cds in _programmi_con_cd(_fc.testo_shell(command)):
+        if _fc._nome(nome) == "cp":
+            copiati.update(_resolve(a, b) for a in _senza_redirezioni(args)[:-1] if not a.startswith("-")
+                           for b in _basi_dopo_cd(cds, cwd))
+            continue
         if _fc._nome(nome) != "git":
             continue
         cartella, sotto, resto = _git_parti(args)
-        if sotto not in ("reset", "checkout", "restore"):
+        if sotto not in ("reset", "checkout", "restore", "switch"):
             continue
         resto = _senza_redirezioni(resto)
         altrove = any(a.startswith(("--git-dir", "--work-tree")) for a in args[:len(args) - len(resto)])
@@ -4121,6 +4147,10 @@ def _git_scarta(command, cwd):
             bersagli = [a for a in resto if not a.startswith("-")]
             percorsi, cosa = [], "git reset --hard"
             sposta = any(b not in ("HEAD", "@") for b in bersagli)
+        elif sotto == "switch":
+            if not any(a in ("--force", "--discard-changes") or re.match(r"^-[a-z]*f", a) for a in resto):
+                continue  # senza forza git si ferma da solo se una modifica andrebbe persa
+            percorsi, cosa, sposta = [], "git switch forzato", False
         else:
             if sotto == "restore" and any(a in ("--staged", "-S") for a in resto) and \
                     not any(a in ("--worktree", "-W") for a in resto):
@@ -4130,15 +4160,16 @@ def _git_scarta(command, cwd):
             elif sotto == "restore":
                 percorsi = [a for a in resto if not a.startswith("-")]
             else:
-                percorsi = [a for a in resto if a in (".", "./", ":/", "*")]
+                percorsi = [a for a in resto if a in (".", "./", ":/", "*")] or _checkout_senza_trattini(
+                    resto, [(_resolve(cartella, b) if cartella else b) for b in _basi_dopo_cd(cds, cwd)])
             if not percorsi and not (sotto == "checkout" and any(a in ("-f", "--force") for a in resto)):
                 continue
             cosa, sposta = f"git {sotto} sui file", False
             # `cp f /tmp/f && git checkout HEAD -- f`: la copia è appena stata messa da parte nello stesso
-            # comando, e il lavoro non si perde (la controprova di un banco: 2 casi su 1.500 nel ripasso).
-            copiati = {os.path.normpath(a) for n, aa, _ in _programmi_con_cd(_fc.testo_shell(command))
-                       if _fc._nome(n) == "cp" for a in aa[:-1] if not a.startswith("-")}
-            if percorsi and all(os.path.normpath(p) in copiati for p in percorsi):
+            # comando, e il lavoro non si perde (la controprova di un banco: 2 casi su 1.500 nel ripasso). Una copia
+            # fatta dopo il checkout copia il file già riscritto, e non conta (G06).
+            dove = [(_resolve(cartella, b) if cartella else b) for b in _basi_dopo_cd(cds, cwd)]
+            if percorsi and all(q and q in copiati for p in percorsi for q in (_resolve(p, d) for d in dove)):
                 continue
         basi =[b for b in _basi_dopo_cd(cds, cwd)]
         # Fuori da un repository git fallisce da solo: niente da perdere, niente da chiedere.
@@ -4261,9 +4292,11 @@ def _uguali_a_head(percorsi):
     return uguali
 
 
-def _si_perdono(percorsi):
+def _si_perdono(percorsi, radice=None):
     """Quelli fra `percorsi` il cui contenuto non torna: file veri e non vuoti, fuori dalle cartelle temporanee e da
-    quelle che si rifanno da sole, non nati in questa sessione e senza una copia uguale in git."""
+    quelle che si rifanno da sole, non nati in questa sessione e senza una copia uguale in git. Con `radice`, la
+    cartella che li contiene tutti, git risponde in una volta sola: in un albero le cartelle sono più di
+    _CARTELLE_GIT_MAX."""
     veri = []
     for p in dict.fromkeys(percorsi):
         try:
@@ -4278,8 +4311,46 @@ def _si_perdono(percorsi):
         if nato and _SESSIONE_NATA[0] and nato >= _SESSIONE_NATA[0]:
             continue
         veri.append(p)
-    uguali = _uguali_a_head(veri) if veri else set()
+    uguali = (_uguali_a_head(veri) if radice is None else _uguali_in_albero(radice, veri)) if veri else set()
     return [p for p in veri if p not in uguali]
+
+
+def _uguali_in_albero(radice, percorsi):
+    """Come _uguali_a_head, per i file sotto una sola cartella."""
+    tracciati = _git_esegui(radice, "ls-files", "-z")
+    cambiati = _git_esegui(radice, "diff", "--no-ext-diff", "--name-only", "--relative", "-z", "HEAD") \
+        if tracciati else None
+    if cambiati is None:
+        return set()
+    nfc = lambda s: unicodedata.normalize("NFC", s)  # noqa: E731 - macOS scrive gli accenti in due forme
+    puliti = {nfc(n) for n in tracciati.split("\0") if n} - {nfc(n) for n in cambiati.split("\0") if n}
+    return {p for p in percorsi if nfc(os.path.relpath(p, radice).replace(os.sep, "/")) in puliti}
+
+
+_ALBERO_MAX = 5000       # quanti file di una copia ricorsiva si confrontano
+_ALBERO_SECONDI = 1.5
+
+
+def _cp_ricorsivo(opzioni) -> bool:
+    return any(o in ("--recursive", "--archive") or re.match(r"^-[A-Za-z]*[rRa]", o) for o in opzioni)
+
+
+def _omonimi(sorgente, destinazione):
+    """(file di `destinazione` che una copia ricorsiva di `sorgente` riscrive con altro, letto tutto)."""
+    trovati, visti, fine = [], 0, time.monotonic() + _ALBERO_SECONDI
+    for cartella, sotto, file in os.walk(sorgente):
+        altra = os.path.normpath(os.path.join(destinazione, os.path.relpath(cartella, sorgente)))
+        if not os.path.isdir(altra) or _rigenerabile(altra) or _temporaneo(altra):
+            sotto[:] = []
+            continue
+        for f in file:
+            visti += 1
+            if visti > _ALBERO_MAX or time.monotonic() > fine:
+                return trovati, False
+            q = os.path.join(altra, f)
+            if os.path.isfile(q) and not _stesso_contenuto(os.path.join(cartella, f), q):
+                trovati.append(os.path.realpath(q))
+    return trovati, True
 
 
 _FOR_IN = re.compile(r"\bfor\s+([A-Za-z_]\w*)\s+in\s+([^;\n]*?)\s*(?:;|\n)\s*do\b")
@@ -4312,6 +4383,140 @@ def _rm_molti(command, cwd):
                     p = _resolve(parola, base)
                     if p:
                         trovati += _espandi_glob(p)
+    if len(set(trovati)) <= _RM_MOLTI:
+        return []
+    persi = _si_perdono(trovati)
+    return persi if len(persi) > _RM_MOLTI else []
+
+
+class _CancellaPython:
+    """I file che un codice Python cancella dentro un ciclo o una comprensione (revisione del 13/12/2026, G10):
+    `for p in Path("bozze").glob("*.docx"): p.unlink()`. Si leggono percorsi e raccolte scritti nel codice, anche
+    attraverso una variabile assegnata una volta. Una raccolta che non si legge tace, come `rm $FILE`."""
+
+    def __init__(self, codice, base):
+        self.base, self.nomi, self.trovati = base, {}, []
+        albero = ast.parse(codice)
+        doppi = set()
+        for n in ast.walk(albero):
+            if isinstance(n, ast.Assign) and len(n.targets) == 1 and isinstance(n.targets[0], ast.Name):
+                nome = n.targets[0].id
+                (doppi.add(nome) if nome in self.nomi else None)
+                self.nomi[nome] = n.value
+        for nome in doppi:
+            self.nomi.pop(nome, None)
+        for n in ast.walk(albero):
+            if isinstance(n, ast.For) and any(self._cancella(x) for c in n.body for x in ast.walk(c)):
+                self.trovati += self.raccolta(n.iter) or []
+            elif isinstance(n, (ast.ListComp, ast.SetComp, ast.GeneratorExp)) and \
+                    any(self._cancella(x) for x in ast.walk(n.elt)):
+                self.trovati += self.raccolta(n.generators[0].iter) or []
+            elif isinstance(n, ast.Call) and self._chiamata(n) == "map" and len(n.args) == 2 and \
+                    ast.dump(n.args[0]).count("'remove'") + ast.dump(n.args[0]).count("'unlink'"):
+                self.trovati += self.raccolta(n.args[1]) or []
+
+    @staticmethod
+    def _chiamata(n):
+        f = n.func
+        return f.id if isinstance(f, ast.Name) else f.attr if isinstance(f, ast.Attribute) else ""
+
+    def _cancella(self, n):
+        if not isinstance(n, ast.Call) or not isinstance(n.func, ast.Attribute):
+            return False
+        return n.func.attr == "unlink" or (n.func.attr == "remove" and isinstance(n.func.value, ast.Name)
+                                           and n.func.value.id == "os")
+
+    def percorso(self, n, giri=0):
+        """Il percorso scritto da un'espressione, o None."""
+        if giri > 12:
+            return None
+        if isinstance(n, ast.Constant):
+            return n.value if isinstance(n.value, str) else None
+        if isinstance(n, ast.Name):
+            return self.percorso(self.nomi[n.id], giri + 1) if n.id in self.nomi else None
+        if isinstance(n, ast.BinOp) and isinstance(n.op, ast.Div):
+            a, b = self.percorso(n.left, giri + 1), self.percorso(n.right, giri + 1)
+            return os.path.join(a, b) if a is not None and b is not None else None
+        if isinstance(n, ast.Call):
+            chi = self._chiamata(n)
+            if chi == "home" and not n.args:
+                return "~"
+            if chi in ("expanduser", "resolve", "absolute") and not n.args and isinstance(n.func, ast.Attribute):
+                return self.percorso(n.func.value, giri + 1)
+            if chi in ("Path", "PurePath", "str", "expanduser", "join", "abspath", "realpath"):
+                if chi == "join" and not (isinstance(n.func, ast.Attribute) and isinstance(n.func.value, ast.Attribute)):
+                    return None  # "".join(…) non è os.path.join(…)
+                parti = [self.percorso(a, giri + 1) for a in n.args]
+                return None if None in parti else os.path.join(*parti) if parti else "."
+        return None
+
+    def raccolta(self, n, giri=0):
+        """I file di una raccolta scritta nel codice, o None."""
+        if giri > 12:
+            return None
+        if isinstance(n, ast.Name) and n.id in self.nomi:
+            return self.raccolta(self.nomi[n.id], giri + 1)
+        if isinstance(n, (ast.List, ast.Tuple, ast.Set)):
+            return [q for q in (_resolve(self.percorso(e) or "", self.base) for e in n.elts) if q]
+        if not isinstance(n, ast.Call):
+            return None
+        chi = self._chiamata(n)
+        if chi in ("sorted", "list", "set", "tuple", "reversed") and n.args:
+            return self.raccolta(n.args[0], giri + 1)
+        metodo = isinstance(n.func, ast.Attribute)
+        primo = self.percorso(n.args[0]) if n.args else None
+        if chi in ("listdir", "scandir"):
+            return self._cerca(primo or ".", "*", False)
+        if chi == "iterdir" and metodo:
+            dove = self.percorso(n.func.value)
+            return None if dove is None else self._cerca(dove, "*", False)
+        if chi in ("glob", "iglob", "rglob") and primo is not None:
+            dove = self.percorso(n.func.value) if metodo else None
+            if dove is None:  # glob.glob("bozze/*.docx")
+                if metodo and not (isinstance(n.func.value, ast.Name) and n.func.value.id == "glob"):
+                    return None
+                dove, primo = os.path.split(primo)
+            return self._cerca(dove or ".", primo, chi == "rglob" or "**" in dove + primo)
+        return None
+
+    def _cerca(self, dove, modello, sotto):
+        if sotto:
+            dove = dove.split("**")[0] or "."
+        radice = _resolve(dove, self.base)
+        if not radice:
+            return None
+        if not sotto:
+            return list(itertools.islice(glob.iglob(os.path.join(radice, modello)), _VOCI_MAX))
+        nome, trovati, fine = modello.split("/")[-1], [], time.monotonic() + _ALBERO_SECONDI
+        for cartella, _, file in os.walk(radice):
+            trovati += [os.path.join(cartella, f) for f in fnmatch.filter(file, nome)]
+            if len(trovati) > _VOCI_MAX or time.monotonic() > fine:
+                break
+        return trovati
+
+
+def _python_cancella(command, cwd):
+    """I file che il codice Python scritto nel comando (`python3 -c`, o un heredoc verso python) cancella in un
+    ciclo senza ritorno, se sono più di _RM_MOLTI; se no lista vuota."""
+    if not re.search(r"\bunlink\b|\bremove\b", command):
+        return []
+    codici = []
+
+    def _corpo(h):
+        if h.consumatore in _hd._PYTHON:
+            codici.append(("\n".join(h.corpo), ()))
+        return False
+    _hd.togli(command, _corpo)
+    for nome, args, cds in _programmi_con_cd(_fc.testo_shell(command)):
+        if re.match(r"^(?:python[\d.]*|py)$", _fc._nome(nome)) and "-c" in args[:-1]:
+            codici.append((args[args.index("-c") + 1], cds))
+    trovati = []
+    for codice, cds in codici:
+        for base in _basi_dopo_cd(cds, cwd):
+            try:
+                trovati += _CancellaPython(codice, base).trovati
+            except (SyntaxError, ValueError, RecursionError):
+                break  # un codice che non si legge tace: python stesso non lo fa partire
     if len(set(trovati)) <= _RM_MOLTI:
         return []
     persi = _si_perdono(trovati)
@@ -4361,11 +4566,34 @@ def _cartella_in_git(p) -> bool:
         _git_esegui(p, "status", "--porcelain", "--ignored", "--untracked-files=all", "--", ".") == ""
 
 
+# Programmi che leggono i file scritti fra i loro argomenti: con `sort f > f` la shell svuota f prima che partano.
+_LETTORI_DI_FILE = frozenset("awk cat column csvcut csvsort cut egrep fgrep gawk grep head iconv jq mlr nl perl rev rg "
+                             "sed sort tac tail tr uniq wc yq".split())
+
+
+def _letti_e_riscritti(testo, basi):
+    """I file che un'istruzione legge e riscrive da capo con `>` (revisione del 13/12/2026, G07). Vale per ogni
+    estensione: il contenuto va perso sempre. `>>` e un file di passaggio non contano."""
+    out = []
+    for istruzione in _fc.istruzioni(testo):
+        scritti = [b for _, b in _fc.redirezioni_che_coprono(istruzione)]
+        if not scritti:
+            continue
+        letti = [b for tipo, b in _fc.redirezioni(istruzione) if tipo == "legge" and b]
+        for nome, args in _fc.programmi(istruzione):
+            if _fc._nome(nome) in _LETTORI_DI_FILE:
+                letti += [a for a in _senza_redirezioni(args) if not a.startswith("-")]
+        for base in basi:
+            dove = {q for q in (_resolve(a, base) for a in letti) if q}
+            out += [q for q in (_resolve(b, base) for b in scritti) if q in dove]
+    return out
+
+
 def _copre(command, cwd):
     """Il motivo se un mv, un cp o un `>` coprono un file che non torna, o se un mv porta in una cartella temporanea
     una cartella o un gruppo di file della home. None se non si perde niente."""
     testo = _fc.testo_shell(command)
-    coperti, via = [], []
+    coperti, via, ricopiati, a_meta = [], [], [], None
     salvi = set()  # già copiati o spostati altrove prima, nello stesso comando
     casa = os.path.normpath(_home())
     programmi = _programmi_con_cd(testo)
@@ -4383,12 +4611,16 @@ def _copre(command, cwd):
             if not dest:
                 continue
             espansi = []
+            # `cp -R a/. b`, e sul Mac anche `cp -R a/ b`, mettono in b ciò che sta in a, senza la cartella a.
+            senza_cartella = set()
             for s in dict.fromkeys(x for s in sorgenti for x in _espandi_graffe(s)):
                 p = _resolve(s, base)
                 if not p:
                     continue
                 trovati = _espandi_glob(p)
                 espansi += trovati
+                if s.endswith("/.") or s == "." or (s.endswith("/") and sys.platform == "darwin"):
+                    senza_cartella.update(trovati)
                 if nome == "mv" and _temporaneo(os.path.join(dest, "x")) and p.startswith(casa + os.sep):
                     gruppo = trovati != [p]
                     for q in trovati:
@@ -4404,8 +4636,18 @@ def _copre(command, cwd):
                 in_cartella = os.path.isdir(dest)
                 for s in espansi:
                     if os.path.isdir(s):
-                        continue  # una cartella in un'altra: cp -R unisce, mv non copre una cartella piena
+                        # mv non copre una cartella piena. cp -R la unisce, e riscrive i file con lo stesso nome
+                        # (revisione del 13/12/2026, G03).
+                        if nome == "cp" and in_cartella and _cp_ricorsivo(opzioni):
+                            albero = dest if s in senza_cartella else os.path.join(dest, os.path.basename(s))
+                            if albero not in salvi and os.path.isdir(albero):
+                                omonimi, tutto = _omonimi(s, albero)
+                                ricopiati += _si_perdono([q for q in omonimi if q not in salvi], os.path.realpath(albero))
+                                a_meta = a_meta or (None if tutto or _cartella_in_git(albero) else albero)
+                        continue
                     bersaglio = os.path.join(dest, os.path.basename(s)) if in_cartella else dest
+                    if nome == "cp" and os.path.islink(bersaglio) and "--remove-destination" not in opzioni:
+                        bersaglio = os.path.realpath(bersaglio)  # cp scrive nel file a cui porta il link
                     if bersaglio in salvi or (s in nuovi and bersaglio in letti) or _stesso_contenuto(s, bersaglio):
                         continue
                     coperti.append(bersaglio)
@@ -4415,7 +4657,16 @@ def _copre(command, cwd):
         for _, b in _fc.redirezioni_che_coprono(istruzione):
             if b.lower().endswith(_DOCUMENTI):
                 coperti += [q for q in (_resolve(b, base) for base in basi) if q and q not in salvi]
-    coperti = _si_perdono(coperti)
+    svuotato = next(iter(_si_perdono(_letti_e_riscritti(testo, basi))), None)
+    if svuotato:
+        return (f"Il comando legge {svuotato} e scrive nello stesso file: la shell lo svuota prima che il programma lo "
+                "legga, e resta vuoto. Scrivi in un file nuovo e poi mettilo al posto del primo con mv. Conferma solo "
+                "se il contenuto di adesso non serve più.")
+    coperti = list(dict.fromkeys(_si_perdono(coperti) + ricopiati))
+    if not coperti and a_meta:
+        return (f"Il comando copia una cartella dentro {a_meta}, che c'è già: i file con lo stesso nome vengono "
+                "riscritti, e sono troppi per controllarli tutti prima. Con `cp -Rn` quelli che ci sono già non si "
+                "toccano. Conferma solo se vuoi riscriverli.")
     if coperti:
         altri = f" e altri {len(coperti) - 1} file" if len(coperti) > 1 else ""
         return (f"Il comando copre {coperti[0]}{altri}: quello che c'è dentro adesso va perso, e non passa dal "
@@ -5189,7 +5440,7 @@ def main() -> int:
 
     # 5-bis) rm e unlink non ricorsivi su molti file che non tornano -> ask (12/12/2026, #7503)
     try:
-        molti = _rm_molti(command, cwd)
+        molti = _rm_molti(command, cwd) or _python_cancella(command, cwd)
     except Exception:
         return _ask("rm-illeggibile", "rm che la guardia non riesce a leggere: controlla prima di confermare.")
     if molti:

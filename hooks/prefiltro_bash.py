@@ -433,6 +433,8 @@ PATTERN_DANGER = Pattern(
     r"([[:space:];&|)]|$)|(^|[^[:alnum:]_.-])(grep|egrep|fgrep|rg|ag|ack)[[:space:]][^|;&]*(~|HOME|/Users|/home|/root)"
     # 12/12/2026 (#7503): rm e unlink non ricorsivi, che block-dangerous conta, e rimraf e del-cli di npm.
     r"|(^|[^[:alnum:]_.-])(rm|unlink)[[:space:]]|rimraf|del-cli"
+    # 13/12/2026 (#7523, G10): python che cancella file uno a uno, che block-dangerous conta come rm.
+    r"|\.unlink[[:space:]]*\(|os\.remove[[:space:]]*\("
     r"|\$\{?[A-Za-z0-9_]*(TOKEN|KEY|SECRET|PASSWORD|PASSWD|SESSION)|(^|[^[:alnum:]_.-])jq[[:space:]][^|;&]*(env|ENV)",
     lineare=True)
 
@@ -496,10 +498,10 @@ PATTERN_GIT_DEST = Pattern(
 # git commit --amend su un commit che questa sessione non ha fatto (3/11/2026, #4187): lo giudica block-dangerous.
 PATTERN_GIT_AMEND = Pattern(r"(^|[^[:alnum:]_.-])git[[:space:]]([^|;&]*[[:space:]])?commit[[:space:]]([^|;&]*[[:space:]])?--am", lineare=True)
 # 21/11/2026 (#6259, S4 e S9): git config (core.fsmonitor, core.pager, alias con `!`), reset, checkout, restore
-# e credential li giudica block-dangerous. Anche `git -c chiave=valore` e `--config-env`:
+# e credential li giudica block-dangerous. Dal 13/12/2026 anche switch (G06). Anche `git -c chiave=valore` e `--config-env`:
 # `git -c core.fsmonitor='sh -c …' status` esegue il valore.
 PATTERN_GIT_ALTRI = Pattern(
-    r"(^|[^[:alnum:]_.-])git[[:space:]]([^|;&]*[[:space:]])?(config|reset|checkout|restore|credential(-[a-z]+)?)"
+    r"(^|[^[:alnum:]_.-])git[[:space:]]([^|;&]*[[:space:]])?(config|reset|checkout|restore|switch|credential(-[a-z]+)?)"
     r"([[:space:]]|$)|(^|[^[:alnum:]_.-])git[[:space:]]([^|;&]*[[:space:]])?(-c[[:space:]]|--config-env)"
     # 4/12/2026 (revisione, rilievo 4): --upload-pack, --receive-pack, --exec e `clone -u` eseguono un comando.
     # Basta l'inizio dell'opzione, come la accetta git (`--upl=`, `-qu`): block-dangerous legge il sottocomando.
