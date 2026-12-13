@@ -64,6 +64,22 @@ sessione.
 
 ---
 
+## 2026-12-13 — La libreria visiva
+
+**Cosa cambia**:
+- Arturo ha un elenco solo per tutto ciò che si guarda: pagine, diagrammi, figure, grafici, icone e immagini. Per ogni
+  lavoro dice da dove partire, con quale strumento e in che ordine. Sta in `shared/libreria-visiva.md`.
+- Ogni voce ha uno stato (dentro Arturo, consigliata, repertorio, spunto, da provare) e, se è uno strumento, la licenza.
+- Entra svgdiagram, con oltre mille template di diagrammi. Arturo lo usa per cercare una forma; i tuoi dati riservati
+  non ci vanno, perché il testo del diagramma passa dai server del sito.
+- Puoi avere la tua parte in `~/.claude/personale/libreria-visiva.md`: Arturo la legge dopo la sua, e vince la tua.
+
+**Il principio dietro**: uno strumento nuovo serve se sai quando usarlo, quando no e cosa vede dei tuoi dati.
+
+**Da sapere**: Arturo non installa niente di nuovo da solo. Svgdiagram è "da provare": nessun lavoro vero l'ha ancora usato.
+
+---
+
 ## 2026-12-13 — Una scelta cambiata vale anche per ciò che è in attesa
 
 **Cosa cambia**:
