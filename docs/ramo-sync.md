@@ -2,7 +2,7 @@
 
 Questa pagina dice perché handoff, stati dei progetti e memoria stanno su un ramo a parte, `sync`, e come
 un computer passa a quel ramo. Vale per chi tiene `~/.claude` come repository privato su GitHub e lo usa su
-più computer. Il codice sta in `bin/sync_transito.py`, il banco in `tests/test_sync_transito.py` (ST01-ST30).
+più computer. Il codice sta in `bin/sync_transito.py`, il banco in `tests/test_sync_transito.py` (ST01-ST32).
 
 ## Perché un ramo a parte (D5, 22/11/2026)
 
@@ -65,6 +65,9 @@ di passaggio vanno sul ramo `sync`.
   `<<<<<<<` e `>>>>>>>`, di solito lasciate da un merge fermo a metà, il commit non parte (exit 4) e il giro
   nomina il file. Spinto, il file rotto arriverebbe a tutte le macchine: `stati.json` non si leggerebbe più.
   Una riga `=======` da sola passa, perché in Markdown è un titolo. Caso ST23.
+- **Il commit porta solo ciò che è stato controllato** (13/12/2026). Il controllo dei segreti legge l'indice di git, e
+  il commit nasce da una copia di quell'indice. Un file che un'altra sessione riscrive nel mezzo resta fuori e parte
+  col giro dopo. Prima la versione nuova entrava nel commit senza essere letta. Caso ST32.
 - **Un blocco lungo si segnala.** Se il giro esce 4, 6, 7 o 9, oppure trova un rebase di `main` lasciato a metà,
   `.git-sync/bloccato-dal` tiene l'ora del primo giro fermo. Dopo 10 minuti il giro stampa una volta sola la
   riga `AVVISO:` col motivo, e `--stato` dice `BLOCCATO`. Il primo giro riuscito toglie il segno. Col rebase

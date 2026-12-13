@@ -197,6 +197,9 @@ Una modifica è pronta per il rilascio quando passano tutte e quattro le cose:
    python3 bin/impacchetta.py --verifica ../arturo-plugin --firmato && git push origin plugin "plugin-$V" catalogo
    ```
 
+   `--uscita` riscrive solo una cartella vuota o un pacchetto di Arturo, cioè con `plugin.json` a nome arturo e il
+   MANIFEST. Su ogni altra cartella si ferma senza toccarla.
+
    Con `--firma` il pacchetto nasce dal tag `$V` con `git archive`, non dall'albero di lavoro: un file non
    salvato o una modifica di un'altra sessione non entrano nel MANIFEST firmato (finding 112). Il push parte
    solo dopo `verify-tag` del tag del plugin e la verifica del pacchetto con la firma obbligatoria.

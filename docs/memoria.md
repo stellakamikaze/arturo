@@ -40,7 +40,8 @@ Ogni cosa ricordata è una nota: un file di testo con poche righe in testa e il 
 - A fine sessione `/fine` salva da solo le note nuove, senza chiederti niente, e nella chiusura te
   le elenca: "Ho ricordato: 1. … 2. …". Se una non ti serve, scrivi "togli" e il numero: la nota va
   nell'archivio (`data/memory/_archive/`), non viene cancellata. Se una nota nuova parla di una cosa
-  già ricordata, `/fine` aggiorna quella che c'è invece di scriverne un'altra. Una nota delle sessioni
+  già ricordata, `/fine` aggiorna quella che c'è invece di scriverne un'altra. Il numero vale per la finestra dove
+  l'hai letto: in un'altra, Arturo non toglie niente e ti elenca i nomi. Una nota delle sessioni
   precedenti la togli con `arturo memoria togli <nome>`.
 - Una volta a settimana `/fine` fa l'igiene della memoria (`arturo memoria igiene`). Una nota che
   Arturo non propone a Claude da 90 giorni diventa dormiente: lo segna una riga in testa, il file non
