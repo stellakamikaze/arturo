@@ -31,6 +31,7 @@ import {
   type Rotazione,
   SCADENZA_CLEAR_MS,
   spenta,
+  staScrivendo,
 } from './rotazione'
 import { type Avanti, type Evento, casa, configInUso, parteSpenta, stato } from '../parti'
 
@@ -68,10 +69,11 @@ export async function avvio($: EngineInterface, e: Evento<'session.start'>, next
       '/inizio <progetto> -- --rotazione <compito>: il lavoro riparte da solo con il contesto pulito. ' +
       "Il /fine --rotazione parte solo dopo l'avviso CONTEXT WARNING, che dice la soglia, o dalle 18: " +
       'prima, a compito chiuso fai commit e todo e continua nello stesso contesto. ' +
-      "All'avviso ruota sempre, anche se la persona ha scritto nel turno e anche se il prossimo step chiede " +
-      'lei (una decisione, un invio, un pagamento, un accesso): chiudi il turno con la domanda nell\'ultima ' +
-      'riga, e il mod la porta nella sessione nuova con --in-attesa, che si ferma lì e la rifà. Non ' +
-      'chiamarlo solo se non ci sono step. ' +
+      "All'avviso, se c'è uno step tuo, ruota, anche se la persona ha scritto nel turno: una domanda che non " +
+      "lo ferma va nell'handoff e in fondo a compito. Se resta solo una domanda alla persona (una decisione, un " +
+      'invio, un pagamento, un accesso) non chiamarlo: salva con /fine --rotazione, chiudi con la domanda ' +
+      "nell'ultima riga, e ruota dopo la risposta. Una domanda scritta lo stesso dopo ruota non si perde: " +
+      'il mod la porta nella sessione nuova con --in-attesa. Non chiamarlo se non ci sono step. ' +
       'In traccia scrivi cosa ha lasciato lo step appena chiuso (commit, task chiuso, file): vuota se non ' +
       'ha trovato niente di nuovo. Dopo due giri di fila senza una traccia nuova, o oltre il tetto di giri ' +
       'senza un messaggio della persona, il tool non ruota.',
@@ -129,23 +131,24 @@ export async function fineTurno($: EngineInterface, e: Evento<'turn.complete'>, 
     })
     await registra(
       $,
-      `${e.reason} agent=${e.agentId ?? '-'} bozza=${JSON.stringify(box.text.slice(0, 80))} ` +
+      `${e.reason} agent=${e.agentId ?? '-'} bozza=${box.text.length} caratteri ` +
         `ultima=${typeof ultima === 'number' ? Math.round((ora - ultima) / 1000) + 's fa' : '-'} → ${esito.azione}` +
         (esito.azione === 'disarma' ? ` (${esito.motivo})` : ''),
     )
+    // Una domanda alla persona dopo ruota non si perde: viaggia con /inizio, che si ferma lì. Si legge prima
+    // dei due percorsi: fino al 14/12/2026 quello col testo nella casella la lasciava indietro (#7538).
+    const domanda = domandaAperta(e.answer ?? '', chiesta)
+    const rot = domanda ? { ...armata, domanda } : armata
     if (esito.azione === 'disarma') {
       armata = undefined
       stato($, 'rotazione', `rotazione: ${esito.motivo}`)
       $.ui.toast(`rotazione: ${esito.motivo}`)
     } else if (esito.azione === 'attendi') {
-      inAttesa = { rot: armata, attesa: { bozza: box.text, fermaDa: ora, iniziata: ora } }
+      inAttesa = { rot, attesa: { bozza: box.text, fermaDa: ora, iniziata: ora } }
       armata = undefined
       stato($, 'rotazione', 'rotazione in attesa: c\'è testo nella casella')
       $.clock.after(CONTROLLO_BOZZA_MS, () => controllaBozza($))
     } else if (esito.azione === 'clear') {
-      // Una domanda alla persona dopo ruota non si perde: viaggia con /inizio, che si ferma lì.
-      const domanda = domandaAperta(e.answer ?? '', chiesta)
-      const rot = domanda ? { ...armata, domanda } : armata
       armata = undefined
       if (domanda) {
         await registra($, `domanda aperta dopo ruota → /inizio si ferma: ${JSON.stringify(domanda.slice(0, 80))}`)
@@ -164,7 +167,7 @@ async function avviaClear($: EngineInterface, rot: Rotazione, ora: number): Prom
   inCorso = rot
   nomePrima = await leggiNome($)
   await $.store.set(CHIAVE_ULTIMA, ora)
-  $.clock.after(ATTESA_CLEAR_MS, () => lanciaClear($))
+  $.clock.after(ATTESA_CLEAR_MS, () => primoClear($, rot))
   // Il 3/11 un /clear deciso non è partito (1 su 8): se dopo 5 s la sessione non si è chiusa,
   // un secondo tentativo, registrato.
   const attesa = inCorso
@@ -174,7 +177,7 @@ async function avviaClear($: EngineInterface, rot: Rotazione, ora: number): Prom
     // cancellerebbe la conversazione sotto le sue mani (finding 65).
     const box = await $.prompt.read().catch(() => ({ text: '' }))
     if (inCorso !== attesa) return
-    if (box.text.trim() !== '') {
+    if (staScrivendo(box.text, bozzaDaRimettere)) {
       annullaClear($, 'stai scrivendo: secondo /clear annullato, nessuna rotazione')
       await registra($, 'clear: nessuna chiusura dopo 5 s, bozza nella casella → annullato')
       return
@@ -189,6 +192,23 @@ async function avviaClear($: EngineInterface, rot: Rotazione, ora: number): Prom
       await registra($, 'clear: nessuna chiusura dopo il secondo tentativo → annullato')
     })
   })
+}
+
+// Fra la fine del turno e il primo /clear passano 800 ms: chi comincia a scrivere lì non deve trovarsi la
+// conversazione cancellata. La rotazione torna ad aspettare la casella (#7542).
+async function primoClear($: EngineInterface, rot: Rotazione): Promise<void> {
+  if (inCorso !== rot) return
+  const box = await $.prompt.read().catch(() => ({ text: '' }))
+  if (inCorso !== rot) return
+  if (!staScrivendo(box.text, bozzaDaRimettere)) return lanciaClear($)
+  const ora = await $.clock.now()
+  if (inCorso !== rot) return
+  inCorso = undefined
+  bozzaDaRimettere = ''
+  inAttesa = { rot, attesa: { bozza: box.text, fermaDa: ora, iniziata: ora } }
+  stato($, 'rotazione', 'rotazione in attesa: c\'è testo nella casella')
+  $.clock.after(CONTROLLO_BOZZA_MS, () => controllaBozza($))
+  await registra($, `clear: ${box.text.length} caratteri nella casella prima del lancio → attesa`)
 }
 
 function annullaClear($: EngineInterface, motivo: string): void {
@@ -217,7 +237,7 @@ async function controllaBozza($: EngineInterface): Promise<void> {
       $.ui.toast(`rotazione: ${v.motivo}`)
       return
     }
-    await registra($, `attesa bozza → clear, bozza ${JSON.stringify(v.bozza.slice(0, 80))} da rimettere`)
+    await registra($, `attesa bozza → clear, bozza di ${v.bozza.length} caratteri da rimettere`)
     bozzaDaRimettere = v.bozza
     await avviaClear($, corrente.rot, ora)
   } catch (err) {
@@ -236,6 +256,10 @@ export const register: Register = on => {
       inAttesa = undefined
       await registra($, 'attesa bozza → disarma (messaggio mandato)')
       stato($, 'rotazione', undefined)
+    } else if (inCorso && !/^\s*\/clear\b/.test(String((e as { text?: unknown }).text ?? ''))) {
+      // Mandato fra la fine del turno e il /clear: il /clear cancellerebbe il turno appena partito (#7542).
+      annullaClear($, 'messaggio mandato: nessuna rotazione')
+      await registra($, 'clear → annullato (messaggio mandato)')
     }
     return next(e)
   })

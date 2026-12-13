@@ -13,6 +13,20 @@ modo di lavorare.
 
 ---
 
+## 2026-12-14 — Se Arturo aspetta solo te, la sessione resta aperta
+
+**Cosa cambia**:
+- Quando il contesto è pieno, Arturo salva e riparte da solo in una sessione pulita. Se però resta solo una domanda per
+  te, adesso ti aspetta dov'è, e riparte dopo la tua risposta. Prima apriva una sessione nuova solo per rifartela.
+- Una domanda fatta mentre avevi del testo nella casella non si perde più.
+- Se cominci a scrivere subito dopo la fine di un turno, Arturo aspetta prima di pulire la sessione.
+- Il registro della rotazione, che resta sul tuo computer, non contiene più il testo che non hai ancora mandato.
+- Creare un progetto in una cartella che esiste già non riscrive il suo `.gitignore`.
+
+**Il principio dietro**: una sessione nuova serve a lavorare. Per aspettare una risposta basta quella aperta.
+
+---
+
 ## 2026-12-13 — Meno cose tue nelle segnalazioni e nei salvataggi
 
 **Cosa cambia**:

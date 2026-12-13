@@ -41,12 +41,11 @@ RT16 il registro del mod rotazione (~/.claude/cache/rotazione-ultimo.txt) trova 
      Claude Code parte spesso con il solo USERPROFILE, e registra() taceva (#6492, B6, 23/11/2026). Il mod è
      TypeScript e i banchi non lo eseguono: il caso legge che registra() passa da casa() di parti.ts, e che casa()
      ripiega su USERPROFILE.
-RT17 all'avviso del contesto si ruota sempre (#6765, 27/11/2026): sei sessioni con la persona che scriveva hanno
-     chiuso con "scrivi /fine" invece di chiamare ruota. La descrizione del tool in register.ts dice di ruotare anche
-     se il passo dopo chiede la persona, con la domanda portata da --in-attesa, e non dice più "Non chiamarlo se il
-     prossimo step chiede la persona"; il Modo rotazione di commands/fine.md dice che un messaggio della persona non
-     ferma la rotazione e non la ferma più per un passo della persona; l'avviso di context-monitor col tool dice di
-     ruotare lo stesso, e il "proponi /fine" vale solo se il tool manca.
+RT17 all'avviso del contesto si ruota se resta un passo di Claude, anche con la persona che scrive (#6765, 27/11/2026:
+     sei sessioni hanno chiuso con "scrivi /fine" invece di chiamare ruota). Con la sola domanda alla persona la
+     sessione resta e ruota dopo la risposta (#7538, 14/12/2026: 25 sessioni nate solo per rifare una domanda). Lo
+     dicono la descrizione del tool, il Modo rotazione di /fine, /inizio, la riga CONTEXT e l'avviso di
+     context-monitor, dove il "proponi /fine" vale solo se il tool manca.
 RT18 context-monitor: dopo il primo avviso tace per 14 strumenti e avvisa al quindicesimo (#7257, 6/12/2026). Con 5
      strumenti fra due avvisi una macchina ne ha ricevuti 3.690 in 14 giorni.
 RT19 partenza rapida di /inizio (#6405, 7/12/2026): un comando di avvio rifiutato o interrotto ferma l'avvio, e il
@@ -54,6 +53,8 @@ RT19 partenza rapida di /inizio (#6405, 7/12/2026): un comando di avvio rifiutat
 RT20 l'avviso parte prima dell'autocompact (9/12/2026): con CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=70 e la finestra da
      300mila Claude Code 2.1.340 compatta a ~196mila (65%), e la rotazione al 70% non scattava più. Il monitor
      avvisa al 60% usato con l'override, e tace senza.
+RT21 il blocco di /inizio per un progetto nuovo (#7542, 14/12/2026) non riscrive un .gitignore che c'è già, lo crea in
+     una cartella nuova, e se la cartella non si può creare non scrive niente dove si trova la shell.
 
 bin/contesto.py non ha un'uscita --json: la chiave "rotazione" non ha dove stare, e RT06 sorveglia la
 marca scritta nel posto sbagliato.
@@ -76,8 +77,8 @@ import tempfile
 from datetime import date
 from pathlib import Path
 
-CASI = ["RT01", "RT02", "RT03", "RT04", "RT05", "RT06", "RT07", "RT08", "RT09", "RT10", "RT11", "RT12", "RT13", "RT14", "RT15", "RT16", "RT17", "RT18", "RT19", "RT20"]
-DISCRIMINANTI = ["RT01", "RT02", "RT03", "RT05", "RT07", "RT08", "RT09", "RT10", "RT11", "RT12", "RT13", "RT14", "RT15", "RT16", "RT17", "RT18", "RT19", "RT20"]
+CASI = ["RT01", "RT02", "RT03", "RT04", "RT05", "RT06", "RT07", "RT08", "RT09", "RT10", "RT11", "RT12", "RT13", "RT14", "RT15", "RT16", "RT17", "RT18", "RT19", "RT20", "RT21"]
+DISCRIMINANTI = ["RT01", "RT02", "RT03", "RT05", "RT07", "RT08", "RT09", "RT10", "RT11", "RT12", "RT13", "RT14", "RT15", "RT16", "RT17", "RT18", "RT19", "RT20", "RT21"]
 PERCORSI = ["bin", "hooks/radici.py", "hooks/melchior_match.py", "hooks/controlla-config.py", ".gitignore", "hooks/session-start.sh",
             "commands/fine.md", "commands/inizio.md", "hooks/context-monitor.js", "hooks/context-monitor.py",
             # dal 21/11/2026 (#6249) la coda carica la guardia dei segreti, e senza si ferma
@@ -137,8 +138,12 @@ VELENI = [
     (["RT16"], "skills/arturo/hooks/rotazione/register.ts", "    const home = await casa($)\n",
      "    const home = await $.env.get('HOME')\n"),
     (["RT16"], "skills/arturo/hooks/parti.ts", "?? (await $.env.get('USERPROFILE').catch(() => undefined))", ""),
-    (["RT17"], "skills/arturo/hooks/rotazione/register.ts", "All'avviso ruota sempre",
-     "Non chiamarlo se il prossimo step chiede la persona. All'avviso ruota"),
+    (["RT17"], "skills/arturo/hooks/rotazione/register.ts", "Se resta solo una domanda alla persona",
+     "Anche se resta solo una domanda alla persona ruota: alla persona"),
+    (["RT17"], "shared/fine-rotazione.md", "**Con la sola domanda alla persona la sessione resta.**",
+     "**Una domanda alla persona viaggia con la rotazione.**"),
+    (["RT21"], "commands/inizio.md", "[ -e .gitignore ] || printf", "printf"),
+    (["RT21"], "commands/inizio.md", "git init -q -b main &&", "git init -q -b main"),
     (["RT17"], "shared/fine-rotazione.md", "Un messaggio della persona nel turno non ferma la rotazione.",
      "La persona ha scritto durante il turno: niente rotazione."),
     (["RT17"], "hooks/context-monitor.py", '"/inizio alla persona. Solo se il tool manca: ")', '"/inizio alla persona. Altrimenti: ")'),
@@ -325,7 +330,7 @@ def rt07(lab: Lab):
         return "hooks/session-start.sh o commands/fine.md assente"
     riga = next((x for x in avvio.read_text(encoding="utf-8").splitlines() if "CONTEXT:" in x), "")
     mancano = [f for f in ("solo dopo l'avviso CONTEXT WARNING", "nello stesso contesto",
-                           "segue sempre: una domanda alla persona viaggia con la rotazione") if f not in riga]
+                           "con la sola domanda alla persona la sessione resta") if f not in riga]
     monitor, soglia = monitor_contesto(lab)
     if not monitor.exists() or soglia not in monitor.read_text(encoding="utf-8"):
         mancano.append(f"{monitor.name} con l'avviso al 20% rimasto")
@@ -554,16 +559,21 @@ def rt17(lab: Lab):
     mod = lab.cl / "skills" / "arturo" / "hooks" / "rotazione" / "register.ts"
     testo = " ".join(mod.read_text(encoding="utf-8").split()) if mod.exists() else ""
     descrizione = testo[testo.find("description:"):testo.find("inputSchema")]
-    if "All'avviso ruota sempre" not in descrizione or "--in-attesa" not in descrizione:
-        mancano.append("register.ts: la descrizione non dice di ruotare sempre con --in-attesa")
-    if "Non chiamarlo se il prossimo step chiede la persona" in descrizione:
-        mancano.append("register.ts: la descrizione vieta ancora la rotazione se il passo chiede la persona")
+    for pezzo in ("Se resta solo una domanda alla persona", "ruota dopo la risposta", "--in-attesa",
+                  "anche se la persona ha scritto nel turno"):
+        if pezzo not in descrizione:
+            mancano.append(f"register.ts: la descrizione non dice {pezzo!r}")
     sezione = sezione_rotazione(lab.cl)
     niente = sezione[sezione.find("**Niente rotazione"):][:400]
-    if "Un messaggio della persona nel turno non ferma la rotazione" not in sezione or "--in-attesa" not in sezione:
-        mancano.append("commands/fine.md: manca la rotazione con la domanda e col messaggio della persona")
-    if "ha scritto durante il turno" in niente or "chiede la persona" in niente or "Niente rotazione" not in niente:
-        mancano.append(f"commands/fine.md: il messaggio o il passo della persona fermano ancora la rotazione {niente[:160]!r}")
+    for pezzo in ("Un messaggio della persona nel turno non ferma la rotazione", "--in-attesa",
+                  "**Con la sola domanda alla persona la sessione resta.**"):
+        if pezzo not in sezione:
+            mancano.append(f"shared/fine-rotazione.md: manca {pezzo!r}")
+    if "ha scritto durante il turno" in niente or "resta solo una domanda" not in niente:
+        mancano.append(f"shared/fine-rotazione.md: i casi senza rotazione non tornano {niente[:160]!r}")
+    inizio = " ".join((lab.cl / "commands" / "inizio.md").read_text(encoding="utf-8").split())
+    if "la sessione resta aperta e ruota dopo la risposta" not in inizio:
+        mancano.append("commands/inizio.md: con la sola domanda la sessione non resta aperta")
     comando = comando_monitor(lab)
     if comando is None:
         return "node assente: il banco prova context-monitor"
@@ -575,10 +585,36 @@ def rt17(lab: Lab):
         avvisi.append(subprocess.run(comando, input=_json.dumps({"session_id": sessione}), capture_output=True, text=True,
                                      encoding="utf-8", errors="replace", env=lab.ambiente, timeout=30).stdout)
     for a in avvisi:
-        if "anche se la persona ha scritto" not in a or "Solo se il tool manca:" not in a or "Altrimenti" in a:
+        if "anche se la persona ha scritto" not in a or "Solo se il tool manca:" not in a or "Altrimenti" in a \
+                or "Se resta solo una domanda a lei, non ruotare" not in a:
             mancano.append(f"context-monitor: {a[:200]!r}")
     if mancano:
         return " · ".join(mancano)
+
+
+def rt21(lab: Lab):
+    testo = (lab.cl / "commands" / "inizio.md").read_text(encoding="utf-8")
+    blocco = next((b for b in re.findall(r"```bash\n(.*?)```", testo, re.S) if 'NOME="nome-del-progetto"' in b), "")
+    if not blocco:
+        return "commands/inizio.md non ha il blocco del progetto nuovo"
+    base, altrove = lab.tmp / "progetti", lab.tmp / "altrove"
+    (base / "vecchio").mkdir(parents=True)
+    (base / "vecchio" / ".gitignore").write_text("segreti/\n", encoding="utf-8")
+    for nome in ("vecchio", "nuovo"):
+        subprocess.run(["bash", "-c", blocco.replace("nome-del-progetto", nome)], cwd=lab.tmp, capture_output=True,
+                       env={**lab.ambiente, "PROJECTS_BASE": base.as_posix()}, timeout=30)
+    if (base / "vecchio" / ".gitignore").read_text(encoding="utf-8") != "segreti/\n":
+        return "il .gitignore che c'era è stato riscritto"
+    nuovo = base / "nuovo" / ".gitignore"
+    if not nuovo.exists() or ".env" not in nuovo.read_text(encoding="utf-8"):
+        return "il progetto nuovo non ha il .gitignore"
+    # Una base che è un file: mkdir fallisce, e il blocco non deve scrivere nella cartella della shell.
+    altrove.mkdir()
+    (lab.tmp / "file").write_text("x", encoding="utf-8")
+    subprocess.run(["bash", "-c", blocco], cwd=altrove, capture_output=True,
+                   env={**lab.ambiente, "PROJECTS_BASE": (lab.tmp / "file").as_posix()}, timeout=30)
+    if list(altrove.iterdir()):
+        return "col progetto non creato il blocco ha scritto nella cartella della shell"
 
 
 def rt18(lab: Lab):
@@ -627,7 +663,7 @@ def rt20(lab: Lab):
 
 PROVE = {"RT01": rt01, "RT02": rt02, "RT03": rt03, "RT04": rt04, "RT05": rt05, "RT06": rt06, "RT07": rt07, "RT08": rt08,
          "RT09": rt09, "RT10": rt10, "RT11": rt11, "RT12": rt12, "RT13": rt13, "RT14": rt14, "RT15": rt15, "RT16": rt16,
-         "RT17": rt17, "RT18": rt18, "RT19": rt19, "RT20": rt20}
+         "RT17": rt17, "RT18": rt18, "RT19": rt19, "RT20": rt20, "RT21": rt21}
 
 
 def prova(repo: Path, ref: str | None, solo: "list | None" = None) -> list:
