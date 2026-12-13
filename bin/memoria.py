@@ -254,6 +254,8 @@ def stato() -> int:
     acc = accesa()
     if env is not None:
         perche = " (lo decide ARTURO_MEMORIA nell'ambiente)"
+    elif mm.impostazioni_illeggibili():
+        perche = f" ({breve(file_impostazioni())} non si legge: scegli con accendi o spegni)"
     elif not isinstance(leggi_impostazioni().get("accesa"), bool):
         perche = " (di default)"
     else:
@@ -276,6 +278,15 @@ def stato() -> int:
 
 
 def interruttore(acceso: bool) -> int:
+    if mm.impostazioni_illeggibili():
+        rotto = file_impostazioni().with_name(file_impostazioni().name + ".rotto")
+        try:
+            os.replace(str(file_impostazioni()), str(rotto))
+        except OSError as e:
+            print(f"Errore: {breve(file_impostazioni())} non si legge e non si sposta ({e.strerror or e}).", file=sys.stderr)
+            return 2
+        print(f"Le impostazioni non si leggevano: il file di prima è {breve(rotto)}. Le cartelle aggiunte da te vanno "
+              "rimesse con: arturo memoria cartella aggiungi PERCORSO")
     dati = leggi_impostazioni()
     dati["accesa"] = acceso
     scrivi_impostazioni(dati)
@@ -291,6 +302,10 @@ def interruttore(acceso: bool) -> int:
 
 def cartella(azione: str, percorso: str) -> int:
     p = Path(os.path.expanduser(percorso)).resolve()
+    if mm.impostazioni_illeggibili():
+        print(f"Errore: {breve(file_impostazioni())} non si legge. Prima scegli con: arturo memoria accendi, oppure "
+              "arturo memoria spegni", file=sys.stderr)
+        return 2
     dati = leggi_impostazioni()
     voci = [str(v) for v in (dati.get("cartelle") or []) if isinstance(v, str)]
     scritta = breve(p)
@@ -579,7 +594,11 @@ def comando_scheda(argv: list) -> int:
     try:
         with ts.Lucchetto(f):
             if f.is_file():
-                prima = leggi(f)
+                try:
+                    prima = mm.leggi_intera(f)  # tutta: leggi() si ferma a 256 KB, e la coda andava persa (#7523)
+                except (OSError, ValueError) as e:
+                    print(f"{breve(f)} non si legge per intero ({type(e).__name__}): non la riscrivo", file=sys.stderr)
+                    return 2
                 try:
                     testo, aggiunte = aggiorna_scheda(prima, cosa, titolo, cartella, alias, voci)
                 except ValueError as e:
@@ -705,10 +724,6 @@ def comando_nota(argv: list) -> int:
     if dubbi:
         print(f"AVVISO: la nota prende come modello di stile {', '.join(dubbi)}. {_SCANNER[0].VOCE_DUBBIO}",
               file=sys.stderr)
-    gia = [q for q in note_curate() if q.stem == nome]
-    if gia:
-        print(f"la nota {nome} c'è già: {breve(gia[0])}. Aggiorna quella invece di farne una nuova.", file=sys.stderr)
-        return 6
     f = mm.MEMORY_DIR / mm.CARTELLA_TIPO[a.tipo] / f"{nome}.md"
     corpo = "\n".join(["---", f"name: {nome}", f"description: {_valore_fm(descrizione)}", f"type: {a.tipo}",
                        f"created: {oggi()}", "---", testo]) + "\n"
@@ -716,6 +731,12 @@ def comando_nota(argv: list) -> int:
     # momento non perde la sua voce (rilievo n. 39).
     try:
         with ts.Lucchetto(file_registro()):
+            # Il nome si cerca qui dentro: cercato prima, due /fine insieme salvavano la stessa nota e una spariva (#7523).
+            gia = [q for q in note_curate() if q.stem == nome]
+            if gia:
+                print(f"la nota {nome} c'è già: {breve(gia[0])}. Aggiorna quella invece di farne una nuova.",
+                      file=sys.stderr)
+                return 6
             dati = leggi_registro(rigido=True)
             scrivi_atomico(f, corpo)
             dati["voci"].append({"nome": nome, "file": f.relative_to(mm.MEMORY_DIR).as_posix(),
@@ -807,8 +828,10 @@ def _togli(chiave: str, dati: dict) -> int:
         print(f"la nota {breve(f)} non c'è più", file=sys.stderr)
         return 2
     dest = mm.MEMORY_DIR / "_archive" / f.relative_to(mm.MEMORY_DIR)
-    if dest.exists():
-        dest = dest.with_name(f"{dest.stem}-{oggi()}{dest.suffix}")
+    base, n = dest, 1
+    while dest.exists():  # la terza archiviazione dello stesso giorno copriva la seconda (#7523)
+        dest = base.with_name(f"{base.stem}-{oggi()}{f'-{n}' if n > 1 else ''}{base.suffix}")
+        n += 1
     dest.parent.mkdir(parents=True, exist_ok=True)
     os.replace(str(f), str(dest))
     if voce is not None:
@@ -912,8 +935,7 @@ def igiene(prova: bool = False) -> dict:
             proposta = ultime.get(p.name)
             recente = proposta is not None and proposta >= soglia
             if segno is not None and recente:
-                sveglie.append(breve(p))
-                nuovo = _cambia_fm(testo, "dormiente", None)
+                elenco, valore = sveglie, None
             elif segno is None and not recente:
                 try:
                     vecchia = datetime.fromtimestamp(p.stat().st_mtime) < soglia
@@ -921,10 +943,15 @@ def igiene(prova: bool = False) -> dict:
                     continue
                 if not vecchia:
                     continue
-                dormienti.append(breve(p))
-                nuovo = _cambia_fm(testo, "dormiente", ora.date().isoformat())
+                elenco, valore = dormienti, ora.date().isoformat()
             else:
                 continue
+            try:
+                testo = mm.leggi_intera(p)  # si riscrive: serve anche la parte oltre i 256 KB (#7523)
+            except (OSError, ValueError):
+                continue
+            elenco.append(breve(p))
+            nuovo = _cambia_fm(testo, "dormiente", valore)
             if not prova and nuovo != testo:
                 scrivi_atomico(p, nuovo)
 

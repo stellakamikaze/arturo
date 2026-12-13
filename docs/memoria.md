@@ -198,4 +198,7 @@ vanno lì, come le tue.
 - `~/.claude/data/memoria/ultima-igiene`: il giorno dell'ultima igiene, da cui `/fine` conta la settimana.
 
 Nessuno di questi file entra nel repository di Arturo, e `/fine` non li salva nemmeno sul tuo
-GitHub privato.
+GitHub privato. C'è un'eccezione, e vale solo se hai scelto il ramo sync: lì il registro delle proposte
+(`.melchior-access.log.d/`) va sul tuo GitHub privato con le note. Dentro ci sono il nome della nota, l'ora e il
+nome del computer. Serve a contare l'uso su tutti i tuoi computer: senza, una nota che usi solo sull'altro
+risulterebbe dormiente. I dettagli sono in [`ramo-sync.md`](ramo-sync.md).

@@ -33,6 +33,7 @@ import json
 import os
 import re
 import sys
+import unicodedata
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -49,6 +50,10 @@ _PIEGA = sys.platform in ("darwin", "win32")
 
 
 def piega(p: str) -> str:
+    """Il percorso come lo confronta il disco. Sul Mac un accento ha due forme (NFC e NFD) per lo stesso file: con
+    una sola delle due il divieto saltava (13/12/2026, #7523). Su Linux sono due file diversi, e restano due."""
+    if sys.platform == "darwin":
+        return unicodedata.normalize("NFC", p.casefold())
     return p.casefold() if _PIEGA else p
 
 

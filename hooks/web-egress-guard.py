@@ -180,7 +180,9 @@ MOTIVO_SEGRETO = ("L'indirizzo di un sito esterno contiene quello che sembra un 
 
 # I modelli di credential-leak-scanner.py che non chiedono su un link normale (4/12/2026, rilievo 16).
 SEGRETI_PRECISI = frozenset(("AWS Access Key", "GitHub Token", "GitHub PAT", "Slack Token", "Stripe Secret Key",
-                             "Anthropic API Key", "OpenAI Project/Org Key", "OpenAI Legacy API Key", "Private Key"))
+                             "Anthropic API Key", "OpenAI Project/Org Key", "OpenAI Legacy API Key", "Private Key",
+                             "Stripe Restricted Key", "GitLab Token", "npm Token", "SendGrid API Key",
+                             "Hugging Face Token"))
 
 
 def _modelli_segreti():

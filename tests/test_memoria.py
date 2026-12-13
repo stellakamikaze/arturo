@@ -42,7 +42,8 @@ Y16 un contratto solo (M1 del piano della memoria, 14/11/2026): melchior-postwri
     è fuori, docs/memoria.md esiste e i testi rimandano lì senza contraddirlo.
 Y17 accesa di default (M2, 14/11/2026), coi tre stati di impostazioni.json: senza file è accesa e il
     primo avvio lo dice una volta e scrive "accesa": true; con false resta spenta e muta; con true
-    niente avviso. Le altre impostazioni restano, un file illeggibile non si sovrascrive,
+    niente avviso. Le altre impostazioni restano. Un file illeggibile non si sovrascrive e tiene la memoria
+    spenta, l'avvio lo dice, e accendi o spegni ripartono tenendone una copia (#7523).
     ARTURO_MEMORIA decide senza scrivere.
 Y18 igiene (M5, 15/11/2026): `arturo memoria igiene` segna dormiente una nota mai proposta da 90 giorni
     solo se il registro delle proposte copre 90 giorni, la risveglia quando torna proposta, non cancella,
@@ -84,6 +85,10 @@ Y28 la lezione prima del comando (hooks/memory-comando.py, passo 8, 9/12/2026): 
 Y29 firma e comando vedono le stesse note del richiamo (11/12/2026, #7488): una nota nella memory/ di un
     progetto o in una cartella aggiunta parla, due note omonime di due progetti parlano entrambe, e una
     nota fuori da data/memory non entra nel registro degli accessi.
+Y30 chi riscrive una nota la legge tutta (13/12/2026, #7523): una scheda oltre 256 KB tiene la coda quando arriva
+    una decisione e quando l'igiene la segna dormiente; una scheda che non è UTF-8 non si riscrive.
+Y31 nessuna nota ne copre un'altra (13/12/2026, #7523): due `arturo memoria nota` insieme con lo stesso nome, una
+    sola si salva; tre archiviazioni dello stesso nome nello stesso giorno restano tre file.
 
 Sulle basi cbd8305 e aabe7fa ogni controllo deve fallire con un AssertionError che comincia con il
 suo codice. Con --avvelena il banco prova i suoi veleni: per Y08-Y20 una copia del
@@ -706,6 +711,9 @@ def test_y16(repo: Path) -> None:
             assert testo not in (repo / file).read_text(encoding="utf-8"), f"Y16 {file} dice ancora \"{testo}\""
     contratto = repo / "docs" / "memoria.md"
     assert contratto.is_file(), "Y16 manca docs/memoria.md, il contratto della memoria"
+    assert ".melchior-access.log.d" in (repo / "docs" / "ramo-sync.md").read_text(encoding="utf-8") \
+        and "ramo-sync.md" in contratto.read_text(encoding="utf-8").split(".melchior-access.log.d", 1)[1], \
+        "Y16 la guida non dice che col ramo sync il registro delle proposte va sul GitHub privato"
     testo = contratto.read_text(encoding="utf-8")
     for parola in ("name", "description", "type", "Anthropic", "telemetria", "melchior-notes.json", "remote privato"):
         assert parola in testo, f"Y16 docs/memoria.md non dice \"{parola}\""
@@ -762,8 +770,15 @@ def test_y17(repo: Path) -> None:
         # Un file illeggibile non si sovrascrive; ARTURO_MEMORIA decide senza scrivere.
         impostazioni.write_text("{rotto", encoding="utf-8")
         r = avvio()
-        assert r.returncode == 0 and "MEMORIA:" not in r.stdout, "Y17 con le impostazioni illeggibili l'avvio parla"
+        assert r.returncode == 0 and "non si legge" in r.stdout and "arturo memoria accendi" in r.stdout, \
+            f"Y17 con le impostazioni illeggibili l'avvio non lo dice: {r.stdout!r}"
+        assert not parla(), "Y17 con le impostazioni illeggibili la memoria si riaccende"
+        assert "non si legge" in lab.arturo("stato").stdout, "Y17 lo stato non dice che le impostazioni non si leggono"
+        assert lab.arturo("cartella", "aggiungi", str(lab.dir)).returncode == 2, "Y17 una cartella si aggiunge a un file rotto"
         assert impostazioni.read_text(encoding="utf-8") == "{rotto", "Y17 l'avvio sovrascrive impostazioni illeggibili"
+        assert lab.arturo("accendi").returncode == 0 and parla(), "Y17 accendi non riparte da impostazioni illeggibili"
+        copia = impostazioni.with_name("impostazioni.json.rotto")
+        assert copia.read_text(encoding="utf-8") == "{rotto", "Y17 accendi perde il file illeggibile"
         impostazioni.unlink()
         r = avvio(dict(lab.env, ARTURO_MEMORIA="0"))
         assert not r.stdout.strip() and not impostazioni.exists(), "Y17 con ARTURO_MEMORIA=0 l'avvio scrive o parla"
@@ -1540,12 +1555,83 @@ def test_y29(repo: Path) -> None:
         lab.chiudi()
 
 
+def test_y30(repo: Path) -> None:
+    presenti(repo, "Y30")
+    lab = Lab(repo)
+    try:
+        mem = lab.claude / "data" / "memory"
+        scheda = mem / "progetti" / "progetto-lungo.md"
+        scheda.parent.mkdir(parents=True)
+        corpo = "Una riga scritta a mano dalla persona, che deve restare.\n" * 5200
+        intera = f"---\nname: progetto-lungo\ndescription: prova\ntype: project\n---\n# lungo\n\n{corpo}ULTIMA RIGA\n"
+        assert len(intera) > 256 * 1024
+        scheda.write_text(intera, encoding="utf-8")
+        r = lab.arturo("scheda", "lungo", "--decisione", "Si stampa su carta riciclata.")
+        dopo = scheda.read_text(encoding="utf-8")
+        assert r.returncode == 0 and "carta riciclata" in dopo, f"Y30 la decisione non si scrive: {r.stdout} {r.stderr}"
+        assert "ULTIMA RIGA" in dopo and len(dopo) > len(intera), f"Y30 la scheda lunga perde la coda: {len(intera)} -> {len(dopo)}"
+        import time
+        from datetime import datetime, timedelta
+        vecchio = time.time() - 200 * 86400
+        os.utime(scheda, (vecchio, vecchio))
+        _log_accessi(lab, [((datetime.now() - timedelta(days=150)).isoformat(timespec="seconds"), "altra.md")])
+        lab.arturo("igiene")
+        segnata = scheda.read_text(encoding="utf-8")
+        assert "\ndormiente: " in segnata, "Y30 l'igiene non segna la scheda lunga"
+        assert "ULTIMA RIGA" in segnata, "Y30 l'igiene taglia la coda della scheda lunga"
+        grezza = intera[:200].encode("utf-8") + b"caff\xe8\n"
+        scheda.write_bytes(grezza)
+        r = lab.arturo("scheda", "lungo", "--decisione", "Un'altra decisione.")
+        assert r.returncode == 2 and scheda.read_bytes() == grezza, f"Y30 una scheda non UTF-8 si riscrive: {r.returncode}"
+    finally:
+        lab.chiudi()
+
+
+def test_y31(repo: Path) -> None:
+    presenti(repo, "Y31")
+    lab = Lab(repo)
+    try:
+        mem = lab.claude / "data" / "memory"
+        # I due processi si aspettano dopo aver passato i controlli, un passo prima del lucchetto.
+        passo = (
+            "import sys, time\nfrom pathlib import Path\nsys.path[:0] = [sys.argv[1] + '/bin', sys.argv[1] + '/hooks']\n"
+            "import memoria as m\nvero = m.ts.Lucchetto\nqui = Path(sys.argv[2])\n"
+            "class Insieme(vero):\n    def __enter__(self):\n        (qui / sys.argv[3]).write_text('')\n"
+            "        fine = time.time() + 15\n"
+            "        while len(list(qui.iterdir())) < 2 and time.time() < fine:\n            time.sleep(0.01)\n"
+            "        return super().__enter__()\n"
+            "m.ts.Lucchetto = Insieme\n"
+            "sys.exit(m.comando_nota(['--tipo', 'reference', '--nome', 'stessa', '--descrizione', 'prova', '--testo', sys.argv[3]]))\n")
+        segnali = lab.dir / "insieme"
+        segnali.mkdir()
+        giri = [subprocess.Popen([sys.executable, "-B", "-c", passo, str(lab.claude), str(segnali), t], env=lab.env,
+                                 cwd=str(lab.dir), stdout=subprocess.PIPE, stderr=subprocess.PIPE) for t in ("uno", "due")]
+        esiti = []
+        for p in giri:
+            p.communicate(timeout=60)
+            esiti.append(p.returncode)
+        assert sorted(esiti) == [0, 6], f"Y31 due note insieme con lo stesso nome: uscite {esiti}"
+        salvata = (mem / "reference" / "stessa.md").read_text(encoding="utf-8")
+        vince = ("uno", "due")[esiti.index(0)]
+        assert salvata.rstrip().endswith(vince), f"Y31 resta la nota rifiutata: {salvata!r}"
+        for testo in ("primo", "secondo", "terzo"):
+            r = lab.arturo("nota", "--tipo", "reference", "--nome", "ripetuta", "--descrizione", "prova", "--testo", testo)
+            assert r.returncode == 0, f"Y31 la nota {testo} non si salva: {r.stderr}"
+            assert lab.arturo("togli", "ripetuta").returncode == 0, f"Y31 la nota {testo} non si archivia"
+        tenute = sorted(f.read_text(encoding="utf-8").splitlines()[-1]
+                        for f in (mem / "_archive" / "reference").glob("ripetuta*.md"))
+        assert tenute == ["primo", "secondo", "terzo"], f"Y31 un'archiviazione ne copre un'altra: {tenute}"
+    finally:
+        lab.chiudi()
+
+
 TESTS = {"Y01": test_y01, "Y02": test_y02, "Y03": test_y03, "Y04": test_y04, "Y05": test_y05, "Y06": test_y06,
          "Y07": test_y07, "Y08": test_y08, "Y09": test_y09, "Y10": test_y10, "Y11": test_y11, "Y12": test_y12,
          "Y13": test_y13, "Y14": test_y14, "Y15": test_y15, "Y16": test_y16,
          "Y17": test_y17, "Y18": test_y18, "Y19": test_y19, "Y20": test_y20, "Y21": test_y21,
          "Y22": test_y22, "Y23": test_y23, "Y24": test_y24, "Y25": test_y25, "Y26": test_y26,
-         "Y27": test_y27, "Y28": test_y28, "Y29": test_y29}
+         "Y27": test_y27, "Y28": test_y28, "Y29": test_y29, "Y30": test_y30,
+         "Y31": test_y31}
 
 # I veleni: (codice, [(file, testo da cambiare, testo nuovo)], motivo atteso nel rosso). Ogni veleno
 # rompe una copia del repository nel punto che il controllo deve sorvegliare.
@@ -1578,9 +1664,15 @@ VELENI = (
      "non smista per type"),
     ("Y16", [("hooks/melchior_match.py", "            seguito = _FRA_VIRGOLETTE.sub('\"\"', seguito)", "            pass")],
      "sbaglia sulle liste fra quadre"),
-    ("Y17", [("hooks/melchior_match.py", "        return scelta\n    return True\n",
+    ("Y17", [("hooks/melchior_match.py", "        return scelta\n    return not impostazioni_illeggibili()\n",
               "        return scelta\n    return False\n")],
      "il default non è accesa"),
+    ("Y17", [("hooks/melchior_match.py", "    return not impostazioni_illeggibili()\n", "    return True\n")],
+     "non lo dice"),
+    ("Y30", [("bin/memoria.py", "prima = mm.leggi_intera(f)", "prima = leggi(f)")], "perde la coda"),
+    ("Y30", [("bin/memoria.py", "testo = mm.leggi_intera(p)", "testo = leggi(p)")], "l'igiene taglia"),
+    ("Y31", [("bin/memoria.py", "            if gia:\n", "            if False:\n")], "due note insieme"),
+    ("Y31", [("bin/memoria.py", "    while dest.exists():", "    if dest.exists():")], "ne copre un'altra"),
     ("Y17", [("hooks/melchior_match.py", "    if isinstance(dati.get(\"accesa\"), bool):\n        return None\n", "")],
      "torna a ogni avvio"),
     ("Y17", [("hooks/memory-autoload.py", "    if avviso:\n        print(avviso)\n", "")],

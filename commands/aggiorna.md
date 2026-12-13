@@ -66,6 +66,8 @@ senza firma: la verifica la fa Arturo, prima.
   (`impostazioni applica`). Con `APPLICATO` chiedi di riavviare Claude Code, poi `/novita`. Una riga
   `IMPOSTAZIONI DA DECIDERE` sotto dice quale voce è in conflitto, `IMPOSTAZIONI NON APPLICATE` perché l'unione non è
   riuscita: proponi `/setup`, che la decide con lei. Una riga
+  `IMPOSTAZIONI DA SCEGLIERE` dice che `/setup` non è finito e che permessi e regole di blocco non sono stati scritti:
+  proponi `/setup`, senza applicarli tu.
   `IMPOSTAZIONI TENUTE` dice quali preferenze restano della persona (barra, lingua, stile): dillo in una frase, col
   comando per prendere quelle di Arturo.
 - `AGGIORNAMENTO IN CORSO`: la chiusura di un'altra sessione sta già installando la versione nuova.

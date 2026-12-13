@@ -39,10 +39,12 @@ async function forma(tipo: string, value: string): Promise<string> {
   return `[REDATTO:${tipo} len=${value.length} sha256=${await hash8(value)}]`
 }
 
-async function replaceAsync(text: string, re: RegExp, fn: (m: RegExpExecArray) => Promise<string>): Promise<string> {
+async function replaceAsync(text: string, modello: RegExp, fn: (m: RegExpExecArray) => Promise<string>): Promise<string> {
+  // Una copia per chiamata: il modello è condiviso e fn si sospende, quindi due redazioni insieme si spostavano
+  // lastIndex a vicenda e un token restava in chiaro (revisione del 13/12/2026, #7523).
+  const re = new RegExp(modello.source, modello.flags)
   const parti: string[] = []
   let ultimo = 0
-  re.lastIndex = 0
   for (let m = re.exec(text); m !== null; m = re.exec(text)) {
     parti.push(text.slice(ultimo, m.index), await fn(m))
     ultimo = m.index + m[0].length

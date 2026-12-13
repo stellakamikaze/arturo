@@ -30,8 +30,8 @@ Il `/fine` scritto dalla persona è sempre completo e non ruota.
 ## FASE 0 · Sessione di prova
 
 Prima di tutto lancia `python3 ~/.claude/bin/prova.py --elimina; echo "rc=$?"`. Con `rc=0` la sessione è
-di prova (nome dato a mano con `prova-`, `--name` o `/rename`: regola nel metodo, #5877): salta tutte le
-fasi e chiudi con la riga che stampa. Con `rc=1` o `rc=2` prosegui dalla FASE 1.
+di prova (nome dato a mano con `prova-`, `--name` o `/rename`, e id registrato da chi l'ha lanciata: regola
+nel metodo, #5877): salta tutte le fasi e chiudi con la riga che stampa. Con `rc=1` o `rc=2` prosegui dalla FASE 1.
 
 ## FASE 1 · Inventario
 

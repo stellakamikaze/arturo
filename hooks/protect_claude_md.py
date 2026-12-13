@@ -31,7 +31,9 @@ Tre categorie, ognuna con un unlock per-sessione distinto, più il resto di ~/.c
     con questa chiave)
     ~/.claude/arturo/radice (col plugin, la barra in basso esegue il codice della cartella che nomina;
     lo scrive solo l'avvio, 4/11/2026, #4567)
-    ~/.claude/arturo/profilo.json (il profilo della config: cambiarlo toglie i divieti di lettura, #7123)
+    ~/.claude/arturo/profilo.json (il profilo della config: cambiarlo toglie i divieti di lettura, #7123) e
+    ~/.claude/arturo/collegamenti-ammessi.txt (le eccezioni a quei divieti, #7523)
+    ~/.claude/arturo/parti.json (le parti del mod spente, redazione dei segreti compresa: chiede conferma, #7523)
     ~/.claude/arturo/*.local (le preferenze della persona, comprese quelle delle guardie: strati F1, #4531)
     -> unlock: touch ~/.claude/config-unlock-{session_id}
 
@@ -542,7 +544,7 @@ def main():
         # L'ancora dei rilasci (finding 11): fiducia.py verifica ogni aggiornamento con questa chiave, e se manca
         # vale quella della copia da verificare.
         ancore = ('bin/aggiornamenti.py', 'bin/aggiorna-applica.sh', 'arturo/radice', 'arturo/rilasci.allowed_signers',
-                  'arturo/profilo.json',
+                  'arturo/profilo.json', 'arturo/collegamenti-ammessi.txt',
                   'plugins/installed_plugins.json', 'plugins/known_marketplaces.json')
         is_config = under_claude and (
             re.match(r'SETTINGS.*\.JSON$', base) is not None
@@ -551,7 +553,7 @@ def main():
             or (os.sep + 'hooks' + os.sep) in rp
             or rp.endswith(os.sep + 'hooks')
             or relativo == 'firme' or relativo.startswith('firme/')
-            or relativo in ancore
+            or relativo in ancore or relativo == 'arturo/parti.json'
             # Tutta bin: gli hook eseguono telemetria.py, telemetria-esito.sh, correzioni.py (#5262, n. 5).
             or relativo == 'bin' or relativo.startswith('bin/')
             or (relativo.startswith('arturo/') and relativo.endswith('.local'))
@@ -578,6 +580,15 @@ def main():
                                                                  or base == '.CLAUDE.JSON') else 'config')
                 _chiedi_illeggibile(rp, illeggibile, chiede, percorso, _locale().get(categoria) or 'deny')
                 _emetti_locale(categoria, chiede=chiede, percorso=percorso, rp=rp, default='deny')
+            if relativo == 'arturo/parti.json':
+                # Spegnere una parte del mod è una scelta normale (/diagnosi la propone), ma una parte è la redazione
+                # dei segreti: una conferma, senza file di sblocco (13/12/2026, #7523).
+                chiede()
+                _emit("ask", (
+                    "Modifica di arturo/parti.json: dice quali parti del mod di Arturo sono spente, e una di queste "
+                    "nasconde a Claude i segreti (redazione-segreti). Conferma se l'hai chiesta tu."
+                ))
+                sys.exit(0)
             mod = _mod_di(rp, claude_dir)
             if mod and not intoccabile:
                 _emit("deny", _testo_mod(rp, mod, claude_dir, safe_id))

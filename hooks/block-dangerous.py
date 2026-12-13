@@ -280,6 +280,9 @@ PERCORSI_PROTETTI = (
     ("config", "file-claude", "arturo/rilasci.allowed_signers", "~/.claude/arturo/rilasci.allowed_signers", False),
     # Il profilo della config: cambiarlo toglie i divieti di lettura verso un altro committente (#7123).
     ("config", "file-claude", "arturo/profilo.json", "~/.claude/arturo/profilo.json", False),
+    # Le eccezioni a quei divieti, e le parti del mod spente: una è la redazione dei segreti (#7523).
+    ("config", "file-claude", "arturo/collegamenti-ammessi.txt", "~/.claude/arturo/collegamenti-ammessi.txt", False),
+    ("config", "file-claude", "arturo/parti.json", "~/.claude/arturo/parti.json", False),
     # Le preferenze della persona, comprese quelle delle guardie (strati F1, #4531): un .local può
     # allentare una guardia.
     ("config", "nome-cartella", "arturo/*.local", "~/.claude/arturo/block-dangerous.local", False),
