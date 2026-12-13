@@ -13,6 +13,21 @@ modo di lavorare.
 
 ---
 
+## 2026-12-13 — Meno cose tue nelle segnalazioni e nei salvataggi
+
+**Cosa cambia**:
+- Una segnalazione con un messaggio d'errore intero non parte più da sola: Arturo te la mostra e aspetta il tuo sì.
+- Dal testo escono anche i nomi delle cartelle ("Clienti/Studio Rossi"), le password scritte come `DB_PASSWORD=` e i
+  documenti col nome tutto maiuscolo. Prima restavano.
+- Se chiudi la finestra durante `/setup`, il ritratto che Arturo ti ha proposto non finisce nel salvataggio automatico.
+- Un file scaricato mentre lavoravi, che Arturo non ha toccato, non compare più fra i materiali della sessione.
+
+**Da sapere**: se una cartella serve a capire il guasto, puoi lasciarla nel testo quando Arturo ti mostra l'anteprima.
+
+**Il principio dietro**: a chi ripara serve il guasto, non il nome dei tuoi clienti.
+
+---
+
 ## 2026-12-13 — Altri modi di perdere un file, ora con una domanda
 
 **Cosa cambia**: Arturo ti chiede conferma in altri casi che prima passavano in silenzio.

@@ -28,7 +28,7 @@ Ogni cosa ricordata è una nota: un file di testo con poche righe in testa e il 
   Claude. `arturo memoria scheda <progetto>` te la mostra.
 - Se chiudi una sessione senza `/fine`, Arturo salva da solo cosa stavi facendo: le ultime richieste,
   l'ultima risposta di Claude, i file scritti e il lavoro rimasto aperto. Non usa Claude e non decide niente:
-  legge solo la conversazione. Una richiesta o una risposta con dentro una password non viene copiata. Al
+  legge solo la conversazione, e salta quello che vi dite durante `/setup`. Una richiesta o una risposta con dentro una password non viene copiata. Al
   prossimo `/inizio` lo vedi in cima, e il primo `/fine` lo completa senza farne un doppione. Una sessione senza
   richieste né file non lascia niente, e a memoria spenta il salvataggio non parte.
 - Vale anche fuori da un progetto, per esempio dalla home o da una cartella di documenti. Quei lavori stanno in

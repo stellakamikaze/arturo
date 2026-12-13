@@ -115,13 +115,13 @@ di documenti ed email, indirizzi interni, nomi di file che dicono troppo. Lascia
 "un cliente" al posto del nome basta. Lo script toglie da solo cartelle personali, email, indirizzi
 web esterni, indirizzi IP (anche IPv6), nomi di computer della rete e `utente@computer`, nomi di documenti,
 telefoni, percorsi su dischi esterni, unità di rete e cloud (anche il nome dell'organizzazione in "OneDrive -
-Nome"), password e credenziali, IBAN e codici fiscali, e ferma i segreti. Una bozza oltre 16.000 caratteri si
+Nome"), le cartelle sotto la home, il nome del progetto nei percorsi di `~/.claude`, password e credenziali, IBAN e codici fiscali, e ferma i segreti. Una bozza oltre 16.000 caratteri si
 ferma in `prepara`, prima del sì: un errore lungo va nel pacchetto con `--errore`. Non riconosce un nome
 o un contenuto riservato: quello è il tuo lavoro.
 
 Se il problema ha un messaggio d'errore lungo (un traceback, l'uscita di un comando), non metterlo
 intero nella bozza: salvalo in un altro file temporaneo e passalo a `manda` con `--errore FILE`.
-Entra nel pacchetto tecnico. Prima rileggilo tu: se porta nomi, clienti o contenuti di lavoro, taglia quelle righe.
+Entra nel pacchetto tecnico, e la segnalazione aspetta il sì della persona (uscita 4). Prima rileggilo tu: se porta nomi, clienti o contenuti di lavoro, taglia quelle righe.
 
 Il titolo dice il fatto in poche parole comuni: "/fine si ferma al commit", non "Bug", e non
 "commit-secret-gate.py dà scansione-fallita".
@@ -172,7 +172,7 @@ ritirala." Poi torna al lavoro. Altre due righe possibili, sempre con uscita 0:
 bozza e rilancia `manda`.
 
 **Uscita 4**: serve il sì della persona. La riga `DOMANDA:` dice perché: modo manuale, avviso non ancora letto,
-un nome di documento da controllare, tetto di dieci in un giorno. Sopra c'è l'anteprima. Vai al Passo 5.
+un nome di documento da controllare, un messaggio d'errore intero (`--errore`), tetto di dieci in un giorno. Sopra c'è l'anteprima. Vai al Passo 5.
 
 **Uscita 1**: il server l'ha rifiutata. Riporta l'errore e proponi il canale `web` o `email` (Passo 5).
 

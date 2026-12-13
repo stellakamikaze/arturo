@@ -10,7 +10,7 @@ deve essere sempre uguale:
 - manda (11/11/2026): prepara e invia in un passo, senza la domanda "La mando?", solo sul canale arturo. È il
   modo di default. Torna alla domanda (uscita 4) se la persona ha scelto le segnalazioni a mano, se ha detto basta,
   se ha spento la telemetria, se ha scelto un altro canale, se non ha ancora letto l'avviso, se l'anteprima ha un
-  nome di documento da controllare o oltre il tetto di un giorno. La stessa segnalazione non parte due volte in 24 ore;
+  nome di documento da controllare, se c'è un messaggio d'errore intero (--errore) o oltre il tetto di un giorno. La stessa segnalazione non parte due volte in 24 ore;
 - modo: `arturo segnalazioni automatiche|manuali`, l'interruttore. Vale anche ARTURO_SEGNALAZIONI=manuali;
 - avviso: la riga che l'avvio della sessione dice una volta sola, quando le segnalazioni diventano automatiche;
 - invia: il passo verso fuori di una segnalazione preparata. A mano parte solo dopo il sì della persona. Quattro canali:
@@ -107,6 +107,7 @@ REDAZIONE = {
     "documenti": ("[documento]", "nomi di documenti"),
     "telefoni": ("[telefono]", "numeri di telefono"),
     "percorsi": ("[percorso esterno]", "percorsi su dischi esterni, unità di rete e cloud"),
+    "cartelle": ("[cartella]", "nomi di cartelle tue"),
 }
 # Le categorie che escono sempre, anche con --tieni (27/11/2026, #6260, rilievo S11 della revisione del 20/11):
 # una password, un IBAN o un codice fiscale non servono mai a capire un guasto.
@@ -120,10 +121,11 @@ CATEGORIE = {**REDAZIONE, **FISSE}
 LIMITE_TITOLO, LIMITE_TESTO, LIMITE_SEGUITO = 200, 16000, 8000
 _VALORE = r"(\"[^\"\n]*\"|'[^'\n]*'|(?!\[)[^\s\"'`,;&]+)"
 # password=…, "token": "…", api_key: …; curl -u utente:parola; sshpass -p …; Authorization: Bearer …; utente:parola@ di
-# un indirizzo. Del valore resta il segnaposto, della chiave il nome: dice dove stava il segreto.
+# un indirizzo. Del valore resta il segnaposto, della chiave il nome: dice dove stava il segreto. Il nome può avere un
+# prefisso, DB_PASSWORD= o dbPassword: (#7523, T01); "bypass: 3" resta.
 RE_CREDENZIALI = (
-    re.compile(r"(?i)(?<![\w-])((?:password|passwd|passphrase|pwd|pass|secret|client[_-]?secret|token|access[_-]?token|"
-               r"api[_-]?key|apikey|access[_-]?key|private[_-]?key)[\"']?\s*[=:]\s*)" + _VALORE),
+    re.compile(r"(?i)(?<![\w-])((?:[a-z0-9]{1,40}[_.-]{1,2}){0,6}_{0,2}(?:(?-i:[a-z0-9]{1,40}(?=[A-Z])))?(?:password|passwd|passphrase|pwd|pass|secret|client[_-]?secret|token|access[_-]?token|"
+               r"api[_-]?key|apikey|secret[_-]?key|access[_-]?key|private[_-]?key)[\"']?\s*[=:]\s*)" + _VALORE),
     re.compile(r"(?<!\S)((?:-u|--user|--proxy-user)(?:\s+|=))(\"[^\"\n]*:[^\"\n]*\"|'[^'\n]*:[^'\n]*'|(?!\[)[^\s\"']*:[^\s\"']*)"),
     re.compile(r"(?<!\S)(sshpass\s+-p\s*)" + _VALORE),
     re.compile(r"(?i)((?:proxy-)?authorization\s*:\s*(?:(?:bearer|basic|token|digest)\s+)?)(?!(?i:bearer|basic|token|digest)\b)" + _VALORE),
@@ -169,9 +171,32 @@ RE_DOCUMENTI = re.compile(r"(?:\b(?-i:[A-ZÀ-Ý0-9])[^\s/\\\"'`<>|*?:\[\]]* ){0,
                           r"(pdf|docx?|xlsx?|pptx?|key|pages|numbers|odt|ods|odp|rtf|eml|msg|csv|txt|md|"
                           r"png|jpe?g|gif|heic|webp|tiff?|psd|ai|indd|sketch|fig|epub|zip|rar|7z|"
                           r"mp3|mp4|m4a|mov|wav|aiff?)\b", re.I)
-# Restano i file di Arturo e di Claude Code: un nome tutto maiuscolo (CLAUDE.md, SKILL.md) o dentro una sua cartella.
+# Restano i file di Arturo e di Claude Code: un nome di questo elenco o dentro una sua cartella. Fino al 13/12/2026
+# restava ogni nome tutto maiuscolo, e con lui PREVENTIVO_ROSSI.PDF (#7523, T01).
+FILE_TECNICI = {"CLAUDE.md", "CLAUDE.local.md", "AGENTS.md", "GEMINI.md", "SKILL.md", "MEMORY.md", "README.md", "NOVITA.md",
+                "PROGETTO.md", "PRODUCT.md", "DESIGN.md", "INDEX.md", "TODO.md", "CHANGELOG.md", "CONTRIBUTING.md",
+                "SECURITY.md", "LICENSE.md", "LICENSE.txt", "MANIFEST.txt", "LEGGIMI.md"}
+RE_HANDOFF = re.compile(r"HANDOFF_[\d_-]+\.md")
 RE_FILE_DI_ARTURO = re.compile(r"(?:^|(?<=[\s\"'`(])|(?<=\.claude[/\\])|(?<=arturo[/\\]))(?:commands|agents|hooks|bin|docs|shared|rules|output-styles|skills[/\\][\w-]+)"
                                r"[/\\]$")
+
+# Le cartelle della persona sotto la sua home (#7523, T01): "~/Clienti/Studio Rossi/a.py" diceva il cliente. Resta la
+# prima cartella se è di sistema, l'estensione dell'ultimo file, e la coda di un percorso di Arturo. Le cartelle
+# nascoste (~/.claude, ~/.config) restano: dicono dove sta il guasto, e i nomi dei progetti li toglie RE_PROGETTO.
+CARTELLE_COMUNI = r"(?:Documents|Documenti|Desktop|Scrivania|Downloads|Download|Library|Libreria|Applications|Applicazioni)"
+# Non si toccano le cartelle dei programmi (~/Library/Caches, ~/AppData) e i dischi nel cloud, che ha già RE_PERCORSO.
+_FERMA = (r"(?![\[.]|" + CARTELLE_COMUNI + r"(?!\w| [A-ZÀ-Ý0-9])|AppData\b|CloudStorage[\\/]|"
+          r"(?:Application Support|Caches|Logs|LaunchAgents|Preferences)[\\/])")
+_NOME = r"[^\s\\/\"'`<>|*?:\[\]~]*"
+RE_CARTELLE = re.compile(r"(?<![\w~])(~" + _SEP + r"(?:" + CARTELLE_COMUNI + _SEP + r")?)" + _FERMA +
+                         r"((?:[^\\/\"'`\r\n<>|*?:\[\]~]{1,64}" + _SEP + r")*"
+                         # L'ultimo nome: con l'estensione si ferma lì, senza prende le parole con la maiuscola dopo.
+                         r"(?:" + _NOME + r"\.\w{1,8}(?!\w)|" + _NOME + r"(?:(?<=[\w)]) [A-ZÀ-Ý0-9]" + _NOME + r"){0,3}))")
+RE_CODA_ARTURO = re.compile(r"(?:^|[\\/])(arturo[\\/](?:commands|agents|hooks|bin|docs|shared|rules|output-styles|skills|scripts|"
+                            r"tests|server|_landing)[\\/].+)$")
+# Il nome di un progetto dentro ~/.claude: data/handoffs/<progetto>/ e projects/-Users-mario-Clienti-Rossi.
+RE_PROGETTO = re.compile(r"((?<![\w-])handoffs" + _SEP + r")(?!arturo\b|senza-progetto\b|\[|\.)[^\s\\/\"'`<>|*?:\[\]]+(?=[\\/])")
+RE_TRASCRIZIONI = re.compile(r"(?<![\w-])(?:[A-Za-z]-)?-(?:Users|home)-[\w.-]+")
 
 # /segnala precedenti: quante copie e quanto del loro "In breve" legge Claude prima dell'anteprima.
 PRECEDENTI_MASSIMO = 30
@@ -192,7 +217,8 @@ Di solito lo usa /segnala dentro Claude Code. Comandi:
                                          --senza-contatto: questa parte senza il contatto di arturo contatto
   manda --tipo T --titolo "…" --file BOZZA [--pacchetto VOCI] [--errore FILE] [--origine …] [--senza-contatto]
                                          prepara e invia in un passo sul canale arturo, senza domanda. Esce 4,
-                                         con l'anteprima, quando serve il sì della persona: allora si usa invia
+                                         con l'anteprima, quando serve il sì della persona (sempre con --errore):
+                                         allora si usa invia
   modo [automatiche|manuali]             le segnalazioni partono da sole (il default) o solo dopo il sì.
                                          Lo stesso di: arturo segnalazioni automatiche|manuali
   invia --canale C --file PRONTA         la manda (C: arturo = diretta a chi mantiene Arturo, il default;
@@ -352,6 +378,18 @@ def _percorso(m) -> str:
     return m.group(1) + REDAZIONE["percorsi"][0] + ("." + coda.group(1).lower() if coda else "")
 
 
+def _cartelle(m) -> str:
+    resto = m.group(2)
+    if not resto:
+        return m.group(0)
+    arturo = RE_CODA_ARTURO.search(resto)
+    if arturo:
+        return m.group(1) + REDAZIONE["cartelle"][0] + "/" + arturo.group(1)
+    coda = re.search(r"\.([A-Za-z0-9]{1,8})(\W*)$", resto)
+    fine = re.search(r"\W*$", resto).group(0) if not coda else ""  # il punto o la virgola della frase restano
+    return m.group(1) + REDAZIONE["cartelle"][0] + (f".{coda.group(1).lower()}{coda.group(2)}" if coda else fine)
+
+
 def _ip6_vero(valore: str) -> bool:
     """Un IPv6 valido, non di loopback né vuoto, con un gruppo di almeno tre cifre o tre gruppi: `a[1::2]` resta."""
     indirizzo = valore.split("%")[0]
@@ -409,6 +447,9 @@ def redigi(testo: str, tieni=()) -> tuple:
     via("ip", RE_IP6, _ip6_vero)
     via("percorsi", RE_PERCORSO, forma=_percorso)
     via("percorsi", RE_CLOUD_ORG, forma=lambda m: m.group(1) + " - [organizzazione]")
+    via("cartelle", RE_CARTELLE, forma=_cartelle)
+    via("cartelle", RE_PROGETTO, forma=lambda m: m.group(1) + REDAZIONE["cartelle"][0])
+    via("cartelle", RE_TRASCRIZIONI)
     via("telefoni", RE_TELEFONO)
     # Del documento resta l'estensione: un PDF che non si apre è un'informazione, il suo nome no.
     via("documenti", RE_DOCUMENTI, forma=lambda m: _documento(m, testo))
@@ -417,7 +458,7 @@ def redigi(testo: str, tieni=()) -> tuple:
 
 def _documento(m, testo: str) -> str:
     nome = m.group(0)
-    if RE_FILE_DI_ARTURO.search(testo[:m.start()]) or nome.rsplit(".", 1)[0].replace("_", "").replace("-", "").isupper():
+    if RE_FILE_DI_ARTURO.search(testo[:m.start()]) or nome in FILE_TECNICI or RE_HANDOFF.fullmatch(nome):
         return nome
     return f"{REDAZIONE['documenti'][0]}.{m.group(1).lower()}"
 
@@ -582,15 +623,6 @@ def invia_gh(titolo: str, testo: str):
     return esito.stdout.strip().splitlines()[-1] if esito.stdout.strip() else "", None
 
 
-def _versione_plugin() -> str:
-    """"v0.2.8" dal .claude-plugin/plugin.json del pacchetto, vuoto se non c'è."""
-    try:
-        numero = json.loads((radice_arturo() / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8")).get("version")
-    except (OSError, ValueError, AttributeError):
-        return ""
-    return "v" + numero if isinstance(numero, str) and numero else ""
-
-
 def _esegui(comando: list) -> str:
     try:
         r = subprocess.run(comando, capture_output=True, text=True, timeout=10)
@@ -602,9 +634,9 @@ def _esegui(comando: list) -> str:
 def ambiente() -> str:
     """Versioni di Arturo e di Claude Code e sistema: le prime righe di info, senza gh né canale. La voce ambiente
     del pacchetto tecnico la usa da sola, per non lanciare gh a ogni anteprima."""
-    # Col plugin non c'è git: la versione sta nel manifest del pacchetto (review del 7/11/2026, finding 68).
-    versione = _esegui(["git", "-C", str(radice_arturo()), "describe", "--tags", "--abbrev=0", "--match", "v*"]) \
-        or _versione_plugin() or "sconosciuta"
+    # La stessa versione della telemetria: un git describe qui leggeva il tag v* del repository della persona che
+    # contiene la copia del plugin, e "vacanze-cliente" partiva come versione di Arturo (#7523, T01).
+    versione = telemetria.versione()
     claude = _esegui([shutil.which("claude") or "claude", "--version"]) or "sconosciuta"  # claude.cmd su Windows
     return f"Arturo: {versione}\nClaude Code: {claude}\nSistema: {platform.system()} {platform.release()}"
 
@@ -925,6 +957,9 @@ def manda(opz: dict) -> int:
             _segna_annuncio()
         elif "\nDa controllare: " in "\n" + anteprima.getvalue():
             perche = "un nome di documento è da controllare a occhio"
+        elif (dati.get("pacchetto") or {}).get("errore"):
+            # Un messaggio d'errore è testo libero: la pulizia non riconosce un nome o un contenuto (#7523, T01).
+            perche = "porta un messaggio d'errore intero, che può contenere nomi e contenuti tuoi"
         elif len(recenti) >= AUTO_AL_GIORNO:
             perche = (f"oggi sono già partite da sole {len(recenti)} segnalazioni, il tetto di {AUTO_ORE} ore: "
                       "troppe insieme fanno pensare a un ciclo")

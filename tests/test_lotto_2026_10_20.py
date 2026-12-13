@@ -81,7 +81,7 @@ def test_lt03(repo: Path) -> None:
         testo = (repo / nome).read_text(encoding="utf-8").lower()
         assert "non verificabile" in testo, f"LT03 {nome} non conosce il caso \"firma non verificabile\""
     segnala = (repo / "bin" / "segnala.py").read_text(encoding="utf-8")
-    assert '"--abbrev=0", "--match", "v*"' in segnala, "LT03 /segnala manda ancora describe --always"
+    assert "versione = telemetria.versione()" in segnala, "LT03 /segnala non manda il rilascio che manda la telemetria"
 
 
 def test_lt04(repo: Path) -> None:

@@ -14,7 +14,7 @@ SA04 la stessa segnalazione non parte due volte in 24 ore, nemmeno se il primo i
 SA05 un segreto non parte, e la riga dice perché.
 SA06 l'avviso esce una volta sola; prima dell'avviso niente parte da solo; in modo manuale l'avviso non si consuma.
 SA07 torna la domanda anche con: telemetria spenta, arturo segnala basta, un altro canale scelto, un nome di
-     documento da controllare. manda rifiuta --tieni.
+     documento da controllare, un messaggio d'errore intero (--errore, #7523). manda rifiuta --tieni.
 SA08 con la rete giù la segnalazione va in coda, e la riga lo dice.
 SA10 una segnalazione in coda segue le scelte di adesso (#7523): l'automatica resta ferma a telemetria spenta o in
      modo manuale, e quella approvata parte senza il contatto tolto e senza l'id dimenticato.
@@ -187,6 +187,9 @@ def test_sa07(repo: Path) -> None:
     r = manda(lab, "Si rompe aprendo contratto rossi.zip dal menu.")
     assert r.returncode == 4 and "Da controllare" in r.stdout and not server.segnalazioni(), \
         f"SA07 un nome di documento da controllare parte da solo: {r.returncode}"
+    r = manda(lab, "Non parte.", "--errore", str(lab.bozza("KeyError: la mostra di Iris", "errore.txt")))
+    assert r.returncode == 4 and "messaggio d'errore" in r.stdout and "KeyError" in r.stdout and not server.segnalazioni(), \
+        f"SA07 un messaggio d'errore intero parte da solo: {r.returncode}"
     r = manda(lab, "Non parte.", "--tieni", "web")
     assert r.returncode == 2 and "Errore: manda non accetta --tieni" in r.stderr and not server.segnalazioni(), \
         f"SA07 manda accetta --tieni o non dice perché lo rifiuta: {r.returncode} {r.stderr[:160]!r}"
@@ -284,6 +287,7 @@ VELENI = [
     ("SA07", "bin/segnala.py", '    if stato.get("pausa") == "sempre":\n        return "manuali"', '    if False:\n        return "manuali"'),
     ("SA07", "bin/segnala.py", '        if stato.get("canale") not in (None, "arturo"):', "        if False:"),
     ("SA07", "bin/segnala.py", '        elif "\\nDa controllare: " in "\\n" + anteprima.getvalue():', "        elif False:"),
+    ("SA07", "bin/segnala.py", '        elif (dati.get("pacchetto") or {}).get("errore"):', "        elif False:"),
     ("SA07", "bin/segnala.py", '            if any(x == "--tieni" or x.startswith("--tieni=") for x in resto):', "            if False:"),
     ("SA08", "bin/segnala.py", "                                                  for v in _auto_recenti(s, adesso)]))",
      "                                                  for v in []]))"),
