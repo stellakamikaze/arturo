@@ -425,8 +425,7 @@ VELENI = (
     ("PP09", "bin/impacchetta.py", 'CONFIG_IN_USO = "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"', 'CONFIG_IN_USO = "$HOME/.claude"',
      "non trova il codice"),
     ("PP10", "bin/sandbox.py", "            valore = in_orsa(valore)\n", "            pass\n", "indica ~/.claude"),
-    ("PP07", "README.md", "claude plugin uninstall arturo@arturo\nclaude plugin marketplace remove arturo\n",
-     "claude plugin marketplace remove arturo\n", "non dice"),
+    ("PP07", "README.md", '/bin/arturo" lascia\n', '/bin/arturo" aiuto\n', "non dice"),
 )
 
 

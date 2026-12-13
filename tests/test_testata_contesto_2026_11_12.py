@@ -5,7 +5,8 @@
 TC01 `arturo contesto <slug> --json` dà le fonti nell'ordine di lettura (istruzioni di tutte le sessioni,
      indice della memoria, istruzioni del progetto, scheda, quadro di /inizio, ultimo handoff, note
      collegate), ognuna col suo file, i caratteri giusti e le prime righe.
-TC02 il nome alternativo della scheda (`alias:`) porta al progetto vero: "volta" apre herdr-arturo.
+TC02 il nome alternativo della scheda (`alias:`) porta al progetto vero: "volta-celeste" apre herdr-arturo
+     (non "volta", che è anche il titolo della scheda).
 TC03 un progetto che non esiste dà un JSON valido con un avviso e le fonti assenti segnate "presente": false.
 TC04 il comando non scrive: l'albero della HOME di prova è identico prima e dopo.
 TC05 titolo-sessione.py legge le due righe del modello (TITOLO: e ADESSO:); la sintesi ha da 2 a 5
@@ -217,9 +218,9 @@ def prova(repo: Path) -> dict:
                 esiti["TC01"] = f"titolo del progetto: {d['progetto']}"
             else:
                 esiti["TC01"] = None
-        d, r = lab.contesto("volta", "--json")
+        d, r = lab.contesto("volta-celeste", "--json")
         esiti["TC02"] = None if d and d["progetto"]["slug"] == "herdr-arturo" and any(f["id"] == "scheda" and f["presente"] for f in d["fonti"]) \
-            else f"l'alias volta non porta a herdr-arturo: {d and d['progetto']}"
+            else f"l'alias volta-celeste non porta a herdr-arturo: {d and d['progetto']}"
         d, r = lab.contesto("non-esiste-proprio", "--json")
         if not d:
             esiti["TC03"] = f"niente JSON per un progetto che non c'è: rc {r.returncode}"
