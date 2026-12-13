@@ -400,6 +400,9 @@ export function archivio(db, { interne = [] } = {}) {
           .map(({ valore, n }) => ({ valore, n }));
         return {
           installazione, prima, ultima, versione, sistema,
+          // Se è una macchina di chi mantiene Arturo, per la pagina privata (13/12/2026, #7503): l'elenco vive solo qui.
+          // Senza elenco il campo manca, e la pagina usa il suo: un "false" a tutte le direbbe di altri.
+          ...(fuori.length ? { interna: fuori.includes(installazione.slice(0, 8)) } : {}),
           giorniAttivi: miei.filter((g) => g.persona).length,
           sessioni: miei.reduce((s, g) => s + g.sessioni, 0),
           perGiorno: miei.map(({ giorno, sessioni, persona }) => ({ giorno, sessioni, persona: Boolean(persona) })),
