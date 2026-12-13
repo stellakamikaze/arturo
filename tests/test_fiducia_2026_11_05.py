@@ -726,7 +726,8 @@ def casi_cli(repo: Path, tmp: Path, chiavi: dict, solo: str | None) -> list:
         copia = Path(str(dopo.get("installPath") or tmp / "manca"))
         deriva = esegui([sys.executable, copia / "hooks" / "deriva.py", r.orsa], env=r.env)
         giro = r.aggiorna()
-        if vista.stdout.strip() != "plugin-v0.4.0" or prima != sha1 or p.returncode != 0 \
+        # /novita e sync-config.sh leggono il tag dall'ultima riga: prima ci sono le righe COSA ARRIVA (#7523, P08).
+        if vista.stdout.strip().split("\n")[-1] != "plugin-v0.4.0" or "COSA ARRIVA: " not in vista.stdout or prima != sha1 or p.returncode != 0 \
                 or not p.stdout.startswith("APPLICATO: plugin-v0.4.0") or dopo.get("gitCommitSha") != sha2 \
                 or dopo.get("version") != "0.4.0" or deriva.stdout.strip() or not giro.stdout.startswith("GIÀ AGGIORNATO"):
             rossi.append(f"FD09 vX → vY: verifica {vista.stdout.strip()!r}, rc {p.returncode}, installato "
@@ -1002,7 +1003,7 @@ VELENI = [
      "        controllo = fiducia.controlla(albero, orsa)\n        if False:"),
     ("FD19", "bin/impacchetta.py", "        rc = dal_tag(argomenti)\n", "        rc = -1\n"),
     ("FD19", "bin/impacchetta.py", "    if firmato and not (cartella / fiducia.FIRMA).is_file():", "    if False:"),
-    ("FD20", "bin/aggiornamenti.py", '        riga = impostazioni_indietro(Path(percorso), orsa) if percorso', '        riga = "" if percorso'),
+    ("FD20", "bin/aggiornamenti.py", '        riga = impostazioni_indietro(Path(percorso), orsa, solo_verifica) if percorso', '        riga = "" if percorso'),
     ("FD20", "bin/aggiornamenti.py", '    riga = "" if stato.get("compromesso") else impostazioni_indietro(', '    riga = "" if True else impostazioni_indietro('),
     ("FD20", "bin/aggiornamenti.py", '    if controllo["firma"] != "ok" or controllo["cambiati"] or controllo["mancano"]:\n        return ""',
      '    if controllo["firma"] != "ok":\n        return ""'),

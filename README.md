@@ -24,7 +24,7 @@ Se arrivi qui per la prima volta, queste sei righe bastano per decidere. Ognuna 
 - **Per chi è.** Per chi scrive, cerca, organizza e consegna lavori fatti di parole e documenti, e non programma ([Per chi è](#per-chi-è)).
 - **Come si installa.** Apri Claude Code e incolla una frase. Claude fa il resto e chiede un sì a ogni passo ([Installazione](#installazione)).
 - **Il primo comando.** `/setup`, una volta sola. Poi `/inizio` quando cominci a lavorare e `/fine` quando smetti ([Il primo comando](#il-primo-comando)).
-- **Come si toglie.** Con tre comandi. I tuoi file restano sul tuo computer ([Come si toglie](#come-si-toglie)).
+- **Come si toglie.** Con un comando. I tuoi file restano sul tuo computer ([Come si toglie](#come-si-toglie)).
 - **Cosa esce dal tuo computer.** La conversazione va ad Anthropic, come sempre con Claude Code. A chi mantiene Arturo arrivano nomi di comandi e numeri, mai i tuoi testi, e si spegne con un comando ([Cosa esce dal tuo computer](#cosa-esce-dal-tuo-computer)).
 
 ---
@@ -164,7 +164,7 @@ python3 "$(cat ~/.claude/arturo/radice)/bin/arturo" lascia
 Ti mostra cosa farà e chiede conferma. Toglie da `settings.json` le voci che ha scritto Arturo: i permessi, le regole di blocco, la barra in basso, lo stile e la sandbox, se l'aveva accesa lui. Le voci che avevi prima tornano, quelle che hai cambiato o aggiunto tu restano. Poi toglie il plugin e l'indirizzo da cui Claude Code lo scaricava.
 
 - Per vedere prima cosa farebbe, aggiungi `--prova` in fondo alla riga: non cambia niente.
-- **Non togliere Arturo solo con `claude plugin uninstall`.** `/setup` dà a Claude permessi larghi, perché le guardie di Arturo li controllano. Senza Arturo resterebbero i permessi senza le guardie.
+- **Non togliere Arturo solo con `claude plugin uninstall`, e non spegnerlo dal menu `/plugin`.** `/setup` dà a Claude permessi larghi, perché le guardie di Arturo li controllano. Senza Arturo resterebbero i permessi senza le guardie. Se vuoi solo spegnerlo, prima chiedi a Claude di lanciare `arturo impostazioni togli`.
 - La copia di `settings.json` di prima resta in `~/.claude/settings.json.prima-di-lasciare`.
 
 **Cosa resta.** Restano i file che sono tuoi: i todo, la memoria e i riepiloghi in `~/.claude/data`, le tue aggiunte in `~/.claude/personale`, il tuo `~/.claude/CLAUDE.md` e le skill che hai creato in `~/.claude/skills`. Claude Code continua a funzionare, senza Arturo. Se non ti servono, cancella queste cartelle a mano, insieme a `~/.claude/arturo`. Se in `/setup` hai detto sì al comando breve, nel profilo della shell resta una riga `alias arturo=`: il comando ti dice dove, e la togli con un editor di testo.
