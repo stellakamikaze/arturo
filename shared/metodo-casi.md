@@ -10,6 +10,7 @@ leggi la sezione che serve prima di iniziare.
 - Una cattura dello schermo del Mac (`screencapture`) fa chiedere a macOS il permesso di registrare schermo e audio. Per vedere un documento usa prima `qlmanage -t` o il PDF. Se la cattura serve davvero, dillo prima in una riga, col motivo e col permesso che macOS chiederà.
 - Un'interfaccia che costruisci o tocchi (pagina, dashboard, form) passa prima dal controllo di `$ARTURO_CODICE/shared/regole-interfaccia.md`: copre ciò che Impeccable e Hallmark non dicono, e vale anche senza di loro.
 - Un diagramma dentro una pagina, un documento o una presentazione (schema, flusso, architettura, grafico) lo disegni con la skill `diagram-design`. Una figura che mostra un sistema come un oggetto fisico, isometrica o interattiva, la costruisci con la skill `anatomy`, mai per schemi, flussi, architetture o grafici. Le due skill arrivano con Arturo (`$ARTURO_CODICE/docs/diagram-design.md`).
+- Prima di scegliere con cosa costruire una pagina, un diagramma, un grafico o un'immagine leggi `$ARTURO_CODICE/shared/libreria-visiva.md`: strumenti, repository, catene e spunti, con licenza e cosa esce dal computer.
 
 ## Ordine di elenchi e tabelle
 
