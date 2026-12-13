@@ -1,8 +1,16 @@
 # Privacy: cosa raccoglie Arturo e cosa puoi fare
 
-Arturo manda a chi lo mantiene pochi dati d'uso, per capire dove le persone si bloccano e correggerlo.
-Questa pagina dice chi tiene quei dati, quali sono, per quanto restano e come li cancelli.
-L'elenco esatto degli eventi sta nell'Impegno 3 del [README](../README.md#impegni) e nel codice di `bin/telemetria.py`.
+Questa pagina dice quali dati manda Arturo a chi lo mantiene, chi li tiene, per quanto restano e come li cancelli.
+
+## In breve
+
+- **Gli eventi d'uso** dicono quali parti di Arturo usi e dove qualcosa si ferma. Sono nomi di Arturo, esiti e numeri in fasce, mai prompt, risposte, file tuoi, percorsi o nomi. In un'installazione nuova partono solo dopo il tuo sì in `/setup`.
+- **Le segnalazioni** sono testi che Claude scrive quando qualcosa di Arturo si inceppa. Partono da sole, e Claude ti dice subito cosa è partito e come ritirarlo. Con `arturo segnalazioni manuali`, o a telemetria spenta, partono solo dopo il tuo sì.
+- **Il tuo nome e la tua email** partono con le segnalazioni, solo se li hai dati tu.
+- **Non sono dati anonimi**, perché ogni installazione ha un id che resta lo stesso. Sul server restano 12 mesi.
+- **Li controlli tu**: `arturo telemetria mostra` fa vedere cosa parte, `arturo telemetria spegni` ferma gli eventi, `arturo telemetria dimentica` cancella dal server quello che è arrivato. Puoi chiederlo a Claude con parole tue.
+
+Il resto della pagina spiega ogni voce, e racconta anche cosa Arturo legge sul tuo computer senza mandarlo a chi lo mantiene.
 
 ## Chi tiene i dati
 
@@ -16,7 +24,7 @@ Ogni dato ha la sua base giuridica (art. 6, par. 1 del GDPR):
 | Dato | Base giuridica | Come la fermi |
 |---|---|---|
 | Eventi d'uso | Il tuo consenso (lett. a): `/setup` te lo chiede, e fino alla tua risposta gli eventi restano in coda sul tuo computer. Col no la telemetria si spegne e la coda si cancella (dal 19/11/2026) | Ritiri il consenso quando vuoi con `arturo telemetria spegni` |
-| Eventi d'uso di un'installazione di prima del 19/11/2026 | Il legittimo interesse (lett. f) di chi mantiene Arturo a migliorare uno strumento che usi: gli eventi partivano già prima della domanda | Ti opponi quando vuoi con `arturo telemetria spegni` |
+| Eventi d'uso di un'installazione di prima del 19/11/2026 | Il legittimo interesse (lett. f) di chi mantiene Arturo a migliorare uno strumento che usi: gli eventi partivano già prima della domanda. Se dici sì alla domanda sui dati nuovi, da lì vale il tuo consenso | Ti opponi quando vuoi con `arturo telemetria spegni` |
 | Segnalazioni che partono da sole, col pacchetto tecnico | Il legittimo interesse (lett. f) di chi mantiene Arturo a sapere dei guasti per correggerli. Per questo il testo passa dalla pulizia e Claude ti dice subito cosa è partito | Ti opponi con `arturo segnalazioni manuali`: da allora ogni segnalazione parte solo col tuo sì |
 | Contatto di chi segnala | Il tuo consenso (lett. a): il nome e l'email li dai tu | Ritiri il consenso con `arturo contatto togli` |
 | Feedback dal sito | Il tuo consenso (lett. a): il messaggio lo mandi tu | Lo fai cancellare quando vuoi, scrivendo all'indirizzo qui sopra |
@@ -24,7 +32,7 @@ Ogni dato ha la sua base giuridica (art. 6, par. 1 del GDPR):
 
 Il ritiro del consenso non tocca quello che è già partito prima: per cancellarlo vale "Cancellazione" in [I tuoi diritti](#i-tuoi-diritti).
 Il ritratto di `/setup`, lo storico delle chat, l'intervista, gli spazi e la revisione restano sul tuo computer e non arrivano a chi mantiene Arturo: le sezioni qui sotto dicono cosa leggono.
-Quando cambia cosa esce, Arturo te lo dice alla prima sessione dopo l'aggiornamento, prima di mandare i dati nuovi.
+Quando Arturo vuole mandare un tipo di dato nuovo te lo chiede alla prima sessione dopo l'aggiornamento, e quel dato parte solo dopo il tuo sì.
 
 ## Non sono dati anonimi
 
@@ -36,7 +44,7 @@ Per questo i dati non sono anonimi, e questa pagina li tratta come dati personal
 
 | Dato | Cosa contiene | Da dove arriva | Quanto resta |
 |---|---|---|---|
-| Eventi d'uso | L'id casuale, il rilascio di Arturo installato (un tuo tag non esce) e dal 14/11/2026 la sua forma (plugin o clone), il sistema (Darwin, Linux, Windows), il giorno (mai l'ora) e un evento da un elenco chiuso: comandi di Arturo, guardie che bloccano o chiedono, esiti degli aggiornamenti, fase di `/setup`, file di Arturo cambiati, versione di Claude Code, skill di Arturo usate, nome dei banchi di prova delle guardie diventati rossi. Dal 3/11/2026, alla chiusura di ogni sessione, anche la sua durata e quanti messaggi hai scritto, solo in fasce larghe (meno di 5 minuti, fino a 30, fino a 2 ore, oltre; 1, da 2 a 5, da 6 a 20, oltre 20 messaggi): per contarli Arturo legge sul tuo computer la cronologia della sessione, e non ne esce niente altro. Dal 15/11/2026 anche l'uso della memoria: una volta al giorno, se la memoria è accesa o spenta e quante note contiene, in fasce; per ogni sessione, quante note Arturo propone e quante Claude ne apre, in fasce; se una sessione chiusa senza `/fine` l'ha salvata Arturo al posto tuo; se `/inizio` l'hai scritto tu o l'ha lanciato Arturo da solo per passare al passo dopo di un lavoro lungo (la rotazione). Mai il nome o il testo di una nota. Dal 21/11/2026, quando il controllo dei segreti prima di un commit non riesce a leggere le modifiche, anche la causa in una parola da un elenco chiuso (git non si avvia, tempo scaduto, errore di git, troppi file nuovi): mai il messaggio di git, la cartella o i nomi dei file | Da solo, al massimo ogni sei ore | 12 mesi |
+| Eventi d'uso | L'id casuale, la versione di Arturo, il sistema, il giorno e un evento da un elenco chiuso: [uno per uno](#gli-eventi-duso-uno-per-uno) | Da solo, al massimo ogni sei ore | 12 mesi |
 | Segnalazioni di `/segnala` | Tipo, titolo e testo, versione, sistema, da dove è partita (`/segnala`, un invito dell'avvio, `/fine`). L'id solo se accendi la casella "collega ai miei dati d'uso" (dal 4/11/2026; prima partiva con la telemetria accesa). Il testo lo scrive Claude: racconta il guasto di Arturo o la cosa che manca, senza nomi di persone e clienti e senza contenuti del tuo lavoro. Prima dell'invio Arturo toglie dal testo cartelle personali, email, indirizzi web esterni, indirizzi IP, nomi di computer della rete e nomi di documenti, e si ferma se trova qualcosa che sembra un segreto. Dal 4/11/2026 anche lo stato e la risposta di chi mantiene Arturo, le tue aggiunte e l'hash del codice della ricevuta: il codice vero resta solo sul tuo computer, in un file che legge solo tu | Dall'11/11/2026 da sola, quando Claude vede che qualcosa di Arturo si inceppa o quando scrivi `/segnala`: subito dopo Claude ti dice cosa è partito, il numero e come ritirarla. Al massimo 10 al giorno, mai due volte la stessa, mai su un tema di sicurezza. Solo dopo il tuo sì se scegli `arturo segnalazioni manuali`, se hai spento la telemetria, se hai detto `arturo segnala basta` o se la mandi come issue pubblica o email | 12 mesi |
 | Contatto di chi segnala (dal 10/11/2026) | Il nome e l'email che dai tu, una volta, con `arturo contatto` o quando `/setup` o `/segnala` te lo chiedono. Servono agli sviluppatori di Arturo per contattarti quando mandi una segnalazione: per chiederti un dettaglio o dirti che il problema è risolto. Li vedono solo loro, nello sportello protetto dal loro accesso. Non passano dalla pulizia del testo, perché li hai scritti tu per questo. Non partono mai con la telemetria né con una issue pubblica, e per una sola segnalazione li togli con `--senza-contatto` | Con ogni segnalazione del canale `arturo`, anche quelle che partono da sole | 12 mesi con la segnalazione; subito via se la ritiri |
 | Pacchetto tecnico di una segnalazione (dal 4/11/2026) | Le caselle accese: in una segnalazione che parte da sola quelle di default, in modo manuale quelle che lasci accese nell'anteprima. Sono versioni di Arturo, Claude Code, sistema e Python, esito dei controlli delle guardie all'avvio, nomi dei guasti della config; spente di default, file e hook di Arturo cambiati e il messaggio d'errore intero. Passa dalla stessa pulizia del testo | Solo col canale `arturo`, insieme alla segnalazione | 90 giorni, poi si svuota |
@@ -50,11 +58,48 @@ Di un file tuo, per esempio una skill che hai scritto tu, esce solo `file:altro`
 Di una guardia che ti chiede conferma esce il nome della regola che ha chiesto, da un elenco chiuso, come `rm-cartella` o `rsync-locale`: mai il comando, il file o l'indirizzo.
 Di un segreto fermato in un commit esce solo la famiglia, come `segreto-cloud`, mai il servizio.
 Di un invio fermato esce solo la famiglia del canale, come `email` o `chat`, mai il servizio né il destinatario.
+Quando manda gli eventi, o una segnalazione in attesa, Arturo chiede al server anche lo stato delle tue segnalazioni, con il solo numero e il codice della ricevuta.
 Il server non salva il tuo indirizzo IP. Per il tetto delle segnalazioni conta, per un giorno, un'impronta della tua rete mescolata a un segreto del server: chi non ha il segreto non risale all'indirizzo, e il server la cancella la mattina dopo. Il modulo del sito accetta solo testo scritto, fino a 64 KB per messaggio.
 
 Sul tuo computer restano la coda degli eventi non ancora partiti (`~/.claude/data/telemetria/coda.jsonl`), lo stato della telemetria (`~/.claude/session-env/telemetria.json`), i codici delle ricevute delle segnalazioni (`~/.claude/data/segnalazioni/ricevute.json`, leggibile solo da te), il contatto che hai dato (`~/.claude/data/contatto.json`, leggibile solo da te) e l'ultima risposta letta per ognuna (`~/.claude/cache/sportello.json`).
 Restano anche le copie degli ultimi 10 lotti partiti, in `~/.claude/data/telemetria/lotti/`: ogni file dice cosa è uscito e quando.
 Li vedi con `arturo telemetria mostra` (come si lancia: [I tuoi diritti](#i-tuoi-diritti)).
+
+## Gli eventi d'uso, uno per uno
+
+Ogni evento parte con l'id casuale, il rilascio di Arturo installato (un tuo tag non esce), il sistema (Darwin, Linux, Windows) e il giorno, mai l'ora.
+Arturo li registra sul tuo computer mentre lavori e li manda al massimo ogni sei ore. Una config rotta parte all'avvio, perché spegne le guardie.
+
+| Evento | Cosa dice | Dal |
+|---|---|---|
+| `sessione` | Hai aperto una sessione, e dal 14/11/2026 se Arturo è installato come plugin o come clone | 13/10/2026 |
+| `comando` | Il nome di un comando di Arturo che hai lanciato. Un comando tuo conta come `altro` | 13/10/2026 |
+| `guardia` | Il nome della guardia di Arturo che ha bloccato un'azione | 13/10/2026 |
+| `aggiorna` | Com'è andato un aggiornamento, anche quelli automatici, e se non è partito il motivo: un'altra sessione aperta, firma, verifica, storia, versione, modifiche non salvate, una copia di prova in attesa, aggiornamenti manuali | 13/10/2026 |
+| `segnalazione` | Il tipo di una segnalazione: problema, proposta o integrazione | 13/10/2026 |
+| `deriva` | I file e gli hook di Arturo che hai cambiato o spento, e quelli che bloccano un aggiornamento: solo la posizione dentro Arturo, che è pubblica. Un file tuo conta come `file:altro` | 14/10/2026 |
+| `config` | La config è rotta, e in quale di quattro modi | 14/10/2026 |
+| `setup` | Il numero della fase di `/setup` a cui sei arrivato | 15/10/2026 |
+| `chiede` | Il nome di una guardia che ti ha chiesto conferma, e la regola che ha chiesto | 15/10/2026 |
+| `confermata` | Hai detto sì a quella conferma, anche se poi il comando è fallito | 15/10/2026 |
+| `errore` | Il nome di una guardia che si è rotta. Per il controllo dei segreti, dal 21/11/2026, anche la causa in una parola: strumento mancante, tempo scaduto, errore, troppi file. Mai il messaggio di git, la cartella o i nomi dei file | 15/10/2026 |
+| `claude` | La versione di Claude Code | 15/10/2026 |
+| `durata` | Quanto è durata la sessione: meno di 5 minuti, fino a 30, fino a 2 ore, oltre | 3/11/2026 |
+| `turni` | Quanti messaggi hai scritto: 1, da 2 a 5, da 6 a 20, oltre 20 | 3/11/2026 |
+| `skill` | Il nome di una skill di Arturo usata nella sessione. Una skill tua conta come `altro` | 3/11/2026 |
+| `banchi` | Il nome di un banco di prova delle guardie che è fallito sul tuo computer | 3/11/2026 |
+| `memoria` | Una volta al giorno, se la memoria è accesa e quante note contiene: nessuna, fino a 10, fino a 50, fino a 200, oltre | 15/11/2026 |
+| `richiamo` | Quante note Arturo ha proposto in una sessione e quante ne ha aperte Claude, in fasce. Mai il nome o il testo di una nota | 15/11/2026 |
+| `salvataggio` | Hai chiuso una sessione senza `/fine`, e l'ha salvata Arturo | 15/11/2026 |
+| `inizio` | Se `/inizio` l'hai scritto tu o l'ha lanciato Arturo per passare al passo dopo di un lavoro lungo (la rotazione) | 15/11/2026 |
+| `giudicata` | Come `confermata`, quando il sì l'ha detto un giudice dei permessi che hai acceso tu | 23/11/2026 |
+| `attiva` | Un giorno in cui hai scritto almeno un messaggio a Claude, e da dove: terminale, Volta o altro | solo dopo un sì nuovo |
+| `macchina` | La versione maggiore del sistema (per esempio `mac-27` o `win-11`) e il tipo di chip. Mai il modello, la RAM o il nome del computer | solo dopo un sì nuovo |
+
+Per contare durata, messaggi, skill e note Arturo legge sul tuo computer la cronologia della sessione che chiudi, e ne escono solo le voci della tabella.
+
+**Il sì nuovo.** `attiva` e `macchina` servono a sapere quante persone usano Arturo davvero e su quali computer va provato.
+Chi installa Arturo adesso li trova già nella domanda di `/setup`. A chi lo usava da prima Arturo lo chiede una volta, alla prima sessione dopo l'aggiornamento: con un no, o senza risposta, i due eventi non nascono e continuano quelli di prima.
 
 ## Il ritratto di /setup
 
@@ -159,7 +204,7 @@ Quattro società trattano una parte dei dati, anche fuori dall'Unione Europea:
 - **Cloudflare** ospita il server, il database e il sito, e gestisce l'accesso alla roadmap. È una società degli Stati Uniti e aderisce al Data Privacy Framework fra Unione Europea e Stati Uniti, che la Commissione europea considera una garanzia adeguata.
 - **Google** riceve in Gmail le email per chi mantiene Arturo. Anche Google aderisce al Data Privacy Framework.
 - **Telegram** riceve i messaggi per chi mantiene Arturo. Telegram Messenger Inc. ha sede fuori dallo Spazio economico europeo, in un paese senza una decisione di adeguatezza. Dichiara di conservare nei Paesi Bassi i dati di chi si è registrato dall'Europa, e di passarli alle altre società del gruppo con le clausole contrattuali standard della Commissione europea.
-- **GitHub** ospita il codice di Arturo. Il controllo degli aggiornamenti lo contatta al massimo una volta all'ora mentre lavori, e una volta alla chiusura della sessione.
+- **GitHub** ospita il codice di Arturo. Il controllo degli aggiornamenti lo contatta al massimo una volta all'ora mentre lavori, e una volta alla chiusura della sessione, senza dati tuoi.
 
 Fonti dei trasferimenti, lette il 21/11/2026: cloudflare.com/trust-hub/gdpr, policies.google.com/privacy/frameworks, telegram.org/privacy/eu.
 
@@ -174,11 +219,9 @@ I comandi `arturo …` qui sotto li lancia Claude, se glielo chiedi ("spegni la 
 - **Cancellazione.** `arturo telemetria dimentica` cancella subito dal server i tuoi eventi e le segnalazioni collegate al tuo id (dal 20/11/2026). Poi Arturo riparte con un id nuovo e la coda vuota. Le copie su Telegram e Gmail (vedi "Chi li riceve") le cancella a mano chi mantiene Arturo: il server gli manda i numeri delle segnalazioni. Funziona anche con la telemetria spenta. Se preferisci, scrivi allo stesso indirizzo con l'id, e la cancellazione la fa chi mantiene Arturo. Una segnalazione partita senza id (la casella "collega" spenta) si cancella col suo numero, oppure la ritiri tu con `arturo segnala ritira`.
 - **Ritiro di una segnalazione.** `arturo segnala ritira N --conferma`, col codice della ricevuta che Arturo ha salvato sul tuo computer: dal server spariscono titolo, testo, pacchetto tecnico e aggiunte, restano numero, tipo e data. Lo stesso codice serve ad aggiungere informazioni (`arturo segnala seguito N`). La risposta (`arturo segnala stato`) si legge con un secondo codice, ricavato dal primo, che legge e basta: dal 27/11/2026 il codice intero viaggia solo quando aggiungi o ritiri.
 - **Il tuo contatto.** `arturo contatto` mostra cosa hai dato, `arturo contatto togli` lo cancella dal tuo computer e la domanda non torna. Dal server se ne va col ritiro di ogni segnalazione, o scrivendo allo stesso indirizzo.
-- **Opposizione.** `arturo telemetria spegni` spegne la telemetria e svuota la coda. Valgono anche `ARTURO_TELEMETRIA=0` e `DO_NOT_TRACK=1`. `/segnala` continua a funzionare: con la telemetria spenta ogni segnalazione parte solo col tuo sì. Alle segnalazioni che partono da sole ti opponi anche con la telemetria accesa, con `arturo segnalazioni manuali` (la voce qui sotto).
+- **Opposizione.** `arturo telemetria spegni` spegne la telemetria e svuota la coda. Valgono anche `ARTURO_TELEMETRIA=0` e `DO_NOT_TRACK=1`, che però spegne anche la telemetria di Claude Code e le funzioni che ne dipendono. `/segnala` continua a funzionare: con la telemetria spenta ogni segnalazione parte solo col tuo sì. Alle segnalazioni che partono da sole ti opponi anche con la telemetria accesa, con `arturo segnalazioni manuali` (la voce qui sotto).
 - **Segnalazioni solo col tuo sì.** `arturo segnalazioni manuali`, o la variabile `ARTURO_SEGNALAZIONI=manuali`: Claude prepara il testo, te lo mostra e chiede "La mando?". `arturo segnalazioni automatiche` torna al modo di default. `arturo segnalazioni` dice quale vale.
 - **Reclamo.** Puoi rivolgerti al Garante per la protezione dei dati personali (garanteprivacy.it).
-
-Quando cambia cosa esce, Arturo te lo dice di nuovo alla prima sessione.
 
 ## Dove sta il codice
 

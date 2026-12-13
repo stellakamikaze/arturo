@@ -46,7 +46,7 @@ VELENI = {
     "TM03": (TEL, "            if leggi_stato().get(\"memoria_giorno\") != giorno \\", "            if True \\"),
     "TM04": ("hooks/inject-now.py", 'origine = "rotazione" if re.search(RE_ROTAZIONE, grezzo) else "persona"', 'origine = "persona"'),
     "TM05": ("bin/salva-automatico.py", "    if gia is None:  # M7", "    if True:  # M7"),
-    "TM06": (TEL, "PROMESSA = 13", "PROMESSA = 10"),
+    "TM06": (TEL, "PROMESSA = 14", "PROMESSA = 10"),
     "TM07": (TEL, 'INTESTAZIONI_MEMORIA = ("MEMORIA: regole già scritte", ', "INTESTAZIONI_MEMORIA = ("),
 }
 BASH = shutil.which("bash") or "bash"
@@ -232,7 +232,7 @@ def prova(lab: Lab) -> list:
                                 encoding="utf-8", errors="replace", env=nuova.env(), timeout=60).stdout
     leggi_doc = lambda nome: (lab.repo / nome).read_text(encoding="utf-8")  # noqa: E731
     mancano = [parola for parola in ("memoria", "rotazione") if parola not in avviso]
-    if "Dal 15/11/2026 anche l'uso della memoria" not in leggi_doc("docs/privacy.md"):
+    if not all(f"| `{e}` |" in leggi_doc("docs/privacy.md") for e in ("memoria", "richiamo", "salvataggio", "inizio")):
         mancano.append("privacy")
     if "nessun conteggio" in leggi_doc("docs/memoria.md") or "solo conteggi in fasce" not in leggi_doc("docs/memoria.md"):
         mancano.append("memoria.md")
