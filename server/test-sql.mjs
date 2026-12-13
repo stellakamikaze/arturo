@@ -716,6 +716,22 @@ const casi = {
       { archivio: a, posta: async () => {}, adesso: new Date("2026-10-13T10:00:00Z"), token })).json();
     assert.deepEqual([json.installazioni.length, json.tagliate], [200, 6], "QU4 la rotta non dice quante installazioni taglia");
   },
+  // /v1/uso dice quali installazioni sono di chi mantiene Arturo (#7503). Senza elenco il campo manca: non è un no.
+  async QU5() {
+    const token = "t".repeat(40);
+    const leggi = async (opzioni) => {
+      const a = archivio(d1(), opzioni);
+      for (const installazione of ["aaaaaaaa-1", "bbbbbbbb-2"]) {
+        await a.scriviEventi([{ giorno: "2026-10-12", installazione, versione: "v1", sistema: "Darwin", evento: "sessione", valore: "" }],
+          "2026-10-12T10:00:00Z");
+      }
+      const json = await (await gestisci(new Request("https://arturo.example/v1/uso?dal=2026-10-01&al=2026-10-13", { headers: { authorization: "Bearer " + token } }),
+        { archivio: a, posta: async () => {}, adesso: new Date("2026-10-13T10:00:00Z"), token })).json();
+      return json.installazioni.map((x) => [x.installazione, x.interna]).sort();
+    };
+    assert.deepEqual(await leggi({ interne: "aaaaaaaa" }), [["aaaaaaaa-1", true], ["bbbbbbbb-2", false]], "QU5 le interne non sono segnate");
+    assert.deepEqual(await leggi({}), [["aaaaaaaa-1", undefined], ["bbbbbbbb-2", undefined]], "QU5 senza elenco il campo non manca");
+  },
   // Le installazioni di chi mantiene Arturo fuori da ritenzione e primo /fine, e separate nella testata. Chi è stato
   // visto un giorno solo resta nella ritenzione: è proprio chi non è tornato.
   async QI2() {
