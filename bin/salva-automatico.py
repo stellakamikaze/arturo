@@ -418,13 +418,32 @@ def scrivi(percorso: Path, testo: str) -> None:
     os.replace(str(tmp), str(percorso))
 
 
+def _prenota(nomi, p: Path) -> bool:
+    """Prende il minuto con lo stesso file esclusivo di handoff-nome.py. False se lo tiene un altro."""
+    if nomi.prenotato(p):
+        return False
+    s = nomi.segno(p)
+    nomi.togli(s)  # se c'è ancora è scaduto
+    try:
+        with open(s, "x", encoding="utf-8", newline="\n") as f:
+            f.write("salvataggio automatico\n")
+    except FileExistsError:
+        return False
+    except OSError:  # una cartella dove non si prenota: resta la creazione esclusiva del file
+        pass
+    return True
+
+
 def scrivi_nuovo(cartella: Path, quando: dt.datetime, testo: str) -> Path:
     """Scrive l'handoff nel primo minuto libero, da quando in avanti, e torna il percorso.
 
     Il nome si prende e si scrive in un passo solo: il file intero nasce col collegamento (os.link), che non
     sovrascrive mai. Fino al 22/11/2026 nome_libero guardava se il nome c'era e poi scrivi() faceva os.replace:
     più schede dello stesso progetto chiuse insieme sceglievano lo stesso minuto, e restava un handoff solo
-    (revisione del 20/11, bug 17)."""
+    (revisione del 20/11, bug 17).
+
+    Il minuto si prenota prima, come fa /fine: col solo controllo, un /fine poteva prenotarlo fra il controllo e il
+    collegamento, e poi riscriveva questo salvataggio come se fosse il suo (M14, #7523)."""
     cartella.mkdir(parents=True, exist_ok=True)
     nomi = carica("handoff_nome", QUI / "handoff-nome.py")  # i minuti che un /fine in corso si è prenotato
     tmp = cartella / f".handoff-nuovo.tmp-{os.getpid()}"
@@ -433,7 +452,7 @@ def scrivi_nuovo(cartella: Path, quando: dt.datetime, testo: str) -> Path:
     try:
         for minuti in range(24 * 60):
             p = cartella / f"HANDOFF_{quando + dt.timedelta(minutes=minuti):%Y-%m-%d_%H-%M}.md"
-            if nomi is not None and nomi.prenotato(p):
+            if nomi is not None and not _prenota(nomi, p):
                 continue
             try:
                 os.link(str(tmp), str(p))
@@ -447,6 +466,9 @@ def scrivi_nuovo(cartella: Path, quando: dt.datetime, testo: str) -> Path:
                     return p
                 except FileExistsError:
                     continue
+            finally:
+                if nomi is not None:
+                    nomi.togli(nomi.segno(p))
         raise OSError(f"nessun nome libero in {cartella}")
     finally:
         try:

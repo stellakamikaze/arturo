@@ -195,7 +195,9 @@ def controlla_corpo(corpo) -> dict:
 def esegui(stato: Stato, richiesta: dict) -> dict:
     """Una azione della pagina, con le funzioni del store. Torna messaggio, annulla e vista nuova."""
     azione, numero = richiesta["azione"], richiesta["id"]
-    with stato.scrittura:
+    # Il lucchetto dell'archivio tiene fuori la CLI e le altre sessioni fra il controllo dell'atteso e la scrittura:
+    # senza, un Annulla della pagina copriva la modifica appena fatta da Claude (M12, #7523).
+    with stato.scrittura, ts.Lucchetto(ts.percorso()):
         todo, _ = ts.carica()
         prima = None
         if azione != "aggiungi":

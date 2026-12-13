@@ -536,7 +536,7 @@ def annulla_condivisi(fatti: dict, perdente: str, vincitore: str, r: dict) -> li
     if fatti.get("todo"):
         try:
             todo, _ = ts.carica()
-            eventi = [ts._evento("modifica", t["uid"], ts.normalizza({"progetto": t["progetto"]})) for t in r["todo"]
+            eventi = [ts.evento_su(todo[t["uid"]], "modifica", ts.normalizza({"progetto": t["progetto"]})) for t in r["todo"]
                       if cx.slug((todo.get(t["uid"]) or {}).get("progetto") or "") == vincitore]
             if eventi:
                 ts._scrivi_molti(eventi, ts.percorso())
@@ -572,7 +572,7 @@ def scrivi(perdente: str, vincitore: str, r: dict, avvisi: list, creati: list | 
     oggi = ts.oggi()
     giorno = f"{oggi.day}/{oggi.month}/{oggi.year}"
     if r["todo"]:
-        eventi = [ts._evento("modifica", t["uid"], ts.normalizza({"progetto": vincitore})) for t in r["todo"]]
+        eventi = [ts.evento_su(t, "modifica", ts.normalizza({"progetto": vincitore})) for t in r["todo"]]
         fatti["todo"] = True
         ts._scrivi_molti(eventi, ts.percorso())
         rimasti = rn.todo_del(perdente)

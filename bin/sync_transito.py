@@ -128,11 +128,11 @@ def run(cmd, timeout=120, env=None, cwd=None):
         return None, "", str(e)
 
 
-def git(*a, timeout=120):
+def git(*a, timeout=120, env=None):
     """Il git del ramo sync, dalla radice della config. Con --work-tree e la cartella corrente in una sua
     sottocartella, git legge i path relativi a quella: la coda di /fine lanciata da data/handoffs falliva con
     "git add: data/handoffs/INDEX.md non corrisponde ad alcun file" (segnalazione n. 101, 24/11/2026)."""
-    return run(["git", f"--git-dir={SYNC}", f"--work-tree={CL}", *a], timeout, cwd=str(CL))
+    return run(["git", f"--git-dir={SYNC}", f"--work-tree={CL}", *a], timeout, env=env, cwd=str(CL))
 
 
 def git_main(*a, timeout=60):
@@ -330,15 +330,39 @@ def segreti(guardia, argomenti):
 
 # --- giro --------------------------------------------------------------------------------------------------
 
-def git_con_elenco(comando, paths):
+def git_con_elenco(comando, paths, env=None):
     """git <comando> con i path da un file, non nella riga di comando: su Windows la riga si ferma a 32.767
     caratteri, e mille note fanno WinError 206 (una macchina Windows, 24/11/2026)."""
     elenco = SYNC / "elenco-path"
     elenco.write_bytes(b"".join(p.encode("utf-8") + b"\0" for p in paths))
     try:
-        return git(*comando, f"--pathspec-from-file={elenco}", "--pathspec-file-nul")
+        return git(*comando, f"--pathspec-from-file={elenco}", "--pathspec-file-nul", env=env)
     finally:
         elenco.unlink(missing_ok=True)
+
+
+def commit_senza(resto, msg):
+    """Il commit dell'indice già controllato, senza i path di `resto`, che restano in stage per il commit dopo.
+
+    Con "git commit --only <path>" git rilegge i file dal disco: una nota cambiata da un'altra sessione dopo il
+    controllo dei segreti entrava nel commit senza essere letta (M06, #7523). Qui si toglie `resto` da una copia
+    dell'indice, come fa bin/fine-coda.py, e si committa quella."""
+    indice = Path(git("rev-parse", "--git-path", "index")[1].strip())
+    indice = indice if indice.is_absolute() else CL / indice
+    fd, nome = tempfile.mkstemp(prefix="index.sync-")
+    os.close(fd)
+    copia = Path(nome)
+    env = dict(os.environ, GIT_INDEX_FILE=str(copia))
+    try:
+        shutil.copy2(str(indice), str(copia))
+        rc, out, err = git_con_elenco(("reset", "-q"), resto, env)
+        if rc != 0 or not copia.is_file() or copia.stat().st_size == 0:
+            return rc or 1, out, f"copia dell'indice non pronta: {ultima(err, out)}"
+        return git("commit", "-q", "-m", msg, env=env)
+    except OSError as e:
+        return 1, "", f"copia dell'indice non pronta: {e}"
+    finally:
+        copia.unlink(missing_ok=True)
 
 
 def a_meta():
@@ -420,10 +444,9 @@ def commit(guardia, esiti):
     for paths, msg in ((memoria, "memoria: applicata da /fine"), (resto, f"sync: dati di transito {ora}")):
         if not paths:
             continue
-        # Dall'indice con un pathspec: git riprende dal disco solo questi file, e "git commit -- <path>" li
-        # prende interi. Il commit della memoria va prima e porta solo i suoi path.
-        rc, out, err = git_con_elenco(("commit", "-q", "-m", msg, "--only"), paths) if memoria and resto else \
-            git("commit", "-q", "-m", msg)
+        # Sempre dall'indice che la guardia ha letto, mai dal disco. Il commit della memoria va prima e porta solo
+        # i suoi path.
+        rc, out, err = commit_senza(resto, msg) if paths is memoria and resto else git("commit", "-q", "-m", msg)
         if rc != 0:
             esiti.append(f"commit fallito: {ultima(err, out)}")
             return 6
