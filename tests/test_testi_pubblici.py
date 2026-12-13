@@ -372,7 +372,7 @@ VELENI = (
                "Domande")], "metodo"),
     ("TP16", [("shared/metodo-casi.md", ", mai per schemi, flussi, architetture o grafici", "")], "anatomy"),
     ("TP17", [("README.md", "`arturo telemetria spegni`", "`arturo telemetrie spegni`")], "bin/arturo non ha"),
-    ("TP18", [("README.md", "restano i permessi senza le guardie", "resta tutto com'è")], "rilievo n. 30"),
+    ("TP18", [("README.md", "resterebbero i permessi senza le guardie", "resterebbe tutto com'è")], "rilievo n. 30"),
     ("TP19", [("README.md", "curl -fsSL " + INSTALLA_GITHUB + " | bash",
                "curl -fsSL https://arturo.stellakamikaze.org/installa.sh | bash")], "rilievo n. 46"),
     ("TP20", [("docs/crediti.md", "`skills/anatomy/LICENSE`", "accanto alla skill")], "file di licenza"),
