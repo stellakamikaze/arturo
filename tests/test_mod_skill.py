@@ -31,6 +31,8 @@ Q12 le description di skill e comandi dicono cosa fanno e quando, senza la chius
 Q14 /voce costruisce la voce della persona (27/11/2026, #6815): il comando c'è, il modello del file ha le
     quattro parti nell'ordine con la riga delle virgolette, humanizer e voce-cresce.md rimandano a /voce
     invece dell'intervista a metà lavoro, e /setup FASE 10 lo propone.
+Q16 shared/libreria-visiva.md (13/12/2026): ogni voce delle tabelle ha uno stato dell'elenco e una licenza, la scheda
+    di svgdiagram dice cosa esce dal computer, e metodo, regole, docs e riferimento portano alla libreria.
 
 Il banco richiede il binario `claude`. Sulla base cbd8305 ogni controllo deve fallire con un
 AssertionError che comincia con il suo codice.
@@ -410,10 +412,33 @@ def test_q15(repo: Path) -> None:
             f"Q15 {nome} giudica, e non sta sul modello della sessione"
 
 
+def test_q16(repo: Path) -> None:
+    # 13/12/2026: un elenco solo per gli attrezzi visivi. Una voce senza stato o licenza non dice se si può usare.
+    nota = repo / "shared" / "libreria-visiva.md"
+    assert nota.is_file(), "Q16 manca shared/libreria-visiva.md"
+    testo = read(nota)
+    stati = set(re.findall(r"^- \*\*([^*]+)\*\*: ", testo.split("## Come si legge")[1].split("\n## ")[0], re.M))
+    assert len(stati) == 5, f"Q16 gli stati sono {sorted(stati)}"
+    strumenti = testo.split("## Strumenti e repository")[1].split("\n## ")[0]
+    voci = [r for r in strumenti.splitlines() if r.startswith("| [") or r.startswith("| `")]
+    assert len(voci) >= 15, f"Q16 le voci sono {len(voci)}"
+    for voce in voci:
+        celle = [c.strip() for c in voce.strip("|").split("|")]
+        assert len(celle) == 4 and all(celle), f"Q16 voce incompleta: {voce[:60]}"
+        assert celle[2] in stati, f"Q16 stato fuori elenco: {voce[:60]}"
+    scheda = testo.split("## Scheda: svgdiagram")[1].split("\n## ")[0]
+    assert "Cosa esce dal computer" in scheda and "Licenza" in scheda, "Q16 la scheda di svgdiagram è incompleta"
+    assert "~/.claude/personale/libreria-visiva.md" in testo, "Q16 la libreria non lascia posto alla parte della persona"
+    assert not re.search("[\u201c\u201d\u00ab\u00bb]", testo), "Q16 virgolette non dritte"
+    for lettore in ("shared/metodo-casi.md", "shared/regole-interfaccia.md", "docs/diagram-design.md", "docs/riferimento.md"):
+        assert "libreria-visiva.md" in read(repo / lettore), f"Q16 {lettore} non porta alla libreria"
+
+
 TESTS: Dict[str, Callable[[Path], None]] = {
     "Q01": test_q01, "Q02": test_q02, "Q03": test_q03, "Q04": test_q04,
     "Q05": test_q05, "Q06": test_q06, "Q07": test_q07, "Q08": test_q08, "Q09": test_q09,
     "Q10": test_q10, "Q11": test_q11, "Q12": test_q12, "Q13": test_q13, "Q14": test_q14, "Q15": test_q15,
+    "Q16": test_q16,
 }
 
 

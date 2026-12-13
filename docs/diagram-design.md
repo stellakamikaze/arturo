@@ -33,6 +33,11 @@ presentazione. Le regole di interfaccia (`shared/regole-interfaccia.md`) valgono
   chiedi. Prima ti mostra il piano. Per misurare tempo e token legge il log di questa sessione: il piano dice
   cosa manda, e il via lo dai tu.
 
+## Gli altri strumenti visivi
+
+`shared/libreria-visiva.md` raccoglie anche gli altri: pagine, grafici, icone, immagini e siti da guardare. Per ognuno
+dice quando usarlo, con quale licenza e, dove serve, cosa esce dal computer.
+
 ## Se le avevi installate a parte
 
 Col plugin, le copie di Arturo si chiamano `arturo:diagram-design` e `arturo:anatomy`. Se hai già una tua
