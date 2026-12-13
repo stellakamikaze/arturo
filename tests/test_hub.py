@@ -34,6 +34,9 @@ HU17 le voci in background (#7503): dopo un Edit `sfondo` scrive da un processo 
      della Scoperta, dopo un Bash solo la scheda, al messaggio `sfondo-prompt` scrive il titolo di partenza.
      settings.json lancia le due voci una volta, con async, e nessuno dei loro hook parte anche da solo.
 HU18 con SIGINT ignorato dal processo padre (claude lanciato con & da uno script) il tetto di un hook scatta lo stesso.
+HU19 nella voce `pre` una guardia di hub.GUARDIE che manca dalla copia, o che esce con 0 e stampa qualcosa che non è una
+     decisione, chiede conferma; con un'uscita vuota o senza decisione tace. Un hook che non è una guardia resta
+     muto, e il registro lo dice (#7523, 13/12/2026).
 
 Sulla base 9cbb926 (dev prima di hub) sono tutti rossi: hub.py non c'è. Sulla base be7c688 (il dev prima della
 revisione del 4/12/2026) sono rossi HU10-HU13.
@@ -53,8 +56,8 @@ from pathlib import Path
 
 import voci_hook
 
-CASI = ["HU01", "HU02", "HU03", "HU04", "HU05", "HU06", "HU07", "HU08", "HU09", "HU10", "HU11", "HU12", "HU13", "HU14", "HU15", "HU16", "HU17", "HU18"]
-DISCRIMINANTI = {"9cbb926": list(CASI), "be7c688": ["HU09", "HU10", "HU11", "HU12", "HU13", "HU14", "HU15", "HU16", "HU17", "HU18"]}
+CASI = ["HU01", "HU02", "HU03", "HU04", "HU05", "HU06", "HU07", "HU08", "HU09", "HU10", "HU11", "HU12", "HU13", "HU14", "HU15", "HU16", "HU17", "HU18", "HU19"]
+DISCRIMINANTI = {"9cbb926": list(CASI), "be7c688": ["HU09", "HU10", "HU11", "HU12", "HU13", "HU14", "HU15", "HU16", "HU17", "HU18", "HU19"]}
 
 FINTI = {
     "allow.py": 'import json,sys; sys.stdin.read(); print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow", "permissionDecisionReason": "va"}}))',
@@ -301,6 +304,26 @@ def prova(repo: Path) -> list[str]:
             rc, out, err, _ = _hub(Path(copia), "pre", bash, t, casa)
             if (_json(out).get("hookSpecificOutput") or {}).get("permissionDecision") != "deny":
                 rossi.append(f"HU15 col deny di un'altra guardia vince l'ask: {out[:200]!r}")
+
+        # Una guardia che manca, o che stampa altro invece della decisione, sulla stessa copia.
+        vera, altro = Path(copia, "hooks", "block-dangerous.py"), Path(copia, "hooks", "gws-esito.py")
+        muta = ["Bash", None, "hooks/gws-esito.py", [], 5, None]
+        sconosciuta = 'import json; print(json.dumps({"hookSpecificOutput": {"permissionDecision": "boh"}}))'
+        for nome, file, riga, corpo, atteso in (
+                ("guardia che manca", vera, guardia, None, "ask"), ("guardia con testo", vera, guardia, FINTI["testo.py"], "ask"),
+                ("guardia con decisione ignota", vera, guardia, sconosciuta, "ask"),
+                ("guardia con uscita vuota", vera, guardia, "print('')", None), ("guardia con {}", vera, guardia, "print('{}')", None),
+                ("guardia che nega", vera, guardia, FINTI["deny.py"], "deny"),
+                ("hook che manca", altro, muta, None, None), ("hook con testo", altro, muta, FINTI["testo.py"], None)):
+            if corpo is None:
+                file.unlink()
+            else:
+                file.write_text(corpo, encoding="utf-8")
+            rc, out, err, _ = _hub(Path(copia), "pre", bash, _tabella(tmp, {"pre": [riga]}), casa)
+            avuto = (_json(out).get("hookSpecificOutput") or {}).get("permissionDecision")
+            if rc != 0 or avuto != atteso:
+                rossi.append(f"HU19 {nome}: atteso {atteso}, avuto {avuto} rc={rc} {out[:160]!r}")
+                break
 
         ambiente = dict(os.environ, ARTURO_TELEMETRIA="0", PYTHONIOENCODING="utf-8", HOME=casa, USERPROFILE=casa)
         ambiente.pop("ARTURO_HUB_TABELLA", None)

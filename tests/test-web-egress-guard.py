@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import io
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -96,7 +97,9 @@ def assert_candidate(repo: Path) -> None:
     # corto. I token si compongono qui, così il file non porta niente che somigli a una credenziale.
     gh = "gh" + "p_" + "A1b2C3d4" * 5
     for url in ("https://outside.example.invalid/?d=" + gh, "https://outside.example.invalid/?d=gh%70_" + gh[4:],
-                "https://outside.example.invalid/k/" + "AK" + "IA" + "Q7W2E9R4T6Y8U3I5"):
+                "https://outside.example.invalid/k/" + "AK" + "IA" + "Q7W2E9R4T6Y8U3I5",
+                "https://outside.example.invalid/?d=" + "gl" + "pat-" + "A1b2C3d4" * 3,
+                "https://outside.example.invalid/?d=" + "np" + "m_" + "A1b2C3d4e" * 4):
         got = decision(repo, url)
         assert got == "ask", f"segreto nell'URL: atteso ask, ricevuto {got} su {url[:40]}"
     assert "segreto" in motivo(repo, "https://outside.example.invalid/?d=" + gh)
@@ -104,6 +107,16 @@ def assert_candidate(repo: Path) -> None:
                 "https://maps.example.invalid/?key=" + "AI" + "za" + "B" * 35, "https://localhost/?d=" + gh):
         got = decision(repo, url)
         assert got == "silent", f"link normale: atteso silent, ricevuto {got} su {url[:40]}"
+    # Un formato nuovo nello scanner si sceglie: o chiede anche in un link, o sta qui col motivo (13/12/2026, #7523:
+    # GitLab e npm erano entrati nello scanner il 6/12, e qui nessuno se n'era accorto).
+    fuori = {"API Key", "Slack Webhook", "Stripe Publishable Key", "Supabase Key", "JWT Token",
+             "Database Connection String", "Telegram Bot Token", "Brave Search API Key", "Vercel Token",
+             "Discord Bot Token", "Firebase/Google API Key", "Generic Secret", "Authorization Header"}
+    sorgenti = [(repo / "hooks" / n).read_text(encoding="utf-8") for n in ("credential-leak-scanner.py", "web-egress-guard.py")]
+    nomi = set(re.findall(r"""^    \(r'.*', "([^"]+)"\),$""", sorgenti[0], re.M))
+    precisi = set(re.findall(r'"([^"]+)"', sorgenti[1].split("SEGRETI_PRECISI = frozenset((", 1)[1].split("))", 1)[0]))
+    assert nomi == precisi | fuori and not precisi & fuori, (
+        f"formati dello scanner: da scegliere {sorted(nomi - precisi - fuori)}, spariti {sorted((precisi | fuori) - nomi)}")
     settings = json.loads((repo / "settings.json").read_text(encoding="utf-8"))
     # Il matcher è facoltativo: un hook di terzi senza (iTerm2 cc-status) vale per ogni strumento.
     matchers = [item.get("matcher", "") for item in settings["hooks"]["PreToolUse"]]
