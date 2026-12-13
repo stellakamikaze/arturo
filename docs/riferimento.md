@@ -18,6 +18,7 @@ docs/onboarding/     Guide di setup guidato (/inizio gws)
 docs/impeccable.md   Come installare Impeccable (design delle interfacce) dall'upstream
 docs/hallmark.md     Come installare Hallmark (pagine nuove) dall'upstream, e come lavora con Impeccable
 shared/regole-interfaccia.md Le regole di interfaccia che Impeccable e Hallmark non coprono
+shared/libreria-visiva.md Strumenti, repository, catene e spunti per pagine, diagrammi, grafici e immagini
 docs/diagram-design.md diagram-design (diagrammi) e anatomy (figure): cosa fanno, da dove vengono, come si seguono
 docs/come-e-fatto.md Il disegno di Arturo: Orsa, Arturo, Claude Code e i progetti da cui dipende
 docs/privacy.md      Cosa raccoglie la telemetria, per quanto, e i tuoi diritti
