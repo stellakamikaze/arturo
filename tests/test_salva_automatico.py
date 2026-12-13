@@ -43,6 +43,11 @@ SV24 revisione del 13/12/2026 (#7523, S02): "/inizio casa verde controlla il pre
      il progetto che /inizio ha aperto, e non in casa.
 SV25 un progetto che ha solo un todo, senza handoff, riceve il suo salvataggio (P07); una sottocartella senza git
      di un progetto vale il progetto.
+SV27 revisione del 13/12/2026 (#7523, P02): di /setup non si copia né una risposta della persona né il ritratto, anche
+     se la sessione si chiude a metà; una sessione col solo /setup non lascia niente; il lavoro venuto prima, dopo la
+     fine di /setup o dopo un altro comando entra.
+SV28 un file comparso in Download durante la sessione, che la sessione non ha toccato, non è un suo materiale; un file
+     scritto lì dalla sessione sì.
 SV26 il progetto che la persona dà alla sessione dopo /inizio (cache/scheda) vince sul testo di /inizio.
 """
 from __future__ import annotations
@@ -62,7 +67,8 @@ from pathlib import Path
 BASH_VERO = shutil.which("bash") or "bash"
 
 CASI = ["SV01", "SV02", "SV03", "SV04", "SV05", "SV06", "SV07", "SV08", "SV09", "SV10", "SV11", "SV12", "SV13", "SV14",
-        "SV15", "SV16", "SV17", "SV18", "SV19", "SV20", "SV21", "SV22", "SV23", "SV24", "SV25", "SV26"]
+        "SV15", "SV16", "SV17", "SV18", "SV19", "SV20", "SV21", "SV22", "SV23", "SV24", "SV25", "SV26",
+        "SV27", "SV28"]
 SA = "bin/salva-automatico.py"
 # caso -> (file, testo, testo rotto)
 VELENI = {
@@ -84,7 +90,9 @@ VELENI = {
     "SV12": ("bin/contesto.py", "    return (slug_scheda((p,)) if p else \"\") or nome", "    return nome"),
     "SV16": (SA, "    if scelto:\n", "    if scelto and not cartella:\n"),
     "SV13": (SA, "                    correzioni_della_sessione(sid, scanner), dopo,", "                    [], dopo,"),
-    "SV20": (SA, "        risposta = testo_risposta(r) or risposta\n", ""),
+    "SV20": (SA, "        risposta = (not in_setup and testo_risposta(r)) or risposta\n", ""),
+    "SV27": (SA, "            in_setup = comando == \"setup\"\n", "            in_setup = False\n"),
+    "SV28": (SA, "        if f.get(\"fonti\") and set(f[\"fonti\"]) <= SOLO_VISTI:", "        if False:"),
     "SV21": (SA, "        s = slug_fine or SENZA_PROGETTO\n",
              "        print(\"NIENTE: la sessione non sta in un progetto\")\n        return 0\n"),
     "SV22": (SA, "        if riga in righe_h and not any(r.startswith(ASSORBITO) for r in righe_h):", "        if riga in righe_h:"),
@@ -576,6 +584,46 @@ def prova(lab: Lab) -> list:
     r = lab.salva("s-spostata", lab.home)
     if di("s-spostata") != ["casa-verde"]:
         rossi.append(f"SV26 progetto dato dalla persona: {di('s-spostata')} {r.stdout.strip()!r} {r.stderr.strip()[-200:]!r}")
+
+    # SV27: quello che passa durante /setup resta fuori
+    def arturo(testo: str) -> dict:
+        return {"type": "assistant", "entrypoint": "cli",
+                "message": {"role": "assistant", "content": [{"type": "text", "text": testo}]}}
+
+    ritratto = "Il tuo ritratto da confermare. Prepari la mostra RISERVATA-IRIS. Va bene?"
+    dentro = [comando("/arturo:setup"), utente("Sì, puoi guardare solo la cartella RISERVATA-MOSTRE"), arturo(ritratto)]
+
+    def salvato(sid: str, record: list, cwd: Path) -> str:
+        lab.transcript(sid, record)
+        lab.salva(sid, cwd)
+        return "".join(p.read_text(encoding="utf-8") for p in lab.tutti() if f"- Sessione: {sid}" in p.read_text(encoding="utf-8"))
+
+    solo = salvato("s-setup", dentro, lab.progetto)
+    lavoro_prima = [utente("correggi le bozze del capitolo LAVORO-PRIMA"), arturo("Ho corretto RISPOSTA-PRIMA.")]
+    prima_h = salvato("s-setup-dopo", lavoro_prima + dentro, lab.progetto)
+    coi_due = salvato("s-setup-fine", dentro + [uso("Bash", {"command": "python3 x/telemetria.py registra setup fine"}, "tf"),
+                                                utente("adesso scrivi il capitolo LAVORO-DOPO"), arturo("Scritto RISPOSTA-DOPO.")],
+                      lab.progetto)
+    altro = salvato("s-setup-inizio", dentro + [comando("/inizio", "mio libro"), utente("scrivi la scaletta LAVORO-ALTRO")],
+                    lab.progetto)
+    da_skill = salvato("s-setup-skill", lavoro_prima + [uso("Skill", {"skill": "arturo:setup"}, "ts"), *dentro[1:]], lab.progetto)
+    if solo or any("RISERVATA" in h for h in (prima_h, coi_due, altro, da_skill)) or "RISPOSTA-PRIMA" not in prima_h \
+            or "LAVORO-PRIMA" not in prima_h or "LAVORO-DOPO" not in coi_due or "RISPOSTA-DOPO" not in coi_due \
+            or "LAVORO-ALTRO" not in altro or "LAVORO-PRIMA" not in da_skill:
+        rossi.append(f"SV27 /setup copiato: solo={solo[-200:]!r} prima={prima_h[-400:]!r} dopo={coi_due[-400:]!r} "
+                     f"altro={altro[-300:]!r} skill={da_skill[-300:]!r}")
+
+    # SV28: un file comparso in Download nello stesso momento
+    scaricati = lab.home / "Downloads"
+    scaricati.mkdir()
+    (scaricati / "Visita-privata.pdf").write_text("x", encoding="utf-8")
+    (scaricati / "esportato.csv").write_text("x", encoding="utf-8")
+    ora = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(time.time() - 60))
+    h = salvato("s-scaricati", [dict(utente("quanto fa due più due, per il conto"), timestamp=ora),
+                                uso("Write", {"file_path": str(scaricati / "esportato.csv"), "content": "x"}, "td"),
+                                risultato("td", "ok")], lab.progetto)
+    if "Visita-privata" in h or "esportato.csv" not in h:
+        rossi.append(f"SV28 i file di Download: {h[-500:]!r}")
 
     # SV08: session-end.sh lo lancia
     lab.transcript("s-hook", [utente("chiudi il capitolo tre")])

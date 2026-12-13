@@ -103,7 +103,8 @@ def test_s01(repo: Path) -> None:
     assert pronta["titolo"] == "[problema] fine si ferma", f"S01 titolo senza il tipo: {pronta['titolo']!r}"
     assert str(lab.home) not in pronta["testo"] and "/Users/mario" not in pronta["testo"], \
         f"S01 una cartella personale resta nel testo: {pronta['testo']!r}"
-    assert "~/progetti/libro" in pronta["testo"], "S01 la cartella non diventa ~"
+    assert "in ~/[cartella] e in ~/[cartella]" in pronta["testo"], \
+        f"S01 la cartella non diventa ~/[cartella]: {pronta['testo']!r}"
 
 
 def test_s02(repo: Path) -> None:
@@ -313,7 +314,7 @@ def test_s13(repo: Path) -> None:
     # nomi di documenti con spazi; restano i file di Arturo e gli indirizzi pubblici.
     casi = {
         "/c/Users/Mario Rossi/AppData/Local/x.py": "~/AppData/Local/x.py",
-        "/mnt/c/Users/Anna Bianchi/x": "~/x",
+        "/mnt/c/Users/Anna Bianchi/x": "~/[cartella]",
         "vedi www.cliente.it/ticket/42 e intranet.cliente.it/x": "vedi [indirizzo web] e [indirizzo web]",
         "server ftp://nas.cliente.it/x e ssh://git.cliente.it/r": "server [indirizzo web] e [indirizzo web]",
         "apro Offerta_Rossi.txt e foto-mario.png e audio.m4a": "apro [documento].txt e [documento].png e [documento].m4a",
@@ -344,7 +345,7 @@ def modulo(repo: Path):
         sys.path.remove(str(repo / "bin"))
 
 
-TUTTE = ("web", "email", "computer", "ip", "documenti", "telefoni", "percorsi")
+TUTTE = ("web", "email", "computer", "ip", "documenti", "telefoni", "percorsi", "cartelle")
 # I valori si compongono qui: scritti interi, la guardia delle credenziali li fermerebbe nel diff.
 PAROLA = "Segr" + "eta" + "123"
 CREDENZIALI = ["password=" + PAROLA + " e poi", '{"token": "' + PAROLA + ' bis"}', "cu" + "rl -" + "u mario:" + PAROLA + " -s",
@@ -419,7 +420,9 @@ def test_s18(repo: Path) -> None:
     s = modulo(repo)
     casi = (("connessione a fe80::1ff:fe23:4567:890a fallita", "fe80::1ff"), ("server 2001:db8:85a3::8a2e:370:7334", "8a2e"),
             ("ssh mrossi@studio-rossi fallito", "mrossi"), ("git clone mario@nas01:repo", "nas01"),
-            ("~\\OneDrive - Rossi Srl\\Documenti\\a.txt", "Rossi"),("~/SharePoint - Bianchi Spa/x", "Bianchi"))
+            ("~\\OneDrive - Rossi Srl\\Documenti\\a.txt", "Rossi"),("~/SharePoint - Bianchi Spa/x", "Bianchi"),
+            # Fuori dalla home le cartelle della persona (RE_CARTELLE) non arrivano: qui pulisce solo RE_CLOUD_ORG.
+            ("D:\\OneDrive - Verdi Studio\\a.txt", "Verdi"), ("la cartella OneDrive - Neri Srl", "Neri"))
     for caso, dato in casi:
         pulito = s.redigi(caso)[0]
         assert dato not in pulito, f"S18 il dato resta: {caso!r} -> {pulito!r}"

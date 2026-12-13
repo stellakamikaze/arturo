@@ -20,6 +20,9 @@ SP09 le liste scritte due volte coincidono: voci del pacchetto, origini e stati 
      bin/telemetria.py e server/logica.js.
 SP10 il codice di lettura (27/11/2026, #6770, rilievo S12): stato e controllo in background leggono col codice di
      lettura, mai col codice intero; si ricava come in server/logica.js (lo stesso vettore di V70).
+SP12 revisione del 13/12/2026 (#7523, T01): escono DB_PASSWORD=, dbPassword:, le cartelle sotto la home, il progetto in
+     data/handoffs e in projects, un documento tutto maiuscolo; restano ~/.claude, CLAUDE.md e i file di Arturo;
+     ripulire due volte non cambia niente; la versione è quella di Arturo, non un tag v* del repository della persona.
 
 Sulla base fa14218 ogni controllo deve fallire con un AssertionError che comincia con il suo codice.
 """
@@ -372,8 +375,52 @@ def test_sp11(repo: Path) -> None:
             f"SP11 parte un seguito diverso dall'anteprima: {coda} {r.returncode} {r.stderr[-150:]!r}"
 
 
+SPORCHI = (("File ~/Clienti/Studio Esempio/PREVENTIVO_ROSSI.PDF", "File ~/[cartella].pdf"),
+           ("Apre ~/Documents/Rossi Srl/a.py e ~/lavoro.", "Apre ~/Documents/[cartella].py e ~/[cartella]."),
+           ("DB_PASSWORD=Finta!", "DB_PASSWORD=[credenziale]"), ("dbPassword: finta", "dbPassword: [credenziale]"),
+           ("AWS_SECRET_ACCESS_KEY=finta", "AWS_SECRET_ACCESS_KEY=[credenziale]"),
+           ("PREVENTIVO_ROSSI.pdf", "[documento].pdf"),
+           ("~/.claude/data/handoffs/studio-rossi/HANDOFF_2026-12-13_20-49.md",
+            "~/.claude/data/handoffs/[cartella]/HANDOFF_2026-12-13_20-49.md"),
+           ("~/.claude/projects/-Users-mario-Clienti-Rossi/x.jsonl", "~/.claude/projects/[cartella]/x.jsonl"),
+           ("~/Documents/ClaudeCode/arturo/bin/segnala.py", "~/Documents/[cartella]/arturo/bin/segnala.py"))
+PULITI = ("~/.claude/hooks/hub.py riga 3", "il file CLAUDE.md", "bypass: 3", "max_tokens: 100", "in ~/Documents e poi",
+          "~/Library/Application Support/Claude/config.json")
+
+
+def test_sp12(repo: Path) -> None:
+    lab = Lab(repo)
+    errore = lab.bozza("\n".join(x for x, _ in SPORCHI), "errore.txt")
+    _, pronta, _ = lab.prepara("Non parte.", "--errore", str(errore))
+    uscito = (pronta.get("pacchetto") or {}).get("errore", "")
+    for sporco, atteso in SPORCHI:
+        assert atteso in uscito.splitlines(), f"SP12 {sporco!r} doveva diventare {atteso!r}: {uscito!r}"
+    segnala = _modulo(repo, "segnala")
+    for testo in PULITI:
+        assert segnala.redigi(testo)[0] == testo, f"SP12 tolto quello che serve: {testo!r} -> {segnala.redigi(testo)[0]!r}"
+    assert segnala.redigi(uscito)[0] == uscito, f"SP12 una seconda pulizia cambia il testo: {segnala.redigi(uscito)[0]!r}"
+    _, pronta, _ = lab.prepara("Succede in ~/lavoro/sito.", "--tieni", "cartelle")
+    assert "~/lavoro/sito" in pronta.get("testo", ""), "SP12 --tieni cartelle non rimette la cartella"
+    # La copia del plugin dentro il repository della persona, che ha un tag suo con la v davanti.
+    casa = lab.dir / "orsa"
+    copia = casa / "plugins" / "arturo"
+    for nome in ("bin", "hooks", "commands"):
+        shutil.copytree(repo / nome, copia / nome, ignore=shutil.ignore_patterns("__pycache__"))
+    (copia / ".claude-plugin").mkdir()
+    (copia / ".claude-plugin" / "plugin.json").write_text('{"name": "arturo", "version": "0.2.35"}', encoding="utf-8")
+    (casa / "nota.md").write_text("x", encoding="utf-8")
+    for cosa in (("init", "-q"), ("add", "nota.md"),
+                 ("-c", "user.name=p", "-c", "user.email=p@example.invalid", "commit", "-q", "-m", "x"), ("tag", "vacanze-cliente")):
+        subprocess.run(["git", "-C", str(casa), *cosa], check=True, capture_output=True, timeout=30)
+    ambiente = {k: v for k, v in lab.env.items() if k not in ("ARTURO_CODICE", "CLAUDE_PLUGIN_ROOT")}
+    r = subprocess.run([sys.executable, "-B", str(copia / "bin" / "arturo"), "segnala", "info"], capture_output=True,
+                       text=True, encoding="utf-8", errors="replace", env=ambiente, timeout=60)
+    assert "Arturo: v0.2.35" in r.stdout and "vacanze" not in r.stdout, f"SP12 parte il tag della persona: {r.stdout!r}"
+
+
 TESTS = {"SP01": test_sp01, "SP02": test_sp02, "SP03": test_sp03, "SP04": test_sp04, "SP05": test_sp05,
-         "SP06": test_sp06, "SP07": test_sp07, "SP08": test_sp08, "SP09": test_sp09, "SP10": test_sp10, "SP11": test_sp11}
+         "SP06": test_sp06, "SP07": test_sp07, "SP08": test_sp08, "SP09": test_sp09, "SP10": test_sp10, "SP11": test_sp11,
+         "SP12": test_sp12}
 
 
 def main() -> int:

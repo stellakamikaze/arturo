@@ -11,6 +11,9 @@ Cosa entra: le ultime richieste della persona, l'ultima risposta di Arturo (test
 inventario-sessione.py), il lavoro aperto della sessione (TodoWrite, TaskCreate e TaskUpdate), branch e ultimo
 commit. Un testo con un possibile segreto o una frase da injection non entra: lo dice lo scanner della memoria
 (hooks/memory-write-scanner.py). Fino al 12/12/2026 la risposta mancava, e con lei il risultato del lavoro (#7504).
+Quello che la persona e Arturo si dicono durante /setup resta fuori: lì passa il ritratto che la persona non ha ancora
+approvato, e docs/privacy.md promette che nessun file lo tiene (#7523, P02). Dei file si elencano solo quelli che la
+sessione ha toccato: un file arrivato in Download nello stesso momento non è suo.
 La tabella Task Pendenti dice "Nessun task pendente nuovo": il gate dell'handoff resta verde, e i todo veri
 restano nell'archivio.
 
@@ -144,9 +147,24 @@ def testo_utente(r: dict) -> str:
 
 
 FINE = re.compile(r"<command-name>\s*/?(?:arturo:)?fine\s*</command-name>|^\s*/(?:arturo:)?fine(?:\s|$)")
+SETUP = "/setup"
+# Le fonti dell'inventario che dicono solo "era lì in quel momento": senza altro il file non è della sessione.
+SOLO_VISTI = {"Downloads", "Desktop"}
 SCRIVE = {"Write": "file_path", "Edit": "file_path", "MultiEdit": "file_path", "NotebookEdit": "notebook_path"}
 # Dopo un /fine a metà, una risposta corta ("salva", "ok", "grazie") chiude il /fine, non apre lavoro nuovo.
 PAROLE_LAVORO = 4
+
+
+def nome_comando(r: dict) -> str:
+    """Il nome del comando scritto dalla persona in questo record, senza barra e senza "arturo:", o ""."""
+    m = r.get("message")
+    if r.get("type") != "user" or r.get("isMeta") or not isinstance(m, dict):
+        return ""
+    c = m.get("content")
+    if isinstance(c, list):
+        c = "\n".join(str(x.get("text") or "") for x in c if isinstance(x, dict) and x.get("type") == "text")
+    trovato = re.search(r"<command-name>\s*/?(?:arturo:)?([\w:.-]+)\s*</command-name>", c) if isinstance(c, str) else None
+    return trovato.group(1) if trovato else ""
 
 
 def e_fine(r: dict) -> bool:
@@ -180,17 +198,21 @@ def leggi_transcript(path: Path) -> dict:
     fine_visto, richieste_dopo, file_dopo = False, [], []
     # L'ultimo /fine è arrivato in fondo: la sua coda ha stampato la riga "coda: …" (#7503).
     fine_completa, code = False, set()
+    in_setup = False  # fra /setup e la sua fine, o il comando dopo, non si copia niente (#7523, P02)
     for r in righe(path):
         if str(r.get("entrypoint", "")).startswith("sdk"):
             headless = True
         sid = sid or str(r.get("sessionId") or "")
         if e_fine(r):
             fine_visto, richieste_dopo, file_dopo, fine_completa, code = True, [], [], False, set()
-        t = testo_utente(r)
-        if t:
+        comando = nome_comando(r)
+        if comando and (comando == "fine" or f"/{comando}" not in COMANDI_MUTI):
+            in_setup = comando == "setup"
+        t = SETUP if comando == "setup" else testo_utente(r)
+        if t and (not in_setup or comando):
             richieste.append(t)
             richieste_dopo.append(t)
-        risposta = testo_risposta(r) or risposta
+        risposta = (not in_setup and testo_risposta(r)) or risposta
         m = r.get("message")
         if not isinstance(m, dict) or not isinstance(m.get("content"), list):
             continue
@@ -203,6 +225,11 @@ def leggi_transcript(path: Path) -> dict:
                 if nome == "Skill" and isinstance(inp, dict) and str(inp.get("skill", "")).strip() in ("fine", "arturo:fine"):
                     fine_visto, richieste_dopo, file_dopo, fine_completa, code = True, [], [], False, set()
                     continue
+                if nome == "Skill" and isinstance(inp, dict) and str(inp.get("skill", "")).strip() in ("setup", "arturo:setup"):
+                    in_setup = True
+                    continue
+                if nome == "Bash" and "registra setup fine" in str(inp.get("command") or ""):
+                    in_setup = False  # commands/setup.md lo lancia dopo il riepilogo finale
                 if fine_visto and nome == "Bash" and "fine-coda.py" in str(inp.get("command") or ""):
                     code.add(c.get("id"))
                 if nome in SCRIVE and isinstance(inp, dict) and isinstance(inp.get(SCRIVE[nome]), str):
@@ -257,7 +284,8 @@ def lavoro_dopo_fine(letto: dict) -> tuple:
 
 
 def file_scritti(sid: str, projects: str, home: str) -> list:
-    """I file della sessione, con lo stesso inventario di /fine (bin/inventario-sessione.py)."""
+    """I file della sessione, con lo stesso inventario di /fine (bin/inventario-sessione.py), senza quelli visti solo
+    in Download o sulla Scrivania: lì /fine chiede alla persona, qui non c'è nessuno che risponda (#7523, P02)."""
     inv = carica("inventario_sessione", QUI / "inventario-sessione.py")
     if inv is None:
         return []
@@ -267,6 +295,8 @@ def file_scritti(sid: str, projects: str, home: str) -> list:
         return []
     out = []
     for f in (dati or {}).get("file", []):
+        if f.get("fonti") and set(f["fonti"]) <= SOLO_VISTI:
+            continue
         stato = f.get("git") or ("fuori da git" if not f.get("repo") else "")
         out.append(f"{f['path']}" + (f" ({stato})" if stato else ""))
     return out
@@ -620,7 +650,7 @@ def salva_sessione(sid: str, transcript: Path, dati: dict) -> int:
         progetti = str(transcript.parent.parent)
         file = file_scritti(sid, progetti, str(Path.home()))
         da_salvare = letto["richieste"]
-        richieste_vere = [r for r in da_salvare if not re.match(r"^/(?:[\w-]+:)?inizio(\s|$)", r)]
+        richieste_vere = [r for r in da_salvare if not re.match(r"^/(?:[\w-]+:)?inizio(\s|$)", r) and r != SETUP]
         if not richieste_vere and not file:
             print("NIENTE: transcript senza richieste e senza file scritti")
             return 0
@@ -634,7 +664,8 @@ def salva_sessione(sid: str, transcript: Path, dati: dict) -> int:
             return 0
 
     scanner = carica("memory_write_scanner", QUI.parent / "hooks" / "memory-write-scanner.py")
-    richieste = [sicura(r, scanner) for r in da_salvare[-MAX_RICHIESTE:]]
+    richieste = ["/setup (quello che vi siete detti lì non è copiato)" if r == SETUP else sicura(r, scanner)
+                 for r in da_salvare[-MAX_RICHIESTE:]]
     adesso = dt.datetime.now().replace(second=0, microsecond=0)
     cartella_h = radice_orsa() / "data" / "handoffs" / s
     testo = componi(s, cartella, sid, adesso, richieste, file, letto["aperti"],
