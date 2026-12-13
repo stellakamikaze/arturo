@@ -169,12 +169,19 @@ CAUSE = {
 # Sempre 12, non ancora uscita: anche exfil-guard, comms-guard e data-guard dicono la regola che chiede; di un invio
 # solo la famiglia del canale (21/11/2026, #5762).
 # 13: esce `giudicata`, una conferma a cui ha detto sì il giudice dei permessi e non la persona (23/11/2026, A6, #6420).
-PROMESSA = 13
+# 14: escono `attiva` e `macchina`, solo dopo un sì nuovo (DALLA_PROMESSA). L'avviso diventa una domanda (13/12/2026, #7503).
+PROMESSA = 14
 # Il consenso vale per la promessa che la persona ha letto (13/12/2026, #7503): un evento qui sotto si registra solo se lei
 # ha detto sì (`accendi`) a una promessa almeno di quel numero. Chi aveva detto sì prima continua con gli eventi di prima,
-# e chi non risponde alla domanda nuova pure. Finché PROMESSA resta 13 nessuno può accettare la 14, e questi eventi non
-# nascono su nessun computer: la 14 esce insieme ai testi nuovi di docs/privacy.md, del README e dell'avviso.
+# e chi non risponde alla domanda nuova pure. La domanda la fa avvio() una volta (DOMANDA_NUOVA), e /setup nella FASE 0.
 DALLA_PROMESSA = {"attiva": 14, "macchina": 14}
+DOMANDA_NUOVA = ("Da questa versione Arturo può mandare a chi lo mantiene due dati in più. Il primo è in quali giorni scrivi a Claude, e se lo fai "
+                 "da un terminale o da Volta, la finestra di Arturo. Il secondo è che computer usi, cioè il sistema, col solo numero principale della "
+                 "versione (per esempio macOS 27), e il tipo di chip. Servono a sapere quante persone usano Arturo davvero e su quali computer va "
+                 "provato. Non esce quello che scrivi, e nemmeno il modello o il nome del computer. Non sono dati anonimi: chi mantiene Arturo può "
+                 "sapere che sei tu, se ti conosce. L'elenco completo e le istruzioni per cancellarli stanno nella pagina sulla privacy di Arturo "
+                 "(https://github.com/stellakamikaze/arturo/blob/main/docs/privacy.md). Li può mandare? Se dici no, Arturo continua a mandare solo i "
+                 "dati di prima, e se vuoi spengo anche quelli.")
 # I comandi di Arturo, gli unici di cui parte il nome. Un comando scritto dalla persona in
 # ~/.claude/commands/ ha un nome suo: esce come `altro`, che conta l'uso senza dire il nome (24/10/2026).
 # Il banco M10 controlla che l'elenco coincida con commands/ del repository.
@@ -230,6 +237,8 @@ meno di 5 minuti, fino a 30, fino a 2 ore, oltre; 1, da 2 a 5, da 6 a 20, oltre 
 Della memoria, una volta al giorno, se è accesa e quante note ricorda, in fasce; per ogni sessione
 quante note propone e quante Claude ne apre, in fasce; e se una sessione chiusa senza /fine è stata
 salvata da sola. Di /inizio, se l'hai scritto tu o l'ha lanciato la rotazione. Mai i nomi delle note.
+Solo dopo un sì nuovo, i giorni in cui scrivi a Claude (da terminale, da Volta o da altro) e il tipo di
+computer: versione maggiore del sistema e chip, mai il modello, la RAM o il nome.
 Mai prompt, file tuoi, percorsi del tuo computer, nomi, risposte o testi.
 L'id è casuale, ma chi mantiene Arturo può sapere chi c'è dietro se ti conosce: non sono dati
 anonimi. Cosa si tiene, per quanto e i tuoi diritti: docs/privacy.md.
@@ -1526,23 +1535,26 @@ def avvio() -> int:
         da_leggere = stato.get("avviso_promessa") != PROMESSA
         risposta = risposta_setup()
         if da_leggere and not senza_persona:
-            nuova = " Cosa esce è cambiato da quando l'ha letto: diglielo." if stato.get("avviso") else ""
-            print("TELEMETRIA: Arturo manda a chi lo mantiene eventi d'uso con un id casuale: versione di Arturo (plugin o clone) e di "
-                  "Claude Code, sistema, comandi e skill di Arturo usati (uno della persona conta come altro), durata della sessione e "
-                  "numero dei messaggi della persona in fasce larghe, guardie che bloccano o chiedono, con la regola che chiede "
-                  "(di un segreto e di un invio solo la famiglia), e se la persona conferma o se dice sì un giudice dei permessi acceso da lei, guardie che si rompono o che non riescono a fare il loro controllo (con la causa, da un elenco chiuso), banchi di prova delle guardie rossi, memoria accesa o spenta e "
-                  "quante note ricorda, quante note propone e quante Claude apre (in fasce, mai i nomi), sessioni salvate da sole senza /fine, "
-                  "se /inizio parte dalla persona o dalla rotazione, fase di /setup raggiunta, esiti di /aggiorna e degli "
-                  "aggiornamenti automatici, perché un aggiornamento automatico non parte (anche modifiche non salvate o una copia di prova in attesa), file e hook di Arturo cambiati, spenti o in conflitto "
-                  "(un file della persona conta come altro). Mai prompt, file, nomi o testi. L'id è casuale, ma chi mantiene Arturo può "
-                  "sapere chi c'è dietro se conosce la persona: non sono dati anonimi (docs/privacy.md)."
-                  + nuova + " Dillo alla persona una volta, in due righe, con il perché: con questi dati Arturo "
-                  "corregge ogni settimana i punti dove le persone si bloccano. "
-                  f"Si spegne con: {comando_arturo()} telemetria spegni")
+            testo = ("TELEMETRIA: Arturo manda a chi lo mantiene eventi d'uso con un id casuale: comandi, skill e guardie di Arturo usati (uno della "
+                     "persona conta come altro), esiti di /setup e degli aggiornamenti, versioni, file di Arturo cambiati, durata delle sessioni e "
+                     "numero dei messaggi in fasce, uso della memoria in fasce, se /inizio parte dalla persona o dalla rotazione. Mai prompt, file, "
+                     "nomi o testi. Non sono dati anonimi: chi mantiene Arturo può sapere chi c'è dietro un id se conosce la persona. Elenco "
+                     "completo: docs/privacy.md. ")
+            if stato.get("avviso"):
+                testo += "Cosa esce è cambiato da quando l'ha letto. "
+            if risposta and not accettata("attiva", stato):
+                # Chi ha già risposto passa di qui una volta per promessa. Il no non si registra: i dati nuovi restano fermi da soli.
+                testo += (f'Chiedi alla persona, una volta e con queste parole: "{DOMANDA_NUOVA}" Solo con un sì lancia: {comando_arturo()} telemetria '
+                          f"accendi. Con un no, o senza risposta, non lanciare niente. Se vuole spegnere tutto: {comando_arturo()} telemetria spegni")
+            else:
+                testo += ("Dillo alla persona una volta, in due righe, con il perché: con questi dati Arturo corregge ogni settimana i punti dove le "
+                          f"persone si bloccano. Si spegne con: {comando_arturo()} telemetria spegni")
+            print(testo)
             cambia_stato(lambda s: s.update(avviso=ts.oggi().isoformat(), avviso_promessa=PROMESSA))
         if not risposta and not senza_persona and leggi_stato().get("da_chiedere"):
             print("TELEMETRIA: Arturo aveva preso per un sì il fatto che ~/.claude fosse già un repository git, ma la persona non ha mai "
                   "risposto. Ora gli eventi d'uso restano sul suo computer. Chiedile una volta se Arturo può mandarli a chi lo mantiene, "
+                  "e dille che comprendono anche in quali giorni scrive a Claude (da un terminale o da Volta) e il tipo di computer (sistema e chip), "
                   f"e registra la risposta con: {comando_arturo()} telemetria accendi, oppure {comando_arturo()} telemetria spegni")
             cambia_stato(lambda s: s.pop("da_chiedere", None))
         # Una segnalazione in attesa parte alla sessione dopo, come promette /segnala, senza aspettare le 6 ore
@@ -1683,7 +1695,7 @@ def main(argv: list) -> int:
         cambia_stato(lambda s: (s.update(spenta=False, risposta=f"{ts.oggi().isoformat()} accendi", promessa_accettata=PROMESSA),
                                 s.pop("attiva_giorno", None)))
         spenta = perche_spenta()
-        print("Telemetria accesa." + (f" Però resta spenta da {spenta}." if spenta else ""))
+        print("Telemetria accesa. Comprende anche i giorni in cui scrivi a Claude e il tipo di computer: l'elenco sta in docs/privacy.md." + (f" Però resta spenta da {spenta}." if spenta else ""))
         return 0
     print(f"Errore: comando sconosciuto: \"{' '.join(argv)}\"\n\n{AIUTO}", file=sys.stderr)
     return 2
