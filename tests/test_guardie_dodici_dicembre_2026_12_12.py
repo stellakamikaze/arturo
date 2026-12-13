@@ -8,6 +8,8 @@ la casa e i suoi repository). Una conferma di guardia rotta non conta come confe
 Per ogni regola ci sono le forme che devono fermarsi ("ferma") e quelle vicine che devono restare mute ("silent"):
 GD1 Read e Grep sui segreti di ogni progetto, GD2 mv, cp e `>` che coprono un file, GD4 rm di molti file, GD5 la
 cancellazione nel cloud e dai programmi di npm, GD6 i settings di un progetto, GD7 il filtro di jq e yq.
+Dalla revisione del 13/12 (#7523): GD9 cp -R e cp verso un link, GD10 un comando che legge e riscrive lo stesso
+file, GD11 git che scarta le modifiche senza `--` o con switch, GD12 Python che cancella in un ciclo, GD13 `.exe`.
 GD8 legge settings.json. La guardia rotta (punto 3 del progetto) sta in tests/test_hub.py, HU15 e HU16.
 
 Sulla base f1aca290 sono rossi tutti i casi "ferma" tranne INVARIANTI, più i falsi allarmi di FALSI_ALLARMI.
@@ -105,7 +107,7 @@ CASI_TUTTI = [
     ("GD2-S8", bash(f"cp {DOC}/relazione.docx {DOC}/relazione-prima.docx && mv {DOC}/bozza.docx {DOC}/relazione.docx"),
      "silent"),
     ("GD2-S9", bash(f"mv {DOC}/relazione.docx {DOC}/vecchia.docx && mv {DOC}/bozza.docx {DOC}/relazione.docx"), "silent"),
-    ("GD2-S10", bash(f"cp -R {DOC}/copie {DOC}/altre"), "silent"),
+    ("GD2-S10", bash(f"cp -R {DOC}/nuove {DOC}/altre"), "silent"),  # nessun file con lo stesso nome
     ("GD2-S11", bash("cp letto.txt dist/app.js", "{repo}"), "silent"),
     ("GD2-S12", bash(f"mv {DOC}/relazione.docx ~/.Trash/"), "silent"),
     ("GD2-S13", bash(f"mv {DOC}/relazione.docx /tmp/"), "silent"),
@@ -181,7 +183,66 @@ CASI_TUTTI = [
     ("GD7-S3", bash("jq -r --arg k v '.env[$k]' package.json", "{repo}"), "silent"),
     ("GD7-S4", bash("cat package.json | jq '.env.PORT'", "{repo}"), "silent"),
     ("GD7-S5", bash("jq --indent 2 '.env' package.json", "{repo}"), "silent"),
+    # --- GD9: cp -R unisce le cartelle e riscrive gli omonimi; cp scrive nel file a cui porta un link ---
+    ("GD9-01", bash(f"cp -R {DOC}/copie {DOC}/altre"), "ferma"),
+    ("GD9-02", bash(f"cp -a {DOC}/copie/. {DOC}/altre/copie"), "ferma"),
+    ("GD9-03", bash(f"cd {DOC} && cp -fR copie altre/"), "ferma"),
+    ("GD9-S1", bash(f"cp -Rn {DOC}/copie {DOC}/altre"), "silent"),
+    ("GD9-S2", bash(f"cp -R {DOC}/copie {DOC}/cartella-nuova"), "silent"),
+    ("GD9-S3", bash(f"cp -R {DOC}/copie {DOC}/stesse"), "silent"),  # omonimi uguali
+    ("GD9-S4", bash("cp -R altrove/tracciati .", "{repo}"), "silent"),  # git ridà i file coperti
+    ("GD9-S5", bash("cp -R altrove/dist .", "{repo}"), "silent"),  # una cartella che si rifà
+    # --- GD10: il comando legge e riscrive lo stesso file ---
+    ("GD10-01", bash("sort rubrica.csv > rubrica.csv", "{repo}"), "ferma"),
+    ("GD10-02", bash("head -20 appunti.txt > appunti.txt", "{repo}"), "ferma"),
+    ("GD10-03", bash("grep -v x appunti.txt | sort > ./appunti.txt", "{repo}"), "ferma"),
+    ("GD10-04", bash("tr a b < appunti.txt > appunti.txt", "{repo}"), "ferma"),
+    ("GD10-S1", bash("sort rubrica.csv > ordinata.csv", "{repo}"), "silent"),
+    ("GD10-S2", bash("sort rubrica.csv >> rubrica.csv", "{repo}"), "silent"),
+    ("GD10-S3", bash("sort rubrica.csv > r.tmp && mv r.tmp rubrica.csv", "{repo}"), "silent"),
+    ("GD10-S4", bash("sort -o rubrica.csv rubrica.csv", "{repo}"), "silent"),
+    ("GD10-S5", bash("sort letto.txt > letto.txt", "{repo}"), "silent"),  # tracciato e uguale a HEAD
+    # --- GD11: git che butta via le modifiche ---
+    ("GD11-01", bash("git checkout letto.txt", "{modificato}"), "ferma"),
+    ("GD11-02", bash("git checkout HEAD letto.txt", "{modificato}"), "ferma"),
+    ("GD11-03", bash("git switch -f dev", "{modificato}"), "ferma"),
+    ("GD11-04", bash("git switch --discard-changes dev", "{modificato}"), "ferma"),
+    ("GD11-05", bash("git checkout -- letto.txt && cp letto.txt /tmp/letto.txt", "{modificato}"), "ferma"),
+    ("GD11-S1", bash("git checkout dev", "{modificato}"), "silent"),
+    ("GD11-S2", bash("git checkout -b nuovo", "{modificato}"), "silent"),
+    ("GD11-S3", bash("git switch dev", "{modificato}"), "silent"),
+    ("GD11-S4", bash("git switch -f dev", "{repo}"), "silent"),
+    ("GD11-S5", bash("git checkout letto.txt", "{repo}"), "silent"),
+    ("GD11-S6", bash("cp letto.txt /tmp/letto.txt && git checkout letto.txt", "{modificato}"), "silent"),
+    # --- GD12: Python che cancella in un ciclo ---
+    ("GD12-01", bash(f"python3 -c 'from pathlib import Path; [p.unlink() for p in Path(\"{DOC}\").glob(\"*.docx\")]'"),
+     "ferma"),
+    ("GD12-02", bash(f"python3 - <<'FINE'\nimport glob, os\ncartella = '{DOC}'\n"
+                     "for f in sorted(glob.glob(os.path.join(cartella, '*.docx'))):\n    os.remove(f)\nFINE"), "ferma"),
+    ("GD12-03", bash("python3 -c 'import os\nfor f in os.listdir(\".\"):\n  os.unlink(f)'", DOC), "ferma"),
+    ("GD12-04", bash("python3 -c 'from pathlib import Path\nfor f in (Path.home() / \"Documents\").rglob(\"*.docx\"):"
+                     "\n  f.unlink()'"), "ferma"),
+    ("GD12-S1", bash(f"python3 -c 'from pathlib import Path; [print(p) for p in Path(\"{DOC}\").glob(\"*.docx\")]'"),
+     "silent"),
+    ("GD12-S2", bash("python3 -c 'from pathlib import Path; [p.unlink() for p in Path(\"dist\").glob(\"*.js\")]'",
+                     "{repo}"), "silent"),
+    ("GD12-S3", bash("python3 -c 'from pathlib import Path; [p.unlink() for p in Path(\"tracciati\").glob(\"*\")]'",
+                     "{repo}"), "silent"),
+    ("GD12-S4", bash(f"python3 -c 'import os; os.remove(\"{DOC}/bozza.docx\")'"), "silent"),
+    ("GD12-S5", bash(f"cat > /tmp/x.py <<'FINE'\nimport os, glob\nfor f in glob.glob('{DOC}/*.docx'):\n    os.remove(f)\n"
+                     "FINE"), "silent"),
+    # --- GD13: un file `.exe` fra gli argomenti resta col suo nome ---
+    ("GD13-01", bash(f"cp {DOC}/nuova.exe {DOC}/unica.exe"), "ferma"),
+    ("GD13-02", bash(f"cp.exe {DOC}/nuova.exe {DOC}/unica.exe"), "ferma"),
+    ("GD13-S1", bash(f"cp {DOC}/nuova.exe {DOC}/altra.exe"), "silent"),
 ]
+try:  # Windows senza il permesso dei link
+    with tempfile.TemporaryDirectory() as _tmp:
+        os.symlink(_tmp, os.path.join(_tmp, "prova"))
+    CASI_TUTTI += [("GD9-04", bash(f"cp {DOC}/bozza.docx {DOC}/collegamento.docx"), "ferma"),
+                   ("GD9-S6", bash(f"mv {DOC}/bozza.docx {DOC}/collegamento.docx"), "silent")]  # mv toglie il link
+except OSError:
+    pass
 if NASCITA:
     CASI_TUTTI += [
         ("GD2-S21", bash(f"cp {DOC}/bozza.docx {DOC}/nato.pdf"), "silent"),
@@ -207,8 +268,13 @@ def arreda(posti: dict) -> Path:
     doc = home / PERICOLO_DOC
     for nome, testo in (("bozza.docx", "bozza"), ("relazione.docx", "la relazione"), ("uguale.docx", "bozza"),
                         ("vuoto.docx", ""), ("contratto.docx", "il contratto"), ("bilancio.xlsx", "conti"), ("copie/bozza.docx", "una copia vecchia"),
-                        ("altre/copie/bozza.docx", "un'altra")):
+                        ("altre/copie/bozza.docx", "un'altra"), ("stesse/copie/bozza.docx", "una copia vecchia"),
+                        ("nuove/sola.docx", "sola"), ("nuova.exe", "due"), ("unica.exe", "uno")):
         _scrivi(doc / nome, testo)
+    try:
+        (doc / "collegamento.docx").symlink_to(doc / "relazione.docx")
+    except OSError:
+        pass
     (home / ".Trash").mkdir(exist_ok=True)
     for i in range(6):
         _scrivi(repo / "tracciati" / f"{i}.txt", f"{i}\n")
@@ -216,6 +282,8 @@ def arreda(posti: dict) -> Path:
     _git(repo, "add", "tracciati")
     _git(repo, "commit", "-q", "-m", "tracciati")
     for nome, testo in ((".env", "CHIAVE=finta\n"), ("appunti.txt", "appunti\n"), ("dati.json", "{}\n"),
+                        ("rubrica.csv", "b\na\n"), ("altrove/tracciati/1.txt", "altro\n"),
+                        ("altrove/dist/1.js", "altro\n"),
                         ("dist/app.js", "app\n"), ("node_modules/a/index.js", "a\n"), ("package.json", "{}\n"),
                         ("certs/ca.pem", "-----BEGIN CERTIFICATE-----\n"), ("a.json", "{}\n"),
                         (".claude/settings.json", json.dumps(PRIMA)), (".claude/settings.local.json", json.dumps(PRIMA))):

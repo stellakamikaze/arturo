@@ -17,6 +17,9 @@ G216 un file Latin-1 in stage non fa chiedere "scansione fallita", e un segreto 
 G217 oltre 200 file nuovi la guardia legge ancora (#5098): 250 file innocui tacciono, un segreto
      nell'ultimo o nello stage si trova, `git add X` legge solo X se add e commit girano nella stessa
      cartella, e oltre il tetto di byte chiede dicendo quanti file ha letto, con lo stage letto.
+G218 da una sottocartella `git add -A` prende tutto il repository: un segreto nuovo nella radice si trova. Un segreto
+     in un file tracciato che l'add non nomina resta fuori dal commit, e la guardia tace (13/12/2026, #7523).
+G219 il push legge anche i commit che solo un tag raggiunge: --tags, --mirror, refs/tags/* e `tag v0`.
 
 Sulla base 842b06f (prima del gate allineato alla config dell'autore) ogni controllo deve
 fallire con un AssertionError che comincia con il suo codice.
@@ -220,7 +223,69 @@ def test_g217(repo: Path) -> None:
         assert not errori, "G217 " + "; ".join(errori)
 
 
-TESTS = {"G214": test_g214, "G215": test_g215, "G216": test_g216, "G217": test_g217}
+def test_g218(repo: Path) -> None:
+    with tempfile.TemporaryDirectory() as d:
+        r = Path(d) / "r"
+        (r / "capitoli").mkdir(parents=True)
+        _git(r, "init", "-q")
+        for nome in ("dati.ini", "testo.md", "capitoli/uno.md"):
+            (r / nome).write_text("base\n", encoding="utf-8")
+        _git(r, "add", "-A")
+        _git(r, "commit", "-qm", "base")
+        (r / "bozza.ini").write_text(f"k={GH_FINTO}\n", encoding="utf-8")
+        dentro = r / "capitoli"
+        for comando, atteso in (("git add -A && git commit -m x", "ask"), ("git add :/ && git commit -m x", "ask"),
+                                ("git add ../bozza.ini && git commit -m x", "ask"),
+                                ('F=../bozza.ini; git add "$F" && git commit -m x', "ask"),
+                                ("git add . && git commit -m x", "silent")):
+            avuto, motivo = _esito(_gate(repo, comando, dentro))
+            assert avuto == atteso, f"G218 da una sottocartella {comando!r}: atteso {atteso}, avuto {avuto} {motivo[:80]}"
+        (r / "bozza.ini").unlink()
+        (r / "dati.ini").write_text(f"k={GH_FINTO}\n", encoding="utf-8")
+        (r / "testo.md").write_text("nuovo testo\n", encoding="utf-8")
+        for comando, atteso in (("git add testo.md && git commit -m x", "silent"),
+                                ("git add testo.md && git commit -am x", "ask"),
+                                ("git add dati.ini && git commit -m x", "ask"),
+                                ("git add testo.md && git commit -m x dati.ini", "ask"), ("git add -u && git commit -m x", "ask")):
+            avuto, motivo = _esito(_gate(repo, comando, r))
+            assert avuto == atteso, f"G218 file tracciato, {comando!r}: atteso {atteso}, avuto {avuto} {motivo[:80]}"
+        assert "nel diff staged" not in motivo, f"G218 il messaggio dice lo stage, che è vuoto: {motivo[:120]}"
+
+
+def test_g219(repo: Path) -> None:
+    with tempfile.TemporaryDirectory() as d:
+        r, remoto = Path(d) / "r", Path(d) / "remoto.git"
+        r.mkdir()
+        subprocess.run(["git", "init", "-q", "--bare", str(remoto)], check=True, capture_output=True)
+        _git(r, "init", "-q", "-b", "main")
+        _git(r, "remote", "add", "origin", str(remoto))
+        (r / "a").write_text("a\n", encoding="utf-8")
+        _git(r, "add", "a")
+        _git(r, "commit", "-qm", "a")
+        _git(r, "tag", "-a", "v1", "-m", "pulito")
+
+        def push(comando: str) -> tuple:
+            return _esito(subprocess.run(
+                [sys.executable, "-B", str(repo / "hooks" / "commit-secret-gate.py"), "push"], text=True, timeout=60,
+                input=json.dumps({"tool_name": "Bash", "tool_input": {"command": comando}, "cwd": str(r)}),
+                capture_output=True, env=dict(os.environ, PYTHONUTF8="1", **GIT_ENV)))
+        assert push("git push origin --tags")[0] == "silent", "G219 un push di tag puliti chiede"
+        _git(r, "checkout", "-q", "--detach")
+        (r / "b").write_text(f"k={GH_FINTO}\n", encoding="utf-8")
+        _git(r, "add", "b")
+        _git(r, "commit", "-qm", "b")
+        _git(r, "tag", "v0")
+        _git(r, "checkout", "-q", "main")
+        for comando, atteso in (("git push origin --tags", "ask"), ("git push origin main --tags", "ask"),
+                                ("git push --mirror origin", "ask"), ("git push origin 'refs/tags/*'", "ask"),
+                                ("git push origin tag v0", "ask"), ("git push origin main", "silent"),
+                                ("git push origin tag v1", "silent")):
+            avuto, motivo = push(comando)
+            assert avuto == atteso, f"G219 {comando!r}: atteso {atteso}, avuto {avuto} {motivo[:80]}"
+
+
+TESTS = {"G214": test_g214, "G215": test_g215, "G216": test_g216, "G217": test_g217, "G218": test_g218,
+         "G219": test_g219}
 
 
 def main() -> int:
