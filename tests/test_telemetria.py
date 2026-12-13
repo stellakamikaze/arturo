@@ -278,8 +278,8 @@ def test_m08(repo: Path) -> None:
 
 # Gli eventi che il client non manda più e il server accetta ancora, per non rifiutare i lotti dei
 # client non aggiornati. In coda all'elenco del server; si tolgono da qui e da logica.js insieme.
-# Gli eventi che il server accetta già e il client non manda ancora (#7503): prima va in linea il server, poi esce il
-# client, perché un server che non li conosce li scarta. Passano in EVENTI di bin/telemetria.py e nel README insieme.
+# Gli eventi che il client conosce e non registra ancora (#7503): chiedono una promessa più alta di PROMESSA. Il README li
+# nomina quando PROMESSA sale, con i testi nuovi della privacy.
 EVENTI_NUOVI: list = ["attiva", "macchina"]
 EVENTI_VECCHI: list = []  # tappa tolta anche dal server il 18/11/2026 (#3435)
 
@@ -289,10 +289,16 @@ def test_m09(repo: Path) -> None:
     js = re.search(r"export const EVENTI = \{(.*?)\n\};", read(repo / "server" / "logica.js"), re.S)
     nomi_py = re.findall(r'"([a-z]+)": re\.compile', py.group(1))
     nomi_js = re.findall(r"^\s+([a-z]+):", js.group(1), re.M)
-    assert nomi_js == nomi_py + EVENTI_NUOVI + EVENTI_VECCHI, \
-        f"M09 il server non è il client più gli eventi nuovi e vecchi dichiarati: {nomi_py} + {EVENTI_NUOVI} + {EVENTI_VECCHI} != {nomi_js}"
+    assert nomi_js == nomi_py + EVENTI_VECCHI, \
+        f"M09 il server non è il client più gli eventi vecchi dichiarati: {nomi_py} + {EVENTI_VECCHI} != {nomi_js}"
     impegno = next(r for r in read(repo / "README.md").splitlines() if r.startswith("3. **Telemetria accesa di default"))
-    for nome in nomi_py:
+    testo = read(repo / "bin" / "telemetria.py")
+    promessa = int(re.search(r"^PROMESSA = (\d+)$", testo, re.M).group(1))
+    dalla = {n: int(v) for n, v in re.findall(r'"([a-z]+)": (\d+)', re.search(r"^DALLA_PROMESSA = \{(.*?)\}", testo, re.M | re.S).group(1))}
+    assert [n for n in nomi_py if dalla.get(n, 0) > promessa] == EVENTI_NUOVI, f"M09 gli eventi fermi non sono quelli dichiarati: {dalla}"
+    for nome in EVENTI_NUOVI:
+        assert f"`{nome}`" not in impegno, f"M09 l'Impegno 3 del README nomina {nome}, che non parte ancora"
+    for nome in [n for n in nomi_py if n not in EVENTI_NUOVI]:
         assert f"`{nome}`" in impegno, f"M09 l'Impegno 3 del README non nomina {nome}"
     for nome in EVENTI_VECCHI:
         assert f"`{nome}`" not in impegno, f"M09 l'Impegno 3 del README promette ancora {nome}, che non esce più"
@@ -851,12 +857,82 @@ def test_m32(repo: Path) -> None:
     assert "TELEMETRIA" not in r.stdout and _aspetta_eventi(srv, 30), f"M32 all'avvio dopo gli eventi non partono: {r.stdout!r} {lab.stato()}"
 
 
+def _messaggio(lab: Lab, prompt: str, **altro) -> list:
+    """Un messaggio passato dall'hook vero. Torna gli eventi attiva in coda."""
+    lab.hook("inject-now.sh", json.dumps({"hook_event_name": "UserPromptSubmit", "session_id": "s", "prompt": prompt, **altro}))
+    return [e["valore"] for e in lab.coda() if e["evento"] == "attiva"]
+
+
+def test_m33(repo: Path) -> None:
+    # #7503: attiva e macchina nascono solo dopo un sì alla promessa che li comprende. Il sì di prima non basta, e
+    # nemmeno accendi finché PROMESSA è più bassa: il client esce spento.
+    srv = Server()
+    for detto in ({}, {"promessa_accettata": 13}, {"promessa_accettata": "14"}, {"promessa_accettata": True}):
+        lab = Lab(repo, srv, CLAUDE_CODE_ENTRYPOINT="cli")
+        _scrivi_stato(lab, **SI, **detto)
+        assert _messaggio(lab, "ciao") == [], f"M33 attiva nasce con {detto}"
+        lab.arturo("telemetria", "registra", "attiva", "terminale")
+        lab.arturo("telemetria", "invia", "--zitto")
+        nuovi = [e for e in _eventi_partiti(srv) if e[0] in EVENTI_NUOVI] + [e for e in lab.coda() if e["evento"] in EVENTI_NUOVI]
+        assert nuovi == [], f"M33 con {detto} nascono o partono {nuovi}"
+        lab.arturo("telemetria", "registra", "comando", "fine")
+        assert [e["evento"] for e in lab.coda()] == ["comando"], f"M33 con {detto} si fermano anche gli eventi di prima: {lab.coda()}"
+    promessa = int(re.search(r"^PROMESSA = (\d+)$", read(repo / "bin" / "telemetria.py"), re.M).group(1))
+    lab.arturo("telemetria", "accendi")
+    assert lab.stato().get("promessa_accettata") == promessa and "attiva_giorno" not in lab.stato(), f"M33 accendi non segna la promessa: {lab.stato()}"
+    _messaggio(lab, "ciao")
+    assert [e for e in lab.coda() if e["evento"] in EVENTI_NUOVI] == [], "M33 accendi accetta una promessa che la persona non ha letto"
+    lab.arturo("telemetria", "spegni")
+    assert "promessa_accettata" not in lab.stato(), f"M33 dopo spegni resta la promessa accettata: {lab.stato()}"
+
+
+def test_m34(repo: Path) -> None:
+    # Con la promessa accettata: un evento al giorno, al primo messaggio scritto dalla persona.
+    def nuovo(**env) -> Lab:
+        lab = Lab(repo, **{"CLAUDE_CODE_ENTRYPOINT": "cli", **env})
+        for chiave in ("HC_TERMINAL_ID", "CLAUDE_JOB_DIR", "VOLTA"):
+            if chiave not in env:
+                lab.env.pop(chiave, None)
+        _scrivi_stato(lab, **SI, promessa_accettata=14)
+        return lab
+    lab = nuovo()
+    for nome, prompt, altro in (("la rotazione", "/arturo:inizio sito -- --rotazione il passo 2", {}),
+                                ("una notifica", "<task-notification>finito</task-notification>", {}),
+                                ("un subagent", "ciao", {"agent_id": "a1"})):
+        assert _messaggio(lab, prompt, **altro) == [], f"M34 {nome} vale come messaggio della persona"
+    assert _messaggio(lab, "ciao") == ["terminale"] and _messaggio(lab, "ancora") == ["terminale"], f"M34 due messaggi non fanno un evento: {lab.coda()}"
+    _scrivi_stato(lab, **{**lab.stato(), "attiva_giorno": "2026-01-01"})
+    assert _messaggio(lab, "/fine") == ["terminale"] * 2, f"M34 il giorno dopo non conta: {lab.coda()}"
+    assert _messaggio(nuovo(CLAUDE_CODE_ENTRYPOINT="sdk-cli"), "ciao") == [], "M34 un claude -p vale come la persona"
+    assert _messaggio(nuovo(ARTURO_TELEMETRIA="0"), "ciao") == [], "M34 a telemetria spenta attiva nasce lo stesso"
+    for env, atteso in (({"HC_TERMINAL_ID": "t1"}, "altro"), ({"HC_TERMINAL_ID": "t1", "VOLTA": "1"}, "volta"),
+                        ({"CLAUDE_CODE_ENTRYPOINT": "claude-vscode"}, "altro")):
+        assert _messaggio(nuovo(**env), "ciao") == [atteso], f"M34 con {env} non dice {atteso}"
+
+
+def test_m35(repo: Path) -> None:
+    # macchina: sistema e chip una volta sola, e di nuovo solo la voce che cambia.
+    srv = Server()
+    lab = Lab(repo, srv)
+    _scrivi_stato(lab, **SI, promessa_accettata=14)
+    lab.arturo("telemetria", "invia", "--zitto")
+    visti = [v for e, v in _eventi_partiti(srv) if e == "macchina"]
+    assert len(visti) == 2 and re.fullmatch(r"so:(mac-\d{2}|win-1[01]|linux)", visti[0]) and re.fullmatch(r"chip:(arm64|x64)", visti[1]), \
+        f"M35 sistema e chip non partono: {visti}"
+    srv.richieste.clear()
+    lab.arturo("telemetria", "invia", "--zitto")
+    assert [v for e, v in _eventi_partiti(srv) if e == "macchina"] == [], "M35 macchina parte a ogni invio"
+    _scrivi_stato(lab, **{**lab.stato(), "macchina": {**lab.stato()["macchina"], "so": "mac-10"}})
+    lab.arturo("telemetria", "invia", "--zitto")
+    assert [v for e, v in _eventi_partiti(srv) if e == "macchina"] == visti[:1], "M35 un sistema aggiornato non parte, o parte anche il chip"
+
+
 TESTS = {"M01": test_m01, "M02": test_m02, "M03": test_m03, "M04": test_m04, "M05": test_m05,
          "M06": test_m06, "M07": test_m07, "M08": test_m08, "M09": test_m09, "M10": test_m10,
          "M11": test_m11, "M12": test_m12, "M13": test_m13, "M14": test_m14, "M15": test_m15,
          "M16": test_m16, "M17": test_m17, "M18": test_m18, "M19": test_m19, "M20": test_m20,
          "M26": test_m26, "M27": test_m27, "M28": test_m28, "M29": test_m29, "M30": test_m30,
-         "M31": test_m31, "M32": test_m32}
+         "M31": test_m31, "M32": test_m32, "M33": test_m33, "M34": test_m34, "M35": test_m35}
 
 
 def main() -> int:
