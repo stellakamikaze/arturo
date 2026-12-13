@@ -30,6 +30,9 @@ I campi nuovi si aggiungono senza cambiare la versione. Un campo che cambia sign
 Una fonte sotto il rango del `prompt` non sostituisce un progetto di fonte decisa. Se il progetto è lo stesso,
 resta la fonte forte. Il `prompt` e le fonti decise sostituiscono sempre.
 
+Alla chiusura senza `/fine` il salvataggio automatico usa questo progetto: una fonte decisa diversa da `inizio`
+vince sul testo di `/inizio`, `inizio` serve quando il testo non basta (un nome scelto dall'elenco dei simili).
+
 ## Come si scrive
 
 - Da Python: `scheda_file.imposta_progetto(sessione, progetto, fonte)` e `scheda_file.segna_spostata(sessione, su)`.

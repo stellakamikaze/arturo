@@ -89,71 +89,20 @@ come annullo di uno precedente. Lo usano pannello e pagina web. ripristina lo me
 """
 
 
-def slug_progetto(nome: str) -> str:
-    """Lo stesso slug di /inizio e /fine."""
-    return re.sub(r"^-+|-+$", "", re.sub(r"[^a-z0-9]+", "-", nome.lower()))
-
-
-def base_progetti() -> Path:
-    """La base dei progetti, come in contesto.py: PROJECTS_BASE o ~/Documents/ClaudeCode."""
-    pb = os.environ.get("PROJECTS_BASE") or str(Path.home() / "Documents" / "ClaudeCode")
-    return Path(str(Path.home()) + pb[1:] if pb.startswith("~") else pb)
-
-
-def slug_di_cartella(cartella: Path, worktree: bool = False) -> str:
-    """Lo slug del progetto di una cartella, come /inizio e /fine: il nome della scheda che la nomina, se c'è
-    (segnalazione n. 116, #6944). Con worktree, da un worktree vale il repository principale."""
+def progetto_corrente() -> str:
+    """Il progetto della cartella in cui sei, con la regola di /inizio e /fine (contesto.progetto_di). "generale"
+    nella HOME, dentro ~/.claude, dove /setup e le sessioni di config non sono il lavoro di un progetto, e in una
+    cartella che non è un progetto (Download, Scrivania, la base dei progetti)."""
     try:
         import contesto
-        if worktree:
-            cartella = contesto.cartelle_avvio(cartella)[-1]
-        return contesto.slug_cartella(cartella)
-    except Exception:  # noqa: BLE001 - senza contesto.py vale il nome della cartella
-        return slug_progetto(cartella.name)
-
-
-def progetto_senza_git(cwd: Path) -> str:
-    """Il progetto di una cartella senza git (#5845, segnalazione n. 83): la cartella della base dei progetti
-    in cui sei, anche da una sua sottocartella, oppure una cartella che ha già i suoi handoff. Sono le cartelle
-    a cui /fine dà lo slug dell'handoff. Il resto (Download, Scrivania, la base stessa) resta "generale"."""
-    try:
-        base = base_progetti().resolve()
-        if base in cwd.parents:
-            prima = cwd.relative_to(base).parts[0]
-            if prima[:1] not in "._":
-                return slug_di_cartella(base / prima) or "generale"
+        cwd, config = Path.cwd().resolve(), radice_orsa().resolve()
+        pb = contesto.base_progetti()
+        if cwd in (Path.home().resolve(), pb.resolve() if pb.exists() else pb) or config in (cwd, *cwd.parents):
             return "generale"
-        nome = slug_di_cartella(cwd)  # una scheda che nomina la cartella la fa progetto, anche senza handoff
-        if nome and (nome != slug_progetto(cwd.name) or (radice_orsa() / "data" / "handoffs" / nome).is_dir()):
-            return nome
-    except (OSError, ValueError):
-        pass
-    return "generale"
-
-
-def progetto_corrente() -> str:
-    """Il progetto della cartella: la cartella git in cui sei. "generale" nella HOME e dentro ~/.claude, dove
-    /setup e le sessioni di config non sono il lavoro di un progetto. Fuori da git: progetto_senza_git."""
-    try:
-        cima = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, timeout=5)
-        radice = cima.stdout.strip() if cima.returncode == 0 else ""
-    except (OSError, subprocess.SubprocessError):
-        radice = ""
-    config = radice_orsa()
-    try:
-        cwd = Path.cwd().resolve()
-        # Una HOME che è un repository (dotfiles) non è un progetto, e nemmeno ~/.claude dentro di lei: col plugin
-        # ~/.claude non ha il suo git e il progetto diventava lo slug della HOME (lotto L10).
-        dentro_config = (config.resolve() in (cwd, *cwd.parents)
-                         or (bool(radice) and Path(radice).resolve() in (config.resolve(), Path.home().resolve())))
-        a_casa = cwd == Path.home().resolve()
+        nome, _, noto = contesto.progetto_di(cwd)
     except OSError:
         return "generale"
-    if a_casa or dentro_config:
-        return "generale"
-    if not radice:
-        return progetto_senza_git(cwd)
-    return slug_di_cartella(cwd, worktree=True) or "generale"
+    return nome if nome and noto else "generale"
 
 
 def riga(t: dict, con_progetto: bool = True, colonna: int = 0) -> list:

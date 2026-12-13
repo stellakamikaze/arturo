@@ -32,7 +32,7 @@ from pathlib import Path
 
 QUI = Path(os.path.realpath(__file__)).parent
 sys.path.insert(0, str(QUI))
-from contesto import base_progetti, candidati, handoff_di, slug, trova_cartella  # noqa: E402
+from contesto import base_progetti, candidati, handoff_di, slug, slug_cartella, trova_cartella  # noqa: E402
 
 SOTTOCOMANDI = ("percorsi", "materiali")
 NON_FILE = {"resta", "scarto", "scartato", "scartati", "link"}
@@ -83,9 +83,9 @@ def progetto(nome: str) -> tuple:
         if cwd == pb or not sotto_di(cwd, pb):
             return "", None, f"la cartella in cui sei non è un progetto sotto {pb}: scrivi il nome"
         cartella = pb / cwd.relative_to(pb).parts[0]
-        return slug(cartella.name), cartella, ""
+        return slug_cartella(cartella), cartella, ""
     cartella, _ = trova_cartella(nome)
-    s = slug(cartella.name) if cartella else slug(nome)
+    s = slug_cartella(cartella) if cartella else slug(nome)
     if cartella or handoff_di(s):
         return s, cartella, ""
     return s, None, f'nessuna cartella e nessun handoff per "{nome}"'

@@ -13,6 +13,22 @@ modo di lavorare.
 
 ---
 
+## 2026-12-13 — Ogni lavoro torna nel suo progetto
+
+**Cosa cambia**:
+- Se lavori in `libro/bozze` e in `rivista/bozze`, Arturo non confonde più le due cartelle: la ripartenza e i todo del libro
+  restano del libro. Vale anche senza git.
+- `/inizio casa verde controlla il preventivo` apre `casa-verde`, e se chiudi senza `/fine` il lavoro si salva lì. Prima
+  poteva finire in un progetto di nome `casa`.
+- Un progetto appena creato si apre col nome che gli hai dato, per esempio `/inizio La casa sul lago`.
+- Un progetto che ha solo un todo riceve anche il salvataggio automatico. Prima il lavoro finiva fra i "senza progetto".
+
+**Da sapere**: se una ripartenza vecchia era finita sotto il nome della sottocartella, la ritrovi con `/inizio bozze`.
+
+**Il principio dietro**: "ieri hai lasciato qui, oggi riparti da qui" funziona solo se "qui" è sempre lo stesso posto.
+
+---
+
 ## 2026-12-13 — Una scelta cambiata vale anche per ciò che è in attesa
 
 **Cosa cambia**:

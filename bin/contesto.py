@@ -137,7 +137,8 @@ def trova_cartella(nome: str) -> tuple:
     if not nome:
         if cwd in (home, pb.resolve() if pb.exists() else pb):
             return None, True
-        return (cima_git(cwd) or cwd), False
+        cima = cima_git(cwd)
+        return (cima if cima and cima != home else progetto_di(cwd)[1]), False
     cima = cima_git(cwd)
     if cima and slug(cima.name) == slug(nome) and cima != home:
         return cima, False
@@ -184,15 +185,41 @@ def nomi_noti() -> set:
     return nomi - {SENZA_PROGETTO}
 
 
+def schede_note() -> dict:
+    """{slug: campi} delle schede dei progetti. La memoria è facoltativa: senza, o rotta, {}."""
+    if memoria() is None:
+        return {}
+    try:
+        import progetti as _pg
+        return _pg.schede()
+    except Exception:  # noqa: BLE001 - /inizio non si ferma per la memoria
+        return {}
+
+
+def nomi_senza_cartella() -> dict:
+    """{slug scritto: slug del progetto} dei progetti che vivono solo in una scheda, col nome o col titolo, o solo
+    nei todo (#7523, S02 e P07): "La casa sul lago" appena creato e un progetto con un todo solo si aprono col loro
+    nome. Con una fonte esterna i todo non si leggono: è una chiamata di rete."""
+    schede = schede_note()
+    fuori = {}
+    for s in schede:
+        fuori[s] = s
+    for s, v in schede.items():
+        if slug(v.get("titolo") or ""):
+            fuori.setdefault(slug(v["titolo"]), s)
+    if not ts.comando_fonte():
+        for t in ts.carica()[0].values():
+            s = slug(t.get("progetto") or "")
+            if s and s != "generale":
+                fuori.setdefault(s, s)
+    return fuori
+
+
 def nomi_vecchi() -> dict:
     """{nome vecchio: progetto} dagli alias delle schede della memoria: dopo arturo progetti rinomina il nome
     vecchio apre il progetto nuovo (proposta n. 90, 19/11/2026). Un alias che è ancora un progetto vero non
     conta. Senza memoria: {}."""
-    try:
-        import progetti as _pg
-        schede = _pg.schede()
-    except Exception:  # noqa: BLE001 - la memoria è facoltativa: /inizio non si ferma per lei
-        return {}
+    schede = schede_note()
     veri = {slug(n) for n in nomi_noti()}
     fuori = {}
     for s, v in schede.items():
@@ -218,9 +245,12 @@ def risolvi_nome(nome: str) -> tuple:
     unico vale con l'avviso "interpretato" ("due mondi" per due-mondi-myway)."""
     parole = nome.split()
     prefissi = [(" ".join(parole[:k]), " ".join(parole[k:])) for k in range(len(parole), 0, -1)]
+    soli = nomi_senza_cartella()
     for pref, resto in prefissi:
         if slug(pref) and (trova_cartella(pref)[0] or e_cartella(handoff_dir() / slug(pref))):
             return pref, resto, None
+        if slug(pref) in soli:
+            return (pref if soli[slug(pref)] == slug(pref) else soli[slug(pref)]), resto, None
     nuovi = nomi_vecchi()
     for pref, resto in prefissi:
         if slug(pref) in nuovi:
@@ -618,6 +648,110 @@ def slug_cartella(cartella: Path) -> str:
     return (slug_scheda((p,)) if p else "") or nome
 
 
+def scheda_del_percorso(cartella: Path) -> str:
+    """Lo slug della scheda che ha proprio questa cartella in `cartella:`, o "". Vale il percorso, non il nome."""
+    mm = memoria()
+    if mm is None:
+        return ""
+    try:
+        for p in mm._schede("progetto-*.md"):
+            scheda = (p, mm.parse_frontmatter_simple(mm.leggi(p)) or {}, "")
+            valore = str(mm.campo(scheda[1], "cartella") or "").strip().strip("\"'")
+            if valore and Path(os.path.expanduser(valore)).name.lower() == cartella.name.lower() \
+                    and cartella_da_scheda((p, {"cartella": valore}, "")) == cartella:
+                return slug_scheda(scheda)
+    except Exception:  # noqa: BLE001 - la memoria è facoltativa
+        pass
+    return ""
+
+
+def omonima(cartella: Path) -> bool:
+    """True se il nome di questa cartella porta a una scheda che ha un'altra cartella, ancora al suo posto:
+    ~/rivista/bozze non è il progetto bozze di ~/libro/bozze. Un alias invece nomina la cartella di proposito."""
+    nome = slug(cartella.name)
+    scheda = scheda_progetto(nome)
+    if not scheda:
+        return False
+    mm = memoria()
+    if mm is None or nome in mm._nomi(mm.campo(scheda[1], "alias")):
+        return False
+    sua = cartella_da_scheda((scheda[0], {"cartella": mm.campo(scheda[1], "cartella") or ""}, ""))
+    return bool(sua) and sua != cartella
+
+
+def progetto_di(cwd: Path) -> tuple:
+    """(slug, cartella, noto) del progetto della cartella in cui sei. È la regola sola di /inizio senza nome, dello
+    slug di /fine, di arturo todo e del salvataggio automatico (#7523, S01): fino al 13/12/2026 erano tre, e da
+    libro/bozze e rivista/bozze il todo andava al libro e l'handoff a "bozze", lo stesso per i due lavori.
+
+    Nell'ordine: una cartella che una scheda nomina col suo percorso, salendo da cwd fino alla cima di git; la
+    cima di git (da un worktree il repository principale); senza git la cartella della base dei progetti, anche
+    da una sottocartella; poi cwd. `noto` è False se a nominare il progetto è solo il nome di cwd: Download non è
+    un progetto. Chi chiama decide cosa farne."""
+    home, pb = Path.home().resolve(), base_progetti()
+    pb = pb.resolve() if pb.exists() else pb
+    repo = [c for c in cartelle_avvio(cwd) if c != home] if cima_git(cwd) else []
+    for c in (cwd, *cwd.parents):
+        if c in (home, pb) or c in home.parents:
+            break
+        s = scheda_del_percorso(c)
+        if s:
+            return s, c, True
+        if repo and c == repo[0]:
+            break
+    if repo:
+        return slug_cartella(repo[-1]), repo[-1], True
+    if pb in cwd.parents:
+        prima = pb / cwd.relative_to(pb).parts[0]
+        if prima.name[:1] not in "._":
+            return slug_cartella(prima), prima, bool(slug(prima.name))
+        return slug(cwd.name), cwd, False
+    if cwd == home or not slug(cwd.name):
+        return slug(cwd.name), cwd, False
+    altro = omonima(cwd)
+    s = slug(f"{cwd.parent.name}-{cwd.name}") if altro else slug_cartella(cwd)
+    per_nome = s != slug(cwd.name) and not altro  # una scheda la nomina con un altro nome
+    return s, cwd, per_nome or (cwd / "CLAUDE.md").is_file() or e_cartella(handoff_dir() / s)
+
+
+def identifica(nome: str) -> tuple:
+    """(slug, cartella, scheda, contenitore) del nome già separato dal compito con risolvi_nome: la usano /inizio
+    e il salvataggio automatico, così una sessione si chiude nel progetto che /inizio ha aperto."""
+    cartella, contenitore = trova_cartella(nome)
+    if contenitore:
+        return "", cartella, None, True
+    if not nome:
+        return progetto_di(Path.cwd().resolve())[0], cartella, None, False
+    if cartella:
+        return slug_cartella(cartella), cartella, None, False
+    # La cartella scritta nella scheda vale anche fuori dalla base dei progetti. Il progetto trovato dalla scheda
+    # si chiama come la scheda, non come la sua cartella: handoff e todo stanno sotto lo slug della scheda
+    # (segnalazione n. 116, #6941).
+    scheda = scheda_progetto(nome)
+    cartella = cartella_da_scheda(scheda)
+    return (slug_scheda(scheda) if cartella else "") or slug(nome), cartella, scheda, False
+
+
+def esiste(s: str) -> bool:
+    """True se lo slug è un progetto: ha una cartella, un handoff, una scheda o un todo."""
+    return bool(s) and bool(e_cartella(handoff_dir() / s) or trova_cartella(s)[0] or scheda_progetto(s)
+                            or s in nomi_senza_cartella())
+
+
+def progetto_scritto(testo: str) -> tuple:
+    """(slug, certo) del progetto aperto da "/inizio <testo>", letto come lo legge /inizio, o ("", False) se il
+    testo non porta a un progetto. `certo` è False se /inizio ha interpretato un nome che somiglia soltanto."""
+    try:
+        nome = leggi_argomenti([testo])[0]
+    except ValueError:
+        return "", False
+    if not slug(nome):
+        return "", False
+    nome, _, avviso = risolvi_nome(nome)
+    s, cartella = identifica(nome)[:2] if nome else ("", None)
+    return (s, not (avviso or "").startswith("interpretato")) if s and (cartella or esiste(s)) else ("", False)
+
+
 def cartella_da_scheda(scheda) -> Path | None:
     """La cartella scritta nella scheda, se c'è su questo computer: /inizio la trova anche fuori da
     Documents e Projects, aperto dalla home."""
@@ -846,10 +980,12 @@ def righe_avvio() -> list:
     cwd, home, pb = Path.cwd().resolve(), Path.home().resolve(), base_progetti()
     if cwd in (home, pb.resolve() if pb.exists() else pb):
         return righe_senza_progetto()
+    possibili = [progetto_di(cwd)[0]]
+    if cima_git(cwd):  # un worktree può avere handoff sotto il suo nome
+        possibili.append(slug_cartella(cartelle_avvio(cwd)[0]))
     esterna = ts.comando_fonte()
     todo = {} if esterna else ts.carica()[0]
-    for cartella in cartelle_avvio(cwd):
-        s = slug_cartella(cartella)
+    for s in possibili:
         elenco = handoff_di(s)
         if s and (elenco or any(t["progetto"] == s for t in todo.values())):
             break
@@ -889,7 +1025,7 @@ def main(argv: list) -> int:
     if argv[:1] == ["--slug"]:
         # Lo slug dell'handoff di /fine: la cartella git (da un worktree il repository principale), o la
         # cartella corrente, col nome della scheda che la nomina (segnalazione n. 116, #6944).
-        print(slug_cartella(cartelle_avvio(Path.cwd().resolve())[-1]))
+        print(progetto_di(Path.cwd().resolve())[0])
         return 0
     if "--json" in argv:
         nome = " ".join(a for a in argv if a != "--json").strip()
@@ -913,17 +1049,7 @@ def main(argv: list) -> int:
         nome, resto, interpretato = risolvi_nome(nome)
         compito = " ".join(x for x in (resto, compito) if x)
 
-    cartella, contenitore = trova_cartella(nome)
-    scheda = None
-    s = ""
-    if not contenitore:
-        if nome and not cartella:  # la cartella scritta nella scheda vale anche fuori dalla base dei progetti
-            scheda = scheda_progetto(nome)
-            cartella = cartella_da_scheda(scheda)
-            # Il progetto trovato dalla scheda si chiama come la scheda, non come la sua cartella: handoff e
-            # todo stanno sotto lo slug della scheda (segnalazione n. 116, #6941).
-            s = slug_scheda(scheda) if cartella else ""
-    s = s or (slug_cartella(cartella) if cartella else slug(nome))
+    s, cartella, scheda, contenitore = identifica(nome)
     if not contenitore and not scheda:
         scheda = scheda_progetto(s, nome)
     elenco = handoff_di(s)
