@@ -106,6 +106,9 @@ ROTAZIONI = [
     "Il prossimo passo è mio.\nruoto: step 3 del piano, la misura dell'avvio",
     "Il prossimo passo è mio: lo faccio dopo la rotazione.",
     "Il passo dopo è mio, quindi la sessione riparte da sola col contesto pulito.",
+    # Il modello di shared/fine-rotazione.md dal 13/12/2026 (#7521), con un passo mio accanto.
+    "Ho riscritto il capitolo tre e l'ho salvato. Il prossimo passo è mio: adesso riparto da solo dalle note "
+    "dell'editor.",
 ]
 
 

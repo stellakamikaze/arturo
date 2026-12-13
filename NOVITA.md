@@ -13,6 +13,24 @@ modo di lavorare.
 
 ---
 
+## 2026-12-13 — Arturo ti parla con frasi complete
+
+**Cosa cambia**:
+- Quando chiudi con `/fine`, Arturo ti dice in poche frasi cosa ha salvato, cosa resta da fare e a chi tocca, e come
+  riprendere. Prima stampava un riquadro di cinque righe, con parole come "gate verde" e "retention".
+- Se qualcosa non è andato a buon fine te lo dice sempre, e ti spiega cosa comporta.
+- Anche gli aggiornamenti durante un lavoro lungo, la ripresa automatica e gli avvisi sul contesto sono in frasi
+  complete. Prima: "CV a posto. Cerco sul portale." Adesso: "Ho corretto le date nel CV. Ora cerco l'annuncio sul
+  portale."
+- Arturo parla di sé al maschile. Se preferisci altro, diglielo.
+
+**Da sapere**: le risposte restano brevi. I dettagli tecnici della chiusura stanno nel riepilogo della sessione, e se li
+vuoi in chat basta chiederli.
+
+**Il principio dietro**: si accorcia togliendo ciò che non serve, non le parole che tengono insieme una frase.
+
+---
+
 ## 2026-12-13 — Meno cose tue nelle segnalazioni e nei salvataggi
 
 **Cosa cambia**:

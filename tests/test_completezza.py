@@ -45,7 +45,7 @@ def test_k4(repo: Path) -> None:
 
 def test_k5(repo: Path) -> None:
     fine = read(repo / "commands" / "fine.md")
-    # 20/10/2026: la chiusura di /fine è una riga tecnica, come nella config dell'autore, non più una tabella.
+    # 20/10/2026: la chiusura di /fine non è più una tabella; dal 13/12/2026 è in frasi complete (#7521).
     tabella = next((row for row in fine.splitlines() if row.startswith("| Config sync")), "")
     chiusura = fine.split("## Chiusura", 1)[1] if "## Chiusura" in fine else ""
     assert "non riuscito" in tabella or "push non riuscito" in chiusura, \

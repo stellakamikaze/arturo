@@ -189,7 +189,7 @@ def avviso(data):
                 "proponi /fine alla persona adesso, prima di altro lavoro.")
     return (f"CONTEXT WARNING: contesto usato al {u}%, restano {r}%. " + con_rotazione +
             "questa è la soglia della rotazione: finisci il compito in corso, poi proponi /fine "
-            "alla persona in una riga, come salvataggio. Niente lavoro nuovo complesso. " +
+            "alla persona in una frase completa, come salvataggio. Niente lavoro nuovo complesso. " +
             ("Di' una volta che /clear e /inizio aprono una sessione pulita: la persona può continuare qui dopo /fine."
              if prima_rotazione else "/clear e /inizio sono già stati proposti in questa sessione: non ripeterli."))
 

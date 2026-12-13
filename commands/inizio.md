@@ -27,9 +27,10 @@ passi, carica `prompt-master` col tool `Skill` e mostra il brief. Poi parti senz
 Il contesto stampa `rotazione: sì` quando la sessione l'ha aperta il mod `rotazione`, dopo un
 `/fine --rotazione`: la persona non ha scritto niente e il lavoro continua da solo.
 - FASE 0 e FASE 1 restano intere: sync, contesto, altre sessioni, worktree.
-- La ripartenza è una riga: "Ripreso <progetto> · <step N+1 di M, se c'è un piano> · <compito>". Niente
+- La ripartenza è una frase completa, col progetto, il compito e, se c'è un piano, il passo: "Riprendo il libro
+  dal terzo passo su cinque: rileggo il capitolo tre con le note dell'editor". Niente
   elenco dei todo e niente "Da allora", salvo un fatto che cambia il lavoro (commit di un'altra sessione,
-  conflitto, scadenza arrivata): quello va in una seconda riga. I FACCIO IO FERMI della FASE 1 stanno
+  conflitto, scadenza arrivata): quello va in una seconda frase. I FACCIO IO FERMI della FASE 1 stanno
   anche loro in una riga sola, con ID e giorni: la rotazione è il caso in cui il compito nuovo li scavalca.
   L'avviso della terza sessione aperta non compare: la rotazione non apre una sessione in più.
   Nemmeno la domanda dell'intervista o la proposta di uno spazio: in rotazione nessuno risponde, e
@@ -40,7 +41,7 @@ Il contesto stampa `rotazione: sì` quando la sessione l'ha aperta il mod `rotaz
 - A compito chiuso vale di nuovo `/fine --rotazione`, e il giro riparte; se il passo dopo chiede la persona, la
   domanda viaggia con `--in-attesa`.
 - Con la riga `in attesa: <domanda>` non parti: la sessione di prima ha fatto una domanda alla persona dopo
-  la rotazione, e la risposta non è arrivata (segnalazione n. 65). La ripartenza è la riga "Ripreso…" e
+  la rotazione, e la risposta non è arrivata (segnalazione n. 65). La ripartenza è la frase "Riprendo…" e
   sotto la domanda, con le parole di risposta in grassetto. Aspetti la risposta prima di ogni lavoro.
 
 ## Partenza rapida

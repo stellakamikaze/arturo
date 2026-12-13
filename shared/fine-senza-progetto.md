@@ -12,5 +12,5 @@ quello, altrimenti scegli un altro nome. Nel blocco di "Dove va l'handoff" della
 
 L'handoff breve ha `## Progetto` con `- Nome: <slug> / Cartella: nessuna`, `## Ripartenza`,
 `## File e materiali` con la posizione di ogni file e documento, e `## Task Pendenti` coi todo creati con
-`--progetto <slug>`. Le altre sezioni entrano solo se hanno qualcosa. La chiusura dice "riprendi:
-/inizio <slug>" e offre in una riga la cartella di progetto: la crei solo dopo un sì.
+`--progetto <slug>`. Le altre sezioni entrano solo se hanno qualcosa. La chiusura dice "Per riprendere
+scrivi /inizio <slug>" e offre in una riga la cartella di progetto: la crei solo dopo un sì.
