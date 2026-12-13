@@ -62,6 +62,12 @@ IP28 togli toglie le eccezioni di Arturo da una sandbox che la persona aveva gi�
 IP29 arturo lascia: settings.json torna alle voci della persona, quelle di prima e quelle cambiate dopo, escono
      sandbox, registri, plugin e catalogo; --prova e una sessione aperta non cambiano niente; una CLI che fallisce
      dà uscita 1 e il comando da rifare (#7523);
+IP30 nei comandi delle skill e di shared/ i percorsi del codice sono fra virgolette: il primo blocco di /setup gira da
+     una cartella con spazi e accenti (revisione del 13/12/2026, M16, #7523);
+IP31 una destinazione che è il plugin di un altro, o il repository di un plugin di nome arturo senza MANIFEST, non si
+     cancella; un pacchetto di Arturo si rigenera (T09, #7523);
+IP32 l'anteprima di `impostazioni stato` su una configurazione nuova mostra ogni permesso, la modalità auto e ogni regola
+     di blocco, e dice cosa vuol dire; un valore lungo tagliato dice quanto è lungo (P06, #7523);
 IP10 un hook di Arturo rimasto nei settings della persona (un clone di prima) è doppio: applica si ferma con
      rc 1 e il file intatto, applica --togli-doppi lo toglie e tiene l'hook proprio della persona.
 
@@ -75,6 +81,7 @@ import functools
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -82,7 +89,8 @@ import tempfile
 from pathlib import Path
 
 CASI = ["IP01", "IP02", "IP03", "IP04", "IP05", "IP06", "IP07", "IP08", "IP09", "IP10", "IP11", "IP12", "IP13", "IP14", "IP15",
-        "IP16", "IP17", "IP18", "IP19", "IP20", "IP21", "IP22", "IP23", "IP24", "IP25", "IP26", "IP27", "IP28", "IP29"]
+        "IP16", "IP17", "IP18", "IP19", "IP20", "IP21", "IP22", "IP23", "IP24", "IP25", "IP26", "IP27", "IP28", "IP29",
+        "IP30", "IP31", "IP32"]
 DISCRIMINANTI = list(CASI)
 BASH = shutil.which("bash") or "bash"
 
@@ -292,7 +300,7 @@ def prova(repo: Path) -> list[str]:
             rossi.append(f"IP18 arturo migra non salva l'identità di Git: {salvata!r}")
         if "MANCA" not in manca.stdout or copiata.returncode != 0 or commit.returncode != 0 \
                 or autore != "Mario Rossi <mario-rossi@arturo.local>" \
-                or not all("bin/identita-git.sh ." in x for x in testi) \
+                or not all('bin/identita-git.sh" .' in x for x in testi) \
                 or "Salta anche la FASE 7" not in (pacchetto / "shared" / "setup-plugin.md").read_text(encoding="utf-8"):
             rossi.append(f"IP18 identità di Git: {manca.stdout.strip()!r}, rc {copiata.returncode}/{commit.returncode}, "
                          f"autore {autore!r}, {(copiata.stdout + commit.stderr)[-120:]!r}")
@@ -515,7 +523,8 @@ def prova(repo: Path) -> list[str]:
         if not all(controlli.values()):
             rossi.append(f"IP25 preferenze della persona: {[k for k, v in controlli.items() if not v]}, "
                          f"{(primo7.stdout[-100:] + primo7.stderr + presa7.stderr + vecchia8.stderr)[-240:]!r}")
-        for caso, controllo in (("IP26", ip26), ("IP27", ip27), ("IP28", ip28), ("IP29", ip29)):
+        for caso, controllo in (("IP26", ip26), ("IP27", ip27), ("IP28", ip28), ("IP29", ip29),
+                                  ("IP30", ip30), ("IP31", functools.partial(ip31, repo)), ("IP32", ip32)):
             try:
                 controllo(Pacchetto(pacchetto, tmp / caso, imp))
             except (AssertionError, OSError, ValueError, KeyError, AttributeError) as e:
@@ -723,6 +732,57 @@ def ip29(p: Pacchetto) -> None:
     assert chiamate == ["plugin uninstall arturo@arturo", "plugin marketplace remove arturo"], f"chiamate {chiamate}"
 
 
+# Un percorso del codice che la shell spezza su uno spazio: dopo uno spazio o un segno di shell, senza virgolette.
+NUDO = re.compile(r"(?:^|[\s(;&|=])(?:\$\{CLAUDE_PLUGIN_ROOT\}|\$ARTURO_CODICE)/")
+
+
+def ip30(p: Pacchetto) -> None:
+    nudi = []
+    for md in [*(p.codice / "skills").rglob("*.md"), *(p.codice / "shared").rglob("*.md")]:
+        for blocco in re.findall(r"^[ \t]*```(?:bash|sh)\n(.*?)^[ \t]*```", md.read_text(encoding="utf-8"), re.M | re.S):
+            nudi += [f"{md.parent.name}/{md.name}: {r.strip()[:70]}" for r in blocco.splitlines()
+                     if NUDO.search(r.split(" # ")[0])]
+    assert not nudi, f"percorsi senza virgolette: {len(nudi)}, {nudi[:2]}"
+    setup = p.codice / "skills" / "setup" / "SKILL.md"
+    in_linea = re.findall(r"`(python3 [^`]*)`", setup.read_text(encoding="utf-8"))
+    assert in_linea and not [c for c in in_linea if NUDO.search(c)], "comandi fra backtick senza virgolette in /setup"
+    lontano = p.base / "config con spazi è" / "plugin"
+    shutil.copytree(p.codice, lontano)
+    orsa = p.orsa("spazi", {})
+    visto = esegui([BASH, "-c", 'cd "$1" && pwd', "_", str(lontano)]).stdout.strip()
+    blocco = blocco_bash(setup, "## FASE 0").replace("${CLAUDE_PLUGIN_ROOT}", visto)
+    r = esegui([BASH, "-c", blocco], cwd=p.base, env=p.env(orsa), stdin=subprocess.DEVNULL)
+    assert "voci da cambiare" in r.stdout and "can't open file" not in r.stderr, \
+        f"/setup da una cartella con spazi: {(r.stdout + r.stderr)[-240:]!r}"
+
+
+def ip31(repo: Path, p: Pacchetto) -> None:
+    def genera(dest):
+        return esegui([sys.executable, "-B", str(repo / "bin" / "impacchetta.py"), "--uscita", str(dest)])
+
+    for nome, meta in (("altro", {"name": "altro"}), ("senza-manifest", {"name": "arturo"})):
+        dest = p.base / nome
+        (dest / ".claude-plugin").mkdir(parents=True)
+        (dest / ".claude-plugin" / "plugin.json").write_text(json.dumps(meta), encoding="utf-8")
+        (dest / "lavoro.txt").write_text("mio\n", encoding="utf-8")
+        r = genera(dest)
+        assert r.returncode != 0 and (dest / "lavoro.txt").exists(), f"cancella il plugin {nome}: {r.stdout[-120:]!r}"
+    mio = p.base / "mio"
+    shutil.copytree(p.codice, mio)
+    (mio / "vecchio.txt").write_text("x\n", encoding="utf-8")
+    r = genera(mio)
+    assert r.returncode == 0 and not (mio / "vecchio.txt").exists(), f"non si rigenera: {(r.stdout + r.stderr)[-200:]!r}"
+
+
+def ip32(p: Pacchetto) -> None:
+    r = p.arturo(p.orsa("nuova"), "impostazioni", "stato")
+    permessi = p.imp["permissions"]
+    mancano = [v for k in ("allow", "ask", "deny") for v in permessi[k] if v not in r.stdout]
+    assert r.returncode == 0 and not mancano, f"l'anteprima nasconde {len(mancano)} permessi: {mancano[:3]}"
+    for frase in ("senza chiederti il sì", "Claude non lo può fare", "-> auto", "caratteri)"):
+        assert frase in r.stdout, f"manca {frase!r} nell'anteprima"
+
+
 # (caso, file, testo giusto, testo rotto): ogni veleno toglie la riga che il caso sorveglia.
 VELENI = [
     ("IP02", "bin/impacchetta.py", 'testa = f"name: {nome}\\n" + testa', "pass"),
@@ -781,6 +841,11 @@ VELENI = [
     ("IP29", "bin/lascia.py", "    vie = [via for via, _ in impostazioni._foglie(base)]\n", "    vie = impostazioni.LARGHI\n"),
     ("IP29", "bin/lascia.py", "    aperte = aggiornamenti.processi_claude()\n", "    aperte = 0\n"),
     ("IP29", "bin/lascia.py", "    if da_rifare:\n        problemi", "    if False:\n        problemi"),
+    ("IP30", "bin/impacchetta.py", "cita(riscrivi(prima, radice_codice, skill), radice_codice)",
+     "riscrivi(prima, radice_codice, skill)"),
+    ("IP31", "bin/impacchetta.py", ' and dati.get("name") == NOME and (meta / "MANIFEST").is_file()', ""),
+    ("IP31", "bin/impacchetta.py", ' and (meta / "MANIFEST").is_file()', ""),
+    ("IP32", "bin/impostazioni.py", '" · ".join(_corta(x) for x in voci)', '" · ".join(_corta(x) for x in voci)[:60]'),
 ]
 
 

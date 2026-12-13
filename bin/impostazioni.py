@@ -120,7 +120,26 @@ def _scrivi(percorso: Path, dati: dict) -> None:
     os.replace(tmp, percorso)
 
 
+# Cosa vuol dire per la persona una voce che allarga o stringe ciò che Claude fa da solo.
+IN_PAROLE = {"permissions.allow": "Claude lo fa senza chiederti il sì", "permissions.ask": "Claude te lo chiede ogni volta",
+             "permissions.deny": "Claude non lo può fare",
+             "permissions.defaultMode": "con auto, ciò che sta fuori dagli elenchi lo valuta un controllo di Claude Code, e "
+                                        "chiede a te solo quando si ferma"}
+IN_FILA = 5  # oltre, le voci aggiunte a un elenco stanno su una riga sola
+
+
+def _corta(valore, tetto: int = 90) -> str:
+    """Il valore per la persona. Un taglio si vede: fino al 13/12/2026 la prima anteprima si fermava a 60 caratteri, e
+    chi diceva sì non vedeva 63 permessi su 68, la modalità auto e le regole di blocco (P06, #7523)."""
+    testo = valore if isinstance(valore, str) else json.dumps(valore, ensure_ascii=False)
+    return testo if len(testo) <= tetto else f"{testo[:tetto]}… ({len(testo)} caratteri)"
+
+
 def _differenze(prima, dopo, via="") -> list:
+    if isinstance(prima, dict) and dopo is None:
+        dopo = {}
+    if isinstance(dopo, dict) and dopo and prima is None:
+        prima = {}
     if isinstance(prima, dict) and isinstance(dopo, dict):
         righe = []
         for k in list(dopo) + [k for k in prima if k not in dopo]:
@@ -128,12 +147,19 @@ def _differenze(prima, dopo, via="") -> list:
         return righe
     if prima == dopo:
         return []
-    if isinstance(prima, list) and isinstance(dopo, list):
-        aggiunte = [x for x in dopo if x not in prima]
-        tolte = [x for x in prima if x not in dopo]
-        return [f"{via}: +{json.dumps(x, ensure_ascii=False)[:90]}" for x in aggiunte] + \
-               [f"{via}: -{json.dumps(x, ensure_ascii=False)[:90]}" for x in tolte]
-    return [f"{via}: {json.dumps(prima, ensure_ascii=False)[:60]} -> {json.dumps(dopo, ensure_ascii=False)[:60]}"]
+    nome = f"{via} ({IN_PAROLE[via]})" if via in IN_PAROLE else via
+    elenchi = [x for x in (prima, dopo) if x is not None]
+    if elenchi and all(isinstance(x, list) for x in elenchi):
+        prima, dopo = prima or [], dopo or []
+        righe = []
+        for segno, voci in (("+", [x for x in dopo if x not in prima]), ("-", [x for x in prima if x not in dopo])):
+            if len(voci) > IN_FILA:
+                righe.append(f"{nome}: {segno}{len(voci)}: " + " · ".join(_corta(x) for x in voci))
+            else:
+                righe += [f"{nome}: {segno}{_corta(x)}" for x in voci]
+        return righe
+    return [f"{nome}: {_corta(prima) if prima is not None else 'niente'} -> "
+            f"{_corta(dopo) if dopo is not None else 'niente'}"]
 
 
 def _registrati() -> set:
@@ -666,8 +692,10 @@ def main(argv: list) -> int:
     else:
         prova = azione == "stato" or "--prova" in argv
         print(f"IMPOSTAZIONI: {len(righe)} voci {'da cambiare' if prova else 'cambiate'}:")
-        for r in righe[:40]:
+        for r in righe[:80]:
             print("  " + r)
+        if len(righe) > 80:
+            print(f"  … e altre {len(righe) - 80} voci")
     for voce, mio, suo in c.da_decidere:
         print(f"DA DECIDERE: {voce} tu hai {json.dumps(mio, ensure_ascii=False)[:80]}, Arturo propone "
               f"{json.dumps(suo, ensure_ascii=False)[:80]}. Resta la tua finché non scegli: "

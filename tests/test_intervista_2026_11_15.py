@@ -14,7 +14,8 @@ IV04 una domanda al giorno: la seconda proposta dello stesso giorno tace, e una 
 IV05 risposta salva la nota persona-ID di tipo user, annunciata da /fine, e lo stato non ha il testo.
 IV06 una risposta con un segreto non si salva e non segna la domanda come fatta.
 IV07 tace senza /setup, dopo 42 giorni, spenta, con ARTURO_INTERVISTA=0 e a memoria spenta.
-IV08 arturo contesto stampa INTERVISTA, ma in rotazione non la stampa e non scrive lo stato.
+IV08 arturo contesto stampa INTERVISTA, ma in rotazione non la stampa e non scrive lo stato. Lo stesso l'anteprima di Volta
+     (--json) e quella di /diagnosi (--anteprima): la domanda resta per il primo /inizio (S08, #7523).
 IV09 salta toglie la domanda per sempre, e una nota persona-ID già in memoria la copre.
 IV10 arturo intervista passa da bin/arturo; /inizio e la privacy raccontano l'intervista.
 IV11 lo script non importa rete né telemetria.
@@ -183,6 +184,10 @@ def test_iv08(b: Banco) -> None:
     r = b.lancia("--stdin", script="contesto.py", stdin="libro -- --rotazione scrivere il capitolo\n")
     assert r.returncode == 0 and "INTERVISTA" not in r.stdout and not b.stato(), \
         f"IV08 in rotazione la domanda esce o lo stato si scrive: {r.returncode} {r.stdout[-200:]}"
+    for argomenti in (("--json", "libro"), ("--anteprima", "libro")):
+        r = b.lancia(*argomenti, script="contesto.py")
+        assert r.returncode == 0 and "libro" in r.stdout and "INTERVISTA" not in r.stdout and not b.stato(), \
+            f"IV08 l'anteprima {argomenti[0]} consuma la domanda: {r.returncode} {b.stato()} {r.stderr[-200:]}"
     r = b.lancia("libro", script="contesto.py")
     assert r.returncode == 0 and "INTERVISTA" in r.stdout and _domanda(r.stdout) == "committenti", \
         f"IV08 arturo contesto non stampa la domanda: {r.returncode} {r.stdout[-300:]}"
@@ -257,8 +262,8 @@ VELENI = (
     ("IV05", [("bin/intervista.py", '"--tipo", "user"', '"--tipo", "project"')], "la nota non c'è"),
     ("IV06", [("bin/intervista.py", "    if rc != 0:\n        return rc\n", "")], "risulta fatta"),
     ("IV07", [("bin/intervista.py", "    if passati > GIORNI:", "    if False:")], "deve tacere"),
-    ("IV08", [("bin/contesto.py", "    if not rotazione:\n        domanda = sezione_intervista()",
-               "    if True:\n        domanda = sezione_intervista()")], "rotazione"),
+    ("IV08", [("bin/contesto.py", "    if not rotazione and not anteprima:\n", "    if not anteprima:\n")], "rotazione"),
+    ("IV08", [("bin/contesto.py", "    if not rotazione and not anteprima:\n", "    if not rotazione:\n")], "anteprima"),
     ("IV09", [("bin/intervista.py", "or PREFISSO_NOTA + i in gia:", ":")], "già in memoria"),
     ("IV10", [("bin/arturo", '    "intervista": ("intervista",', '    "intervista-vecchia": ("intervista",')],
      "non arriva"),
@@ -268,7 +273,7 @@ VELENI = (
 
 
 def avvelena(repo: Path) -> int:
-    assert len(VELENI) == len(CASI), f"veleni {len(VELENI)} per {len(CASI)} controlli"
+    assert len({v[0] for v in VELENI}) == len(CASI), f"veleni per {len({v[0] for v in VELENI})} controlli su {len(CASI)}"
     casi = dict(CASI)
     inerti = []
     for codice, modifiche, motivo in VELENI:

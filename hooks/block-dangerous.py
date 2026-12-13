@@ -4660,8 +4660,8 @@ def _copre(command, cwd):
     svuotato = next(iter(_si_perdono(_letti_e_riscritti(testo, basi))), None)
     if svuotato:
         return (f"Il comando legge {svuotato} e scrive nello stesso file: la shell lo svuota prima che il programma lo "
-                "legga, e resta vuoto. Scrivi in un file nuovo e poi mettilo al posto del primo con mv. Conferma solo "
-                "se il contenuto di adesso non serve più.")
+                "legga, e col sì resta vuoto. Scegli No, e chiedi a Claude di scrivere in un file nuovo e poi metterlo "
+                "al posto del primo con mv.")
     coperti = list(dict.fromkeys(_si_perdono(coperti) + ricopiati))
     if not coperti and a_meta:
         return (f"Il comando copia una cartella dentro {a_meta}, che c'è già: i file con lo stesso nome vengono "
@@ -4669,9 +4669,9 @@ def _copre(command, cwd):
                 "toccano. Conferma solo se vuoi riscriverli.")
     if coperti:
         altri = f" e altri {len(coperti) - 1} file" if len(coperti) > 1 else ""
-        return (f"Il comando copre {coperti[0]}{altri}: quello che c'è dentro adesso va perso, e non passa dal "
-                "Cestino. Con `mv -n` o `cp -n` un file che c'è già non si tocca; per tenerli tutti e due cambia il "
-                "nome. Conferma solo se il contenuto di adesso non serve più.")
+        return (f"Il comando copre {coperti[0]}{altri}. Col sì perdi quello che c'è dentro adesso, e non passa dal "
+                "Cestino. Se hai un dubbio scegli No: resta tutto com'è, e Claude può salvare la versione nuova con un "
+                "altro nome (con `mv -n` o `cp -n` un file che c'è già non si tocca).")
     if via:
         altri = f" e altri {len(via) - 1}" if len(via) > 1 else ""
         return (f"mv porta {via[0]}{altri} in una cartella temporanea, che il sistema svuota da solo: è come "
@@ -5008,7 +5008,7 @@ def _programma_nascosto(testo, command):
         return None
     parola = parola if parola.startswith("un ") else f'la parola "{parola}"'
     return (f"Il comando lancia {forma}, e contiene {parola}: le guardie non vedono quale programma gira né con "
-            "quali argomenti. Scrivilo in chiaro, col nome del programma. Conferma solo se sai cosa fa.")
+            "quali argomenti. Se hai un dubbio scegli No, e chiedi a Claude di scriverlo in chiaro, col nome del programma.")
 
 
 def _inert_reference(command: str) -> bool:

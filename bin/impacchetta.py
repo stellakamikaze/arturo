@@ -101,6 +101,68 @@ def riscrivi(testo: str, radice_codice: str, skill: set[str]) -> str:
     return testo
 
 
+BLOCCO = re.compile(r"^([ \t]*)```([^\n]*)\n(.*?)^[ \t]*```[ \t]*$", re.M | re.S)
+IN_LINEA = re.compile(r"(?<!`)`([^`]+)`(?!`)")
+SHELL = ("", "bash", "sh", "shell", "zsh")
+
+
+def cita_riga(riga: str, percorso: "re.Pattern[str]") -> str:
+    """La riga di shell coi percorsi del codice fra virgolette, dove non lo sono già. Dentro "$( ... )" le
+    virgolette ricominciano da capo; un commento resta com'è."""
+    fuori, i, aperte = [], 0, [""]
+    while i < len(riga):
+        ch, in_corso = riga[i], aperte[-1]
+        if ch == "\\" and in_corso != "'":
+            fuori.append(riga[i:i + 2])
+            i += 2
+            continue
+        if ch in "\"'" and in_corso in ("", ch):
+            aperte[-1] = "" if in_corso else ch
+        elif riga.startswith("$(", i) and in_corso != "'":
+            aperte.append("")
+            fuori.append("$(")
+            i += 2
+            continue
+        elif ch == ")" and not in_corso and len(aperte) > 1:
+            aperte.pop()
+        elif not in_corso and (i == 0 or riga[i - 1] in " \t(;&|={"):
+            if ch == "#":
+                return "".join(fuori) + riga[i:]
+            m = percorso.match(riga, i)
+            if m:
+                fuori.append(f'"{m.group(0)}"')
+                i = m.end()
+                continue
+        fuori.append(ch)
+        i += 1
+    return "".join(fuori)
+
+
+def cita(testo: str, radice_codice: str) -> str:
+    """Nei comandi i percorsi del codice stanno fra virgolette: con uno spazio nella cartella della config, python3
+    riceveva mezzo percorso e /setup si fermava al primo comando (revisione del 13/12/2026, M16, #7523). Un
+    percorso da solo fra backtick è un file da leggere, e resta com'è."""
+    percorso = re.compile(re.escape(radice_codice) + r"/[\w./-]*[\w/-]")
+
+    def comando(m):
+        corpo = m.group(1)
+        return m.group(0) if percorso.match(corpo) else "`" + "\n".join(
+            cita_riga(r, percorso) for r in corpo.split("\n")) + "`"
+
+    def blocco(m):
+        if (m.group(2).split() or [""])[0].lower() not in SHELL:
+            return m.group(0)
+        da, a = m.start(3) - m.start(), m.end(3) - m.start()
+        righe = "\n".join(cita_riga(r, percorso) for r in m.group(3).split("\n"))
+        return m.group(0)[:da] + righe + m.group(0)[a:]
+
+    fuori, fine = [], 0
+    for m in BLOCCO.finditer(testo):
+        fuori += [IN_LINEA.sub(comando, testo[fine:m.start()]), blocco(m)]
+        fine = m.end()
+    return "".join(fuori) + IN_LINEA.sub(comando, testo[fine:])
+
+
 def hooks_json(settings: dict) -> dict:
     """Gli hook di settings.json con ${CLAUDE_PLUGIN_ROOT} al posto di ~/.claude per il codice."""
     hooks = json.loads(json.dumps(settings.get("hooks", {})))
@@ -176,10 +238,22 @@ def comando_in_skill(sorgente: Path, dest: Path) -> None:
     (dest / "SKILL.md").write_text(testo, encoding="utf-8")
 
 
+def pacchetto_di_arturo(cartella: Path) -> bool:
+    """Vero se l'ha scritta questo script: plugin.json col nome di Arturo e il MANIFEST, che un altro plugin non ha.
+    Il repository di Arturo non ha né l'uno né l'altro."""
+    meta = cartella / ".claude-plugin"
+    try:
+        dati = json.loads((meta / "plugin.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(dati, dict) and dati.get("name") == NOME and (meta / "MANIFEST").is_file()
+
+
 def impacchetta(uscita: Path, versione: str) -> None:
     if uscita.exists():
-        # Una worktree appena creata col ramo plugin (--orphan) ha solo il file .git: è vuota.
-        if not (uscita / ".claude-plugin" / "plugin.json").exists() and any(v.name != ".git" for v in uscita.iterdir()):
+        # Una worktree appena creata col ramo plugin (--orphan) ha solo il file .git: è vuota. Fino al 13/12/2026
+        # bastava un plugin.json qualsiasi, e una destinazione sbagliata cancellava il plugin di un altro (T09, #7523).
+        if not pacchetto_di_arturo(uscita) and any(v.name != ".git" for v in uscita.iterdir()):
             raise SystemExit(f"{uscita} non è vuota e non è un pacchetto di Arturo: non la cancello")
         # Il pacchetto si rigenera da zero, tranne .git (il ramo plugin in una worktree).
         for voce in uscita.iterdir():
@@ -206,7 +280,7 @@ def impacchetta(uscita: Path, versione: str) -> None:
         dentro_skill = md.relative_to(uscita).parts[0] == "skills"
         radice_codice = "${CLAUDE_PLUGIN_ROOT}" if dentro_skill else "$ARTURO_CODICE"
         prima = md.read_text(encoding="utf-8")
-        dopo = riscrivi(prima, radice_codice, skill)
+        dopo = cita(riscrivi(prima, radice_codice, skill), radice_codice)
         if dopo != prima:
             md.write_text(dopo, encoding="utf-8")
 

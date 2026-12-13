@@ -38,6 +38,8 @@ R20 secondo giro della revisione, 6/12/2026: _MENZIONE_MEMORIA risponde in tempo
 (5,5 secondi su 'a/' * 20000 prima del tetto).
 R21 gate su windows-latest, 6/12/2026: la config di CLAUDE_CONFIG_DIR con le barre rovesciate si riconosce anche
 scritta con le barre in avanti.
+R23 revisione del 13/12/2026, P10 (#7523): una conferma dice cosa succede col sì e cosa scegliere nel dubbio. Un mailto:
+si apre e non parte, un invio parte subito, un file coperto si perde; senza python3 il consiglio è No, poi /diagnosi.
 
 Sulla base 69d7365 ogni controllo deve fallire con un AssertionError che comincia con il suo codice.
 
@@ -552,11 +554,40 @@ def test_r22(repo: Path) -> None:
                 os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
 
 
+def test_r23(repo: Path) -> None:
+    # Nella home del banco: in una cartella temporanea la guardia tace sulle sovrascritture.
+    casa = os.environ["HOME"]
+    os.environ.update(HOME=str(Path(casa).resolve()), USERPROFILE=str(Path(casa).resolve()))
+    with tempfile.TemporaryDirectory(dir=os.environ["HOME"]) as tmp:
+        cartella = Path(tmp).resolve()
+        for nome in ("tesi.md", "bozza.md"):
+            (cartella / nome).write_text(f"il testo di {nome}\n", encoding="utf-8")
+
+        def motivo(guardia_, comando):
+            r = guardia(repo, guardia_, {"tool_name": "Bash", "tool_input": {"command": comando}, "cwd": tmp}, tmp)
+            assert '"ask"' in r.stdout, f"R23 nessuna conferma: {comando}: {r.stdout!r}"
+            return json.loads(r.stdout.splitlines()[0])["hookSpecificOutput"]["permissionDecisionReason"]
+
+        apre = motivo("comms-guard.py", "open mailto:lettrice@example.org")
+        assert "aprire" in apre and "lettrice@example.org" in apre and "non parte ancora niente" in apre, \
+            f"R23 un mailto: sembra un invio: {apre!r}"
+        due = motivo("comms-guard.py", "open 'mailto:uno@example.org' && open 'mailto:due@example.org'")
+        assert "example.org" not in due, f"R23 nomina un destinatario su due: {due!r}"
+        for comando in ("gws gmail +send --to a@example.org --subject x --body y", "whatsapp-send ciao"):
+            parte = motivo("comms-guard.py", comando)
+            assert "parte subito" in parte and "scegli No" in parte, f"R23 l'invio non dice l'effetto: {parte!r}"
+        copre = motivo("block-dangerous.py", f"cp {cartella / 'bozza.md'} {cartella / 'tesi.md'}")
+        assert "tesi.md" in copre and "Col sì perdi" in copre and "scegli No" in copre, f"R23 sovrascrittura: {copre!r}"
+    for rel in ("settings.json", "hooks/bash-dispatcher.sh", "hooks/dispatcher.py"):
+        testo = (repo / rel).read_text(encoding="utf-8")
+        assert "Scegli No: non" in testo and "Conferma solo se sai" not in testo, f"R23 {rel}: senza python3 manca il consiglio"
+
+
 TESTS = {"R01": test_r01, "R02": test_r02, "R03": test_r03, "R04": test_r04, "R05": test_r05, "R06": test_r06,
          "R07": test_r07, "R08": test_r08, "R09": test_r09, "R10": test_r10, "R11": test_r11,
          "R12": test_r12, "R13": test_r13, "R14": test_r14, "R15": test_r15,
          "R16": test_r16, "R17": test_r17, "R18": test_r18, "R19": test_r19, "R20": test_r20,
-         "R21": test_r21, "R22": test_r22}
+         "R21": test_r21, "R22": test_r22, "R23": test_r23}
 
 
 def main() -> int:
