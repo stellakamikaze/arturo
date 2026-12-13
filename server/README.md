@@ -8,7 +8,8 @@ Un Worker Cloudflare con un database D1. Riceve quattro cose e solo quelle:
   registra alla chiusura della sessione: le prime due solo in fasce, la terza solo coi nomi di `SKILL` o
   `altro`; dal 23/11/2026 `giudicata`, una conferma a cui ha detto sì il giudice dei permessi della persona e
   non lei: le tabelle delle guardie la contano nella colonna "Giudice", e la quota di sì guarda solo le
-  conferme arrivate alla persona). Ogni evento ha il giorno e mai l'ora. `config`
+  conferme arrivate alla persona; dal 13/12/2026 `attiva`, un giorno in cui la persona ha scritto almeno un messaggio,
+  e `macchina`, il sistema con la versione maggiore e il chip: il server li accetta, il client non li manda ancora). Ogni evento ha il giorno e mai l'ora. `config`
   (config rotta) manda subito un'email, una al giorno per installazione. Il server accetta ancora
   `tappa`, che il client non manda più dal 16/10/2026, per non perdere i dati dei client non
   aggiornati: in coda all'elenco, si toglie dopo qualche settimana.
