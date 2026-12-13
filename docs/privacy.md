@@ -4,11 +4,11 @@ Questa pagina dice quali dati manda Arturo a chi lo mantiene, chi li tiene, per 
 
 ## In breve
 
-- **Gli eventi d'uso** dicono quali parti di Arturo usi e dove qualcosa si ferma. Sono nomi di Arturo, esiti e numeri in fasce, mai prompt, risposte, file tuoi, percorsi o nomi. In un'installazione nuova partono solo dopo il tuo sì in `/setup`.
+- **Gli eventi d'uso** dicono quali parti di Arturo usi e dove qualcosa si ferma. Contengono nomi di comandi, skill e guardie di Arturo, esiti, versioni, il tipo di computer e conteggi in fasce. Mai quello che scrivi a Claude, le risposte, i tuoi file, i percorsi del tuo computer o i nomi di persone. In un'installazione nuova partono solo dopo il tuo sì in `/setup`.
 - **Le segnalazioni** sono testi che Claude scrive quando qualcosa di Arturo si inceppa. Partono da sole, e Claude ti dice subito cosa è partito e come ritirarlo. Con `arturo segnalazioni manuali`, o a telemetria spenta, partono solo dopo il tuo sì.
-- **Il tuo nome e la tua email** partono con le segnalazioni, solo se li hai dati tu.
-- **Non sono dati anonimi**, perché ogni installazione ha un id che resta lo stesso. Sul server restano 12 mesi.
-- **Li controlli tu**: `arturo telemetria mostra` fa vedere cosa parte, `arturo telemetria spegni` ferma gli eventi, `arturo telemetria dimentica` cancella dal server quello che è arrivato. Puoi chiederlo a Claude con parole tue.
+- **Il tuo nome e la tua email** partono solo se li hai dati tu, e solo insieme a una segnalazione.
+- **Gli eventi d'uso non sono anonimi**, perché ogni installazione ha un numero casuale (id) che resta lo stesso. Sul server restano 12 mesi.
+- **Li controlli tu**: `arturo telemetria mostra` fa vedere cosa parte, `arturo telemetria spegni` ferma gli eventi, `arturo telemetria dimentica` cancella dal server gli eventi già arrivati e le segnalazioni collegate al tuo id. Puoi chiederlo a Claude con parole tue.
 
 Il resto della pagina spiega ogni voce, e racconta anche cosa Arturo legge sul tuo computer senza mandarlo a chi lo mantiene.
 
@@ -24,7 +24,7 @@ Ogni dato ha la sua base giuridica (art. 6, par. 1 del GDPR):
 | Dato | Base giuridica | Come la fermi |
 |---|---|---|
 | Eventi d'uso | Il tuo consenso (lett. a): `/setup` te lo chiede, e fino alla tua risposta gli eventi restano in coda sul tuo computer. Col no la telemetria si spegne e la coda si cancella (dal 19/11/2026) | Ritiri il consenso quando vuoi con `arturo telemetria spegni` |
-| Eventi d'uso di un'installazione di prima del 19/11/2026 | Il legittimo interesse (lett. f) di chi mantiene Arturo a migliorare uno strumento che usi: gli eventi partivano già prima della domanda. Se dici sì alla domanda sui dati nuovi, da lì vale il tuo consenso | Ti opponi quando vuoi con `arturo telemetria spegni` |
+| Eventi d'uso di un'installazione che aveva già fatto `/setup` prima del 19/11/2026 | Il legittimo interesse (lett. f) di chi mantiene Arturo a migliorare uno strumento che usi: gli eventi partivano già prima della domanda. Se dici sì alla domanda sui dati nuovi, da lì vale il tuo consenso | Ti opponi quando vuoi con `arturo telemetria spegni` |
 | Segnalazioni che partono da sole, col pacchetto tecnico | Il legittimo interesse (lett. f) di chi mantiene Arturo a sapere dei guasti per correggerli. Per questo il testo passa dalla pulizia e Claude ti dice subito cosa è partito | Ti opponi con `arturo segnalazioni manuali`: da allora ogni segnalazione parte solo col tuo sì |
 | Contatto di chi segnala | Il tuo consenso (lett. a): il nome e l'email li dai tu | Ritiri il consenso con `arturo contatto togli` |
 | Feedback dal sito | Il tuo consenso (lett. a): il messaggio lo mandi tu | Lo fai cancellare quando vuoi, scrivendo all'indirizzo qui sopra |
@@ -37,7 +37,7 @@ Quando Arturo vuole mandare un tipo di dato nuovo te lo chiede alla prima sessio
 ## Non sono dati anonimi
 
 Ogni installazione ha un id casuale, creato da Arturo sul tuo computer. L'id non contiene il tuo nome, la tua email o il tuo computer.
-L'id però resta sempre lo stesso. Chi mantiene Arturo può sapere quale persona c'è dietro un id se la conosce: per esempio se gli hai detto tu di avere installato Arturo ieri.
+L'id però resta lo stesso finché non lanci `arturo telemetria dimentica`. Chi mantiene Arturo può sapere quale persona c'è dietro un id se la conosce: per esempio se gli hai detto tu di avere installato Arturo ieri.
 Per questo i dati non sono anonimi, e questa pagina li tratta come dati personali.
 
 ## Cosa si raccoglie e per quanto
@@ -67,22 +67,22 @@ Li vedi con `arturo telemetria mostra` (come si lancia: [I tuoi diritti](#i-tuoi
 
 ## Gli eventi d'uso, uno per uno
 
-Ogni evento parte con l'id casuale, il rilascio di Arturo installato (un tuo tag non esce), il sistema (Darwin, Linux, Windows) e il giorno, mai l'ora.
-Arturo li registra sul tuo computer mentre lavori e li manda al massimo ogni sei ore. Una config rotta parte all'avvio, perché spegne le guardie.
+Ogni evento parte con l'id casuale, la versione di Arturo installata (mai un'etichetta che hai messo tu in Git), il sistema (`Darwin`, cioè il Mac, Linux o Windows) e il giorno, mai l'ora.
+Arturo li registra sul tuo computer mentre lavori e li manda al massimo ogni sei ore. Fa eccezione l'evento `config`, che parte subito all'avvio, perché una configurazione rotta spegne le guardie.
 
 | Evento | Cosa dice | Dal |
 |---|---|---|
-| `sessione` | Hai aperto una sessione, e dal 14/11/2026 se Arturo è installato come plugin o come clone | 13/10/2026 |
+| `sessione` | Hai aperto una sessione. Dal 14/11/2026 dice anche se Arturo è installato come plugin o nella forma di prima, copiato dentro `~/.claude` (clone) | 13/10/2026 |
 | `comando` | Il nome di un comando di Arturo che hai lanciato. Un comando tuo conta come `altro` | 13/10/2026 |
 | `guardia` | Il nome della guardia di Arturo che ha bloccato un'azione | 13/10/2026 |
-| `aggiorna` | Com'è andato un aggiornamento, anche quelli automatici, e se non è partito il motivo: un'altra sessione aperta, firma, verifica, storia, versione, modifiche non salvate, una copia di prova in attesa, aggiornamenti manuali | 13/10/2026 |
+| `aggiorna` | Com'è andato un aggiornamento, anche automatico. Se non è partito, il motivo in una parola: un'altra sessione aperta, la firma, la verifica, la storia o la versione che non tornano, modifiche non salvate, una copia di prova in attesa, aggiornamenti tenuti a mano | 13/10/2026 |
 | `segnalazione` | Il tipo di una segnalazione: problema, proposta o integrazione | 13/10/2026 |
-| `deriva` | I file e gli hook di Arturo che hai cambiato o spento, e quelli che bloccano un aggiornamento: solo la posizione dentro Arturo, che è pubblica. Un file tuo conta come `file:altro` | 14/10/2026 |
-| `config` | La config è rotta, e in quale di quattro modi | 14/10/2026 |
-| `setup` | Il numero della fase di `/setup` a cui sei arrivato | 15/10/2026 |
+| `deriva` | I file e gli hook di Arturo che hai cambiato o spento, e quelli che bloccano un aggiornamento. Di ognuno esce solo il percorso dentro Arturo, che è pubblico. Un file tuo conta come `file:altro` | 14/10/2026 |
+| `config` | La configurazione è rotta, e dove: impostazioni, hook, un conflitto o un rebase di Git | 14/10/2026 |
+| `setup` | Il numero della fase di `/setup` a cui sei arrivato, e se l'hai finito | 15/10/2026 |
 | `chiede` | Il nome di una guardia che ti ha chiesto conferma, e la regola che ha chiesto | 15/10/2026 |
 | `confermata` | Hai detto sì a quella conferma, anche se poi il comando è fallito | 15/10/2026 |
-| `errore` | Il nome di una guardia che si è rotta. Per il controllo dei segreti, dal 21/11/2026, anche la causa in una parola: strumento mancante, tempo scaduto, errore, troppi file. Mai il messaggio di git, la cartella o i nomi dei file | 15/10/2026 |
+| `errore` | Il nome di una guardia che si è rotta. Per il controllo dei segreti, dal 21/11/2026, anche la causa in una parola: strumento mancante, tempo scaduto, errore, troppi file. Mai il messaggio d'errore, la cartella o i nomi dei file | 15/10/2026 |
 | `claude` | La versione di Claude Code | 15/10/2026 |
 | `durata` | Quanto è durata la sessione: meno di 5 minuti, fino a 30, fino a 2 ore, oltre | 3/11/2026 |
 | `turni` | Quanti messaggi hai scritto: 1, da 2 a 5, da 6 a 20, oltre 20 | 3/11/2026 |
@@ -92,14 +92,15 @@ Arturo li registra sul tuo computer mentre lavori e li manda al massimo ogni sei
 | `richiamo` | Quante note Arturo ha proposto in una sessione e quante ne ha aperte Claude, in fasce. Mai il nome o il testo di una nota | 15/11/2026 |
 | `salvataggio` | Hai chiuso una sessione senza `/fine`, e l'ha salvata Arturo | 15/11/2026 |
 | `inizio` | Se `/inizio` l'hai scritto tu o l'ha lanciato Arturo per passare al passo dopo di un lavoro lungo (la rotazione) | 15/11/2026 |
-| `giudicata` | Come `confermata`, quando il sì l'ha detto un giudice dei permessi che hai acceso tu | 23/11/2026 |
-| `attiva` | Un giorno in cui hai scritto almeno un messaggio a Claude, e da dove: terminale, Volta o altro | solo dopo un sì nuovo |
-| `macchina` | La versione maggiore del sistema (per esempio `mac-27` o `win-11`) e il tipo di chip. Mai il modello, la RAM o il nome del computer | solo dopo un sì nuovo |
+| `giudicata` | Come `confermata`, quando il sì l'ha detto un programma che hai acceso tu per rispondere alle conferme al posto tuo (il giudice dei permessi) | 23/11/2026 |
+| `attiva` | Un giorno in cui hai scritto almeno un messaggio a Claude, e da dove: un terminale, Volta (la finestra di Arturo) o altro | da quando dici sì a questo dato |
+| `macchina` | Il sistema, col solo numero principale della versione (per esempio `mac-27` o `win-11`), e il tipo di chip. Mai il modello, la quantità di memoria o il nome del computer | da quando dici sì a questo dato |
 
 Per contare durata, messaggi, skill e note Arturo legge sul tuo computer la cronologia della sessione che chiudi, e ne escono solo le voci della tabella.
 
-**Il sì nuovo.** `attiva` e `macchina` servono a sapere quante persone usano Arturo davvero e su quali computer va provato.
-Chi installa Arturo adesso li trova già nella domanda di `/setup`. A chi lo usava da prima Arturo lo chiede una volta, alla prima sessione dopo l'aggiornamento: con un no, o senza risposta, i due eventi non nascono e continuano quelli di prima.
+**I due dati nuovi.** `attiva` e `macchina` servono a sapere quante persone usano Arturo davvero e su quali computer va provato.
+Prima i giorni di uso si ricavavano dai messaggi contati alla chiusura, e una sessione lasciata aperta per giorni ne contava uno solo.
+Per chi installa Arturo adesso, la domanda di `/setup` comprende già questi due dati. A chi lo usava già con la telemetria accesa, la domanda arriva una volta, alla prima sessione dopo l'aggiornamento. Con un no, o senza risposta, Arturo non registra i due dati nuovi e continua a mandare quelli di prima.
 
 ## Il ritratto di /setup
 

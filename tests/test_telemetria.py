@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""M01-M20, M26-M32: la telemetria di Arturo (bin/telemetria.py) e il canale diretto di /segnala.
+"""M01-M20, M26-M36: la telemetria di Arturo (bin/telemetria.py) e il canale diretto di /segnala.
 
 Ogni caso gira con una HOME finta e un server HTTP finto su 127.0.0.1 (ARTURO_TELEMETRIA_URL):
 niente parte mai verso il server vero. Sulla base db96709, prima della telemetria, ogni controllo
@@ -930,12 +930,24 @@ def test_m35(repo: Path) -> None:
     assert [v for e, v in _eventi_partiti(srv) if e == "macchina"] == visti[:1], "M35 un sistema aggiornato non parte, o parte anche il chip"
 
 
+def test_m36(repo: Path) -> None:
+    # La domanda sui dati nuovi: una volta, solo a chi aveva già risposto e non ha ancora detto sì a questi dati.
+    def avvii(**stato) -> list:
+        lab = Lab(repo, CLAUDE_CODE_ENTRYPOINT="cli")
+        _scrivi_stato(lab, **stato)
+        return ["Li può mandare?" in lab.arturo("telemetria", "avvio").stdout for _ in range(2)]
+    letto = {"avviso": "2026-12-01", "avviso_promessa": 13}
+    assert avvii(**SI, **letto) == [True, False], "M36 la domanda sui dati nuovi non esce, o torna"
+    assert avvii(**SI, **letto, promessa_accettata=14) == [False, False], "M36 la domanda torna a chi ha già detto sì"
+    assert avvii(**letto) == [False, False], "M36 la domanda esce prima di quella di /setup"
+
+
 TESTS = {"M01": test_m01, "M02": test_m02, "M03": test_m03, "M04": test_m04, "M05": test_m05,
          "M06": test_m06, "M07": test_m07, "M08": test_m08, "M09": test_m09, "M10": test_m10,
          "M11": test_m11, "M12": test_m12, "M13": test_m13, "M14": test_m14, "M15": test_m15,
          "M16": test_m16, "M17": test_m17, "M18": test_m18, "M19": test_m19, "M20": test_m20,
          "M26": test_m26, "M27": test_m27, "M28": test_m28, "M29": test_m29, "M30": test_m30,
-         "M31": test_m31, "M32": test_m32, "M33": test_m33, "M34": test_m34, "M35": test_m35}
+         "M31": test_m31, "M32": test_m32, "M33": test_m33, "M34": test_m34, "M35": test_m35, "M36": test_m36}
 
 
 def main() -> int:

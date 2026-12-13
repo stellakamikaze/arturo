@@ -175,10 +175,13 @@ PROMESSA = 14
 # ha detto sì (`accendi`) a una promessa almeno di quel numero. Chi aveva detto sì prima continua con gli eventi di prima,
 # e chi non risponde alla domanda nuova pure. La domanda la fa avvio() una volta (DOMANDA_NUOVA), e /setup nella FASE 0.
 DALLA_PROMESSA = {"attiva": 14, "macchina": 14}
-DOMANDA_NUOVA = ("Da questa versione Arturo può mandare a chi lo mantiene due dati in più: in quali giorni scrivi a Claude, e se lo fai da un "
-                 "terminale o da Volta; che computer usi, cioè la versione del sistema (per esempio macOS 27) e il tipo di chip. Servono a "
-                 "sapere quante persone usano Arturo davvero e su quali computer va provato. Non esce quello che scrivi, e nemmeno il modello o "
-                 "il nome del computer. Li può mandare? Se dici no, restano solo i dati di prima, e se vuoi spengo anche quelli.")
+DOMANDA_NUOVA = ("Da questa versione Arturo può mandare a chi lo mantiene due dati in più. Il primo è in quali giorni scrivi a Claude, e se lo fai "
+                 "da un terminale o da Volta, la finestra di Arturo. Il secondo è che computer usi, cioè il sistema, col solo numero principale della "
+                 "versione (per esempio macOS 27), e il tipo di chip. Servono a sapere quante persone usano Arturo davvero e su quali computer va "
+                 "provato. Non esce quello che scrivi, e nemmeno il modello o il nome del computer. Non sono dati anonimi: chi mantiene Arturo può "
+                 "sapere che sei tu, se ti conosce. L'elenco completo e le istruzioni per cancellarli stanno nella pagina sulla privacy di Arturo "
+                 "(https://github.com/stellakamikaze/arturo/blob/main/docs/privacy.md). Li può mandare? Se dici no, Arturo continua a mandare solo i "
+                 "dati di prima, e se vuoi spengo anche quelli.")
 # I comandi di Arturo, gli unici di cui parte il nome. Un comando scritto dalla persona in
 # ~/.claude/commands/ ha un nome suo: esce come `altro`, che conta l'uso senza dire il nome (24/10/2026).
 # Il banco M10 controlla che l'elenco coincida con commands/ del repository.
@@ -1551,6 +1554,7 @@ def avvio() -> int:
         if not risposta and not senza_persona and leggi_stato().get("da_chiedere"):
             print("TELEMETRIA: Arturo aveva preso per un sì il fatto che ~/.claude fosse già un repository git, ma la persona non ha mai "
                   "risposto. Ora gli eventi d'uso restano sul suo computer. Chiedile una volta se Arturo può mandarli a chi lo mantiene, "
+                  "e dille che comprendono anche in quali giorni scrive a Claude (da un terminale o da Volta) e il tipo di computer (sistema e chip), "
                   f"e registra la risposta con: {comando_arturo()} telemetria accendi, oppure {comando_arturo()} telemetria spegni")
             cambia_stato(lambda s: s.pop("da_chiedere", None))
         # Una segnalazione in attesa parte alla sessione dopo, come promette /segnala, senza aspettare le 6 ore
@@ -1691,7 +1695,7 @@ def main(argv: list) -> int:
         cambia_stato(lambda s: (s.update(spenta=False, risposta=f"{ts.oggi().isoformat()} accendi", promessa_accettata=PROMESSA),
                                 s.pop("attiva_giorno", None)))
         spenta = perche_spenta()
-        print("Telemetria accesa." + (f" Però resta spenta da {spenta}." if spenta else ""))
+        print("Telemetria accesa. Comprende anche i giorni in cui scrivi a Claude e il tipo di computer: l'elenco sta in docs/privacy.md." + (f" Però resta spenta da {spenta}." if spenta else ""))
         return 0
     print(f"Errore: comando sconosciuto: \"{' '.join(argv)}\"\n\n{AIUTO}", file=sys.stderr)
     return 2
