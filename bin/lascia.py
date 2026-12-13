@@ -160,8 +160,9 @@ def lascia(si: bool, prova: bool, dati_server: bool) -> int:
             print("Niente è cambiato.")
             return 1
     if dati_server and not cancella_dal_server(numeri):
+        import segnala  # noqa: PLC0415
         print("LASCIA: sul server è rimasto qualcosa, e senza Arturo da qui non si cancella più. Riprova fra poco, "
-              "oppure rilancia senza --dati-server e scrivi a federico@stellakamikaze.org. Le impostazioni e il "
+              f"oppure rilancia senza --dati-server e scrivi a {segnala.EMAIL}. Le impostazioni e il "
               "plugin non sono cambiati.", file=sys.stderr)
         return 1
     try:
