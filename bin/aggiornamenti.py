@@ -54,6 +54,7 @@ verifica all'avvio e a ogni controllo (tag firmato, sha del catalogo, mai più v
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import importlib.util
 import io
 import json
@@ -1611,7 +1612,12 @@ def _rimetti(orsa: Path, motivo: str, solo_verifica: bool) -> int:
     _rinnova_lucchetto()
     # La copia di adesso e la sua voce si mettono da parte prima dell'uninstall: se install poi fallisce (rete,
     # GitHub giù) si rimettono, e Arturo non resta tolto (revisione del 4/12/2026, rilievo n. 32).
-    riserva = _riserva(orsa)
+    try:
+        riserva = _riserva(orsa)
+    except OSError as errore:
+        print(f"APPLICAZIONE NON PARTITA: non riesco a mettere da parte la copia di adesso ({str(errore)[:200]}). "
+              "Non ho toccato niente.")
+        return 1
     tolto = _claude("uninstall", "--keep-data", NOME_PLUGIN, timeout=120)
     if tolto.returncode != 0:
         _via_riserva(riserva)
@@ -1623,13 +1629,19 @@ def _rimetti(orsa: Path, motivo: str, solo_verifica: bool) -> int:
         messo = _claude("install", NOME_PLUGIN)
     if messo.returncode != 0:
         errore = (messo.stderr or messo.stdout).strip()[:200]
-        if _rimetti_riserva(orsa, riserva, acceso):
+        rimessa = _rimetti_riserva(orsa, riserva, acceso)
+        if rimessa == "rimessa":
             print(f"APPLICAZIONE NON PARTITA: claude plugin install non è riuscito due volte ({errore}). Ho rimesso "
                   "la copia di prima, con i file cambiati: Arturo è ancora installato. Rilancia /aggiorna più tardi.")
+        elif rimessa == "spenta":
+            print(f"APPLICAZIONE NON PARTITA: claude plugin install non è riuscito due volte ({errore}). Ho rimesso "
+                  f"la copia di prima, ma il plugin è rimasto spento. {togli_impostazioni(orsa)} "
+                  f"Per riaccenderlo, da un terminale: claude plugin enable {NOME_PLUGIN}")
         else:
+            tenuta = f" La copia di prima è in {riserva['cartella'] / 'copia'}." if riserva else ""
             print(f"APPLICAZIONE NON PARTITA: claude plugin install non è riuscito due volte ({errore}), e non sono "
                   f"riuscito a rimettere la copia di prima: Arturo adesso non è installato. {togli_impostazioni(orsa)} "
-                  f"Per installarlo di nuovo, con la verifica della firma, da un terminale: {INSTALLA}")
+                  f"Per installarlo di nuovo, con la verifica della firma, da un terminale: {INSTALLA}{tenuta}")
         return 1
     _via_riserva(riserva)
     if not acceso:
@@ -1637,18 +1649,35 @@ def _rimetti(orsa: Path, motivo: str, solo_verifica: bool) -> int:
     return _controlla_installata(orsa, {}, tag, sha, rimessa=True)
 
 
+def _impronte(cartella: Path) -> dict:
+    """Percorso relativo -> impronta di ogni file della cartella. Senza __pycache__: la scrive Python mentre gira."""
+    uscita = {}
+    for radice, cartelle, nomi in os.walk(str(cartella)):
+        cartelle[:] = [c for c in cartelle if c != "__pycache__"]
+        for nome in nomi + [c for c in cartelle if os.path.islink(os.path.join(radice, c))]:
+            f = Path(radice) / nome
+            uscita[f.relative_to(cartella).as_posix()] = (
+                "-> " + os.readlink(str(f)) if f.is_symlink() else hashlib.sha256(f.read_bytes()).hexdigest())
+    return uscita
+
+
 def _riserva(orsa: Path) -> dict:
-    """La copia installata e le voci di Arturo in installed_plugins.json, messe da parte; {} se non si può."""
+    """La copia installata e le voci di Arturo in installed_plugins.json, messe da parte; {} se non c'è una copia.
+    OSError se la copia c'è ma non si riesce a metterla da parte intera (disco pieno): allora non si toglie niente."""
     voci = (leggi(orsa / "plugins" / "installed_plugins.json").get("plugins") or {}).get(NOME_PLUGIN)
     percorso = Path(str(installato(orsa).get("installPath") or ""))
-    if not isinstance(voci, list) or not str(percorso) or not percorso.is_dir():
+    if not isinstance(voci, list) or not str(installato(orsa).get("installPath") or "") or not percorso.is_dir():
         return {}
+    cartella = Path(tempfile.mkdtemp(prefix=".arturo-riserva-", dir=str(orsa / "plugins")))
     try:
-        cartella = Path(tempfile.mkdtemp(prefix=".arturo-riserva-", dir=str(orsa / "plugins")))
         shutil.copytree(str(percorso), str(cartella / "copia"), symlinks=True)
-    except (OSError, shutil.Error):
-        return {}
-    return {"voci": voci, "percorso": percorso, "cartella": cartella}
+        impronte = _impronte(cartella / "copia")
+        if impronte != _impronte(percorso):
+            raise OSError("la copia messa da parte non è uguale a quella installata")
+    except OSError:  # shutil.Error ne è una sottoclasse
+        togli_cartella(cartella)
+        raise
+    return {"voci": voci, "percorso": percorso, "cartella": cartella, "impronte": impronte}
 
 
 def _via_riserva(riserva: dict) -> None:
@@ -1656,26 +1685,48 @@ def _via_riserva(riserva: dict) -> None:
         togli_cartella(riserva["cartella"])
 
 
-def _rimetti_riserva(orsa: Path, riserva: dict, acceso: bool) -> bool:
-    """Rimette cartella e voce della copia di prima dopo un install fallito, e riaccende il plugin se era acceso.
-    Vero se Arturo è di nuovo installato."""
-    if not riserva:
-        return False
+def _rimetti_copia(riserva: dict) -> None:
+    """Rimette al suo posto la cartella messa da parte. Un install interrotto può lasciare lì una cartella a metà
+    (#7523, M05): si prepara la copia accanto, si confronta con la riserva e poi si scambia. OSError se non torna."""
+    percorso = riserva["percorso"]
+    if percorso.is_dir() and _impronte(percorso) == riserva["impronte"]:
+        return
+    percorso.parent.mkdir(parents=True, exist_ok=True)
+    accanto = Path(tempfile.mkdtemp(prefix=".arturo-ripristino-", dir=str(percorso.parent)))
     try:
-        if not riserva["percorso"].exists():
-            shutil.copytree(str(riserva["cartella"] / "copia"), str(riserva["percorso"]), symlinks=True)
+        shutil.copytree(str(riserva["cartella"] / "copia"), str(accanto / "nuova"), symlinks=True)
+        if _impronte(accanto / "nuova") != riserva["impronte"]:
+            raise OSError("la copia da rimettere non è uguale alla riserva")
+        if percorso.exists():
+            os.rename(str(percorso), str(accanto / "a-meta"))
+        os.rename(str(accanto / "nuova"), str(percorso))
+    finally:
+        togli_cartella(accanto)
+
+
+def _rimetti_riserva(orsa: Path, riserva: dict, acceso: bool) -> str:
+    """Rimette cartella e voce della copia di prima dopo un install fallito, e riaccende il plugin se era acceso.
+    "rimessa" se Arturo è di nuovo come prima, "spenta" se è installato ma non si è riacceso, "" se non è tornato.
+    La riserva si butta solo quando file e voce sono stati riletti: con "" resta sul disco."""
+    if not riserva:
+        return ""
+    try:
+        _rimetti_copia(riserva)
         f = orsa / "plugins" / "installed_plugins.json"
         dati = leggi(f)
         dati.setdefault("plugins", {})[NOME_PLUGIN] = riserva["voci"]
         scrivi(f, dati)
-    except (OSError, shutil.Error):
-        return False
+        if str(installato(orsa).get("installPath") or "") != str(riserva["percorso"]) \
+                or _impronte(riserva["percorso"]) != riserva["impronte"]:
+            return ""
+    except OSError:
+        return ""
     if acceso and NOME_PLUGIN not in _accesi(orsa):  # uninstall toglie anche la voce in enabledPlugins
         _claude("enable", NOME_PLUGIN, timeout=120)
     elif not acceso and plugin_acceso(orsa):
         _claude("disable", NOME_PLUGIN, timeout=120)
     _via_riserva(riserva)
-    return str(installato(orsa).get("installPath") or "") == str(riserva["percorso"])
+    return "spenta" if acceso and NOME_PLUGIN not in _accesi(orsa) else "rimessa"
 
 
 def _accesi(orsa: Path) -> set:
