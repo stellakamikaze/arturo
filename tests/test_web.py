@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""W01-W18: la pagina dei todo nel browser, `arturo web` (ciclo 3, 3/10/2026).
+"""W01-W19: la pagina dei todo nel browser, `arturo web` (ciclo 3, 3/10/2026).
 
 W01 parte e ascolta solo su 127.0.0.1, si ferma dopo 30 minuti, --host non esiste e le
 opzioni sbagliate rispondono in italiano. W02 la chiave: senza, niente pagina e niente API.
@@ -21,6 +21,8 @@ con chiave, Host e Origin, storia con i numeri e non con gli uid.
 W17 con una fonte esterna (~/.claude/arturo/fonte-task.local) la pagina non parte: dice che legge solo
 l'archivio di Arturo e rimanda a /dafare, e non scrive niente (review del 7/11/2026, finding 62).
 W18 la pagina parte subito anche con la risoluzione inversa di 127.0.0.1 lenta (runner macOS, #6454).
+W19 un Annulla della pagina non copre la modifica che la CLI scrive nello stesso istante (revisione del 13/12/2026,
+M12, #7523).
 
 Ogni server parte davvero (--non-aprire --porta 0) in una HOME isolata e si chiude sempre.
 Sulla base 6ef1c0c (l'ultimo commit prima del ciclo 3) ogni controllo deve fallire.
@@ -921,11 +923,51 @@ def test_w18(repo: Path) -> None:
     con_casa(repo, prova)
 
 
+# La pagina nello stesso processo. Dopo il controllo dell'atteso la CLI vera scrive, o aspetta il lucchetto: se la
+# pagina non lo tiene, la scrittura della CLI finisce in mezzo e l'Annulla la copre.
+ANNULLA_INSIEME = """import subprocess, sys
+bin_dir = sys.argv[1]
+sys.path.insert(0, bin_dir)
+import arturo_web as w
+stato = w.Stato("prova", "", 60)
+def azione(**corpo):
+    return w.esegui(stato, w.controlla_corpo(corpo))
+annulla = azione(azione="modifica", id=1, titolo_atteso="Appuntamento", campi={"chi": "io"})["annulla"]
+vero, lanciati = w.ts.controlla_atteso, []
+def in_mezzo(t, atteso):
+    vero(t, atteso)
+    if atteso and not lanciati:
+        p = subprocess.Popen([sys.executable, bin_dir + "/arturo", "todo", "modifica", "1", "--chi", "decidi"],
+                             stdout=subprocess.DEVNULL)
+        lanciati.append(p)
+        try:
+            p.wait(3)
+        except subprocess.TimeoutExpired:
+            pass
+w.ts.controlla_atteso = in_mezzo
+azione(**annulla)
+sys.exit(lanciati[0].wait(30) if lanciati else 9)
+"""
+
+
+def test_w19(repo: Path) -> None:
+    def prova(c: Casa) -> None:
+        assert (repo / "bin" / "arturo_web.py").is_file(), "W19 la pagina non c'è"
+        c.todo("aggiungi", "Appuntamento", "--chi", "tu", "--progetto", "casa")
+        r = subprocess.run([sys.executable, "-B", "-c", ANNULLA_INSIEME, str(repo / "bin")], cwd=str(c.home),
+                           env=ambiente(c.home), capture_output=True, encoding="utf-8", errors="replace", timeout=90)
+        assert r.returncode == 0, f"W19 la CLI insieme all'Annulla: rc={r.returncode} {r.stderr[-400:]}"
+        chi = c.json("mostra", "1")["chi"]
+        assert chi == "decidi", f"W19 l'Annulla copre la modifica della CLI: chi è {chi!r}"
+
+    con_casa(repo, prova)
+
+
 TESTS = {
     "W01": test_w01, "W02": test_w02, "W03": test_w03, "W04": test_w04, "W05": test_w05,
     "W06": test_w06, "W07": test_w07, "W08": test_w08, "W09": test_w09, "W10": test_w10,
     "W11": test_w11, "W12": test_w12, "W13": test_w13, "W14": test_w14, "W15": test_w15, "W16": test_w16, "W17": test_w17,
-    "W18": test_w18,
+    "W18": test_w18, "W19": test_w19,
 }
 
 
