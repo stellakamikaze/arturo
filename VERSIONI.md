@@ -4,6 +4,10 @@ Una versione è uno stato consegnato e usabile. Ogni versione ha il suo tag git 
 
 Questo file parte il 30/11/2026 dagli ultimi tag; le versioni prima stanno nei tag e in `NOVITA.md`.
 
+## v0.2.35 · 13/12/2026
+Arturo si accorge quando ripeti la stessa correzione, anche con parole diverse, e /fine propone la regola; il primo avvio riprende da dove si era fermato; le guardie proteggono anche i documenti; Arturo pesa meno; /setup chiede la versione di Claude Code che serve davvero.
+Dove: plugin firmato, tag v0.2.35
+
 ## v0.2.34 · 12/12/2026
 Un lavoro chiuso senza /fine si ritrova, anche fuori da un progetto e con l'ultima risposta di Arturo; "dove eravamo rimasti?" cerca nei lavori salvati; i todo con una data non escono più da /inizio; i conteggi dei dati d'uso sono corretti.
 Dove: plugin firmato, tag v0.2.34
