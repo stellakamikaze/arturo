@@ -169,6 +169,7 @@ def copia_plugin(repo: Path, dest: Path, versione: str, firmatari: Path, privata
     (dest / ".claude-plugin").mkdir()
     (dest / ".claude-plugin" / "plugin.json").write_text(json.dumps({"name": "arturo", "version": versione}),
                                                          encoding="utf-8")
+    (dest / "NOVITA.md").write_text(f"# Novità\n\n## 2026-12-13 — La voce della {versione}\n\nTesto.\n", encoding="utf-8")
     if frammento is not None:
         (dest / "impostazioni").mkdir()
         (dest / "impostazioni" / "arturo.json").write_text(json.dumps(frammento), encoding="utf-8")

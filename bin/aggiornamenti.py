@@ -1226,10 +1226,11 @@ def allarme_installata(r: Path, motivo: str, tag: str = "") -> None:
         pass
 
 
-def verifica_catalogo(orsa: Path, anche_installato: bool = False) -> tuple:
+def verifica_catalogo(orsa: Path, anche_installato: bool = False, titoli: list = None) -> tuple:
     """(rc, tag, sha): rc 0 se il catalogo indica un tag firmato dalla chiave dell'ancora e il tag porta
     proprio lo sha del catalogo; rc 2 se quello sha è già installato, salvo con `anche_installato` (la copia da
-    rimettere di _rimetti). Gli errori li stampa."""
+    rimettere di _rimetti). Gli errori li stampa. In `titoli` mette le voci di NOVITA.md che la copia installata
+    non ha, lette dal rilascio appena verificato."""
     fiducia, radici = _moduli()
     radice_arturo = radici.radice_arturo
     voce = voce_catalogo(orsa)
@@ -1291,9 +1292,20 @@ def verifica_catalogo(orsa: Path, anche_installato: bool = False) -> tuple:
         if diversi:
             return _blocca(f"il rilascio {tag} non è come il suo MANIFEST firmato ({', '.join(diversi[:3])})",
                            True), tag, sha
+        if titoli is not None:
+            mie = set(_titoli(Path(str(prima.get("installPath") or "")) / "NOVITA.md"))
+            titoli.extend(t for t in _titoli(albero / "NOVITA.md") if t not in mie)
     finally:
         togli_cartella(lavoro)
     return 0, tag, sha
+
+
+def _titoli(novita: Path) -> list:
+    """Le intestazioni delle voci di NOVITA.md, dalla più recente. Vuota se il file non si legge."""
+    try:
+        return re.findall(r"^## (\d{4}-\d{2}-\d{2} — .+?)\s*$", novita.read_text(encoding="utf-8"), re.M)
+    except (OSError, UnicodeDecodeError):
+        return []
 
 
 def versione_nuova_plugin(orsa: Path) -> str:
@@ -1481,7 +1493,9 @@ def esito_plugin(r: Path, in_uso: str, stato: dict = None) -> str:
 
 def cmd_plugin(solo_verifica: bool = False) -> int:
     """/aggiorna col plugin. Uscite: 0 applicato, rimesso o già aggiornato, 1 niente da applicare o errore, 3 possibile
-    compromissione, 4 firma non verificabile su questo computer. Con lo sha del catalogo già installato ma la copia
+    compromissione, 4 firma non verificabile su questo computer. Con --verifica non scrive niente in settings.json e
+    non installa: dice cosa arriva (COSA ARRIVA), se gli aggiornamenti sono a mano (A MANO) o se le impostazioni sono
+    arretrate, e il tag resta l'ultima riga, che leggono /novita e sync-config.sh (#7523, M17 e P08). Con lo sha del catalogo già installato ma la copia
     diversa dal suo MANIFEST firmato, la reinstalla (_rimetti, #5480)."""
     _, radici = _moduli()
     orsa = radici.radice_orsa()
@@ -1489,7 +1503,8 @@ def cmd_plugin(solo_verifica: bool = False) -> int:
     if catalogo.returncode != 0:
         print(f"CATALOGO NON AGGIORNATO: {(catalogo.stderr or catalogo.stdout).strip()[:200]}. Verifico quello che ho.",
               file=sys.stderr)
-    rc, tag, sha = verifica_catalogo(orsa)
+    titoli = [] if solo_verifica else None
+    rc, tag, sha = verifica_catalogo(orsa, titoli=titoli)
     if rc == 2:
         vecchio = leggi(file_stato(radice()))
         if vecchio.get("chiusura") and vecchio.get("compromesso") and not installata_pulita(orsa):
@@ -1510,13 +1525,19 @@ def cmd_plugin(solo_verifica: bool = False) -> int:
         # Il plugin può essere arrivato da un'altra strada (claude plugin update, il pannello /plugin): le
         # impostazioni restavano quelle di prima, e qui nessuno lo diceva (#5101).
         percorso = str(installato(orsa).get("installPath") or "")
-        riga = impostazioni_indietro(Path(percorso), orsa) if percorso else ""
+        riga = impostazioni_indietro(Path(percorso), orsa, solo_verifica) if percorso else ""
         if riga:
             print(riga)
         return 0
     if rc != 0:
         return rc
     if solo_verifica:
+        if manuali(radice()):
+            print("A MANO: hai scelto gli aggiornamenti a mano. Prima di installare serve il sì della persona.")
+        for titolo in titoli[:12]:
+            print(f"COSA ARRIVA: {titolo}")
+        if len(titoli) > 12:
+            print(f"COSA ARRIVA: e altre {len(titoli) - 12} novità")
         print(tag)
         return 0
     prima = installato(orsa)
@@ -1841,11 +1862,12 @@ def applica_impostazioni(copia: Path) -> str:
             "blocco) arrivano con /setup, che chiede a te le voci in conflitto.")
 
 
-def impostazioni_indietro(copia: Path, orsa: Path) -> str:
+def impostazioni_indietro(copia: Path, orsa: Path, solo_verifica: bool = False) -> str:
     """Le impostazioni di una copia arrivata fuori da /aggiorna (claude plugin update, il pannello /plugin): hook e
     skill nuovi, settings.json di prima, e una regola di blocco nuova non arrivava mai (#5101, 10/11/2026). Se il
     frammento della copia è diverso da quello del blocco, e la copia torna col suo MANIFEST firmato, lo unisce.
-    Senza blocco tace: la prima unione la fa /setup. La riga da dire, vuota se non c'era niente da fare."""
+    Senza blocco tace: la prima unione la fa /setup. Con `solo_verifica` lo dice e non scrive niente.
+    La riga da dire, vuota se non c'era niente da fare."""
     frammento = leggi(copia / "impostazioni" / "arturo.json")
     blocco = leggi(orsa / "data" / "arturo-impostazioni.lock")
     # Un blocco in_corso è una scrittura rimasta a metà: si rifà anche col frammento uguale (#7523).
@@ -1863,10 +1885,13 @@ def impostazioni_indietro(copia: Path, orsa: Path) -> str:
         return ""  # all'avvio un errore qui non deve togliere le righe che seguono
     if controllo["firma"] != "ok" or controllo["cambiati"] or controllo["mancano"]:
         return ""  # la deriva dell'avvio dice già che la copia non torna
+    versione = leggi(copia / ".claude-plugin" / "plugin.json").get("version") or "installata"
+    if solo_verifica:
+        return (f"IMPOSTAZIONI ARRETRATE: le voci nuove della versione {versione} di Arturo (permessi, regole di blocco) "
+                "non sono ancora in settings.json. Le scrive /aggiorna.")
     riga = applica_impostazioni(copia)
     if riga.startswith(("IMPOSTAZIONI NON APPLICATE", "IMPOSTAZIONI DA DECIDERE")):
         return riga
-    versione = leggi(copia / ".claude-plugin" / "plugin.json").get("version") or "installata"
     return (f"IMPOSTAZIONI APPLICATE: le voci nuove della versione {versione} di Arturo (permessi, regole di blocco) "
             "sono ora in settings.json." + (f" {riga}" if riga else ""))
 
@@ -2020,6 +2045,13 @@ def main(argv: list, _a_mano: bool = False) -> int:
             return cmd_storia_vista(r)
         if argv in (["manuali"], ["automatici"]):
             scrivi(file_scelta(r), {"modo": argv[0]})
+            # La testata e la barra leggono lo stato: senza, fino al controllo dopo promettevano ancora
+            # "si installa quando chiudi la sessione" a chi ha appena scelto a mano (#7523, P08).
+            stato = leggi(file_stato(r))
+            if argv[0] == "manuali" and stato.get("stato") == "pronto":
+                scrivi_stato(r, dict(stato, stato="manuale", motivo="aggiornamenti a mano"))
+            elif argv[0] == "automatici" and stato.get("plugin") and stato.get("stato") == "manuale":
+                scrivi_stato(r, dict(stato, stato="pronto", motivo=""))
             print("Aggiornamenti a mano: la barra in basso e l'avvio ti dicono quando ce n'è uno, e lo scarichi con "
                   "/aggiorna." if argv[0] == "manuali" else
                   "Aggiornamenti automatici: i rilasci firmati si installano da soli alla chiusura della sessione.")

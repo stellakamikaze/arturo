@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PC01-PC30: col plugin un rilascio firmato si installa da solo alla chiusura della sessione (10/11/2026).
+"""PC01-PC31: col plugin un rilascio firmato si installa da solo alla chiusura della sessione (10/11/2026).
 
 Dal 6/11/2026 Arturo è un plugin di Claude Code, e da allora un rilascio nuovo arrivava solo con /aggiorna:
 hooks/session-end.sh lanciava ~/.claude/bin/aggiornamenti.py, che col plugin non c'è, e `applica` col plugin non
@@ -51,6 +51,9 @@ PC29 (12/12/2026, #7493) una preferenza della persona che il rilascio cambia (la
      /aggiorna lo dice l'avvio che unisce le impostazioni.
 PC30 (13/12/2026, #7523) chi ha installato il plugin e rimandato /setup riceve il rilascio nuovo ma nessun permesso:
      settings.json resta com'era, il blocco non nasce, e /aggiorna dice che li applica /setup.
+PC31 (13/12/2026, #7523, M17 e P08) la verifica di /aggiorna non scrive niente: dice le novità che arrivano e, con gli
+     aggiornamenti a mano, che serve un sì, col tag in ultima riga; con le impostazioni arretrate lo dice e
+     settings.json resta com'era. Chi passa ad aggiornamenti a mano non legge più "pronto" nello stato.
 
 Rilasci, catalogo, chiavi e CLI finta sono quelli di test_fiducia_2026_11_05.py: niente rete, niente CLI vera.
 Sulla base 62786fd sono tutti rossi. --avvelena: ogni copia rotta fa rosso il caso suo.
@@ -74,7 +77,7 @@ from salti_windows import attesi_senza_salti, dichiara  # noqa: E402
 
 CASI = ["PC01", "PC02", "PC03", "PC04", "PC05", "PC06", "PC07", "PC08", "PC09", "PC10", "PC11", "PC12", "PC13",
         "PC14", "PC15", "PC16", "PC17", "PC18", "PC19", "PC20", "PC21", "PC22", "PC23", "PC24", "PC25", "PC26", "PC27",
-        "PC28", "PC29", "PC30"]
+        "PC28", "PC29", "PC30", "PC31"]
 DISCRIMINANTI = list(CASI)
 BASH = shutil.which("bash") or "bash"
 
@@ -735,7 +738,38 @@ def caso_pc30(repo, tmp, chiavi) -> list:
     return []
 
 
-GRUPPI = [(("PC30",), caso_pc30), (("PC29",), caso_pc29), (("PC28",), caso_pc28), (("PC27",), caso_pc27), (("PC26",), caso_pc26), (("PC24",), caso_pc24), (("PC25",), caso_pc25), (("PC23",), caso_pc23), (("PC01", "PC02"), caso_pc01_pc02), (("PC03",), caso_pc03), (("PC04",), caso_pc04), (("PC05",), caso_pc05),
+def caso_pc31(repo, tmp, chiavi) -> list:
+    rossi = []
+    s = Scena(repo, tmp / "pc31", chiavi)
+    s.agg("controlla", "--subito")
+    auto = s.agg("plugin", "--verifica")
+    s.agg("manuali")
+    a_mano = leggi(s.file_stato).get("stato")
+    mano = s.agg("plugin", "--verifica")
+    s.agg("automatici")
+    di_nuovo = leggi(s.file_stato).get("stato")
+    righe = mano.stdout.strip().splitlines()
+    if s.spia.exists() or "A MANO" in auto.stdout or not righe or not righe[0].startswith("A MANO:") \
+            or righe[-1] != "plugin-v0.4.0" or "COSA ARRIVA: 2026-12-13 — La voce della 0.4.0" not in righe \
+            or "0.3.0" in mano.stdout or (a_mano, di_nuovo) != ("manuale", "pronto"):
+        rossi.append(f"PC31 verifica con una versione nuova: update partito {s.spia.exists()}, automatici {auto.stdout!r}, a "
+                     f"mano {mano.stdout!r}, stato {a_mano} poi {di_nuovo}")
+    # La copia nuova è già installata da un'altra strada e le impostazioni sono quelle di prima.
+    (s.orsa / "plugins" / "installed_plugins.json").write_text(json.dumps({"plugins": {"arturo@arturo": [
+        {"scope": "user", "installPath": str(s.nuova), "version": "0.4.0", "gitCommitSha": s.sha}]}}), encoding="utf-8")
+    file, blocco = s.orsa / "settings.json", s.orsa / "data" / "arturo-impostazioni.lock"
+    prima = file.read_bytes(), blocco.read_bytes()
+    v = s.agg("plugin", "--verifica", copia=s.nuova)
+    ferme = (file.read_bytes(), blocco.read_bytes()) == prima
+    p = s.agg("plugin", copia=s.nuova)
+    if "GIÀ AGGIORNATO" not in v.stdout or "IMPOSTAZIONI ARRETRATE" not in v.stdout or not ferme \
+            or "IMPOSTAZIONI APPLICATE" not in p.stdout or fd.DENY_NUOVA not in _deny(s):
+        rossi.append(f"PC31 verifica con le impostazioni arretrate: {v.stdout[-200:]!r}, file fermi {ferme}, poi "
+                     f"{p.stdout[-160:]!r}, deny {_deny(s)}")
+    return rossi
+
+
+GRUPPI = [(("PC31",), caso_pc31), (("PC30",), caso_pc30), (("PC29",), caso_pc29), (("PC28",), caso_pc28), (("PC27",), caso_pc27), (("PC26",), caso_pc26), (("PC24",), caso_pc24), (("PC25",), caso_pc25), (("PC23",), caso_pc23), (("PC01", "PC02"), caso_pc01_pc02), (("PC03",), caso_pc03), (("PC04",), caso_pc04), (("PC05",), caso_pc05),
           (("PC06",), caso_pc06), (("PC07",), caso_pc07), (("PC08",), caso_pc08), (("PC09",), caso_pc09),
           (("PC10",), caso_pc10), (("PC11",), caso_pc11), (("PC12",), caso_pc12), (("PC13",), caso_pc13),
           (("PC14",), caso_pc14), (("PC15",), caso_pc15), (("PC16",), caso_pc16), (("PC17",), caso_pc17),
@@ -816,6 +850,10 @@ VELENI = [
     ("PC26", AGG, '        _segnala_ostacolo(r, {"versione": versione}, "non-partito")\n', '        pass\n'),
     ("PC27", AGG, "        if time.monotonic() >= scade:\n            _SENZA_CLAUDE.append(True)\n",
      "        if True:\n            _SENZA_CLAUDE.append(True)\n"),
+    ("PC31", AGG, "orsa, solo_verifica) if percorso", "orsa) if percorso"),
+    ("PC31", AGG, '            print(f"COSA ARRIVA: {titolo}")\n', "            pass\n"),
+    ("PC31", AGG, "        if manuali(radice()):\n", "        if False:\n"),
+    ("PC31", AGG, '            if argv[0] == "manuali" and stato.get("stato") == "pronto":', "            if False:"),
     ("PC30", AGG, '    if (orsa / "data" / "arturo-impostazioni.lock").is_file():\n        impostazioni', "    if True:\n        impostazioni"),
     ("PC28", AGG, "            funzione(percorso)\n        except (OSError, TypeError):", "            pass\n        except (OSError, TypeError):"),
 ]

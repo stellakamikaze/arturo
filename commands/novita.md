@@ -34,7 +34,7 @@ fi
 
 Se è indietro, spiega che c'è un rilascio firmato non ancora installato. Di solito si installa da
 solo alla chiusura della sessione. Se lo vuole subito, o l'avvio dice "serve /aggiorna", proponi
-**`/aggiorna`**: gli mostra cosa cambia e lo applica dopo il suo sì. `/novita` non scarica niente da solo. Se compare `POSSIBILE COMPROMISSIONE`, non proporre `/aggiorna`: diglielo con le
+**`/aggiorna`**: la installa, e a chi ha scelto gli aggiornamenti a mano mostra prima cosa arriva. `/novita` non scarica niente da solo. Se compare `POSSIBILE COMPROMISSIONE`, non proporre `/aggiorna`: diglielo con le
 parole "possibile compromissione: non aggiornare, segnala a chi mantiene Arturo". Se compare
 `FIRMA NON VERIFICABILE`, il suo computer non sa controllare la firma: digli di aggiornare git e
 OpenSSH, e che non è un problema di sicurezza.
