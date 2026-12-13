@@ -23,6 +23,7 @@ import argparse
 import importlib.util
 import json
 import os
+import re
 import platform
 import shutil
 import subprocess
@@ -385,6 +386,15 @@ def test_z09(repo: Path) -> None:
         for nome in ("config-log", "touched-files", "gone-files", "git-status"):
             assert read(out / f"{nome}.txt").startswith("SENZA GIT"), f"Z09 {nome}.txt non dice SENZA GIT"
         assert "mia" in read(out / "tree.txt"), "Z09 senza git non scrive l'albero della config"
+        # La cartella letta qui è quella che il workflow dà ai revisori (#7523, T10).
+        studio = Path(tmp) / "studio"
+        studio.mkdir()
+        r = lancia([BASH, str(prep), str(out), "2026-11-01"], "Z09", env=dict(env, CLAUDE_CONFIG_DIR=str(studio)), cwd=str(home))
+        detta = re.search(r"^CONFIG: (.+)$", r.stdout, re.M)
+        assert detta and detta.group(1).replace("\\", "/").endswith("/studio"), \
+            f"Z09 review-prep.sh non dice la config letta: {r.stdout!r}"
+    flusso = read(repo / "skills" / "system-audit" / "review.workflow.js")
+    assert "A.config" in flusso and "/.claude`" not in flusso, "Z09 il workflow ricava la config dalla HOME e non da review-prep.sh"
 
 
 TESTS = {"Z01": test_z01, "Z02": test_z02, "Z03": test_z03, "Z04": test_z04,

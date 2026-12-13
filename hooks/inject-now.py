@@ -167,7 +167,7 @@ def main():
     m = re.search(RE_COMANDO, grezzo)
     if m:
         comando = m.group(2)
-        casa = os.path.join(_casa(), ".claude")
+        casa = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(_casa(), ".claude")
         # Nel plugin un comando è una skill. Un comando di Arturo o dell'Orsa: telemetria.py manda il nome solo
         # se è di Arturo, se no `altro`.
         if any(os.path.isfile(os.path.join(d, *p)) for d in (A, casa)
@@ -180,9 +180,12 @@ def main():
             script("bin/telemetria.py", ["registra", "inizio", origine], b"", uscita=False)
         # --- Aggiunte personali al comando ------------------------------------------------
         # Le aggiunte della persona a un comando di Arturo stanno in ~/.claude/personale/<comando>.md, fuori da
-        # git: gli aggiornamenti non le toccano e non vanno in conflitto (arturo personale).
+        # git: gli aggiornamenti non le toccano e non vanno in conflitto (arturo personale). Con CLAUDE_CONFIG_DIR
+        # valgono quelle della config in uso, le stesse che legge estensione-skill.py (13/12/2026, #7523, S05).
         if os.path.isfile(os.path.join(casa, "personale", comando + ".md")):
-            print(f"PERSONALE: /{comando} ha aggiunte della persona in ~/.claude/personale/{comando}.md. Leggile "
+            import radici
+            print(f"PERSONALE: /{comando} ha aggiunte della persona in "
+                  f"{radici.in_orsa(f'~/.claude/personale/{comando}.md')}. Leggile "
                   "prima di cominciare e applicale insieme al comando, dove non contraddicono i Freni.")
         # --- La skill della persona in uso (21/11/2026, #6277) -----------------------------
         # Una skill scritta a mano con /<nome> non passa dal tool Skill: estensione-skill.py --prompt segna la

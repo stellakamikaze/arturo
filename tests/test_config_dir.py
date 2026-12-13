@@ -8,7 +8,7 @@ volta. Questo banco le trova tutte nel codice: hooks/, bin/, skills/, tools/ e s
 .mjs, .ts e .tsx. Fuori: tests/, i commenti e le docstring di Python.
 
 Una riga conta come percorso fisso se costruisce la radice dalla cartella di casa:
-  Python   Path.home() / ".claude", expanduser("~/.claude..."), os.path.join(<casa>, ".claude")
+  Python   Path.home() / ".claude", expanduser("~/.claude..."), os.path.join(<casa>, ".claude"), anche con _casa()
   shell    $HOME/.claude, ${HOME}/.claude
   node     path.join(os.homedir(), '.claude')
   mod      `${home}/.claude/...`, con la casa di casa() in skills/arturo/hooks/parti.ts (dal 12/12/2026: la
@@ -46,7 +46,7 @@ ELENCO = Path("tests") / "config-dir-eccezioni.txt"
 FISSI = {
     ".py": [re.compile(r"home\(\)\s*/\s*['\"]\.claude\b"),
             re.compile(r"expanduser\(\s*['\"]~/\.claude\b"),
-            re.compile(r"path\.join\([^)]*(?:expanduser\(\s*['\"]~['\"]\s*\)|home\(\)|['\"]HOME['\"]\]?\)?)\s*,\s*['\"]\.claude\b")],
+            re.compile(r"path\.join\((?:_casa\(\)\s*,\s*['\"]\.claude\b|[^)]*(?:expanduser\(\s*['\"]~['\"]\s*\)|home\(\)|['\"]HOME['\"]\]?\)?)\s*,\s*['\"]\.claude\b)")],
     ".sh": [re.compile(r"\$\{?HOME\}?/\.claude\b")],
     ".js": [re.compile(r"homedir\(\)\s*,\s*['\"]\.claude\b"), re.compile(r"\$\{?HOME\}?/\.claude\b"),
             re.compile(r"\$\{(?:home|dir|casa)\}/\.claude(?![\w-])")],

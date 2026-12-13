@@ -14,7 +14,7 @@ Claude Code, senza rete e senza login:
 PP01 `claude plugin marketplace add` e `claude plugin install arturo@arturo` installano il plugin nella config
      di prova, e nella HOME finta non nasce niente.
 PP02 il primo avvio: ogni hook SessionStart di hooks/hooks.json esce con 0 e senza Traceback; l'avvio invita a
-     /setup, dice dove sta il codice e scrive arturo/radice nella config di prova; hooks/metodo.sh porta il metodo.
+     /setup, dice dove stanno il codice e la config in uso e scrive arturo/radice nella config di prova; hooks/metodo.sh porta il metodo.
 PP03 dopo il primo avvio il repository che contiene TMPDIR è com'era: nessun file nuovo, nessuna modifica.
 PP04 `arturo impostazioni applica` scrive settings.json nella config di prova, con permessi, regole di blocco
      e barra; resta la copia di prima (settings.json.prima-di-arturo); `impostazioni stato` non ha più cambi;
@@ -202,6 +202,7 @@ def pp02(p: Profilo) -> None:
     detto = RE_CODICE.search(avvio)
     assert detto and stessa_cartella(detto.group(1), p.radice), \
         f"PP02 il primo avvio non dice dove sta il codice di Arturo ({p.radice}): {avvio[-600:]}"
+    assert "CONFIG IN USO: " in avvio, "PP02 con una seconda config l'avvio non dice dove sta: i testi di Arturo dicono ~/.claude"
     radice = p.config / "arturo" / "radice"
     assert radice.is_file() and stessa_cartella(radice.read_text(encoding="utf-8").strip(), p.radice), \
         "PP02 il primo avvio non scrive arturo/radice nella config in uso"
