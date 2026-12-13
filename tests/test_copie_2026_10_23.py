@@ -185,10 +185,12 @@ def atteso(nome: str) -> str:
 
 
 def test_cp05(repo: Path) -> None:
-    for nome in ("bin/contesto.py", "bin/arturo"):
-        percorso = repo / nome
-        assert percorso.exists() and SLUG_PY in percorso.read_text(encoding="utf-8"), \
-            f"CP05 {nome} non calcola lo slug come /inizio e /fine"
+    percorso = repo / "bin" / "contesto.py"
+    assert percorso.exists() and SLUG_PY in percorso.read_text(encoding="utf-8"), \
+        "CP05 bin/contesto.py non calcola lo slug come /inizio e /fine"
+    # Dal 13/12/2026 bin/arturo non ha più la sua copia: chiama contesto.progetto_di (#7523).
+    arturo = (repo / "bin" / "arturo").read_text(encoding="utf-8")
+    assert SLUG_PY not in arturo and "contesto.progetto_di(" in arturo, "CP05 bin/arturo ricalcola lo slug da solo"
     voluti = [atteso(n) for n in NOMI]
     barra = (repo / "hooks" / "statusline.js").read_text(encoding="utf-8")
     funzione = re.search(r"^function slug\(nome\) \{.*?^\}", barra, re.M | re.S)
