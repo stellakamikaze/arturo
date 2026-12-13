@@ -407,7 +407,7 @@ PATTERN_DANGER = Pattern(
     r"|(^|[[:space:]/=:({,<])\.[^[:space:]/]*[]*?[{}][^[:space:]/]*|\.(config|docker|kube)/[^[:space:];&|]*[]*?[{]"
     r"|dotglob|[Gg][Ll][Oo][Bb]_?[Dd][Oo][Tt][Ss]|\.git-credentials|\.pem|service-account|credentials\.json"
     r"|client_secret|token_cache|\.pypirc|secrets\.env|\.secrets/|\.config/gh/hosts|\.npmrc|\.docker/config"
-    r"|\.kube/config|docker[[:space:]]+(volume[[:space:]]+rm|system[[:space:]]+prune)|(^|[^[:alnum:]_.-])sed[[:space:]]"
+    r"|\.kube/config|docker[[:space:]]+(volume[[:space:]]+(rm|prune)|system[[:space:]]+prune)|(^|[^[:alnum:]_.-])sed[[:space:]]"
     r"|\.env([^[:alnum:]_]|$)|rmtree|rm(dir)?Sync|\.rm[[:space:]]*\(|[Rr]emove-[Ii]tem"
     r"|(^|[^[:alnum:]_.-])(powershell|pwsh)(\.exe)?[[:space:]]"
     # 21/11/2026 (#6259, rilievi S4-S9 e S13 della revisione del 20/11): le forme che block-dangerous ora giudica
@@ -431,6 +431,8 @@ PATTERN_DANGER = Pattern(
     r"|(^|[;&|(`[:cntrl:]])[[:space:]]*(at|batch)([[:space:]]|$)|rclone\.conf|\.config/gcloud"
     r"|(^|[^[:alnum:]_.-])(grep|egrep|fgrep|rg|ag|ack)[[:space:]]([^|;&]*[[:space:]])?[\"']?(/|\.\.?/?)[\"']?"
     r"([[:space:];&|)]|$)|(^|[^[:alnum:]_.-])(grep|egrep|fgrep|rg|ag|ack)[[:space:]][^|;&]*(~|HOME|/Users|/home|/root)"
+    # 12/12/2026 (#7503): rm e unlink non ricorsivi, che block-dangerous conta, e rimraf e del-cli di npm.
+    r"|(^|[^[:alnum:]_.-])(rm|unlink)[[:space:]]|rimraf|del-cli"
     r"|\$\{?[A-Za-z0-9_]*(TOKEN|KEY|SECRET|PASSWORD|PASSWD|SESSION)|(^|[^[:alnum:]_.-])jq[[:space:]][^|;&]*(env|ENV)",
     lineare=True)
 
@@ -521,7 +523,10 @@ PATTERN_DATA = Pattern(
     # 4/12/2026 (revisione, parti mai lette): FLUSHALL/FLUSHDB di redis, dropDatabase di mongo, dropdb e mysqladmin drop.
     r"|[Ff][Ll][Uu][Ss][Hh]([Aa][Ll][Ll]|[Dd][Bb])|[Dd][Rr][Oo][Pp][Dd][Aa][Tt][Aa][Bb][Aa][Ss][Ee]"
     r"|(^|[^[:alnum:]_.-])[Dd][Rr][Oo][Pp][Dd][Bb]([^[:alnum:]_]|$)"
-    r"|[Mm][Yy][Ss][Qq][Ll][Aa][Dd][Mm][Ii][Nn][^|&;]*[[:space:]][Dd][Rr][Oo][Pp]", lineare=True)
+    r"|[Mm][Yy][Ss][Qq][Ll][Aa][Dd][Mm][Ii][Nn][^|&;]*[[:space:]][Dd][Rr][Oo][Pp]"
+    # 12/12/2026 (#7503): cancellare nel cloud con rclone e gws, svuotare il Cestino con osascript.
+    r"|rclone[[:space:]]|drive[[:space:]]+files[[:space:]]+(delete|emptyTrash)"
+    r"|[Ee][Mm][Pp][Tt][Yy][[:space:]]+([Tt][Hh][Ee][[:space:]]+)?[Tt][Rr][Aa][Ss][Hh]", lineare=True)
 
 
 def _seconda_corsa(pattern, inizio, corsa, pezzo):
@@ -583,7 +588,8 @@ for _p, _parole in (
         (PATTERN_GIT_CLEAN, ("git",)), (PATTERN_SUBST, ("$(", "`", "<(", ">(")),
         (PATTERN_GIT_OPZIONI, ("--", "-c", ">")), (PATTERN_GIT_INVIA, ("send-email", "imap-send")),
         (RE_CWD_CLAUDE, ('"cwd"',)), (RE_CWD_GIT, ('"cwd"',)), (RE_CWD_SEGRETI, ('"cwd"',)),
-        (PATTERN_DATA, ("robocopy", "reg", "drop", "truncate", "delete", "docker", "rsync", ">", "flush")),
+        (PATTERN_DATA, ("robocopy", "reg", "drop", "truncate", "delete", "docker", "rsync", ">", "flush", "rclone",
+                        "drive", "trash")),
         (PATTERN_PAROLA_PERICOLOSA, ("rm", "unlink", "shred", "push", "reset", "clean", "curl", "wget", "bw", "gh"))):
     _p.serve = _parole
 

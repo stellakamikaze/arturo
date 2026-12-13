@@ -1,0 +1,41 @@
+# Versioni di Arturo
+
+Una versione è uno stato consegnato e usabile. Ogni versione ha il suo tag git (`vX.Y.Z` e `plugin-vX.Y.Z`); il dettaglio di ogni cambiamento sta in `NOVITA.md`. Le più recenti in alto.
+
+Questo file parte il 30/11/2026 dagli ultimi tag; le versioni prima stanno nei tag e in `NOVITA.md`.
+
+## v0.2.34 · 12/12/2026
+Un lavoro chiuso senza /fine si ritrova, anche fuori da un progetto e con l'ultima risposta di Arturo; "dove eravamo rimasti?" cerca nei lavori salvati; i todo con una data non escono più da /inizio; i conteggi dei dati d'uso sono corretti.
+Dove: plugin firmato, tag v0.2.34
+
+## v0.2.33 · 12/12/2026
+La barra e la lingua della persona restano dopo un aggiornamento; Arturo risponde in un italiano naturale e con la voce della persona; la config in CLAUDE_CONFIG_DIR è protetta come ~/.claude; una revisione di tutto Arturo ha corretto guardie, permessi, sync della config e testi.
+Dove: plugin firmato, tag v0.2.33
+
+## v0.2.32 · 9/12/2026
+Il brief prima del lavoro diventa una scelta di Claude e la sessione ruota all'80% del contesto usato; la memoria porta al massimo tre note con la regola leggibile, e la lezione prima del comando; Arturo non passa più all'inglese a metà lavoro; meno todo generati in automatico.
+Dove: plugin firmato, tag v0.2.32
+
+## v0.2.31 · 7/12/2026
+Una notifica di sistema dice quale sessione ti aspetta; /inizio parte più in fretta e regge la sandbox; due /fine nello stesso minuto scrivono due handoff; una fonte si cita solo dopo averla aperta; le sessioni in background tornano a dire "fatto" a Herdr.
+Dove: plugin firmato, tag v0.2.31
+
+## v0.2.28 · 4/12/2026
+La barra misura il contesto dai token: con Claude Code 2.1.336 e successivi l'avviso di contesto pieno non scatta più subito dopo l'avvio. Escono anche diagram-design e anatomy dentro Arturo e il controllo dei profili che usano file di un'altra config.
+Dove: plugin firmato, tag v0.2.28
+
+## v0.2.27 · 2/12/2026
+Le correzioni della revisione di novembre su aggiornamento, chiusura e comandi; una copia installata fuori da /aggiorna si controlla, e l'avvio non scambia più una copia buona per compromessa; /inizio trova handoff e todo anche fuori dalla cartella dei progetti.
+Dove: plugin firmato, tag v0.2.27
+
+## v0.2.26 · 27/11/2026
+I testi in uscita parlano con la voce della persona; l'avvio dice l'handoff recente e i todo fermi; /segnala toglie password, IBAN, telefoni e percorsi dei clienti.
+Dove: plugin firmato, tag v0.2.26
+
+## v0.2.25 · 24/11/2026
+Il plugin porta i percorsi dei dati di passaggio; il ramo sync non fa più commit coi segni di conflitto.
+Dove: plugin firmato, tag v0.2.25
+
+## v0.2.24 · 24/11/2026
+Gli hook girano in un processo solo; una sessione ferma su un passo di Claude riparte da sola.
+Dove: plugin firmato, tag v0.2.24

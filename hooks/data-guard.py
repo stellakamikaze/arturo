@@ -22,6 +22,8 @@ Casi coperti:
   dati sul server se la direzione è sbagliata; dal 17/10/2026 (#3506) anche verso
   una cartella LOCALE (un disco di backup, i Documenti): cancella lì tutto quello
   che la sorgente non ha. Un dry-run (-n, --dry-run) non chiede.
+- dal 12/12/2026 (#7503): rclone purge, delete, sync e move, la cancellazione di un file di Drive con gws, e
+  osascript che svuota il Cestino. Con --dry-run o --backup-dir non chiede
 - redirezione/overwrite di un file DB (> *.db / *.sqlite / *.sql.gz)
 - su Windows (revisione del 10/11/2026, HK-5): `robocopy` con /MIR o /PURGE, che cancella nella
   destinazione quello che la sorgente non ha (salvo /L, che elenca e basta), e `reg delete`.
@@ -136,7 +138,7 @@ except Exception:
 NOMI_DATI = frozenset((
     "rsync", "robocopy", "reg", "delete", "docker", "docker-compose", "compose", "down", "exec",
     "mysql", "mariadb", "psql", "postgres", "sqlite", "sqlite3", "mongo", "mongosh", "clickhouse-client",
-    "redis-cli", "dropdb", "mysqladmin",
+    "redis-cli", "dropdb", "mysqladmin", "rclone", "gws", "osascript",
 ))
 
 
@@ -193,6 +195,46 @@ def _drop_programma(cmd: str) -> bool:
         return False
     except Exception:
         return True
+
+
+# 12/12/2026 (#7503): cancellare nel cloud e svuotare il Cestino. I nomi di regola sono quelli che c'erano: uno nuovo
+# va anche in server/logica.js.
+RCLONE_CANCELLA = frozenset(("purge", "delete", "deletefile", "sync", "move", "moveto", "bisync"))
+RCLONE_ALTRI = frozenset((
+    "about", "authorize", "backend", "cat", "check", "checksum", "cleanup", "completion", "config", "copy", "copyto",
+    "copyurl", "cryptcheck", "cryptdecode", "dedupe", "hashsum", "help", "link", "listremotes", "ls", "lsd", "lsf",
+    "lsjson", "lsl", "md5sum", "mkdir", "mount", "ncdu", "nfsmount", "obscure", "rc", "rcat", "rcd", "rmdir", "rmdirs",
+    "selfupdate", "serve", "settier", "sha1sum", "size", "test", "touch", "tree", "version"))
+CESTINO_RE = re.compile(r"\bempty\s+(?:the\s+)?trash\b", re.IGNORECASE)
+CLOUD_RE = re.compile(r"\b(?:rclone|gws|osascript)\b", re.IGNORECASE)
+
+
+def _cancella_nel_cloud(cmd: str) -> str:
+    """Il motivo se il comando cancella in un cloud senza copia, o svuota il Cestino. "" se no."""
+    if _programmi is None or not CLOUD_RE.search(cmd):
+        return ""
+    for nome, args in _programmi(_senza_testo(cmd)):
+        nome = nome.lower()
+        if nome == "rclone":
+            azione = next((a for a in args if a in RCLONE_CANCELLA or a in RCLONE_ALTRI), "")
+            prova = any(a in ("--dry-run", "--interactive") or a.startswith("--backup-dir") or
+                        re.match(r"^-[a-zA-Z]*[ni][a-zA-Z]*$", a) for a in args)
+            if azione in RCLONE_CANCELLA and not prova:
+                return (f"rclone {azione} cancella file, anche nel cloud, e spesso senza Cestino. Prova prima con "
+                        "--dry-run, che elenca cosa farebbe, o aggiungi --backup-dir, che tiene una copia di ciò che "
+                        "toglie. Conferma solo se la sorgente e la destinazione sono giuste.")
+        elif nome == "gws":
+            parole = [a for a in args if not a.startswith("-")][:3]
+            if parole[:2] == ["drive", "files"] and parole[2:] in (["delete"], ["emptyTrash"]) and \
+                    "--dry-run" not in args:
+                cosa = "svuota il cestino di Google Drive" if parole[2] == "emptyTrash" else \
+                    "cancella un file di Google Drive senza passare dal cestino"
+                return (f"Il comando {cosa}: non torna più. Per toglierlo con la possibilità di ripensarci usa "
+                        "`gws drive files update` con \"trashed\": true. Conferma solo se vuoi davvero cancellarlo.")
+        elif nome == "osascript" and CESTINO_RE.search(cmd):
+            return ("Il comando svuota il Cestino del Mac: i file che ci sono dentro non tornano più. Conferma solo se "
+                    "l'hai chiesto tu.")
+    return ""
 
 
 def _robocopy_cancella(cmd: str) -> bool:
@@ -281,6 +323,13 @@ def main() -> int:
                 "sorgente non ha, senza cestino. Se la direzione è sbagliata perdi il lavoro. Prova prima "
                 "con -n (dry-run) e controlla sorgente e destinazione."
             )
+
+        try:
+            cloud = _cancella_nel_cloud(cmd)
+        except Exception:
+            cloud = ""
+        if cloud:
+            return _ask("rsync-remota", cloud)
 
         if _robocopy_cancella(cmd):
             return _ask("robocopy",

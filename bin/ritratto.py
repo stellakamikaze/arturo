@@ -674,7 +674,7 @@ def base_progetti(home: Path) -> Optional[str]:
     valore = os.environ.get("PROJECTS_BASE")
     if not valore:
         try:
-            impostazioni = json.loads((home / ".claude" / "settings.json").read_text(encoding="utf-8"))
+            impostazioni = json.loads((home / ".claude" / "settings.json").read_text(encoding="utf-8-sig"))
             valore = (impostazioni.get("env") or {}).get("PROJECTS_BASE")
         except (OSError, ValueError, AttributeError):
             valore = None

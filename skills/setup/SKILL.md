@@ -39,7 +39,7 @@ Sei la guida di installazione di **Arturo**, l'harness per il lavoro della conos
 echo "HOME: $HOME"
 echo "Config attuale: ${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 ls -d ~/.claude >/dev/null 2>&1 && echo "~/.claude esiste" || echo "~/.claude NON esiste"
-git -C ~/.claude rev-parse --is-inside-work-tree 2>/dev/null && echo "è un repo git" || echo "NON è un repo git"
+[ -e ~/.claude/.git ] && echo "è un repo git" || echo "NON è un repo git"   # non rev-parse: risale le cartelle, e prende un repository sulla HOME
 python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo impostazioni stato
 # Chi ha finito il setup prima della v2026-10-16.3 non ha il segno. Un aggiornamento già fatto
 # e un audit senza FAIL dicono che la configurazione c'era: il segno si scrive una volta sola.
@@ -85,18 +85,14 @@ if python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)' >/d
 else
   echo "MANCA python3 (assente, troppo vecchio, o rimando al Microsoft Store)"
 fi
-# Il pannello /dafare è un mod: Claude Code lo carica dalla versione 2.1.287 in poi.
+# Il pannello /dafare e la copertura dei segreti sono un mod: serve la 2.1.314, la stessa di tests/mod_versioni.py.
 cc=$(claude --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
 if [ -z "$cc" ]; then
   echo "--   versione di Claude Code non letta (claude --version non risponde)"
-elif [ "$(printf '%s\n' 2.1.287 "$cc" | sort -t. -k1,1n -k2,2n -k3,3n | head -1)" = 2.1.287 ]; then
+elif [ "$(printf '%s\n' 2.1.314 "$cc" | sort -t. -k1,1n -k2,2n -k3,3n | head -1)" = 2.1.314 ]; then
   echo "OK   Claude Code → $cc"
 else
-  echo "VECCHIO Claude Code → $cc (il pannello /dafare chiede la 2.1.287 o successiva)"
-fi
-# Le guardie hanno correzioni di Claude Code fino alla 2.1.300. Avvisa e basta.
-if [ -n "$cc" ] && [ "$(printf '%s\n' 2.1.300 "$cc" | sort -t. -k1,1n -k2,2n -k3,3n | head -1)" != 2.1.300 ]; then
-  echo "VECCHIO per le guardie → $cc: aggiorna con \"claude update\" (servono la 2.1.300 o successiva)"
+  echo "VECCHIO Claude Code → $cc (il pannello /dafare, la copertura dei segreti e le guardie chiedono la 2.1.314 o successiva)"
 fi
 case "$(uname -s 2>/dev/null)" in
   MINGW*|MSYS*|CYGWIN*) echo "OK   Git Bash (Windows)" ;;
@@ -110,7 +106,7 @@ done
 ```
 
 - **Obbligatori**: `git`, `python3` (≥3.8), `node` (≥18).
-- **Versione di Claude Code.** Non blocca il setup. Con `VECCHIO` di': "La tua versione di Claude Code non ha il pannello `/dafare`; il resto funziona. Per averlo scrivi `claude update` in un terminale e riapri Claude Code." Con `versione di Claude Code non letta`, `claude` non è nel PATH: se `/dafare` non apre il pannello, la persona scrive `claude --version` in un terminale (serve la 2.1.287 o successiva).
+- **Versione di Claude Code.** Non blocca il setup. Con `VECCHIO` di': "La tua versione di Claude Code è vecchia per Arturo: possono mancare il pannello `/dafare` e la copertura delle password nell'uscita dei comandi, e le guardie non hanno le ultime correzioni. Scrivi `claude update` in un terminale e riapri Claude Code." Con `versione di Claude Code non letta`, `claude` non è nel PATH: se `/dafare` non apre il pannello, la persona scrive `claude --version` in un terminale (serve la 2.1.314 o successiva).
 - Se ne manca uno obbligatorio, **installalo tu dopo il sì**, dove si può. Mai `sudo`. Un'attesa lunga va in background.
   - **macOS**: `git` e `python3` con `xcode-select --install`: nella finestra di Apple la persona clicca "Installa". Aspetta in background con `until xcode-select -p >/dev/null 2>&1; do sleep 10; done`. Poi `node`: con Homebrew `brew install node`, senza l'ultima LTS di nodejs.org in `~/.local`:
 

@@ -138,7 +138,7 @@ con la stessa CLI che usi tu, quindi quello che vedi con `arturo todo` è sempre
   ```
 
   Il pannello c'è solo se la riga stampa "mod caricato". Con Claude Code più vecchio della
-  2.1.287, con il mod spento o se il comando non risponde, manca: allora non nominarlo e mostra
+  2.1.314, con il mod spento o se il comando non risponde, manca: allora non nominarlo e mostra
   i gruppi di `arturo todo`, come sempre.
 - Se il pannello c'è, la prima volta nella sessione che confermi un `aggiungi` nominalo: "Segnato
   come #1. Lo vedi con /dafare." Dopo, non ripeterlo.

@@ -13,7 +13,9 @@ in basso, lingua, stile) resta quella della persona, e una riga TENUTA lo dice: 
 sua fermava tutta l'unione, regole di blocco comprese (#7479). La riga TENUTA esce una volta sola,
 perché il blocco scritto dopo toglie il conflitto dal giro seguente: l'aggiornamento automatico la raccoglie
 (aggiornamenti.applica_impostazioni) e la dice all'avvio dopo. Permessi, sandbox,
-autoMode ed env no: lì l'unione si ferma e decide la persona.
+autoMode ed env no: lì decide la persona. Finché non ha deciso la voce resta la sua, una riga DA DECIDERE la
+nomina e `applica` esce con 4; tutte le altre voci, regole di blocco comprese, si scrivono. Fino al
+12/12/2026 un solo conflitto fermava tutto, e chi rispondeva "tengo la mia" restava senza protezioni (#7503).
 
   arturo impostazioni stato              applicato o no, e cosa cambierebbe
   arturo impostazioni applica [--prova]  unisce il frammento; --prova mostra senza scrivere
@@ -24,6 +26,10 @@ autoMode ed env no: lì l'unione si ferma e decide la persona.
   arturo impostazioni applica --di-arturo <voce>
                                          per quella voce (statusLine, permissions.defaultMode) prende il
                                          valore di Arturo al posto di quello della persona
+  arturo impostazioni applica --mia <voce>
+                                         per quella voce (permissions.defaultMode, env.MCP_TIMEOUT) tiene il
+                                         valore della persona, anche negli aggiornamenti dopo. --di-arturo
+                                         sulla stessa voce torna indietro
   arturo impostazioni adotta [--forza]   scrive il file di blocco col frammento di oggi e non cambia
                                          settings.json: chi passa al plugin con settings suoi già fatti
                                          (la config da cui Arturo è nato) tiene le sue voci, e da lì
@@ -83,8 +89,13 @@ def _unione():
 def _leggi(percorso: Path) -> dict:
     if not percorso.exists():
         return {}
-    testo = percorso.read_text(encoding="utf-8")
-    return json.loads(testo) if testo.strip() else {}
+    # utf-8-sig: alcuni editor di Windows scrivono il BOM, e Claude Code un settings.json così lo legge (provato il
+    # 12/12/2026 con la 2.1.346). Qui il setup si fermava con un errore di Python in inglese.
+    testo = percorso.read_text(encoding="utf-8-sig")
+    try:
+        return json.loads(testo) if testo.strip() else {}
+    except json.JSONDecodeError as e:
+        raise ValueError(f"{percorso} non è JSON valido: errore alla riga {e.lineno}, colonna {e.colno}") from None
 
 
 def _scrivi(percorso: Path, dati: dict) -> None:
@@ -197,6 +208,7 @@ def senza_ripetuti(settings: dict) -> dict:
 
 # Le voci dove un valore diverso non si decide da solo: lì una scelta sbagliata allarga o rompe le guardie.
 DELICATE = ("permissions", "sandbox", "autoMode", "env", "hooks")
+DA_DECIDERE = 4  # l'uscita di `applica` quando resta almeno una voce da decidere: il resto è scritto
 
 
 def barra_di_arturo(linea) -> bool:
@@ -229,11 +241,51 @@ def preferenze(unisci, base, nostro: dict, loro: dict) -> tuple:
     return b, nostro, tenute
 
 
-def calcola(togli_doppi: bool = False, di_arturo: tuple = ()):
-    """(settings attuale, settings unito, frammento, errore, preferenze tenute) per la radice dell'Orsa."""
+def conflitti(unisci, base, nostro, loro, via="") -> list:
+    """Tutte le voci in cui l'unione si ferma, ognuna la più interna: la persona le decide in una volta."""
+    try:
+        unisci.unisci(base, nostro, loro)
+        return []
+    except unisci.Conflitto:
+        pass
+    if not (isinstance(nostro, dict) and isinstance(loro, dict)):
+        return [via]
+    b, voci = base if isinstance(base, dict) else {}, []
+    for k in list(loro) + [k for k in nostro if k not in loro]:
+        voci += conflitti(unisci, b.get(k, unisci.MANCA), nostro.get(k, unisci.MANCA), loro.get(k, unisci.MANCA),
+                          f"{via}.{k}" if via else k)
+    return voci
+
+
+def _una_voce(loro: dict, voce: str) -> tuple:
+    """(via, valore di Arturo) di una voce nominata dalla persona, o ValueError."""
+    via = tuple(voce.split("."))
+    suo = _prendi(loro, via)
+    if suo is _VUOTO:
+        raise ValueError(f"Arturo non ha la voce {voce}")
+    if via[0] in DELICATE and isinstance(suo, (dict, list)):
+        # Una lista intera (permissions.deny) porterebbe via le regole che l'altra parte ha aggiunto.
+        raise ValueError(f"{voce} è un gruppo di voci: indicane una sola, per esempio permissions.defaultMode")
+    return via, suo
+
+
+class Calcolo:
+    """L'esito di calcola(): i settings di adesso e quelli uniti, e il blocco da scrivere."""
+
+    def __init__(self):
+        self.clone = False  # Arturo è un clone in ~/.claude: niente da unire
+        self.attuale = self.unito = self.blocco = None
+        self.tenute = []  # voci rimaste della persona, da dire una volta
+        self.da_decidere = []  # (voce, valore della persona, valore di Arturo)
+
+
+def calcola(togli_doppi: bool = False, di_arturo: tuple = (), mie: tuple = ()) -> Calcolo:
+    """L'unione per la radice dell'Orsa, senza scrivere niente."""
+    c = Calcolo()
     frammento_file = CODICE / "impostazioni" / "arturo.json"
     if not frammento_file.exists():
-        return None, None, None, "clone", []
+        c.clone = True
+        return c
     settings_file = orsa() / "settings.json"
     blocco = _leggi(orsa() / "data" / "arturo-impostazioni.lock")
     frammento = _leggi(frammento_file)
@@ -243,23 +295,41 @@ def calcola(togli_doppi: bool = False, di_arturo: tuple = ()):
     base = base if base is unisci.MANCA else locale(base)
     nostro = senza_ripetuti(senza_doppi(attuale) if togli_doppi else attuale)
     loro = locale(frammento)
-    if di_arturo:
-        nostro = json.loads(json.dumps(nostro))
-        for voce in di_arturo:
-            via = tuple(voce.split("."))
-            suo = _prendi(loro, via)
-            if suo is _VUOTO:
-                raise ValueError(f"Arturo non ha la voce {voce}")
-            if via[0] in DELICATE and isinstance(suo, (dict, list)):
-                # Una lista intera (permissions.deny) porterebbe via le regole che la persona ha aggiunto.
-                raise ValueError(f"{voce} è un gruppo di voci: indicane una sola, per esempio permissions.defaultMode")
-            _metti(nostro, via, suo)
-    base, nostro, tenute = preferenze(unisci, base, nostro, loro)
-    try:
-        unito = unisci.unisci(base, nostro, loro)
-    except unisci.Conflitto as errore:
-        return attuale, None, frammento, f"{_dove(unisci, base, nostro, loro) or 'settings.json'}: {errore}", tenute
-    return attuale, unito, frammento, None, tenute
+    nostro = json.loads(json.dumps(nostro))
+    for voce in di_arturo:
+        _metti(nostro, *_una_voce(loro, voce))
+    for voce in mie:
+        if _prendi(nostro, _una_voce(loro, voce)[0]) is _VUOTO:
+            raise ValueError(f"in settings.json non c'è la voce {voce}: non ho un valore tuo da tenere")
+    base, nostro, c.tenute = preferenze(unisci, base, nostro, loro)
+    # Le voci che la persona ha scelto di tenere, adesso o in un giro di prima: nella base entra il valore di Arturo,
+    # e l'unione vede cambiata solo la sua. Il blocco le ricorda, o l'aggiornamento dopo rifarebbe la domanda.
+    gia = [v for v in blocco.get("mie") or [] if isinstance(v, str) and v not in di_arturo and v not in mie]
+    gia = [v for v in gia if _prendi(loro, tuple(v.split("."))) is not _VUOTO]
+    base = json.loads(json.dumps(base))
+    ferme = conflitti(unisci, base, nostro, loro)
+    c.tenute += [v for v in gia if v in ferme]
+    for voce in [*gia, *mie]:
+        via = tuple(voce.split("."))
+        _metti(base, via, _prendi(loro, via))
+    # Le voci ancora in conflitto restano della persona, e nel blocco resta la base di prima: la domanda torna
+    # finché non decide. Un conflitto che non è una voce sola (un testo al posto di un gruppo) ferma tutto.
+    sospese = conflitti(unisci, base, nostro, loro)
+    nuovo = json.loads(json.dumps(frammento))
+    for voce in sospese:
+        via = tuple(voce.split("."))
+        mio, suo = _prendi(nostro, via), _prendi(loro, via)
+        if not voce or any(x is _VUOTO or isinstance(x, (dict, list)) for x in (mio, suo)):
+            raise ValueError(f"la voce {voce or '?'} è cambiata sia da te sia da Arturo, e non so unirla: guardala con Claude")
+        c.da_decidere.append((voce, mio, suo))
+        _metti(nuovo, via, _prendi(blocco.get("frammento") or {}, via))
+        _metti(base, via, suo)
+    c.attuale, c.unito = attuale, unisci.unisci(base, nostro, loro)
+    c.blocco = {k: v for k, v in blocco.items() if k != "mie"}  # i segni "adottato" e "migrato" restano
+    c.blocco.update(versione=_leggi(CODICE / ".claude-plugin" / "plugin.json").get("version", ""), frammento=nuovo)
+    if gia or mie:
+        c.blocco["mie"] = sorted({*gia, *mie})
+    return c
 
 
 def _dove(unisci, base, nostro, loro, via=""):
@@ -435,18 +505,16 @@ def main(argv: list) -> int:
         return adotta("--forza" in argv)
     togli_doppi = "--togli-doppi" in argv
     try:
-        voci = [argv[i + 1] for i, a in enumerate(argv[:-1]) if a == "--di-arturo"]
-        attuale, unito, frammento, errore, tenute = calcola(togli_doppi, tuple(voci))
+        di_arturo, mie = (tuple(argv[i + 1] for i, a in enumerate(argv[:-1]) if a == scelta)
+                          for scelta in ("--di-arturo", "--mia"))
+        c = calcola(togli_doppi, di_arturo, mie)
     except (OSError, ValueError) as e:
         print(f"IMPOSTAZIONI: non scrivo niente ({e}).", file=sys.stderr)
         return 1
-    if errore == "clone":
+    if c.clone:
         print("IMPOSTAZIONI: Arturo è installato come clone in ~/.claude: settings.json è già il suo.")
         return 0
-    if errore:
-        print(f"IMPOSTAZIONI: una voce è cambiata sia da te sia da Arturo ({errore}). Non scrivo niente: "
-              "decidi con Claude quale tenere, poi rilancia (--di-arturo <voce> prende quella di Arturo).", file=sys.stderr)
-        return 1
+    attuale, unito = c.attuale, c.unito
     restano = doppi(unito)
     if restano:
         print(f"IMPOSTAZIONI: {len(restano)} hook dei tuoi settings lanciano file che il plugin di Arturo "
@@ -458,9 +526,11 @@ def main(argv: list) -> int:
         if azione == "applica" and "--prova" not in argv:
             print("IMPOSTAZIONI: non scrivo niente finché ci sono hook doppi.", file=sys.stderr)
             return 1
-    for voce in tenute:
+    for voce in c.tenute:
         print(f"TENUTA: {voce} resta la tua. Per quella di Arturo: "
               f"arturo impostazioni applica --di-arturo {voce}")
+    for voce in mie:
+        print(f"IMPOSTAZIONI: {voce} resta la tua, anche negli aggiornamenti.")
     righe = _differenze(attuale, unito)
     if not righe:
         print("IMPOSTAZIONI: già applicate, niente da cambiare.")
@@ -469,17 +539,21 @@ def main(argv: list) -> int:
         print(f"IMPOSTAZIONI: {len(righe)} voci {'da cambiare' if prova else 'cambiate'}:")
         for r in righe[:40]:
             print("  " + r)
+    for voce, mio, suo in c.da_decidere:
+        print(f"DA DECIDERE: {voce} tu hai {json.dumps(mio, ensure_ascii=False)[:80]}, Arturo propone "
+              f"{json.dumps(suo, ensure_ascii=False)[:80]}. Resta la tua finché non scegli: "
+              f"arturo impostazioni applica --mia {voce}, oppure --di-arturo {voce}", file=sys.stderr)
+    esito = DA_DECIDERE if c.da_decidere else 0
     if azione == "stato" or "--prova" in argv:
-        return 0
+        return 0 if azione == "stato" else esito
     settings_file = orsa() / "settings.json"
     copia = orsa() / "settings.json.prima-di-arturo"
     if righe and settings_file.exists() and not copia.exists():
         shutil.copy2(settings_file, copia)
     if righe:
         _scrivi(settings_file, unito)
-    versione = _leggi(CODICE / ".claude-plugin" / "plugin.json").get("version", "")
-    _scrivi(orsa() / "data" / "arturo-impostazioni.lock", {"versione": versione, "frammento": frammento})
-    return 0
+    _scrivi(orsa() / "data" / "arturo-impostazioni.lock", c.blocco)
+    return esito
 
 
 if __name__ == "__main__":

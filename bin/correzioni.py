@@ -10,6 +10,8 @@ Cosa è una correzione lo decide Claude: questo modulo conserva e ristampa, non 
 confronta: a ogni `aggiungi` conta le altre sessioni degli ultimi GIORNI con una correzione dalle stesse parole
 (Jaccard sulle parole, almeno SIMILE). Da RIPETUTA sessioni in su dice di proporre la regola fissa: la stessa
 correzione era tornata 8 volte in 4 giorni senza che niente la notasse (revisione del 4/12/2026, rilievo n. 29).
+La stessa correzione con altre parole la riconosce Claude in /fine: ripetute, regola e risposta stanno in
+bin/correzioni_ripetute.py (12/12/2026, #7508).
 
   aggiungi "TESTO"   scrive la correzione, in una riga: la regola da seguire, non la cronaca. Se la
                      sessione ha aperto una skill della persona, la voce porta il suo nome (campo
@@ -17,6 +19,7 @@ correzione era tornata 8 volte in 4 giorni senza che niente la notasse (revision
                      in quale skill portarla (21/11/2026, #6277)
   elenco             le correzioni di questa sessione, numerate (anche senza argomenti)
   togli N            toglie la correzione N, se la persona la ritira o non vale più
+  ripetute, regola, risposta   per /fine: la correzione tornata con altre parole (bin/correzioni_ripetute.py)
   blocco             per gli hook: legge il JSON dell'hook su stdin e stampa il blocco, o niente
 
 La sessione è quella di CLAUDE_CODE_SESSION_ID, che Claude Code passa ai comandi della sessione e
@@ -51,6 +54,9 @@ AIUTO = """arturo correzione: le correzioni della persona, valide per tutta la s
   arturo correzione aggiungi "TESTO"   scrive la correzione in una riga: la regola, non la cronaca
   arturo correzione elenco             le correzioni di questa sessione, numerate
   arturo correzione togli N            toglie la correzione N
+  arturo correzione ripetute           per /fine: le correzioni dei 14 giorni, da raggruppare per senso
+  arturo correzione regola "TESTO" SIGLA...   propone la regola, con le correzioni come prova
+  arturo correzione risposta ID si|no  la risposta della persona alla regola proposta
   arturo correzione blocco             per gli hook: JSON dell'hook su stdin, stampa il blocco"""
 
 
@@ -171,6 +177,9 @@ def main(argv: list) -> int:
             if testo:
                 print(testo)
         return 0
+    if verbo in ("ripetute", "regola", "risposta"):
+        import correzioni_ripetute
+        return correzioni_ripetute.main(verbo, argv[1:])
     sessione = sessione_corrente()
     voci = leggi(sessione)
     if verbo == "elenco":
@@ -218,7 +227,7 @@ def main(argv: list) -> int:
         scrivi(sessione, voci)
         print("Tolta: " + tolta["testo"])
         return 0
-    print(f"Comando sconosciuto: {verbo}. I comandi sono aggiungi, elenco, togli e blocco.", file=sys.stderr)
+    print(f"Comando sconosciuto: {verbo}. I comandi sono aggiungi, elenco, togli, ripetute, regola, risposta e blocco.", file=sys.stderr)
     return 2
 
 

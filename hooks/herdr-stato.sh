@@ -1,14 +1,15 @@
 #!/bin/sh
 # Stato di Claude Code verso Herdr, col protocollo OSC 7501.
 # Uso: herdr-stato.sh <idle|working|blocked|done|error>. Fuori da Herdr esce subito.
-# L'ora per l'ordine (#5587) si prende prima di tutto: due hook vicini possono finire in ordine inverso.
+# Fuori da Herdr si esce prima di lanciare qualunque processo: l'hook parte dopo ogni strumento (#7503).
+# Una sessione in background (claude --bg, CLAUDE_JOB_DIR) passa anche senza HC_TERMINAL_ID: la vedono le
+# schede che la agganciano con claude attach, non il terminale di chi ha avviato il servizio (25/11/2026, #5587).
+[ -n "${HC_TERMINAL_ID:-}" ] || [ -n "${CLAUDE_JOB_DIR:-}" ] || exit 0
+# L'ora per l'ordine (#5587) si prende prima di leggere l'ingresso: due hook vicini possono finire in ordine inverso.
 ora=$(date +%s%N 2>/dev/null)
 case "$ora" in '' | *[!0-9]*) ora=$(perl -MTime::HiRes=gettimeofday -e '($s,$u)=gettimeofday; printf "%d%06d000", $s, $u' 2>/dev/null) ;; esac
 case "$ora" in '' | *[!0-9]*) ora="$(date +%s)000000000" ;; esac
 ingresso=$(cat 2>/dev/null)
-# Una sessione in background (claude --bg, CLAUDE_JOB_DIR) passa anche senza HC_TERMINAL_ID: la vedono le
-# schede che la agganciano con claude attach, non il terminale di chi ha avviato il servizio (25/11/2026, #5587).
-[ -n "${HC_TERMINAL_ID:-}" ] || [ -n "${CLAUDE_JOB_DIR:-}" ] || exit 0
 case "${1:-}" in idle|working|blocked|done|error) ;; *) exit 0 ;; esac
 # Windows (25/11/2026, #5639): l'hook gira senza terminale di controllo, il ps di Git non ha -o e il padre che
 # vede sh è 1. Scrive l'aiutante accanto, agganciato alla console di claude.exe. Prima python: su Windows

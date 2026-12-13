@@ -898,6 +898,15 @@ def redirezioni(seg):
     return [(t, b) for t, b, _, _ in _redirezioni_tratti(seg) if t]
 
 
+def redirezioni_che_coprono(seg):
+    """[(operatore, bersaglio)] delle redirezioni che riscrivono un file da capo: `>`, `>|`, `&>`, non `>>` né `<>`."""
+    out = []
+    for tipo, bersaglio, a, b in _redirezioni_tratti(seg):
+        if tipo == "scrive" and bersaglio and not re.match(r"(?:\d*|&)(?:>>|<>)", seg[a:b]):
+            out.append((seg[a:b], bersaglio))
+    return out
+
+
 def _senza_tratti_redirezione(seg):
     """Il testo con uno spazio al posto di ogni redirezione: restano il programma e i suoi argomenti."""
     out, da = [], 0

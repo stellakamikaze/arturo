@@ -13,6 +13,89 @@ modo di lavorare.
 
 ---
 
+## 2026-12-12 — La versione di Claude Code che serve davvero
+
+**Cosa cambia**:
+- `/setup` e `/diagnosi` ora chiedono Claude Code 2.1.314 o successivo. Prima dicevano 2.1.287, ma con una versione così
+  il pannello `/dafare` e la copertura delle password nell'uscita dei comandi potevano mancare.
+- Se la tua è più vecchia, `/setup` ti dice cosa manca e come aggiornare: `claude update`, poi riapri Claude Code.
+- Il controllo degli account Google (`gws`) gira una volta sola, non due. L'avviso sotto il prompt va via appena rifai il
+  login.
+
+**Il principio dietro**: un requisito scritto va provato. Ora ogni modifica prova il pannello
+sulla versione minima e sull'ultima uscita.
+
+---
+
+## 2026-12-12 — Arturo si accorge quando ripeti la stessa correzione
+
+**Cosa cambia**:
+- Se correggi la stessa cosa in almeno 3 sessioni, anche con parole diverse, `/fine` ti propone la regola. Vedi le tue
+  correzioni con le date, e rispondi **regola sì** o **regola no**. Prima Arturo confrontava le parole, e non se ne
+  accorgeva quasi mai.
+- La regola va nel tuo `CLAUDE.md`, oppure nella tua skill se le correzioni sono nate lì. Al massimo una proposta per
+  sessione e due a settimana. Una regola già proposta non torna.
+- Le proposte di `/inizio` arrivano anche a chi usa Arturo da prima che `/setup` lasciasse il suo segno.
+- La Scoperta non ti propone più un'automazione solo perché due file di codice cambiano insieme.
+- Nei dati d'uso una skill di Arturo lanciata dal plugin si conta col suo nome. Prima finiva sotto "altro".
+
+**Come è stato provato**: 75 correzioni vere di due computer, 51 sessioni. Nove dicevano la stessa regola: Arturo le ha
+messe insieme 6 volte su 6, con Opus e con Sonnet. Su 37 correzioni tutte diverse non ha proposto niente, 6 volte su 6.
+
+**Il principio dietro**: chi corregge non ripete una frase, ripete un'idea. Cosa legge Claude e cosa resta sul tuo
+computer è in `docs/privacy.md`.
+
+---
+
+## 2026-12-12 — Arturo pesa meno
+
+**Cosa cambia**:
+- Con centinaia di note in memoria, un messaggio lungo o un testo incollato faceva aspettare Claude fino a 2 secondi.
+  Ora la ricerca dura circa 3 decimi e propone le stesse note.
+- Dopo ogni modifica parte in background un solo processo Python al posto di quattro.
+- `/aggiorna` legge un terzo del testo di prima, se hai Arturo come plugin.
+- `/novita`, quando hai molto arretrato, parte dalle versioni: pochi temi, non cento voci.
+- `/proponi` ora trova le tue skill anche col plugin.
+- Il README è quasi dimezzato. Il catalogo tecnico sta in `docs/riferimento.md`, e tre punti ora sono precisi: i
+  file del plugin non si modificano, la sincronizzazione fra computer vale per chi ha già un suo repository, e i dati
+  d'uso non partono finché non rispondi in `/setup`.
+
+**Il principio dietro**: uno strumento che cresce ogni giorno va anche alleggerito, senza togliere niente di ciò che usi.
+
+---
+
+## 2026-12-12 — Il primo avvio non si perde più per strada
+
+**Cosa cambia**:
+- Se `/setup` si interrompe dopo il primo passo, l'avvio ti propone di finirlo e ti dice da dove riparti.
+- Se tu e Arturo avete un'impostazione diversa, le regole di blocco arrivano lo stesso e resta la tua finché non
+  scegli. "Tengo la mia" ora ha un comando, `arturo impostazioni applica --mia <voce>`, e vale anche negli
+  aggiornamenti.
+- Uno script che usa `claude -p` non consuma più gli avvisi che escono una volta sola: li leggi tu.
+- Se tieni `~/.claude` in un tuo repository, la barra ti dice quando riaprire Claude Code, non leggi più il falso
+  avviso sugli aggiornamenti fermi, e sai quando un'altra tua macchina ha salvato qualcosa che qui manca.
+- Un `settings.json` salvato da un editor di Windows non ferma più il setup.
+
+**Il principio dietro**: chi comincia deve arrivare in fondo, anche se si ferma a metà o ha già le sue abitudini.
+
+---
+
+## 2026-12-12 — Le guardie proteggono anche i tuoi documenti
+
+**Cosa cambia**:
+- Claude chiede conferma prima di coprire un file con `mv`, `cp` o `>`, se quello che c'era non torna. Non chiede per
+  i file temporanei, per quelli che git ha già uguali e per quelli nati nella sessione.
+- Chiede anche prima di cancellare più di tre file insieme, di svuotare il Cestino, o di cancellare nel cloud con
+  `rclone` e `gws`. Ti propone la via con cui puoi ripensarci.
+- Le password di un progetto (`.env`, chiavi, credenziali) ora sono protette come quelle della tua home.
+- Se un progetto prova a spegnere le guardie o a togliere le conferme dai suoi settings, te lo dice.
+- Se una guardia si rompe, Claude chiede invece di andare avanti senza controllo, e ti dice come ripararla.
+- `jq '.env' package.json` non fa più scattare una domanda a vuoto.
+
+**Il principio dietro**: si chiede quando qualcosa non torna, e si tace quando c'è una copia.
+
+---
+
 ## 2026-12-12 — Il contatore dei dati d'uso dice il vero
 
 **Cosa cambia**:

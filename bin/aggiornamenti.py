@@ -196,7 +196,7 @@ def file_scelta(r: Path) -> Path:
 
 def leggi(f: Path) -> dict:
     try:
-        d = json.loads(f.read_text(encoding="utf-8"))
+        d = json.loads(f.read_text(encoding="utf-8-sig"))  # settings.json può avere il BOM di Windows
         return d if isinstance(d, dict) else {}
     except (OSError, ValueError):
         return {}
@@ -1446,6 +1446,8 @@ def esito_plugin(r: Path, in_uso: str, stato: dict = None) -> str:
     esito = leggi(file_esito(r))
     if not esito or esito.get("mostrato"):
         return ""
+    if os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").startswith("sdk-"):
+        return ""  # claude -p: nessuno legge, l'esito resta da dire all'avvio di una persona (#7503)
     parola, versione = esito.get("esito"), str(esito.get("versione") or "")
     fallito = ""
     if parola == "APPLICATO" and numero(in_uso) < numero(versione):
@@ -1720,7 +1722,7 @@ def _applica_plugin(r: Path) -> int:
         _segnala_ostacolo(r, {"versione": versione}, "automatico")
         _esito(r, versione, "APPLICATO", riga[:240],
                impostazioni=next((x[:500] for x in righe if x.startswith(
-                   ("IMPOSTAZIONI NON APPLICATE", "IMPOSTAZIONI TENUTE"))), ""))
+                   ("IMPOSTAZIONI NON APPLICATE", "IMPOSTAZIONI DA DECIDERE", "IMPOSTAZIONI TENUTE"))), ""))
         return 0
     if rc in (3, 4):
         # Il motivo senza la cornice: l'avvio e la barra hanno già le loro parole.
@@ -1772,6 +1774,11 @@ def applica_impostazioni(copia: Path) -> str:
         return f"IMPOSTAZIONI NON APPLICATE ({str(errore)[:120]}): le voci nuove di Arturo arrivano con /setup."
     if p.returncode == 0:
         return _tenute(p.stdout)
+    sospese = re.findall(r"^DA DECIDERE: (\S+) ", p.stderr, re.M)
+    if sospese:  # il resto dell'unione, regole di blocco comprese, è scritto (12/12/2026, #7503)
+        return (f"IMPOSTAZIONI DA DECIDERE: Arturo e la persona hanno valori diversi per {', '.join(sospese)}, e "
+                "resta quello della persona finché non sceglie. Le altre voci, con le regole di blocco, sono scritte. "
+                "Con /setup decide, oppure: arturo impostazioni applica --mia <voce> (la sua) o --di-arturo <voce>.")
     motivo = next((x.strip() for x in (p.stderr + p.stdout).splitlines() if x.strip()), "motivo sconosciuto")
     return (f"IMPOSTAZIONI NON APPLICATE: {motivo[:240]} Le voci nuove di Arturo in settings.json (permessi, regole di "
             "blocco) arrivano con /setup, che chiede a te le voci in conflitto.")
@@ -1799,7 +1806,7 @@ def impostazioni_indietro(copia: Path, orsa: Path) -> str:
     if controllo["firma"] != "ok" or controllo["cambiati"] or controllo["mancano"]:
         return ""  # la deriva dell'avvio dice già che la copia non torna
     riga = applica_impostazioni(copia)
-    if riga.startswith("IMPOSTAZIONI NON APPLICATE"):
+    if riga.startswith(("IMPOSTAZIONI NON APPLICATE", "IMPOSTAZIONI DA DECIDERE")):
         return riga
     versione = leggi(copia / ".claude-plugin" / "plugin.json").get("version") or "installata"
     return (f"IMPOSTAZIONI APPLICATE: le voci nuove della versione {versione} di Arturo (permessi, regole di blocco) "

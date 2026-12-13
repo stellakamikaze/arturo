@@ -28,7 +28,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(os.path.realpath(__file__)).parent))
 import todo_store as ts  # noqa: E402
 sys.path.append(str(Path(os.path.realpath(__file__)).parent.parent / "hooks"))
-from radici import radice_orsa  # noqa: E402
+from radici import radice_orsa, senza_persona  # noqa: E402
 
 # La versione del testo che la persona ha letto. Se il testo cambia in ciò che promette, sale di uno.
 CONSENSO = 1
@@ -124,7 +124,7 @@ def riga_avvio() -> str:
     """Una volta sola per installazione: la riga di avvio non torna, anche se la persona non risponde.
     La domanda la ripetono /setup e /segnala, finché non c'è una risposta."""
     dati = _leggi()
-    if chiesto() or isinstance(dati.get("avvisato"), str):
+    if senza_persona() or chiesto() or isinstance(dati.get("avvisato"), str):
         return ""
     try:
         _scrivi(dict(dati, avvisato=ts.oggi().isoformat()))

@@ -100,7 +100,7 @@ def unisci(base, nostro, loro):
 
 
 def leggi(percorso):
-    with open(percorso, encoding="utf-8") as f:
+    with open(percorso, encoding="utf-8-sig") as f:  # col BOM di Windows, come Claude Code
         testo = f.read()
     return json.loads(testo) if testo.strip() else {}
 

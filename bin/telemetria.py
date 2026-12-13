@@ -63,7 +63,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(os.path.realpath(__file__)).parent))
 import todo_store as ts  # noqa: E402
 sys.path.append(str(Path(os.path.realpath(__file__)).parent.parent / "hooks"))
-from radici import comando_arturo, radice_arturo, radice_orsa  # noqa: E402
+from radici import comando_arturo, radice_arturo, radice_orsa, senza_persona as _senza_persona  # noqa: E402
 
 URL = "https://arturo-dati.stellakamikaze.org"
 # L'elenco chiuso. Lo stesso elenco sta in server/logica.js e nel README (banco M09).
@@ -1233,7 +1233,10 @@ def _fascia_turni(turni: int) -> str:
 # un'altra sessione, l'avviso di un job finito. /clear apre la sessione nuova col suo nome, ma non è una richiesta.
 NON_SCRITTI = ("<local-command", "<agent-message", "Another Claude session", "<task-notification", "<system-reminder",
                "<command-name>/clear</command-name>", "Caveat:")
-COMANDO_DIGITATO = re.compile(r"<command-name>/([a-z0-9-]{1,40})</command-name>")
+# Col plugin una skill di Arturo si chiama arturo:humanizer. Fino al 12/12/2026 il prefisso la faceva diventare
+# `altro`, e le skill di Arturo risultavano mai usate (#7508).
+PREFISSO = "arturo:"
+COMANDO_DIGITATO = re.compile(r"<command-name>/(?:arturo:)?([a-z0-9-]{1,40})</command-name>")
 
 
 def _secondi(testo) -> float | None:
@@ -1325,6 +1328,7 @@ def leggi_sessione(percorso: Path) -> tuple:
                     if isinstance(b, dict) and b.get("type") == "tool_use" and b.get("name") == "Skill" \
                             and isinstance(b.get("input"), dict) and isinstance(b["input"].get("skill"), str):
                         nome = b["input"]["skill"].lstrip("/")
+                        nome = nome[len(PREFISSO):] if nome.startswith(PREFISSO) else nome
                         nome = nome if nome in SKILL else "altro"
                         if nome not in skill:
                             skill.append(nome)
@@ -1433,7 +1437,7 @@ def avvio() -> int:
         registra("sessione", forma())
         # Un avvio senza persona (claude -p, l'SDK) non stampa l'avviso e non lo consuma, come l'invito a /setup in
         # hooks/session-start.sh: prima uno script lo leggeva al posto suo (12/12/2026, #7503).
-        senza_persona = os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").startswith("sdk-")
+        senza_persona = _senza_persona()
         da_leggere = stato.get("avviso_promessa") != PROMESSA
         risposta = risposta_setup()
         if da_leggere and not senza_persona:
