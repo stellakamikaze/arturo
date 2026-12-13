@@ -135,7 +135,8 @@ python3 ~/.claude/bin/arturo todo stato "a che punto è il progetto, in una fras
 ```
 
 **Dove va l'handoff.** Lo slug è quello di `/inizio`: la scheda che nomina la cartella, o il nome della
-cartella in kebab-case (da un worktree, il repository principale). Se la shell torna alla cartella di
+cartella in kebab-case (da un worktree, il repository principale; da una sottocartella senza git, la cartella
+del progetto). Se la shell torna alla cartella di
 partenza ("Shell cwd was reset"), apri il blocco con `cd "<cartella del progetto>" &&`:
 
 ```bash

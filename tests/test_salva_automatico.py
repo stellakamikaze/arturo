@@ -39,6 +39,11 @@ SV17 revisione del 12/12/2026 (#7503): coi nomi del plugin (/arturo:inizio, /art
 SV18 un /fine arrivato in fondo alla coda senza handoff (uscita breve a sessione vuota) non lascia un salvataggio.
      Lo lascia se il /fine è stato interrotto, se la sessione ha scritto un file o se dopo il /fine c'è lavoro.
 SV19 con sei salvataggi automatici dopo, arturo contesto mostra ancora l'ultimo handoff di /fine e lo dà da leggere.
+SV24 revisione del 13/12/2026 (#7523, S02): "/inizio casa verde controlla il preventivo" si salva in casa-verde,
+     il progetto che /inizio ha aperto, e non in casa.
+SV25 un progetto che ha solo un todo, senza handoff, riceve il suo salvataggio (P07); una sottocartella senza git
+     di un progetto vale il progetto.
+SV26 il progetto che la persona dà alla sessione dopo /inizio (cache/scheda) vince sul testo di /inizio.
 """
 from __future__ import annotations
 
@@ -57,7 +62,7 @@ from pathlib import Path
 BASH_VERO = shutil.which("bash") or "bash"
 
 CASI = ["SV01", "SV02", "SV03", "SV04", "SV05", "SV06", "SV07", "SV08", "SV09", "SV10", "SV11", "SV12", "SV13", "SV14",
-        "SV15", "SV16", "SV17", "SV18", "SV19", "SV20", "SV21", "SV22", "SV23"]
+        "SV15", "SV16", "SV17", "SV18", "SV19", "SV20", "SV21", "SV22", "SV23", "SV24", "SV25", "SV26"]
 SA = "bin/salva-automatico.py"
 # caso -> (file, testo, testo rotto)
 VELENI = {
@@ -67,14 +72,17 @@ VELENI = {
     "SV04": (SA, "    if gia is not None:  # l'handoff automatico della stessa sessione", "    if False:"),
     "SV05": (SA, "            if scanner.trova(una):", "            if False:"),
     "SV06": (SA, "    if letto[\"headless\"]:", "    if False:"),
-    "SV07": (SA, "            return p.parent\n", "            return Path(git(cwd, \"rev-parse\", \"--show-toplevel\"))\n"),
+    "SV07": ("bin/contesto.py", "        return slug_cartella(repo[-1]), repo[-1], True", "        return slug_cartella(repo[0]), repo[0], True"),
     "SV08": ("hooks/session-end.sh", "nohup python3 \"$ARTURO_CODICE/bin/salva-automatico.py\"",
              "true \"$ARTURO_CODICE/bin/salva-automatico.py\""),
     "SV09": ("bin/contesto.py", "        if n == 0 and SALVATO_AUTO in testo.splitlines():", "        if False:"),
     "SV10": (SA, "and not mm.memoria_accesa():", "and False:"),
-    "SV11": (SA, "            return slug(m.group(1))\n", "            return \"\"\n"),
-    "SV12": (SA, "        return slug_del_progetto(cartella), cartella", "        return slug(cartella.name), cartella"),
-    "SV16": (SA, "    scelto = inizio_noto(richieste)\n    if scelto:", "    scelto = inizio_noto(richieste)\n    if scelto and not cartella:"),
+    "SV11": (SA, "            return s, certo\n", "            return \"\", False\n"),
+    "SV24": (SA, "contesto.progetto_scritto(m.group(1))", "contesto.progetto_scritto(m.group(1).split()[0])"),
+    "SV25": ("bin/contesto.py", "                            or s in nomi_senza_cartella())", "                            or False)"),
+    "SV26": (SA, "        if dalla_scheda and fonte != \"inizio\":", "        if False:"),
+    "SV12": ("bin/contesto.py", "    return (slug_scheda((p,)) if p else \"\") or nome", "    return nome"),
+    "SV16": (SA, "    if scelto:\n", "    if scelto and not cartella:\n"),
     "SV13": (SA, "                    correzioni_della_sessione(sid, scanner), dopo,", "                    [], dopo,"),
     "SV20": (SA, "        risposta = testo_risposta(r) or risposta\n", ""),
     "SV21": (SA, "        s = slug_fine or SENZA_PROGETTO\n",
@@ -532,6 +540,42 @@ def prova(lab: Lab) -> list:
         rossi.append(f"SV23 il salvataggio prende un minuto prenotato: {[p.name for p in con]} {r.stdout.strip()!r}")
     for nome in tenuti:
         (d / f".{nome}.lock").unlink()
+
+    # SV24, SV25 e SV26: il progetto della sessione è quello che /inizio ha aperto
+    def di(sid: str) -> list:
+        return [p.parent.name for p in lab.tutti() if f"- Sessione: {sid}" in p.read_text(encoding="utf-8")]
+
+    for nome in ("casa", "casa-verde"):
+        (lab.base / nome).mkdir()
+        (lab.h / nome).mkdir()
+    lab.transcript("s-verde", [comando("/arturo:inizio", "casa verde controlla il preventivo"),
+                               utente("rivedi tutte le voci del preventivo")])
+    r = lab.salva("s-verde", lab.home)
+    if di("s-verde") != ["casa-verde"]:
+        rossi.append(f"SV24 nome di due parole col compito: {di('s-verde')} {r.stdout.strip()!r} {r.stderr.strip()[-200:]!r}")
+
+    todo = lab.cl / "bin" / "arturo"
+    subprocess.run([sys.executable, "-B", str(todo), "todo", "aggiungi", "Rileggere la bozza", "--progetto", "festival"],
+                   env=lab.env(), capture_output=True, timeout=60, cwd=str(lab.home))
+    lab.transcript("s-festival", [comando("/inizio", "festival"), utente("prepara il programma del festival")])
+    r = lab.salva("s-festival", lab.home)
+    if di("s-festival") != ["festival"]:
+        rossi.append(f"SV25 progetto con un todo solo: {di('s-festival')} {r.stdout.strip()!r} {r.stderr.strip()[-200:]!r}")
+    sotto = lab.base / "casa-verde" / "bozze"
+    sotto.mkdir()
+    lab.transcript("s-sotto", [utente("riscrivi la lettera al geometra")])
+    r = lab.salva("s-sotto", sotto)
+    if di("s-sotto") != ["casa-verde"]:
+        rossi.append(f"SV25 sottocartella senza git: {di('s-sotto')} {r.stdout.strip()!r} {r.stderr.strip()[-200:]!r}")
+
+    cache = lab.cl / "cache" / "scheda"
+    cache.mkdir(parents=True, exist_ok=True)
+    (cache / "s-spostata.json").write_text(json.dumps({"versione": 1, "progetto": "casa-verde", "fonte": "persona"}),
+                                           encoding="utf-8")
+    lab.transcript("s-spostata", [comando("/inizio", "saggio"), utente("lavora sul preventivo della casa")])
+    r = lab.salva("s-spostata", lab.home)
+    if di("s-spostata") != ["casa-verde"]:
+        rossi.append(f"SV26 progetto dato dalla persona: {di('s-spostata')} {r.stdout.strip()!r} {r.stderr.strip()[-200:]!r}")
 
     # SV08: session-end.sh lo lancia
     lab.transcript("s-hook", [utente("chiudi il capitolo tre")])

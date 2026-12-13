@@ -134,6 +134,9 @@ F50 revisione del 12/12/2026 (#7503): la rotazione riscrive l'handoff di oggi so
 stesso filone e scritto prima che questa si aprisse. Nel dubbio ne nasce uno nuovo: lo decide bin/fine-assorbi.py
 --rotazione. Prima bastava la data, e il secondo filone del giorno cancellava decisioni e vicoli ciechi del primo.
 F51 revisione del 12/12/2026 (#7503): la retention tiene sempre l'ultimo handoff non automatico di ogni filone.
+F52 revisione del 13/12/2026 (#7523, S01 e S02): /inizio senza nome, lo slug di /fine e arturo todo danno lo stesso
+    progetto da una sottocartella senza git; due cartelle omonime non si scambiano la ripartenza; un progetto nuovo
+    si apre col suo titolo.
 
 Dal 3/11/2026 (#4190) /fine tiene in shared/ i blocchi di un caso solo: il modello dell'handoff
 (shared/fine-handoff.md) e il passo del worktree (shared/fine-worktree.md). F08, F13, F16 e F19 leggono
@@ -2418,6 +2421,63 @@ def test_f51(repo: Path) -> None:
         assert "8 file, tengo 6, escono 2" in r.stdout, f"F51 il conto: {r.stdout[:200]!r}"
 
 
+def test_f52(repo: Path) -> None:
+    """Un progetto solo per cartella (#7523, S01, S02 e P07)."""
+    testo = read(serve(repo, "bin/contesto.py", "F52"))
+    assert "def progetto_di(" in testo, "F52 non c'è la regola sola del progetto della cartella"
+
+    def prova(lab: Lab) -> None:
+        def arturo(*argomenti: str, cwd: Path) -> str:
+            e = lab.env()
+            e.pop("ARTURO_MEMORIA", None)
+            r = subprocess.run([sys.executable, "-B", str(lab.repo / "bin" / "arturo"), *argomenti], cwd=str(cwd), env=e,
+                               capture_output=True, text=True, encoding="utf-8", timeout=120)
+            return r.stdout.strip()
+
+        def tutti(cwd: Path) -> list:
+            return [arturo("contesto", cwd=cwd).splitlines()[0], arturo("contesto", "--slug", cwd=cwd),
+                    arturo("todo", "progetto", cwd=cwd)]
+
+        cartelle = {}
+        for nome in ("libro", "rivista"):
+            cartelle[nome] = lab.progetti / nome / "bozze"
+            cartelle[nome].mkdir(parents=True)
+        scrivi(lab.handoffs, {"libro/HANDOFF_2026-10-01_10-00.md": documento("libro", ripartenza="PP-LIBRO")})
+        arturo("todo", "aggiungi", "Correggere il capitolo", cwd=cartelle["libro"])
+        for nome, cwd in cartelle.items():
+            visti = tutti(cwd)
+            assert visti == [f"PROGETTO {nome}", nome, nome], f"F52 da {nome}/bozze: {visti}"
+        assert "PP-LIBRO" in arturo("contesto", cwd=cartelle["libro"]), "F52 da libro/bozze manca la ripartenza"
+        altro = arturo("contesto", cwd=cartelle["rivista"])
+        assert "PP-LIBRO" not in altro and "Correggere il capitolo" not in altro, f"F52 la rivista legge il libro: {altro[:400]}"
+
+        # Fuori dalla base: la scheda nomina una cartella, l'omonima di un altro lavoro non è quel progetto.
+        schede = lab.home / ".claude" / "data" / "memory" / "progetti"
+        schede.mkdir(parents=True)
+        for nome in ("mostra", "fiera"):
+            (lab.home / "lavori" / nome / "testi" / "sala uno").mkdir(parents=True)
+        (schede / "progetto-testi.md").write_text(
+            "---\nname: progetto-testi\ntype: project\ncartella: ~/lavori/mostra/testi\n---\n\nI testi.\n", encoding="utf-8")
+        visti = tutti(lab.home / "lavori" / "mostra" / "testi" / "sala uno")
+        assert visti == ["PROGETTO testi", "testi", "testi"], f"F52 sotto la cartella della scheda: {visti}"
+        visti = arturo("contesto", "--slug", cwd=lab.home / "lavori" / "fiera" / "testi")
+        assert visti == "fiera-testi", f"F52 una cartella omonima prende il progetto di un'altra: {visti!r}"
+
+        # Un progetto che vive solo nella scheda o in un todo si apre col nome che la persona scrive.
+        arturo("progetti", "nuovo", "La casa sul lago", "--cosa", "Un romanzo", cwd=lab.home)
+        (schede / "progetto-ponte.md").write_text(
+            "---\nname: progetto-ponte\ntype: project\ntitolo: Il ponte di ferro\n---\n\nUn saggio.\n", encoding="utf-8")
+        arturo("todo", "aggiungi", "Rileggere il programma", "--progetto", "festival", cwd=lab.home)
+        for scritto, atteso, compito in (
+                ("La casa sul lago", "la-casa-sul-lago", ""),
+                ("Il ponte di ferro rivedi la scaletta", "ponte", "rivedi la scaletta"),
+                ("festival prepara il programma di sabato", "festival", "prepara il programma di sabato")):
+            righe = arturo("contesto", scritto, cwd=lab.home).splitlines()
+            assert righe[0] == f"PROGETTO {atteso}", f"F52 /inizio {scritto}: {righe[:2]}"
+            assert not compito or f"compito: {compito}" in righe, f"F52 il compito di {scritto!r}: {righe[:6]}"
+    con_lab(repo, prova)
+
+
 TESTS = {"F01": test_f01, "F02": test_f02, "F03": test_f03, "F04": test_f04, "F05": test_f05,
          "F06": test_f06, "F07": test_f07, "F08": test_f08, "F09": test_f09, "F10": test_f10,
          "F11": test_f11, "F12": test_f12, "F13": test_f13, "F14": test_f14, "F15": test_f15,
@@ -2428,7 +2488,8 @@ TESTS = {"F01": test_f01, "F02": test_f02, "F03": test_f03, "F04": test_f04, "F0
          "F33": test_f33, "F34": test_f34, "F35": test_f35, "F36": test_f36, "F37": test_f37,
          "F38": test_f38, "F39": test_f39, "F40": test_f40, "F41": test_f41, "F42": test_f42,
          "F43": test_f43, "F44": test_f44, "F45": test_f45, "F46": test_f46,
-         "F47": test_f47, "F48": test_f48, "F49": test_f49, "F50": test_f50, "F51": test_f51}
+         "F47": test_f47, "F48": test_f48, "F49": test_f49, "F50": test_f50, "F51": test_f51,
+         "F52": test_f52}
 
 
 def main() -> int:

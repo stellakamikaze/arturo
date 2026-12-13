@@ -111,7 +111,8 @@ def leggi(f: Path) -> dict:
 
 
 def progetto_da_cartella(cwd: str) -> str:
-    """La radice git (il repo principale anche da un worktree), altrimenti il nome della cartella."""
+    """La radice git (il repo principale anche da un worktree), altrimenti la cartella della base dei progetti,
+    anche da una sua sottocartella (libro/bozze è il libro, #7523), altrimenti il nome della cartella."""
     for argomenti in (["rev-parse", "--path-format=absolute", "--git-common-dir"], ["rev-parse", "--show-toplevel"]):
         try:
             r = subprocess.run(["git", "-C", cwd, *argomenti], capture_output=True, text=True,
@@ -122,6 +123,10 @@ def progetto_da_cartella(cwd: str) -> str:
         if r.returncode == 0 and uscita:
             p = Path(uscita)
             return (p.parent if p.name == ".git" else p).name
+    base = Path(os.path.expanduser(os.environ.get("PROJECTS_BASE") or "~/Documents/ClaudeCode"))
+    parti = dentro(Path(cwd), base)
+    if parti and parti[0][:1] not in "._":
+        return parti[0]
     return Path(cwd).name or "claude"
 
 
@@ -170,7 +175,7 @@ def progetto_da_strumento(dati: dict) -> tuple:
         uscita = risposta.get("stdout") if isinstance(risposta, dict) else risposta
         testo = str(uscita or "").replace("\r\n", "\n")
         m = CONTESTO.search(testo) if RISOLUTORE.search(str(entrata.get("command") or "")) else None
-        return (m.group(1)[:40], "inizio") if m else ("", "")
+        return (m.group(1)[:60], "inizio") if m else ("", "")  # 60: il tetto di docs/scheda-sessione.md
     if nome not in SCRITTURE:
         return "", ""
     percorso = Path(str(entrata.get("file_path") or entrata.get("notebook_path") or "")).expanduser()
