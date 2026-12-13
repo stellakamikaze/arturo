@@ -9,9 +9,11 @@ Le righe fra parentesi sono istruzioni per te e non entrano nel file.
 
 ## I miei testi
 
-(Due o tre testi per tipo, scritti dalla persona, così come li ha dati. Sopra ognuno una riga col tipo.)
+(Due o tre testi per tipo, scritti dalla persona, così come li ha dati. Sopra ognuno una riga col tipo, a chi
+andava e a che cosa serviva: la skill sceglie da qui i testi da rileggere prima di scrivere.)
 
 ### Email
+(a un fornitore abituale, per sollecitare)
 ...
 
 ## Le mie regole
@@ -38,8 +40,8 @@ Le righe fra parentesi sono istruzioni per te e non entrano nel file.
 
 ## Le mie correzioni
 
-(Una riga per correzione, col prima e il dopo. Tre correzioni uguali diventano una regola.)
-- Prima: "..." — Dopo: "..."
+(Una riga per correzione, con la situazione, il prima e il dopo. Tre correzioni uguali diventano una regola.)
+- (email a un collega) Prima: "..." — Dopo: "..."
 ```
 
 La riga delle virgolette c'è sempre: senza una scelta della persona, dice "dritte".
