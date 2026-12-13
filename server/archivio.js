@@ -33,9 +33,10 @@ export function interneValide(elenco) {
 // Si usa in una query raggruppata per installazione e giorno. La rotazione lancia /inizio da sola, e nella sessione che
 // apre il suo messaggio conta come un turno: /inizio e i turni "1" contano solo oltre il numero delle rotazioni. Così il
 // conto vale anche per gli eventi già arrivati e per le versioni che non mandano `inizio`. Sessioni, versione di Claude
-// Code, banchi, deriva e aggiornamenti non dicono niente su chi c'era. Una sessione lunga manda i turni solo alla chiusura.
+// Code, banchi, deriva e aggiornamenti non dicono niente su chi c'era. Una sessione lunga manda i turni solo alla chiusura:
+// per questo c'è `attiva`, al primo messaggio del giorno. Le altre regole restano per le versioni che non lo mandano.
 const ROTAZIONI = "SUM(evento = 'inizio' AND valore = 'rotazione')";
-const PERSONA = `(SUM(evento = 'setup' OR (evento = 'comando' AND valore <> 'inizio') OR (evento = 'turni' AND valore <> '1')
+const PERSONA = `(SUM(evento IN ('setup', 'attiva') OR (evento = 'comando' AND valore <> 'inizio') OR (evento = 'turni' AND valore <> '1')
     OR (evento = 'inizio' AND valore = 'persona')) > 0
   OR SUM(evento = 'comando' AND valore = 'inizio') > ${ROTAZIONI} OR SUM(evento = 'turni' AND valore = '1') > ${ROTAZIONI})`;
 
