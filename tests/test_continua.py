@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CN01-CN13: hooks/continua.py, la sessione continua da sola quando il passo dopo è di Claude (24/11/2026).
+"""CN01-CN14: hooks/continua.py, la sessione continua da sola quando il passo dopo è di Claude (24/11/2026).
 
 Su Stop l'hook legge l'ultimo testo di Claude (hooks/fine_turno.py, comune con carta-sessione.py) e, se la
 fine dice che il passo è di Claude e non chiede niente alla persona, risponde decision "block". Ogni caso
@@ -37,11 +37,14 @@ CN12 una sessione claude --bg ha solo CLAUDE_JOB_DIR, senza HC_TERMINAL_ID (7/12
      "done", o "working" con un task in volo. Dalla 0.2.26 l'hook usciva prima, e Volta la mostrava sempre al lavoro.
 CN13 il commit a richiesta (11/12/2026, segnalazione n. 141): se il CLAUDE.md della persona o del progetto vuole un ok
      prima di commit o push, la chiusura che lo chiede tace. Senza quella regola, o con "senza chiedere", blocca.
+CN14 le deleghe (#7535): un comando, una sessione o una PR lasciati alla persona senza un motivo scrivono una riga
+     "ombra-delega-<forma>" nel registro e non bloccano mai. Non scrivono niente un blocco nominato nel testo, un permesso
+     negato nel turno, un login, una cancellazione, una pubblicazione, una domanda, un comando che lancia un altro.
 
 --avvelena rompe ogni regola su una copia di hooks/ ed esce 0 solo se ogni rottura fa rosso i suoi casi.
 Il primo veleno è PASSO_MIO sempre vero e nessun filtro (decidi dà sempre "continua"): CN01-CN04 rossi.
 Sulla base 067606f (il ramo di hub prima di continua.py) sono tutti rossi: l'hook non c'è. Sulla base be7c688
-(il dev prima della revisione del 4/12/2026) sono rossi CN11, CN12 e CN13.
+(il dev prima della revisione del 4/12/2026) sono rossi CN11, CN12, CN13 e CN14.
 Solo libreria standard. Nessun modello.
 """
 from __future__ import annotations
@@ -57,8 +60,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from salti_windows import dichiara  # noqa: E402
 
-CASI = ["CN01", "CN02", "CN03", "CN04", "CN05", "CN06", "CN07", "CN08", "CN09", "CN10", "CN11", "CN12", "CN13"]
-DISCRIMINANTI = {"067606f": list(CASI), "be7c688": ["CN01", "CN09", "CN11", "CN12", "CN13"]}
+CASI = ["CN01", "CN02", "CN03", "CN04", "CN05", "CN06", "CN07", "CN08", "CN09", "CN10", "CN11", "CN12", "CN13", "CN14"]
+DISCRIMINANTI = {"067606f": list(CASI), "be7c688": ["CN01", "CN09", "CN11", "CN12", "CN13", "CN14"]}
 MOTIVO = ("Il passo dopo è tuo e reversibile: eseguilo ora, nello stesso turno. "
           "Se tocca un freno, fermati e dillo.")
 FILE_VELENO = ("continua.py", "fine_turno.py", "hub.py")  # i file che i veleni rompono
@@ -532,8 +535,80 @@ def cn13(lab: Lab) -> str | None:
     return None
 
 
+DELEGHE = [
+    ("comando", "Il modulo è unito e i banchi sono verdi. Corregge tre blocchi dell'app.\n\nProssimo passo: Anna lancia "
+                "l'aggiornamento del modulo.\n`! python3 app/dirama.py`"),
+    ("comando", "Prossimo passo: tu lanci `open ~/coda/deck.command` dal Terminale. Poi scrivimi **lanciato**."),
+    ("comando", "Prossimo passo: apri dal Finder `~/coda/deck.command` con un doppio clic, poi scrivimi **partito**."),
+    ("comando", "Scarico i sottotitoli con questo.\n```\n! bash ~/lavoro/scarica.sh\n```\nScrivimi **fatto**."),
+    ("sessione", "Il contesto è al 73%: lancia `/fine` per salvare. Poi puoi continuare qui."),
+    ("sessione", "Prossimo passo: apri un Terminale e lancia `claude \"/inizio sito\"`. Quella sessione chiude il lavoro."),
+    ("sessione", "Prossimo passo: tu chiudi la sessione."),
+    ("pr", "Commit pubblicato, banchi verdi.\n\nProssimo passo: tu fai il merge della PR 190 in dev."),
+    ("pr", "Prossimo passo: unisci la PR 1 del grafo."),
+]
+DELEGHE_GIUSTE = [
+    "Il controllo dei permessi me l'ha negato. Lancia tu questo comando:\n`! python3 app/dirama.py`",
+    "La guardia di Arturo mi ferma qui.\n\nProssimo passo: lancia `! python3 app/sposta.py`.",
+    "Prossimo passo: tu lanci `! npx wrangler login` e approvi nel browser.",
+    "Prossimo passo: lancia `! sudo bash ~/lavoro/utente.sh`, chiede la password del Mac.",
+    "Prossimo passo: lancia `! gh release delete v1 --yes`.",
+    "Quando il giro è verde, lancia tu `./deploy.sh --applica`.",
+    "La PR 228 mette in linea il server, e aspetta il tuo sì per l'unione.",
+    "Prossimo passo: unisci la PR 12 con il tuo sì al rilascio.",
+    "Il video pesa due giga.\n`! python3 scarica.py`\nLo scarichi adesso o più tardi?",
+    "La sessione nuova parte da sola: lancia `dirama.py` e controlla le macchine.\n\nNiente da fare per te.",
+    "Per annullare la modifica, lancia `git revert abc1234`.\n\nNiente da fare per te.",
+    "**Incolla qui l'indirizzo `localhost:1`**",
+    "Lancia lì lo stesso comando, senza `!`:\n`strumento auth login`",
+    "Ho aggiunto il comando `! ls` alla guida.\n\nNiente da fare per te.",
+]
+
+
+def cn14(lab: Lab) -> str | None:
+    def deleghe(sid: str) -> list:
+        return [e["esito"] for e in lab.registro() if e.get("sid") == sid]
+
+    for i, (forma, testo) in enumerate(DELEGHE):
+        for modo in ("", "ombra"):
+            sid = f"d14-{i}{modo}"
+            if not tace(lab.stop(sid, testo, extra_env={"ARTURO_CONTINUA": modo} if modo else None)):
+                return f"CN14 ROSSO: la delega blocca il turno: {testo[:60]!r}"
+            if deleghe(sid) != ["ombra-delega-" + forma]:
+                return f"CN14 ROSSO: la delega {forma} lascia {deleghe(sid)}: {testo[:60]!r}"
+            if lab.conto(sid).exists():
+                return "CN14 ROSSO: una delega in ombra scrive il conto"
+    for i, testo in enumerate(DELEGHE_GIUSTE):
+        if not tace(lab.stop(f"g14-{i}", testo)) or deleghe(f"g14-{i}"):
+            return f"CN14 ROSSO: un passo giusto della persona finisce fra le deleghe: {testo[:70]!r}"
+    testo = DELEGHE[1][1]
+    lab.stop("s14", testo, extra_env={"ARTURO_CONTINUA": "0"})
+    lab.stop("a14", testo, attivo=True)
+    if deleghe("s14") or deleghe("a14"):
+        return "CN14 ROSSO: la delega si registra con l'hook spento o al secondo Stop"
+
+    def rifiuto(esito: str, errore: bool = True) -> str:
+        return json.dumps({"type": "user", "message": {"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": "t1", "is_error": errore, "content": esito}]}})
+
+    no = "Permission for this action was denied by the Claude Code auto mode classifier. Reason: x"
+    for nome, righe, atteso in (
+            ("negato", [riga("user", "vai"), rifiuto(no), riga("assistant", testo)], []),
+            ("guardia", [riga("user", "vai"), rifiuto("PreToolUse:Bash hook error: Bloccato"), riga("assistant", testo)], []),
+            ("prima", [riga("user", "vai"), rifiuto(no), riga("user", "ora altro"), riga("assistant", testo)],
+             ["ombra-delega-comando"]),
+            ("errore", [riga("user", "vai"), rifiuto("Exit code 1\nssh: Permission denied"), riga("assistant", testo)],
+             ["ombra-delega-comando"])):
+        tr = lab.casa / f"t14-{nome}.jsonl"
+        tr.write_text("\n".join(righe) + "\n", encoding="utf-8")
+        lab.stop(f"t14-{nome}", testo, trascrizione=tr)
+        if deleghe(f"t14-{nome}") != atteso:
+            return f"CN14 ROSSO: trascrizione {nome}: il registro dice {deleghe('t14-' + nome)}, atteso {atteso}"
+    return None
+
+
 FUNZIONI = {"CN01": cn01, "CN02": cn02, "CN03": cn03, "CN04": cn04, "CN05": cn05, "CN06": cn06, "CN07": cn07,
-            "CN08": cn08, "CN09": cn09, "CN10": cn10, "CN11": cn11, "CN12": cn12, "CN13": cn13}
+            "CN08": cn08, "CN09": cn09, "CN10": cn10, "CN11": cn11, "CN12": cn12, "CN13": cn13, "CN14": cn14}
 
 
 def prova(hooks: Path) -> list:
@@ -582,6 +657,13 @@ VELENI = [
     # La risposta della persona a una sessione che aspetta lei (9/12/2026): senza l'eccezione diventa 'passato'.
     ({"CN09"}, "continua.py", '    if passati == [PASSATO[3]] and RISPOSTA_SUA.search(fine):\n',
      '    if False:\n'),
+    # Le deleghe (#7535): ogni silenzio tolto, la misura spenta, il permesso negato di un turno di prima.
+    ({"CN14"}, "continua.py", '            if forma != "niente" and not negato_nel_turno(', '            if False and not negato_nel_turno('),
+    ({"CN14"}, "continua.py", '            if forma != "niente" and not negato_nel_turno(str(dati.get("transcript_path") or "")):\n',
+     '            if forma != "niente":\n'),
+    ({"CN14"}, "continua.py", ' or BLOCCO.search(tutto[-CONTESTO_DELEGA:])', ''),
+    ({"CN14"}, "continua.py", 'if not PASSO_SUO.search(passo) and not SPESA', 'if not SPESA'),
+    ({"CN14"}, "continua.py", '            negato = False\n            continue\n', '            continue\n'),
     ({"CN04"}, "continua.py", '        if prompt_vero(d):\n            visti = []\n', '        if prompt_vero(d):\n            pass\n'),
     ({"CN05"}, "continua.py", '    if giri >= TETTO:\n', '    if False:\n'),
     ({"CN05"}, "continua.py", '    giri = leggi_conto(f)\n', '    giri = 0 if attivo else leggi_conto(f)\n'),

@@ -21,6 +21,11 @@ persona, il via chiesto per un lavoro di Claude, un controllo promesso a un'ora 
 turno. Ognuna dà un block col suo motivo una volta sola: col secondo Stop (stop_hook_active) tace, perché un hook
 Stop che blocca ogni turno chiude la sessione in un giro infinito (errore-comune-impeccable-stop-hook-blocca-turni).
 
+Le deleghe (#7535, 14/12/2026, delega()): un comando da lanciare, l'apertura o la chiusura di una sessione, l'unione di
+una PR lasciati alla persona senza un motivo. Per ora si misurano e basta: una riga "ombra-delega-<forma>" nel registro,
+mai un block, qualunque sia ARTURO_CONTINUA (con 0 l'hook è spento). Un permesso negato nel turno, un blocco nominato
+nel testo, un freno o una domanda non sono una delega.
+
 Un commit o un push che il CLAUDE.md della persona o del progetto vuole dopo un ok (commit_a_richiesta(), 11/12/2026,
 segnalazione n. 141) è un freno: né il passo mio né il via chiesto danno un block.
 
@@ -40,7 +45,7 @@ Monitor) manda "working": prima Volta diceva "Aspetta un comando" mentre la shel
 Si spegne con ARTURO_CONTINUA=0. Con ARTURO_CONTINUA=ombra non blocca, ma scrive nel registro "ombra-<esito>"
 per ogni turno che avrebbe fatto continuare: misura se l'hook serve (snellimento, 9/12/2026). Non gira dentro
 la chiamata al modello di titolo-sessione.py (ARTURO_TITOLO_FIGLIO), dove tace anche verso Herdr. Ogni errore: exit 0 in silenzio. Solo libreria standard,
-Python 3.8+. Banco: tests/test_continua.py (CN01-CN13).
+Python 3.8+. Banco: tests/test_continua.py (CN01-CN14).
 """
 from __future__ import annotations
 
@@ -54,7 +59,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-from fine_turno import CODA, chiede, testo_del_turno  # noqa: E402
+from fine_turno import CODA, chiede, testo_del_turno, testo_di  # noqa: E402
 from radici import radice_orsa  # noqa: E402
 
 FINESTRA = 300       # battute dal fondo del testo
@@ -134,6 +139,31 @@ RINVIO_MIO = [
 ]
 ARMA = {"Monitor", "ScheduleWakeup", "CronCreate", "RemoteTrigger"}
 
+# Un passo di Claude lasciato alla persona (#7535, 14/12/2026). Sui transcript del 26/11-14/12 le deleghe evitabili ("fallo
+# tu, sempre") stavano accanto a quelle giuste: il comando con `!` dopo un blocco del classificatore, che il metodo
+# prescrive, un login, una cancellazione. Perciò le forme nuove non stanno in PASSATO, che blocca prima di guardare i
+# freni: hanno i loro silenzi, e per ora solo il registro. Misura: 15 chiusure prese su 2208. "Riavvia" e "chiudi e
+# riapri" restano fuori: erano 11, quasi tutte il riavvio di un computer o di Claude Code, che è della persona.
+FINESTRA_DELEGA = 600   # la chiusura coi comandi è più lunga: la riga del comando, poi "scrivimi fatto"
+CONTESTO_DELEGA = 1500  # dove il testo dice perché il comando tocca alla persona
+_A_TE = r"(?:^[^\w\n`!]*|\bprossimo\s+passo\s*:\W*(?:(?!claude\b|arturo\b|volta\b)\w+,?\s+)?|\btu\s+|\bpoi\s+|\bterminale\b[^\n.]{0,50}?\be\s+)"
+DELEGHE = [
+    ("sessione", re.compile(_A_TE + r"(?:lanci[ai]?|scrivi|digita|apri)\b[^\n`]{0,80}`+\s*!?\s*(?:/(?:fine|clear|inizio)\b|claude(?=[\s`]))", re.I | re.M)),
+    ("sessione", re.compile(r"\b(?:contesto|sessione)\b[^\n]{0,60}[:,]\s*(?:quando\s+vuoi\s+salvare,\s*)?lancia\s+`/(?:fine|clear|inizio)\b", re.I)),
+    ("comando", re.compile(r"^\s*`*!\s*[\w~/.]", re.M)),
+    ("comando", re.compile(_A_TE + r"(?:lanci[ai]?|esegui|incolla(?!\s+qui\b))\b[^\n`]{0,80}`+(?!/)[^`\n]{3,}`", re.I | re.M)),
+    ("comando", re.compile(r"\.(?:command|sh)\b[^\n]{0,40}\bdoppio\s+clic|\bdoppio\s+clic\b[^\n]{0,80}\.(?:command|sh)\b", re.I)),
+    ("sessione", re.compile(r"\bprossimo\s+passo\s*:\W*tu\s+chiudi\s+la\s+sessione\b", re.I)),
+    ("pr", re.compile(_A_TE + r"(?:unisci|fai\s+(?:tu\s+)?il\s+merge)\b[^\n]{0,40}\b(?:PR|pull\s+request)\b", re.I | re.M)),
+]
+# Il testo dice che qualcosa ha fermato Claude.
+BLOCCO = re.compile(r"\bguardi[ae]\b|\bpermess[oi]\b|\bbloccat[oaie]\b|\bblocca(?:no)?\b|\bnegat[oaie]\b|\bnega\b|\bclassificatore\b|\bvietat\w+|\bnon\s+(?:ho|hanno)\s+accesso\b", re.I)
+# Il passo stesso è della persona: un accesso, una cancellazione, una pubblicazione, un arresto, una chiamata che scrive.
+PASSO_SUO = re.compile(r"\bsudo\b|\blogin\b|\bauth\b|\baccess[oi]\b|\bconsens\w+|\btoken\b|\bbrowser\b|\brm\b|\bdelete\b|\bkill\b"
+                       r"|\bcancell\w+|\belimin\w+|\bdeploy\b|\brelease\b|\brilasci\w*|\bpubblic\w+|--applica\b|\bgh\s+api\b"
+                       r"|\bpush\b[^\n]*(?:--force|\s-f\b)|\breset\s+--hard\b|\btuo\s+s[iì]\b|\bil\s+s[iì]\b", re.I)
+NEGATO = re.compile(r"^\s*(?:Permission\b[^\n]{0,200}\bdenied\b|PreToolUse:|The user doesn't want to proceed)", re.I)
+
 # Il CLAUDE.md che vuole un ok prima di commit e push (segnalazione n. 141): l'hook chiedeva di eseguirli subito.
 COMMIT = re.compile(r"\b(?:commit\w*|push\w*)\b", re.I)
 VUOLE_OK = re.compile(r"\b(?:ok|okay|conferm\w*|consenso|approvazion\w*|autorizzazion\w*|via\s+libera|chied\w+"
@@ -207,15 +237,41 @@ def prompt_vero(d: dict) -> bool:
     return isinstance(c, list) and any(isinstance(b, dict) and b.get("type") == "text" for b in c)
 
 
-def strumenti_del_turno(trascrizione: str) -> list:
-    """Gli strumenti chiamati nel turno in corso (dopo l'ultimo messaggio della persona): coppie (nome, input)."""
+def righe_di(trascrizione: str) -> list:
+    """Le righe della trascrizione, lette dal fondo (CODA byte)."""
     try:
         with open(trascrizione, "rb") as fh:
             fh.seek(0, os.SEEK_END)
             fh.seek(max(0, fh.tell() - CODA))
-            righe = fh.read().decode("utf-8", "replace").splitlines()
+            return fh.read().decode("utf-8", "replace").splitlines()
     except OSError:
         return []
+
+
+def negato_nel_turno(trascrizione: str) -> bool:
+    """Vero se nel turno in corso un permesso, una guardia o la persona ha fermato uno strumento."""
+    negato = False
+    for r in righe_di(trascrizione):
+        try:
+            d = json.loads(r)
+        except ValueError:
+            continue
+        if not isinstance(d, dict) or d.get("isSidechain") or d.get("type") != "user":
+            continue
+        if prompt_vero(d):
+            negato = False
+            continue
+        c = (d.get("message") or {}).get("content")
+        for b in c if isinstance(c, list) else []:
+            if isinstance(b, dict) and b.get("type") == "tool_result" and b.get("is_error"):
+                esito = b.get("content")
+                negato = negato or bool(NEGATO.search(esito if isinstance(esito, str) else testo_di(esito)))
+    return negato
+
+
+def strumenti_del_turno(trascrizione: str) -> list:
+    """Gli strumenti chiamati nel turno in corso (dopo l'ultimo messaggio della persona): coppie (nome, input)."""
+    righe = righe_di(trascrizione)
     visti = []
     for r in righe:
         try:
@@ -258,6 +314,25 @@ def chiusura(testo: str, strumenti: list, frenato: bool = False) -> str:
     promessa = any(r.search(fine) for r in RINVIO_MIO) or (passo_mio(fine) and RINVIO_ORA.search(righe_del_passo(fine)))
     if promessa and not armato_nel_turno(strumenti):
         return "rinvio"
+    return "niente"
+
+
+def delega(testo: str) -> str:
+    """La forma del passo lasciato alla persona senza un motivo: 'sessione', 'comando', 'pr', oppure 'niente'."""
+    tutto = str(testo or "").rstrip()
+    if re.search(r"\?[\s*_`)]*$", tutto) or BLOCCO.search(tutto[-CONTESTO_DELEGA:]):
+        return "niente"
+    fine = tutto[-FINESTRA_DELEGA:]
+    for forma, r in DELEGHE:
+        for m in r.finditer(fine):
+            # Il passo è la sua riga. Un comando da solo sulla riga prende anche quella sopra, che lo presenta.
+            inizio = fine.rfind("\n", 0, m.start() + 1) + 1
+            fondo = fine.find("\n", m.end())
+            passo = fine[inizio:fondo if fondo >= 0 else len(fine)]
+            if passo.lstrip(" `").startswith("!"):
+                passo = "\n".join([x for x in fine[:inizio].splitlines() if x.strip(" `")][-1:] + [passo])
+            if not PASSO_SUO.search(passo) and not SPESA.search(passo) and not any(f.search(passo) for f in FRENO[:2]):
+                return forma
     return "niente"
 
 
@@ -388,6 +463,9 @@ def main() -> bool:
         # La chiusura si controlla una volta sola per turno: col secondo Stop Claude può confermarla.
         difetto = "niente" if attivo else chiusura(testo, strumenti, frenato)
         if difetto == "niente":
+            forma = "niente" if attivo or frenato or ruota_nel_turno(strumenti) else delega(testo)
+            if forma != "niente" and not negato_nel_turno(str(dati.get("transcript_path") or "")):
+                registra("ombra-delega-" + forma, sessione, 0, attivo)
             return False
         esito, motivo = difetto, {"passato": MOTIVO_PASSATO, "via": MOTIVO_VIA, "rinvio": MOTIVO_RINVIO}[difetto]
     if os.environ.get("ARTURO_CONTINUA") == "ombra":
