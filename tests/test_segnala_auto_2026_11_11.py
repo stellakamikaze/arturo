@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SA01-SA10: le segnalazioni partono da sole (11/11/2026).
+"""SA01-SA11: le segnalazioni partono da sole (11/11/2026).
 
 Decisione di chi mantiene Arturo: la segnalazione parte senza la domanda "La mando?", per tutti, con un
 interruttore e un avviso al primo avvio. `arturo segnala manda` prepara e invia in un passo sul canale arturo.
@@ -18,6 +18,9 @@ SA07 torna la domanda anche con: telemetria spenta, arturo segnala basta, un alt
 SA08 con la rete giù la segnalazione va in coda, e la riga lo dice.
 SA10 una segnalazione in coda segue le scelte di adesso (#7523): l'automatica resta ferma a telemetria spenta o in
      modo manuale, e quella approvata parte senza il contatto tolto e senza l'id dimenticato.
+SA11 il numero casuale dell'invio (#7544, T07): ogni tentativo della stessa segnalazione porta lo stesso, anche quando
+     la risposta si perde; una in attesa da prima lo riceve e lo tiene sul disco. Non esce nel nome dei file, nella
+     copia o a schermo, e due segnalazioni dello stesso secondo non si sovrascrivono.
 SA09 i testi: l'avvio ha la riga dei due modi, /segnala usa manda, privacy, README e NOVITA dicono
      l'interruttore, /proponi resta col sì.
 
@@ -29,7 +32,11 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import os
+import re
 import shutil
+import stat
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -253,6 +260,82 @@ def test_sa10(repo: Path) -> None:
         f"SA10 parte col contatto tolto o con l'id dimenticato: {arrivate[0]}"
 
 
+# Due segnalazioni con l'orologio fermo: stesso secondo, stesso tipo.
+STESSO_SECONDO = """
+import datetime, sys, types
+sys.path.insert(0, sys.argv[1])
+import segnala
+class Fermo(datetime.datetime):
+    @classmethod
+    def now(cls, tz=None):
+        return cls(2026, 12, 14, 9, 30, 0, tzinfo=tz)
+segnala.dt = types.SimpleNamespace(**{**vars(datetime), "datetime": Fermo})
+for pronta in sys.argv[2:]:
+    assert segnala.invia({"--canale": "arturo", "--file": pronta}) == 0
+"""
+
+
+def test_sa11(repo: Path) -> None:
+    def cartella(lab: Lab) -> Path:
+        return lab.claude / "data" / "segnalazioni"
+
+    def in_coda(lab: Lab) -> list:
+        return sorted(cartella(lab).glob("*.attesa.json"))
+
+    # La risposta si perde due volte: tre tentativi, un numero solo.
+    server = Server()
+    server.guasti = 2
+    lab = lab_con_avviso(repo, server)
+    r = manda(lab)
+    coda = in_coda(lab)
+    assert r.returncode == 0 and len(coda) == 1, f"SA11 col server guasto non va in coda: {r.stdout!r} {r.stderr[-200:]!r}"
+    invio = json.loads(coda[0].read_text(encoding="utf-8")).get("invio")
+    assert isinstance(invio, str) and re.fullmatch(r"[0-9a-f]{32}", invio), f"SA11 la coda non tiene il numero dell'invio: {invio!r}"
+    nome = coda[0].name.replace(".attesa.json", "")
+    pezzo = re.fullmatch(r"\d{4}-\d\d-\d\d_\d{6}_([0-9a-f]{8})_problema", nome)
+    assert pezzo and pezzo.group(1) not in invio, f"SA11 il nome del file non ha un pezzo casuale suo: {nome}"
+    copia = cartella(lab) / f"{nome}.md"
+    assert copia.exists(), "SA11 il file in attesa e la copia non hanno lo stesso nome"
+    assert invio not in copia.read_text(encoding="utf-8") + r.stdout + r.stderr, "SA11 il numero dell'invio esce nella copia o a schermo"
+    if os.name != "nt":
+        assert stat.S_IMODE(coda[0].stat().st_mode) == 0o600, "SA11 il file col numero dell'invio è leggibile da altri"
+    lab.arturo("telemetria", "segnalazioni")
+    assert len(in_coda(lab)) == 1, "SA11 dopo un altro guasto la coda non la tiene"
+    lab.arturo("telemetria", "segnalazioni")
+    assert not in_coda(lab) and [x.get("invio") for x in server.segnalazioni()] == [invio] * 3, \
+        f"SA11 i tentativi non portano lo stesso numero: {[x.get('invio') for x in server.segnalazioni()]}"
+    assert f"n. {NUMERO}" in copia.read_text(encoding="utf-8"), "SA11 la copia non prende il numero della segnalazione"
+    assert manda(lab, "Un fatto diverso.").returncode == 0 and server.segnalazioni()[-1].get("invio") not in (None, "", invio), \
+        "SA11 una segnalazione diversa parte con lo stesso numero, o senza"
+
+    # Una in attesa da prima di questa versione, o col numero rotto.
+    for vecchio in ({}, {"invio": "non-un-numero"}):
+        server = Server()
+        server.guasti = 1
+        lab = lab_con_avviso(repo, server)
+        cartella(lab).mkdir(parents=True)
+        f = cartella(lab) / "2026-12-01_093000_problema.attesa.json"
+        f.write_text(json.dumps({"tipo": "problema", "titolo": TITOLO, "testo": "x", **vecchio}), encoding="utf-8")
+        lab.arturo("telemetria", "segnalazioni")
+        scritto = json.loads(f.read_text(encoding="utf-8")).get("invio")
+        assert isinstance(scritto, str) and re.fullmatch(r"[0-9a-f]{32}", scritto), f"SA11 una in attesa da prima non riceve il numero: {scritto!r}"
+        lab.arturo("telemetria", "segnalazioni")
+        assert [x.get("invio") for x in server.segnalazioni()] == [scritto] * 2, \
+            f"SA11 una in attesa da prima cambia numero fra i tentativi: {server.segnalazioni()}"
+
+    lab = lab_con_avviso(repo, None)
+    pronte = []
+    for i in (1, 2):
+        _r, _dati, percorso = lab.prepara(f"Fatto numero {i}.")
+        pronte.append(lab.dir / f"pronta-{i}.json")
+        shutil.copyfile(percorso, pronte[-1])
+    r = subprocess.run([sys.executable, "-B", "-c", STESSO_SECONDO, str(repo / "bin"), *map(str, pronte)],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", env=lab.env, timeout=60)
+    assert r.returncode == 0, f"SA11 le due segnalazioni dello stesso secondo non partono: {r.stderr[-300:]!r}"
+    assert len(in_coda(lab)) == 2 and len(list(cartella(lab).glob("*.md"))) == 2, \
+        f"SA11 due segnalazioni dello stesso secondo si sovrascrivono: {sorted(x.name for x in cartella(lab).iterdir())}"
+
+
 def test_sa09(repo: Path) -> None:
     leggi = lambda nome: (repo / nome).read_text(encoding="utf-8")  # noqa: E731
     avvio = leggi("hooks/session-start.sh")
@@ -295,6 +378,11 @@ VELENI = [
     ("SA10", "bin/telemetria.py", '    if "contatto" in nuovi:\n', "    if False:\n"),
     ("SA10", "bin/telemetria.py", 'nuovi["installazione"] != stato.get("id"):', "False:"),
     ("SA10", "bin/telemetria.py", "{k: v for k, v in dati.items() if k != AUTOMATICA})", "dati)"),
+    ("SA11", "bin/segnala.py", '"invio": telemetria.nuovo_invio()}', '"invio": ""}'),
+    ("SA11", "bin/segnala.py", "_{secrets.token_hex(4)}_{tipo}", "_00000000_{tipo}"),
+    ("SA11", "bin/telemetria.py", '    if not (isinstance(nuovi.get("invio"), str) and CODICE.match(nuovi["invio"])):', "    if False:"),
+    ("SA11", "bin/telemetria.py", '    if not (isinstance(nuovi.get("invio"), str) and CODICE.match(nuovi["invio"])):', "    if True:"),
+    ("SA11", "bin/telemetria.py", "            ts.scrivi_json_atomico(f, dati)\n        if dati.get(AUTOMATICA)", "        if dati.get(AUTOMATICA)"),
 ]
 
 
@@ -323,7 +411,7 @@ def avvelena(repo: Path) -> int:
 
 
 TESTS = {"SA01": test_sa01, "SA02": test_sa02, "SA03": test_sa03, "SA04": test_sa04, "SA05": test_sa05,
-         "SA06": test_sa06, "SA07": test_sa07, "SA08": test_sa08, "SA09": test_sa09, "SA10": test_sa10}
+         "SA06": test_sa06, "SA07": test_sa07, "SA08": test_sa08, "SA09": test_sa09, "SA10": test_sa10, "SA11": test_sa11}
 
 
 def main() -> int:

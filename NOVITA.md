@@ -13,6 +13,24 @@ modo di lavorare.
 
 ---
 
+## 2026-12-14 — Una segnalazione arriva una volta sola, e quella ritirata resta ritirata
+
+**Cosa cambia**:
+- Se la rete cade mentre una segnalazione parte, Arturo la rimanda più tardi. Prima chi lo mantiene poteva riceverla due
+  volte. Ora ogni segnalazione porta un numero casuale, e il server riconosce la seconda copia.
+- Una segnalazione che ritiri non torna più indietro, nemmeno se nello stesso momento arriva una tua aggiunta. Dal server
+  spariscono anche la versione di Arturo, il sistema e il punto da cui era partita.
+- I dati scaduti si cancellano ogni mattina. Prima succedeva solo il lunedì.
+- Quando lanci `arturo telemetria dimentica`, chi mantiene Arturo riceve per email, entro la mattina dopo, i numeri delle
+  segnalazioni di cui cancellare le copie. Prima l'avviso poteva non arrivare.
+
+**Cosa puoi fare**: niente, vale da solo. `arturo segnala stato` ti dice a che punto sono le tue segnalazioni, e
+`docs/privacy.md` racconta cosa resta sul server dopo un ritiro.
+
+**Il principio dietro**: chi chiede di cancellare un dato non dovrebbe dover controllare che sia successo davvero.
+
+---
+
 ## 2026-12-14 — I testi che mandi fuori partono dai tuoi testi
 
 **Cosa cambia**:

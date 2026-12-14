@@ -48,6 +48,7 @@ class Server:
 
     def __init__(self):
         self.richieste = []
+        self.guasti = 0  # quante segnalazioni ricevere rispondendo 503: arrivate, ma chi le manda non lo sa (SA11)
         fuori = self
 
         class Gestore(http.server.BaseHTTPRequestHandler):
@@ -64,6 +65,9 @@ class Server:
                     if isinstance(corpo, dict) and corpo.get("contatto"):
                         dati["contatto"] = "salvato"
                     status = 201
+                    if fuori.guasti > 0:
+                        fuori.guasti -= 1
+                        dati, status = {"errore": "guasto"}, 503
                 else:
                     dati, status = {"accettati": len((corpo or {}).get("eventi") or []), "scartati": 0}, 200
                 testo = json.dumps(dati).encode("utf-8")

@@ -35,11 +35,17 @@ Un Worker Cloudflare con un database D1. Riceve cinque cose e solo quelle:
   massimo: una voce fuori elenco o troppo lunga resta fuori, la segnalazione passa. Risponde `201` col
   `numero` e il `codice` della ricevuta, 32 caratteri esadecimali che il server tiene solo come SHA-256
   (`codice_hash`). Il pacchetto si svuota dopo 90 giorni, il resto dopo 12 mesi.
+  Dal 14/12/2026 (#7544) il client manda anche `invio`, 32 caratteri esadecimali casuali e uguali a ogni tentativo
+  della stessa segnalazione. Il server ne tiene l'impronta (`invio_hash`, indice univoco) e ne ricava il codice della
+  ricevuta: un secondo invio riceve lo stesso numero e lo stesso codice, prima dei tetti e senza un altro avviso.
+  Senza `invio`, o con un valore non valido, la segnalazione passa come prima. `invio` vale quanto il codice: non va
+  nei log.
 - Lo sportello della persona, col codice nell'header `x-arturo-codice` e mai nell'indirizzo:
   `GET /v1/contributi/<n>` dà stato, risposta, versione con la correzione e quanti seguiti;
   `POST /v1/contributi/<n>/seguito` aggiunge un testo (8000 caratteri, 10 per segnalazione; `serve-info` torna
-  `ricevuta`); `POST /v1/contributi/<n>/ritira` cancella titolo, testo, pacchetto, seguiti e id e lascia numero,
-  tipo e data. Un codice sbagliato e un numero inesistente danno lo stesso `404`, col corpo uguale (caso V36).
+  `ricevuta`); `POST /v1/contributi/<n>/ritira` cancella titolo, testo, pacchetto, seguiti, contatto, id, risposta,
+  versione, sistema e origine, e lascia numero, tipo, date e le due impronte. Una segnalazione ritirata non cambia più: un
+  seguito arrivato insieme al ritiro riceve `409`. Un codice sbagliato e un numero inesistente danno lo stesso `404`, col corpo uguale (caso V36).
   Dal 27/11/2026 (#6770) la `GET` accetta anche il codice di lettura: i primi 32 caratteri dello SHA-256 di
   `lettura:` più `codice_hash`, che il client ricava dalla sua ricevuta. Il client legge sempre con questo; seguito
   e ritiro col codice di lettura danno `403` (caso V70).
@@ -49,7 +55,8 @@ Un Worker Cloudflare con un database D1. Riceve cinque cose e solo quelle:
   collegate e i contatori con l'id nella chiave (`rotta:<id>`, `setup-fine:<id>`), e risponde `200` con quanti
   eventi e quante segnalazioni. Un id mai visto ha la stessa risposta, con zero: non dice se un'installazione
   esiste. Telegram avvisa coi primi 8 caratteri dell'id e i numeri delle segnalazioni, perché chi mantiene Arturo
-  tolga a mano le copie su Telegram e Gmail. Stesso limite per IP dei moduli (casi V66 e Q25).
+  tolga a mano le copie su Telegram e Gmail. Dal 14/12/2026 i numeri restano nei contatori `copie:<numero>`, senza
+  l'id: il cron della mattina dopo li manda per email con un task, poi li toglie. Stesso limite per IP dei moduli (casi V66 e Q25).
 - `POST /v1/feedback`: il modulo di feedback del sito, che la landing serve come `/api/feedback`.
   Il testo, il tipo e l'email facoltativa restano nella tabella `feedback`. Solo testo scritto: un modulo
   con il campo `voce` torna `400` con il motivo, un corpo oltre 64 KB torna `413`. Al massimo 100 al
@@ -86,7 +93,8 @@ segnalazioni. La legge la pagina privata dell'admin, che sola conosce i nomi del
 ne porta la sezione "Chi lo usa", con il solo id corto.
 
 L'IP non viene salvato: nello schema non c'è una colonna per l'IP. Gli eventi, i contatori, il
-feedback e le segnalazioni più vecchi di 12 mesi si cancellano il lunedì (le segnalazioni dal 24/10/2026). Le chiavi "una volta per installazione"
+feedback e le segnalazioni di 12 mesi fa si cancellano ogni mattina, e così i pacchetti tecnici di 90 giorni fa (fino al
+14/12/2026 solo il lunedì). Le chiavi "una volta per installazione"
 (come l'avviso del setup finito) se ne vanno con l'ultimo evento della loro installazione.
 
 ## I file
@@ -188,10 +196,10 @@ feedback e le segnalazioni più vecchi di 12 mesi si cancellano il lunedì (le s
   di 30 giorni vale per tutto il blocco, setup e ritenzione compresi (per la soglia di n giorni, le
   installazioni nate fra n e n+30 giorni fa), e contano solo le installazioni viste in almeno due giorni,
   salvo la ritenzione. Lo stesso filtro vale per i comandi usati. Poi tutta la deriva aperta e le
-  guardie frequenti (almeno 5 blocchi nella settimana sulla stessa installazione). Poi parte la pulizia. Se il
+  guardie frequenti (almeno 5 blocchi nella settimana sulla stessa installazione). Se il
   riepilogo del lunedì manca, il Worker è fermo.
-- **Ogni passo del cron ha il suo try** (24/10/2026): recap, installazioni indietro, riepilogo del lunedì e
-  pulizia. Se un passo fallisce, gli altri partono lo stesso, e il log del Worker scrive
+- **Ogni passo del cron ha il suo try** (24/10/2026): recap, installazioni indietro, copie da
+  cancellare, impronte del tetto per rete, riepilogo del lunedì e, ogni mattina per ultima, la pulizia. Se un passo fallisce, gli altri partono lo stesso, e il log del Worker scrive
   `cron: il passo <nome> non è riuscito` con l'errore. Alla fine il cron risulta fallito anche negli eventi
   di Cloudflare, con i nomi dei passi non riusciti.
 
@@ -272,7 +280,8 @@ le tabelle che mancano e non aggiunge colonne. Un D1 creato prima del 23/11/2026
 `segna-migrazioni.sql`, perché le migrazioni di allora erano già applicate a mano con `d1 execute`.
 L'ordine è sempre migrazione, Worker, client: `firma-rilascio-arturo.sh` di chi mantiene Arturo legge la versione
 in `GET /` e non firma un rilascio che porta un `server/` più nuovo del Worker. Senza `migrazioni/2026-11-04-sportello.sql` il Worker dello sportello non salva più nessuna
-segnalazione: l'INSERT cerca colonne che non ci sono. Prima di un `ALTER` leggi un export della tabella.
+segnalazione: l'INSERT cerca colonne che non ci sono. Lo stesso vale per `migrazioni/2026-12-14-invio.sql` (la colonna
+`invio_hash` e due indici). Prima di un `ALTER` leggi un export della tabella.
 
 L'MCP di Cloudflare non basta per il deploy: la sua autorizzazione non scrive su D1. Usa
 `npx wrangler@4`, autenticato con `npx wrangler@4 login`.
