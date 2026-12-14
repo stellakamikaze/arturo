@@ -167,6 +167,20 @@ def togli(settings: dict, aggiunte: list) -> dict:
     return nuovo
 
 
+# Le voci che dentro la sandbox aprono qualcosa. credentials.files chiude, e resta.
+APERTURE = (["excludedCommands"], ["filesystem", "allowWrite"], ["network", "allowedDomains"])
+
+
+def senza_aperture(settings: dict, registro: dict) -> tuple:
+    """(settings, registro) senza le eccezioni di Arturo in una sandbox che la persona aveva già accesa: la sua era più
+    stretta. Se la sandbox l'ha accesa Arturo non cambia niente: con le eccezioni protegge comunque più di prima."""
+    aggiunte = registro.get("aggiunte") or []
+    via = [v for v in aggiunte if v["via"] in APERTURE]
+    if not via or any(v["via"] == ["enabled"] for v in aggiunte):
+        return settings, registro
+    return togli(settings, via), dict(registro, aggiunte=[v for v in aggiunte if v not in via])
+
+
 def accesa(settings: dict) -> bool:
     return bool((settings.get("sandbox") or {}).get("enabled"))
 

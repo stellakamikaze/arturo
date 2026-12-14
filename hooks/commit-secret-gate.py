@@ -603,7 +603,10 @@ def _pathspec_add(invocazioni, command: str, commit=("commit",)):
         propri, dopo = [], False
         for a in args:
             if dopo or not a.startswith("-"):
-                propri.append(a)
+                # Una variabile o una graffa le scioglie la shell: il percorso vero non si legge, e si legge tutto.
+                if re.search(r"[$`{]", a):
+                    return None
+                propri.append(os.path.expanduser(a))
             elif a == "--":
                 dopo = True
             elif a.startswith("--pathspec-from-file"):
@@ -625,15 +628,27 @@ def _leggi_percorsi(lettura: _Lettura, percorsi) -> None:
             lettura.leggi(nome)
 
 
+def _radice(repo: str) -> str:
+    """La radice del repository di `repo`, o `repo` se git non la dice."""
+    r = _git(["git", "-C", repo, "rev-parse", "--show-toplevel"], repo, encoding="utf-8", errors="surrogateescape")
+    radice = r.stdout.rstrip("\n")
+    return radice if r.returncode == 0 and radice and os.path.isdir(radice) else repo
+
+
 def _diff(repo: str, commit_all: bool, add_prima: bool = False, percorsi=(), forzati=(), specs=None):
-    """(diff da scansionare, lettura dei file nuovi). Se git non lo dà, solleva _Fallita con causa e rimedio."""
+    """(diff da scansionare, lettura dei file nuovi). Se git non lo dà, solleva _Fallita con causa e rimedio.
+
+    `specs` sono i percorsi dei `git add`, None se l'add prende tutto: da una sottocartella `git add -A` prende
+    tutto il repository, quindi i file nuovi si elencano dalla radice (revisione del 13/12/2026, G01)."""
     commands = [["git", "-C", repo, "diff", "--cached", "--no-color", "--no-ext-diff", "--no-textconv", "--unified=0"]]
-    if commit_all or add_prima:
+    nominati = [*(specs or ()), *percorsi]
+    if commit_all or (add_prima and not specs):
         commands.append(["git", "-C", repo, "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--unified=0"])
-    elif percorsi:
-        # `git commit -m x a.py` committa a.py com'è nella cartella, anche se non è in stage (finding 7).
+    elif nominati:
+        # `git commit -m x a.py` committa a.py com'è nella cartella, anche se non è in stage (finding 7). Con
+        # `git add a.py && git commit` una modifica a un altro file resta fuori dal commit, e non si legge (G01).
         commands.append(["git", "-C", repo, "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--unified=0",
-                         "--", *percorsi])
+                         "--", *nominati])
     output = []
     for command in commands:
         # Un file non UTF-8 in stage (un CSV della banca in Latin-1) faceva cadere la decodifica e ogni
@@ -643,18 +658,21 @@ def _diff(repo: str, commit_all: bool, add_prima: bool = False, percorsi=(), for
         if result.returncode:
             raise _causa(result.stderr, repo)
         output.append(result.stdout)
-    lettura = _Lettura(repo)
+    da_dove = _radice(repo) if add_prima and not specs else repo
+    lettura = _Lettura(da_dove)
+    lettura.stage = output[0]
     if add_prima:
         # 9/10/2026: `git add X && git commit` mette X in stage dopo questo controllo.
         # Si leggono anche i file non tracciati che git add potrebbe aggiungere: solo quelli dei suoi
         # pathspec, se si possono leggere (#5098). surrogateescape: un nome non UTF-8 resta apribile.
-        result = _git(["git", "-C", repo, "ls-files", "--others", "--exclude-standard", "-z",
+        result = _git(["git", "-C", da_dove, "ls-files", "--others", "--exclude-standard", "-z",
                        *(["--", *specs] if specs else [])], repo, encoding="utf-8", errors="surrogateescape")
         if result.returncode:
             raise _causa(result.stderr, repo)
         for nome in result.stdout.split("\0"):
             if nome:
                 lettura.leggi(nome)
+    lettura.repo = repo  # i path di `git add -f` partono dalla cartella del comando
     _leggi_percorsi(lettura, forzati)
     output += lettura.parti
     return "\n".join(part for part in output if part), lettura
@@ -847,9 +865,16 @@ def _push(data: dict) -> int:
             pass
         remoto = remoto or "origin"
     rami = [r.lstrip("+").split(":", 1)[0] for r in liberi[1:]]
+    # Un tag può raggiungere commit che nessun ramo raggiunge: `--tags`, `--mirror` e `refs/tags/*` li mandano tutti,
+    # e `git push origin tag v0` nomina il tag con una parola in più (revisione del 13/12/2026, G08).
+    etichette = any(a in ("--tags", "--mirror") for a in args) or "refs/tags/*" in rami
+    tutti = any(a in ("--all", "--mirror", "--branches") for a in args) or "refs/heads/*" in rami
+    rami = [r for i, r in enumerate(rami) if not (r == "tag" and i + 1 < len(rami))]
     rami = [r for r in rami if r and re.match(r"^[\w./@^~-]+$", r)] or ["HEAD"]
-    if any(a in ("--all", "--mirror", "--branches") for a in args):
+    if tutti:
         rami = ["--branches"]
+    if etichette:
+        rami.append("--tags")
     # Un commit in più del tetto, con una riga-segno per commit: se i segni sono più di 300, ci sono commit che
     # la guardia non legge. Prima uscivano muti, anche con una chiave nel più vecchio (1/12/2026, #6875).
     try:
@@ -1018,10 +1043,13 @@ def main() -> int:
         return 0
 
     uniq = list(dict.fromkeys(found))
+    # Lo stage di adesso e ciò che il comando aggiunge sono due posti diversi dove cercarlo (G01).
+    dove = "nel diff staged" if set(uniq) & set(_trovati(_aggiunte(lettura.stage if lettura else ""))) else \
+        "nei file che questo comando aggiunge al commit"
     # La regola è la famiglia del primo pattern trovato: "Google API key" -> segreto-cloud. Il nome del
     # fornitore resta solo nel messaggio per la persona, che non esce da questo computer.
     return _ask(FAMIGLIA.get(uniq[0], "segreto-altro"),
-                "Possibile secret nel diff staged: " + ", ".join(uniq[:5]) + ". "
+                f"Possibile secret {dove}: " + ", ".join(uniq[:5]) + ". "
                 "Un leak pushato è irreversibile. Conferma solo dopo aver "
                 "verificato che non sia una credenziale reale. " + parziale)
 

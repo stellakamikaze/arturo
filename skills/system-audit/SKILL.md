@@ -16,14 +16,14 @@ ruolo: manutenzione della configurazione, quando qualcosa sembra rotto
 ## Esegui
 
 ```bash
-bash ${CLAUDE_PLUGIN_ROOT}/skills/system-audit/audit.sh
+bash "${CLAUDE_PLUGIN_ROOT}/skills/system-audit/audit.sh"
 ```
 
 Lo script legge `~/.claude/` e richiede `python3`. **PyYAML** è consigliato: senza, l'audit dà un WARN e legge il frontmatter con un parser ridotto. `node` serve per controllare la sintassi degli hook JS. Con `--strict` lo script esce 1 se c'è almeno un `FAIL`; un argomento sconosciuto esce 2. Installa PyYAML prima dell'audit, mai durante l'audit.
 
 ```bash
 python3 -m pip install PyYAML
-bash ${CLAUDE_PLUGIN_ROOT}/skills/system-audit/audit.sh --strict
+bash "${CLAUDE_PLUGIN_ROOT}/skills/system-audit/audit.sh" --strict
 ```
 
 ## Cosa controlla
@@ -43,7 +43,7 @@ Prima dei controlli l'audit guarda i prerequisiti (`python3`, PyYAML). Dopo il p
 8. **Permessi** — `defaultMode` presente e nessun pattern uguale in `allow` e `deny`.
 9. **Comandi fantasma** — `CLAUDE.md`, `README.md`, `commands/`, `skills/*/SKILL.md`, `agents/` e `shared/` non citano come vivo uno slash-comando che nessuna skill, nessun comando e nessun mod registra (i comandi di Claude Code contano come vivi). Le righe di storia ("rimosso", "archiviata", "ha assorbito") non contano. Non contano neanche le righe con un endpoint o un indirizzo web (endpoint, API, GET, POST, `http://`, una porta come `:9773`). Un percorso preceduto da vista, pagina, rotta, indirizzo, url o sezione è una pagina web e non conta. L'audit guarda solo la parola subito prima: un comando vero più avanti nella stessa riga resta controllato. Un comando di Claude Code nuovo che l'audit non conosce va aggiunto a `NATIVE` in `audit.sh`.
 10. **Peso dei corpi** — WARN se un `SKILL.md` o un comando supera 30 KB: il corpo entra intero nel contesto a ogni uso, e le parti lette solo in un caso vanno in un file a parte. Una skill copiata da terzi così com'è (`ORIGINE` con la riga `percorso`, come anatomy e diagram-design) non conta: il suo corpo non lo scrive Arturo.
-11. **Plugin** — WARN se un plugin è installato ma `enabledPlugins` di `settings.json` non lo nomina più (uno spento resta, Arturo resta sempre), con il comando per toglierlo (`bash ${CLAUDE_PLUGIN_ROOT}/bin/cleanup-stale-plugins.sh --yes`). Succede dopo una sincronizzazione fra macchine.
+11. **Plugin** — WARN se un plugin è installato ma `enabledPlugins` di `settings.json` non lo nomina più (uno spento resta, Arturo resta sempre), con il comando per toglierlo (`bash "${CLAUDE_PLUGIN_ROOT}/bin/cleanup-stale-plugins.sh" --yes`). Succede dopo una sincronizzazione fra macchine.
 12. **Aspetto** — WARN per ogni valore sbagliato in `~/.claude/personale/aspetto.json` (`arturo aspetto controlla`): un colore o un pezzo della barra scritto male non conta, e vale quello di Arturo.
 13. **Skill tue** — un solo WARN elenca le skill della persona senza "Finito quando" (`/creaskill <nome>` aggiunge la lista con una domanda), e un WARN per ogni file che una riga di "Attrezzi" cita e che non c'è. Mai un FAIL: una skill nata prima delle due sezioni funziona. Le skill di Arturo, i mod e le skill installate dal loro autore non contano (`bin/skill_sezioni.py`).
 
@@ -52,7 +52,7 @@ Prima dei controlli l'audit guarda i prerequisiti (`python3`, PyYAML). Dopo il p
 I gate hanno casi avvelenati, costruiti sbagliati apposta: il gate li deve bocciare. Accanto ci sono i casi sani, che non devono dare falsi positivi.
 
 ```bash
-bash ${CLAUDE_PLUGIN_ROOT}/skills/system-audit/tests/banco-gate.sh
+bash "${CLAUDE_PLUGIN_ROOT}/skills/system-audit/tests/banco-gate.sh"
 ```
 
 Il banco copia Arturo in una cartella temporanea e avvelena solo la copia: la tua `~/.claude` non cambia. Se tocchi un criterio di un gate, rilancia **prima** il banco. Un caso nuovo si prova anche sul codice vecchio, che lo deve sbagliare: `BANCO_AUDIT=<audit.sh vecchio> bash tests/banco-gate.sh`.
@@ -77,15 +77,15 @@ workflow salvato: un revisore per area, un verificatore avversario per area che 
 reperto, un critico di completezza. Sola lettura: il risultato sono reperti con prova e proposta.
 
 1. Prepara i digest. Gli agenti leggono soltanto, quindi le ricerche le fa questo script:
-   `bash ${CLAUDE_PLUGIN_ROOT}/skills/system-audit/review-prep.sh <scratchpad>/review <dal AAAA-MM-GG>`.
+   `bash "${CLAUDE_PLUGIN_ROOT}/skills/system-audit/review-prep.sh" <scratchpad>/review <dal AAAA-MM-GG>`.
    Senza data parte da tre settimane fa. I termini da cercare sono un elenco neutro (percorsi di una
    sola macchina, credenziali lette a mano, exit code dopo una pipe). Per aggiungere i tuoi (un servizio
    che non usi più, un vecchio percorso) scrivili, uno per riga, in
    `~/.claude/arturo/review-termini.local`: il file resta fuori da git.
 2. Copia lo script nello scratchpad (il tool Workflow rifiuta uno `scriptPath` dentro `~/.claude`) e
-   lancialo: `cp ${CLAUDE_PLUGIN_ROOT}/skills/system-audit/review.workflow.js <scratchpad>/`, poi
-   `Workflow({scriptPath: "<scratchpad>/review.workflow.js", args: {home: "<$HOME>", scratch: "<scratchpad>/review", dal, oggi}})`.
-   `home` è il valore di `echo "$HOME"`: lo script non vede l'ambiente. `aree: [...]` restringe la run
+   lancialo: `cp "${CLAUDE_PLUGIN_ROOT}/skills/system-audit/review.workflow.js" <scratchpad>/`, poi
+   `Workflow({scriptPath: "<scratchpad>/review.workflow.js", args: {config: "<CONFIG>", scratch: "<scratchpad>/review", dal, oggi}})`.
+   `config` è la cartella nella riga `CONFIG:` del passo 1: lo script non vede l'ambiente. `aree: [...]` restringe la run
    (le chiavi stanno in testa allo script). Otto aree: 17 agenti, circa un'ora.
 3. Leggi `copertura` prima dei reperti: un'area fallita o non verificata va detta. Presenta i reperti per
    peso, e separa quelli che toccano guardie e permessi. Prima di applicare una correzione chiedi alla

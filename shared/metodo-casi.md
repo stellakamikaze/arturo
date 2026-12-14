@@ -10,6 +10,7 @@ leggi la sezione che serve prima di iniziare.
 - Una cattura dello schermo del Mac (`screencapture`) fa chiedere a macOS il permesso di registrare schermo e audio. Per vedere un documento usa prima `qlmanage -t` o il PDF. Se la cattura serve davvero, dillo prima in una riga, col motivo e col permesso che macOS chiederà.
 - Un'interfaccia che costruisci o tocchi (pagina, dashboard, form) passa prima dal controllo di `$ARTURO_CODICE/shared/regole-interfaccia.md`: copre ciò che Impeccable e Hallmark non dicono, e vale anche senza di loro.
 - Un diagramma dentro una pagina, un documento o una presentazione (schema, flusso, architettura, grafico) lo disegni con la skill `diagram-design`. Una figura che mostra un sistema come un oggetto fisico, isometrica o interattiva, la costruisci con la skill `anatomy`, mai per schemi, flussi, architetture o grafici. Le due skill arrivano con Arturo (`$ARTURO_CODICE/docs/diagram-design.md`).
+- Prima di scegliere con cosa costruire una pagina, un diagramma, un grafico o un'immagine leggi `$ARTURO_CODICE/shared/libreria-visiva.md`: strumenti, repository, catene e spunti, con licenza e cosa esce dal computer.
 
 ## Ordine di elenchi e tabelle
 
@@ -48,4 +49,4 @@ leggi la sezione che serve prima di iniziare.
 - La persona usa `/fine` anche a metà sessione, come salvataggio, e poi continua.
 - Un lavoro che deve sopravvivere alla sessione sta nei task o nell'handoff, non nella conversazione.
 - Un fatto che la persona ti insegna e che vale anche domani va nella memoria, non in un file nuovo.
-- Una sessione che lanci per una sonda, un banco o una prova dal vivo nasce col nome `prova-<cosa>`: `claude --bg --name prova-5877 "..."`. `/fine` non le scrive l'handoff e la elimina, e `/revisione` la salta. Per provare il congedo stesso usa un nome senza `prova-`. Conta solo il nome dato a mano, con `--name` o `/rename`: il nome che Claude Code inventa da solo non rende di prova una sessione vera.
+- Una sessione che lanci per una sonda, un banco o una prova dal vivo nasce col nome `prova-<cosa>`: `claude --bg --name prova-5877 "..."`. Subito dopo la registri con l'id che il comando stampa: `python3 "$ARTURO_CODICE/bin/prova.py" --segna ID`. Coi due segni `/fine` non le scrive l'handoff e la elimina, e `/revisione` la salta. Per provare il congedo stesso usa un nome senza `prova-`. Del nome conta solo quello dato a mano, con `--name` o `/rename`: il nome che Claude Code inventa da solo non rende di prova una sessione vera, e nemmeno un titolo come `prova-di-stampa` scelto dalla persona.

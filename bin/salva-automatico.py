@@ -11,6 +11,9 @@ Cosa entra: le ultime richieste della persona, l'ultima risposta di Arturo (test
 inventario-sessione.py), il lavoro aperto della sessione (TodoWrite, TaskCreate e TaskUpdate), branch e ultimo
 commit. Un testo con un possibile segreto o una frase da injection non entra: lo dice lo scanner della memoria
 (hooks/memory-write-scanner.py). Fino al 12/12/2026 la risposta mancava, e con lei il risultato del lavoro (#7504).
+Quello che la persona e Arturo si dicono durante /setup resta fuori: lì passa il ritratto che la persona non ha ancora
+approvato, e docs/privacy.md promette che nessun file lo tiene (#7523, P02). Dei file si elencano solo quelli che la
+sessione ha toccato: un file arrivato in Download nello stesso momento non è suo.
 La tabella Task Pendenti dice "Nessun task pendente nuovo": il gate dell'handoff resta verde, e i todo veri
 restano nell'archivio.
 
@@ -26,8 +29,8 @@ Non scrive niente quando:
   - la memoria è spenta (ARTURO_MEMORIA=0 o "accesa": false nelle impostazioni);
   - la sessione sta fuori da un progetto e non ha né un file scritto né una richiesta di almeno quattro parole.
 
-Fuori da un progetto (né git né CLAUDE.md, o la home o la cartella dei progetti, senza un /inizio <nome> che porti
-a un progetto con handoff) l'handoff va in data/handoffs/senza-progetto/, con la riga "- Cartella: <percorso>".
+Il progetto è quello di /inizio <nome>, letto come lo legge /inizio, o quello della cartella, con la regola di
+/inizio e /fine (contesto.progetto_di, #7523). Fuori da un progetto l'handoff va in data/handoffs/senza-progetto/, con la riga "- Cartella: <percorso>".
 Restano gli ultimi 30 automatici, gli altri passano nel cestino degli handoff. Fino al 12/12/2026 quel lavoro non
 lasciava niente (#7504).
 Un secondo giro della stessa sessione riscrive il suo handoff automatico: nessun doppione. Due giri insieme
@@ -89,11 +92,6 @@ def carica(nome: str, percorso: Path):
         return None
 
 
-def slug(nome: str) -> str:
-    """Lo stesso slug di /inizio, /fine e arturo todo (bin/contesto.py)."""
-    return re.sub(r"^-+|-+$", "", re.sub(r"[^a-z0-9]+", "-", nome.lower()))
-
-
 def git(cartella: Path, *argomenti: str) -> str:
     try:
         r = subprocess.run(["git", "-c", "core.fsmonitor=false", "-C", str(cartella), *argomenti],
@@ -102,26 +100,6 @@ def git(cartella: Path, *argomenti: str) -> str:
     except (OSError, subprocess.SubprocessError):
         return ""
     return r.stdout.strip() if r.returncode == 0 else ""
-
-
-def base_progetti() -> Path:
-    pb = os.environ.get("PROJECTS_BASE") or str(Path.home() / "Documents" / "ClaudeCode")
-    return Path(os.path.expanduser(pb))
-
-
-def cartella_progetto(cwd: Path) -> Path | None:
-    """La cartella del progetto: la cima di git, e per un worktree il repository che lo ospita (lo slug di
-    .claude/worktrees/<nome> sarebbe il nome del worktree, non del progetto)."""
-    comune = git(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir")
-    if comune:
-        p = Path(comune)
-        if p.name == ".git":
-            return p.parent
-        cima = git(cwd, "rev-parse", "--show-toplevel")
-        return Path(cima) if cima else None
-    if (cwd / "CLAUDE.md").is_file():
-        return cwd
-    return None
 
 
 # --- lettura del transcript ----------------------------------------------------------------------------
@@ -169,9 +147,24 @@ def testo_utente(r: dict) -> str:
 
 
 FINE = re.compile(r"<command-name>\s*/?(?:arturo:)?fine\s*</command-name>|^\s*/(?:arturo:)?fine(?:\s|$)")
+SETUP = "/setup"
+# Le fonti dell'inventario che dicono solo "era lì in quel momento": senza altro il file non è della sessione.
+SOLO_VISTI = {"Downloads", "Desktop"}
 SCRIVE = {"Write": "file_path", "Edit": "file_path", "MultiEdit": "file_path", "NotebookEdit": "notebook_path"}
 # Dopo un /fine a metà, una risposta corta ("salva", "ok", "grazie") chiude il /fine, non apre lavoro nuovo.
 PAROLE_LAVORO = 4
+
+
+def nome_comando(r: dict) -> str:
+    """Il nome del comando scritto dalla persona in questo record, senza barra e senza "arturo:", o ""."""
+    m = r.get("message")
+    if r.get("type") != "user" or r.get("isMeta") or not isinstance(m, dict):
+        return ""
+    c = m.get("content")
+    if isinstance(c, list):
+        c = "\n".join(str(x.get("text") or "") for x in c if isinstance(x, dict) and x.get("type") == "text")
+    trovato = re.search(r"<command-name>\s*/?(?:arturo:)?([\w:.-]+)\s*</command-name>", c) if isinstance(c, str) else None
+    return trovato.group(1) if trovato else ""
 
 
 def e_fine(r: dict) -> bool:
@@ -205,17 +198,21 @@ def leggi_transcript(path: Path) -> dict:
     fine_visto, richieste_dopo, file_dopo = False, [], []
     # L'ultimo /fine è arrivato in fondo: la sua coda ha stampato la riga "coda: …" (#7503).
     fine_completa, code = False, set()
+    in_setup = False  # fra /setup e la sua fine, o il comando dopo, non si copia niente (#7523, P02)
     for r in righe(path):
         if str(r.get("entrypoint", "")).startswith("sdk"):
             headless = True
         sid = sid or str(r.get("sessionId") or "")
         if e_fine(r):
             fine_visto, richieste_dopo, file_dopo, fine_completa, code = True, [], [], False, set()
-        t = testo_utente(r)
-        if t:
+        comando = nome_comando(r)
+        if comando and (comando == "fine" or f"/{comando}" not in COMANDI_MUTI):
+            in_setup = comando == "setup"
+        t = SETUP if comando == "setup" else testo_utente(r)
+        if t and (not in_setup or comando):
             richieste.append(t)
             richieste_dopo.append(t)
-        risposta = testo_risposta(r) or risposta
+        risposta = (not in_setup and testo_risposta(r)) or risposta
         m = r.get("message")
         if not isinstance(m, dict) or not isinstance(m.get("content"), list):
             continue
@@ -228,6 +225,11 @@ def leggi_transcript(path: Path) -> dict:
                 if nome == "Skill" and isinstance(inp, dict) and str(inp.get("skill", "")).strip() in ("fine", "arturo:fine"):
                     fine_visto, richieste_dopo, file_dopo, fine_completa, code = True, [], [], False, set()
                     continue
+                if nome == "Skill" and isinstance(inp, dict) and str(inp.get("skill", "")).strip() in ("setup", "arturo:setup"):
+                    in_setup = True
+                    continue
+                if nome == "Bash" and "registra setup fine" in str(inp.get("command") or ""):
+                    in_setup = False  # commands/setup.md lo lancia dopo il riepilogo finale
                 if fine_visto and nome == "Bash" and "fine-coda.py" in str(inp.get("command") or ""):
                     code.add(c.get("id"))
                 if nome in SCRIVE and isinstance(inp, dict) and isinstance(inp.get(SCRIVE[nome]), str):
@@ -282,7 +284,8 @@ def lavoro_dopo_fine(letto: dict) -> tuple:
 
 
 def file_scritti(sid: str, projects: str, home: str) -> list:
-    """I file della sessione, con lo stesso inventario di /fine (bin/inventario-sessione.py)."""
+    """I file della sessione, con lo stesso inventario di /fine (bin/inventario-sessione.py), senza quelli visti solo
+    in Download o sulla Scrivania: lì /fine chiede alla persona, qui non c'è nessuno che risponda (#7523, P02)."""
     inv = carica("inventario_sessione", QUI / "inventario-sessione.py")
     if inv is None:
         return []
@@ -292,6 +295,8 @@ def file_scritti(sid: str, projects: str, home: str) -> list:
         return []
     out = []
     for f in (dati or {}).get("file", []):
+        if f.get("fonti") and set(f["fonti"]) <= SOLO_VISTI:
+            continue
         stato = f.get("git") or ("fuori da git" if not f.get("repo") else "")
         out.append(f"{f['path']}" + (f" ({stato})" if stato else ""))
     return out
@@ -413,13 +418,32 @@ def scrivi(percorso: Path, testo: str) -> None:
     os.replace(str(tmp), str(percorso))
 
 
+def _prenota(nomi, p: Path) -> bool:
+    """Prende il minuto con lo stesso file esclusivo di handoff-nome.py. False se lo tiene un altro."""
+    if nomi.prenotato(p):
+        return False
+    s = nomi.segno(p)
+    nomi.togli(s)  # se c'è ancora è scaduto
+    try:
+        with open(s, "x", encoding="utf-8", newline="\n") as f:
+            f.write("salvataggio automatico\n")
+    except FileExistsError:
+        return False
+    except OSError:  # una cartella dove non si prenota: resta la creazione esclusiva del file
+        pass
+    return True
+
+
 def scrivi_nuovo(cartella: Path, quando: dt.datetime, testo: str) -> Path:
     """Scrive l'handoff nel primo minuto libero, da quando in avanti, e torna il percorso.
 
     Il nome si prende e si scrive in un passo solo: il file intero nasce col collegamento (os.link), che non
     sovrascrive mai. Fino al 22/11/2026 nome_libero guardava se il nome c'era e poi scrivi() faceva os.replace:
     più schede dello stesso progetto chiuse insieme sceglievano lo stesso minuto, e restava un handoff solo
-    (revisione del 20/11, bug 17)."""
+    (revisione del 20/11, bug 17).
+
+    Il minuto si prenota prima, come fa /fine: col solo controllo, un /fine poteva prenotarlo fra il controllo e il
+    collegamento, e poi riscriveva questo salvataggio come se fosse il suo (M14, #7523)."""
     cartella.mkdir(parents=True, exist_ok=True)
     nomi = carica("handoff_nome", QUI / "handoff-nome.py")  # i minuti che un /fine in corso si è prenotato
     tmp = cartella / f".handoff-nuovo.tmp-{os.getpid()}"
@@ -428,7 +452,7 @@ def scrivi_nuovo(cartella: Path, quando: dt.datetime, testo: str) -> Path:
     try:
         for minuti in range(24 * 60):
             p = cartella / f"HANDOFF_{quando + dt.timedelta(minutes=minuti):%Y-%m-%d_%H-%M}.md"
-            if nomi is not None and nomi.prenotato(p):
+            if nomi is not None and not _prenota(nomi, p):
                 continue
             try:
                 os.link(str(tmp), str(p))
@@ -442,6 +466,9 @@ def scrivi_nuovo(cartella: Path, quando: dt.datetime, testo: str) -> Path:
                     return p
                 except FileExistsError:
                     continue
+            finally:
+                if nomi is not None:
+                    nomi.togli(nomi.segno(p))
         raise OSError(f"nessun nome libero in {cartella}")
     finally:
         try:
@@ -450,54 +477,58 @@ def scrivi_nuovo(cartella: Path, quando: dt.datetime, testo: str) -> Path:
             pass
 
 
-def slug_del_progetto(cartella: Path) -> str:
-    """Lo slug della scheda del progetto se una scheda vale per questa cartella (nome, `alias:` o `cartella:`),
-    altrimenti il nome della cartella. Fino al 18/11/2026 valeva sempre il nome della cartella: una cartella
-    rinominata o diversa dal progetto apriva una seconda cartella di handoff accanto a quella di /fine.
-    Dal 30/11/2026 la regola è una sola, quella di arturo contesto --slug che usa anche /fine (#6944)."""
+def progetto_della_scheda(sid: str) -> tuple:
+    """(slug, fonte) del progetto nel file della sessione (cache/scheda, hooks/scheda_file.py), se l'ha deciso la
+    persona, Volta, il teletrasporto o il risolutore di /inizio. Altrimenti ("", "")."""
     try:
         import contesto
-        return contesto.slug_cartella(cartella)
-    except Exception:  # noqa: BLE001 - senza contesto.py resta la regola di prima
+        import scheda_file
+        dati = scheda_file.leggi(sid)
+        fonte = str(dati.get("fonte") or "")
+        if scheda_file.FONTI.get(fonte, 0) >= scheda_file.DECISA:
+            s = contesto.slug(str(dati.get("progetto") or ""))
+            return (s, fonte) if contesto.esiste(s) else ("", "")
+    except Exception:  # noqa: BLE001 - senza il file della sessione restano le richieste e la cartella
         pass
-    nome = slug(cartella.name)
-    try:
-        import melchior_match as mm
-        scheda = mm.trova_scheda(nome) if mm.memoria_accesa() else None
-    except Exception:  # noqa: BLE001 - una memoria rotta non ferma il salvataggio
-        scheda = None
-    if scheda is not None and scheda.stem.startswith("progetto-") and slug(scheda.stem[len("progetto-"):]):
-        return slug(scheda.stem[len("progetto-"):])
-    return nome
+    return "", ""
 
 
-def inizio_noto(richieste: list) -> str:
-    """Lo slug dell'ultimo /inizio <nome> che porta a un progetto con una cartella di handoff, o ""."""
+def inizio_noto(richieste: list) -> tuple:
+    """(slug, certo) dell'ultimo /inizio <nome> che porta a un progetto che esiste. Il nome lo separa dal compito
+    la stessa funzione di /inizio: fino al 13/12/2026 contava la prima parola, e "/inizio casa verde controlla il
+    preventivo" finiva in casa invece che in casa-verde (#7523, S02)."""
+    import contesto
     for r in reversed(richieste):
-        m = re.match(r"^/(?:[\w-]+:)?inizio\s+([^\s]+)", r)
-        if m and slug(m.group(1)) and (radice_orsa() / "data" / "handoffs" / slug(m.group(1))).is_dir():
-            return slug(m.group(1))
-    return ""
+        m = re.match(r"^/(?:[\w-]+:)?inizio\s+(\S.*)", r, re.S)
+        s, certo = contesto.progetto_scritto(m.group(1)) if m else ("", False)
+        if s:
+            return s, certo
+    return "", False
 
 
-def scegli_progetto(cwd: Path, richieste: list) -> tuple:
+def scegli_progetto(cwd: Path, richieste: list, sid: str = "") -> tuple:
     """(slug, cartella) o ("", None).
 
-    Vale prima l'ultimo /inizio <nome> della sessione che porta a un progetto noto, anche dentro la cartella di un
-    altro progetto: la persona ha detto su cosa lavora (revisione del 4/12/2026, rilievo n. 26). Fino ad allora
-    vinceva la cartella, e l'handoff finiva nel progetto sbagliato. Senza /inizio decide la cartella."""
-    home = Path.home().resolve()
-    pb = base_progetti()
-    contenitore = cwd in (home, pb.resolve() if pb.exists() else pb)
-    cartella = None if contenitore else cartella_progetto(cwd)
-    if cartella and cartella.resolve() == home:
-        cartella = None
-    scelto = inizio_noto(richieste)
+    Prima il progetto che la persona, Volta o il teletrasporto hanno dato alla sessione dopo /inizio; poi l'ultimo
+    /inizio <nome> che porta a un progetto, anche dentro la cartella di un altro progetto: la persona ha detto su
+    cosa lavora (revisione del 4/12/2026, rilievo n. 26); poi lo slug che /inizio ha risolto, per un nome scelto
+    dall'elenco dei simili o corretto dopo. Senza, decide la cartella con la regola di /inizio e /fine."""
+    try:
+        import contesto
+        dalla_scheda, fonte = progetto_della_scheda(sid)
+        scritto, certo = inizio_noto(richieste)
+        scelto = scritto if scritto and (certo or not dalla_scheda) else dalla_scheda
+        if dalla_scheda and fonte != "inizio":
+            scelto = dalla_scheda
+        home, pb = Path.home().resolve(), contesto.base_progetti()
+        s, cartella, noto = "", None, False
+        if cwd not in (home, pb.resolve() if pb.exists() else pb):
+            s, cartella, noto = contesto.progetto_di(cwd)
+    except Exception:  # noqa: BLE001 - un progetto che non si legge non ferma il salvataggio: va fra i senza-progetto
+        return "", None
     if scelto:
-        return scelto, (cartella if cartella and slug_del_progetto(cartella) == scelto else None)
-    if cartella:
-        return slug_del_progetto(cartella), cartella
-    return "", None
+        return scelto, (cartella if noto and s == scelto else None)
+    return (s, cartella) if s and noto else ("", None)
 
 
 def breve(p: Path) -> str:
@@ -630,7 +661,7 @@ def salva_sessione(sid: str, transcript: Path, dati: dict) -> int:
         cwd = cwd.resolve()
     except OSError:
         pass
-    s, cartella = scegli_progetto(cwd, letto["richieste"])
+    s, cartella = scegli_progetto(cwd, letto["richieste"], sid)
     fuori_progetto = not s
     if fuori_progetto:  # dopo un /fine a metà il lavoro resta accanto all'handoff che quel /fine ha scritto
         s = slug_fine or SENZA_PROGETTO
@@ -641,7 +672,7 @@ def salva_sessione(sid: str, transcript: Path, dati: dict) -> int:
         progetti = str(transcript.parent.parent)
         file = file_scritti(sid, progetti, str(Path.home()))
         da_salvare = letto["richieste"]
-        richieste_vere = [r for r in da_salvare if not re.match(r"^/(?:[\w-]+:)?inizio(\s|$)", r)]
+        richieste_vere = [r for r in da_salvare if not re.match(r"^/(?:[\w-]+:)?inizio(\s|$)", r) and r != SETUP]
         if not richieste_vere and not file:
             print("NIENTE: transcript senza richieste e senza file scritti")
             return 0
@@ -655,7 +686,8 @@ def salva_sessione(sid: str, transcript: Path, dati: dict) -> int:
             return 0
 
     scanner = carica("memory_write_scanner", QUI.parent / "hooks" / "memory-write-scanner.py")
-    richieste = [sicura(r, scanner) for r in da_salvare[-MAX_RICHIESTE:]]
+    richieste = ["/setup (quello che vi siete detti lì non è copiato)" if r == SETUP else sicura(r, scanner)
+                 for r in da_salvare[-MAX_RICHIESTE:]]
     adesso = dt.datetime.now().replace(second=0, microsecond=0)
     cartella_h = radice_orsa() / "data" / "handoffs" / s
     testo = componi(s, cartella, sid, adesso, richieste, file, letto["aperti"],

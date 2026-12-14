@@ -13,12 +13,12 @@ confronto delle parole non la vede, tu sì.
    solo lavoro (un nome, una data, un titolo) e le regole sotto `REGOLE GIÀ PROPOSTE`. Se il `CLAUDE.md` della
    persona dice già la regola e la correzione torna lo stesso, la riga non funziona: proponi come riscriverla.
 3. **Proponi.** Scrivi la regola in una riga, come istruzione, e passa le sigle di tutte le correzioni del gruppo:
-   `python3 $ARTURO_CODICE/bin/arturo correzione regola "<regola>" <sigla> <sigla> <sigla>`. Il blocco `REGOLA` va
+   `python3 "$ARTURO_CODICE/bin/arturo" correzione regola "<regola>" <sigla> <sigla> <sigla>`. Il blocco `REGOLA` va
    nella Chiusura dopo la Memoria, così come lo stampa. Con exit 3 o 4 non c'è proposta, e non lo dici. Con exit 2
    una sigla è sbagliata: correggila e rilancia.
 
 Senza un gruppo di 3 sessioni non proporre niente e non dirlo: un gruppo forzato costa la fiducia.
 
 - **Al sì** scrivi la regola dove dice la riga `Dove va:`, in una riga. Se lì c'è già una regola simile, cambia
-  quella e mostra prima e dopo. Poi lancia `python3 $ARTURO_CODICE/bin/arturo correzione risposta <ID> si`.
-- **Al no** lancia `python3 $ARTURO_CODICE/bin/arturo correzione risposta <ID> no`.
+  quella e mostra prima e dopo. Poi lancia `python3 "$ARTURO_CODICE/bin/arturo" correzione risposta <ID> si`.
+- **Al no** lancia `python3 "$ARTURO_CODICE/bin/arturo" correzione risposta <ID> no`.

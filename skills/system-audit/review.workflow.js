@@ -14,14 +14,15 @@ export const meta = {
 // - il lavoro non committato di altre sessioni non è un reperto da correggere;
 // - un verificatore per area prova a SMENTIRE ogni reperto, e corregge le proposte troppo aggressive.
 //
-// args: { home: '<$HOME>', scratch: '<cartella di review-prep.sh>', dal: 'AAAA-MM-GG', oggi: 'AAAA-MM-GG', aree?: ['permessi', ...] }
-// Lo script non vede il filesystem né l'ambiente: la HOME arriva da args, letta da $HOME in bash.
+// args: { config: '<riga CONFIG di review-prep.sh>', scratch: '<cartella di review-prep.sh>', dal: 'AAAA-MM-GG', oggi: 'AAAA-MM-GG', aree?: ['permessi', ...] }
+// Lo script non vede il filesystem né l'ambiente: la cartella arriva da args, la stessa che review-prep.sh ha letto.
+// Prima arrivava la HOME, e con CLAUDE_CONFIG_DIR i revisori aprivano un'altra config (13/12/2026, #7523, T10).
 
 const A = (typeof args === 'string' && args.trim().startsWith('{')) ? JSON.parse(args) : (args || {})
 if (!A.scratch) throw new Error('args.scratch richiesto: la cartella scritta da review-prep.sh')
-if (!A.home) throw new Error('args.home richiesto: il valore di $HOME (echo "$HOME")')
+if (!A.config) throw new Error('args.config richiesto: la cartella nella riga CONFIG di review-prep.sh')
 const S = A.scratch
-const C = `${A.home.replace(/\/+$/, '')}/.claude`
+const C = A.config.replace(/\/+$/, '')
 const DAL = A.dal || 'le ultime tre settimane'
 const OGGI = A.oggi || 'oggi'
 log(`args: ${typeof args} · config=${C} · scratch=${S} · dal=${DAL} · aree=${A.aree ? A.aree.join(',') : 'tutte'}`)

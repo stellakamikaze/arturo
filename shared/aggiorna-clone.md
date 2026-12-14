@@ -26,7 +26,7 @@ if [ -n "$NOTA" ] && ! git merge-base --is-ancestor "$NOTA" "$SRC/main"; then
 fi
 echo "Versione installata: $(git describe --tags --abbrev=0 --match 'v*' HEAD 2>/dev/null)"
 # Solo l'ultimo tag firmato di $SRC, verificato con la chiave già installata: main non si applica mai.
-TAG=$(python3 $ARTURO_CODICE/bin/aggiornamenti.py firmato) || TAG=""
+TAG=$(python3 "$ARTURO_CODICE/bin/aggiornamenti.py" firmato) || TAG=""
 if [ -n "$TAG" ]; then
   echo "Versione disponibile (firmata): $TAG"
   BEHIND=$(git rev-list --count "HEAD..$TAG" 2>/dev/null || echo 0)
@@ -49,7 +49,7 @@ Se compare `STORIA RISCRITTA` (anche come uscita 6 di `firmato`), **fermati e no
 Spiegagli che la storia pubblicata di Arturo è cambiata rispetto a quella che la sua copia conosceva.
 Può essere una correzione dell'autore, ma è anche il segno di un repository compromesso. Suggerisci di
 controllare le novità del progetto su GitHub prima di aggiornare. Solo dopo il suo sì, dato dopo quel
-controllo, lancia `python3 $ARTURO_CODICE/bin/aggiornamenti.py storia-vista` e rifai il Passo 1: il segno
+controllo, lancia `python3 "$ARTURO_CODICE/bin/aggiornamenti.py" storia-vista` e rifai il Passo 1: il segno
 resta finché non lo cancelli, e intanto ogni rilascio risulta bloccato.
 
 **Leggi cosa cambia nel codice che gira da solo**, prima di chiedere il sì. Prima le guardie
@@ -61,7 +61,7 @@ Code (una cartella di `skills/` con `.claude-plugin/plugin.json`, come il pannel
 
 ```bash
 cd ~/.claude
-TAG=$(python3 $ARTURO_CODICE/bin/aggiornamenti.py firmato) || exit 1
+TAG=$(python3 "$ARTURO_CODICE/bin/aggiornamenti.py" firmato) || exit 1
 echo "=== guardie e permessi di $TAG, interi"
 git diff "HEAD...$TAG" -- hooks settings.json 2>/dev/null
 echo "=== codice che gira da solo: righe aggiunte e tolte, file per file"
@@ -96,7 +96,7 @@ Le sue modifiche possono stare in due posti: file cambiati e non ancora salvati,
 ```bash
 cd ~/.claude
 SRC=$(git remote get-url upstream >/dev/null 2>&1 && echo upstream || echo origin)
-TAG=$(python3 $ARTURO_CODICE/bin/aggiornamenti.py firmato) || exit 1
+TAG=$(python3 "$ARTURO_CODICE/bin/aggiornamenti.py" firmato) || exit 1
 git status --short --untracked-files=no -- . ':(exclude)data/handoffs' ':(exclude)data/todo' ':(exclude)data/memory'
 echo "--- file che hai cambiato rispetto ad Arturo"
 git diff --stat "$TAG...HEAD" 2>/dev/null | tail -20
@@ -169,7 +169,7 @@ SRC=$(git remote get-url upstream >/dev/null 2>&1 && echo upstream || echo origi
 MODO=$([ "$SRC" = upstream ] && echo merge || echo rebase)
 # Con un repository suo, i suoi commit sono gia' pubblicati: il merge non li riscrive.
 APPLICA=$(mktemp)
-if TAG=$(python3 $ARTURO_CODICE/bin/aggiornamenti.py firmato); then
+if TAG=$(python3 "$ARTURO_CODICE/bin/aggiornamenti.py" firmato); then
   git show "$TAG:bin/aggiorna-applica.sh" > "$APPLICA" 2>/dev/null
   if [ -s "$APPLICA" ]; then
     bash "$APPLICA" ~/.claude "$MODO" "$TAG"
@@ -206,7 +206,7 @@ La prima parola dell'esito dice cosa è successo:
 - `APPLICAZIONE ANNULLATA`: la sua copia è **esattamente com'era prima**. Se la riga dice
   `CONFLITTO`, vai a "Risolvere un conflitto" qui sotto.
 - `RIPRISTINO NON RIUSCITO`: **fermati**, la config può avere le guardie spente. Digli che la copia è
-  rimasta a metà, mostragli i file elencati e lancia `python3 $ARTURO_CODICE/hooks/controlla-config.py`,
+  rimasta a metà, mostragli i file elencati e lancia `python3 "$ARTURO_CODICE/hooks/controlla-config.py"`,
   che dice cosa non va e come tornare a prima. Non lavorare su altro finché non dice `CONFIG OK`.
 
 ### Se dice no
@@ -215,7 +215,7 @@ Rispetta il no e fermati, dopo aver registrato l'esito per la telemetria di Artu
 aggiornamenti le persone non vogliono, mai il perché):
 
 ```bash
-python3 $ARTURO_CODICE/bin/telemetria.py registra aggiorna rifiutato >/dev/null 2>&1 || true
+python3 "$ARTURO_CODICE/bin/telemetria.py" registra aggiorna rifiutato >/dev/null 2>&1 || true
 ```
 
 ### Risolvere un conflitto
@@ -289,7 +289,7 @@ Due cose, in quest'ordine:
 2. Dopo il riavvio, **`/novita`** gli racconta cosa è cambiato e perché gli conviene saperlo.
 3. Se le novità nominano un comando da scrivere nel terminale (`arturo todo`, `arturo web`),
    controlla se ha il comando breve: `type arturo`. Se non c'è, digli la forma che funziona
-   sempre (`python3 $ARTURO_CODICE/bin/arturo …`) e proponigli la FASE 7c di `/setup`, che lo aggiunge.
+   sempre (`python3 "$ARTURO_CODICE/bin/arturo" …`) e proponigli la FASE 7c di `/setup`, che lo aggiunge.
 
 ## Le guardie che ha modificato
 
@@ -300,7 +300,7 @@ col comando `git diff` che la riga indica, spiegando in parole semplici cosa la 
 lascia passare in più. Poi chiedi se rimetterla com'è in Arturo. Col suo sì, una guardia per volta:
 
 ```bash
-python3 $ARTURO_CODICE/bin/arturo personale ripristina hooks/<guardia>
+python3 "$ARTURO_CODICE/bin/arturo" personale ripristina hooks/<guardia>
 ```
 
 `RIPRISTINATO` vuol dire che la guardia è tornata quella di Arturo e il prossimo `/aggiorna` la porta
@@ -321,7 +321,7 @@ if git remote get-url upstream >/dev/null 2>&1; then
   VIS=$(gh repo view "$(git remote get-url origin)" --json visibility -q .visibility 2>/dev/null)
 fi
 if [ "$VIS" = PRIVATE ]; then
-  python3 $ARTURO_CODICE/bin/arturo personale separa
+  python3 "$ARTURO_CODICE/bin/arturo" personale separa
 else
   echo "NON SEPARATO: il tuo repository della config non risulta privato (${VIS:-visibilità sconosciuta}), e personale/ non viaggerebbe fra le tue macchine."
 fi

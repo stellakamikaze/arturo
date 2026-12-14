@@ -134,6 +134,7 @@ SUGGERIMENTI = {"hooks/memory-comando.py"}
 
 # Le guardie di `pre`: se una esce con un codice che non è 0 né 2 non ha deciso, e senza la sua decisione si chiede
 # conferma (12/12/2026, #7503). Prima il guasto finiva solo in hub.log, e lo strumento passava senza controlli.
+# Lo stesso vale se il file manca o se esce con 0 e stampa qualcosa che non è una decisione (13/12/2026, #7523).
 # Elenco chiuso: un hook che non decide, se si rompe, resta nel registro e basta (HU07).
 GUARDIE = {"hooks/block-dangerous.py", "hooks/protect_claude_md.py", "hooks/profilo.py", "hooks/web-egress-guard.py",
            "hooks/dispatcher.py"}
@@ -190,7 +191,8 @@ def scelti(voce, dati):
         if cond and not _condizione(cond):
             continue
         percorso = file if os.path.isabs(file) else os.path.join(RADICE, file)
-        if os.path.isfile(percorso):
+        # Una guardia che manca dalla copia resta nell'elenco: main() chiede conferma al suo posto (#7523).
+        if os.path.isfile(percorso) or (voce == "pre" and file in GUARDIE):
             righe.append((percorso, list(argomenti), float(tetto)))
     return righe
 
@@ -268,15 +270,16 @@ class Raccolta:
         self.emesso = False
 
     def aggiungi(self, codice, out, err):
+        """Vero se l'uscita si capisce: vuota, oppure un JSON di hook con una decisione nota o senza decisione."""
         with self.lock:
             if codice == 2:
                 self.blocchi.append(err.decode("utf-8", "replace").strip())
-                return
+                return True
             if codice != 0:
-                return
+                return False
             testo = out.decode("utf-8", "replace").strip()
             if not testo:
-                return
+                return True
             try:
                 d = json.loads(testo)
             except ValueError:
@@ -285,11 +288,13 @@ class Raccolta:
                 if self.evento in ("UserPromptSubmit", "SessionStart"):
                     # Su Windows Python scrive \r\n anche nel processo: il contesto resta a righe \n come sul Mac.
                     self.contesti.append(testo.replace("\r\n", "\n"))
-                return
+                return False
             hso = d.get("hookSpecificOutput") or {}
-            if isinstance(hso, dict):
+            capita = isinstance(hso, dict)
+            if capita:
                 dec = hso.get("permissionDecision")
-                if dec in ORDINE:
+                capita = dec is None or (isinstance(dec, str) and dec in ORDINE)
+                if dec is not None and capita:
                     self.decisioni.append((dec, hso.get("permissionDecisionReason") or ""))
                 if hso.get("additionalContext"):
                     self.contesti.append(str(hso["additionalContext"]))
@@ -303,6 +308,7 @@ class Raccolta:
                 self.block.append(str(d.get("reason") or ""))
             if d.get("continue") is False and self.ferma is None:
                 self.ferma = str(d.get("stopReason") or "")
+            return capita
 
     def aggiungi_decisione(self, decisione, motivo):
         with self.lock:
@@ -399,11 +405,11 @@ def _resto_avvio(dati):
     return "AVVIO: gli avvisi che il controllo di avvio non aveva finito di dare.\n" + testo if testo else ""
 
 
-def _rotta(nome):
-    """Il motivo dell'ask per una guardia che si è rotta."""
-    return ("Una guardia di Arturo è rotta (%s) e non ha controllato questa azione: senza la sua decisione chiedo "
-            "conferma. Per ripararla lancia /diagnosi, o /aggiorna se c'è una versione nuova. Il guasto è scritto in "
-            "%s." % (nome, os.path.join(_config_dir(), "session-env", "hub.log")))
+def _rotta(nome, come="è rotta"):
+    """Il motivo dell'ask per una guardia che si è rotta o che manca."""
+    return ("Una guardia di Arturo %s (%s) e non ha controllato questa azione. Se hai un dubbio scegli No: non "
+            "parte niente. Per ripararla scrivi /diagnosi, o /aggiorna se c'è una versione nuova. Il guasto è scritto in "
+            "%s." % (come, nome, os.path.join(_config_dir(), "session-env", "hub.log")))
 
 
 def main(argv):
@@ -426,8 +432,8 @@ def main(argv):
     if illeggibile and voce == "pre":
         # Senza evento nessuna guardia sa cosa giudicare: lo strumento non passa in silenzio.
         raccolta.aggiungi_decisione("ask", "Arturo non riesce a leggere cosa sta per fare Claude, e le guardie non "
-                                    "possono controllarlo. Conferma solo se sai di che azione si tratta. Se torna, "
-                                    "lancia /diagnosi.")
+                                    "possono controllarlo. Scegli No: non parte niente. Se torna, "
+                                    "scrivi /diagnosi.")
     if voce in ("prompt", "post"):
         resto = _resto_avvio(dati)
         if resto:
@@ -470,6 +476,10 @@ def main(argv):
                 raccolta.aggiungi_decisione("ask", _senza_tempo(nome))
             break
         t = min(tetto, resta)
+        if not os.path.isfile(percorso):
+            registro.append("%s manca" % nome)
+            raccolta.aggiungi_decisione("ask", _rotta(nome, "manca"))
+            continue
         in_corso[0] = nome
         inizio = time.monotonic()
         if dopo_scaduto:
@@ -496,7 +506,10 @@ def main(argv):
             registro.append("%s codice %s: %s" % (nome, codice, err.decode("utf-8", "replace")[:300]))
             if voce == "pre" and nome in GUARDIE:
                 raccolta.aggiungi_decisione("ask", _rotta(nome))
-        raccolta.aggiungi(codice, out, err)
+        capita = raccolta.aggiungi(codice, out, err)
+        if codice == 0 and not capita and voce == "pre" and nome in GUARDIE:
+            registro.append("%s risposta illeggibile: %s" % (nome, out.decode("utf-8", "replace")[:300]))
+            raccolta.aggiungi_decisione("ask", _rotta(nome))
         # Solo ora: un'uscita forzata prima di qui chiede ancora conferma per questo hook.
         in_corso[0] = None
         if codice == 2 and voce == "prompt":

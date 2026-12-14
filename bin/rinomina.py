@@ -220,7 +220,7 @@ def rinomina(vecchio_nome: str, nuovo_nome: str, prova: bool = False) -> int:
         return 0
 
     if todo:
-        eventi = [ts._evento("modifica", t["uid"], ts.normalizza({"progetto": nuovo})) for t in todo]
+        eventi = [ts.evento_su(t, "modifica", ts.normalizza({"progetto": nuovo})) for t in todo]
         ts._scrivi_molti(eventi, ts.percorso())
         rimasti = todo_del(vecchio)
         if rimasti:

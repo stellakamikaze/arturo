@@ -30,24 +30,24 @@ Il `/fine` scritto dalla persona è sempre completo e non ruota.
 
 ## FASE 0 · Sessione di prova
 
-Prima di tutto lancia `python3 ${CLAUDE_PLUGIN_ROOT}/bin/prova.py --elimina; echo "rc=$?"`. Con `rc=0` la sessione è
-di prova (nome dato a mano con `prova-`, `--name` o `/rename`: regola nel metodo, #5877): salta tutte le
-fasi e chiudi con la riga che stampa. Con `rc=1` o `rc=2` prosegui dalla FASE 1.
+Prima di tutto lancia `python3 "${CLAUDE_PLUGIN_ROOT}/bin/prova.py" --elimina; echo "rc=$?"`. Con `rc=0` la sessione è
+di prova (nome dato a mano con `prova-`, `--name` o `/rename`, e id registrato da chi l'ha lanciata: regola
+nel metodo, #5877): salta tutte le fasi e chiudi con la riga che stampa. Con `rc=1` o `rc=2` prosegui dalla FASE 1.
 
 ## FASE 1 · Inventario
 
 Git, validate e commit girano nella cartella del progetto: la riga `cartella:` di `arturo contesto`, che
-`/inizio` ha letto. Senza `/inizio`, lancia `python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo contesto` e leggi la riga. Con
+`/inizio` ha letto. Senza `/inizio`, lancia `python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" contesto` e leggi la riga. Con
 `cartella: nessuna` non c'è commit di progetto. Poi lancia `git status --short`, `TaskList` e l'inventario:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/bin/inventario-sessione.py; echo "rc=$?"
+python3 "${CLAUDE_PLUGIN_ROOT}/bin/inventario-sessione.py"; echo "rc=$?"
 ```
 
 Lancialo col parametro `timeout` del tool Bash a 600000. Lo script legge la trascrizione e i file nuovi in
 Download e Scrivania, salta `~/.claude` e propone per ogni voce un `destino` col motivo. Con `rc=2` (manca
 l'id o la trascrizione) o `rc=124` (oltre 120 secondi: non rilanciarlo) ricostruisci l'elenco dalla
-conversazione e dillo nella riga tecnica. Aggiungi i file che lo script non ha visto e i punti pendenti.
+conversazione e dillo nella chiusura. Aggiungi i file che lo script non ha visto e i punti pendenti.
 
 **Shell in background.** Ferma con `TaskStop` le shell `run_in_background` e i Monitor ancora accesi, salvo
 in una rotazione che riprende lo stesso lavoro: Claude Code non le spegne. Un'attesa che deve continuare
@@ -60,8 +60,8 @@ diventa un todo con la data o un job di `bgjob.sh` (`${CLAUDE_PLUGIN_ROOT}/share
 - la sessione non ha fatto commit nel progetto: `arturo contesto` dice `cartella: nessuna` o NON TROVATO,
   oppure i commit dopo l'ultimo handoff sono zero.
 
-Lancia solo i due comandi della FASE 9 (`python3 ${CLAUDE_PLUGIN_ROOT}/bin/fine-coda.py --avvisi`, poi la coda): senza
-handoff la coda fa solo il sync della config. Chiudi con "chiuso · sessione vuota · config: push riuscito".
+Lancia solo i due comandi della FASE 9 (`python3 "${CLAUDE_PLUGIN_ROOT}/bin/fine-coda.py" --avvisi`, poi la coda): senza
+handoff la coda fa solo il sync della config. Chiudi con "Non c'era niente da salvare", e di' se qualcosa non è riuscito.
 Se una condizione manca, segui tutte le fasi.
 
 ## FASE 2 · Destino di ogni file
@@ -94,7 +94,7 @@ sessione riceve un esito nell'handoff (mandata, da mandare, scartata).
 git diff --cached | grep -qE '^\+<<<<<<< ' && git diff --cached | grep -qE '^\+>>>>>>> ' && echo "MARCATORE DI CONFLITTO: fermati e risolvi prima del commit"
 git diff --cached --stat
 # Un progetto senza identità prende quella scelta da /setup.
-bash ${CLAUDE_PLUGIN_ROOT}/bin/identita-git.sh .
+bash "${CLAUDE_PLUGIN_ROOT}/bin/identita-git.sh" .
 ```
 
   Se lo script stampa `AVVISO`, il commit parte con l'identità automatica di Git: procedi e riporta la riga
@@ -119,36 +119,37 @@ tabella e regole dei todo (Chi, `--dopo`, riga di stato, titolo e perché).
 ```bash
 # Il progetto lo calcola la CLI dalla cartella. Comando intero su ogni riga, tilde fuori dalle virgolette:
 # regge una HOME con spazi, e la guardia del worktree rifiuta "$HOME".
-python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo todo progetto
-python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo todo --progetto .     # cosa c'è già: non creare doppioni
+python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" todo progetto
+python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" todo --progetto .     # cosa c'è già: non creare doppioni
 ```
 
 Poi, per ogni item, una riga intera:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo todo aggiungi "verbo e oggetto" --chi io --priorita media --note "cosa serve per riprendere"
-python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo todo fatto ID
-python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo todo ferma ID "motivo"
-python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo todo nota ID "testo"
-python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo todo modifica ID --chi tu
-python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo todo aggiungi "passo che viene dopo" --dopo ID   # la catena: aspetta il todo ID
-python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo todo stato "a che punto è il progetto, in una frase"
+python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" todo aggiungi "verbo e oggetto" --chi io --priorita media --note "cosa serve per riprendere"
+python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" todo fatto ID
+python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" todo ferma ID "motivo"
+python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" todo nota ID "testo"
+python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" todo modifica ID --chi tu
+python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" todo aggiungi "passo che viene dopo" --dopo ID   # la catena: aspetta il todo ID
+python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" todo stato "a che punto è il progetto, in una frase"
 ```
 
 **Dove va l'handoff.** Lo slug è quello di `/inizio`: la scheda che nomina la cartella, o il nome della
-cartella in kebab-case (da un worktree, il repository principale). Se la shell torna alla cartella di
+cartella in kebab-case (da un worktree, il repository principale; da una sottocartella senza git, la cartella
+del progetto). Se la shell torna alla cartella di
 partenza ("Shell cwd was reset"), apri il blocco con `cd "<cartella del progetto>" &&`:
 
 ```bash
-SLUG=$(python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo contesto --slug 2>/dev/null)
+SLUG=$(python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" contesto --slug 2>/dev/null)
 [ -n "$SLUG" ] || SLUG=$(basename "$(git rev-parse --show-toplevel 2>/dev/null || pwd)" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g')   # senza arturo: il nome della cartella
 HDIR=${CLAUDE_CONFIG_DIR:-~/.claude}/data/handoffs/"$SLUG"
 mkdir -p "$HDIR"
-N=$(python3 ${CLAUDE_PLUGIN_ROOT}/bin/handoff-nome.py --prenota "$HDIR") || N="HANDOFF_$(date +%Y-%m-%d_%H-%M).md"
+N=$(python3 "${CLAUDE_PLUGIN_ROOT}/bin/handoff-nome.py" --prenota "$HDIR") || N="HANDOFF_$(date +%Y-%m-%d_%H-%M).md"
 HANDOFF_FILE="$HDIR/$N"   # /fine rilanciato ritrova il suo, un'altra sessione ne prende un altro
 ULTIMO=$(ls "$HDIR"/HANDOFF_*.md 2>/dev/null | sort -r | head -1)
 if [ ! -e "$HANDOFF_FILE" ] && [ -n "$ULTIMO" ] && grep -qx -- "- Salvato: in automatico" "$ULTIMO"; then
-  python3 ${CLAUDE_PLUGIN_ROOT}/bin/fine-assorbi.py --handoff "$ULTIMO" --slug "$SLUG" --verso "$HANDOFF_FILE"
+  python3 "${CLAUDE_PLUGIN_ROOT}/bin/fine-assorbi.py" --handoff "$ULTIMO" --slug "$SLUG" --verso "$HANDOFF_FILE"
 fi
 echo "Handoff: $HANDOFF_FILE"
 ```
@@ -171,7 +172,7 @@ visibility`) e con un sì esplicito.
 Lancialo sul file appena scritto, al posto di `<handoff>`:
 
 ```bash
-bash ${CLAUDE_PLUGIN_ROOT}/bin/handoff-gate.sh "<handoff>"; echo "rc=$?"
+bash "${CLAUDE_PLUGIN_ROOT}/bin/handoff-gate.sh" "<handoff>"; echo "rc=$?"
 ```
 
 Il gate è bloccante. Il rosso (`rc=1`) stampa una riga per difetto. Correggi solo le righe che il gate nomina, nell'handoff e nell'archivio: il resto resta com'è.
@@ -183,9 +184,9 @@ Lo store tiene gli ultimi 5 handoff per progetto o per filone. Prima guarda cosa
 (in una sessione senza progetto la prima riga diventa `SLUG="<slug della FASE 4>"`):
 
 ```bash
-SLUG=$(python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo contesto --slug 2>/dev/null)
+SLUG=$(python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" contesto --slug 2>/dev/null)
 [ -n "$SLUG" ] || SLUG=$(basename "$(git rev-parse --show-toplevel 2>/dev/null || pwd)" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g')   # senza arturo: il nome della cartella
-python3 ${CLAUDE_PLUGIN_ROOT}/bin/handoff-retention.py "$SLUG"; echo "rc=$?"
+python3 "${CLAUDE_PLUGIN_ROOT}/bin/handoff-retention.py" "$SLUG"; echo "rc=$?"
 ```
 
 Se stampa un blocco `=== IN USCITA`, leggi `${CLAUDE_PLUGIN_ROOT}/shared/fine-retention.md` e scegli per ogni voce.
@@ -202,7 +203,7 @@ Le righe nuove entrano nel commit del progetto. Senza `CLAUDE.md`, se il progett
 scrivi senza chiedere, con lo slug della FASE 4:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo memoria scheda <slug> --cosa "<cos'è, in una riga>" --cartella "<cartella del progetto>" \
+python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" memoria scheda <slug> --cosa "<cos'è, in una riga>" --cartella "<cartella del progetto>" \
   --decisione "<scelta chiusa>" --errore "NON fare X: causa Y"
 ```
 
@@ -216,7 +217,7 @@ python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo memoria scheda <slug> --cosa "<cos'è, 
 La domanda: **cosa di questa sessione serve fra tre mesi?** Il test: **può ripresentarsi?**
 - Vale per questo progetto: due righe nel `CLAUDE.md` del progetto (FASE 7).
 - Vale per ogni progetto: una nota nella memoria di Arturo (`~/.claude/data/memory`). Prima cerca se esiste già
-  (`python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo memoria cerca "parole"`) e aggiorna quella. Un fatto, un file.
+  (`python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" memoria cerca "parole"`) e aggiorna quella. Un fatto, un file.
 - Vale in ogni sessione: una regola nel `CLAUDE.md` personale (opzionale A). Altrimenti muore con l'handoff.
   Le correzioni della sessione (`arturo correzione elenco`) passano da questo test: finiscono con la sessione.
 - Vale per un lavoro che ha una skill della persona (`~/.claude/skills/<nome>/`): la correzione va in quella
@@ -231,7 +232,7 @@ persona (la sua voce sta in `~/.claude/personale/humanizer.md`, la propone la sk
 aggiornato in una nota che esiste. **Una nota nuova la salva senza chiedere**, e la chiusura la annuncia:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo memoria nota --tipo feedback --nome <nome-della-nota> --descrizione "<una riga>" <<'NOTA'
+python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" memoria nota --tipo feedback --nome <nome-della-nota> --descrizione "<una riga>" <<'NOTA'
 <il fatto, con **Why:** e **How to apply:** se è un feedback>
 NOTA
 ```
@@ -243,14 +244,14 @@ NOTA
 - **Chiede il sì** solo per il `CLAUDE.md` personale. Un `/fine` scritto dalla persona propone anche le
   righe rimaste in `## Note in attesa del sì` degli handoff precedenti, e al sì le toglie dalla sezione.
 
-**L'igiene della memoria**, solo nel fine completo: `python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo memoria igiene
+**L'igiene della memoria**, solo nel fine completo: `python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" memoria igiene
 --se-dovuta`. Con exit 3 o 4 taci. Con exit 0 il blocco `IGIENE DELLA MEMORIA` va nella Chiusura solo se ha
 coppie da unire o link rotti: le coppie le unisci tu solo se la persona dice sì.
 
-**Le proposte.** Lancia sempre `python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo scoperta confronta`: salva le modifiche a mano
-dall'impronta di `/inizio`. Fuori dal Modo rotazione lancia poi `python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo correzione
+**Le proposte.** Lancia sempre `python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" scoperta confronta`: salva le modifiche a mano
+dall'impronta di `/inizio`. Fuori dal Modo rotazione lancia poi `python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" correzione
 ripetute`: con exit 0 leggi `${CLAUDE_PLUGIN_ROOT}/shared/fine-correzioni.md`. Se non ne esce una regola, lancia
-`python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo scoperta proponi`. Con exit 0 leggi `${CLAUDE_PLUGIN_ROOT}/shared/fine-scoperta.md`. Con
+`python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" scoperta proponi`. Con exit 0 leggi `${CLAUDE_PLUGIN_ROOT}/shared/fine-scoperta.md`. Con
 exit 3 taci.
 
 ## FASE 9 · Config Sync, in una chiamata
@@ -260,8 +261,8 @@ vuole il `timeout` del tool Bash a 600000: il tetto di 120 secondi la tronca. Co
 gira fuori (`dangerouslyDisableSandbox`), perché fa commit e push di `~/.claude`.
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/bin/fine-coda.py --avvisi; echo "rc=$?"
-python3 ${CLAUDE_PLUGIN_ROOT}/bin/fine-coda.py; echo "rc=$?"
+python3 "${CLAUDE_PLUGIN_ROOT}/bin/fine-coda.py" --avvisi; echo "rc=$?"
+python3 "${CLAUDE_PLUGIN_ROOT}/bin/fine-coda.py"; echo "rc=$?"
 ```
 
 L'anteprima `--avvisi` dice quali altre sessioni vive hanno toccato i file della config fuori da `data/`.
@@ -271,7 +272,7 @@ Con exit 3 non avvisi nessuno. Con exit 0, per ogni riga `AVVISA <nome> (session
 La coda si ferma su un rebase a metà o una config rotta (`hooks/controlla-config.py`), ripete il gate,
 applica la retention, committa (la memoria a parte) e pusha; memoria, todo, `personale/` e `CLAUDE.md` solo
 verso un remote privato. Confronta lo stat di ogni commit (`-- commit <hash> --`) e le righe rimaste fuori
-coi file della sessione. L'ultima riga (`coda: ...`) va nella riga tecnica.
+coi file della sessione. L'ultima riga (`coda: ...`) serve a te.
 Con un `rc=` diverso da 0, con un'uscita non chiara, con `SKILL TUE NON SALVATE`, `FILE TUOI NON SALVATI` o
 `SEGRETO`, o se esiste `~/.claude/personale/fine-coda.py`, leggi `${CLAUDE_PLUGIN_ROOT}/shared/fine-coda-casi.md`.
 
@@ -283,9 +284,9 @@ Una sola proposta per sessione, mai un elenco.
   `--origine fine`. Poi una riga: "Ho segnalato a chi mantiene Arturo che X non ha funzionato: è la n. N.
   Se non la vuoi, dimmi ritirala." Se `manda` esce con 4, fai la domanda del Passo 5 di `/segnala`; nel Modo
   rotazione scrivi il fatto nell'handoff, sotto "In sospeso".
-- **Altrimenti** lancia `python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo segnala chiedi`. Con exit 0 chiedi: "In questi giorni
+- **Altrimenti** lancia `python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" segnala chiedi`. Con exit 0 chiedi: "In questi giorni
   Arturo ti ha fatto perdere tempo, o c'è una cosa che vorresti facesse?" e, se racconta, segui `/segnala`.
-  Con exit 3 taci. Se non vuole più la domanda, lancia `python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo segnala basta`.
+  Con exit 3 taci. Se non vuole più la domanda, lancia `python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" segnala basta`.
 
 ## Opzionali (`--full`, o quando la condizione è vera)
 
@@ -294,24 +295,22 @@ Leggi `${CLAUDE_PLUGIN_ROOT}/shared/fine-opzionali.md` se la sessione ha prodott
 
 ## Chiusura
 
-Senza ristampare la ripartenza di `/inizio`, il messaggio ha in quest'ordine:
-1. una riga per file o materiale della FASE 1 con la posizione finale, anche gli scarti;
-2. la Ripartenza dell'handoff in tre righe, col prossimo passo;
-3. il blocco tecnico in un blocco di codice: cinque righe, l'etichetta in 12 colonne e i fatti dopo, senza bordo:
-   ```
-   chiuso      commit a1b2c3d · handoff HANDOFF_2026-10-03_18-40.md
-   controlli   gate verde · validate ok · retention: 1 tolto
-   config      push riuscito
-   segnala     nessuna
-   riprendi    /inizio libro
-   ```
-   config: "push riuscito", "niente da pushare", "push non riuscito: N commit da ritentare" o "solo
-   locale". segnalazione: "inviata n. N", "in coda", "proposta, non inviata", "domanda fatta" o "nessuna".
-   Un passo saltato o fallito lo dice sulla sua riga. Niente emoji né spunte: leggono male su Windows.
+Senza ristampare la ripartenza di `/inizio`, scrivi alla persona poche frasi complete, in italiano naturale:
+1. cosa è salvato e dove (i materiali della FASE 1, scarti compresi: se sono più di tre, uno per riga);
+2. cosa resta da fare e a chi tocca, dalla Ripartenza dell'handoff;
+3. come si riprende.
 
-Se la FASE 7 o la FASE 8 hanno scritto memoria, segue il blocco **Memoria applicata** (un percorso per riga
-e cosa è cambiato). Poi, in una chiusura che la persona legge (non nel giro che ruota), lancia
-`python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo memoria ricordate --annuncia`: con exit 0 il blocco "Ho ricordato: 1. … 2. …"
+> Ho salvato il capitolo tre e la copertina nella cartella del libro, e i controlli non hanno trovato errori.
+> Resta da mandare la bozza all'editor: il testo è pronto in Gmail e l'invio tocca a te. Per riprendere
+> scrivi `/inizio libro`.
+
+Commit, gate, retention e sync restano nell'handoff, salvo che la persona li chieda. Un passo saltato o fallito
+si dice sempre, con l'effetto: "La copia online non è riuscita: due salvataggi restano solo su questo computer"
+(push non riuscito). Una segnalazione partita porta il suo numero. Niente emoji né spunte.
+
+Se la FASE 7 o la FASE 8 hanno scritto memoria, segue il blocco **Memoria applicata** (una frase per voce:
+cosa è cambiato). Poi, in una chiusura che la persona legge (non nel giro che ruota), lancia
+`python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" memoria ricordate --annuncia`: con exit 0 il blocco "Ho ricordato: 1. … 2. …"
 va nella chiusura com'è. Con exit 3 taci. Nessun menu: la riga finale dice "scrivimi **togli N** per
 toglierne una". Al "togli N" lanci `arturo memoria togli N`, che la sposta in `data/memory/_archive/`, e se
 tocca `~/.claude` ripeti la FASE 9. Le righe del `CLAUDE.md` personale in attesa del sì chiudono con

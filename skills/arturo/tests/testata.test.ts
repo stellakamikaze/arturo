@@ -44,6 +44,23 @@ describe('deriva', () => {
     expect(parolaDeriva({ ...pulita, misurata: false })).toBeNull()
     expect(parolaDeriva(null)).toBeNull()
   })
+  // Revisione del 13/12/2026 (#7523): con la firma mancante la testata diceva "configurazione in ordine".
+  test('la firma rotta viene prima di tutto, anche di un aggiornamento pronto', () => {
+    for (const firma of ['manca', 'non-torna']) {
+      const letta = leggiDeriva(JSON.stringify({ ...pulita, firma, hook: ['tutti'] }))
+      const t: Testata = { arturo: 'v0.2.0', claude: null, deriva: letta, aggiornamento: { stato: 'pronto', versione: 'v0.3.0' } }
+      expect(parolaDeriva(letta)).toBe('firma di Arturo non valida')
+      expect(statoChiaro(t)).toContain('la firma di questa copia di Arturo non è valida')
+    }
+  })
+  test('in ordine solo con la firma buona e /setup finito', () => {
+    const stato = (d: Partial<Deriva>) =>
+      statoChiaro({ arturo: 'v0.2.0', claude: null, deriva: leggiDeriva(JSON.stringify({ ...pulita, ...d })), aggiornamento: null })
+    expect(stato({ firma: 'ok', setup: '' })).toBe('configurazione in ordine')
+    expect(stato({ firma: 'ok', setup: 'manca' })).toBe('configurazione da finire: scrivi /setup')
+    expect(stato({ firma: 'non-verificabile' })).toContain('non si può controllare')
+    expect(stato({ firma: 'ok', setup: 'manca', guardie: ['hooks/x-guard.py'] })).toContain('hai cambiato una guardia')
+  })
   test('il file della deriva: forma giusta, rotta, caratteri di controllo', () => {
     expect(leggiDeriva('{"misurata": true, "file": ["a\\u001b[31m"], "guardie": [], "hook": [], "config": []}')?.file).toEqual(['a[31m'])
     expect(leggiDeriva('non json')).toBeNull()

@@ -27,7 +27,7 @@ riservato e non entra mai nella pagina.
 2. **Prepara.** Il comando porta nel registro le scritture che le sessioni ricordano e scrive la bozza:
 
    ```bash
-   python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo dichiarazione prepara CARTELLA --da 2026-11-01
+   python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" dichiarazione prepara CARTELLA --da 2026-11-01
    ```
 
    Senza `--da` guarda gli ultimi 90 giorni. I transcript spariscono dopo `cleanupPeriodDays` (30
@@ -42,7 +42,7 @@ riservato e non entra mai nella pagina.
 4. **Scrivi la pagina** con le risposte, dette con le parole della persona:
 
    ```bash
-   python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo dichiarazione prepara CARTELLA --committente "Rossi" \
+   python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" dichiarazione prepara CARTELLA --committente "Rossi" \
      --revisione "Anna ha riletto tutti i testi." --fuori "Le foto sono di Anna." --salva dichiarazione.md
    ```
 
@@ -50,7 +50,7 @@ riservato e non entra mai nella pagina.
 5. **Controlla i file che escono:**
 
    ```bash
-   python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo dichiarazione controlla CARTELLA
+   python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" dichiarazione controlla CARTELLA
    ```
 
    "Dati personali" e "metodo" sono segnali da leggere: un testo che parla di Claude nomina

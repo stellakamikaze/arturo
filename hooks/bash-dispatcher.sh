@@ -23,6 +23,6 @@ case $RC in
 esac
 _RE_HA_COMANDO='"command"[[:space:]]*:[[:space:]]*"[^"]'
 if [[ "$INPUT" =~ $_RE_HA_COMANDO ]]; then
-    printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"Le guardie non hanno letto il comando: manca un python3 che funziona, oppure si sono fermate oltre il tempo. Conferma solo se sai cosa fa. Per sistemare: /diagnosi."}}'
+    printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"Arturo non è riuscito a controllare questa azione: manca un python3 che funziona, oppure il controllo ha superato il tempo. Scegli No: non parte niente. Poi scrivi /diagnosi, che rimette a posto i controlli."}}'
 fi
 exit 0

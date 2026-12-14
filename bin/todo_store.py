@@ -493,12 +493,30 @@ def _scrivi_molti(eventi: list, file: Path) -> None:
             os.close(fd)
 
 
+def _in_vigore(t: dict, evento: dict) -> bool:
+    """Il todo riletto e' come lo voleva l'evento: un evento presente ma coperto da uno con l'ora piu' avanti no."""
+    tipo, dati = evento["tipo"], evento["dati"]
+    if tipo == "stato":
+        return t["stato"] == dati["stato"] and t["motivo"] == pulisci(dati.get("motivo", ""))
+    if tipo == "modifica":
+        return all(t[k] == pulisci(v) for k, v in dati.items() if k in CAMPI)
+    if tipo == "dopo":
+        return dati["aggiungi"] in t["dopo"] if dati.get("aggiungi") else dati.get("togli") not in t["dopo"]
+    return True
+
+
 def _riletto(file: Path, uid: str, evento: dict) -> dict:
-    """Il todo riletto dal registro, solo se l'evento appena scritto c'e'. Mai una conferma falsa."""
+    """Il todo riletto dal registro, solo se l'evento appena scritto c'e' e vale. Mai una conferma falsa.
+
+    Fino al 13/12/2026 bastava la presenza: con un passo di un computer dall'orologio avanti, "Chiuso" usciva
+    e il todo restava aperto (M11, #7523). Chi scrive su un todo esistente rilegge dentro il lucchetto."""
     t = carica(file)[0].get(uid)
     if t is None or evento["ev"] not in t["ev"]:
         raise ErroreTodo(f"ho scritto nel registro {file}, ma rileggendolo il passo non c'è. "
                          "Non è registrato: controlla il file con arturo todo e riprova")
+    if not _in_vigore(t, evento):
+        raise ErroreTodo(f"ho scritto il passo nel registro {file}, ma rileggendolo il todo #{t['id']} non è cambiato: "
+                         "un altro passo vale di più. Guarda la sua storia con arturo todo mostra e riprova")
     return t
 
 
@@ -650,6 +668,29 @@ def _evento(tipo: str, uid: str, dati: dict, **altro) -> dict:
     return {"v": VERSIONE_EVENTI, "ts": _adesso(), "ev": uuid.uuid4().hex, "todo": uid, "tipo": tipo, "dati": dati, **altro}
 
 
+def _dopo_di(ultimo: str) -> str:
+    """L'ora di una riga nuova: adesso, o un microsecondo dopo `ultimo` se quello e' gia' avanti.
+
+    Il registro si legge in ordine di ora. Un computer con l'orologio avanti di cinque minuti lasciava un passo
+    che copriva tutti quelli scritti dagli altri nei cinque minuti dopo (M11, #7523)."""
+    adesso = _adesso()
+    if not ultimo or ultimo < adesso:
+        return adesso
+    try:
+        quando = dt.datetime.fromisoformat(ultimo[:-1] + "+00:00" if ultimo.endswith("Z") else ultimo)
+        if quando.tzinfo is None:
+            quando = quando.replace(tzinfo=dt.timezone.utc)
+        avanti = (quando.astimezone(dt.timezone.utc) + dt.timedelta(microseconds=1)).isoformat(timespec="microseconds")
+    except (ValueError, OverflowError):
+        return adesso
+    return max(avanti, adesso)
+
+
+def evento_su(t: dict, tipo: str, dati: dict) -> dict:
+    """Un evento su un todo che esiste: la sua ora viene dopo tutti i passi gia' scritti su quel todo."""
+    return dict(_evento(tipo, t["uid"], dati), ts=_dopo_di(max((s["ts"] for s in t["storia"]), default="")))
+
+
 def aggiungi(campi: dict, file: Path | None = None, dopo: list | None = None, chiave: str | None = None,
              forza: bool = False) -> dict:
     """Un todo nuovo. `dopo` sono i numeri dei todo che deve aspettare: la catena nasce insieme al todo.
@@ -680,7 +721,7 @@ def aggiungi(campi: dict, file: Path | None = None, dopo: list | None = None, ch
             testo = DI_NUOVO + f"{oggi().day}/{oggi().month}/{oggi().year}"
             if doppio["stato"] in APERTI and all(n["testo"] != testo for n in doppio["note"]):
                 # Un filo, un task (#7364): l'evento che torna lascia una traccia su quello aperto, una volta al giorno.
-                nota = _evento("nota", doppio["uid"], {"testo": testo})
+                nota = evento_su(doppio, "nota", {"testo": testo})
                 _scrivi(nota, file)
                 doppio = _riletto(file, doppio["uid"], nota)
             raise GiaPresente(doppio)
@@ -725,14 +766,13 @@ def scrivi_stato(progetto: str, riga: str, file: Path | None = None) -> dict:
         raise ErroreTodo("manca il progetto")
     if not riga:
         raise ErroreTodo("la riga di stato è vuota: scrivi a che punto è il progetto")
-    voce = {"v": 1, "ts": _adesso(), "progetto": progetto, "riga": riga}
+    voce = {"v": 1, "progetto": progetto, "riga": riga}
     destino = percorso_stati(file)
     with Lucchetto(destino):
-        destino.parent.mkdir(parents=True, exist_ok=True)
-        with open(destino, "a", encoding="utf-8", newline="\n") as f:
-            f.write(json.dumps(voce, ensure_ascii=False) + "\n")
-    letto = stati(file).get(progetto)
-    if not letto or letto["riga"] != riga:
+        voce["ts"] = _dopo_di((_ultime_righe(file).get(progetto) or {}).get("ts", ""))
+        _scrivi_molti([voce], destino)  # riparte da una riga nuova se l'ultima non ha l'a capo (#7523)
+        letto = stati(file).get(progetto)
+    if not letto or letto["riga"] != riga or letto["ts"] != voce["ts"]:
         raise ErroreTodo("la riga di stato non si rilegge dal file: niente è cambiato")
     return letto
 
@@ -745,20 +785,18 @@ def togli_stato(progetto: str, file: Path | None = None) -> None:
     progetto = pulisci(progetto).strip()
     if not progetto:
         raise ErroreTodo("manca il progetto")
-    voce = {"v": 1, "ts": _adesso(), "progetto": progetto, "riga": "", "tolto": True}
+    voce = {"v": 1, "progetto": progetto, "riga": "", "tolto": True}
     destino = percorso_stati(file)
     with Lucchetto(destino):
-        destino.parent.mkdir(parents=True, exist_ok=True)
-        with open(destino, "a", encoding="utf-8", newline="\n") as f:
-            f.write(json.dumps(voce, ensure_ascii=False) + "\n")
-    if progetto in stati(file):
+        voce["ts"] = _dopo_di((_ultime_righe(file).get(progetto) or {}).get("ts", ""))
+        _scrivi_molti([voce], destino)  # riparte da una riga nuova se l'ultima non ha l'a capo (#7523)
+        resta = progetto in stati(file)
+    if resta:
         raise ErroreTodo("la riga di stato si rilegge ancora dal file: niente è cambiato")
 
 
-def stati(file: Path | None = None) -> dict:
-    """L'ultima riga di stato di ogni progetto: {progetto: {"riga", "ts"}}. Una riga rotta si salta.
-
-    Una riga con `tolto` cancella quelle scritte prima per lo stesso progetto (togli_stato)."""
+def _ultime_righe(file: Path | None = None) -> dict:
+    """L'ultima riga di ogni progetto, anche quella che lo toglie: {progetto: {"riga", "ts", "tolto"}}."""
     ultime = {}
     for riga in _righe(percorso_stati(file)):
         try:
@@ -774,7 +812,14 @@ def stati(file: Path | None = None) -> dict:
         attuale = ultime.get(v["progetto"])
         if attuale is None or v["ts"] >= attuale["ts"]:
             ultime[v["progetto"]] = {"riga": pulisci(v["riga"]), "ts": v["ts"], "tolto": tolto}
-    return {p: {"riga": v["riga"], "ts": v["ts"]} for p, v in ultime.items() if not v["tolto"]}
+    return ultime
+
+
+def stati(file: Path | None = None) -> dict:
+    """L'ultima riga di stato di ogni progetto: {progetto: {"riga", "ts"}}. Una riga rotta si salta.
+
+    Una riga con `tolto` cancella quelle scritte prima per lo stesso progetto (togli_stato)."""
+    return {p: {"riga": v["riga"], "ts": v["ts"]} for p, v in _ultime_righe(file).items() if not v["tolto"]}
 
 
 def registra(numero, tipo: str, dati: dict, file: Path | None = None, atteso: dict | None = None) -> dict:
@@ -785,8 +830,15 @@ def registra(numero, tipo: str, dati: dict, file: Path | None = None, atteso: di
     chi legge i comportamenti della persona salta questi eventi.
 
     `atteso` (campo -> valore) ferma la scrittura se il todo non e' piu' come lo aspetta chi scrive.
+    Lettura, controllo e scrittura stanno sotto lo stesso lucchetto: prima un passo di un'altra sessione poteva
+    entrare fra il controllo e la scrittura, e un Annulla lo copriva (M12, #7523).
     """
     file = file or percorso()
+    with Lucchetto(file):
+        return _registra(numero, tipo, dati, file, atteso)
+
+
+def _registra(numero, tipo: str, dati: dict, file: Path, atteso: dict | None) -> dict:
     todo, _ = carica(file)
     t = per_id(todo, numero)
     controlla_atteso(t, atteso)
@@ -813,7 +865,7 @@ def registra(numero, tipo: str, dati: dict, file: Path | None = None, atteso: di
         raise ErroreTodo(f"tipo di evento sconosciuto: {tipo}")
     if annullo:
         dati["annullo"] = True
-    evento = _evento(tipo, t["uid"], dati)
+    evento = evento_su(t, tipo, dati)
     _scrivi(evento, file)
     return _riletto(file, t["uid"], evento)
 
@@ -833,20 +885,21 @@ def deciso(numero, testo: str, file: Path | None = None, atteso: dict | None = N
     testo = pulisci(testo).strip()
     if not testo:
         raise ErroreTodo("scrivi cosa hai deciso, per esempio: arturo todo deciso 4 \"va bene il piano B\"")
-    todo, _ = carica(file)
-    t = per_id(todo, numero)
-    controlla_atteso(t, atteso)
-    if t["stato"] in ("fatto", "scartato"):
-        raise ErroreTodo(f"il todo #{t['id']} è chiuso ({t['stato']}): riaprilo con riprendi prima di "
-                         "registrare la decisione")
-    if t["chi"] != "decidi":
-        raise ErroreTodo(f"il todo #{t['id']} non aspetta una tua decisione: chi è \"{t['chi']}\", non \"decidi\"")
-    nota = _evento("nota", t["uid"], {"testo": DECISO + testo})
-    # Lo stesso ts sui due eventi: chi legge la storia riconosce la nota scritta da deciso
-    # (l'ordine resta quello delle righe). Una nota scritta a mano ha sempre un ts suo.
-    passaggio = dict(_evento("modifica", t["uid"], {"chi": "io"}), ts=nota["ts"])
-    _scrivi_molti([nota, passaggio], file)
-    return _riletto(file, t["uid"], passaggio)
+    with Lucchetto(file):  # come registra: il controllo e la scrittura insieme
+        todo, _ = carica(file)
+        t = per_id(todo, numero)
+        controlla_atteso(t, atteso)
+        if t["stato"] in ("fatto", "scartato"):
+            raise ErroreTodo(f"il todo #{t['id']} è chiuso ({t['stato']}): riaprilo con riprendi prima di "
+                             "registrare la decisione")
+        if t["chi"] != "decidi":
+            raise ErroreTodo(f"il todo #{t['id']} non aspetta una tua decisione: chi è \"{t['chi']}\", non \"decidi\"")
+        nota = evento_su(t, "nota", {"testo": DECISO + testo})
+        # Lo stesso ts sui due eventi: chi legge la storia riconosce la nota scritta da deciso
+        # (l'ordine resta quello delle righe). Una nota scritta a mano ha sempre un ts suo.
+        passaggio = dict(_evento("modifica", t["uid"], {"chi": "io"}), ts=nota["ts"])
+        _scrivi_molti([nota, passaggio], file)
+        return _riletto(file, t["uid"], passaggio)
 
 
 # --- viste --------------------------------------------------------------------
@@ -940,7 +993,7 @@ def scadi(file: Path | None = None, giorni: int = GIORNI_SCADENZA, prova: bool =
     with Lucchetto(file):
         todo, _ = carica(file)  # riletto sotto il lucchetto: chi si è mosso nel frattempo resta com'è
         vecchi = [(t, g) for t, g in vecchi if todo.get(t["uid"], {}).get("mosso") == t["mosso"]]
-        eventi = [_evento("stato", t["uid"], {"stato": "scartato", "motivo": f"scaduto: fermo da {g} giorni"})
+        eventi = [evento_su(todo[t["uid"]], "stato", {"stato": "scartato", "motivo": f"scaduto: fermo da {g} giorni"})
                   for t, g in vecchi]
         if eventi:
             _scrivi_molti(eventi, file)
@@ -960,9 +1013,9 @@ def chiudi_chiave(chiave: str, motivo: str = "", file: Path | None = None):
         t = next((t for t in todo.values() if chiave in t["chiavi"] and t["stato"] in APERTI), None)
         if t is None:
             return None
-        evento = _evento("stato", t["uid"], {"stato": "fatto", "motivo": pulisci(motivo or "")})
+        evento = evento_su(t, "stato", {"stato": "fatto", "motivo": pulisci(motivo or "")})
         _scrivi(evento, file)
-    return _riletto(file, t["uid"], evento)
+        return _riletto(file, t["uid"], evento)
 
 
 def _ultimo_passo(t: dict) -> dt.date:
@@ -1023,19 +1076,20 @@ def decidi(numero, risposta: str, motivo: str = "", file: Path | None = None) ->
     file = file or percorso()
     risposta = scelta(risposta, RISPOSTE, "risposta")
     coda = f" ({pulisci(motivo).strip()})" if (motivo or "").strip() else ""
-    todo, _ = carica(file)
-    t = per_id(todo, numero)
-    if t["stato"] not in APERTI:
-        raise ErroreTodo(f"il todo #{t['id']} è chiuso ({t['stato']}): non c'è niente da decidere")
-    nota = _evento("nota", t["uid"], {"testo": f"{DECISIONE}{risposta}{coda}"})
-    eventi = [nota]
-    if risposta == "scarta":
-        eventi.append(dict(_evento("stato", t["uid"], {"stato": "scartato",
-                                                       "motivo": "dal menu delle decisioni" + coda}), ts=nota["ts"]))
-    elif risposta == "rimanda":
-        eventi.append(dict(_evento("modifica", t["uid"], {"quando": "più avanti"}), ts=nota["ts"]))
-    _scrivi_molti(eventi, file)
-    return _riletto(file, t["uid"], eventi[-1])
+    with Lucchetto(file):  # come registra: il controllo e la scrittura insieme
+        todo, _ = carica(file)
+        t = per_id(todo, numero)
+        if t["stato"] not in APERTI:
+            raise ErroreTodo(f"il todo #{t['id']} è chiuso ({t['stato']}): non c'è niente da decidere")
+        nota = evento_su(t, "nota", {"testo": f"{DECISIONE}{risposta}{coda}"})
+        eventi = [nota]
+        if risposta == "scarta":
+            eventi.append(dict(_evento("stato", t["uid"], {"stato": "scartato",
+                                                           "motivo": "dal menu delle decisioni" + coda}), ts=nota["ts"]))
+        elif risposta == "rimanda":
+            eventi.append(dict(_evento("modifica", t["uid"], {"quando": "più avanti"}), ts=nota["ts"]))
+        _scrivi_molti(eventi, file)
+        return _riletto(file, t["uid"], eventi[-1])
 
 
 def oltre_tetto(todo: dict, tetto: int = TETTO_SETTIMANA) -> tuple:
@@ -1069,7 +1123,7 @@ def settimana(file: Path | None = None, tetto: int = TETTO_SETTIMANA, prova: boo
     with Lucchetto(file):
         todo, _ = carica(file)  # riletto sotto il lucchetto: chi si è mosso nel frattempo resta com'è
         giu = [(g, t) for g, t in giu if todo.get(t["uid"], {}).get("mosso") == t["mosso"]]
-        eventi = [_evento("modifica", t["uid"], {"quando": "più avanti", "tetto": True}) for _, t in giu]
+        eventi = [evento_su(todo[t["uid"]], "modifica", {"quando": "più avanti", "tetto": True}) for _, t in giu]
         if eventi:
             _scrivi_molti(eventi, file)
     return giu, totale, fissi

@@ -40,7 +40,8 @@ già un tipo, parti da quello senza chiedere.
 ## Passo 2 — I tuoi testi
 
 Per ogni tipo scelto, chiedi due o tre testi scritti da lei che le piacciono: incollati qui, o il
-percorso di un file. Un testo scritto da altri, o riscritto da un'IA, non serve: diglielo e chiedine
+percorso di un file. Per ognuno chiedi anche a chi andava e a che cosa serviva, se non si capisce dal testo.
+Meglio testi di situazioni diverse (chiedere, rifiutare, ringraziare) che tre sullo stesso argomento. Un testo scritto da altri, o riscritto da un'IA, non serve: diglielo e chiedine
 un altro. Se un file è lungo, leggilo tutto.
 
 ## Passo 3 — Cosa ci trovo
@@ -83,8 +84,8 @@ riscritto, Arturo le propone di aggiungere la correzione, e `/voce` rilanciato a
 Non rifare l'intervista. Proponi un solo approfondimento alla volta, il primo che serve:
 1. **Un tipo di testo che manca**: se `$ARGUMENTS` lo nomina, o se `## Per tipo di testo` non copre un
    tipo che lei usa. Fai i Passi 2-5 solo per quel tipo.
-2. **Tre correzioni che dicono la stessa cosa**: proponi la regola in `## Le mie regole` al posto
-   delle tre, con le sue parole.
+2. **Tre correzioni che dicono la stessa cosa**: proponi la regola al posto delle tre, con le sue
+   parole: in `## Per tipo di testo` se vengono tutte dallo stesso tipo, altrimenti in `## Le mie regole`.
 3. **Le regole rilette**: mostra le regole una per riga e chiedi quali valgono ancora.
 
 Un file nato prima di `/voce`, con tre parti, riceve la parte `## Per tipo di testo` solo col sì, e il

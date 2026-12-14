@@ -40,7 +40,7 @@ segnale più forte: è lavoro che una persona ha deciso di lasciare aperto.
 **Le conversazioni recenti** — cosa è stato chiesto davvero nelle ultime sessioni:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/bin/ritratto.py sessioni --ultime 6
+python3 "${CLAUDE_PLUGIN_ROOT}/bin/ritratto.py" sessioni --ultime 6
 ```
 
 Stampa le sessioni più recenti con il progetto, quanti giorni fa e le richieste della persona,

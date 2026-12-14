@@ -23,7 +23,7 @@ progetto (Node, Python, Swift, .NET, prosa) e lancia i validatori giusti. Il suo
 
 ```bash
 G="${TMPDIR:-/tmp}/gate-${CLAUDE_CODE_SESSION_ID:-$PPID}"
-bash $ARTURO_CODICE/bin/validation-gate-lang.sh --mode quick --dir <radice-progetto> > "$G.out" 2>&1; echo $? > "$G.rc"
+bash "$ARTURO_CODICE/bin/validation-gate-lang.sh" --mode quick --dir <radice-progetto> > "$G.out" 2>&1; echo $? > "$G.rc"
 cat "$G.out"; cat "$G.rc"
 ```
 
@@ -50,7 +50,7 @@ Un gate vale solo se boccia una versione rotta apposta, il "veleno", per il moti
 Quando scrivi un banco o un controllo nuovo, eseguilo con `$ARTURO_CODICE/bin/gate-run.sh`:
 
 ```bash
-bash $ARTURO_CODICE/bin/gate-run.sh \
+bash "$ARTURO_CODICE/bin/gate-run.sh" \
   --poison 'bash tests/mio-banco.sh --file fixture-rotta.txt' --expect 'MOTIVO ATTESO' \
   --pass 'PASS' \
   -- bash tests/mio-banco.sh --file fixture-buona.txt
@@ -68,7 +68,7 @@ Un deploy riuscito (exit 0, servizio attivo, risposta 200) non prova che giri il
 la stessa risposta arriva anche dalla versione vecchia. Confronta i file serviti con quelli locali:
 
 ```bash
-python3 $ARTURO_CODICE/bin/sonda_servito.py --base https://<indirizzo-del-sito> web/index.html= web/app.js
+python3 "$ARTURO_CODICE/bin/sonda_servito.py" --base https://<indirizzo-del-sito> web/index.html= web/app.js
 ```
 
 - `FILE=PERCORSO` confronta il file con `BASE/PERCORSO`. Senza `=`, il percorso è il nome del file.

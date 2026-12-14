@@ -24,7 +24,7 @@ Chi ti parla **di solito usa già l'IA in chat ma non ha mai usato un terminale*
 - **Prima le domande, poi il principio.** Non partire dalla teoria: parti dalla persona. Se /setup ha appena fatto il ritratto, parti da lì: ogni domanda diventa una conferma ("vedo che fai X, è giusto?"), e la persona conferma o corregge. Altrimenti tre domande concrete, una alla volta:
   1. Che lavoro fai, in una frase? (o: su cosa stai lavorando in questo periodo?)
   2. Qual è una cosa che fai regolarmente e ti ruba tempo o ti annoia?
-     Se la Scoperta ha già dei candidati (`python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo scoperta analizza --json`), parti
+     Se la Scoperta ha già dei candidati (`python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" scoperta analizza --json`), parti
      dal primo: "vedo che cambi X ogni settimana, sempre negli stessi punti: è questa?". La persona
      conferma o corregge: i dati aiutano la memoria, non la sostituiscono.
   3. C'è qualcosa che oggi fai a mano perché "non c'è altro modo"?

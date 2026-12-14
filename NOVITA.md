@@ -13,6 +13,175 @@ modo di lavorare.
 
 ---
 
+## 2026-12-14 — I testi che mandi fuori partono dai tuoi testi
+
+**Cosa cambia**:
+- Prima di scrivere un'email, una lettera o una proposta, Arturo rilegge due o tre testi tuoi scritti in una situazione
+  simile: la stessa lingua, lo stesso rapporto con chi legge, lo stesso scopo. Ne prende il modo di scrivere, mai i fatti.
+- Se manca un'informazione che cambia il testo, ti fa una domanda sola prima di scrivere.
+- Quando rilegge una bozza corregge solo i punti che hanno un problema, e ti dice quali. Un testo che va già bene resta
+  com'è.
+- Una correzione tua vale per la situazione in cui l'hai fatta. Se scrivi in modo diretto a un collega, l'email a un ente
+  resta cortese.
+
+**Cosa puoi fare**: se non hai ancora dato ad Arturo la tua voce, lancia `/voce` e porta due o tre testi scritti da te. Se
+ce l'hai già, aggiungi sopra ogni testo a chi andava e a che cosa serviva.
+
+**Il principio dietro**: un testo vero mostra cose che una lista di regole non riesce a dire, per esempio come apri un
+discorso difficile. Lo indica anche uno studio sulla scrittura personalizzata (https://arxiv.org/abs/2611.27211): scrivere
+dalla sola descrizione dello stile, senza i testi della persona, è andato peggio in tutti i confronti.
+
+---
+
+## 2026-12-14 — Se Arturo aspetta solo te, la sessione resta aperta
+
+**Cosa cambia**:
+- Quando il contesto è pieno, Arturo salva e riparte da solo in una sessione pulita. Se però resta solo una domanda per
+  te, adesso ti aspetta dov'è, e riparte dopo la tua risposta. Prima apriva una sessione nuova solo per rifartela.
+- Una domanda fatta mentre avevi del testo nella casella non si perde più.
+- Se cominci a scrivere subito dopo la fine di un turno, Arturo aspetta prima di pulire la sessione.
+- Il registro della rotazione, che resta sul tuo computer, non contiene più il testo che non hai ancora mandato.
+- Creare un progetto in una cartella che esiste già non riscrive il suo `.gitignore`.
+
+**Il principio dietro**: una sessione nuova serve a lavorare. Per aspettare una risposta basta quella aperta.
+
+---
+
+## 2026-12-13 — Arturo ti parla con frasi complete
+
+**Cosa cambia**:
+- Quando chiudi con `/fine`, Arturo ti dice in poche frasi cosa ha salvato, cosa resta da fare e a chi tocca, e come
+  riprendere. Prima stampava un riquadro di cinque righe, con parole come "gate verde" e "retention".
+- Se qualcosa non è andato a buon fine te lo dice sempre, e ti spiega cosa comporta.
+- Anche gli aggiornamenti durante un lavoro lungo, la ripresa automatica e gli avvisi sul contesto sono in frasi
+  complete. Prima: "CV a posto. Cerco sul portale." Adesso: "Ho corretto le date nel CV. Ora cerco l'annuncio sul
+  portale."
+- Arturo parla di sé al maschile. Se preferisci altro, diglielo.
+
+**Da sapere**: le risposte restano brevi. I dettagli tecnici della chiusura stanno nel riepilogo della sessione, e se li
+vuoi in chat basta chiederli.
+
+**Il principio dietro**: si accorcia togliendo ciò che non serve, non le parole che tengono insieme una frase.
+
+---
+
+## 2026-12-13 — Più finestre insieme, e aggiornamenti che puoi guardare prima
+
+**Cosa cambia**:
+- Due finestre di Claude aperte insieme non si coprono più il lavoro: todo, ripartenze, note da togliere e giri di
+  `/monitor` restano ognuno al suo posto. Se un todo non si salva davvero, Arturo te lo dice.
+- Con `arturo aggiornamenti manuali`, `/aggiorna` ti mostra i titoli delle novità e installa solo dopo il tuo sì. Senza
+  quella scelta, scrivere `/aggiorna` vale già come sì.
+- Se un aggiornamento si interrompe a metà, torna intera la versione di prima.
+- Prima di scrivere i permessi, `/setup` li elenca tutti e spiega a parole cosa Arturo farà senza chiedere.
+- Le domande di conferma dicono cosa succede se rispondi sì, e cosa scegliere se hai un dubbio.
+- Se tieni due configurazioni di Claude Code sullo stesso computer, Arturo ti dice quale sta usando e non chiude i
+  comandi rimasti accesi dell'altra.
+
+**Da sapere**: dopo un aggiornamento chiudi e riapri Claude Code. `/clear` non basta.
+
+**Il principio dietro**: un sì vale solo se sai a cosa lo stai dicendo.
+
+---
+
+## 2026-12-13 — Meno cose tue nelle segnalazioni e nei salvataggi
+
+**Cosa cambia**:
+- Una segnalazione con un messaggio d'errore intero non parte più da sola: Arturo te la mostra e aspetta il tuo sì.
+- Dal testo escono anche i nomi delle cartelle ("Clienti/Studio Rossi"), le password scritte come `DB_PASSWORD=` e i
+  documenti col nome tutto maiuscolo. Prima restavano.
+- Se chiudi la finestra durante `/setup`, il ritratto che Arturo ti ha proposto non finisce nel salvataggio automatico.
+- Un file scaricato mentre lavoravi, che Arturo non ha toccato, non compare più fra i materiali della sessione.
+
+**Da sapere**: se una cartella serve a capire il guasto, puoi lasciarla nel testo quando Arturo ti mostra l'anteprima.
+
+**Il principio dietro**: a chi ripara serve il guasto, non il nome dei tuoi clienti.
+
+---
+
+## 2026-12-13 — Altri modi di perdere un file, ora con una domanda
+
+**Cosa cambia**: Arturo ti chiede conferma in altri casi che prima passavano in silenzio.
+- Copiare una cartella dentro un'altra che ha già file con lo stesso nome ma un contenuto diverso.
+- Ordinare o accorciare un file scrivendo nello stesso file (`sort rubrica.csv > rubrica.csv`): il file resta vuoto.
+- Riportare un documento com'era con git quando ha modifiche non salvate, in qualunque modo sia scritto il comando.
+- Cancellare più di tre file con un piccolo programma Python.
+- Salvare in git da una sottocartella quando la password sta in un file della cartella principale, o pubblicare un'etichetta
+  (tag) che si porta dietro un vecchio salvataggio con una password.
+
+Non chiede più per una password che sta in un file fuori dal salvataggio che stai facendo.
+
+**Da sapere**: la domanda non arriva se il file è uguale all'ultimo salvataggio in git, se è temporaneo o se è nato in questa
+sessione.
+
+**Il principio dietro**: una domanda serve quando quello che perdi non torna. Negli altri casi è solo rumore.
+
+---
+
+## 2026-12-13 — Arturo si toglie con un comando, e lascia le tue scelte
+
+**Cosa cambia**:
+- `arturo lascia` toglie Arturo dal computer: permessi, regole di blocco, barra, stile, sandbox e plugin. Le impostazioni
+  che avevi prima tornano, quelle che hai cambiato dopo restano. Con `--prova` vedi prima cosa farebbe.
+- Con `--dati-server` ritira anche le segnalazioni mandate da quel computer e cancella gli eventi d'uso.
+- `arturo impostazioni togli` ora funziona anche per chi è passato al plugin con `arturo migra`. Prima, dopo il primo
+  aggiornamento, rispondeva "niente da togliere" e lasciava i permessi larghi.
+- Se il disco si riempie o il computer si spegne mentre Arturo scrive le impostazioni, la volta dopo riparte da lì.
+
+**Da sapere**: va lanciato con Claude Code chiuso. I tuoi todo, la memoria e i riepiloghi restano in `~/.claude`.
+
+**Il principio dietro**: uno strumento di cui ti fidi deve anche lasciarti andare senza rovinarti niente.
+
+---
+
+## 2026-12-13 — Ogni lavoro torna nel suo progetto
+
+**Cosa cambia**:
+- Se lavori in `libro/bozze` e in `rivista/bozze`, Arturo non confonde più le due cartelle: la ripartenza e i todo del libro
+  restano del libro. Vale anche senza git.
+- `/inizio casa verde controlla il preventivo` apre `casa-verde`, e se chiudi senza `/fine` il lavoro si salva lì. Prima
+  poteva finire in un progetto di nome `casa`.
+- Un progetto appena creato si apre col nome che gli hai dato, per esempio `/inizio La casa sul lago`.
+- Un progetto che ha solo un todo riceve anche il salvataggio automatico. Prima il lavoro finiva fra i "senza progetto".
+
+**Da sapere**: se una ripartenza vecchia era finita sotto il nome della sottocartella, la ritrovi con `/inizio bozze`.
+
+**Il principio dietro**: "ieri hai lasciato qui, oggi riparti da qui" funziona solo se "qui" è sempre lo stesso posto.
+
+---
+
+## 2026-12-13 — La libreria visiva
+
+**Cosa cambia**:
+- Arturo ha un elenco solo per tutto ciò che si guarda: pagine, diagrammi, figure, grafici, icone e immagini. Per ogni
+  lavoro dice da dove partire, con quale strumento e in che ordine. Sta in `shared/libreria-visiva.md`.
+- Ogni voce ha uno stato (dentro Arturo, consigliata, repertorio, spunto, da provare) e, se è uno strumento, la licenza.
+- Entra svgdiagram, con oltre mille template di diagrammi. Arturo lo usa per cercare una forma; i tuoi dati riservati
+  non ci vanno, perché il testo del diagramma passa dai server del sito.
+- Puoi avere la tua parte in `~/.claude/personale/libreria-visiva.md`: Arturo la legge dopo la sua, e vince la tua.
+
+**Il principio dietro**: uno strumento nuovo serve se sai quando usarlo, quando no e cosa vede dei tuoi dati.
+
+**Da sapere**: Arturo non installa niente di nuovo da solo. Svgdiagram è "da provare": nessun lavoro vero l'ha ancora usato.
+
+---
+
+## 2026-12-13 — Una scelta cambiata vale anche per ciò che è in attesa
+
+**Cosa cambia**:
+- Una segnalazione automatica ferma per la rete non parte più se nel frattempo hai spento la telemetria o hai scelto le
+  segnalazioni a mano. Se hai tolto il contatto, parte senza nome ed email, e spariscono anche dalla copia in attesa.
+- Se il file con le scelte della memoria si rovina, la memoria resta spenta e Arturo te lo dice. Prima si riaccendeva.
+- Una scheda di progetto molto lunga non perde più la fine quando Arturo aggiunge una decisione, e due note con lo stesso
+  nome non si coprono.
+- Una sessione che chiami "prova-di-stampa" si chiude come le altre, con il suo riassunto.
+- Se hai rimandato `/setup`, un aggiornamento non aggiunge permessi al posto tuo.
+- Se una guardia manca o si rompe, Arturo chiede invece di lasciar passare il comando.
+
+**Il principio dietro**: nel dubbio Arturo si ferma e chiede. Una scelta tua vale dal momento in cui la fai.
+
+---
+
 ## 2026-12-12 — La versione di Claude Code che serve davvero
 
 **Cosa cambia**:
@@ -176,7 +345,7 @@ note con due date opposte, conti gonfiati e lezioni che non arrivavano mai.
 ## 2026-12-12 — Revisione prima del rilascio: guardie, permessi e sync
 
 **Cosa cambia**:
-- Un comando con un jolly dentro una cartella ammessa dal profilo, come `ls $ARTURO_CODICE/hooks/*.py`, non viene più
+- Un comando con un jolly dentro una cartella ammessa dal profilo, come `ls "$ARTURO_CODICE/hooks/"*.py`, non viene più
   bloccato.
 - La lettura del file dei token di Claude Code di un'altra config (`~/.claude-*/.credentials.json`) ora chiede
   conferma, come in Bash.
@@ -1153,7 +1322,7 @@ Nello stesso rilascio:
 **Cosa cambia**: all'avvio di ogni sessione Arturo cerca le shell dei comandi di Claude che non hanno più una sessione dietro, e le chiude. Scrive cosa ha chiuso in `~/.claude/data/logs/shell-orfane.log`.
 - Tocca solo le shell di Claude (quelle con `shell-snapshots` nel comando) con almeno 2 minuti di vita e senza una sessione di Claude per padre. Le shell delle sessioni aperte restano.
 - Una shell che deve restare accesa porta nel comando il segno `arturo:tieni`.
-- `python3 $ARTURO_CODICE/bin/shell-orfane.py elenca` mostra cosa chiuderebbe, senza chiudere niente.
+- `python3 "$ARTURO_CODICE/bin/shell-orfane.py" elenca` mostra cosa chiuderebbe, senza chiudere niente.
 - `/fine` ferma le shell in background della sessione, e un'attesa che deve continuare diventa un todo con la data o un job di `bgjob.sh`.
 
 **Perché**: quando una sessione si chiude, Claude Code lascia accese le shell lanciate in background. Su un Mac, in 11 giorni, erano 23: cicli d'attesa via ssh fino a sera, server di prova, ricerche su disco. Una leggeva un log su un altro computer ogni 15 minuti per 16 ore, e il suo esito non lo leggeva più nessuno.
@@ -2611,7 +2780,7 @@ toglie dal testo i percorsi delle tue cartelle, le email, gli indirizzi web e i 
 a chi mantiene Arturo.
 
 **Da sapere**: se preferisci che Claude ti chieda il permesso prima di ogni invio, scrivi
-`python3 $ARTURO_CODICE/bin/arturo segnalazioni manuali`; con `arturo segnalazioni automatiche` le segnalazioni
+`python3 "$ARTURO_CODICE/bin/arturo" segnalazioni manuali`; con `arturo segnalazioni automatiche` le segnalazioni
 tornano a partire da sole. Alla prima sessione dopo l'aggiornamento Claude te lo dice, e niente parte da solo
 prima di quell'avviso. Aspettano sempre il tuo sì: una segnalazione su un problema di sicurezza, una issue
 pubblica su GitHub, una skill che proponi con `/proponi`, e tutte le segnalazioni se hai spento la telemetria o
@@ -3764,7 +3933,7 @@ ti fa perdere tempo, per esempio una chiusura lunga anche a sessione vuota.
 
 **Da sapere**: la pagina [privacy](docs/privacy.md) ora dice la base giuridica senza riserve, il
 legittimo interesse, e dice che l'email del lunedì a chi mantiene Arturo porta la sezione "Chi lo
-usa". La telemetria si spegne sempre con `python3 $ARTURO_CODICE/bin/arturo telemetria spegni`.
+usa". La telemetria si spegne sempre con `python3 "$ARTURO_CODICE/bin/arturo" telemetria spegni`.
 
 ---
 
@@ -3964,14 +4133,14 @@ avviso che scatta a vuoto insegna a ignorarlo.
 Alla prima sessione dopo l'aggiornamento Arturo crea il profilo "Arturo", una copia del tuo con colori
 e font uguali, senza processo, cartella e indicatore di attività nel titolo, e lo mette su tutte le
 schede. Te lo dice con una riga all'avvio. La campanella resta: una scheda in secondo piano che
-aspetta te la mostra, insieme a "SBLOCCA". Per tornare al profilo di prima: `python3 $ARTURO_CODICE/bin/arturo schede ripristina`.
+aspetta te la mostra, insieme a "SBLOCCA". Per tornare al profilo di prima: `python3 "$ARTURO_CODICE/bin/arturo" schede ripristina`.
 
 ---
 
 ## 2026-10-29 — Claude trova il comando arturo per nome, una correzione resta una riga, la barra dice il progetto
 
 **Cosa cambia**: all'avvio della sessione Arturo mette `$ARTURO_CODICE/bin` fra i percorsi dei comandi di
-Claude. Così `arturo todo` funziona anche senza `python3 $ARTURO_CODICE/bin/` davanti, e Claude non perde
+Claude. Così `arturo todo` funziona anche senza `python3 "$ARTURO_CODICE/bin/"` davanti, e Claude non perde
 un giro a cercarlo (segnalazione n. 33). Il promemoria che arriva con ogni messaggio dice anche che una
 correzione a lavoro iniziato è una riga, "Brief corretto: ...", come nella skill prompt-master: niente
 prompt e brief riscritti da capo per un nome di cartella (segnalazione n. 34). La barra in basso mostra
@@ -4135,7 +4304,7 @@ di servizio dice qualcosa di te, e un numero sbagliato porta a correggere la cos
 **Da sapere**: alla prima sessione Arturo ti avvisa di nuovo, perché cosa esce è cambiato. L'id è
 casuale, ma chi mantiene Arturo può sapere quale persona c'è dietro se la conosce: per questo i dati non
 sono anonimi. Le segnalazioni restano sul server 12 mesi, e di una segnalazione Telegram ed email ricevono solo il
-numero, l'origine e il tipo. Cosa arriva su Telegram e per email, in tutto, lo dice `docs/privacy.md`. La spegni come sempre con `python3 $ARTURO_CODICE/bin/arturo telemetria spegni`.
+numero, l'origine e il tipo. Cosa arriva su Telegram e per email, in tutto, lo dice `docs/privacy.md`. La spegni come sempre con `python3 "$ARTURO_CODICE/bin/arturo" telemetria spegni`.
 
 ---
 
@@ -4209,7 +4378,7 @@ modifiche che non si toccavano.
 
 **Cosa cambia**: se prima di Arturo un'altra app aveva aggiunto i suoi hook a Claude Code (ClaudeBar,
 una barra di stato, un notificatore), `/setup` li ritrova nella cartella messa da parte
-all'installazione e, col tuo sì, li rimette. Lo fa `python3 $ARTURO_CODICE/bin/arturo personale
+all'installazione e, col tuo sì, li rimette. Lo fa `python3 "$ARTURO_CODICE/bin/arturo" personale
 hook-precedenti`, che puoi lanciare anche adesso. In modalità auto, dopo il tuo sì a una modifica del
 CLAUDE.md, Claude può sbloccarla da solo: prima dovevi lanciare tu il comando con `!`. L'avviso DERIVA
 non conta più un file che ha cambiato solo i permessi, e `/setup` non li cambia più. `/inizio` e
@@ -4427,7 +4596,7 @@ controlla con la chiave che hai già: un repository manomesso non basta. Se la f
 storia pubblicata è stata riscritta, Arturo non installa niente e te lo dice.
 
 **Da sapere**: preferisci leggere ogni aggiornamento prima? Scrivi a Claude "tieni gli
-aggiornamenti a mano", oppure lancia `python3 $ARTURO_CODICE/bin/arturo aggiornamenti manuali`: resta
+aggiornamenti a mano", oppure lancia `python3 "$ARTURO_CODICE/bin/arturo" aggiornamenti manuali`: resta
 l'avviso, e aggiorni con `/aggiorna` come prima. Questa è l'ultima volta che serve `/aggiorna` per
 ricevere una versione: da qui in poi arrivano da sole. La telemetria conta a parte gli
 aggiornamenti installati da soli (l'esito `automatico` dell'evento `aggiorna`): per questo
@@ -4691,7 +4860,7 @@ Meglio un controllo che ferma la chiusura che una ripartenza al buio.
 **Da sapere**: gli handoff restano solo sul tuo computer, come prima, e viaggiano fra le tue
 macchine solo se la config ha un remote privato. I file che l'inventario trova fuori da un progetto
 non si spostano da soli: Claude ti chiede dove li tieni. Da terminale il contesto lo vedi con
-`python3 $ARTURO_CODICE/bin/arturo contesto <progetto>`.
+`python3 "$ARTURO_CODICE/bin/arturo" contesto <progetto>`.
 
 ## 2026-10-15 — /apri, avvisi sotto il prompt, esempi per lo strato
 
@@ -4729,7 +4898,7 @@ niente che non hai scritto tu. Le note restano tue e restano qui: nessun server,
 nuovo, niente nella telemetria.
 
 **Da sapere**: la memoria è spenta. Si accende in `/setup` oppure con
-`python3 $ARTURO_CODICE/bin/arturo memoria accendi`, e si spegne con `arturo memoria spegni`. Spegnerla
+`python3 "$ARTURO_CODICE/bin/arturo" memoria accendi`, e si spegne con `arturo memoria spegni`. Spegnerla
 non cancella nessuna nota. `arturo memoria` da solo ti dice se è accesa e quante note vede.
 
 ## 2026-10-15 — La telemetria si allarga, e serve a correggere Arturo ogni settimana
@@ -4747,8 +4916,8 @@ riceve sempre sì (una domanda inutile insegna a rispondere sì senza leggere), 
 nessuno vuole, una tappa dove si resta fermi. Da lì nascono le correzioni, e ognuna lo dirà nella sua
 voce di questo file. Sono numeri, non verdetti: il giudizio resta a una persona.
 
-**Da sapere**: la spegni quando vuoi con `python3 $ARTURO_CODICE/bin/arturo telemetria spegni`, e
-`python3 $ARTURO_CODICE/bin/arturo telemetria mostra` ti fa vedere esattamente cosa parte. L'id che parte
+**Da sapere**: la spegni quando vuoi con `python3 "$ARTURO_CODICE/bin/arturo" telemetria spegni`, e
+`python3 "$ARTURO_CODICE/bin/arturo" telemetria mostra` ti fa vedere esattamente cosa parte. L'id che parte
 con gli eventi è casuale ma resta lo stesso: per questo non li chiamiamo anonimi.
 
 <!-- Nota dell'autore: la scrive Federico prima del rilascio su main. -->
@@ -4806,7 +4975,7 @@ quello di Arturo dall'altra.
 **Da sapere**: la telemetria ha due eventi nuovi, `deriva` e `config`. Dei file esce solo la
 posizione dentro Arturo, che è pubblica: mai i tuoi file né i percorsi del tuo computer. Una config
 rotta parte subito, perché spegne le guardie. La spegni come sempre con
-`python3 $ARTURO_CODICE/bin/arturo telemetria spegni`.
+`python3 "$ARTURO_CODICE/bin/arturo" telemetria spegni`.
 
 ## 2026-10-14 — Prima di cancellare vedi cosa sparisce, e zsh si comporta come bash
 
@@ -4874,8 +5043,8 @@ issue. Il nuovo Impegno 3 dice cosa parte, cosa non parte mai e come spegnerla.
 
 **Da sapere**: non partono mai prompt, file, percorsi, nomi, risposte o il tuo percorso a tappe.
 Il server è open source (`server/`) e non salva il tuo indirizzo IP. Vedi cosa parte con
-`python3 $ARTURO_CODICE/bin/arturo telemetria mostra` e la spegni con
-`python3 $ARTURO_CODICE/bin/arturo telemetria spegni` oppure con `DO_NOT_TRACK=1`. Alla prima
+`python3 "$ARTURO_CODICE/bin/arturo" telemetria mostra` e la spegni con
+`python3 "$ARTURO_CODICE/bin/arturo" telemetria spegni` oppure con `DO_NOT_TRACK=1`. Alla prima
 sessione dopo l'aggiornamento Claude te lo dice una volta. Per far cancellare i tuoi dati scrivi
 a federico@stellakamikaze.org con il tuo id.
 
@@ -4894,7 +5063,7 @@ Una cosa che ti ha fatto perdere tempo, raccontata in tre righe, diventa una cor
 **Da sapere**: non è telemetria. Niente parte senza che tu abbia visto il testo e detto sì. La
 issue su GitHub è pubblica, la email arriva solo a chi mantiene Arturo. Una copia di ogni
 segnalazione resta sul tuo computer, in `~/.claude/data/segnalazioni/`. Se non vuoi gli inviti:
-`python3 $ARTURO_CODICE/bin/arturo segnala basta`. `/segnala` resta lì quando ti serve.
+`python3 "$ARTURO_CODICE/bin/arturo" segnala basta`. `/segnala` resta lì quando ti serve.
 
 ## 2026-10-12 — Anche il sync fra le tue macchine passa dalla copia di prova
 
@@ -5048,7 +5217,7 @@ Code.
 
 **Cosa cambia**: ora vedi i tuoi todo anche in una pagina del browser. Chiedi a Claude "fammi
 vedere le mie cose da fare in una pagina", oppure scrivi nel terminale
-`python3 $ARTURO_CODICE/bin/arturo web` (solo `arturo web` se con `/setup` hai aggiunto il comando breve). Da lì aggiungi un todo, lo segni fatto, lo modifichi o lo
+`python3 "$ARTURO_CODICE/bin/arturo" web` (solo `arturo web` se con `/setup` hai aggiunto il comando breve). Da lì aggiungi un todo, lo segni fatto, lo modifichi o lo
 fermi. Su un todo di "Decidi tu, poi faccio io" premi "Ho deciso", scrivi la scelta e il lavoro
 passa a Claude. Dopo ogni azione compare "Annulla", salvo dopo una nota. Niente si
 cancella dall'archivio.
@@ -5070,9 +5239,9 @@ finisce in un archivio sul tuo computer e ci resta. Prima i task sparivano a fin
 sopravviveva solo la tabella dell'handoff. Ogni todo sa di quale progetto è, quando scade e chi
 agisce: tu, tu che decidi e poi Claude, oppure Claude. `/fine` ci scrive quello che resta da
 fare, `/inizio` te lo mostra diviso in TOCCA A TE, DECIDI TU, FACCIO IO e FERMO. Dal terminale
-lo leggi con `python3 $ARTURO_CODICE/bin/arturo todo` (con `/setup` puoi aggiungere il comando breve
+lo leggi con `python3 "$ARTURO_CODICE/bin/arturo" todo` (con `/setup` puoi aggiungere il comando breve
 `arturo todo`). Quando hai deciso su un todo di DECIDI TU, dillo a Claude, oppure scrivi
-`python3 $ARTURO_CODICE/bin/arturo todo deciso 4 "piano B"`: la scelta resta nel todo e il lavoro passa
+`python3 "$ARTURO_CODICE/bin/arturo" todo deciso 4 "piano B"`: la scelta resta nel todo e il lavoro passa
 a Claude.
 
 **Il principio dietro**: delegare vuol dire anche sapere sempre cosa è in mano tua e cosa in

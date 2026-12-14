@@ -13,9 +13,9 @@ e se si chiude il comando muore con lei.
 ## bgjob.sh
 
 ```bash
-bash $ARTURO_CODICE/bin/bgjob.sh start <nome> -- <comando> [argomenti...]
-bash $ARTURO_CODICE/bin/bgjob.sh status <nome>
-bash $ARTURO_CODICE/bin/bgjob.sh stop <nome>
+bash "$ARTURO_CODICE/bin/bgjob.sh" start <nome> -- <comando> [argomenti...]
+bash "$ARTURO_CODICE/bin/bgjob.sh" status <nome>
+bash "$ARTURO_CODICE/bin/bgjob.sh" stop <nome>
 ```
 
 - `<nome>` usa solo lettere, cifre, punto, trattino e trattino basso.

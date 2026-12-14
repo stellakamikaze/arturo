@@ -142,7 +142,7 @@ legge e la corregge, e Claude non consegna finché una riga dice no.
 ## Passo 4 — La prova
 
 ```bash
-bash ${CLAUDE_PLUGIN_ROOT}/skills/system-audit/audit.sh 2>&1 | grep -iE "skill|fantasma|peso|FAIL" | head -20
+bash "${CLAUDE_PLUGIN_ROOT}/skills/system-audit/audit.sh" 2>&1 | grep -iE "skill|fantasma|peso|FAIL" | head -20
 ```
 
 Nessun FAIL sulla skill nuova. Rileggi il file scritto: ha le quattro sezioni ("Che cosa deve uscire",

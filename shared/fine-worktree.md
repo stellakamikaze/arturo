@@ -20,7 +20,7 @@ Bash (passo 7), mai con Edit o Write.
    righe del `CLAUDE.md` della FASE 7.
 2. Guarda i file ignorati con `git status --short --ignored` (righe `!!`). I file di lavoro fuori da
    git, come una cartella `lavoro/`, esistono solo lì.
-3. Segna il ramo come chiuso, da dentro il worktree: `python3 $ARTURO_CODICE/bin/arturo riporto segna <branch>`.
+3. Segna il ramo come chiuso, da dentro il worktree: `python3 "$ARTURO_CODICE/bin/arturo" riporto segna <branch>`.
    Il segno sta in `~/.claude/data/riporti.json`, fuori dal repository: la guardia del worktree
    rifiuta `git config`, che scrive nella config comune a tutti i worktree (segnalazione n. 97). Il
    prossimo `/inizio` nel tree principale vede il segno e sa che il ramo aspetta solo il merge (#4007).

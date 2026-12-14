@@ -72,7 +72,7 @@ Testo al massimo 15000 caratteri. Se la skill è più lunga, manda il solo `SKIL
 nel "Perché serve". Poi:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo segnala prepara --tipo proposta --titolo "Skill proposta: NOME" --file BOZZA
+python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" segnala prepara --tipo proposta --titolo "Skill proposta: NOME" --file BOZZA
 ```
 
 `prepara` toglie i percorsi della home e si ferma se trova qualcosa che sembra un segreto.
@@ -84,7 +84,7 @@ Chiedi: "La mando a chi mantiene Arturo?". Esce solo il testo che ha letto: ness
 da solo. Dopo il sì:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo segnala invia --canale arturo --file PRONTA
+python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" segnala invia --canale arturo --file PRONTA
 ```
 
 Riferisci il numero dell'esito ("è la segnalazione n. 21") e dove seguirla:

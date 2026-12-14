@@ -292,8 +292,10 @@ def registra(esito: dict) -> None:
 def salva(radice: Path, esito: dict) -> None:
     """cache/deriva.json per la testata (skills/testata), che la mostra sotto l'intestazione dal 3/11/2026.
     `misurata` è falso senza un riferimento ad Arturo: lì la testata non dice niente della deriva."""
+    # Col plugin il blocco delle impostazioni lo scrive /setup: senza, la testata dice di finirlo (#7523).
+    manca_setup = "plugin" in esito and not (radice / "data" / "arturo-impostazioni.lock").is_file()
     dati = {"misurata": bool(esito.get("base")), "file": esito["file"],
-            "firma": (esito.get("plugin") or {}).get("firma", ""),
+            "firma": (esito.get("plugin") or {}).get("firma", ""), "setup": "manca" if manca_setup else "",
             "guardie": [f for f in esito["file"] if GUARDIA.match(f)], "hook": esito["hook"], "config": esito["config"]}
     try:
         cartella = radice / "cache"

@@ -97,9 +97,9 @@ TOOL_RUOTA = re.compile(r"(?:^|__)ruota$")
 MOTIVO_PASSATO = ("La chiusura passa alla persona un passo tuo (/clear e /inizio, la rotazione, un messaggio a "
                   "un'altra sessione): fallo tu ora, col tool ruota o con SendMessage.")
 MOTIVO_VIA = ("La chiusura chiede il via per un lavoro tuo e reversibile: eseguilo ora, nello stesso turno. "
-              "Se è un freno o una scelta di direzione, chiudi dicendo quale in una riga, senza chiedere il via.")
+              "Se è un freno o una scelta di direzione, chiudi dicendo quale in una frase completa, senza chiedere il via.")
 MOTIVO_RINVIO = ("Prometti un controllo per più tardi, ma niente richiamerà la sessione: arma ora un richiamo "
-                 "(Monitor, CronCreate o un comando con run_in_background) e dillo in una riga, oppure fai il "
+                 "(Monitor, CronCreate o un comando con run_in_background) e dillo in una frase completa, oppure fai il "
                  "controllo adesso, oppure mettilo in un todo con la data e togli la promessa.")
 PASSATO = [
     re.compile(r"\b(?:scrivi|lancia|digita|dai|fai)\s+(?:tu\s+)?[`*]*/clear\b", re.I),

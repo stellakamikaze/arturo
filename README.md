@@ -24,7 +24,7 @@ Se arrivi qui per la prima volta, queste sei righe bastano per decidere. Ognuna 
 - **Per chi è.** Per chi scrive, cerca, organizza e consegna lavori fatti di parole e documenti, e non programma ([Per chi è](#per-chi-è)).
 - **Come si installa.** Apri Claude Code e incolla una frase. Claude fa il resto e chiede un sì a ogni passo ([Installazione](#installazione)).
 - **Il primo comando.** `/setup`, una volta sola. Poi `/inizio` quando cominci a lavorare e `/fine` quando smetti ([Il primo comando](#il-primo-comando)).
-- **Come si toglie.** Con tre comandi. I tuoi file restano sul tuo computer ([Come si toglie](#come-si-toglie)).
+- **Come si toglie.** Con un comando. I tuoi file restano sul tuo computer ([Come si toglie](#come-si-toglie)).
 - **Cosa esce dal tuo computer.** La conversazione va ad Anthropic, come sempre con Claude Code. A chi mantiene Arturo arrivano nomi di comandi e numeri, mai i tuoi testi, e si spegne con un comando ([Cosa esce dal tuo computer](#cosa-esce-dal-tuo-computer)).
 
 ---
@@ -78,7 +78,7 @@ Arturo si installa come plugin di Claude Code. Per cominciare servono tre passi:
 2. Scrivi `claude` e incolla questa frase: `Installa Arturo: https://github.com/stellakamikaze/arturo/blob/landing-v2/INIZIA.md`. Claude installa Arturo e ti chiede un sì prima di ogni passo (vedi [Con Claude Code](#con-claude-code-consigliata)).
 3. Scrivi `/exit` e riapri con `claude`, perché comandi e guardie si caricano all'avvio della sessione; poi scrivi `/setup`, che ti guida una cosa per volta.
 
-Arturo si aggiorna da solo, come Claude Code. Quando esce una versione nuova la barra in basso te lo dice, e alla chiusura della sessione si installa. Si installano solo i rilasci firmati da chi mantiene Arturo. Se preferisci guardare prima, `arturo aggiornamenti manuali` lo spegne e `/aggiorna` ti mostra cosa arriva.
+Arturo si aggiorna da solo, come Claude Code. Quando esce una versione nuova la barra in basso te lo dice, e alla chiusura della sessione si installa. Si installano solo i rilasci firmati da chi mantiene Arturo. Se preferisci guardare prima, `arturo aggiornamenti manuali` lo spegne: da lì in poi `/aggiorna` ti mostra cosa arriva e installa dopo il tuo sì.
 
 ### Requisiti
 
@@ -123,7 +123,7 @@ Poi apri un terminale nuovo, scrivi `claude` e poi `/setup`.
 
 ### Togliere Arturo
 
-`/setup` scrive in `settings.json` permessi larghi, come la modalità auto, che valgono solo con le guardie di Arturo accese. Prima di spegnere o togliere il plugin, lancia `arturo impostazioni togli`: toglie quei permessi e lascia le regole di blocco e le tue voci. Poi `claude plugin uninstall arturo@arturo`. I passi stanno in [`docs/migrazione.md`](docs/migrazione.md#togliere-arturo), e cosa resta sul computer in [Come si toglie](#come-si-toglie).
+`/setup` scrive in `settings.json` permessi larghi, come la modalità auto, che valgono solo con le guardie di Arturo accese. Prima di spegnere o togliere il plugin, lancia `arturo impostazioni togli`: toglie quei permessi e lascia le regole di blocco e le tue voci. Per toglierlo del tutto basta `arturo lascia`, che lo fa da sé e poi lancia `claude plugin uninstall arturo@arturo`. I passi stanno in [`docs/migrazione.md`](docs/migrazione.md#togliere-arturo), e cosa resta sul computer in [Come si toglie](#come-si-toglie).
 
 ### Arturo dentro `~/.claude` (la forma di prima)
 
@@ -155,26 +155,21 @@ Se non sai cosa chiedere, scrivi `/guidami`. Se qualcosa non funziona, scrivi `/
 
 ## Come si toglie
 
-Chiudi Claude Code. Poi scrivi queste tre righe nel Terminale (macOS e Linux) o in Git Bash (Windows):
+Chiudi Claude Code. Poi scrivi questa riga nel Terminale (macOS e Linux) o in Git Bash (Windows):
 
 ```bash
-cp ~/.claude/settings.json.prima-di-arturo ~/.claude/settings.json
-claude plugin uninstall arturo@arturo
-claude plugin marketplace remove arturo
+python3 "$(cat ~/.claude/arturo/radice)/bin/arturo" lascia
 ```
 
-1. La prima riga rimette le impostazioni di Claude Code com'erano prima di `/setup`. Toglie i permessi, le regole di blocco e la barra in basso di Arturo.
-2. La seconda riga toglie Arturo. La terza toglie l'indirizzo da cui Claude Code lo scaricava.
+Ti mostra cosa farà e chiede conferma. Toglie da `settings.json` le voci che ha scritto Arturo: i permessi, le regole di blocco, la barra in basso, lo stile e la sandbox, se l'aveva accesa lui. Le voci che avevi prima tornano, quelle che hai cambiato o aggiunto tu restano. Poi toglie il plugin e l'indirizzo da cui Claude Code lo scaricava.
 
-Tre cose da sapere:
+- Per vedere prima cosa farebbe, aggiungi `--prova` in fondo alla riga: non cambia niente.
+- **Non togliere Arturo solo con `claude plugin uninstall`, e non spegnerlo dal menu `/plugin`.** `/setup` dà a Claude permessi larghi, perché le guardie di Arturo li controllano. Senza Arturo resterebbero i permessi senza le guardie. Se vuoi solo spegnerlo, prima chiedi a Claude di lanciare `arturo impostazioni togli`.
+- La copia di `settings.json` di prima resta in `~/.claude/settings.json.prima-di-lasciare`.
 
-- **Non saltare la prima riga.** `/setup` dà a Claude permessi larghi, perché le guardie di Arturo li controllano. Se togli Arturo e lasci i permessi, restano i permessi senza le guardie.
-- La prima riga cancella le modifiche che hai fatto tu a `settings.json` dopo `/setup`. Per tenerle, prima di chiudere Claude Code chiedigli di lanciare `arturo impostazioni togli`, e salta la prima riga: toglie solo i permessi larghi e lascia le regole di blocco e le tue voci.
-- Se non hai mai lanciato `/setup`, il file `settings.json.prima-di-arturo` non c'è: salta la prima riga.
+**Cosa resta.** Restano i file che sono tuoi: i todo, la memoria e i riepiloghi in `~/.claude/data`, le tue aggiunte in `~/.claude/personale`, il tuo `~/.claude/CLAUDE.md` e le skill che hai creato in `~/.claude/skills`. Claude Code continua a funzionare, senza Arturo. Se non ti servono, cancella queste cartelle a mano, insieme a `~/.claude/arturo`. Se in `/setup` hai detto sì al comando breve, nel profilo della shell resta una riga `alias arturo=`: il comando ti dice dove, e la togli con un editor di testo.
 
-**Cosa resta.** Restano i file che sono tuoi: i todo, la memoria e i riepiloghi in `~/.claude/data`, le tue aggiunte in `~/.claude/personale`, il tuo `~/.claude/CLAUDE.md` e le skill che hai creato in `~/.claude/skills`. Claude Code continua a funzionare, senza Arturo. Se non ti servono, cancella queste cartelle a mano, insieme a `~/.claude/arturo`. Se in `/setup` hai detto sì al comando breve, nel profilo della shell resta una riga `alias arturo=`: toglila con un editor di testo.
-
-**I dati sul server.** Prima di togliere Arturo puoi far cancellare gli eventi d'uso e le segnalazioni che ha mandato: chiedi a Claude "cancella i miei dati dal server di Arturo", e lui lancia `arturo telemetria dimentica`. Dopo, scrivi a federico@stellakamikaze.org.
+**I dati sul server.** Per cancellare anche quelli, aggiungi `--dati-server` alla riga qui sopra: ritira una per una le segnalazioni mandate da questo computer e cancella gli eventi d'uso. Se vuoi tenere Arturo e cancellare solo gli eventi, c'è `arturo telemetria dimentica`: le segnalazioni non collegate al tuo id si ritirano col loro numero, `arturo segnala ritira N`. Dopo aver tolto Arturo, scrivi a federico@stellakamikaze.org.
 
 Se hai ancora la forma di prima, con Arturo copiato dentro `~/.claude`, questi comandi non valgono: i passi stanno in [`docs/migrazione.md`](docs/migrazione.md).
 
@@ -255,7 +250,7 @@ Arturo è gratuito e open source. Lo strumento su cui gira non lo è. Prima di c
 
 - **Claude Code è un servizio a pagamento di Anthropic, un'azienda privata.** Anthropic decide prezzi, limiti e funzioni, e li può cambiare. Arturo non cambia questa condizione.
 - **Quello che scrivi passa dai server di Anthropic.** Le guardie di Arturo fermano segreti e credenziali, ma la conversazione esce comunque dal tuo computer. Anche quello che `/setup` legge nelle tue cartelle passa da Anthropic, come ogni conversazione. Quello che legge resta nella cronologia della conversazione, che Claude Code tiene sul tuo computer e cancella da sola dopo 90 giorni: Arturo non ne fa altre copie, e scrive solo il `CLAUDE.md` che approvi.
-- **Un aggiornamento di Arturo è codice scritto da altri, e gira sul tuo computer.** Arturo si aggiorna da solo alla chiusura della sessione, e installa solo i rilasci firmati con la chiave di chi lo mantiene: la firma si controlla con la chiave che hai già, quindi un repository manomesso non basta per farti girare codice. Se preferisci leggere ogni aggiornamento prima, spegni l'aggiornamento automatico e usa `/aggiorna`, che ti mostra cosa arriva.
+- **Un aggiornamento di Arturo è codice scritto da altri, e gira sul tuo computer.** Arturo si aggiorna da solo alla chiusura della sessione, e installa solo i rilasci firmati con la chiave di chi lo mantiene: la firma si controlla con la chiave che hai già, quindi un repository manomesso non basta per farti girare codice. Se preferisci leggere ogni aggiornamento prima, spegni l'aggiornamento automatico con `arturo aggiornamenti manuali` e usa `/aggiorna`: ti mostra cosa arriva e installa dopo il tuo sì.
 - **Anche Claude Code manda ad Anthropic la sua telemetria d'uso, e Arturo la lascia accesa.** Secondo Anthropic gli eventi non contengono codice, percorsi dei file o comandi. Spegnerla costa: con `DISABLE_TELEMETRY` Claude Code non scarica più le impostazioni delle sue funzioni, e perdi tra l'altro il segno sui testi incollati, che aiuta Claude a non scambiare per tue le istruzioni scritte da altri. Se la vuoi spenta lo stesso, aggiungi `export DISABLE_TELEMETRY=1` al profilo della shell (`~/.zshrc` sul Mac, `~/.bashrc` in Git Bash su Windows).
 - **Arturo manda a chi lo mantiene eventi d'uso, e la telemetria è accesa di default.** Non parte niente finché non rispondi alla domanda che `/setup` ti fa all'inizio: se dici no, si spegne. Dopo il sì escono nomi di comandi, skill e guardie, esiti e numeri, mai i tuoi testi o i tuoi file: l'elenco intero è nell'Impegno 3. Si spegne quando vuoi, con un comando.
 
@@ -355,7 +350,7 @@ lasciare per un attimo un file rotto. Solo se la copia di prova è integra il ri
 ```bash
 git -C ~/.claude status --short --untracked-files=no -- . ':!data/handoffs' ':!data/todo' ':!data/memory'   # deve restare vuoto: vedi sotto
 git -C ~/.claude fetch --tags origin main   # upstream invece di origin, se hai un tuo repository
-TAG=$(python3 $ARTURO_CODICE/bin/aggiornamenti.py firmato) &&
+TAG=$(python3 "$ARTURO_CODICE/bin/aggiornamenti.py" firmato) &&
   git -C ~/.claude show "$TAG:bin/aggiorna-applica.sh" > /tmp/aggiorna-applica.sh &&
   bash /tmp/aggiorna-applica.sh ~/.claude rebase "$TAG"   # con un tuo repository: merge al posto di rebase
 ```
@@ -529,7 +524,7 @@ Le novità vivono in [`NOVITA.md`](NOVITA.md), la entry più recente in cima.
 - **Disattivare un guard (solo con Arturo dentro `~/.claude`, la forma di prima).** Commenta la chiamata `run_guard` in `hooks/dispatcher.py` (per i guard dei comandi Bash) o la riga della `TABELLA` in `hooks/hub.py` (per gli altri hook). `block-dangerous.py` sta in tutti e due: oltre alla chiamata nel dispatcher ha due righe nella `TABELLA`, `Read|Grep` in `pre` e `dopo` in `post`. Se togli solo la riga `dopo`, la regola di `git commit --amend` chiede conferma a ogni amend. Poi rilancia `/system-audit`.
 - **Cambiare un comando di Arturo.** Non modificare `commands/<comando>.md`: scrivi le tue aggiunte in `~/.claude/personale/<comando>.md`. Con la forma di prima, se hai modificato il comando, il prossimo `/aggiorna` sposta le aggiunte lì da solo, oppure lo fai subito con `/aggiorna personale`; con un tuo repository della config succede solo se è privato, altrimenti le modifiche restano dove sono. Claude le legge quando lanci il comando, `/fine` le sincronizza solo verso un tuo repository privato, e nessun aggiornamento le tocca.
 - **Aggiungere un comando o una skill.** Un file `.md` in `$ARTURO_CODICE/commands/` diventa uno slash command; una cartella con `SKILL.md` in `~/.claude/skills/` diventa una skill. Il frontmatter `name` + `description` è obbligatorio (`/system-audit` lo verifica).
-- **Pulizia mensile.** `bash $ARTURO_CODICE/bin/monthly-cleanup.sh --prova` elenca cosa toglierebbe (tasks, shell-snapshots e paste-cache vecchi di Claude Code, cache dei package manager) senza toccare niente. Senza `--prova` pulisce. Facoltativi: `PULIZIA_CARTELLA_PROGETTI=<cartella>` archivia in `_archivio/` i file sciolti fermi da 60 giorni (li sposta, non li cancella), `PULIZIA_PREFISSI_LAUNCHAGENT="com.esempio."` segnala su macOS i tuoi LaunchAgent non caricati, `PULIZIA_CACHE=0` salta le cache, `PULIZIA_TETTO_SEGNALI=15` dà a df, tmutil e launchctl al massimo 15 secondi ciascuno: un comando scaduto salta il suo segnale con una NOTA, e la pulizia finisce.
+- **Pulizia mensile.** `bash "$ARTURO_CODICE/bin/monthly-cleanup.sh" --prova` elenca cosa toglierebbe (tasks, shell-snapshots e paste-cache vecchi di Claude Code, cache dei package manager) senza toccare niente. Senza `--prova` pulisce. Facoltativi: `PULIZIA_CARTELLA_PROGETTI=<cartella>` archivia in `_archivio/` i file sciolti fermi da 60 giorni (li sposta, non li cancella), `PULIZIA_PREFISSI_LAUNCHAGENT="com.esempio."` segnala su macOS i tuoi LaunchAgent non caricati, `PULIZIA_CACHE=0` salta le cache, `PULIZIA_TETTO_SEGNALI=15` dà a df, tmutil e launchctl al massimo 15 secondi ciascuno: un comando scaduto salta il suo segnale con una NOTA, e la pulizia finisce.
 
 ---
 

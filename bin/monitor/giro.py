@@ -15,6 +15,9 @@ restano al modello, dentro le regole della skill monitor.
   giro.py chiudi             avanza i cursori delle fonti lette per intero all'ora d'inizio, segna come
                              viste le proposte mostrate, scrive giro.json
 
+Dopo inizia ogni passo porta --giro <nome>, il campo "nome" stampato da inizia: due finestre con un giro aperto
+non scambiano le consegne e non si chiudono a vicenda (M13, #7523). Senza, vale l'ultimo giro aperto.
+
 Gli esiti di un item (raccogli):
   stock       viene dai todo o dalle sessioni: è già tracciato per costruzione, va nel report
   agenda      un evento del calendario: si mostra, non diventa un todo
@@ -57,6 +60,7 @@ CASA = ponti.CASA
 CARTELLA = CASA / "data" / "monitor"
 GIRI = CARTELLA / "giri"
 CORRENTE = GIRI / "CORRENTE"
+RE_GIRO = re.compile(r"^\d{4}-\d{2}-\d{2}_\d{4}(-\d+)?$")
 FONTI = CARTELLA / "fonti.json"
 CREATI = CARTELLA / "creati.jsonl"
 VISTI = CARTELLA / "visti.jsonl"
@@ -118,11 +122,20 @@ def accoda(file: Path, voci: list) -> None:
             f.write(json.dumps(v, ensure_ascii=False) + "\n")
 
 
-def giro_corrente() -> Path:
-    try:
-        cartella = Path(CORRENTE.read_text(encoding="utf-8").strip())
-    except OSError:
-        raise Errore("nessun giro aperto: lancia prima giro.py inizia")
+def giro_corrente(argv=None) -> Path:
+    """La cartella del giro: quello di --giro NOME, che si toglie da `argv`, o l'ultimo aperto."""
+    if argv and "--giro" in argv:
+        i = argv.index("--giro")
+        nome = argv[i + 1] if i + 1 < len(argv) else ""
+        if not RE_GIRO.match(nome):
+            raise Errore("--giro vuole il nome stampato da giro.py inizia, per esempio 2026-12-13_0830")
+        del argv[i:i + 2]
+        cartella = GIRI / nome
+    else:
+        try:
+            cartella = Path(CORRENTE.read_text(encoding="utf-8").strip())
+        except OSError:
+            raise Errore("nessun giro aperto: lancia prima giro.py inizia")
     if not (cartella / "giro.json").is_file():
         raise Errore(f"il giro {cartella.name} non ha giro.json: lancia di nuovo giro.py inizia")
     return cartella
@@ -157,9 +170,14 @@ def cmd_inizia(argv) -> int:
     adesso = datetime.now().replace(second=0, microsecond=0)
     cartella = GIRI / adesso.strftime("%Y-%m-%d_%H%M")
     n = 2
-    while (cartella / "giro.json").exists():
-        cartella = GIRI / f"{adesso:%Y-%m-%d_%H%M}-{n}"
-        n += 1
+    GIRI.mkdir(parents=True, exist_ok=True)
+    while True:
+        try:
+            cartella.mkdir()  # esclusiva: due finestre nello stesso minuto non prendono la stessa cartella
+            break
+        except FileExistsError:
+            cartella = GIRI / f"{adesso:%Y-%m-%d_%H%M}-{n}"
+            n += 1
     piano = []
     for f in scelte:
         modo = come(f["nome"])
@@ -168,7 +186,7 @@ def cmd_inizia(argv) -> int:
         if modo == "lettore":
             voce["righe_con_fonte"] = LETTORE[f["nome"]]
         piano.append(voce)
-    giro = {"inizio": adesso.isoformat(timespec="minutes"), "cartella": str(cartella), "fonti": piano}
+    giro = {"nome": cartella.name, "inizio": adesso.isoformat(timespec="minutes"), "cartella": str(cartella), "fonti": piano}
     scrivi_json(cartella / "giro.json", giro)
     CORRENTE.write_text(str(cartella) + "\n", encoding="utf-8")
     print(json.dumps(giro, ensure_ascii=False, indent=1))
@@ -304,10 +322,10 @@ def leggi_personale(nome: str, giorni: int) -> list:
 
 
 def cmd_leggi(argv) -> int:
+    cartella = giro_corrente(argv)
     if len(argv) != 1:
         raise Errore("leggi vuole il nome di una fonte scelta")
     nome = argv[0]
-    cartella = giro_corrente()
     giro = leggi_json(cartella / "giro.json", {})
     voce = next((f for f in giro.get("fonti", []) if f.get("nome") == nome), None)
     if voce is None:
@@ -403,9 +421,9 @@ def impronte_dei_todo() -> tuple:
 
 
 def cmd_raccogli(argv) -> int:
+    cartella = giro_corrente(argv)
     if argv:
-        raise Errore("raccogli non vuole argomenti")
-    cartella = giro_corrente()
+        raise Errore("raccogli vuole solo --giro NOME")
     giro = leggi_json(cartella / "giro.json", {})
     testo = []
     for file in sorted(cartella.glob("consegna-*.jsonl")):
@@ -459,6 +477,7 @@ def cmd_raccogli(argv) -> int:
 # --- aggiungi -------------------------------------------------------------------------------------
 
 def cmd_aggiungi(argv) -> int:
+    cartella = giro_corrente(argv)
     if not argv or argv[0].startswith("-"):
         raise Errore("aggiungi vuole l'hash di un item di items.jsonl")
     h, opzioni, i = argv[0], {}, 1
@@ -467,7 +486,6 @@ def cmd_aggiungi(argv) -> int:
             raise Errore(f"opzione non prevista o senza valore: {argv[i]}")
         opzioni[argv[i][2:]] = argv[i + 1]
         i += 2
-    cartella = giro_corrente()
     voce = next((v for v in jsonl(cartella / "items.jsonl") if v.get("hash") == h), None)
     if voce is None:
         raise Errore(f"{h}: non è un item di questo giro (items.jsonl)")
@@ -509,10 +527,19 @@ def cmd_aggiungi(argv) -> int:
 
 # --- chiudi ---------------------------------------------------------------------------------------
 
+def piu_avanti(cursore, inizio: str) -> bool:
+    """Vero se il cursore è di un giro più recente, già chiuso: quello aperto prima non lo riporta indietro. Un
+    cursore che non è una data, o nel futuro, si riscrive."""
+    try:
+        return datetime.fromisoformat(inizio) < datetime.fromisoformat(cursore) <= datetime.now()
+    except (TypeError, ValueError):
+        return False
+
+
 def cmd_chiudi(argv) -> int:
+    cartella = giro_corrente(argv)
     if argv:
-        raise Errore("chiudi non vuole argomenti")
-    cartella = giro_corrente()
+        raise Errore("chiudi vuole solo --giro NOME")
     giro = leggi_json(cartella / "giro.json", {})
     raccolta = leggi_json(cartella / "raccolta.json")
     if raccolta is None:
@@ -530,7 +557,8 @@ def cmd_chiudi(argv) -> int:
     if stato is None:
         raise Errore(f"{cursori.FILE} non si legge: nessun cursore avanzato")
     for nome in avanzate:
-        stato["cursori"][nome] = giro["inizio"]
+        if not piu_avanti(stato["cursori"].get(nome), giro["inizio"]):
+            stato["cursori"][nome] = giro["inizio"]
     if avanzate:
         cursori.salva(stato)
     items = jsonl(cartella / "items.jsonl")

@@ -23,14 +23,14 @@ parte solo dopo il sì della persona, e nessun file si cancella: si sposta, o re
 ## Parte 1 — Arturo regge?
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/hooks/controlla-config.py ~/.claude; echo "config rc=$?"
-python3 ${CLAUDE_PLUGIN_ROOT}/hooks/deriva.py ~/.claude
+python3 "${CLAUDE_PLUGIN_ROOT}/hooks/controlla-config.py" ~/.claude; echo "config rc=$?"
+python3 "${CLAUDE_PLUGIN_ROOT}/hooks/deriva.py" ~/.claude
 head -3 "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/cache/banchi-ultimo-esito.txt" 2>/dev/null || echo "banchi: nessun esito salvato"
 # I FAIL e i WARN stanno anche nelle prime righe: tail li tagliava (DIA-4).
-bash ${CLAUDE_PLUGIN_ROOT}/skills/system-audit/audit.sh 2>&1 | grep -E '^(FAIL|WARN) |^Totali:'
+bash "${CLAUDE_PLUGIN_ROOT}/skills/system-audit/audit.sh" 2>&1 | grep -E '^(FAIL|WARN) |^Totali:'
 claude doctor 2>&1 | tail -20
 # La scansione dei segreti dei commit: la guardia stessa prova la sua lettura in questa cartella e dice la causa.
-git rev-parse --git-dir >/dev/null 2>&1 && python3 ${CLAUDE_PLUGIN_ROOT}/hooks/commit-secret-gate.py --prova 2>&1 | tail -1
+git rev-parse --git-dir >/dev/null 2>&1 && python3 "${CLAUDE_PLUGIN_ROOT}/hooks/commit-secret-gate.py" --prova 2>&1 | tail -1
 ```
 
 - `CONFIG ROTTA` o un FAIL dell'audit: le guardie possono essere spente. È la prima cosa da
@@ -49,7 +49,7 @@ git rev-parse --git-dir >/dev/null 2>&1 && python3 ${CLAUDE_PLUGIN_ROOT}/hooks/c
   non girano, col plugin e col clone. Dillo prima del resto.
 - Un'altra riga `DERIVA:`: col clone la persona ha cambiato file di Arturo. Non è un errore. Diglielo,
   e ricorda che `/aggiorna personale` mette da parte le sue modifiche ai comandi.
-- Le aggiunte della persona ai comandi: `python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo personale elenco`. Una riga
+- Le aggiunte della persona ai comandi: `python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" personale elenco`. Una riga
   `Senza comando` nomina i file di `personale/` di un comando uscito da Arturo: nessuno li legge
   più. Un file con il nome di una skill di Arturo (come `personale/humanizer.md`, la voce della persona)
   non compare mai lì: è vivo. Mostrali alla persona: decide lei se tenerli altrove o cancellarli.
@@ -73,7 +73,7 @@ git rev-parse --git-dir >/dev/null 2>&1 && python3 ${CLAUDE_PLUGIN_ROOT}/hooks/c
 **I todo.** L'archivio deve essere leggibile:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo todo --json | PYTHONIOENCODING=utf-8 python3 -c 'import json,sys; v=json.load(sys.stdin); print("archivio leggibile, avvisi:", len(v["avvisi"])); [print("avviso:", a) for a in v["avvisi"]]'
+python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" todo --json | PYTHONIOENCODING=utf-8 python3 -c 'import json,sys; v=json.load(sys.stdin); print("archivio leggibile, avvisi:", len(v["avvisi"])); [print("avviso:", a) for a in v["avvisi"]]'
 ```
 
 Riporta ogni avviso con le sue parole: una riga illeggibile, un evento per un todo che non
@@ -120,7 +120,7 @@ dalla sessione dopo. Se il pannello manca e il mod è caricato, guarda se `dafar
 ## Parte 2 — Lo stato del progetto
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo contesto "<progetto>"; echo "rc=$?"
+python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" contesto --anteprima "<progetto>"; echo "rc=$?"
 ```
 
 Con `rc=2` il progetto non c'è: proponi i nomi simili che stampa e fermati. Dal contesto
@@ -131,8 +131,8 @@ Poi due controlli sugli handoff, in sola lettura:
 
 ```bash
 H=$(ls -t ${CLAUDE_CONFIG_DIR:-~/.claude}/data/handoffs/<slug>/HANDOFF_*.md 2>/dev/null | head -1)
-[ -n "$H" ] && { bash ${CLAUDE_PLUGIN_ROOT}/bin/handoff-gate.sh "$H"; echo "gate rc=$?"; } || echo "nessun handoff"
-python3 ${CLAUDE_PLUGIN_ROOT}/bin/index-rigenera.py --dry-run --diff; echo "indice rc=$?"
+[ -n "$H" ] && { bash "${CLAUDE_PLUGIN_ROOT}/bin/handoff-gate.sh" "$H"; echo "gate rc=$?"; } || echo "nessun handoff"
+python3 "${CLAUDE_PLUGIN_ROOT}/bin/index-rigenera.py" --dry-run --diff; echo "indice rc=$?"
 ```
 
 Un gate rosso vuol dire un handoff con la tabella dei todo rotta. Un `LINK MORTO` vuol dire
@@ -147,7 +147,7 @@ dicono dove stanno i file del lavoro. Gli handoff più vecchi non contano: un fi
 tolto non è un file perso. Controlla che ci siano ancora:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo diagnosi percorsi "<progetto>"; echo "rc=$?"
+python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" diagnosi percorsi "<progetto>"; echo "rc=$?"
 ```
 
 Ogni riga `MANCA:` è un file che l'ultimo handoff o il `CLAUDE.md` danno per esistente, e non c'è
@@ -162,7 +162,7 @@ handoff vecchio non si riscrive: la correzione va nel prossimo.
 I file di un progetto finiscono sparsi: in Download, sulla Scrivania, fuori dal repo. Trovali:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo diagnosi materiali "<progetto>"; echo "rc=$?"
+python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" diagnosi materiali "<progetto>"; echo "rc=$?"
 ```
 
 Per ogni file lo script propone un destino, con le stesse regole di `/fine`:

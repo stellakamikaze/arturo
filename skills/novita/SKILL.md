@@ -16,7 +16,7 @@ Gli aggiornamenti di Arturo arrivano da `upstream` se l'utente ha un repository 
 ```bash
 # Col plugin ~/.claude non è il repository di Arturo: il rilascio nuovo si legge dal catalogo firmato.
 if [ -n "${ARTURO_CODICE:-}" ] && [ "$(cd "$ARTURO_CODICE" 2>/dev/null && pwd -P)" != "$(cd ~/.claude 2>/dev/null && pwd -P)" ]; then
-  VERIFICA=$(python3 ${CLAUDE_PLUGIN_ROOT}/bin/aggiornamenti.py plugin --verifica 2>&1); rc=$?
+  VERIFICA=$(python3 "${CLAUDE_PLUGIN_ROOT}/bin/aggiornamenti.py" plugin --verifica 2>&1); rc=$?
   case "$rc:$VERIFICA" in
     0:*"GIÀ AGGIORNATO"*) echo "Aggiornamenti di Arturo non ancora applicati: 0 (col plugin)" ;;
     0:*"DA RIMETTERE"*) echo "Aggiornamenti di Arturo non ancora applicati: 0 (col plugin). La copia del plugin non è come il rilascio firmato: /aggiorna la rimette" ;;
@@ -27,7 +27,7 @@ else
 SRC=$(git -C ~/.claude remote get-url upstream >/dev/null 2>&1 && echo upstream || echo origin)
 git -C ~/.claude fetch --quiet --tags "$SRC" main 2>/dev/null
 # Conta solo fino all'ultimo tag firmato: i commit di main dopo il tag non si applicano.
-if TAG=$(python3 ${CLAUDE_PLUGIN_ROOT}/bin/aggiornamenti.py firmato); then
+if TAG=$(python3 "${CLAUDE_PLUGIN_ROOT}/bin/aggiornamenti.py" firmato); then
   BEHIND=$(git -C ~/.claude rev-list --count "HEAD..$TAG" 2>/dev/null || echo 0)
   echo "Aggiornamenti di Arturo da $SRC non ancora applicati: ${BEHIND:-0} (fino al rilascio firmato $TAG)"
 fi
@@ -36,7 +36,7 @@ fi
 
 Se è indietro, spiega che c'è un rilascio firmato non ancora installato. Di solito si installa da
 solo alla chiusura della sessione. Se lo vuole subito, o l'avvio dice "serve /aggiorna", proponi
-**`/aggiorna`**: gli mostra cosa cambia e lo applica dopo il suo sì. `/novita` non scarica niente da solo. Se compare `POSSIBILE COMPROMISSIONE`, non proporre `/aggiorna`: diglielo con le
+**`/aggiorna`**: la installa, e a chi ha scelto gli aggiornamenti a mano mostra prima cosa arriva. `/novita` non scarica niente da solo. Se compare `POSSIBILE COMPROMISSIONE`, non proporre `/aggiorna`: diglielo con le
 parole "possibile compromissione: non aggiornare, segnala a chi mantiene Arturo". Se compare
 `FIRMA NON VERIFICABILE`, il suo computer non sa controllare la firma: digli di aggiornare git e
 OpenSSH, e che non è un problema di sicurezza.
@@ -48,7 +48,7 @@ Le novità vivono in `${CLAUDE_PLUGIN_ROOT}/NOVITA.md` (entry in ordine inverso,
 ```bash
 VISTE="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/session-env/novita-viste"
 VECCHIA=$(cat "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/session-env/novita-vista" 2>/dev/null || echo "")
-grep '^## ' ${CLAUDE_PLUGIN_ROOT}/NOVITA.md 2>/dev/null | sed 's/^## //' | while IFS= read -r ENTRY; do
+grep '^## ' "${CLAUDE_PLUGIN_ROOT}/NOVITA.md" 2>/dev/null | sed 's/^## //' | while IFS= read -r ENTRY; do
   DATA=$(printf '%s' "$ENTRY" | grep -oE '^[0-9]{4}-[0-9]{2}-[0-9]{2}')
   if { [ -n "$VECCHIA" ] && [ -n "$DATA" ] && [[ ! "$DATA" > "$VECCHIA" ]]; } || grep -qxF "$ENTRY" "$VISTE" 2>/dev/null; then
     echo "vista:     $ENTRY"
@@ -69,7 +69,7 @@ Per ogni entry non vista, **una per volta**:
 
 1. **La sua segnalazione, se c'è.** Se l'entry cita una "segnalazione n. X" mandata da questa persona,
    la prima frase lo dice: "è uscita la correzione della tua segnalazione n. X". Le sue segnalazioni e i
-   loro numeri: `python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo segnala stato`, lanciato una volta all'inizio del racconto.
+   loro numeri: `python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" segnala stato`, lanciato una volta all'inizio del racconto.
 2. **Il diagramma, se c'è.** Un blocco di codice aperto con ` ```diagramma ` si mostra così com'è, intero e
    prima del racconto, dentro un blocco di codice: è l'unica parte dell'entry che non racconti a parole.
    Poi una frase che dice dove si trova la persona nel disegno.

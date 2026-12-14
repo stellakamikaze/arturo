@@ -18,7 +18,7 @@ argument-hint: "[giorni, di default 30]"
 La persona chiede ad Arturo di guardare come lo ha usato e di proporre cosa migliorare. Lo script estrae e
 conta. Il giudizio lo dai tu. Chi ti parla **potrebbe non essere una persona tecnica**: parla semplice.
 
-`A` è il comando di Arturo (`python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo`; col plugin `python3 "$ARTURO_CODICE/bin/arturo"`).
+`A` è il comando di Arturo (`python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo"`; col plugin `python3 "$ARTURO_CODICE/bin/arturo"`).
 `S` è una cartella nuova nello scratchpad della sessione (il percorso sta nel prompt di sistema).
 
 ## 0. Chi la chiede

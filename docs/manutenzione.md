@@ -197,6 +197,9 @@ Una modifica è pronta per il rilascio quando passano tutte e quattro le cose:
    python3 bin/impacchetta.py --verifica ../arturo-plugin --firmato && git push origin plugin "plugin-$V" catalogo
    ```
 
+   `--uscita` riscrive solo una cartella vuota o un pacchetto di Arturo, cioè con `plugin.json` a nome arturo e il
+   MANIFEST. Su ogni altra cartella si ferma senza toccarla.
+
    Con `--firma` il pacchetto nasce dal tag `$V` con `git archive`, non dall'albero di lavoro: un file non
    salvato o una modifica di un'altra sessione non entrano nel MANIFEST firmato (finding 112). Il push parte
    solo dopo `verify-tag` del tag del plugin e la verifica del pacchetto con la firma obbligatoria.
@@ -327,7 +330,7 @@ Arturo manda una telemetria accesa di default (README, Impegni), che serve a mig
   `[problema]`, `[proposta]` o `[integrazione]`.
 - **Lo sportello (4/11/2026, #3925).** Chi segnala riceve col numero un codice (la ricevuta) e legge con
   `/segnala stato` lo stato e la risposta che chi mantiene Arturo scrive. Si risponde dal Mac con il token del
-  riepilogo: `python3 $ARTURO_CODICE/scripts/arturo-contributi.py elenco`, `mostra N` (testo, pacchetto tecnico,
+  riepilogo: `python3 "$ARTURO_CODICE/scripts/arturo-contributi.py" elenco`, `mostra N` (testo, pacchetto tecnico,
   seguiti) e `rispondi N --stato S --testo FILE [--versione V] --conferma`. Gli stati: `ricevuta`, `serve-info`
   (la persona risponde con `segnala seguito`), `in-lavoro`, `chiusa`, `rifiutata`. La risposta la legge chi ha
   segnalato: si scrive per lei. Seguito e ritiro suonano su Telegram col solo numero. Il pacchetto tecnico si

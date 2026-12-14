@@ -33,7 +33,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(os.path.realpath(__file__)).parent))
-from radici import radice_arturo, radice_orsa  # noqa: E402
+from radici import in_orsa, radice_arturo, radice_orsa  # noqa: E402
 
 LIMITE = 6000
 LIMITE_SEZIONE = 1500
@@ -129,7 +129,7 @@ def promemoria(nome: str, file: Path) -> str:
              f"riga per riga, sì o no, e una riga che dice no ferma la consegna:\n{lista}")
     attrezzi = sezione(testo, "Attrezzi")
     if attrezzi:
-        fuori += f"\nATTREZZI della skill, in ~/.claude/skills/{nome}/ (si usano prima di costruirne di nuovi):\n{attrezzi}"
+        fuori += f"\nATTREZZI della skill, in {in_orsa(f'~/.claude/skills/{nome}')}/ (si usano prima di costruirne di nuovi):\n{attrezzi}"
     return fuori
 
 
@@ -156,8 +156,8 @@ def legge_da_sola(nome: str) -> bool:
 
 
 def messaggio(nome: str, testo: str) -> str:
-    testa = (f"PERSONALE: la skill {nome} di Arturo ha aggiunte della persona in ~/.claude/personale/{nome}.md. "
-             "Applicale insieme alla skill. Freni e guardie di Arturo valgono sopra di loro.")
+    testa = (f"PERSONALE: la skill {nome} di Arturo ha aggiunte della persona in "
+             f"{in_orsa(f'~/.claude/personale/{nome}.md')}. Applicale insieme alla skill. Freni e guardie di Arturo valgono sopra di loro.")
     if len(testo) > LIMITE:
         testo = testo[:LIMITE].rstrip() + "\n\n[...] Il resto è nel file: leggilo prima di cominciare."
     return f"{testa}\n\n{testo.strip()}"

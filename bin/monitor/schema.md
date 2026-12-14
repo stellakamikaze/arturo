@@ -4,7 +4,7 @@ Ogni ponte consegna a /monitor **righe JSON**, una per riga, senza prosa in mezz
 valida, aggiunge il fingerprint e scarta le righe fuori schema dicendo il perché.
 
 ```bash
-python3 $ARTURO_CODICE/bin/monitor/righe.py consegna.jsonl > valide.jsonl
+python3 "$ARTURO_CODICE/bin/monitor/righe.py" consegna.jsonl > valide.jsonl
 ```
 
 ## Riga item: una cosa da fare

@@ -28,7 +28,7 @@ Ogni cosa ricordata è una nota: un file di testo con poche righe in testa e il 
   Claude. `arturo memoria scheda <progetto>` te la mostra.
 - Se chiudi una sessione senza `/fine`, Arturo salva da solo cosa stavi facendo: le ultime richieste,
   l'ultima risposta di Claude, i file scritti e il lavoro rimasto aperto. Non usa Claude e non decide niente:
-  legge solo la conversazione. Una richiesta o una risposta con dentro una password non viene copiata. Al
+  legge solo la conversazione, e salta quello che vi dite durante `/setup`. Una richiesta o una risposta con dentro una password non viene copiata. Al
   prossimo `/inizio` lo vedi in cima, e il primo `/fine` lo completa senza farne un doppione. Una sessione senza
   richieste né file non lascia niente, e a memoria spenta il salvataggio non parte.
 - Vale anche fuori da un progetto, per esempio dalla home o da una cartella di documenti. Quei lavori stanno in
@@ -40,7 +40,8 @@ Ogni cosa ricordata è una nota: un file di testo con poche righe in testa e il 
 - A fine sessione `/fine` salva da solo le note nuove, senza chiederti niente, e nella chiusura te
   le elenca: "Ho ricordato: 1. … 2. …". Se una non ti serve, scrivi "togli" e il numero: la nota va
   nell'archivio (`data/memory/_archive/`), non viene cancellata. Se una nota nuova parla di una cosa
-  già ricordata, `/fine` aggiorna quella che c'è invece di scriverne un'altra. Una nota delle sessioni
+  già ricordata, `/fine` aggiorna quella che c'è invece di scriverne un'altra. Il numero vale per la finestra dove
+  l'hai letto: in un'altra, Arturo non toglie niente e ti elenca i nomi. Una nota delle sessioni
   precedenti la togli con `arturo memoria togli <nome>`.
 - Una volta a settimana `/fine` fa l'igiene della memoria (`arturo memoria igiene`). Una nota che
   Arturo non propone a Claude da 90 giorni diventa dormiente: lo segna una riga in testa, il file non
@@ -198,4 +199,7 @@ vanno lì, come le tue.
 - `~/.claude/data/memoria/ultima-igiene`: il giorno dell'ultima igiene, da cui `/fine` conta la settimana.
 
 Nessuno di questi file entra nel repository di Arturo, e `/fine` non li salva nemmeno sul tuo
-GitHub privato.
+GitHub privato. C'è un'eccezione, e vale solo se hai scelto il ramo sync: lì il registro delle proposte
+(`.melchior-access.log.d/`) va sul tuo GitHub privato con le note. Dentro ci sono il nome della nota, l'ora e il
+nome del computer. Serve a contare l'uso su tutti i tuoi computer: senza, una nota che usi solo sull'altro
+risulterebbe dormiente. I dettagli sono in [`ramo-sync.md`](ramo-sync.md).

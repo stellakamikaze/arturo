@@ -29,9 +29,10 @@ passi, carica `prompt-master` col tool `Skill` e mostra il brief. Poi parti senz
 Il contesto stampa `rotazione: sì` quando la sessione l'ha aperta il mod `rotazione`, dopo un
 `/fine --rotazione`: la persona non ha scritto niente e il lavoro continua da solo.
 - FASE 0 e FASE 1 restano intere: sync, contesto, altre sessioni, worktree.
-- La ripartenza è una riga: "Ripreso <progetto> · <step N+1 di M, se c'è un piano> · <compito>". Niente
+- La ripartenza è una frase completa, col progetto, il compito e, se c'è un piano, il passo: "Riprendo il libro
+  dal terzo passo su cinque: rileggo il capitolo tre con le note dell'editor". Niente
   elenco dei todo e niente "Da allora", salvo un fatto che cambia il lavoro (commit di un'altra sessione,
-  conflitto, scadenza arrivata): quello va in una seconda riga. I FACCIO IO FERMI della FASE 1 stanno
+  conflitto, scadenza arrivata): quello va in una seconda frase. I FACCIO IO FERMI della FASE 1 stanno
   anche loro in una riga sola, con ID e giorni: la rotazione è il caso in cui il compito nuovo li scavalca.
   L'avviso della terza sessione aperta non compare: la rotazione non apre una sessione in più.
   Nemmeno la domanda dell'intervista o la proposta di uno spazio: in rotazione nessuno risponde, e
@@ -39,10 +40,10 @@ Il contesto stampa `rotazione: sì` quando la sessione l'ha aperta il mod `rotaz
 - Se l'handoff ha la riga `- Piano: <percorso>`, leggi il piano e prendi lo step dopo quello fatto.
 - `prompt-master` in rotazione non si carica: il brief pieno l'ha avuto lo step prima, e la skill si carica al
   primo messaggio vero della persona. La ripartenza porta solo la riga "Brief: <compito>". Poi parti subito.
-- A compito chiuso vale di nuovo `/fine --rotazione`, e il giro riparte; se il passo dopo chiede la persona, la
-  domanda viaggia con `--in-attesa`.
+- A compito chiuso vale di nuovo `/fine --rotazione`, e il giro riparte; se resta solo una domanda alla persona, la
+  sessione resta aperta e ruota dopo la risposta.
 - Con la riga `in attesa: <domanda>` non parti: la sessione di prima ha fatto una domanda alla persona dopo
-  la rotazione, e la risposta non è arrivata (segnalazione n. 65). La ripartenza è la riga "Ripreso…" e
+  la rotazione, e la risposta non è arrivata (segnalazione n. 65). La ripartenza è la frase "Riprendo…" e
   sotto la domanda, con le parole di risposta in grassetto. Aspetti la risposta prima di ogni lavoro.
 
 ## Partenza rapida
@@ -75,7 +76,7 @@ repository della persona (`/setup` FASE 7), sincronizza la config da lì. Col sa
 fuori (`dangerouslyDisableSandbox`), come la coda di `/fine`: il fetch scrive in `~/.claude/.git`.
 
 ```bash
-bash ${CLAUDE_PLUGIN_ROOT}/bin/sync-config.sh
+bash "${CLAUDE_PLUGIN_ROOT}/bin/sync-config.sh"
 ```
 
 Se l'ultima riga stampa `CONFIG ROTTA`, fermati: spiega all'utente il problema in parole
@@ -101,7 +102,7 @@ privata di `SECURITY.md`: `/segnala` si ferma sui temi di sicurezza.
 per ognuno mette da parte le modifiche non salvate, scarica, e le rimette al loro posto.
 
 ```bash
-bash ${CLAUDE_PLUGIN_ROOT}/bin/sync-progetti.sh; echo "rc=$?"
+bash "${CLAUDE_PLUGIN_ROOT}/bin/sync-progetti.sh"; echo "rc=$?"
 ```
 
 Con `rc=1` almeno un progetto ha un pull fallito, uno stash in conflitto o file in conflitto:
@@ -119,7 +120,7 @@ script trova il progetto nelle prime parole e il nome resta pulito. Senza nome u
 # può contenere virgolette, # e $(...), e la shell li taglierebbe o li eseguirebbe.
 # Nessun altro comando sulla riga dell'heredoc: in una sessione isolata in un worktree la guardia di
 # Claude Code rifiuta "<<'X'; echo" (#6505). Il codice d'uscita lo dice il tool: senza "Exit code" vale 0.
-python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo contesto --stdin <<'ARGOMENTI'
+python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" contesto --stdin <<'ARGOMENTI'
 $ARGUMENTS
 ARGOMENTI
 ```
@@ -130,7 +131,8 @@ persona corregge subito se intendeva un altro progetto. `FILONI NOTI` elenca i f
 handoff del progetto.
 
 Lo script legge e non scrive niente. Calcola lo slug del progetto come `/fine`: quello della scheda che nomina
-la cartella, altrimenti il nome della cartella (da un worktree, il repository principale)
+la cartella, altrimenti il nome della cartella (da un worktree, il repository principale; da una sottocartella
+senza git, la cartella del progetto)
 `basename | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g'`, così
 ritrova gli handoff e i todo della cartella. Stampa, in quest'ordine:
 - `PROGETTO` e la riga `cartella:` (il percorso, oppure `nessuna`);
@@ -164,7 +166,7 @@ Con l'uscita 0 entra nella cartella della riga `cartella:` con `cd "<cartella>"`
 `/fine` lavorano lì. Con `cartella: nessuna` il progetto vive solo negli handoff o nei todo:
 resta dove sei.
 
-Dopo il `cd` lancia `python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo scoperta impronta`: prende l'impronta dei file di testo
+Dopo il `cd` lancia `python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" scoperta impronta`: prende l'impronta dei file di testo
 del progetto, e `/fine` la confronta per vedere le modifiche fatte a mano (la Scoperta). La sua riga non
 va nella ripartenza.
 
@@ -174,7 +176,9 @@ scrivere `/add-dir <cartella>`, o di riaprire Claude Code da lì. Fino ad allora
 in `/fine`, comincia con `cd "<cartella>" &&`: senza, `arturo todo --progetto .` e lo slug di
 `/fine` prendono la cartella di partenza (segnalazione n. 37, 30/10/2026).
 
-- **Pull.** Se il progetto ha un remote, aggiornalo senza riscrivere la storia:
+- **Pull.** Prima guarda "Altre sessioni", qui sotto: con un'altra sessione nella stessa cartella il pull e il riporto dei
+  rami cambiano i file sotto il suo lavoro. Lì fai solo `git fetch`, entri nel worktree e da dentro lanci
+  `git merge --ff-only origin/<ramo>`. Altrimenti, se il progetto ha un remote, aggiornalo senza riscrivere la storia:
 
   ```bash
   git remote 2>/dev/null | grep -q . && { GIT_TERMINAL_PROMPT=0 git pull --ff-only 2>&1 || echo "Pull non riuscito: il progetto e il remote hanno storie diverse. Non ho toccato niente."; }
@@ -240,13 +244,14 @@ col nome nuovo:
 BASE="${PROJECTS_BASE:-$HOME/Documents/ClaudeCode}"
 case "$BASE" in "~"*) BASE="$HOME${BASE#\~}" ;; esac   # la tilde fra virgolette non si espande (segnalazione n. 19)
 NOME="nome-del-progetto"   # minuscole e trattini, come lo slug della FASE 1
-mkdir -p "$BASE/$NOME" && cd "$BASE/$NOME" && git init -q -b main
-printf '.DS_Store\nnode_modules/\n*.log\n.env\n' > .gitignore
+mkdir -p "$BASE/$NOME" && cd "$BASE/$NOME" && git init -q -b main &&
+  { [ -e .gitignore ] || printf '.DS_Store\nnode_modules/\n*.log\n.env\n' > .gitignore; }
 ```
 
-Scrivi un `CLAUDE.md` breve: cosa è il progetto in due righe, e una sezione "Materiali" con i
+Se il blocco fallisce, fermati e dillo: la cartella del progetto non c'è. Se la cartella aveva già un `CLAUDE.md`, non
+riscriverlo. Altrimenti scrivi un `CLAUDE.md` breve: cosa è il progetto in due righe, e una sezione "Materiali" con i
 percorsi dei file che stanno fuori dal repo (all'inizio può essere vuota). Poi il primo commit, con l'identità di Git scelta da `/setup`:
-`bash ${CLAUDE_PLUGIN_ROOT}/bin/identita-git.sh . && git add .gitignore CLAUDE.md && git commit -q -m "inizio del progetto"`. Gli handoff non entrano
+`bash "${CLAUDE_PLUGIN_ROOT}/bin/identita-git.sh" . && git add .gitignore CLAUDE.md && git commit -q -m "inizio del progetto"`. Gli handoff non entrano
 mai nel repo del progetto.
 
 Se lo script stampa `AVVISO`, il commit parte con l'identità automatica di Git: riporta la riga nella
@@ -284,16 +289,16 @@ il confronto e il pannello.
 # Le letture partono insieme e il comando aspetta la più lenta: con una fonte esterna dei task ognuna
 # può aspettare la rete fino a 90 s (#6368). Il progetto è quello della cartella (FASE 1 ci è entrata),
 # calcolato dalla CLI come per "ricordami di…".
-python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo apertura
+python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" apertura
 ```
 
-Poi lancia `python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo todo scadi`: scarta i todo di Claude fermi da più di 30 giorni,
+Poi lancia `python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" todo scadi`: scarta i todo di Claude fermi da più di 30 giorni,
 in tutti i progetti, col motivo "scaduto". Restano quelli con una data davanti, e quelli in "più avanti" fino a
 90 giorni. I todo della persona non scadono. Se la riga dice "Scaduti", riporta nel "Da allora" ogni titolo col
 suo progetto: `arturo todo riprendi ID` ne riapre uno.
 
-**Il lunedì** lancia anche `python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo todo settimana`
-e `python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo todo decisioni`. `settimana` tiene in "settimana" al massimo 15 todo della persona:
+**Il lunedì** lancia anche `python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" todo settimana`
+e `python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" todo decisioni`. `settimana` tiene in "settimana" al massimo 15 todo della persona:
 i più fermi senza scadenza vicina passano in "più avanti", e `arturo todo su ID` ne riporta uno. `decisioni`
 elenca i suoi todo da decidere, scaduti o fermi da 45 giorni, al massimo 10. Mostrali prima della ripartenza in
 un solo elenco numerato: titolo, progetto, motivo. L'ultima riga chiede **tieni 1 4 · scarta 2 · rimanda il
@@ -309,7 +314,7 @@ Le sezioni escono in quest'ordine:
   che vedi, e la riga li legge da `claude plugin list --json`.
 
 1. Per ogni todo aperto del progetto, verifica se un commit recente lo ha già completato. Se sì,
-   chiudilo con `python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo todo fatto ID --titolo-atteso="titolo"` e dillo
+   chiudilo con `python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" todo fatto ID --titolo-atteso="titolo"` e dillo
    alla persona nel "Da allora". I todo di "generale" non si confrontano con il git log del progetto.
 2. Un item della tabella `## Task Pendenti` senza ID e senza todo (handoff di una versione
    precedente) diventa un todo con `arturo todo aggiungi`. Un todo già chiuso non si ricrea. Con
@@ -399,7 +404,7 @@ Perché è fatta così:
   rilancia. Se l'uscita dice "voci oltre il tetto", di' alla persona quante voci non arrivano alla checklist. Non vale per il Modo rotazione e per la ripartenza breve di "Con un compito", che non hanno
   l'elenco numerato. `id` è il numero del todo, oppure `null` per una riga senza todo.
   ```bash
-  python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo ripartenza scrivi <<'RIPARTENZA'
+  python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" ripartenza scrivi <<'RIPARTENZA'
   {"progetto": "<progetto>", "titolo": "<la riga del titolo>",
    "filoni": [{"nome": "<filone>", "voci": [{"n": 1, "id": 5, "testo": "<todo>", "marca": "<marca>", "sotto": "<riga sotto o vuoto>"}]}],
    "partenza": {"n": 1, "motivo": "<il motivo di Da dove partirei>"}}

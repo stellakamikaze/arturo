@@ -4,10 +4,14 @@ Col plugin il codice di Arturo sta nella cartella dei plugin di Claude Code, e `
 cartella della persona, non un repo di Arturo: è giusto così, e il resto della FASE 0 sul clone non vale.
 
 Prima di andare avanti applica le impostazioni che un plugin non può portare (permessi, `env`, barra in basso, stile):
-- mostra le voci che `stato` elenca e chiedi conferma, perché cambiano `~/.claude/settings.json`;
-- col sì lancia `python3 $ARTURO_CODICE/bin/arturo impostazioni applica`. La prima volta salva una copia in
+- prima del sì di' cosa cambia per la persona, con le righe che `stato` stampa. In quest'ordine: cosa farai senza
+  chiederle il sì (`permissions.allow`, per gruppi: leggere, scrivere e spostare file, cercare e leggere sul web, usare
+  il browser, i comandi), la modalità auto, cosa non potrai fare (`permissions.deny`: quante regole e i tre gruppi
+  più importanti), la barra, la lingua e lo stile. Offri l'elenco intero e lo mostri se lo vuole. Poi chiedi conferma,
+  perché cambia `~/.claude/settings.json`;
+- col sì lancia `python3 "$ARTURO_CODICE/bin/arturo" impostazioni applica`. La prima volta salva una copia in
   `settings.json.prima-di-arturo`, e il file di blocco `data/arturo-impostazioni.lock` ricorda cosa ha
-  scritto Arturo: un aggiornamento cambia solo quelle voci;
+  scritto Arturo e cosa la persona aveva già: un aggiornamento cambia solo quelle voci;
 - una riga `TENUTA: <voce>` dice che la persona aveva già quella voce (la barra in basso, la lingua, lo
   stile) e che resta la sua: dillo in una frase. Se vuole quella di Arturo: `applica --di-arturo <voce>`;
 - una riga `DA DECIDERE: <voce>` dice che la persona e Arturo hanno valori diversi (permessi, sandbox, `env`).

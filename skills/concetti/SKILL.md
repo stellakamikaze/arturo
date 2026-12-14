@@ -62,7 +62,7 @@ toccare l'originale.
 **Le tue modifiche e gli aggiornamenti.** Arturo si aggiorna, e un aggiornamento riscrive i suoi
 file. Le tue aggiunte ai comandi stanno in file tuoi, che gli aggiornamenti non toccano. La
 sicurezza e il funzionamento restano comuni a tutti; il gusto è tuo.
-In Arturo: `python3 ${CLAUDE_PLUGIN_ROOT}/bin/arturo personale elenco` mostra le tue aggiunte. Una skill fatta
+In Arturo: `python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" personale elenco` mostra le tue aggiunte. Una skill fatta
 con `/creaskill`, con un nome nuovo, resta tua.
 
 **Subagent e modelli più economici.** Un subagent è un aiutante che la sessione manda a fare un

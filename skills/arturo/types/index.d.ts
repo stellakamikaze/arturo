@@ -91,6 +91,9 @@ export type Esito = { testo: string; ok: boolean }
 export type Deriva = {
   // false quando la config non ha un riferimento ad Arturo con cui confrontarsi (niente da dire).
   misurata: boolean
+  // Solo col plugin: l'esito della firma (hooks/fiducia.py) e "manca" se /setup non ha ancora applicato le impostazioni.
+  firma?: string
+  setup?: string
   file: string[]
   guardie: string[]
   hook: string[]
