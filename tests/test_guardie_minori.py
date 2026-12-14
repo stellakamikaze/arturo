@@ -576,7 +576,7 @@ def test_r23(repo: Path) -> None:
         for comando in ("gws gmail +send --to a@example.org --subject x --body y", "whatsapp-send ciao"):
             parte = motivo("comms-guard.py", comando)
             assert "parte subito" in parte and "scegli No" in parte, f"R23 l'invio non dice l'effetto: {parte!r}"
-        copre = motivo("block-dangerous.py", f"cp {cartella / 'bozza.md'} {cartella / 'tesi.md'}")
+        copre = motivo("block-dangerous.py", f"cp {cartella.as_posix()}/bozza.md {cartella.as_posix()}/tesi.md")
         assert "tesi.md" in copre and "Col sì perdi" in copre and "scegli No" in copre, f"R23 sovrascrittura: {copre!r}"
     for rel in ("settings.json", "hooks/bash-dispatcher.sh", "hooks/dispatcher.py"):
         testo = (repo / rel).read_text(encoding="utf-8")
