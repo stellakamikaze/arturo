@@ -161,7 +161,7 @@ def test_cc08(repo: Path) -> None:
     assert "è la segnalazione n. 42" in testo and "in attesa" not in testo, \
         f"CC08 la copia della segnalazione partita in differita non ha il numero: {testo!r}"
     seg = read(repo / "bin" / "segnala.py")
-    assert seg.count("adesso:%Y-%m-%d_%H%M%S") >= 2, "CC08 file in attesa e copia non hanno lo stesso nome"
+    assert seg.count('f"{nome}.') == 2 and seg.count("adesso:%Y-%m-%d_%H%M%S") == 1, "CC08 file in attesa e copia non hanno lo stesso nome"
 
 
 def test_cc09(repo: Path) -> None:
