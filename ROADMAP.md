@@ -1,6 +1,6 @@
 # La strada di Arturo
 
-Aggiornata il 2026-12-12
+Aggiornata il 2026-12-14
 
 Questa pagina dice su cosa lavora Arturo adesso, cosa viene dopo e cosa aspetta una decisione. La aggiorna chi mantiene Arturo, a ogni giro di lavoro. Le versioni uscite e le loro novità stanno in `NOVITA.md`. Ogni blocco ha il numero della versione con cui esce: oggi Arturo è alla 0.2, e la 1.0 sarà il rilascio pubblico. Ogni voce dice il suo strato: Protezione, Metodo, Memoria, Collegamenti, Scoperta e Orsa, oppure Ingresso e Misura, che servono a tutti (`docs/strati.md`).
 
@@ -265,6 +265,7 @@ Queste voci aspettano una scelta di chi mantiene Arturo. Il lavoro collegato par
 
 ## Uscito di recente
 
+- 14 dicembre 2026, versione 0.2.36: Arturo chiude e riprende un lavoro con frasi complete, i testi che mandi fuori partono dai tuoi testi, se resta solo una domanda per te la sessione non cambia, e Arturo si toglie con un comando.
 - 9 dicembre 2026, versione 0.2.32: il brief prima del lavoro diventa una scelta di Claude e la sessione ruota all'80% del contesto usato, la memoria porta al massimo tre note con la regola leggibile, e Arturo non passa più all'inglese a metà lavoro.
 - 7 dicembre 2026, versione 0.2.31: una notifica di sistema dice quale sessione ti aspetta, `/inizio` parte più in fretta e regge la sandbox, e due `/fine` nello stesso minuto scrivono due handoff.
 - 6 dicembre 2026, versione 0.2.30: il secondo giro della revisione di dicembre. Con una seconda configurazione di Claude Code Arturo resta in quella cartella, e le guardie chiudono altre falle.
