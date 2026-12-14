@@ -1625,13 +1625,41 @@ def test_y31(repo: Path) -> None:
         lab.chiudi()
 
 
+def test_y32(repo: Path) -> None:
+    """"togli 1" vale per l'annuncio di questa sessione (revisione del 13/12/2026, M13, #7523)."""
+    presenti(repo, "Y32")
+    lab = Lab(repo)
+    try:
+        mem = lab.claude / "data" / "memory" / "feedback"
+
+        def di(sid: str, *argomenti) -> subprocess.CompletedProcess:
+            return lab.arturo(*argomenti, env=dict(lab.env, CLAUDE_CODE_SESSION_ID=sid))
+
+        for sid in ("alfa", "beta"):
+            r = di(sid, "nota", "--tipo", "feedback", "--nome", f"nota-{sid}", "--descrizione", f"prova di {sid}",
+                   "--testo", f"Scritta da {sid}.")
+            assert r.returncode == 0, f"Y32 la nota di {sid} non si salva: {r.stderr}"
+            r = di(sid, "ricordate", "--annuncia")
+            assert r.returncode == 0 and f"nota-{sid}" in r.stdout, f"Y32 l'annuncio di {sid}: {r.stdout!r} {r.stderr}"
+        r = di("gamma", "togli", "1")
+        restano = sorted(p.stem for p in mem.glob("nota-*.md"))
+        assert r.returncode == 2 and "nota-beta" in r.stderr and restano == ["nota-alfa", "nota-beta"], \
+            f"Y32 una terza sessione toglie una nota col numero: rc={r.returncode} {r.stderr!r}, restano {restano}"
+        r = di("alfa", "togli", "1")
+        restano = sorted(p.stem for p in mem.glob("nota-*.md"))
+        assert r.returncode == 0 and restano == ["nota-beta"], \
+            f"Y32 la prima sessione toglie la nota di un'altra: rc={r.returncode} {r.stderr!r}, restano {restano}"
+    finally:
+        lab.chiudi()
+
+
 TESTS = {"Y01": test_y01, "Y02": test_y02, "Y03": test_y03, "Y04": test_y04, "Y05": test_y05, "Y06": test_y06,
          "Y07": test_y07, "Y08": test_y08, "Y09": test_y09, "Y10": test_y10, "Y11": test_y11, "Y12": test_y12,
          "Y13": test_y13, "Y14": test_y14, "Y15": test_y15, "Y16": test_y16,
          "Y17": test_y17, "Y18": test_y18, "Y19": test_y19, "Y20": test_y20, "Y21": test_y21,
          "Y22": test_y22, "Y23": test_y23, "Y24": test_y24, "Y25": test_y25, "Y26": test_y26,
          "Y27": test_y27, "Y28": test_y28, "Y29": test_y29, "Y30": test_y30,
-         "Y31": test_y31}
+         "Y31": test_y31, "Y32": test_y32}
 
 # I veleni: (codice, [(file, testo da cambiare, testo nuovo)], motivo atteso nel rosso). Ogni veleno
 # rompe una copia del repository nel punto che il controllo deve sorvegliare.
@@ -1673,6 +1701,9 @@ VELENI = (
     ("Y30", [("bin/memoria.py", "testo = mm.leggi_intera(p)", "testo = leggi(p)")], "l'igiene taglia"),
     ("Y31", [("bin/memoria.py", "            if gia:\n", "            if False:\n")], "due note insieme"),
     ("Y31", [("bin/memoria.py", "    while dest.exists():", "    if dest.exists():")], "ne copre un'altra"),
+    ("Y32", [("bin/memoria.py", "if sessione() and v.get(\"sessione\") == sessione()]", "if False]")],
+     "la prima sessione toglie"),
+    ("Y32", [("bin/memoria.py", "        if _di_un_altra(ultime):\n", "        if False:\n")], "una terza sessione"),
     ("Y17", [("hooks/melchior_match.py", "    if isinstance(dati.get(\"accesa\"), bool):\n        return None\n", "")],
      "torna a ogni avvio"),
     ("Y17", [("hooks/memory-autoload.py", "    if avviso:\n        print(avviso)\n", "")],
@@ -1687,7 +1718,7 @@ VELENI = (
      "non sposta la nota nell'archivio"),
     ("Y19", [("bin/memoria.py", "    if motivi:\n        print(f\"nota {nome} non salvata", "    if False:\n        print(f\"nota {nome} non salvata")],
      "con un segreto si salva"),
-    ("Y19", [("bin/memoria.py", "        for v in attesa:\n            v[\"annuncio\"] = dati[\"annuncio\"]\n", "")],
+    ("Y19", [("bin/memoria.py", "            v[\"annuncio\"] = dati[\"annuncio\"]\n", "")],
      "si annunciano di nuovo"),
     ("Y20", [("bin/memoria.py", "        voce = per_cartella.get(d.parent.name)\n", "        voce = None\n")],
      "non conta le note della cartella del progetto"),

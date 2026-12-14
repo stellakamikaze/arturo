@@ -263,6 +263,9 @@ fi
 
 # Info directory di lavoro e macchina: con piu' computer, Claude sa su quale lavora.
 echo "DIRECTORY: $PROJECT_ROOT"
+# I testi di Arturo dicono ~/.claude. Con una seconda config Claude leggeva e scriveva lì CLAUDE.md, personale/ e
+# data/ dell'altra (revisione del 13/12/2026, #7523, S05).
+[ "$ORSA_MOSTRA" = "~/.claude" ] || echo "CONFIG IN USO: $ORSA_MOSTRA. Dove un testo di Arturo dice ~/.claude, leggi e scrivi in questa cartella: ~/.claude è un'altra configurazione."
 MACCHINA=$(scutil --get ComputerName 2>/dev/null || hostname 2>/dev/null)
 [ -n "$MACCHINA" ] && echo "MACCHINA: $MACCHINA"
 

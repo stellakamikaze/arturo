@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SO01-SO05: bin/shell-orfane.py chiude le shell dei comandi di Claude rimaste senza sessione (24/11/2026).
+"""SO01-SO06: bin/shell-orfane.py chiude le shell dei comandi di Claude rimaste senza sessione (24/11/2026).
 
 Il 24/11 una shell di una sessione chiusa alle 11:24 leggeva un log su un altro computer ogni 15 minuti fino alle 23.
 Dal 13/11 su un Mac erano 23: Claude Code non spegne le shell in background quando la sessione si chiude.
@@ -8,7 +8,9 @@ SO01 un'orfana (padre launchd) si chiude col suo sleep, e il registro ne scrive 
 SO02 una shell col padre di Claude resta accesa;
 SO03 un'orfana col segno arturo:tieni resta accesa;
 SO04 un'orfana più giovane della soglia resta accesa;
-SO05 hooks/session-start.sh lancia la pulizia staccata, con stdout e stderr chiusi.
+SO05 hooks/session-start.sh lancia la pulizia staccata, con stdout e stderr chiusi;
+SO06 (#7523) un'orfana di un'altra config resta accesa, e quella della config in uso si chiude anche con uno
+     spazio nel percorso.
 
 Invariante (verde anche sulla base): nessuno. Sulla base 9d460bb sono rossi tutti: lo script non c'è.
 """
@@ -27,7 +29,7 @@ from pathlib import Path
 # shell-orfane.py riconosce la shell dal testo del comando, non dal programma.
 SHELL = shutil.which("zsh") or shutil.which("bash") or "/bin/sh"
 
-CASI = ["SO01", "SO02", "SO03", "SO04", "SO05"]
+CASI = ["SO01", "SO02", "SO03", "SO04", "SO05", "SO06"]
 DISCRIMINANTI = CASI
 
 
@@ -40,7 +42,8 @@ def vivo(pid: int) -> bool:
 
 
 def comando(tmp: Path, nome: str, extra: str = "") -> str:
-    return f"source {tmp}/shell-snapshots/snapshot-{nome}.sh 2>/dev/null || true && sleep 300; true {extra}"
+    cartella = str(tmp).replace(" ", "\\ ")
+    return f"source {cartella}/shell-snapshots/snapshot-{nome}.sh 2>/dev/null || true && sleep 300; true {extra}"
 
 
 def orfana(tmp: Path, nome: str, extra: str = "") -> int:
@@ -71,9 +74,9 @@ def figli(pid: int) -> list[int]:
     return [int(x) for x in out.split()]
 
 
-def lancia_script(script: Path, tmp: Path, eta: str = "0") -> None:
+def lancia_script(script: Path, tmp: Path, eta: str = "0", filtro: str = "") -> None:
     env = dict(os.environ, ARTURO_ORFANE_ETA_S=eta, ARTURO_ORFANE_LOG=str(tmp / "orfane.log"),
-               ARTURO_ORFANE_FILTRO=str(tmp))   # mai le shell vere della macchina, neanche col veleno
+               CLAUDE_CONFIG_DIR=str(tmp), ARTURO_ORFANE_FILTRO=filtro or str(tmp))   # mai le shell vere della macchina, neanche col veleno
     subprocess.run([sys.executable, str(script), "chiudi"], env=env, check=True, timeout=30)
 
 
@@ -122,6 +125,18 @@ def prova(repo: Path) -> list[str]:
         if not vivo(o4):
             rossi.append("SO04 chiusa un'orfana più giovane della soglia")
         rossi += caso_avvio(repo)
+        # Le due config stanno sotto tmp: il filtro le vede tutte e due, e decide solo la config in uso.
+        mia, altra = tmp / "config mia", tmp / "altra"
+        mia.mkdir()
+        altra.mkdir()
+        o6, o7 = orfana(mia, "so06"), orfana(altra, "so06")
+        da_spegnere += [o6, o7]
+        time.sleep(0.3)
+        lancia_script(script, mia, filtro=tmp.name)
+        if not vivo(o7):
+            rossi.append("SO06 chiusa la shell di un'altra config")
+        if vivo(o6):
+            rossi.append("SO06 resta accesa la shell orfana di una config con uno spazio nel percorso")
     finally:
         for pid in da_spegnere:
             try:

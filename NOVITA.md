@@ -27,6 +27,25 @@ modo di lavorare.
 
 ---
 
+## 2026-12-13 — Più finestre insieme, e aggiornamenti che puoi guardare prima
+
+**Cosa cambia**:
+- Due finestre di Claude aperte insieme non si coprono più il lavoro: todo, ripartenze, note da togliere e giri di
+  `/monitor` restano ognuno al suo posto. Se un todo non si salva davvero, Arturo te lo dice.
+- Con `arturo aggiornamenti manuali`, `/aggiorna` ti mostra i titoli delle novità e installa solo dopo il tuo sì. Senza
+  quella scelta, scrivere `/aggiorna` vale già come sì.
+- Se un aggiornamento si interrompe a metà, torna intera la versione di prima.
+- Prima di scrivere i permessi, `/setup` li elenca tutti e spiega a parole cosa Arturo farà senza chiedere.
+- Le domande di conferma dicono cosa succede se rispondi sì, e cosa scegliere se hai un dubbio.
+- Se tieni due configurazioni di Claude Code sullo stesso computer, Arturo ti dice quale sta usando e non chiude i
+  comandi rimasti accesi dell'altra.
+
+**Da sapere**: dopo un aggiornamento chiudi e riapri Claude Code. `/clear` non basta.
+
+**Il principio dietro**: un sì vale solo se sai a cosa lo stai dicendo.
+
+---
+
 ## 2026-12-13 — Meno cose tue nelle segnalazioni e nei salvataggi
 
 **Cosa cambia**:

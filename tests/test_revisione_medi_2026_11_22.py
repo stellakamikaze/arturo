@@ -220,6 +220,16 @@ def rm08(repo: Path, tmp: Path) -> list:
                    entrata=json.dumps({"prompt": prompt, "session_id": "s-rm08", "hook_event_name": "UserPromptSubmit"}))
         if "PERSONALE: /fine ha aggiunte" not in r.stdout:
             rossi.append(f"RM08 {prompt!r} non annuncia personale/fine.md: {r.stdout[-300:]!r}")
+    # Con una seconda config valgono le sue aggiunte, mai quelle di ~/.claude (#7523, S05).
+    studio = tmp / "studio08"
+    (studio / "personale").mkdir(parents=True)
+    (studio / "personale" / "todo.md").write_text("Le aggiunte dello studio.\n", encoding="utf-8")
+    for comando, atteso in (("fine", False), ("todo", True)):
+        r = lancia([BASH, str(repo / "hooks" / "inject-now.sh")],
+                   env_di(home, ARTURO_MEMORIA="0", CLAUDE_CONFIG_DIR=str(studio)), cwd=home,
+                   entrata=json.dumps({"prompt": f"/{comando}", "session_id": "s-rm08", "hook_event_name": "UserPromptSubmit"}))
+        if ("PERSONALE:" in r.stdout) != atteso or atteso and "studio08/personale/todo.md" not in r.stdout:
+            rossi.append(f"RM08 /{comando} in una seconda config legge le aggiunte di un'altra: {r.stdout[-300:]!r}")
     return rossi
 
 

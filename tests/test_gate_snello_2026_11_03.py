@@ -114,7 +114,8 @@ BANCHI["ambiente.py"] = (
     "import json, os\nfrom pathlib import Path\n"
     "Path(os.environ['GS_OUT'], 'ambiente.json').write_text(json.dumps("
     "{'codice': os.environ.get('ARTURO_CODICE'), 'path': os.environ.get('PATH', ''), "
-    "'terminale': [k for k in ('HC_TERMINAL_ID', 'CLAUDE_JOB_DIR', 'CLAUDE_CODE_SESSION_ID') if k in os.environ]}))\n")
+    "'terminale': [k for k in ('HC_TERMINAL_ID', 'CLAUDE_JOB_DIR', 'CLAUDE_CODE_SESSION_ID') if k in os.environ], "
+    "'config': os.environ.get('CLAUDE_CONFIG_DIR')}))\n")
 BANCHI["sito.py"] = (
     "import json, os\nfrom pathlib import Path\n"
     "try:\n    import gs11_modulo  # noqa: F401\n    visto = True\nexcept ImportError:\n    visto = False\n"
@@ -364,6 +365,7 @@ def test_gs10(esecutore: Path) -> None:
         codice = str(Path(t) / "plugin" / "arturo")
         r = lab.esegui("--banchi", "ambiente.py", env={"GS_OUT": str(uscite), "ARTURO_CODICE": codice,
                                                        "HC_TERMINAL_ID": "t-gs10", "CLAUDE_JOB_DIR": t, "CLAUDE_CODE_SESSION_ID": "gs10",
+                                                       "CLAUDE_CONFIG_DIR": str(Path(t) / "studio"),
                                                        "PATH": os.pathsep.join([codice + "/bin", os.environ["PATH"]])})
         assert r.returncode == 0, f"GS10 l'esecutore esce {r.returncode}: {(r.stdout + r.stderr)[-400:]}"
         visto = json.loads((uscite / "ambiente.json").read_text(encoding="utf-8"))
@@ -371,6 +373,10 @@ def test_gs10(esecutore: Path) -> None:
             f"GS10 il banco eredita ARTURO_CODICE o la sua cartella bin dalla sessione che lancia il gate: {visto}"
         assert not visto["terminale"], \
             f"GS10 il banco eredita il terminale della sessione, gli hook di prova ci scrivono: {visto['terminale']}"
+        assert visto["config"] is None, f"GS10 il banco eredita la seconda config e ci scrive i dati di prova: {visto['config']}"
+    gate = (esecutore.resolve().parent / "verifica-allineamento.sh").read_text(encoding="utf-8")
+    assert 0 <= gate.find("\nunset CLAUDE_CONFIG_DIR\n") < gate.find("gate_lucchetto_prendi "), \
+        "GS10 verifica-allineamento.sh tiene la seconda config di chi lancia il gate"
 
 
 def test_gs11(esecutore: Path) -> None:

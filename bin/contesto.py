@@ -32,7 +32,9 @@ NON VERIFICATO: mai "nessuno" quando la fonte è giù.
 Exit: 0 contesto stampato · 2 NON TROVATO (né cartella, né handoff, né todo, né scheda; stampa i nomi
 simili) · 3 uso sbagliato. Non scrive niente: niente pull, niente mkdir, niente todo. Le uniche eccezioni
 sono il segno della domanda dell'intervista (INTERVISTA, bin/intervista.py) e, nei giorni senza domanda, il
-segno della proposta di uno spazio (SPAZIO, bin/spazi.py), tutte e due fuori dalla rotazione.
+segno della proposta di uno spazio (SPAZIO, bin/spazi.py), tutte e due fuori dalla rotazione. Con --anteprima in
+testa (la finestra di Volta, /diagnosi) quelle due sezioni non escono e il loro segno non si scrive: la domanda del
+giorno resta per il primo /inizio (revisione del 13/12/2026, S08, #7523).
 """
 from __future__ import annotations
 
@@ -893,7 +895,7 @@ def contesto_json(nome: str) -> dict:
     elenco = handoff_di(s)
     # quello che /inizio stampa nella FASE 1: lo stesso comando, in testo
     try:
-        r = subprocess.run([sys.executable, str(Path(__file__).resolve()), s], capture_output=True, text=True,
+        r = subprocess.run([sys.executable, str(Path(__file__).resolve()), "--anteprima", s], capture_output=True, text=True,
                            encoding="utf-8", errors="replace", timeout=60, cwd=str(base) if base.is_dir() else None)
         inizio = r.stdout if r.returncode == 0 else None
     except (OSError, subprocess.SubprocessError):
@@ -1031,6 +1033,9 @@ def main(argv: list) -> int:
         nome = " ".join(a for a in argv if a != "--json").strip()
         print(json.dumps(contesto_json(nome), ensure_ascii=False))
         return 0
+    anteprima = argv[:1] == ["--anteprima"]
+    if anteprima:
+        argv = argv[1:]
     if argv and argv[0] == "--stdin":
         # Gli argomenti di /inizio arrivano da un heredoc: la shell non li tocca (#4291, inizio.md).
         argv = [sys.stdin.read(), *argv[1:]]
@@ -1123,7 +1128,7 @@ def main(argv: list) -> int:
         righe += sezione_esterna(vista, s, dal)
     else:
         righe += sezione_non_verificata(elenco, ir, errore)
-    if not rotazione:
+    if not rotazione and not anteprima:
         domanda = sezione_intervista()
         righe += domanda or sezione_spazio()
     if avvisi:

@@ -170,6 +170,7 @@ _PIPE_MAILTO = re.compile(r"mailto:[^\n]*\|\s*xargs\s+(?:-\S+\s+)*(?:open|xdg-op
 _CHAT_TESTA = (
     r"(?:\b" + _APRITORE_NOME + r"\b"
     r"|\bpython[0-9.]*\s+-m\s+webbrowser\b|\bwebbrowser\.open(?:_new(?:_tab)?)?\s*\(|\bos\.startfile\s*\()")
+_DESTINATARIO = re.compile(r"mailto:([\w.+-]+@[\w-]+(?:\.[\w-]+)+)", re.IGNORECASE)
 _CHAT_APERTA = re.compile(
     _CHAT_TESTA + r"[^;|\n]*(?:\bwa\.me/|\bapi\.whatsapp\.com/send|\bwhatsapp://send|\bt\.me/share|\btg://msg)",
     re.IGNORECASE,
@@ -282,6 +283,23 @@ def _smtp_invia(command: str) -> bool:
     return False
 
 
+def _motivo(matched: str, apre: bool, famiglia: str, command: str) -> str:
+    """Cosa succede col sì, cosa col no, e cosa scegliere nel dubbio. Un mailto: e un link di chat (`apre`) aprono una
+    finestra da compilare: fino al 13/12/2026 il testo diceva che il comando inviava (P10, #7523). Il destinatario
+    esce solo se il comando ne nomina uno solo, scritto in chiaro."""
+    if apre:
+        a = {x.lower() for x in _DESTINATARIO.findall(command)} if famiglia == FAMIGLIA_MAILTO else set()
+        verso = f" indirizzata a {next(iter(a))}" if len(a) == 1 else ""
+        return (f"Claude vuole aprire {matched}{verso}. Col sì si apre la finestra e non parte ancora niente: controlli "
+                "tu destinatario e testo, e l'invio lo fai tu. Col no non si apre niente.")
+    if famiglia == "email-inoltro":
+        return (f"Claude sta per cambiare dove va la tua posta o chi la legge ({matched}). Col sì vale da subito, anche "
+                "per le email future. Se non l'hai chiesto tu scegli No: la casella resta com'è.")
+    return (f"Claude sta per mandare qualcosa fuori da questo computer ({matched}). Col sì parte subito, e non si "
+            "richiama. Hai controllato destinatario, testo e allegati? Se hai un dubbio scegli No, e chiedi di vedere "
+            "la bozza.")
+
+
 def main() -> int:
     try:
         if hasattr(signal, "SIGALRM"):
@@ -305,9 +323,10 @@ def main() -> int:
 
     command = _senza_help(command)
     aperto = _cerca(_MAILTO_APERTO, command) or _mailto_indiretto(command)
-    matched, famiglia = ("mailto: (apre un invio)", FAMIGLIA_MAILTO) if aperto else (None, None)
+    matched, famiglia = ("una nuova email", FAMIGLIA_MAILTO) if aperto else (None, None)
     if not matched and _cerca(_CHAT_APERTA, command):
-        matched, famiglia = "un link di WhatsApp o Telegram (apre un invio)", "chat"
+        matched, famiglia = "una chat di WhatsApp o Telegram", "chat"
+    apre = bool(matched)
     for pattern, label, fam in ([] if matched else SEND_BINARIES):
         if pattern == _SMTP_URL:
             if _smtp_invia(command):
@@ -325,11 +344,7 @@ def main() -> int:
         matched, famiglia = "endpoint messaggistica/email", FAMIGLIA_ENDPOINT
 
     if matched:
-        reason = (
-            f"Questo comando invia una comunicazione esterna via {matched}. "
-            "Bozza prima: conferma solo se hai già letto il testo e vuoi inviarlo "
-            "così com'è."
-        )
+        reason = _motivo(matched, apre, famiglia, command)
         sys.stdout.write(json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": "ask",

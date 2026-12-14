@@ -170,8 +170,9 @@ class Worker:
 # ARTURO_GATE_PARTE è della CI: un banco che lancia il gate al suo interno farebbe solo una parte.
 # HC_TERMINAL_ID, CLAUDE_JOB_DIR e CLAUDE_CODE_SESSION_ID dicono agli hook quale terminale è della sessione: un banco
 # che lancia gli hook veri scriveva lo stato sul terminale di chi lancia il gate, e Volta suonava (11/12/2026).
+# CLAUDE_CONFIG_DIR vince sulla HOME finta del worker: un banco scriveva nel profilo vero (13/12/2026, #7523, T06).
 VARIABILI_DELLA_SESSIONE = ("ARTURO_CODICE", "CLAUDE_PLUGIN_ROOT", "CLAUDE_ENV_FILE", "ARTURO_GATE_PARTE",
-                            "HC_TERMINAL_ID", "CLAUDE_JOB_DIR", "CLAUDE_CODE_SESSION_ID")
+                            "HC_TERMINAL_ID", "CLAUDE_JOB_DIR", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CONFIG_DIR")
 
 
 def ambiente_pulito() -> Dict[str, str]:

@@ -37,11 +37,13 @@ Sulla base b8eff39 ogni controllo deve fallire.
 T30 fuori da git il progetto è la cartella della base dei progetti, o una cartella con i suoi handoff;
 stato --togli toglie la riga sbagliata (#5845).
 T31 un todo quasi uguale a uno aperto non nasce: uscita 4, --forza lo scrive (#7358). T32 scadi scarta i todo
-di Claude fermi da 30 giorni (#7358).
+di Claude fermi da 30 giorni (#7358). T36 un passo di un computer con l'orologio avanti non copre quelli scritti
+dopo, e un passo che non vale non si conferma (revisione del 13/12/2026, M11, #7523).
 """
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import importlib.machinery
 import importlib.util
 import io
@@ -1130,6 +1132,33 @@ def test_t35(repo: Path) -> None:
         assert r.returncode == 0, f"T35 todo nati prima dell'handoff precedente contano: {r.stdout!r}"
 
 
+def test_t36(repo: Path) -> None:
+    """L'orologio avanti di cinque minuti (M11, #7523): prima "Chiuso #1" usciva e il todo restava in corso."""
+    st = store(repo)
+    avanti = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=5)).isoformat(timespec="microseconds")
+    with tempfile.TemporaryDirectory() as tmp:
+        file = Path(tmp) / "eventi.jsonl"
+        st.aggiungi({"titolo": "Mandare le bozze", "progetto": "libro", "chi": "io"}, file)
+        with mock.patch.object(st, "_adesso", lambda: avanti):
+            st.registra(1, "stato", {"stato": "in corso"}, file)
+            st.scrivi_stato("libro", "Scritta con l'orologio avanti", file)
+        st.registra(1, "stato", {"stato": "fatto"}, file)
+        letto = st.per_id(st.carica(file)[0], 1)["stato"]
+        assert letto == "fatto", f"T36 il passo scritto dopo non vale: {letto}"
+        st.scrivi_stato("libro", "Scritta dopo", file)
+        assert st.stati(file)["libro"]["riga"] == "Scritta dopo", f"T36 riga di stato: {st.stati(file)}"
+        st.togli_stato("libro", file)
+        assert "libro" not in st.stati(file), "T36 la riga tolta si rilegge"
+        # Un passo che resta coperto da uno più avanti non si conferma.
+        with mock.patch.object(st, "evento_su", lambda t, tipo, dati: st._evento(tipo, t["uid"], dati)):
+            try:
+                st.registra(1, "stato", {"stato": "da fare"}, file)
+            except st.ErroreTodo as e:
+                assert "non è cambiato" in str(e), f"T36 il motivo: {e}"
+            else:
+                raise AssertionError("T36 un passo coperto viene confermato")
+
+
 TESTS = {
     "T01": test_t01, "T02": test_t02, "T03": test_t03, "T04": test_t04, "T05": test_t05,
     "T06": test_t06, "T07": test_t07, "T08": test_t08, "T09": test_t09, "T10": test_t10,
@@ -1138,6 +1167,7 @@ TESTS = {
     "T21": test_t21, "T22": test_t22, "T23": test_t23, "T24": test_t24, "T25": test_t25,
     "T26": test_t26, "T27": test_t27, "T28": test_t28, "T29": test_t29, "T30": test_t30,
     "T31": test_t31, "T32": test_t32, "T33": test_t33, "T34": test_t34, "T35": test_t35,
+    "T36": test_t36,
 }
 
 

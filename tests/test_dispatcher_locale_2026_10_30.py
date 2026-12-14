@@ -89,14 +89,14 @@ def prova(repo: Path, dispatcher: str | None) -> list[str]:
          lambda d, m, e: d == "ask")
     caso("DL04", "danger-claude tace.py guardia\n", "rm -rf ~/.claude/data/vecchio", lambda d, m, e: d == "silent")
     caso("DL05", "danger-claude dice-allow.py\n", "rm -rf ~/.claude/data/vecchio",
-         lambda d, m, e: d == "ask" and "non ha prodotto una decisione valida" in m)
+         lambda d, m, e: d == "ask" and "non ha dato una risposta valida" in m)
     caso("DL06", "attenua attenua-finta.py\n", "rm -rf ~/Documents/lavoro", lambda d, m, e: d == "silent")
     caso("DL07", "attenua attenua-finta.py\n", "bw export", lambda d, m, e: d == "block")
     caso("DL08", "finale dice-allow.py\n", "ls ~/.claude/data", lambda d, m, e: d == "allow")
     caso("DL09", "prima-danger ../fuori.py\ndove-vuoi dice-allow.py\n", "rm -rf ~/Documents/lavoro",
          lambda d, m, e: d == "ask" and e.count("riga ignorata") == 2)
     caso("DL10", "finale si-rompe.py\n", "ls ~/.claude/data",
-         lambda d, m, e: d == "ask" and "non ha prodotto una decisione valida" in m)
+         lambda d, m, e: d == "ask" and "non ha dato una risposta valida" in m)
     caso("DL11", "finale blocca.py\n", "ls ~/.claude/data", lambda d, m, e: d == "block" and "fermo personale" in e)
     # DL12-DL13 (26/11/2026, #6716): l'attenuatore personale scioglie anche la conferma di gh-destructive-guard,
     # come nella config di Federico, ma non il suo blocco.
@@ -105,7 +105,7 @@ def prova(repo: Path, dispatcher: str | None) -> list[str]:
     caso("DL13", "attenua attenua-finta.py\n", "gh repo delete esempio/privato --yes",
          lambda d, m, e: d in ("block", "deny"))
     caso("DL14", "finale non-json.py\n", "ls ~/.claude/data",
-         lambda d, m, e: d == "ask" and "non ha prodotto una decisione valida" in m)
+         lambda d, m, e: d == "ask" and "non ha dato una risposta valida" in m)
     return rossi
 
 

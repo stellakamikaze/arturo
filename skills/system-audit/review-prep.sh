@@ -55,6 +55,7 @@ cerca() { (cd "$H" && grep -rnIE "$@" "${DOVE[@]}" 2>/dev/null | grep -v '/node_
   fi
 } | sort -u > "$OUT/grep-index.txt"
 
+echo "CONFIG: $(cd "$H" && pwd)"  # il valore di args.config per review.workflow.js
 for f in config-log touched-files gone-files git-status root-ls tree ignored-root grep-index; do
   printf '%-14s %6s righe\n' "$f" "$(wc -l < "$OUT/$f.txt" | tr -d ' ')"
 done

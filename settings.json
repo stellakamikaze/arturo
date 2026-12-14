@@ -341,7 +341,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 ~/.claude/hooks/hub.py pre; r=$?; case $r in 0|2) exit $r;; esac; printf '%s\\n' '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"ask\",\"permissionDecisionReason\":\"Le guardie non hanno letto il comando: manca un python3 che funziona, oppure si sono fermate oltre il tempo. Conferma solo se sai cosa fa. Per sistemare: /diagnosi.\"}}'",
+            "command": "python3 ~/.claude/hooks/hub.py pre; r=$?; case $r in 0|2) exit $r;; esac; printf '%s\\n' '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"ask\",\"permissionDecisionReason\":\"Arturo non è riuscito a controllare questa azione: manca un python3 che funziona, oppure il controllo ha superato il tempo. Scegli No: non parte niente. Poi scrivi /diagnosi, che rimette a posto i controlli.\"}}'",
             "timeout": 30,
             "onFailure": "block"
           }

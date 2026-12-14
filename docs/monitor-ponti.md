@@ -45,6 +45,8 @@ non li toccano. Si dichiarano in `ponti.json`:
 - `prova` è facoltativa: esce con 0 se il ponte risponde. Non deve stampare segreti.
 - Il giro lancia `comando` con la finestra nell'ambiente: `MONITOR_GIORNI` (i giorni da leggere) e
   `MONITOR_DAL` (`AAAA-MM-GG`). Ha cinque minuti; oltre, la fonte vale "non letta".
+- Due giri aperti insieme non si mescolano: ognuno ha la sua cartella, e i comandi del giro la ricevono con
+  `--giro NOME`. Un giro aperto prima e chiuso dopo non riporta indietro i cursori di quello più recente.
 - Le righe portano come `fonte` il nome del ponte. Una riga a nome di un'altra fonte si scarta, e la
   copertura del ponte diventa troncata: un ponte non parla a nome di un altro.
 - Il programma consegna righe JSON nello schema di /monitor (`bin/monitor/schema.md`): una riga

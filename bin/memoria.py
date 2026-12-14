@@ -751,8 +751,22 @@ def comando_nota(argv: list) -> int:
     return 0
 
 
+def sessione() -> str:
+    return os.environ.get("CLAUDE_CODE_SESSION_ID", "").strip()
+
+
 def _ultimo_annuncio(dati: dict) -> list:
-    return [v for v in dati["voci"] if dati["annuncio"] and v.get("annuncio") == dati["annuncio"]]
+    """Le note dell'ultimo annuncio di questa sessione: il numero che la persona scrive viene da lì. Fuori da una
+    sessione, o prima del suo primo annuncio, l'ultimo di tutti (M13, #7523)."""
+    annunciate = [v for v in dati["voci"] if v.get("annuncio")]
+    mie = [v for v in annunciate if sessione() and v.get("sessione") == sessione()]
+    ultimo = max((v["annuncio"] for v in mie), default=dati["annuncio"])
+    return [v for v in annunciate if v["annuncio"] == ultimo]
+
+
+def _di_un_altra(voci: list) -> bool:
+    """Vero se un'altra sessione ha annunciato queste note: i loro numeri la persona non li ha letti qui."""
+    return bool(sessione()) and any(v.get("sessione") and v["sessione"] != sessione() for v in voci)
 
 
 def sotto_lucchetto(fare) -> int:
@@ -786,6 +800,7 @@ def _ricordate(argv: list, dati: dict) -> int:
         dati["annuncio"] += 1
         for v in attesa:
             v["annuncio"] = dati["annuncio"]
+            v["sessione"] = sessione()
         scrivi_registro(dati)
     print("Ho ricordato:")
     for n, v in enumerate(attesa, 1):
@@ -808,6 +823,10 @@ def _togli(chiave: str, dati: dict) -> int:
     if chiave.isdigit():
         ultime = _ultimo_annuncio(dati)
         n = int(chiave)
+        if _di_un_altra(ultime):
+            print("questa sessione non ha annunciato note, e l'ultimo annuncio è di un'altra. Non tolgo niente. "
+                  "Per toglierne una scrivi il nome: " + ", ".join(v["nome"] for v in ultime), file=sys.stderr)
+            return 2
         if not 1 <= n <= len(ultime):
             print(f"nell'ultimo annuncio non c'è la nota {n}: le note annunciate sono {len(ultime)}", file=sys.stderr)
             return 2

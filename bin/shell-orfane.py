@@ -8,7 +8,8 @@ ricerche su disco. Una leggeva un log su un altro computer ogni 15 minuti per 16
 
 Una shell dei comandi di Claude ha nel comando `-c source .../shell-snapshots/snapshot-...`. È orfana quando il
 padre non è più un processo di Claude: su macOS passa a launchd (pid 1). La si chiude col suo gruppo di processi
-(il ciclo e il suo `sleep`), solo se è dell'utente che lancia e ha almeno ARTURO_ORFANE_ETA_S secondi (120).
+(il ciclo e il suo `sleep`), solo se è dell'utente che lancia, se il suo snapshot sta nella config in uso (una
+seconda config ha le sue sessioni, #7523 S06) e se ha almeno ARTURO_ORFANE_ETA_S secondi (120).
 Una shell che deve restare accesa porta nel comando il segno `arturo:tieni`. ARTURO_ORFANE_FILTRO limita ai comandi
 che contengono quel testo (i banchi).
 
@@ -30,7 +31,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(os.path.realpath(__file__)).parent.parent / "hooks"))
 import radici  # noqa: E402
 
-SEGNO_SHELL = re.compile(r"-c source \S*shell-snapshots/snapshot-")
+SEGNO_SHELL = re.compile(r"-c source (.*?)/?shell-snapshots/snapshot-")
 TIENI = "arturo:tieni"
 
 
@@ -61,11 +62,20 @@ def processi() -> dict[int, dict]:
     return tab
 
 
+def di_questa_config(comando: str) -> bool:
+    """Vero se la shell è di una sessione della config in uso: il suo snapshot sta in quella cartella."""
+    m = SEGNO_SHELL.search(comando)
+    if not m:
+        return False
+    cartella = m.group(1).strip("'\"").replace("\\ ", " ")  # uno spazio nel percorso, fra virgolette o con la barra
+    return os.path.realpath(cartella) == os.path.realpath(str(radici.radice_orsa()))
+
+
 def orfane(tab: dict[int, dict], eta_min: int, filtro: str = "") -> list[dict]:
     mio = os.getuid()
     trovate = []
     for p in tab.values():
-        if p["uid"] != mio or not SEGNO_SHELL.search(p["comando"]) or TIENI in p["comando"]:
+        if p["uid"] != mio or not di_questa_config(p["comando"]) or TIENI in p["comando"]:
             continue
         if filtro and filtro not in p["comando"]:
             continue

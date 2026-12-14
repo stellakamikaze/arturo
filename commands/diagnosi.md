@@ -119,7 +119,7 @@ dalla sessione dopo. Se il pannello manca e il mod è caricato, guarda se `dafar
 ## Parte 2 — Lo stato del progetto
 
 ```bash
-python3 ~/.claude/bin/arturo contesto "<progetto>"; echo "rc=$?"
+python3 ~/.claude/bin/arturo contesto --anteprima "<progetto>"; echo "rc=$?"
 ```
 
 Con `rc=2` il progetto non c'è: proponi i nomi simili che stampa e fermati. Dal contesto
