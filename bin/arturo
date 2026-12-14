@@ -680,7 +680,7 @@ COMANDI = {
     "monitor": (monitor, "/monitor che impara dalle tue correzioni: impara segna, raccogli, calcola, applica, riepilogo, annulla, mostra"),
     "segnala": ("segnala", "un problema, un'idea o un'integrazione per chi mantiene Arturo"),
     "segnalazioni": (segnalazioni, "le segnalazioni partono da sole o solo dopo il tuo sì: automatiche, manuali; senza parole dice il modo"),
-    "contatto": ("contatto", "il nome e l'email che dai agli sviluppatori di Arturo per ricontattarti sulle segnalazioni: imposta, togli, no"),
+    "contatto": ("contatto", "il nome e l'email che dai agli sviluppatori di Arturo per ricontattarti sulle segnalazioni, e gli aggiornamenti per email: imposta, togli, no, aggiornamenti"),
     "telemetria": ("telemetria", "gli eventi d'uso che Arturo manda, con un id casuale: stato, mostra, spegni, accendi, invia, dimentica"),
     "scoperta": ("scoperta", "le automazioni, sintesi e pagine che Arturo ti propone dai file che cambi e dallo storico: stato, analizza, mappa, rispondi, annulla, escludi"),
     "correzione": ("correzioni", "le correzioni della persona, scritte una volta e valide per tutta la sessione: aggiungi, elenco, togli; per /fine ripetute, regola, risposta"),

@@ -42,6 +42,16 @@ function finti(riepilogo = null) {
       stato.conteggi[k] = (stato.conteggi[k] || 0) + quanti;
       return stato.conteggi[k];
     },
+    async salvaIscritto(i, giorno) {
+      stato.iscritti = (stato.iscritti || []).filter((x) => x.codice_hash !== i.codice_hash).concat({ ...i, giorno });
+    },
+    async togliIscritto(hash) { stato.iscritti = (stato.iscritti || []).filter((x) => x.codice_hash !== hash); },
+    async togliEmail(email) {
+      const prima = (stato.iscritti || []).length;
+      stato.iscritti = (stato.iscritti || []).filter((x) => x.email !== email);
+      return prima - stato.iscritti.length;
+    },
+    async iscritti() { return (stato.iscritti || []).map(({ codice_hash: _, ...x }) => x); },
     async salvaFeedback(f) { stato.feedback.push(f); return stato.feedback.length; },
     async riepilogo(dal, al, opzioni = {}) {
       stato.finestre.push([dal, al]);
@@ -1247,6 +1257,58 @@ const casi = {
   },
   // Il contatto di chi segnala (10/11/2026): nome ed email si salvano, la risposta dice "salvato", il campanello dice
   // solo "con contatto". Un contatto rotto non ferma la segnalazione: si scarta, e la risposta lo dice.
+  // L'iscrizione agli aggiornamenti (14/12/2026, #7547): il consenso è suo, il codice si salva come hash, niente suona e
+  // niente porta l'installazione. Senza codice o col consenso delle segnalazioni non si salva niente.
+  async V75() {
+    const f = finti();
+    const codice = "0123456789abcdef0123456789abcdef";
+    const chiama = (percorso, corpo, c = codice) => {
+      const r = post(percorso, corpo);
+      if (c) r.headers.set("x-arturo-codice", c);
+      return gestisci(r, { ...f, adesso });
+    };
+    const buono = { nome: " Persona Prova ", email: "prova@example.com", consenso: 2 };
+    for (const [corpo, c] of [[{ ...buono, consenso: 1 }], [{ ...buono, consenso: undefined }], [{ ...buono, email: "storta" }], [null],
+      [buono, "corto"], [buono, ""]]) {
+      assert.equal((await chiama("/v1/iscritti", corpo, c)).status, 400, `V75 iscrizione storta accettata: ${JSON.stringify([corpo, c])}`);
+    }
+    assert.ok(!f.stato.iscritti, "V75 un'iscrizione rifiutata ha scritto qualcosa");
+    const r = await chiama("/v1/iscritti", { ...buono, installazione: "1b2c3d4e-aaaa-bbbb" });
+    assert.deepEqual([r.status, await r.json()], [200, { iscritto: true }], "V75 iscrizione valida rifiutata");
+    assert.deepEqual(f.stato.iscritti, [{ nome: "Persona Prova", email: "prova@example.com", consenso: 2, giorno: "2026-10-13",
+      codice_hash: await logica.hashCodice(codice) }], "V75 la riga salvata non è quella attesa");
+    await chiama("/v1/iscritti", buono);
+    assert.equal(f.stato.iscritti.length, 1, "V75 un invio ripetuto fa un doppione");
+    assert.equal(f.stato.email.length + f.stato.avvisi.length, 0, "V75 l'iscrizione fa partire un'email o un avviso");
+    const ignoto = await chiama("/v1/iscritti/togli", undefined, "f".repeat(32));
+    const vero = await chiama("/v1/iscritti/togli", undefined);
+    assert.deepEqual([ignoto.status, await ignoto.json()], [vero.status, await vero.json()], "V75 il ritiro dice se l'iscrizione c'era");
+    assert.equal(f.stato.iscritti.length, 0, "V75 il ritiro non cancella");
+  },
+  // L'elenco degli iscritti è solo per chi ha il token; i tetti per rete e per giorno fermano chi riempie l'elenco.
+  async V76() {
+    const f = finti();
+    const token = "t".repeat(40);
+    const opz = { ...f, adesso, token };
+    const iscrivi = (ip, n) => new Request("https://arturo.example/v1/iscritti", { method: "POST",
+      headers: { "cf-connecting-ip": ip, "x-arturo-codice": n.toString(16).padStart(32, "0") },
+      body: JSON.stringify({ email: `p${n}@example.com`, consenso: 2 }) });
+    const con = (percorso, t, corpo) => new Request(`https://arturo.example${percorso}`, { method: corpo ? "POST" : "GET",
+      headers: t ? { authorization: `Bearer ${t}` } : {}, ...(corpo ? { body: JSON.stringify(corpo) } : {}) });
+    for (let i = 0; i < LIMITI.iscrittiPerIp; i++) assert.equal((await gestisci(iscrivi("192.0.2.1", i), opz)).status, 200, "V76 rifiutata sotto il tetto");
+    assert.equal((await gestisci(iscrivi("192.0.2.1", 900), opz)).status, 429, "V76 nessun tetto per rete");
+    f.stato.conteggi["2026-10-13 iscritti"] = LIMITI.iscrittiPerGiorno;
+    assert.equal((await gestisci(iscrivi("192.0.2.2", 901), opz)).status, 429, "V76 nessun tetto per giorno");
+    for (const t of ["", "sbagliato"]) {
+      assert.equal((await gestisci(con("/v1/iscritti", t), opz)).status, 401, "V76 l'elenco si legge senza token");
+    }
+    assert.equal((await gestisci(con("/v1/iscritti/togli", "sbagliato", { email: "p1@example.com" }), opz)).status, 401, "V76 si toglie un altro senza token");
+    const elenco = (await (await gestisci(con("/v1/iscritti", token), opz)).json()).iscritti;
+    assert.equal(elenco.length, LIMITI.iscrittiPerIp, "V76 l'elenco non è completo");
+    assert.ok(!JSON.stringify(elenco).includes("codice"), "V76 l'elenco porta il codice");
+    const tolti = await gestisci(con("/v1/iscritti/togli", token, { email: "p1@example.com" }), opz);
+    assert.deepEqual(await tolti.json(), { tolti: 1 }, "V76 chi mantiene Arturo non può togliere un indirizzo");
+  },
   async V62() {
     const f = finti();
     const s = { tipo: "problema", titolo: "t", testo: "x", versione: "v0.2.9", sistema: "Darwin" };

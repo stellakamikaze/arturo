@@ -534,9 +534,28 @@ export function archivio(db, { interne = [] } = {}) {
         uso: settimana ? await this.uso(dal, al) : null,
       };
     },
-    // Le impronte del tetto per IP delle segnalazioni (5/12/2026): valgono un giorno, poi se ne vanno.
+    // Le impronte dei tetti per IP, delle segnalazioni (5/12/2026) e degli iscritti (14/12/2026): valgono un giorno, poi se ne vanno.
     async dimenticaMittenti(oggi) {
-      await db.prepare("DELETE FROM contatori WHERE chiave LIKE 'segnala-ip:%' AND giorno < ?").bind(oggi).run();
+      await db.prepare("DELETE FROM contatori WHERE (chiave LIKE 'segnala-ip:%' OR chiave LIKE 'iscrivi-ip:%') AND giorno < ?").bind(oggi).run();
+    },
+    // Gli iscritti agli aggiornamenti (14/12/2026, #7547). Restano finché si tolgono: la pulizia dei 12 mesi non li tocca.
+    async salvaIscritto(i, giorno) {
+      await db.prepare(
+        `INSERT INTO iscritti (giorno, consenso, nome, email, codice_hash) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (codice_hash) DO UPDATE SET giorno = excluded.giorno, consenso = excluded.consenso, nome = excluded.nome, email = excluded.email`)
+        .bind(giorno, i.consenso, i.nome, i.email, i.codice_hash).run();
+    },
+    // Chi si toglie da un computer non riceve più niente, anche se si era iscritto con la stessa email da un altro.
+    async togliIscritto(hash) {
+      await db.prepare("DELETE FROM iscritti WHERE lower(email) IN (SELECT lower(email) FROM iscritti WHERE codice_hash = ?)").bind(hash).run();
+    },
+    async togliEmail(email) {
+      return ((await db.prepare("DELETE FROM iscritti WHERE lower(email) = lower(?) RETURNING id").bind(email).all()).results || []).length;
+    },
+    // Una riga per email, l'ultima: la stessa persona può avere Arturo su due computer.
+    async iscritti() {
+      return (await db.prepare(
+        "SELECT giorno, consenso, nome, email FROM iscritti WHERE id IN (SELECT MAX(id) FROM iscritti GROUP BY lower(email)) ORDER BY id").all()).results || [];
     },
     // Cancella fino al giorno `fino` compreso: quello che compie 12 mesi oggi se ne va oggi (#7544, T11).
     async pulisci(fino) {

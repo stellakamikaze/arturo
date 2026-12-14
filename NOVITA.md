@@ -13,6 +13,23 @@ modo di lavorare.
 
 ---
 
+## 2026-12-14 — Gli aggiornamenti di Arturo anche per email, se li vuoi
+
+**Cosa cambia**:
+- Alla prima sessione dopo l'aggiornamento Arturo ti chiede, una volta sola, se vuoi ricevere per email gli aggiornamenti
+  di Arturo. Se dici di no, o non rispondi, non cambia niente.
+- È una domanda diversa da quella sul contatto per le segnalazioni. Te la fa anche se a quella avevi già risposto, e chi
+  aveva dato l'email per le segnalazioni non viene iscritto senza un sì.
+- Il tuo indirizzo sta in un elenco separato dai dati d'uso, senza l'id della tua installazione. Ci resta finché ti togli.
+- `arturo lascia` ti dice se sei ancora iscritto, e con `--dati-server` ti toglie.
+
+**Cosa puoi fare**: `arturo contatto aggiornamenti` ti dice se li ricevi. `arturo contatto aggiornamenti si` ti iscrive,
+`arturo contatto aggiornamenti no` ti toglie anche dal server. Puoi chiederlo a Claude con parole tue.
+
+**Il principio dietro**: un'email data per una cosa vale per quella cosa. Per un uso nuovo serve un sì nuovo.
+
+---
+
 ## 2026-12-14 — Una segnalazione arriva una volta sola, e quella ritirata resta ritirata
 
 **Cosa cambia**:
