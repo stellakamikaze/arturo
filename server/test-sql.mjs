@@ -725,6 +725,35 @@ const casi = {
     assert.match(testo, /Versione sconosciuta[^\n]*\n {2}cccc3333 {2}sconosciuta, attiva il 2026-10-12/, "QU2 il riepilogo non mostra le sconosciute");
     assert.match(testo, /Installazioni che mandano gli eventi della memoria, le sole che contano qui: 1\./, "QU2 il riepilogo non dice su quante");
   },
+  async QM3() {
+    const colonne = (x) => x.db.prepare("SELECT sql FROM sqlite_master WHERE name = 'iscritti'").get().sql;
+    const vecchia = d1("SELECT 1");
+    vecchia.db.exec(readFileSync(new URL("./migrazioni/2026-12-14-iscritti.sql", import.meta.url), "utf8"));
+    assert.equal(colonne(vecchia), colonne(d1()), "QM3 la migrazione e schema.sql non danno la stessa tabella iscritti");
+  },
+  // Gli iscritti agli aggiornamenti (14/12/2026, #7547): stesso codice, riga aggiornata; due computer, una riga in elenco;
+  // chi si toglie sparisce da tutti e due; la pulizia e `dimentica` non li toccano.
+  async QT6() {
+    const base = d1();
+    const a = archivio(base);
+    await a.salvaIscritto({ nome: "", email: "vecchia@example.com", consenso: 2, codice_hash: "h1" }, "2026-10-01");
+    await a.salvaIscritto({ nome: "Uno", email: "uno@example.com", consenso: 2, codice_hash: "h1" }, "2026-10-02");
+    await a.salvaIscritto({ nome: "Uno", email: "UNO@example.com", consenso: 2, codice_hash: "h2" }, "2026-10-03");
+    await a.salvaIscritto({ nome: "", email: "due@example.com", consenso: 2, codice_hash: "h3" }, "2026-10-04");
+    assert.deepEqual((await a.iscritti()).map((x) => x.email), ["UNO@example.com", "due@example.com"], "QT6 l'elenco ha un doppione o un indirizzo vecchio");
+    await a.pulisci("2027-12-31");
+    await a.dimentica("aaaaaaaa-1", "2026-10-13");
+    assert.equal((await a.iscritti()).length, 2, "QT6 la pulizia cancella gli iscritti");
+    await a.togliIscritto("sconosciuto");
+    assert.equal((await a.iscritti()).length, 2, "QT6 un codice sconosciuto cancella qualcuno");
+    await a.togliIscritto("h1");
+    assert.deepEqual((await a.iscritti()).map((x) => x.email), ["due@example.com"], "QT6 chi si toglie resta iscritto dall'altro computer");
+    assert.equal(await a.togliEmail("DUE@example.com"), 1, "QT6 togliEmail non trova l'indirizzo");
+    assert.equal((await a.iscritti()).length, 0, "QT6 togliEmail non cancella");
+    await a.incrementa("2026-10-12", "iscrivi-ip:abc");
+    await a.dimenticaMittenti(AL);
+    assert.equal((await base.prepare("SELECT COUNT(*) AS n FROM contatori").first()).n, 0, "QT6 l'impronta della rete resta oltre il giorno");
+  },
   // Le migrazioni passano da `wrangler d1 migrations apply` (revisione del 22/11/2026, A4): segna-migrazioni.sql elenca
   // ogni file di migrazioni/, così un D1 nuovo fatto con schema.sql non le riapplica. Gira su schema.sql senza errori.
   async QM2() {

@@ -8,10 +8,13 @@
 //   POST /v1/feedback      il modulo di feedback del sito (/api/feedback): testo, tipo, email facoltativa.
 //                          Dal 24/10/2026 il vocale non si accetta più
 //   POST /v1/sito          un download dal sito (/api/sito): il comando copiato o il repository aperto
+//   POST /v1/iscritti       un'email per gli aggiornamenti di Arturo (14/12/2026, #7547), col codice creato dal computer
+//                          della persona nell'header x-arturo-codice. POST /v1/iscritti/togli la cancella
 // Cosa dà, solo a chi ha il token (secret RIEPILOGO_TOKEN):
 //   GET  /v1/riepilogo     il riepilogo della settimana in JSON, con "Dove migliorare Arturo"
 //   GET  /v1/segnalazioni  le ultime 50 segnalazioni, senza testo; /v1/segnalazioni/<n> una intera (27/10/2026)
 //   GET  /v1/uso           chi usa Arturo, quanto e come: una riga per installazione, ultimi 30 giorni (2/11/2026)
+//   GET  /v1/iscritti      gli indirizzi da avvisare, uno per email; POST /v1/iscritti/togli toglie quello nel corpo
 //   POST /v1/contributi/<n> lo stato e la risposta di una segnalazione, scritti da chi mantiene Arturo (4/11/2026)
 // Lo sportello (4/11/2026, #3925): chi segnala riceve col numero un codice, che il server tiene solo come hash.
 // Col codice nell'header x-arturo-codice la persona legge lo stato e la risposta, aggiunge un seguito o la ritira.
@@ -223,6 +226,10 @@ export const LIMITI = {
   // Il contatto di chi segnala (10/11/2026): il nome come lo scrive la persona, l'email col tetto del feedback.
   contattoNome: 80,
   contattoEmail: 200,
+  // Gli iscritti agli aggiornamenti (14/12/2026, #7547): chiunque può mandare un indirizzo, quindi un tetto per rete e
+  // uno per giorno. Togliersi non ha un tetto del giorno: resta il solo limite al minuto.
+  iscrittiPerIp: 10,
+  iscrittiPerGiorno: 200,
   // Due tetti separati (16/10/2026): le segnalazioni, che chiunque può mandare, non consumano le
   // email delle config rotte.
   emailRottePerGiorno: 20,
@@ -403,6 +410,17 @@ export function validaContatto(c) {
   if (nome.length > LIMITI.contattoNome || /[\u0000-\u001f\u007f]/.test(nome)) return { contatto: null, scartato: true };
   if (!email || email.length > LIMITI.contattoEmail || !RE_EMAIL.test(email)) return { contatto: null, scartato: true };
   return { contatto: { nome, email } };
+}
+
+// L'iscrizione agli aggiornamenti (14/12/2026, #7547): l'email, il nome se c'è e la versione del testo a cui la persona ha
+// detto sì. Parte da CONSENSO_AGGIORNAMENTI: il consenso 1 è quello delle segnalazioni e qui non vale.
+export const CONSENSO_AGGIORNAMENTI = 2;
+export function validaIscritto(dati) {
+  if (!dati || typeof dati !== "object" || Array.isArray(dati)) return { motivo: "corpo mancante" };
+  const { contatto } = validaContatto(dati);
+  if (!contatto) return { motivo: "email o nome non validi" };
+  if (!Number.isInteger(dati.consenso) || dati.consenso < CONSENSO_AGGIORNAMENTI || dati.consenso > 99) return { motivo: "consenso mancante" };
+  return { iscritto: { ...contatto, consenso: dati.consenso } };
 }
 
 export function validaSegnalazione(dati) {
@@ -1180,6 +1198,46 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
       return risposta(201, { numero, seguiti: seguiti.length, stato });
     }
     return risposta(503, { errore: "la segnalazione sta cambiando: riprova" });
+  }
+  // Gli iscritti agli aggiornamenti (14/12/2026, #7547). Con il token: l'elenco da avvisare, e un indirizzo da togliere per
+  // chi lo chiede rispondendo a un'email. Senza: la persona si iscrive o si toglie col codice creato dal suo computer, di cui
+  // qui resta l'hash. Lo stesso codice due volte aggiorna la riga: un invio ripetuto dopo un guasto non fa doppioni.
+  // Nessuna email e nessun avviso Telegram: chiunque può scrivere qui l'indirizzo di un altro. Nessun id d'installazione.
+  if (url.pathname === "/v1/iscritti" || url.pathname === "/v1/iscritti/togli") {
+    const togli = url.pathname.endsWith("/togli");
+    const autorizzazione = (request.headers.get("authorization") || "").replace(/^Bearer /, "");
+    if (autorizzazione || request.method === "GET") {
+      if (!stessoToken(autorizzazione, token)) return risposta(401, { errore: "token mancante o sbagliato" });
+      if (request.method === "GET" && !togli) return risposta(200, { iscritti: await archivio.iscritti() });
+      if (request.method !== "POST" || !togli) return risposta(405, { errore: "metodo non ammesso" });
+      const { dati, errore } = await leggiJson(request, 2048);
+      if (errore) return errore;
+      const { contatto } = validaContatto(dati && { email: dati.email });
+      if (!contatto) return risposta(400, { errore: "email non valida" });
+      return risposta(200, { tolti: await archivio.togliEmail(contatto.email) });
+    }
+    if (request.method !== "POST") return risposta(405, { errore: "solo POST" });
+    if (!await limite("moduli", request)) return risposta(429, { errore: "troppe richieste" });
+    const codice = (request.headers.get("x-arturo-codice") || "").trim().toLowerCase();
+    if (!CODICE.test(codice)) return risposta(400, { errore: "codice mancante o non valido" });
+    const hash = await hashCodice(codice);
+    // La stessa risposta anche per un codice mai visto: non dice se l'iscrizione c'era.
+    if (togli) {
+      await archivio.togliIscritto(hash);
+      return risposta(200, { iscritto: false });
+    }
+    const { dati, errore } = await leggiJson(request, 2048);
+    if (errore) return errore;
+    const { iscritto, motivo } = validaIscritto(dati);
+    if (motivo) return risposta(400, { errore: motivo });
+    const giornoI = oggi(adesso);
+    const impronta = await improntaMittente(request.headers.get("cf-connecting-ip"), giornoI, token || "");
+    if (await archivio.incrementa(giornoI, `iscrivi-ip:${impronta}`) > LIMITI.iscrittiPerIp) {
+      return risposta(429, { errore: "troppe iscrizioni da questa rete oggi" });
+    }
+    if (await archivio.incrementa(giornoI, "iscritti") > LIMITI.iscrittiPerGiorno) return risposta(429, { errore: "troppe iscrizioni oggi" });
+    await archivio.salvaIscritto({ ...iscritto, codice_hash: hash }, giornoI);
+    return risposta(200, { iscritto: true });
   }
   if (request.method !== "POST") return risposta(405, { errore: "solo POST" });
   const giorno = oggi(adesso);

@@ -1,6 +1,6 @@
 # Il server di Arturo
 
-Un Worker Cloudflare con un database D1. Riceve quattro cose e solo quelle:
+Un Worker Cloudflare con un database D1. Riceve cinque cose e solo quelle:
 
 - `POST /v1/eventi`: un lotto di eventi d'uso con un id di installazione casuale, dall'elenco chiuso in
   `logica.js` (`sessione`, `comando`, `guardia`, `aggiorna`, `segnalazione`, `deriva`, `config`, `setup`,
@@ -57,6 +57,15 @@ Un Worker Cloudflare con un database D1. Riceve quattro cose e solo quelle:
 - `POST /v1/sito`: un download dal sito, servito come `/api/sito`: il comando di installazione
   copiato o il repository aperto. Non si salva niente oltre al contatore del giorno, e Telegram
   avvisa fino a 60 volte al giorno.
+- `POST /v1/iscritti` (14/12/2026, #7547): l'email di chi vuole gli aggiornamenti di Arturo, con nome facoltativo e
+  `consenso`, la versione del testo letto (da 2: il consenso 1 vale solo per le segnalazioni). Il codice, 32 caratteri
+  esadecimali nell'header `x-arturo-codice`, lo crea il computer della persona e il server ne tiene l'hash: lo stesso
+  codice due volte aggiorna la riga. `POST /v1/iscritti/togli` con quel codice cancella l'indirizzo, anche dalle
+  iscrizioni fatte da altri computer. Al giorno 10 iscrizioni per rete e 200 in tutto. Non parte nessuna email e nessun
+  avviso, perché chiunque può scrivere l'indirizzo di un altro: ogni email agli iscritti dice come togliersi. La riga
+  non ha l'id dell'installazione e non scade (casi V75, V76, QT6).
+  Con il token, `GET /v1/iscritti` dà l'elenco, una riga per email, e `POST /v1/iscritti/togli` con `{"email": "…"}`
+  toglie chi lo chiede rispondendo a un'email.
 
 E dà tre cose, a chi ha il token. La prima: `GET /v1/segnalazioni`, le ultime 50 segnalazioni senza testo, e
 `GET /v1/segnalazioni/<n>`, una segnalazione intera (27/10/2026): le legge la pagina privata di chi mantiene
@@ -90,7 +99,7 @@ feedback e le segnalazioni più vecchi di 12 mesi si cancellano il lunedì (le s
 | `versioni.js` | La tabella che traduce i rilasci a data (12/10-3/11/2026) nel loro numero. |
 | `archivio.js` | Le query su D1, compresa "Dove migliorare Arturo". |
 | `worker.js` | Collega `logica.js` e `archivio.js` a D1 (`env.DB`), all'invio email (`env.POSTA`) e a Telegram. |
-| `schema.sql` | Le quattro tabelle: `eventi`, `segnalazioni`, `contatori`, `feedback`. |
+| `schema.sql` | Le cinque tabelle: `eventi`, `segnalazioni`, `contatori`, `feedback`, `iscritti`. |
 | `migrazioni/` | Le modifiche allo schema di un archivio già in uso, una per file con la data. Dal 23/11/2026 le applica `wrangler d1 migrations apply`. |
 | `segna-migrazioni.sql` | Segna come fatte tutte le migrazioni, per un D1 nuovo creato con `schema.sql`. Ogni migrazione nuova entra anche qui (caso QM2). |
 | `versione.sh` | La versione del codice del server: lo sha dell'ultimo commit che tocca i `.js`, `schema.sql` o `migrazioni/`. Il deploy la passa come `VERSIONE_SERVER`. |
