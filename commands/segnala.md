@@ -158,7 +158,8 @@ python3 ~/.claude/bin/arturo segnala manda --tipo TIPO --titolo "TITOLO" --file 
   banchi, config) e la manda sul canale `arturo`: arriva solo a chi mantiene Arturo. Non accetta `--tieni`:
   quello che lo script toglie resta fuori da un invio senza domanda.
 - Il contatto. Se la persona ha dato nome ed email con `arturo contatto`, parte con la segnalazione. Se non ha
-  ancora risposto alla domanda sul contatto, la segnalazione parte senza: non fare la domanda adesso.
+  ancora risposto alla domanda sul contatto, la segnalazione parte senza: non fare la domanda adesso. L'email data per gli aggiornamenti di Arturo è un'altra
+  cosa: non parte con le segnalazioni e non vale come contatto.
 
 **Uscita 0**: è partita. La prima riga è "Segnalato n. X: titolo. Per ritirarla: arturo segnala ritira X".
 Dillo alla persona in una riga, con le tue parole: cosa hai segnalato, il numero, e che la ritira quando vuole.
