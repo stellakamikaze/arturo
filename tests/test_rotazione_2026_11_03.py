@@ -600,18 +600,21 @@ def rt21(lab: Lab):
     base, altrove = lab.tmp / "progetti", lab.tmp / "altrove"
     (base / "vecchio").mkdir(parents=True)
     (base / "vecchio" / ".gitignore").write_text("segreti/\n", encoding="utf-8")
+    # Su Windows "bash" da solo è quello di WSL in System32, che non vede PROJECTS_BASE: serve quello del PATH.
+    bash, detto = shutil.which("bash") or "bash", ""
     for nome in ("vecchio", "nuovo"):
-        subprocess.run(["bash", "-c", blocco.replace("nome-del-progetto", nome)], cwd=lab.tmp, capture_output=True,
-                       env={**lab.ambiente, "PROJECTS_BASE": base.as_posix()}, timeout=30)
+        r = subprocess.run([bash, "-c", blocco.replace("nome-del-progetto", nome)], cwd=lab.tmp, capture_output=True,
+                           env={**lab.ambiente, "PROJECTS_BASE": base.as_posix()}, timeout=30)
+        detto = r.stderr.decode("utf-8", "replace")[-200:]
     if (base / "vecchio" / ".gitignore").read_text(encoding="utf-8") != "segreti/\n":
         return "il .gitignore che c'era è stato riscritto"
     nuovo = base / "nuovo" / ".gitignore"
     if not nuovo.exists() or ".env" not in nuovo.read_text(encoding="utf-8"):
-        return "il progetto nuovo non ha il .gitignore"
+        return f"il progetto nuovo non ha il .gitignore: {detto!r}"
     # Una base che è un file: mkdir fallisce, e il blocco non deve scrivere nella cartella della shell.
     altrove.mkdir()
     (lab.tmp / "file").write_text("x", encoding="utf-8")
-    subprocess.run(["bash", "-c", blocco], cwd=altrove, capture_output=True,
+    subprocess.run([bash, "-c", blocco], cwd=altrove, capture_output=True,
                    env={**lab.ambiente, "PROJECTS_BASE": (lab.tmp / "file").as_posix()}, timeout=30)
     if list(altrove.iterdir()):
         return "col progetto non creato il blocco ha scritto nella cartella della shell"
