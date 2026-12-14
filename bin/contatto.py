@@ -296,7 +296,7 @@ def stato_aggiornamenti() -> str:
     }.get(server, "") + " Per toglierti: arturo contatto aggiornamenti no"
 
 
-NON_TOLTO = "Il server non ha accettato la cancellazione: scrivi a federico@stellakamikaze.org e ti tolgono a mano."
+NON_TOLTO = "Il server non ha accettato la cancellazione: scrivi all'indirizzo che trovi in testa a https://github.com/stellakamikaze/arturo/blob/main/docs/privacy.md e ti tolgono a mano."
 
 
 def _opzioni(resto: list):

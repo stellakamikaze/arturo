@@ -374,7 +374,7 @@ def test_ct14(repo: Path) -> None:
     r = agg(lab, "si", "--email", EMAIL)
     assert r.returncode == 1 and "non ha accettato" in r.stdout and "Fatto" not in r.stdout, f"CT14 un rifiuto passa per fatto: {r.stdout!r}"
     r = agg(lab, "no")
-    assert r.returncode == 1 and "federico@" in r.stdout, f"CT14 la cancellazione rifiutata passa per fatta: {r.stdout!r}"
+    assert r.returncode == 1 and "docs/privacy.md" in r.stdout, f"CT14 la cancellazione rifiutata passa per fatta: {r.stdout!r}"
 
 
 def test_ct15(repo: Path) -> None:

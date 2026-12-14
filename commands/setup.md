@@ -65,7 +65,7 @@ Se l'harness c'è, spiega la telemetria prima di andare avanti, in due o tre fra
 
 Poi il contatto, una volta sola. Se `python3 ~/.claude/bin/arturo contatto chiesto` esce 0 la persona ha già risposto: salta. Altrimenti leggi le parole di `python3 ~/.claude/bin/arturo contatto testo` così come sono: dicono che nome ed email servono agli sviluppatori di Arturo per contattarla quando manda una segnalazione. Con un sì: `python3 ~/.claude/bin/arturo contatto imposta --nome "<nome>" --email "<email>"`, con le parole della persona (il nome si può lasciare vuoto, l'email no). Con un no: `python3 ~/.claude/bin/arturo contatto no`, e vai avanti senza insistere.
 
-Poi gli aggiornamenti per email, una domanda diversa: un sì al contatto non vale qui. Se `python3 ~/.claude/bin/arturo contatto aggiornamenti chiesto` esce 0 salta. Altrimenti leggi le parole di `python3 ~/.claude/bin/arturo contatto aggiornamenti testo` così come sono. Con un sì: `python3 ~/.claude/bin/arturo contatto aggiornamenti si --email "<email>" --nome "<nome>"`; se ha appena dato l'email per le segnalazioni, chiedi se usi la stessa e lancia `si` senza opzioni. Con un no: `python3 ~/.claude/bin/arturo contatto aggiornamenti no`, e vai avanti.
+Poi gli aggiornamenti per email, una domanda diversa: un sì al contatto non vale qui. Il comando è `python3 ~/.claude/bin/arturo contatto aggiornamenti`, con una parola in fondo. Se `chiesto` esce 0 salta. Altrimenti leggi le parole di `testo` così come sono. Con un sì: `si --email "<email>" --nome "<nome>"`; se ha appena dato l'email per le segnalazioni, chiedi se usi la stessa e lancia `si` senza opzioni. Con un no: `no`, e vai avanti.
 
 ---
 
