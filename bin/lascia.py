@@ -3,8 +3,9 @@
   arturo lascia --prova        cosa toglie e cosa resta, senza cambiare niente
   arturo lascia                lo mostra, chiede conferma e lo fa. Con Claude Code chiuso, da un Terminale
   arturo lascia --si           senza la domanda
-  arturo lascia --dati-server  in più, prima di tutto, ritira le segnalazioni mandate da qui e cancella gli eventi
-                               d'uso: dopo, i comandi per farlo non ci sono più
+  arturo lascia --dati-server  in più, prima di tutto, ritira le segnalazioni mandate da qui, cancella gli eventi
+                               d'uso e ti toglie dagli aggiornamenti per email: dopo, i comandi per farlo non ci
+                               sono più
 
 Prima c'erano due strade, e nessuna era giusta: rimettere il settings.json di prima cancellava le scelte fatte
 dopo, e `arturo impostazioni togli` lasciava barra, stile ed eccezioni della sandbox.
@@ -61,6 +62,12 @@ def segnalazioni_da_ritirare() -> list:
     return sorted(int(n) for n in telemetria.codici() if (sportello.get(int(n)) or {}).get("stato") != "ritirata")
 
 
+def iscritto() -> bool:
+    """Vero se sul server può esserci ancora l'email per gli aggiornamenti: il codice resta finché non è tolta."""
+    import contatto  # noqa: PLC0415
+    return bool(contatto.aggiornamenti().get("codice"))
+
+
 def alias_nel_profilo() -> list:
     """Le righe `alias arturo=` nei profili della shell: le toglie la persona, quei file sono suoi."""
     trovate = []
@@ -73,11 +80,12 @@ def alias_nel_profilo() -> list:
     return trovate
 
 
-def piano(righe: list, numeri: list, dati_server: bool) -> str:
+def piano(righe: list, numeri: list, dati_server: bool, email: bool) -> str:
     testo = ["Arturo esce da questo computer. In ordine:"]
     passi = []
     if dati_server:
-        passi.append(f"dal server: ritiro {len(numeri)} segnalazioni e cancello gli eventi d'uso")
+        passi.append(f"dal server: ritiro {len(numeri)} segnalazioni e cancello gli eventi d'uso"
+                     + (", e tolgo la tua email dagli aggiornamenti" if email else ""))
     passi.append(f"da settings.json: {len(righe)} voci di Arturo. Le tue restano, e la copia di prima va in {COPIA}"
                  if righe else "settings.json: nessuna voce di Arturo da togliere")
     if terminale_di_arturo():
@@ -88,6 +96,9 @@ def piano(righe: list, numeri: list, dati_server: bool) -> str:
     if not dati_server:
         testo.append(f"Sul server restano gli eventi d'uso e {len(numeri)} segnalazioni. Per cancellare anche quelli "
                      "aggiungi --dati-server: dopo, da qui non si può più.")
+        if email:
+            testo.append("Resta anche la tua email per gli aggiornamenti di Arturo: continui a riceverli. Con "
+                         "--dati-server ti togli, oppure più avanti rispondi a una di quelle email.")
     return "\n".join(testo)
 
 
@@ -103,6 +114,11 @@ def cancella_dal_server(numeri: list) -> bool:
     # Prima il ritiro: dopo `dimentica` l'id cambia, e una segnalazione non collegata all'id resterebbe lì.
     rimaste = [n for n in numeri if segnala.ritira(str(n), {"--conferma": True}) != 0]
     fatto = telemetria.main(["dimentica"]) == 0
+    if iscritto():
+        import contatto  # noqa: PLC0415
+        if contatto.aggiornamenti_no() != "fatto":
+            print("La tua email è ancora nell'elenco degli aggiornamenti.", file=sys.stderr)
+            fatto = False
     if rimaste:
         print(f"Non ritirate: {', '.join(f'n. {n}' for n in rimaste)}.", file=sys.stderr)
     return fatto and not rimaste
@@ -144,7 +160,7 @@ def lascia(si: bool, prova: bool, dati_server: bool) -> int:
         return 1
     righe = impostazioni._differenze(settings, nuovi)
     numeri = segnalazioni_da_ritirare()
-    print(piano(righe, numeri, dati_server))
+    print(piano(righe, numeri, dati_server, iscritto()))
     if prova:
         return 0
     aperte = aggiornamenti.processi_claude()

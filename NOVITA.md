@@ -13,6 +13,41 @@ modo di lavorare.
 
 ---
 
+## 2026-12-14 — Gli aggiornamenti di Arturo anche per email, se li vuoi
+
+**Cosa cambia**:
+- Alla prima sessione dopo l'aggiornamento Arturo ti chiede, una volta sola, se vuoi ricevere per email gli aggiornamenti
+  di Arturo. Se dici di no, o non rispondi, non cambia niente.
+- È una domanda diversa da quella sul contatto per le segnalazioni. Te la fa anche se a quella avevi già risposto, e chi
+  aveva dato l'email per le segnalazioni non viene iscritto senza un sì.
+- Il tuo indirizzo sta in un elenco separato dai dati d'uso, senza l'id della tua installazione. Ci resta finché ti togli.
+- `arturo lascia` ti dice se sei ancora iscritto, e con `--dati-server` ti toglie.
+
+**Cosa puoi fare**: `arturo contatto aggiornamenti` ti dice se li ricevi. `arturo contatto aggiornamenti si` ti iscrive,
+`arturo contatto aggiornamenti no` ti toglie anche dal server. Puoi chiederlo a Claude con parole tue.
+
+**Il principio dietro**: un'email data per una cosa vale per quella cosa. Per un uso nuovo serve un sì nuovo.
+
+---
+
+## 2026-12-14 — Una segnalazione arriva una volta sola, e quella ritirata resta ritirata
+
+**Cosa cambia**:
+- Se la rete cade mentre una segnalazione parte, Arturo la rimanda più tardi. Prima chi lo mantiene poteva riceverla due
+  volte. Ora ogni segnalazione porta un numero casuale, e il server riconosce la seconda copia.
+- Una segnalazione che ritiri non torna più indietro, nemmeno se nello stesso momento arriva una tua aggiunta. Dal server
+  spariscono anche la versione di Arturo, il sistema e il punto da cui era partita.
+- I dati scaduti si cancellano ogni mattina. Prima succedeva solo il lunedì.
+- Quando lanci `arturo telemetria dimentica`, chi mantiene Arturo riceve per email, entro la mattina dopo, i numeri delle
+  segnalazioni di cui cancellare le copie. Prima l'avviso poteva non arrivare.
+
+**Cosa puoi fare**: niente, vale da solo. `arturo segnala stato` ti dice a che punto sono le tue segnalazioni, e
+`docs/privacy.md` racconta cosa resta sul server dopo un ritiro.
+
+**Il principio dietro**: chi chiede di cancellare un dato non dovrebbe dover controllare che sia successo davvero.
+
+---
+
 ## 2026-12-14 — I testi che mandi fuori partono dai tuoi testi
 
 **Cosa cambia**:
