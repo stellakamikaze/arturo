@@ -7,7 +7,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { archivio } from "./archivio.js";
 import { recapSettimana } from "./recap.js";
-import { settimanale, giornaliero, pulizia, gestisci, testoUso, testoMigliorare, testoRiepilogo } from "./logica.js";
+import { settimanale, giornaliero, programmato, pulizia, gestisci, avvisoTelegram, testoUso, testoMigliorare, testoRiepilogo } from "./logica.js";
 
 function d1(sql = readFileSync(new URL("./schema.sql", import.meta.url), "utf8")) {
   const db = new DatabaseSync(":memory:");
@@ -362,7 +362,7 @@ const casi = {
     await a.primaVolta(AL, `rotta:${io}`);
     await a.primaVolta("sempre", `setup-fine:${altro}`);
     await a.incrementa(AL, "eventi", 3);
-    assert.deepEqual(await a.dimentica(io), { eventi: 2, segnalazioni: [mia] }, "Q25 dimentica non conta i dati dell'id");
+    assert.deepEqual(await a.dimentica(io, AL), { eventi: 2, segnalazioni: [mia] }, "Q25 dimentica non conta i dati dell'id");
     const conta = async (sql, ...v) => (await db.prepare(sql).bind(...v).first()).n;
     assert.equal(await conta("SELECT COUNT(*) AS n FROM eventi WHERE installazione = ?", io), 0, "Q25 restano eventi");
     assert.equal(await conta("SELECT COUNT(*) AS n FROM segnalazioni WHERE installazione = ?", io), 0, "Q25 restano segnalazioni");
@@ -497,6 +497,100 @@ const casi = {
     const ritirata = await a.segnalazione(numero);
     assert.deepEqual([ritirata.titolo, ritirata.testo, ritirata.stato], ["(ritirata)", "", "ritirata"], "QC1 il ritiro lascia il testo");
     assert.deepEqual([ritirata.contatto_nome, ritirata.contatto_email], ["", ""], "QC1 il ritiro lascia il contatto");
+    assert.deepEqual([ritirata.seguiti, ritirata.pacchetto, ritirata.installazione, ritirata.versione, ritirata.sistema, ritirata.origine,
+      ritirata.versione_fix, ritirata.risposta], ["[]", "", "", "", "", "", "", ""], "QC1 il ritiro lascia aggiunte o dati tecnici");
+  },
+  // I difetti della revisione del 13/12/2026 (#7544) sulle query vere. QT1 (T04): un ritiro arrivato fra la lettura e la
+  // scrittura di un seguito resta un ritiro. Un altro seguito arrivato in mezzo non si perde.
+  async QT1() {
+    const a = archivio(d1());
+    const opzioni = { archivio: a, posta: async () => {}, adesso: new Date("2026-12-14T10:00:00Z") };
+    const manda = (percorso, corpo, codice = "") => gestisci(new Request(`https://arturo.example/v1/${percorso}`, { method: "POST",
+      headers: codice ? { "x-arturo-codice": codice } : {}, body: JSON.stringify(corpo) }), opzioni);
+    const scrivi = a.seguitoContributo;
+    const inMezzo = (cosa) => { a.seguitoContributo = async (...x) => { a.seguitoContributo = scrivi; await cosa(); return scrivi(...x); }; };
+    const testi = async (n) => JSON.parse((await a.segnalazione(n)).seguiti).map((x) => x.testo);
+    const nuova = async () => (await manda("segnalazioni", { tipo: "problema", titolo: "t", testo: "x" })).json();
+
+    const uno = await nuova();
+    inMezzo(() => manda(`contributi/${uno.numero}/seguito`, { testo: "primo" }, uno.codice));
+    assert.equal((await manda(`contributi/${uno.numero}/seguito`, { testo: "secondo" }, uno.codice)).status, 201, "QT1 due seguiti insieme: uno fallisce");
+    assert.deepEqual(await testi(uno.numero), ["primo", "secondo"], "QT1 due seguiti insieme: uno si perde");
+    inMezzo(() => manda(`contributi/${uno.numero}/ritira`, {}, uno.codice));
+    assert.equal((await manda(`contributi/${uno.numero}/seguito`, { testo: "terzo" }, uno.codice)).status, 409, "QT1 un seguito passa sopra un ritiro");
+    assert.deepEqual([(await a.segnalazione(uno.numero)).stato, await testi(uno.numero)], ["ritirata", []], "QT1 il seguito riporta indietro i testi ritirati");
+    assert.equal(await a.aggiornaContributo(uno.numero, { stato: "chiusa" }, "2026-12-14T11:00:00Z"), null, "QT1 una risposta cambia una segnalazione ritirata");
+  },
+  // QT2 (T07): D1 cade dopo il salvataggio. La persona riceve lo stesso la ricevuta, e un secondo invio con lo stesso
+  // numero casuale ritrova la segnalazione, anche quando i due arrivano insieme e anche dopo il ritiro.
+  async QT2() {
+    const a = archivio(d1());
+    const opzioni = { archivio: a, posta: async () => {}, adesso: new Date("2026-12-14T10:00:00Z") };
+    const corpo = JSON.stringify({ tipo: "problema", titolo: "t", testo: "x", invio: "0123456789abcdef".repeat(2) });
+    const manda = () => gestisci(new Request("https://arturo.example/v1/segnalazioni", { method: "POST", body: corpo }), opzioni);
+    const incrementa = a.incrementa;
+    a.incrementa = async (g, chiave, n) => {
+      if (/^(avviso|email)-segnalazione$/.test(chiave)) throw new Error("D1 simulato");
+      return incrementa(g, chiave, n);
+    };
+    const prima = await manda();
+    assert.equal(prima.status, 201, "QT2 un guasto dopo il salvataggio fa fallire la risposta");
+    a.incrementa = incrementa;
+    const { numero, codice } = await prima.json();
+    const numeroInvio = a.numeroInvio;
+    let giri = 0;
+    a.numeroInvio = async (h) => (giri++ ? numeroInvio(h) : null);  // l'altro invio arriva dopo il controllo
+    for (const caso of ["insieme", "dopo"]) {
+      const r = await (await manda()).json();
+      assert.deepEqual([r.numero, r.codice], [numero, codice], `QT2 il secondo invio (${caso}) non ritrova la segnalazione`);
+    }
+    const con = (percorso, init = {}) => gestisci(new Request(`https://arturo.example/v1/contributi/${numero}${percorso}`,
+      { ...init, headers: { "x-arturo-codice": codice } }), opzioni);
+    assert.equal((await con("")).status, 200, "QT2 il codice del secondo invio non legge la segnalazione");
+    assert.equal((await con("/ritira", { method: "POST" })).status, 200, "QT2 il codice del secondo invio non ritira");
+    await manda();
+    assert.deepEqual((await a.segnalazioni(10)).map((x) => x.titolo), ["(ritirata)"], "QT2 un secondo invio fa una segnalazione doppia o riporta quella ritirata");
+  },
+  // QT3 (T11): la pulizia gira ogni mattina, e il dato se ne va il giorno in cui compie 90 o 365 giorni. Il 15/12 è un martedì.
+  async QT3() {
+    const a = archivio(d1());
+    const mattina = new Date("2026-12-15T06:00:00Z");
+    const s = { tipo: "problema", titolo: "t", testo: "x", versione: "", sistema: "Darwin", installazione: "", pacchetto: "{}" };
+    for (const giorni of [365, 364, 90, 89]) await a.salvaSegnalazione(s, new Date(mattina.getTime() - giorni * 86400000).toISOString());
+    await programmato({ archivio: a, posta: async () => {}, adesso: mattina });
+    const resto = await Promise.all([1, 2, 3, 4].map((n) => a.segnalazione(n)));
+    assert.deepEqual(resto.map((x) => (x ? x.pacchetto : null)), [null, "", "", "{}"], "QT3 un dato resta oltre i 365 o i 90 giorni, o se ne va prima");
+  },
+  // QT4 (T08): con Telegram spento i numeri delle segnalazioni dimenticate arrivano lo stesso con l'email del mattino dopo.
+  async QT4() {
+    const a = archivio(d1());
+    const io = "aaaaaaaa-1", email = [];
+    const opzioni = { archivio: a, posta: async (m) => { email.push(m); }, avviso: avvisoTelegram({}), adesso: new Date("2026-12-14T10:00:00Z") };
+    const manda = (percorso, corpo) => gestisci(new Request(`https://arturo.example/v1/${percorso}`, { method: "POST", body: JSON.stringify(corpo) }), opzioni);
+    for (const installazione of [io, "bbbbbbbb-1", io]) await manda("segnalazioni", { tipo: "problema", titolo: "t", testo: "x", installazione });
+    email.length = 0;
+    assert.deepEqual(await (await manda("dimentica", { installazione: io })).json(), { eventi: 0, segnalazioni: 2 }, "QT4 dimentica non cancella");
+    const mattina = { ...opzioni, adesso: new Date("2026-12-15T06:00:00Z") };
+    await programmato(mattina);
+    const copie = email.filter((m) => /Copie/.test(m.oggetto));
+    assert.equal(copie.length, 1, "QT4 i numeri da cancellare non arrivano a chi mantiene Arturo");
+    assert.match(copie[0].testo, /n\. 1, n\. 3\./, "QT4 l'email non dice i numeri giusti");
+    assert.ok(!JSON.stringify(copie[0]).includes("aaaaaaaa"), "QT4 l'email porta l'id dimenticato");
+    await programmato(mattina);
+    assert.equal(email.filter((m) => /Copie/.test(m.oggetto)).length, 1, "QT4 gli stessi numeri ripartono ogni mattina");
+  },
+  // QT5 (T12): il conto del giorno e la ricerca dell'invio passano da un indice, non da tutta la tabella.
+  async QT5() {
+    const base = d1();
+    const piani = [];
+    const a = archivio({ ...base, prepare: (sql) => {
+      piani.push(base.db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all("x").map((r) => r.detail).join(" "));
+      return base.prepare(sql);
+    } });
+    await a.contaSegnalazioni(AL);
+    await a.numeroInvio("x");
+    assert.equal(piani.length, 2, "QT5 le query non sono due");
+    for (const piano of piani) assert.match(piano, /^SEARCH segnalazioni USING .*INDEX segnalazioni_/, `QT5 la query legge tutta la tabella: ${piano}`);
   },
   // Review del 7/11/2026, lotto L3 (#4973), finding 41 e 37: la deriva legge con tre query anche con cento id inventati,
   // dice quali installazioni sono viste in più giorni, lascia fuori dalla settimana chi tace da oltre 30 giorni e chiude
@@ -560,11 +654,14 @@ const casi = {
       titolo TEXT NOT NULL, testo TEXT NOT NULL, versione TEXT NOT NULL DEFAULT '', sistema TEXT NOT NULL DEFAULT '',
       installazione TEXT NOT NULL DEFAULT '', email_inviata INTEGER NOT NULL DEFAULT 0);
       INSERT INTO segnalazioni (ricevuta, tipo, titolo, testo) VALUES ('2026-10-01T10:00:00Z', 'problema', 'vecchia', 'x');`);
-    // Le migrazioni in ordine: lo sportello (4/11/2026), poi il contatto (10/11/2026).
-    for (const m of ["2026-11-04-sportello.sql", "2026-11-10-contatto.sql"]) {
+    // Le migrazioni in ordine: lo sportello (4/11/2026), il contatto (10/11/2026), l'invio (14/12/2026).
+    for (const m of ["2026-11-04-sportello.sql", "2026-11-10-contatto.sql", "2026-12-14-invio.sql"]) {
       vecchia.db.exec(readFileSync(new URL(`./migrazioni/${m}`, import.meta.url), "utf8"));
     }
     assert.deepEqual(colonne(vecchia), colonne(d1()), "QM1 la migrazione e schema.sql non danno le stesse colonne");
+    const indici = (x) => x.db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'segnalazioni' ORDER BY name")
+      .all().map((i) => [i.name, i.sql]);
+    assert.deepEqual(indici(vecchia), indici(d1()), "QM1 la migrazione e schema.sql non danno gli stessi indici");
     const riga = await archivio(vecchia).segnalazione(1);
     assert.deepEqual([riga.stato, riga.seguiti, riga.pacchetto, riga.contatto_nome, riga.contatto_email], ["ricevuta", "[]", "", "", ""],
       "QM1 le righe di prima non prendono i default");
@@ -778,6 +875,11 @@ const casi = {
 };
 
 // `node test-sql.mjs Q15 Q19` fa girare i soli casi nominati (24/10/2026: serve al veleno di un caso alla volta).
+// Due casi con lo stesso nome (revisione del 13/12/2026, T05): in un oggetto vince il secondo, e il primo non gira mai
+// senza che nessuno lo veda. V70 è rimasto muto dal 5/12.
+const nomi = [...readFileSync(new URL(import.meta.url), "utf8").matchAll(/^ {2}async ([A-Z]+[0-9]+)\(/gm)].map((m) => m[1]);
+const doppi = nomi.filter((nome, i) => nomi.indexOf(nome) !== i);
+if (doppi.length) throw new Error(`due casi con lo stesso nome: ${doppi.join(" ")}`);
 const scelti = process.argv.slice(2);
 const ignoti = scelti.filter((nome) => !(nome in casi));
 if (ignoti.length) throw new Error(`nessun caso con questi nomi: ${ignoti.join(" ")}`);

@@ -162,6 +162,7 @@ def sd03(repo: Path) -> None:
     assert r.returncode == 0 and chiamate and chiamate[-1]["corpo"] == {"installazione": io}, \
         f"SD03 dimentica non manda l'id, anche con la telemetria spenta: {r.returncode} {chiamate} {r.stderr!r}"
     assert "5 eventi e 1 segnalazioni" in r.stdout, f"SD03 dimentica non dice cosa ha cancellato: {r.stdout!r}"
+    assert "per email entro la mattina dopo" in r.stdout, f"SD03 dimentica non dice quando arrivano i numeri: {r.stdout!r}"
     assert "id" not in lab.stato(), f"SD03 dopo dimentica l'id resta: {lab.stato()}"
     assert lab.coda() == [], f"SD03 dopo dimentica la coda resta: {lab.coda()}"
 

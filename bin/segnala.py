@@ -47,6 +47,7 @@ import json
 import os
 import platform
 import re
+import secrets
 import shutil
 import subprocess
 import sys
@@ -793,14 +794,19 @@ def invia(opz: dict, riporta: dict | None = None, automatica: bool = False) -> i
                            if trovati else "tipo sconosciuto") + ". Niente è partito.", file=sys.stderr)
         return 3
 
-    # Un solo orario per il file in attesa e la copia: lo stesso nome li lega quando parte (28/10/2026).
+    # Un solo nome per il file in attesa e la copia: li lega quando parte (28/10/2026). Il pezzo casuale tiene separate
+    # due segnalazioni dello stesso secondo (#7544). Non viene mai da `invio`, da cui si ricava il codice della ricevuta.
     adesso = dt.datetime.now()
+    nome = f"{adesso:%Y-%m-%d_%H%M%S}_{secrets.token_hex(4)}_{tipo}"
     esito, ricevuta, arrivata = "", False, None
     if canale != "arturo" and contenuto:
         print("Il pacchetto tecnico resta su questo computer: parte solo col canale arturo.")
     if canale == "arturo":
         dati_server = {"tipo": tipo, "titolo": titolo, "testo": testo, "versione": telemetria.versione(),
-                       "sistema": telemetria.sistema(), "origine": origine}
+                       "sistema": telemetria.sistema(), "origine": origine,
+                       # Il numero casuale dell'invio (#7544, T07): resta nel file in attesa, e il server riconosce un
+                       # secondo tentativo quando la prima risposta si è persa.
+                       "invio": telemetria.nuovo_invio()}
         if contenuto:
             dati_server["pacchetto"] = contenuto
         # L'id lega la segnalazione agli eventi d'uso solo con la casella "collega" accesa e la telemetria accesa
@@ -834,7 +840,7 @@ def invia(opz: dict, riporta: dict | None = None, automatica: bool = False) -> i
         else:
             attesa = telemetria.cartella_attesa()
             attesa.mkdir(parents=True, exist_ok=True)
-            ts.scrivi_json_atomico(attesa / f"{adesso:%Y-%m-%d_%H%M%S}_{tipo}.attesa.json",
+            ts.scrivi_json_atomico(attesa / f"{nome}.attesa.json",
                                    dict(dati_server, **{telemetria.AUTOMATICA: True}) if automatica else dati_server)
             # Il codice dice a chi mantiene Arturo dove guardare: rete o server (segnalazione del 27/10/2026).
             motivo = f"risposta {status}" if status else "nessuna risposta dalla rete"
@@ -868,7 +874,7 @@ def invia(opz: dict, riporta: dict | None = None, automatica: bool = False) -> i
 
     cartella = cartella_copie()
     cartella.mkdir(parents=True, exist_ok=True)
-    copia = cartella / f"{adesso:%Y-%m-%d_%H%M%S}_{tipo}.md"
+    copia = cartella / f"{nome}.md"
     partito = ", ".join(sorted(contenuto)) if canale == "arturo" and contenuto else "nessuno"
     copia.write_text(f"# {titolo}\n\nData: {adesso:%Y-%m-%d %H:%M}\nCanale: {canale}\nEsito: {esito}\n"
                      f"Pacchetto: {partito}\n\n{testo}", encoding="utf-8")

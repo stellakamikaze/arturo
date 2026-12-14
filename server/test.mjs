@@ -23,7 +23,14 @@ function finti(riepilogo = null) {
       for (const r of righe) stato.eventi.push({ ...r, ricevuto: ricevuto.slice(0, 10) });
     },
     async contaSegnalazioni() { return stato.segnalazioni.length; },
-    async salvaSegnalazione(s) { stato.segnalazioni.push(s); return stato.segnalazioni.length; },
+    async salvaSegnalazione(s) {
+      if (s.invio_hash && await this.numeroInvio(s.invio_hash)) return null;
+      stato.segnalazioni.push(s);
+      return stato.segnalazioni.length;
+    },
+    async numeroInvio(hash) { return stato.segnalazioni.findIndex((s) => s && s.invio_hash === hash) + 1 || null; },
+    async copieDaTogliere() { return stato.copie || []; },
+    async copieAvvisate(numeri) { stato.copie = stato.copie.filter((n) => !numeri.includes(n)); },
     async primaVolta(giorno, chiave) {
       const k = `${giorno} ${chiave}`;
       stato.chiavi[k] = (stato.chiavi[k] || 0) + 1;
@@ -51,14 +58,19 @@ function finti(riepilogo = null) {
       return r ? { id, stato: "ricevuta", risposta: "", versione_fix: "", aggiornata: "", seguiti: "[]", ...r } : null;
     },
     async aggiornaContributo(id, cambi, quando) {
-      if (!stato.segnalazioni[id - 1]) return null;
+      if (!stato.segnalazioni[id - 1] || stato.segnalazioni[id - 1].stato === "ritirata") return null;
       Object.assign(stato.segnalazioni[id - 1], cambi, { aggiornata: quando });
       return this.contributo(id);
     },
-    async seguitoContributo(id, seguiti, st, quando) { Object.assign(stato.segnalazioni[id - 1], { seguiti, stato: st, aggiornata: quando }); },
+    async seguitoContributo(id, seguiti, st, quando, letta) {
+      const ora = await this.contributo(id);
+      if (!ora || ora.stato !== letta.stato || ora.seguiti !== letta.seguiti) return false;
+      Object.assign(stato.segnalazioni[id - 1], { seguiti, stato: st, aggiornata: quando });
+      return true;
+    },
     async ritiraContributo(id, quando) {
       Object.assign(stato.segnalazioni[id - 1], { titolo: "(ritirata)", testo: "", pacchetto: "", seguiti: "[]", installazione: "",
-        risposta: "", stato: "ritirata", aggiornata: quando });
+        risposta: "", versione: "", sistema: "", origine: "", versione_fix: "", stato: "ritirata", aggiornata: quando });
     },
     async dimentica(inst) {
       const eventi = stato.eventi.filter((e) => e.installazione === inst).length;
@@ -79,7 +91,7 @@ function finti(riepilogo = null) {
 }
 
 const adesso = new Date("2026-10-13T10:00:00Z");
-// Ogni richiesta ha un IP suo (5/12/2026): il tetto per IP delle segnalazioni lo prova V70, gli altri casi no.
+// Ogni richiesta ha un IP suo (5/12/2026): il tetto per IP delle segnalazioni lo prova V71, gli altri casi no.
 let richieste = 0;
 const post = (percorso, corpo) => new Request(`https://arturo.example${percorso}`, {
   method: "POST", headers: { "cf-connecting-ip": `10.${(++richieste >> 16) & 255}.${(richieste >> 8) & 255}.${richieste & 255}` },
@@ -195,6 +207,7 @@ const casi = {
     const f = finti();
     await programmato({ ...f, adesso: martedi });
     assert.deepEqual(f.stato.email.map((m) => m.oggetto.split(" ")[1]), ["Recap"], "V11 il martedì parte solo il recap");
+    assert.equal(f.stato.pulito, "2025-10-13", "V11 la pulizia non parte ogni mattina");
     const g = finti();
     await programmato({ ...g, adesso: lunedi });
     assert.deepEqual(g.stato.email.map((m) => m.oggetto.split(" ")[1]), ["Recap", "Riepilogo"], "V11 il lunedì mancano recap o riepilogo");
@@ -1007,6 +1020,48 @@ const casi = {
       "V70 un codice di lettura sbagliato legge");
     assert.equal((await chiedi("/seguito", codice)).status, 201, "V70 il codice intero non aggiunge più");
   },
+  // V72 (14/12/2026, #7544, T04): su una segnalazione ritirata nemmeno chi mantiene Arturo scrive più, e lo sa dal 409.
+  async V72() {
+    const f = finti();
+    const token = "t".repeat(40);
+    const { codice } = await (await gestisci(post("/v1/segnalazioni", { tipo: "problema", titolo: "t", testo: "x" }), { ...f, adesso })).json();
+    await gestisci(new Request("https://arturo.example/v1/contributi/1/ritira", { method: "POST", headers: { "x-arturo-codice": codice } }), { ...f, adesso });
+    const r = await gestisci(new Request("https://arturo.example/v1/contributi/1", { method: "POST",
+      headers: { authorization: `Bearer ${token}` }, body: JSON.stringify({ stato: "chiusa", risposta: "fatto" }) }), { ...f, adesso, token });
+    assert.equal(r.status, 409, "V72 una risposta cambia una segnalazione ritirata");
+    assert.equal(f.stato.segnalazioni[0].stato, "ritirata", "V72 la segnalazione non è più ritirata");
+  },
+  // V73 (#7544, T07): un secondo invio dello stesso numero casuale non suona, non manda email e risponde anche oltre i tetti.
+  // Un client senza numero, o con un numero storto, resta come prima: due invii, due segnalazioni.
+  async V73() {
+    const f = finti();
+    const manda = (invio) => gestisci(post("/v1/segnalazioni", { tipo: "problema", titolo: "t", testo: "x", ...(invio ? { invio } : {}) }), { ...f, adesso });
+    const prima = await (await manda("ab".repeat(16))).json();
+    const [avvisi, email] = [f.stato.avvisi.length, f.stato.email.length];
+    f.archivio.contaSegnalazioni = async () => LIMITI.segnalazioniPerGiorno;
+    const r = await manda("ab".repeat(16));
+    assert.equal(r.status, 201, "V73 il secondo invio si ferma al tetto del giorno");
+    const dopo = await r.json();
+    assert.deepEqual([dopo.numero, dopo.codice], [prima.numero, prima.codice], "V73 il secondo invio non riceve numero e codice del primo");
+    assert.deepEqual([f.stato.avvisi.length, f.stato.email.length], [avvisi, email], "V73 il secondo invio suona di nuovo");
+    assert.ok(!JSON.stringify(f.stato.segnalazioni).includes("ab".repeat(16)), "V73 il server tiene il numero dell'invio in chiaro");
+    f.archivio.contaSegnalazioni = async () => 0;
+    for (const invio of ["", "", "corto", "corto"]) assert.equal((await manda(invio)).status, 201, "V73 un client di prima non segnala più");
+    assert.equal(f.stato.segnalazioni.length, 5, "V73 un invio senza numero si perde");
+  },
+  // V74 (#7544, T08): i numeri delle segnalazioni dimenticate partono per email. Se la posta fallisce restano in attesa.
+  async V74() {
+    const f = finti();
+    f.stato.copie = [4, 17];
+    await assert.rejects(() => logica.copieCancellate({ ...f, adesso, posta: async () => { throw new Error("giù"); } }), /giù/, "V74 il guasto della posta non si vede");
+    assert.deepEqual(f.stato.copie, [4, 17], "V74 la posta fallisce e i numeri si perdono");
+    await logica.copieCancellate({ ...f, adesso });
+    assert.match(f.stato.email[0].testo, /n\. 4, n\. 17/, "V74 l'email non porta i numeri");
+    assert.match(f.stato.email[0].task[0].note, /n\. 4, n\. 17/, "V74 il task non porta i numeri");
+    assert.deepEqual(f.stato.copie, [], "V74 i numeri già mandati ripartono ogni mattina");
+    await logica.copieCancellate({ ...f, adesso });
+    assert.equal(f.stato.email.length, 1, "V74 parte un'email senza numeri");
+  },
   // V49: la pulizia svuota il pacchetto tecnico dopo 90 giorni, il testo dopo 12 mesi.
   async V49() {
     const f = finti();
@@ -1334,7 +1389,7 @@ const casi = {
       { ...f, avviso: avvisoTelegram(env, interrotto), adesso });
     assert.equal(f.stato.conteggi["2026-10-13 telegram-ko"], 1, "V69 un Telegram che non risponde in tempo non è contato in telegram-ko");
   },
-  async V70() {
+  async V71() {
     // Il tetto delle segnalazioni per mittente (revisione di sicurezza del 5/12/2026): prima un solo IP, 10 al minuto,
     // riempiva in 20 minuti le 200 del giorno, e nessuno poteva più segnalare. Ora ogni IP e ogni installazione hanno
     // LIMITI.segnalazioniPerIp e LIMITI.segnalazioniPerInstallazione al giorno, e chi non ha un'installazione già vista
@@ -1344,22 +1399,22 @@ const casi = {
     const f = finti();
     const opz = { ...f, adesso, token: "t".repeat(40) };
     for (let i = 0; i < LIMITI.segnalazioniPerIp; i++) {
-      assert.equal((await gestisci(da("203.0.113.7"), opz)).status, 201, `V70 la segnalazione ${i + 1} di un IP è rifiutata`);
+      assert.equal((await gestisci(da("203.0.113.7"), opz)).status, 201, `V71 la segnalazione ${i + 1} di un IP è rifiutata`);
     }
-    assert.equal((await gestisci(da("203.0.113.7"), opz)).status, 429, "V70 un IP manda più segnalazioni del suo tetto");
-    assert.equal((await gestisci(da("203.0.113.8"), opz)).status, 201, "V70 il tetto di un IP ferma anche un altro IP");
+    assert.equal((await gestisci(da("203.0.113.7"), opz)).status, 429, "V71 un IP manda più segnalazioni del suo tetto");
+    assert.equal((await gestisci(da("203.0.113.8"), opz)).status, 201, "V71 il tetto di un IP ferma anche un altro IP");
     // IPv6: conta il /64, che chi attacca cambia a piacere nella parte bassa.
     const rete = (k) => `2001:db8:1:2::${k.toString(16)}`;
     for (let i = 0; i < LIMITI.segnalazioniPerIp; i++) await gestisci(da(rete(i + 1)), opz);
-    assert.equal((await gestisci(da("2001:0db8:0001:0002:ffff::1"), opz)).status, 429, "V70 un /64 di IPv6 aggira il tetto per IP");
+    assert.equal((await gestisci(da("2001:0db8:0001:0002:ffff::1"), opz)).status, 429, "V71 un /64 di IPv6 aggira il tetto per IP");
     // L'IP non si salva: la chiave è un'impronta del giorno, e nessun contatore porta l'indirizzo.
-    assert.ok(!Object.keys(f.stato.conteggi).some((k) => k.includes("203.0.113") || k.includes("2001:db8")), "V70 un contatore porta l'IP");
+    assert.ok(!Object.keys(f.stato.conteggi).some((k) => k.includes("203.0.113") || k.includes("2001:db8")), "V71 un contatore porta l'IP");
     // Per installazione, anche da IP diversi.
     const g = finti();
     const opzG = { ...g, adesso, token: "t".repeat(40) };
     const inst = "1b2c3d4e-aaaa-bbbb";
     for (let i = 0; i < LIMITI.segnalazioniPerInstallazione; i++) await gestisci(da(`198.51.100.${i + 1}`, { installazione: inst }), opzG);
-    assert.equal((await gestisci(da("198.51.100.200", { installazione: inst }), opzG)).status, 429, "V70 un'installazione supera il suo tetto");
+    assert.equal((await gestisci(da("198.51.100.200", { installazione: inst }), opzG)).status, 429, "V71 un'installazione supera il suo tetto");
     // Chi non ha un'installazione già vista non consuma le ultime segnalazioni del giorno.
     const h = finti();
     const opzH = { ...h, adesso, token: "t".repeat(40) };
@@ -1369,21 +1424,26 @@ const casi = {
       return da(`192.0.2.${Math.floor(n / LIMITI.segnalazioniPerIp)}`);
     };
     for (let i = 0; i < LIMITI.segnalazioniSconosciutePerGiorno; i++) {
-      assert.equal((await gestisci(ignoto(), opzH)).status, 201, `V70 la segnalazione anonima ${i + 1} è rifiutata`);
+      assert.equal((await gestisci(ignoto(), opzH)).status, 201, `V71 la segnalazione anonima ${i + 1} è rifiutata`);
     }
-    assert.equal((await gestisci(ignoto(), opzH)).status, 429, "V70 le anonime riempiono anche la parte di chi usa Arturo");
+    assert.equal((await gestisci(ignoto(), opzH)).status, 429, "V71 le anonime riempiono anche la parte di chi usa Arturo");
     h.stato.eventi.push({ installazione: inst, ricevuto: "2026-10-13" });
     assert.equal((await gestisci(da("192.0.2.250", { installazione: inst }), opzH)).status, 201,
-      "V70 un'installazione già vista non può segnalare dopo le anonime");
-    assert.ok(LIMITI.segnalazioniSconosciutePerGiorno < LIMITI.segnalazioniPerGiorno, "V70 nessuna parte resta a chi usa Arturo");
+      "V71 un'installazione già vista non può segnalare dopo le anonime");
+    assert.ok(LIMITI.segnalazioniSconosciutePerGiorno < LIMITI.segnalazioniPerGiorno, "V71 nessuna parte resta a chi usa Arturo");
     // Il cron del mattino cancella le impronte dei giorni prima.
     let cancellate = null;
     await programmato({ ...h, archivio: { ...h.archivio, dimenticaMittenti: async (giorno) => { cancellate = giorno; } }, adesso });
-    assert.equal(cancellate, "2026-10-13", "V70 il cron non cancella le impronte degli IP");
+    assert.equal(cancellate, "2026-10-13", "V71 il cron non cancella le impronte degli IP");
   },
 };
 
 // `node test.mjs V31 V32` fa girare i soli casi nominati (serve al veleno di un caso alla volta).
+// Due casi con lo stesso nome (revisione del 13/12/2026, T05): in un oggetto vince il secondo, e il primo non gira mai
+// senza che nessuno lo veda. V70 è rimasto muto dal 5/12.
+const nomi = [...readFileSync(new URL(import.meta.url), "utf8").matchAll(/^ {2}async ([A-Z]+[0-9]+)\(/gm)].map((m) => m[1]);
+const doppi = nomi.filter((nome, i) => nomi.indexOf(nome) !== i);
+if (doppi.length) throw new Error(`due casi con lo stesso nome: ${doppi.join(" ")}`);
 const scelti = process.argv.slice(2);
 // Un nome sbagliato ferma il banco: altrimenti un caso scritto male non girerebbe e il banco direbbe PASS.
 const ignoti = scelti.filter((nome) => !(nome in casi));

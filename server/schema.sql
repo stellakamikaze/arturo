@@ -39,8 +39,15 @@ CREATE TABLE IF NOT EXISTS segnalazioni (
   -- Il contatto di chi segnala (10/11/2026, server/migrazioni/2026-11-10-contatto.sql): nome ed email dati con
   -- `arturo contatto`, facoltativi. Si cancellano col ritiro e con la riga, dopo 12 mesi.
   contatto_nome TEXT NOT NULL DEFAULT '',
-  contatto_email TEXT NOT NULL DEFAULT ''
+  contatto_email TEXT NOT NULL DEFAULT '',
+  -- L'impronta del numero casuale che il client dà a ogni invio (14/12/2026, server/migrazioni/2026-12-14-invio.sql): un
+  -- secondo invio della stessa segnalazione, dopo un guasto, ritrova la riga invece di farne un'altra.
+  invio_hash TEXT NOT NULL DEFAULT ''
 );
+CREATE UNIQUE INDEX IF NOT EXISTS segnalazioni_invio ON segnalazioni (invio_hash) WHERE invio_hash != '';
+-- Il tetto del giorno, il recap e la pulizia cercano per giorno di arrivo: senza, ogni segnalazione nuova rileggeva
+-- tutta la tabella.
+CREATE INDEX IF NOT EXISTS segnalazioni_giorno ON segnalazioni (substr(ricevuta, 1, 10));
 
 CREATE TABLE IF NOT EXISTS contatori (
   giorno TEXT NOT NULL,

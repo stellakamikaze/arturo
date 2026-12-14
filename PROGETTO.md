@@ -156,6 +156,7 @@ in costruzione · versione in uso: v0.2.35 · dove: plugin firmato su GitHub, si
 - Costruisce: Claude Code con Arturo stesso, su indicazione di chi lo mantiene
 
 ## Decisioni
+- 14/12/2026 · Federico · dopo la revisione del 13/12: ferme le funzioni nuove della 0.4 finché persone vere non usano Arturo per sette giorni di fila (resta fuori hookify); un profilo base più piccolo, con un setup chiaro sulle aggiunte; /setup in due tempi; le segnalazioni restano sempre automatiche; il profilo del Terminale continua a cambiare da solo; si correggono i difetti del server, compresa la messa in linea
 - 30/11/2026 · Federico · Arturo si lavora a silos, con una mappa e non con un progetto per silo; il primo silo da prototipare è il prodotto: i progressi orizzontali su tutto rendevano poco chiari i problemi di ognuno
 - 22/11/2026 · Federico · cinque direzioni dopo la revisione: chiudere il passaggio al plugin, far entrare i nuovi utenti dal plugin, fermare la crescita di Volta, rilasciare ogni settimana finché le prove non girano su tre sistemi, togliere i dati di passaggio dal ramo principale
 

@@ -318,8 +318,12 @@ Arturo manda una telemetria accesa di default (README, Impegni), che serve a mig
 - **Il riepilogo del lunedì.** Il lunedì arriva sempre lo stesso riepilogo della settimana prima, da lunedì a
   domenica in ora di Roma, anche vuoto: se manca, il server è fermo. In più ha la deriva di tutte le
   installazioni che ne hanno una, anche ferma, e le guardie frequenti: almeno 5 blocchi della stessa guardia nella settimana sulla
-  stessa installazione, il segno che Arturo intralcia. Poi il Worker cancella gli eventi più vecchi
-  di 12 mesi.
+  stessa installazione, il segno che Arturo intralcia.
+- **La pulizia gira ogni mattina (14/12/2026, #7544).** Il Worker cancella eventi, contatori, feedback e segnalazioni
+  di 12 mesi fa, e svuota i pacchetti tecnici di 90 giorni fa. Prima girava solo il lunedì.
+- **Le copie da cancellare arrivano per email (14/12/2026, #7544).** Dopo un `arturo telemetria dimentica` la mattina
+  dopo arriva `[Arturo] Copie di segnalazioni da cancellare`, coi numeri e un task. Il server ha già cancellato le righe:
+  a mano si tolgono l'email della segnalazione, il messaggio su Telegram e il task.
 - **Le segnalazioni.** Ogni segnalazione di `/segnala` col canale `arturo` resta in D1, e arriva per
   email e su Telegram come campanello (24/10/2026): mai il testo, il titolo o l'id completo. Dal
   27/10/2026 porta numero, tipo in parole, le prime 8 cifre dell'installazione, versione e sistema, e
@@ -333,7 +337,8 @@ Arturo manda una telemetria accesa di default (README, Impegni), che serve a mig
   riepilogo: `python3 ~/.claude/scripts/arturo-contributi.py elenco`, `mostra N` (testo, pacchetto tecnico,
   seguiti) e `rispondi N --stato S --testo FILE [--versione V] --conferma`. Gli stati: `ricevuta`, `serve-info`
   (la persona risponde con `segnala seguito`), `in-lavoro`, `chiusa`, `rifiutata`. La risposta la legge chi ha
-  segnalato: si scrive per lei. Seguito e ritiro suonano su Telegram col solo numero. Il pacchetto tecnico si
+  segnalato: si scrive per lei. Seguito e ritiro suonano su Telegram col solo numero. Una
+  segnalazione ritirata non accetta più risposte né seguiti. Il pacchetto tecnico si
   svuota dopo 90 giorni. Per il deploy, prima le migrazioni nuove (`wrangler d1 migrations apply`), poi
   il Worker, poi il rilascio del client (`server/README.md`).
 - **Smistamento e correzione automatici (14/11/2026).** Una routine giornaliera di chi mantiene Arturo lancia

@@ -90,10 +90,16 @@ export function archivio(db, { interne = [] } = {}) {
     async salvaSegnalazione(s, ricevuta) {
       const r = await db.prepare(
         `INSERT INTO segnalazioni (ricevuta, tipo, titolo, testo, versione, sistema, installazione, origine, pacchetto, codice_hash,
-         contatto_nome, contatto_email, stato, aggiornata) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ricevuta', ?) RETURNING id`)
+         contatto_nome, contatto_email, invio_hash, stato, aggiornata)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ricevuta', ?) ON CONFLICT DO NOTHING RETURNING id`)
         .bind(ricevuta, s.tipo, s.titolo, s.testo, s.versione, s.sistema, s.installazione, s.origine || "segnala",
-          s.pacchetto || "", s.codice_hash || "", s.contatto_nome || "", s.contatto_email || "", ricevuta).first();
-      return r.id;
+          s.pacchetto || "", s.codice_hash || "", s.contatto_nome || "", s.contatto_email || "", s.invio_hash || "", ricevuta).first();
+      return r ? r.id : null;
+    },
+    // Il numero di una segnalazione già salvata con lo stesso invio (14/12/2026, #7544, T07), o null.
+    async numeroInvio(invioHash) {
+      const r = await db.prepare("SELECT id FROM segnalazioni WHERE invio_hash = ? AND invio_hash != ''").bind(invioHash).first();
+      return r ? r.id : null;
     },
     // Lo sportello (4/11/2026, #3925): la riga che serve a controllare il codice e a rispondere alla persona.
     async contributo(id) {
@@ -101,36 +107,55 @@ export function archivio(db, { interne = [] } = {}) {
         "SELECT id, codice_hash, stato, risposta, versione_fix, aggiornata, seguiti FROM segnalazioni WHERE id = ?")
         .bind(id).first() || null;
     },
+    // Una segnalazione ritirata non cambia più (#7544, T04): torna null, come per un numero che non c'è.
     async aggiornaContributo(id, cambi, quando) {
       const campi = ["stato", "risposta", "versione_fix"].filter((c) => cambi[c] !== undefined);
-      await db.prepare(`UPDATE segnalazioni SET ${campi.map((c) => `${c} = ?`).join(", ")}, aggiornata = ? WHERE id = ?`)
-        .bind(...campi.map((c) => cambi[c]), quando, id).run();
-      return await this.contributo(id);
+      const r = await db.prepare(`UPDATE segnalazioni SET ${campi.map((c) => `${c} = ?`).join(", ")}, aggiornata = ?
+        WHERE id = ? AND stato != 'ritirata' RETURNING id`).bind(...campi.map((c) => cambi[c]), quando, id).first();
+      return r ? await this.contributo(id) : null;
     },
-    async seguitoContributo(id, seguiti, stato, quando) {
-      await db.prepare("UPDATE segnalazioni SET seguiti = ?, stato = ?, aggiornata = ? WHERE id = ?").bind(seguiti, stato, quando, id).run();
+    // Scrive solo sopra la riga che chi chiama ha letto: vero se è ancora quella (#7544, T04). Prima un ritiro arrivato fra
+    // la lettura e la scrittura spariva, e tornavano anche le aggiunte che il ritiro aveva cancellato.
+    async seguitoContributo(id, seguiti, stato, quando, letta) {
+      return Boolean(await db.prepare(
+        "UPDATE segnalazioni SET seguiti = ?, stato = ?, aggiornata = ? WHERE id = ? AND stato = ? AND seguiti = ? RETURNING id")
+        .bind(seguiti, stato, quando, id, letta.stato, letta.seguiti).first());
     },
-    // Ritirata: resta il numero, con tipo e data, perché NOVITA e le risposte lo citano. Il resto si cancella.
+    // Ritirata: resta il numero, con tipo e data, perché NOVITA e le risposte lo citano. Restano anche le impronte del codice
+    // e dell'invio: la prima fa rileggere "ritirata" a chi ha la ricevuta, la seconda ferma un secondo invio dello stesso
+    // testo. Il resto si cancella, dal 14/12/2026 anche versione, sistema, origine e versione della correzione.
     async ritiraContributo(id, quando) {
       await db.prepare(
         `UPDATE segnalazioni SET titolo = '(ritirata)', testo = '', pacchetto = '', seguiti = '[]', installazione = '',
-         contatto_nome = '', contatto_email = '', risposta = '', stato = 'ritirata', aggiornata = ? WHERE id = ?`).bind(quando, id).run();
+         contatto_nome = '', contatto_email = '', risposta = '', versione = '', sistema = '', origine = '', versione_fix = '',
+         stato = 'ritirata', aggiornata = ? WHERE id = ?`).bind(quando, id).run();
     },
     // La cancellazione chiesta dalla persona (20/11/2026, #4793): eventi, segnalazioni collegate e i contatori con l'id
     // nella chiave (rotta:<id> del giorno, setup-fine:<id> per sempre). Torna quanti eventi e i numeri delle segnalazioni.
-    async dimentica(installazione) {
+    // I numeri vanno anche nei contatori "copie:<numero>", senza l'id: il cron li manda a chi mantiene Arturo e poi li toglie.
+    async dimentica(installazione, giorno) {
       filtri = null;
       const n = await db.prepare("SELECT COUNT(*) AS n FROM eventi WHERE installazione = ?").bind(installazione).first();
       const s = await db.prepare("SELECT id FROM segnalazioni WHERE installazione = ? ORDER BY id").bind(installazione).all();
       await db.batch([
+        db.prepare(`INSERT OR IGNORE INTO contatori (giorno, chiave, n)
+          SELECT ?, 'copie:' || id, 1 FROM segnalazioni WHERE installazione = ?`).bind(giorno, installazione),
         db.prepare("DELETE FROM eventi WHERE installazione = ?").bind(installazione),
         db.prepare("DELETE FROM segnalazioni WHERE installazione = ?").bind(installazione),
         db.prepare("DELETE FROM contatori WHERE instr(chiave, ':') > 0 AND substr(chiave, instr(chiave, ':') + 1) = ?").bind(installazione),
       ]);
       return { eventi: n ? n.n : 0, segnalazioni: (s.results || []).map((r) => r.id) };
     },
-    async svuotaPacchetti(prima) {
-      await db.prepare("UPDATE segnalazioni SET pacchetto = '' WHERE pacchetto != '' AND substr(ricevuta, 1, 10) < ?").bind(prima).run();
+    // Le segnalazioni cancellate con dimentica() di cui chi mantiene Arturo non ha ancora ricevuto i numeri (#7544, T08).
+    async copieDaTogliere() {
+      const r = await db.prepare("SELECT DISTINCT CAST(substr(chiave, 7) AS INTEGER) AS n FROM contatori WHERE chiave LIKE 'copie:%' ORDER BY n").all();
+      return r.results.map((x) => x.n);
+    },
+    async copieAvvisate(numeri) {
+      await db.batch(numeri.map((n) => db.prepare("DELETE FROM contatori WHERE chiave = ?").bind(`copie:${Number(n)}`)));
+    },
+    async svuotaPacchetti(fino) {
+      await db.prepare("UPDATE segnalazioni SET pacchetto = '' WHERE pacchetto != '' AND substr(ricevuta, 1, 10) <= ?").bind(fino).run();
     },
     // Vero solo la prima volta che la chiave compare nel giorno: un avviso al giorno, non uno per lotto.
     async primaVolta(giorno, chiave) {
@@ -513,20 +538,21 @@ export function archivio(db, { interne = [] } = {}) {
     async dimenticaMittenti(oggi) {
       await db.prepare("DELETE FROM contatori WHERE chiave LIKE 'segnala-ip:%' AND giorno < ?").bind(oggi).run();
     },
-    async pulisci(prima) {
+    // Cancella fino al giorno `fino` compreso: quello che compie 12 mesi oggi se ne va oggi (#7544, T11).
+    async pulisci(fino) {
       filtri = null;
       await db.batch([
-        db.prepare("DELETE FROM eventi WHERE giorno < ?").bind(prima),
-        db.prepare("DELETE FROM contatori WHERE giorno < ?").bind(prima),
+        db.prepare("DELETE FROM eventi WHERE giorno <= ?").bind(fino),
+        db.prepare("DELETE FROM contatori WHERE giorno <= ?").bind(fino),
         // Le chiavi "una volta per installazione" (giorno 'sempre', come setup-fine:<id>) non hanno una data:
         // se ne vanno con l'ultimo evento della loro installazione, cioè dopo gli stessi 12 mesi (#3507).
         db.prepare(`DELETE FROM contatori WHERE giorno = 'sempre' AND NOT EXISTS
           (SELECT 1 FROM eventi WHERE eventi.installazione = substr(contatori.chiave, instr(contatori.chiave, ':') + 1))`),
         // Il feedback del sito può avere un'email: si cancella con gli eventi, dopo 12 mesi.
-        db.prepare("DELETE FROM feedback WHERE substr(ricevuto, 1, 10) < ?").bind(prima),
+        db.prepare("DELETE FROM feedback WHERE substr(ricevuto, 1, 10) <= ?").bind(fino),
         // Le segnalazioni hanno testo libero e a volte l'id dell'installazione: dal 24/10/2026 se ne vanno anche
         // loro dopo 12 mesi, con la stessa data degli eventi. Prima restavano per sempre.
-        db.prepare("DELETE FROM segnalazioni WHERE substr(ricevuta, 1, 10) < ?").bind(prima),
+        db.prepare("DELETE FROM segnalazioni WHERE substr(ricevuta, 1, 10) <= ?").bind(fino),
       ]);
     },
   };

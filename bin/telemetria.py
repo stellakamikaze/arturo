@@ -49,6 +49,7 @@ import json
 import os
 import platform
 import re
+import secrets
 import shutil
 import subprocess
 import sys
@@ -741,6 +742,12 @@ def chiedi_json(rotta: str, metodo: str = "GET", dati: dict | None = None, intes
 CODICE = re.compile(r"^[0-9a-f]{32}$")
 
 
+def nuovo_invio() -> str:
+    """Il numero casuale di un invio (14/12/2026, #7544, T07). Il server ne tiene l'hash e ne ricava il codice della
+    ricevuta: va trattato come quel codice, quindi mai in un nome di file, in una riga a schermo o nella copia."""
+    return secrets.token_hex(16)
+
+
 def file_codici() -> Path:
     return cartella_attesa() / "ricevute.json"
 
@@ -989,6 +996,10 @@ def rivedi_attesa(dati: dict) -> dict:
         stato = leggi_stato()
         if perche_spenta(stato) or nuovi["installazione"] != stato.get("id"):
             del nuovi["installazione"]
+    # Una segnalazione in attesa da prima del 14/12/2026 non ha il numero dell'invio: lo riceve qui, e chi chiama riscrive
+    # il file prima di spedire, così ogni tentativo porta lo stesso (#7544, T07).
+    if not (isinstance(nuovi.get("invio"), str) and CODICE.match(nuovi["invio"])):
+        nuovi["invio"] = nuovo_invio()
     return nuovi
 
 
@@ -1004,7 +1015,8 @@ def _invia_segnalazioni_in_attesa() -> int:
             continue
         rivisti = rivedi_attesa(dati)
         if rivisti != dati:
-            # Il contatto tolto non resta nemmeno sul disco, in una segnalazione che non parte.
+            # Il contatto tolto non resta nemmeno sul disco, in una segnalazione che non parte. Il numero dell'invio ci
+            # arriva prima del tentativo.
             dati = rivisti
             ts.scrivi_json_atomico(f, dati)
         if dati.get(AUTOMATICA) is True and ferme:
@@ -1597,8 +1609,8 @@ def main(argv: list) -> int:
         if 200 <= status < 300:
             print(f"Cancellati dal server: {int(r.get('eventi') or 0)} eventi e {int(r.get('segnalazioni') or 0)} segnalazioni.\n"
                   "Da qui l'installazione ha un id nuovo e la coda vuota. Le copie delle segnalazioni su Telegram e Gmail le\n"
-                  "cancella a mano chi mantiene Arturo: il server gli ha mandato i numeri. Per non mandare più niente: "
-                  "arturo telemetria spegni")
+                  "cancella a mano chi mantiene Arturo: riceve i numeri per email entro la mattina dopo. Per non mandare più\n"
+                  "niente: arturo telemetria spegni")
             return 0
         motivo = "il server non risponde" if status == 0 else "troppe richieste, riprova fra un minuto" if status == 429 \
             else f"il server ha risposto {status}"

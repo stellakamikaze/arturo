@@ -423,6 +423,8 @@ export function validaSegnalazione(dati) {
   }
   const { contatto, scartato } = validaContatto(dati.contatto);
   return {
+    // Il numero casuale dell'invio (#7544, T07): un client di prima del 14/12/2026 non lo manda.
+    invio: typeof dati.invio === "string" && CODICE.test(dati.invio) ? dati.invio : "",
     contatto: contatto ? "salvato" : scartato ? "scartato" : "",
     segnalazione: {
       tipo,
@@ -467,6 +469,13 @@ export async function hashCodice(codice) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(codice));
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
+
+// Il codice della ricevuta di un invio col suo numero casuale (#7544, T07): si ricava da quello, così un secondo invio
+// riceve lo stesso codice senza che il server lo tenga in chiaro. L'impronta che resta in D1 non porta né al numero né al codice.
+export async function codiceInvio(invio) {
+  return (await hashCodice(`ricevuta:${invio}`)).slice(0, 32);
+}
+export const improntaInvio = (invio) => hashCodice(`invio:${invio}`);
 
 // Il codice di lettura (27/11/2026, #6770, rilievo S12): legge stato e risposta, non aggiunge seguiti e non ritira.
 // Il client lo usa per ogni lettura, anche nel controllo in background, e il codice intero viaggia solo quando la
@@ -1033,6 +1042,17 @@ async function consegna(invio, archivio, giorno, chiave) {
   }
 }
 
+// Il campanello di una segnalazione già scritta, sotto il tetto del giorno (#7544, T07). Non lancia mai: se D1 cade sul
+// contatore, chi ha segnalato riceve lo stesso la sua risposta, e non rimanda quello che il server ha già.
+async function campanello(avviso, testo, archivio, giorno) {
+  try {
+    if (await archivio.incrementa(giorno, "avviso-segnalazione") > LIMITI.avvisiSegnalazioniPerGiorno) return;
+    await consegna(() => avviso(testo), archivio, giorno, "telegram-ko");
+  } catch (e) {
+    console.log("campanello non suonato", e && e.message);
+  }
+}
+
 // Le email del cron (recap, riepilogo del lunedì): se la posta fallisce si conta, e il passo risulta fallito.
 async function spedisci(archivio, posta, messaggio, adesso) {
   try {
@@ -1109,13 +1129,15 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
       const { cambi, motivo } = validaRisposta(dati);
       if (motivo) return risposta(400, { errore: motivo });
       const riga = await archivio.aggiornaContributo(numero, cambi, adesso.toISOString());
-      return riga ? risposta(200, vistaPersona(riga)) : risposta(404, { errore: "segnalazione inesistente" });
+      if (riga) return risposta(200, vistaPersona(riga));
+      return await archivio.contributo(numero) ? risposta(409, { errore: "segnalazione ritirata" })
+        : risposta(404, { errore: "segnalazione inesistente" });
     }
     const nonTrovata = () => risposta(404, { errore: "segnalazione inesistente o codice sbagliato" });
     if (!await limite("moduli", request)) return risposta(429, { errore: "troppe richieste" });
     const codice = (request.headers.get("x-arturo-codice") || "").trim().toLowerCase();
     if (!CODICE.test(codice)) return nonTrovata();
-    const riga = await archivio.contributo(numero);
+    let riga = await archivio.contributo(numero);
     if (!riga || !riga.codice_hash) return nonTrovata();
     const intero = stessoToken(await hashCodice(codice), riga.codice_hash);
     if (!intero && !stessoToken(codice, await codiceLettura(riga.codice_hash))) return nonTrovata();
@@ -1129,9 +1151,7 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
       // un IP mandava un messaggio Telegram ogni sei secondi con un codice preso da una segnalazione mandata da chiunque.
       if ((riga.stato || "") === "ritirata") return risposta(200, { numero, stato: "ritirata" });
       await archivio.ritiraContributo(numero, adesso.toISOString());
-      if (await archivio.incrementa(giornoC, "avviso-segnalazione") <= LIMITI.avvisiSegnalazioniPerGiorno) {
-        await consegna(() => avviso(avvisoContributo(numero, "ritira")), archivio, giornoC, "telegram-ko");
-      }
+      await campanello(avviso, avvisoContributo(numero, "ritira"), archivio, giornoC);
       return risposta(200, { numero, stato: "ritirata" });
     }
     if ((riga.stato || "") === "ritirata") return risposta(409, { errore: "segnalazione ritirata" });
@@ -1139,21 +1159,27 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     if (errore) return errore;
     const testo = testoCorto(dati && dati.testo, LIMITI.seguito);
     if (!testo || !testo.trim()) return risposta(400, { errore: `testo vuoto o oltre ${LIMITI.seguito} caratteri` });
-    let seguiti = [];
-    try {
-      seguiti = JSON.parse(riga.seguiti || "[]") || [];
-    } catch {
-      seguiti = [];
+    // La scrittura vale solo sulla riga appena letta (#7544, T04). Se nel frattempo è cambiata si rilegge: ritirata è 409,
+    // cancellata è 404, un altro seguito o una risposta di chi mantiene Arturo fa riprovare su quella nuova.
+    for (let giro = 0; giro < 3; giro++) {
+      if (giro) riga = await archivio.contributo(numero);
+      if (!riga) return nonTrovata();
+      if (riga.stato === "ritirata") return risposta(409, { errore: "segnalazione ritirata" });
+      let seguiti = [];
+      try {
+        seguiti = JSON.parse(riga.seguiti || "[]") || [];
+      } catch {
+        seguiti = [];
+      }
+      if (seguiti.length >= LIMITI.seguitiPerSegnalazione) return risposta(429, { errore: "troppi seguiti per questa segnalazione" });
+      seguiti.push({ quando: adesso.toISOString(), testo });
+      // Le informazioni chieste sono arrivate: la segnalazione torna da guardare.
+      const stato = riga.stato === "serve-info" ? "ricevuta" : riga.stato;
+      if (!await archivio.seguitoContributo(numero, JSON.stringify(seguiti), stato, adesso.toISOString(), riga)) continue;
+      await campanello(avviso, avvisoContributo(numero, "seguito"), archivio, giornoC);
+      return risposta(201, { numero, seguiti: seguiti.length, stato });
     }
-    if (seguiti.length >= LIMITI.seguitiPerSegnalazione) return risposta(429, { errore: "troppi seguiti per questa segnalazione" });
-    seguiti.push({ quando: adesso.toISOString(), testo });
-    // Le informazioni chieste sono arrivate: la segnalazione torna da guardare.
-    const stato = (riga.stato || "ricevuta") === "serve-info" ? "ricevuta" : (riga.stato || "ricevuta");
-    await archivio.seguitoContributo(numero, JSON.stringify(seguiti), stato, adesso.toISOString());
-    if (await archivio.incrementa(giornoC, "avviso-segnalazione") <= LIMITI.avvisiSegnalazioniPerGiorno) {
-      await consegna(() => avviso(avvisoContributo(numero, "seguito")), archivio, giornoC, "telegram-ko");
-    }
-    return risposta(201, { numero, seguiti: seguiti.length, stato });
+    return risposta(503, { errore: "la segnalazione sta cambiando: riprova" });
   }
   if (request.method !== "POST") return risposta(405, { errore: "solo POST" });
   const giorno = oggi(adesso);
@@ -1213,10 +1239,9 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     if (errore) return errore;
     const installazione = dati && typeof dati.installazione === "string" ? dati.installazione : "";
     if (!ID.test(installazione)) return risposta(400, { errore: "installazione non valida" });
-    const { eventi, segnalazioni } = await archivio.dimentica(installazione);
-    if ((eventi || segnalazioni.length) && await archivio.incrementa(giorno, "avviso-segnalazione") <= LIMITI.avvisiSegnalazioniPerGiorno) {
-      await telegram(avvisoDimentica(installazione, eventi, segnalazioni));
-    }
+    // I numeri arrivano di sicuro con l'email del mattino dopo (copieCancellate): il campanello può essere spento o oltre il tetto.
+    const { eventi, segnalazioni } = await archivio.dimentica(installazione, giorno);
+    if (eventi || segnalazioni.length) await campanello(avviso, avvisoDimentica(installazione, eventi, segnalazioni), archivio, giorno);
     return risposta(200, { eventi, segnalazioni: segnalazioni.length });
   }
 
@@ -1224,8 +1249,15 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     if (!await limite("moduli", request)) return risposta(429, { errore: "troppe richieste" });
     const { dati, errore } = await leggiJson(request, LIMITI.corpoSegnalazione);
     if (errore) return errore;
-    const { segnalazione, motivo, contatto } = validaSegnalazione(dati);
+    const { segnalazione, motivo, contatto, invio } = validaSegnalazione(dati);
     if (motivo) return risposta(400, { errore: motivo });
+    // Un invio che il server ha già (#7544, T07): la risposta di prima non è arrivata. Stesso numero e stesso codice, prima
+    // dei tetti e senza un altro campanello.
+    const invio_hash = invio ? await improntaInvio(invio) : "";
+    const codice = invio ? await codiceInvio(invio) : nuovoCodice();
+    const giaArrivata = (n) => risposta(201, { numero: n, email: false, codice, ...(contatto ? { contatto } : {}) });
+    const gia = invio ? await archivio.numeroInvio(invio_hash) : null;
+    if (gia) return giaArrivata(gia);
     // Prima i tetti per mittente, poi quello del giorno (revisione di sicurezza del 5/12/2026, vedi LIMITI).
     const impronta = await improntaMittente(request.headers.get("cf-connecting-ip"), giorno, token || "");
     if (await archivio.incrementa(giorno, `segnala-ip:${impronta}`) > LIMITI.segnalazioniPerIp) {
@@ -1242,22 +1274,20 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     if (!conosciuta && await archivio.incrementa(giorno, "segnalazioni-sconosciute") > LIMITI.segnalazioniSconosciutePerGiorno) {
       return risposta(429, { errore: "troppe segnalazioni oggi" });
     }
-    // La ricevuta (4/11/2026): il codice torna una volta sola, al client. Il server ne tiene l'hash.
-    const codice = nuovoCodice();
-    const numero = await archivio.salvaSegnalazione({ ...segnalazione, codice_hash: await hashCodice(codice) }, adesso.toISOString());
-    if (await archivio.incrementa(giorno, "avviso-segnalazione") <= LIMITI.avvisiSegnalazioniPerGiorno) {
-      await telegram(avvisoSegnalazione(segnalazione, numero, leggi));
-    }
+    // La ricevuta (4/11/2026): il codice torna al client, e il server ne tiene l'hash.
+    const numero = await archivio.salvaSegnalazione({ ...segnalazione, codice_hash: await hashCodice(codice), invio_hash }, adesso.toISOString());
+    // Lo stesso invio due volte insieme: l'indice univoco ne tiene uno, e il secondo risponde col numero del primo.
+    if (!numero) return giaArrivata(await archivio.numeroInvio(invio_hash));
+    await campanello(avviso, avvisoSegnalazione(segnalazione, numero, leggi), archivio, giorno);
+    // Da qui la segnalazione è salva: un guasto di D1 non deve far rispondere un errore, che la farebbe rimandare.
     let partita = false;
-    if (await archivio.incrementa(giorno, "email-segnalazione") <= LIMITI.emailSegnalazioniPerGiorno) {
-      partita = await email(emailSegnalazione(segnalazione, numero, { leggi, ricevuta: adesso.toISOString() }));
-      if (partita) {
-        try {
-          await archivio.segnaEmail(numero);
-        } catch (e) {
-          console.log("email segnata male", e && e.message);
-        }
+    try {
+      if (await archivio.incrementa(giorno, "email-segnalazione") <= LIMITI.emailSegnalazioniPerGiorno) {
+        partita = await email(emailSegnalazione(segnalazione, numero, { leggi, ricevuta: adesso.toISOString() }));
+        if (partita) await archivio.segnaEmail(numero);
       }
+    } catch (e) {
+      console.log("email non contata o segnata male", e && e.message);
     }
     return risposta(201, { numero, email: partita, codice, ...(contatto ? { contatto } : {}) });
   }
@@ -1363,11 +1393,33 @@ export async function settimanale({ archivio, posta, adesso = new Date() }) {
     testo: testoRiepilogo(r, `Arturo, settimana dal ${lunedi} al ${domenica}`), html, task: daFare }, adesso);
 }
 
-// La pulizia del lunedì: eventi, contatori, feedback e segnalazioni più vecchi di 12 mesi. Il pacchetto tecnico
-// delle segnalazioni si svuota dopo 90 giorni (4/11/2026).
+// La pulizia di ogni mattina: eventi, contatori, feedback e segnalazioni che compiono 12 mesi. Il pacchetto tecnico
+// delle segnalazioni si svuota al novantesimo giorno (4/11/2026). Fino al 14/12/2026 girava solo il lunedì, e un dato
+// poteva restare una settimana oltre il termine scritto in docs/privacy.md (#7544, T11).
 export async function pulizia({ archivio, adesso = new Date() }) {
   await archivio.pulisci(giorniFa(adesso, LIMITI.conservazioneGiorni));
   await archivio.svuotaPacchetti(giorniFa(adesso, LIMITI.pacchettoGiorni));
+}
+
+// I numeri delle segnalazioni cancellate con `arturo telemetria dimentica` (#7544, T08): chi mantiene Arturo ne toglie a
+// mano le copie da Gmail, Telegram e dal suo elenco dei task. Prima li portava solo Telegram, che può essere spento o oltre
+// il tetto. I numeri restano in D1 finché l'email non è partita: se la posta fallisce, riparte la mattina dopo.
+export async function copieCancellate({ archivio, posta, adesso = new Date() }) {
+  const numeri = await archivio.copieDaTogliere();
+  if (!numeri.length) return;
+  const elenco = numeri.map((n) => `n. ${Number(n)}`).join(", ");
+  const cosa = "Chi le ha mandate ha chiesto di essere dimenticato. Dal server sono già cancellate.";
+  const fare = "Togli a mano le copie: l'email nella casella, il messaggio su Telegram e il task.";
+  await spedisci(archivio, posta, {
+    oggetto: "[Arturo] Copie di segnalazioni da cancellare",
+    testo: `Segnalazioni da cancellare: ${elenco}.\n\n${cosa}\n${fare}\n`,
+    html: pagina({ testa: "Arturo · cancellazione chiesta", titolo: "Ci sono copie di segnalazioni da cancellare",
+      blocchi: [sezione("Cosa fare", scheda([["Segnalazioni", elenco], ["Perché", cosa], ["Adesso", fare]]))],
+      piede: ["Arriva a chi mantiene Arturo, una volta per richiesta."] }),
+    task: [task(`copie:${numeri[0]}-${numeri[numeri.length - 1]}-${numeri.length}`, "Cancellare le copie delle segnalazioni dimenticate",
+      { note: `${fare} Segnalazioni: ${elenco}.` })],
+  }, adesso);
+  await archivio.copieAvvisate(numeri);
 }
 
 // Le installazioni rimaste indietro, su Telegram ogni mattina: una volta ogni avvisoIndietroOgni giorni per
@@ -1387,7 +1439,7 @@ export async function avvisiIndietro({ archivio, avviso, adesso = new Date() }) 
 }
 
 // Il cron gira ogni mattina alle 6 UTC: il recap del giorno prima se c'è qualcosa, le installazioni rimaste
-// indietro, il lunedì (in ora di Roma) sempre la settimana e poi la pulizia. Ogni passo ha il suo try (24/10/2026):
+// indietro, le copie da cancellare, il lunedì (in ora di Roma) sempre la settimana, e in fondo la pulizia. Ogni passo ha il suo try (24/10/2026):
 // prima un'email del recap fallita fermava gli avvisi e il riepilogo del lunedì, che è il segno di vita del Worker.
 // L'errore va nel log del Worker con il nome del passo. Finiti tutti i passi, se uno è fallito, programmato
 // rilancia un errore unico con i nomi in .falliti: così il cron risulta fallito anche negli eventi di Cloudflare.
@@ -1395,12 +1447,14 @@ export async function programmato({ archivio, posta, avviso = async () => {}, ad
   const passi = [
     ["recap", () => giornaliero({ archivio, posta, adesso, leggi })],
     ["indietro", () => avvisiIndietro({ archivio, avviso, adesso })],
+    ["copie", () => copieCancellate({ archivio, posta, adesso })],
     // Le impronte del tetto per IP valgono il loro giorno (5/12/2026): ogni mattina via quelle dei giorni prima.
     ["mittenti", () => (archivio.dimenticaMittenti ? archivio.dimenticaMittenti(oggi(adesso)) : null)],
   ];
   if (giornoDellaSettimana(giornoRoma(adesso)) === 1) {
-    passi.push(["settimana", () => settimanale({ archivio, posta, adesso })], ["pulizia", () => pulizia({ archivio, adesso })]);
+    passi.push(["settimana", () => settimanale({ archivio, posta, adesso })]);
   }
+  passi.push(["pulizia", () => pulizia({ archivio, adesso })]);
   const falliti = [];
   for (const [nome, passo] of passi) {
     try {
