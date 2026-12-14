@@ -778,6 +778,11 @@ const casi = {
 };
 
 // `node test-sql.mjs Q15 Q19` fa girare i soli casi nominati (24/10/2026: serve al veleno di un caso alla volta).
+// Due casi con lo stesso nome (revisione del 13/12/2026, T05): in un oggetto vince il secondo, e il primo non gira mai
+// senza che nessuno lo veda. V70 è rimasto muto dal 5/12.
+const nomi = [...readFileSync(new URL(import.meta.url), "utf8").matchAll(/^ {2}async ([A-Z]+[0-9]+)\(/gm)].map((m) => m[1]);
+const doppi = nomi.filter((nome, i) => nomi.indexOf(nome) !== i);
+if (doppi.length) throw new Error(`due casi con lo stesso nome: ${doppi.join(" ")}`);
 const scelti = process.argv.slice(2);
 const ignoti = scelti.filter((nome) => !(nome in casi));
 if (ignoti.length) throw new Error(`nessun caso con questi nomi: ${ignoti.join(" ")}`);
