@@ -23,7 +23,14 @@ function finti(riepilogo = null) {
       for (const r of righe) stato.eventi.push({ ...r, ricevuto: ricevuto.slice(0, 10) });
     },
     async contaSegnalazioni() { return stato.segnalazioni.length; },
-    async salvaSegnalazione(s) { stato.segnalazioni.push(s); return stato.segnalazioni.length; },
+    async salvaSegnalazione(s) {
+      if (s.invio_hash && await this.numeroInvio(s.invio_hash)) return null;
+      stato.segnalazioni.push(s);
+      return stato.segnalazioni.length;
+    },
+    async numeroInvio(hash) { return stato.segnalazioni.findIndex((s) => s && s.invio_hash === hash) + 1 || null; },
+    async copieDaTogliere() { return stato.copie || []; },
+    async copieAvvisate(numeri) { stato.copie = stato.copie.filter((n) => !numeri.includes(n)); },
     async primaVolta(giorno, chiave) {
       const k = `${giorno} ${chiave}`;
       stato.chiavi[k] = (stato.chiavi[k] || 0) + 1;
@@ -51,14 +58,19 @@ function finti(riepilogo = null) {
       return r ? { id, stato: "ricevuta", risposta: "", versione_fix: "", aggiornata: "", seguiti: "[]", ...r } : null;
     },
     async aggiornaContributo(id, cambi, quando) {
-      if (!stato.segnalazioni[id - 1]) return null;
+      if (!stato.segnalazioni[id - 1] || stato.segnalazioni[id - 1].stato === "ritirata") return null;
       Object.assign(stato.segnalazioni[id - 1], cambi, { aggiornata: quando });
       return this.contributo(id);
     },
-    async seguitoContributo(id, seguiti, st, quando) { Object.assign(stato.segnalazioni[id - 1], { seguiti, stato: st, aggiornata: quando }); },
+    async seguitoContributo(id, seguiti, st, quando, letta) {
+      const ora = await this.contributo(id);
+      if (!ora || ora.stato !== letta.stato || ora.seguiti !== letta.seguiti) return false;
+      Object.assign(stato.segnalazioni[id - 1], { seguiti, stato: st, aggiornata: quando });
+      return true;
+    },
     async ritiraContributo(id, quando) {
       Object.assign(stato.segnalazioni[id - 1], { titolo: "(ritirata)", testo: "", pacchetto: "", seguiti: "[]", installazione: "",
-        risposta: "", stato: "ritirata", aggiornata: quando });
+        risposta: "", versione: "", sistema: "", origine: "", versione_fix: "", stato: "ritirata", aggiornata: quando });
     },
     async dimentica(inst) {
       const eventi = stato.eventi.filter((e) => e.installazione === inst).length;
@@ -195,6 +207,7 @@ const casi = {
     const f = finti();
     await programmato({ ...f, adesso: martedi });
     assert.deepEqual(f.stato.email.map((m) => m.oggetto.split(" ")[1]), ["Recap"], "V11 il martedì parte solo il recap");
+    assert.equal(f.stato.pulito, "2025-10-13", "V11 la pulizia non parte ogni mattina");
     const g = finti();
     await programmato({ ...g, adesso: lunedi });
     assert.deepEqual(g.stato.email.map((m) => m.oggetto.split(" ")[1]), ["Recap", "Riepilogo"], "V11 il lunedì mancano recap o riepilogo");
@@ -1006,6 +1019,48 @@ const casi = {
     assert.equal((await chiedi("", lettura.replace(/^./, (x) => (x === "0" ? "1" : "0")))).status, 404,
       "V70 un codice di lettura sbagliato legge");
     assert.equal((await chiedi("/seguito", codice)).status, 201, "V70 il codice intero non aggiunge più");
+  },
+  // V72 (14/12/2026, #7544, T04): su una segnalazione ritirata nemmeno chi mantiene Arturo scrive più, e lo sa dal 409.
+  async V72() {
+    const f = finti();
+    const token = "t".repeat(40);
+    const { codice } = await (await gestisci(post("/v1/segnalazioni", { tipo: "problema", titolo: "t", testo: "x" }), { ...f, adesso })).json();
+    await gestisci(new Request("https://arturo.example/v1/contributi/1/ritira", { method: "POST", headers: { "x-arturo-codice": codice } }), { ...f, adesso });
+    const r = await gestisci(new Request("https://arturo.example/v1/contributi/1", { method: "POST",
+      headers: { authorization: `Bearer ${token}` }, body: JSON.stringify({ stato: "chiusa", risposta: "fatto" }) }), { ...f, adesso, token });
+    assert.equal(r.status, 409, "V72 una risposta cambia una segnalazione ritirata");
+    assert.equal(f.stato.segnalazioni[0].stato, "ritirata", "V72 la segnalazione non è più ritirata");
+  },
+  // V73 (#7544, T07): un secondo invio dello stesso numero casuale non suona, non manda email e risponde anche oltre i tetti.
+  // Un client senza numero, o con un numero storto, resta come prima: due invii, due segnalazioni.
+  async V73() {
+    const f = finti();
+    const manda = (invio) => gestisci(post("/v1/segnalazioni", { tipo: "problema", titolo: "t", testo: "x", ...(invio ? { invio } : {}) }), { ...f, adesso });
+    const prima = await (await manda("ab".repeat(16))).json();
+    const [avvisi, email] = [f.stato.avvisi.length, f.stato.email.length];
+    f.archivio.contaSegnalazioni = async () => LIMITI.segnalazioniPerGiorno;
+    const r = await manda("ab".repeat(16));
+    assert.equal(r.status, 201, "V73 il secondo invio si ferma al tetto del giorno");
+    const dopo = await r.json();
+    assert.deepEqual([dopo.numero, dopo.codice], [prima.numero, prima.codice], "V73 il secondo invio non riceve numero e codice del primo");
+    assert.deepEqual([f.stato.avvisi.length, f.stato.email.length], [avvisi, email], "V73 il secondo invio suona di nuovo");
+    assert.ok(!JSON.stringify(f.stato.segnalazioni).includes("ab".repeat(16)), "V73 il server tiene il numero dell'invio in chiaro");
+    f.archivio.contaSegnalazioni = async () => 0;
+    for (const invio of ["", "", "corto", "corto"]) assert.equal((await manda(invio)).status, 201, "V73 un client di prima non segnala più");
+    assert.equal(f.stato.segnalazioni.length, 5, "V73 un invio senza numero si perde");
+  },
+  // V74 (#7544, T08): i numeri delle segnalazioni dimenticate partono per email. Se la posta fallisce restano in attesa.
+  async V74() {
+    const f = finti();
+    f.stato.copie = [4, 17];
+    await assert.rejects(() => logica.copieCancellate({ ...f, adesso, posta: async () => { throw new Error("giù"); } }), /giù/, "V74 il guasto della posta non si vede");
+    assert.deepEqual(f.stato.copie, [4, 17], "V74 la posta fallisce e i numeri si perdono");
+    await logica.copieCancellate({ ...f, adesso });
+    assert.match(f.stato.email[0].testo, /n\. 4, n\. 17/, "V74 l'email non porta i numeri");
+    assert.match(f.stato.email[0].task[0].note, /n\. 4, n\. 17/, "V74 il task non porta i numeri");
+    assert.deepEqual(f.stato.copie, [], "V74 i numeri già mandati ripartono ogni mattina");
+    await logica.copieCancellate({ ...f, adesso });
+    assert.equal(f.stato.email.length, 1, "V74 parte un'email senza numeri");
   },
   // V49: la pulizia svuota il pacchetto tecnico dopo 90 giorni, il testo dopo 12 mesi.
   async V49() {
