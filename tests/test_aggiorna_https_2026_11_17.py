@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AH01-AH10: /arturo:aggiorna passa dal classificatore e ripiega da solo su HTTPS (17/11/2026, #5880).
+"""AH01-AH13: /arturo:aggiorna passa dal classificatore e ripiega da solo su HTTPS (17/11/2026, #5880).
 
 Il 13/11 sul MacBook la chiave SSH non entrava su GitHub: Claude Code scaricava il catalogo via HTTPS da solo,
 ma `claude plugin install` e `update` usano git@github.com e fallivano (riprodotto il 17/11 con Claude Code
@@ -25,6 +25,12 @@ AH09 (rilievo n. 32) `_rimetti` con `claude plugin install` che fallisce: lo rip
 AH10 (rilievo n. 32) se la copia di prima non si può rimettere, toglie i permessi larghi e indica installa.sh da
      GitHub, che verifica la firma.
 
+Revisione con Astra del 13/12/2026 (#7523, M05):
+AH11 un install interrotto che lascia una cartella a metà: la copia di prima torna intera, e non si dice
+     "rimessa" guardando solo che la cartella ci sia;
+AH12 la copia di adesso non si riesce a mettere da parte (disco pieno): l'uninstall non parte;
+AH13 la copia di prima non si riesce a rimettere: la riserva resta sul disco e il messaggio dice dov'è.
+
 Niente rete, niente CLI vera: la CLI finta registra argomenti e ambiente. AH02 e AH03 sono verdi anche sulla
 base 8e287e4: sorvegliano che il ripiego non si allarghi. --avvelena: ogni copia rotta fa rosso il caso suo.
 """
@@ -42,8 +48,9 @@ import sys
 import tempfile
 from pathlib import Path
 
-CASI = ["AH01", "AH02", "AH03", "AH04", "AH05", "AH06", "AH07", "AH08", "AH09", "AH10"]
-DISCRIMINANTI = ["AH01", "AH04", "AH05", "AH06", "AH07", "AH08", "AH09", "AH10"]
+CASI = ["AH01", "AH02", "AH03", "AH04", "AH05", "AH06", "AH07", "AH08", "AH09", "AH10", "AH11",
+        "AH12", "AH13"]
+DISCRIMINANTI = ["AH01", "AH04", "AH05", "AH06", "AH07", "AH08", "AH09", "AH10", "AH11", "AH12", "AH13"]
 # Il frammento di prova di AH08 e AH10: due permessi larghi e una regola di blocco.
 FRAMMENTO = {"permissions": {"allow": ["Write", "Bash(cp:*)"], "defaultMode": "auto", "deny": ["Read(~/.ssh/**)"]}}
 REGOLA = "Arturo's own updater, unmodified"
@@ -272,8 +279,9 @@ def prova(repo: Path, solo: str = None) -> list:
                 return f"copia disattivata, permessi larghi rimasti: esito {esito}, {larghi(orsa)}, {uscita.getvalue()[-160:]!r}"
             return ""
 
-        def rimetti(nome: str, copia_presente: bool):
-            """_rimetti con install che fallisce sempre: (rc, uscita, orsa, cartella della copia, chiamate)."""
+        def rimetti(nome: str, copia_presente: bool, a_meta: bool = False, copie_buone: int = 99):
+            """_rimetti con install che fallisce sempre: (rc, uscita, orsa, cartella della copia, chiamate). Con a_meta
+            l'install lascia una cartella incompleta; dopo copie_buone copie di cartelle il disco è pieno."""
             agg_r = copia_plugin(f"codice-{nome}")
             orsa = orsa_con_arturo(f"orsa-{nome}")
             copia = base / f"cache-{nome}" / "arturo" / "1.0.0"
@@ -296,16 +304,30 @@ def prova(repo: Path, solo: str = None) -> list:
                 elif argomenti[0] == "enable":
                     settings.setdefault("enabledPlugins", {})["arturo@arturo"] = True
                 elif argomenti[0] == "install":
+                    if a_meta:
+                        copia.mkdir(parents=True, exist_ok=True)
+                        (copia / "a-meta.txt").write_text("scaricato a metà\n", encoding="utf-8")
                     return subprocess.CompletedProcess(argomenti, 1, "", "unable to access github.com: rete giù")
                 (orsa / "settings.json").write_text(json.dumps(settings), encoding="utf-8")
                 return subprocess.CompletedProcess(argomenti, 0, "", "")
             agg_r._claude = claude_finto
             agg_r.verifica_catalogo = lambda *x, **k: (0, "plugin-v1.0.0", "a" * 40)
             agg_r._rinnova_lucchetto = lambda: None
-            uscita = io.StringIO()
-            with Ambiente(ARTURO_RADICE=str(base / f"radice-{nome}"), PATH=senza_gh(base)), \
-                    contextlib.redirect_stdout(uscita), contextlib.redirect_stderr(uscita):
-                rc = agg_r._rimetti(orsa, "un file cambiato", False)
+            uscita, vera, copie = io.StringIO(), shutil.copytree, []
+
+            def copia_con_tetto(*argomenti, **opzioni):
+                if Path(argomenti[1]).name in ("copia", "nuova"):  # copytree richiama sé stessa sulle sottocartelle
+                    copie.append(1)
+                if len(copie) > copie_buone:
+                    raise OSError(28, "No space left on device")
+                return vera(*argomenti, **opzioni)
+            shutil.copytree = copia_con_tetto
+            try:
+                with Ambiente(ARTURO_RADICE=str(base / f"radice-{nome}"), PATH=senza_gh(base)), \
+                        contextlib.redirect_stdout(uscita), contextlib.redirect_stderr(uscita):
+                    rc = agg_r._rimetti(orsa, "un file cambiato", False)
+            finally:
+                shutil.copytree = vera
             return rc, uscita.getvalue(), orsa, copia, fatte
 
         def ah09():
@@ -328,7 +350,32 @@ def prova(repo: Path, solo: str = None) -> list:
                 return f"copia di prima non rimessa: rc {rc}, permessi {larghi(orsa)}, {testo[-240:]!r}"
             return ""
 
-        for codice, funzione in zip(CASI, (ah01, ah02, ah03, ah04, ah05, ah06, ah07, ah08, ah09, ah10)):
+        def ah11():
+            rc, testo, orsa, copia, _ = rimetti("ah11", True, a_meta=True)
+            resti = [x.name for x in copia.parent.iterdir() if x.name != copia.name]
+            if rc != 1 or not (copia / "bin" / "x.py").is_file() or (copia / "a-meta.txt").exists() or resti \
+                    or "Ho rimesso" not in testo or list((orsa / "plugins").glob(".arturo-riserva-*")):
+                return (f"install interrotto: file di prima {(copia / 'bin' / 'x.py').is_file()}, resto a metà "
+                        f"{(copia / 'a-meta.txt').exists()}, accanto {resti}, {testo[-200:]!r}")
+            return ""
+
+        def ah12():
+            rc, testo, orsa, copia, fatte = rimetti("ah12", True, copie_buone=0)
+            if rc != 1 or fatte or not (copia / "bin" / "x.py").is_file() or "Non ho toccato niente" not in testo \
+                    or list((orsa / "plugins").glob(".arturo-riserva-*")):
+                return f"copia non messa da parte: chiamate {fatte}, {testo[-200:]!r}"
+            return ""
+
+        def ah13():
+            rc, testo, orsa, copia, _ = rimetti("ah13", True, a_meta=True, copie_buone=1)
+            riserve = list((orsa / "plugins").glob(".arturo-riserva-*"))
+            if rc != 1 or len(riserve) != 1 or not (riserve[0] / "copia" / "bin" / "x.py").is_file() \
+                    or str(riserve[0]) not in testo or "Ho rimesso" in testo or larghi(orsa):
+                return f"ripristino fallito: riserve {len(riserve)}, permessi {larghi(orsa)}, {testo[-260:]!r}"
+            return ""
+
+        for codice, funzione in zip(CASI, (ah01, ah02, ah03, ah04, ah05, ah06, ah07, ah08, ah09, ah10, ah11, ah12,
+                                           ah13)):
             caso(codice, funzione)
     return rossi
 
@@ -345,11 +392,17 @@ VELENI = [
     ("AH07", "settings.json", '"Arturo\'s own updater, unmodified', '"Arturo updater'),
     ("AH08", "bin/aggiornamenti.py", "    print(togli_impostazioni(orsa), file=sys.stderr)\n", ""),
     ("AH09", "bin/aggiornamenti.py", '    if messo.returncode != 0:\n        messo = _claude("install", NOME_PLUGIN)\n', ""),
-    ("AH09", "bin/aggiornamenti.py", "        if _rimetti_riserva(orsa, riserva, acceso):\n",
-     "        if False:\n"),
+    ("AH09", "bin/aggiornamenti.py", "        rimessa = _rimetti_riserva(orsa, riserva, acceso)\n",
+     '        rimessa = ""\n'),
     ("AH10", "bin/aggiornamenti.py", "Per installarlo di nuovo, con la verifica della firma, da un terminale: {INSTALLA}",
      "Rilancia /aggiorna, o claude plugin install arturo@arturo."),
     ("AH10", "bin/aggiornamenti.py", 'Arturo adesso non è installato. {togli_impostazioni(orsa)} ', "Arturo adesso non è installato. "),
+    ("AH11", "bin/aggiornamenti.py", 'if percorso.is_dir() and _impronte(percorso) == riserva["impronte"]:',
+     "if percorso.is_dir():"),
+    ("AH12", "bin/aggiornamenti.py", "        togli_cartella(cartella)\n        raise\n",
+     "        togli_cartella(cartella)\n        return {}\n"),
+    ("AH13", "bin/aggiornamenti.py", '    except OSError:\n        return ""\n    if acceso and NOME_PLUGIN',
+     '    except OSError:\n        _via_riserva(riserva)\n        return ""\n    if acceso and NOME_PLUGIN'),
 ]
 
 

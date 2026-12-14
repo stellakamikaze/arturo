@@ -11,6 +11,9 @@ if [[ -n "${ARTURO_CODICE:-}" ]]; then
   export PATH
 fi
 unset ARTURO_CODICE CLAUDE_PLUGIN_ROOT CLAUDE_ENV_FILE
+# Neppure la seconda config: CLAUDE_CONFIG_DIR vince sulla HOME di prova, e i banchi scrivevano nel profilo vero di
+# chi lancia il gate (13/12/2026, #7523, T06). Un banco che prova due config la mette lui.
+unset CLAUDE_CONFIG_DIR
 # Neppure il terminale della sessione: gli hook di prova ci scrivevano lo stato, e Volta suonava (11/12/2026).
 unset HC_TERMINAL_ID CLAUDE_JOB_DIR CLAUDE_CODE_SESSION_ID
 # --rossi rifà solo i lavori rossi dell'ultimo giro (tests/esegui_gate.py); --toccati fa girare solo i

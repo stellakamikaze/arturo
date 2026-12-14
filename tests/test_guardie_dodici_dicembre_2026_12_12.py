@@ -319,7 +319,7 @@ def decidi(home: Path, strumento: str, ingresso: dict, dove: str, transcript: Pa
     except ValueError:
         return "illeggibile", p.stdout[:200]
     motivo = uscita.get("permissionDecisionReason", "")
-    if ROTTA in motivo or "errore interno" in motivo or "non ha finito in tempo" in motivo or p.returncode:
+    if any(frase in motivo for frase in ROTTA) or "errore interno" in motivo or "non ha finito in tempo" in motivo or p.returncode:
         return "rotta", motivo or p.stderr[:200]
     return uscita.get("permissionDecision") or "silent", motivo
 

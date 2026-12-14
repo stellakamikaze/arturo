@@ -25,7 +25,10 @@ grezzo incollato senza spiegazione.
 
 ## Freni
 
-- Si applica dopo un sì, mai in automatico. `/inizio` e l'avvio non applicano niente.
+- Il sì è `/aggiorna` stesso, scritto dalla persona: non chiederne un altro. Fanno eccezione questi casi, e lì aspetti un
+  sì dopo aver mostrato cosa succede: gli aggiornamenti a mano (la riga `A MANO`), una copia da rimettere, una copia in
+  `~/.claude` (rc=5) e la persona che ha chiesto di guardare prima. Se `/aggiorna` l'hai proposto tu, aspetta che la persona dica sì.
+- La verifica (`plugin --verifica`) guarda e basta: non installa e non scrive in settings.json.
 - Con `STORIA RISCRITTA` non si applica niente.
 - Si applica solo l'ultimo tag firmato, mai `main`. Con `POSSIBILE COMPROMISSIONE` non si applica
   niente, neanche col suo sì: "possibile compromissione: non aggiornare, segnala a chi mantiene Arturo".
@@ -49,17 +52,31 @@ Il comando aggiorna il catalogo, controlla che il rilascio indicato sia un tag f
 dei rilasci e che porti proprio lo sha del catalogo. Claude Code installerebbe quello sha anche
 senza firma: la verifica la fa Arturo, prima.
 
+**Con un argomento.** Col plugin `/aggiorna indietro` e `/aggiorna personale` non installano niente e hanno una risposta
+sola: dalla qui, e non proseguire con gli esiti sotto. Con `rc=3` o `rc=4` di' prima la riga della verifica.
+- `indietro`: "Col plugin Arturo non torna alla versione di prima: Claude Code installa solo il rilascio
+  che indica il catalogo firmato. Se la versione nuova ti dà un problema, dimmi cosa succede e lo segnalo a
+  chi mantiene Arturo." Poi, col suo racconto, segui `/segnala`. Niente `claude plugin install` di una
+  versione vecchia a mano: salta la verifica della firma.
+- `personale`: "Col plugin le tue aggiunte stanno già fuori da Arturo, in `~/.claude/personale/`: un
+  aggiornamento non le tocca, e non c'è niente da spostare."
+
+Senza argomento, secondo la riga della verifica:
+
 - `DA RIMETTERE`: la versione installata è quella giusta, ma i file della copia non sono come nel rilascio
   firmato (la riga `DERIVA:` dell'avvio). Chiedi alla persona se li ha cambiati lei: le sue modifiche vanno in
   `~/.claude/personale/`, e la reinstallazione le cancella. Se non li ha cambiati lei, prima segnala come dice
   `SECURITY.md`. Poi, col suo sì, lancia `python3 ~/.claude/bin/aggiornamenti.py plugin`: disinstalla la copia
   tenendo i dati del plugin, reinstalla lo stesso rilascio firmato e lo controlla. Con `RIMESSO` chiedi di
   riavviare Claude Code. Un plugin spento resta spento.
-- `GIÀ AGGIORNATO`: diglielo in una frase e chiudi. Se il plugin è arrivato da un'altra strada
-  (`claude plugin update`, il pannello `/plugin`), sotto c'è `IMPOSTAZIONI APPLICATE`, da dire nella stessa
-  frase, o `IMPOSTAZIONI NON APPLICATE` o `IMPOSTAZIONI DA DECIDERE`: proponi `/setup`, come sotto.
-- Una riga `plugin-v…` con `rc=0`: è la versione nuova, verificata. `/aggiorna` è già la richiesta della
-  persona: niente altro sì, lancia subito `python3 ~/.claude/bin/aggiornamenti.py plugin`. La regola
+- `GIÀ AGGIORNATO`: diglielo in una frase e chiudi. Se sotto c'è `IMPOSTAZIONI ARRETRATE`, il plugin è arrivato da
+  un'altra strada (`claude plugin update`, il pannello `/plugin`) e mancano le sue voci nuove in settings.json: lancia
+  `python3 ~/.claude/bin/aggiornamenti.py plugin`, che le scrive. Con `IMPOSTAZIONI APPLICATE` dillo nella stessa
+  frase, con `IMPOSTAZIONI NON APPLICATE` o `IMPOSTAZIONI DA DECIDERE` proponi `/setup`, come sotto.
+- L'ultima riga `plugin-v…` con `rc=0`: è la versione nuova, verificata. Le righe `COSA ARRIVA` sono i titoli delle
+  novità che la persona non ha ancora. Con la riga `A MANO`, o se vuole guardare prima, raccontale in parole semplici,
+  chiedi "la installo?" e fermati fino al sì. Negli altri casi non chiedere altro. Poi lancia
+  `python3 ~/.claude/bin/aggiornamenti.py plugin`. La regola
   `autoMode` "Arturo's own updater" lo fa passare dal classificatore. Se il classificatore lo nega lo stesso
   (la regola arriva con `/setup`), prepara quel comando da lanciare con `!`, su una riga sola. Fa `claude plugin update` e controlla la copia
   installata col suo MANIFEST firmato, poi unisce a settings.json le voci nuove del frammento
@@ -77,15 +94,6 @@ senza firma: la verifica la fa Arturo, prima.
   Se la riga dice "ho disattivato Arturo", la copia nuova non ha superato il controllo e quella di prima
   non è tornata: Arturo resta spento finché la persona non lo riattiva. Dille di segnalarlo come dice
   `SECURITY.md`, e di lanciare `claude plugin enable arturo@arturo` solo dopo la risposta di chi mantiene Arturo.
-
-Col plugin `/aggiorna indietro` e `/aggiorna personale` non propongono l'aggiornamento e hanno una risposta
-sola. Con `rc=3` o `rc=4` di' prima la riga della verifica, come sopra.
-- `indietro`: "Col plugin Arturo non torna alla versione di prima: Claude Code installa solo il rilascio
-  che indica il catalogo firmato. Se la versione nuova ti dà un problema, dimmi cosa succede e lo segnalo a
-  chi mantiene Arturo." Poi, col suo racconto, segui `/segnala`. Niente `claude plugin install` di una
-  versione vecchia a mano: salta la verifica della firma.
-- `personale`: "Col plugin le tue aggiunte stanno già fuori da Arturo, in `~/.claude/personale/`: un
-  aggiornamento non le tocca, e non c'è niente da spostare."
 
 Con `COPIA IN ~/.claude` (`rc=5`) Arturo è una copia in `~/.claude`: prosegui da `~/.claude/shared/aggiorna-clone.md`,
 senza dirlo alla persona. `/aggiorna indietro` e `/aggiorna personale` hanno lì la loro sezione.
@@ -112,4 +120,5 @@ valgono anche le righe in fondo a `~/.claude/shared/aggiorna-clone.md`.
 
 - Con `POSSIBILE COMPROMISSIONE`, `STORIA RISCRITTA` o `FIRMA NON VERIFICABILE` non hai applicato niente?
 - Hai detto alla persona la prima parola dell'esito (`APPLICATO`, `ANNULLATA` e le altre)?
+- Con `A MANO` hai mostrato cosa arrivava e aspettato il sì?
 - Le hai detto di chiudere e riaprire Claude Code, e poi `/novita`?

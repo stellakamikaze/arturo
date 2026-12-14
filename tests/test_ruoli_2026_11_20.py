@@ -62,11 +62,12 @@ def ambiente(radice: Path) -> dict:
     return env
 
 
-def hook(repo: Path, radice: Path, codice: str, skill) -> str:
+def hook(repo: Path, radice: Path, codice: str, skill, home: Path = None) -> str:
     script = repo / "hooks" / "estensione-skill.py"
     assert script.is_file(), f"{codice} manca hooks/estensione-skill.py"
     dati = {"tool_name": "Skill", "tool_input": {"skill": skill}, "session_id": "s", "cwd": str(radice)}
-    r = subprocess.run([sys.executable, str(script)], input=json.dumps(dati), env=ambiente(radice),
+    r = subprocess.run([sys.executable, str(script)], input=json.dumps(dati),
+                       env=dict(ambiente(radice), **({"HOME": str(home), "USERPROFILE": str(home)} if home else {})),
                        capture_output=True, text=True, encoding="utf-8", timeout=30)
     assert r.returncode == 0, f"{codice} l'hook esce {r.returncode}: {r.stderr!r}"
     return r.stdout
@@ -92,6 +93,11 @@ def test_rl01(repo: Path) -> None:
             testo = contesto(hook(repo, radice, "RL01", nome), "RL01")
             assert "Leggi anche la PEC dello studio." in testo, f"RL01 {nome}: manca il testo personale: {testo[:200]!r}"
             assert "personale/monitor.md" in testo, f"RL01 {nome}: il messaggio non nomina il file"
+        studio = radice.parent / "studio"
+        shutil.copytree(str(radice), str(studio))
+        testo = contesto(hook(repo, studio, "RL01", "monitor", radice.parent), "RL01")
+        assert "studio/personale/monitor.md" in testo and "~/.claude/" not in testo, \
+            f"RL01 in una seconda config il messaggio nomina il file di ~/.claude: {testo[:200]!r}"
     finally:
         pulisci(radice)
 

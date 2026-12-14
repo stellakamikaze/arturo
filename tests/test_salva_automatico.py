@@ -48,6 +48,8 @@ SV27 revisione del 13/12/2026 (#7523, P02): di /setup non si copia né una rispo
      fine di /setup o dopo un altro comando entra.
 SV28 un file comparso in Download durante la sessione, che la sessione non ha toccato, non è un suo materiale; un file
      scritto lì dalla sessione sì.
+SV29 revisione del 13/12/2026 (#7523, M14): un /fine che prenota il minuto mentre il salvataggio lo sta scrivendo
+     riceve un altro nome, e il salvataggio non lascia la sua prenotazione.
 SV26 il progetto che la persona dà alla sessione dopo /inizio (cache/scheda) vince sul testo di /inizio.
 """
 from __future__ import annotations
@@ -68,7 +70,7 @@ BASH_VERO = shutil.which("bash") or "bash"
 
 CASI = ["SV01", "SV02", "SV03", "SV04", "SV05", "SV06", "SV07", "SV08", "SV09", "SV10", "SV11", "SV12", "SV13", "SV14",
         "SV15", "SV16", "SV17", "SV18", "SV19", "SV20", "SV21", "SV22", "SV23", "SV24", "SV25", "SV26",
-        "SV27", "SV28"]
+        "SV27", "SV28", "SV29"]
 SA = "bin/salva-automatico.py"
 # caso -> (file, testo, testo rotto)
 VELENI = {
@@ -96,7 +98,9 @@ VELENI = {
     "SV21": (SA, "        s = slug_fine or SENZA_PROGETTO\n",
              "        print(\"NIENTE: la sessione non sta in un progetto\")\n        return 0\n"),
     "SV22": (SA, "        if riga in righe_h and not any(r.startswith(ASSORBITO) for r in righe_h):", "        if riga in righe_h:"),
-    "SV23": (SA, "            if nomi is not None and nomi.prenotato(p):", "            if False:"),
+    "SV23": (SA, "            if nomi is not None and not _prenota(nomi, p):", "            if False:"),
+    "SV29": (SA, "            if nomi is not None and not _prenota(nomi, p):",
+             "            if nomi is not None and nomi.prenotato(p):"),
     "SV14": (SA, "    with chiave_sessione(sid):", "    with contextlib.nullcontext():"),
     "SV17": (SA, "        if nome.replace(\"/arturo:\", \"/\", 1) in COMANDI_MUTI:", "        if nome in COMANDI_MUTI:"),
     "SV18": (SA, "        if letto[\"fine_completa\"] and not file and not any(lavoro_dopo_fine(letto)):", "        if False:"),
@@ -227,6 +231,28 @@ def lavoro(lab: Lab, scritto: Path) -> list:
             risultato("t4", "ok"),
             utente("Adesso aggiungi il dialogo alla fermata ULTIMA-RICHIESTA"),
             utente("<command-name>/clear</command-name>")]
+
+
+# scrivi_nuovo vero, e un /fine che prenota un attimo prima del collegamento.
+PRENOTA_INSIEME = """import datetime as dt, importlib.util, os, sys
+from pathlib import Path
+def carica(nome):
+    spec = importlib.util.spec_from_file_location(nome.replace("-", "_"), str(Path(sys.argv[1]) / (nome + ".py")))
+    m = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = m
+    spec.loader.exec_module(m)
+    return m
+sys.path.insert(0, sys.argv[1])
+auto, nomi = carica("salva-automatico"), carica("handoff-nome")
+d, ora, presi, collega = Path(sys.argv[2]), dt.datetime(2026, 12, 1, 10, 30), [], os.link
+def in_mezzo(*a, **k):
+    if not presi:
+        presi.append(nomi.prenota(d, ora, "s-fine-insieme"))
+    return collega(*a, **k)
+os.link = in_mezzo
+scritto = auto.scrivi_nuovo(d, ora, "lavoro automatico").name
+print(scritto, presi[0], *sorted(p.name for p in d.glob(".*")))
+"""
 
 
 def prova(lab: Lab) -> list:
@@ -547,7 +573,7 @@ def prova(lab: Lab) -> list:
     if len(con) != 1 or con[0].name in tenuti:
         rossi.append(f"SV23 il salvataggio prende un minuto prenotato: {[p.name for p in con]} {r.stdout.strip()!r}")
     for nome in tenuti:
-        (d / f".{nome}.lock").unlink()
+        (d / f".{nome}.lock").unlink(missing_ok=True)  # il veleno li consuma
 
     # SV24, SV25 e SV26: il progetto della sessione è quello che /inizio ha aperto
     def di(sid: str) -> list:
@@ -624,6 +650,14 @@ def prova(lab: Lab) -> list:
                                 risultato("td", "ok")], lab.progetto)
     if "Visita-privata" in h or "esportato.csv" not in h:
         rossi.append(f"SV28 i file di Download: {h[-500:]!r}")
+
+    # SV29: un /fine prenota il minuto mentre il salvataggio scrive
+    insieme = lab.h / "insieme"
+    insieme.mkdir()
+    r = subprocess.run([sys.executable, "-B", "-c", PRENOTA_INSIEME, str(lab.cl / "bin"), str(insieme)], env=lab.env(),
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, cwd=str(lab.home))
+    if r.stdout.split() != ["HANDOFF_2026-12-01_10-30.md", "HANDOFF_2026-12-01_10-31.md", ".HANDOFF_2026-12-01_10-31.md.lock"]:
+        rossi.append(f"SV29 /fine e salvataggio nello stesso minuto: {r.stdout.strip()!r} {r.stderr.strip()[-300:]!r}")
 
     # SV08: session-end.sh lo lancia
     lab.transcript("s-hook", [utente("chiudi il capitolo tre")])

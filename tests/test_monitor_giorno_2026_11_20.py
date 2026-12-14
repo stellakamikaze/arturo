@@ -30,11 +30,15 @@ MQ10 la posta letta dai connettori di claude.ai non ha le intestazioni (revision
      diventava todo da sola, e chiunque scrivesse un From col nome di un collega accolto faceva nascere un todo.
 MQ11 un filo, un todo (#7364): `aggiungi` di un item con un todo aperto quasi uguale non crea un secondo todo; l'item
      diventa una nota di quello ("Unito a #1"), e al giro dopo lo stesso thread è `tracciato`.
+MQ12 due finestre con un giro aperto ciascuna (revisione del 13/12/2026, M13, #7523): `--giro NOME` chiude quello
+     giusto e lascia aperto l'altro, un nome fuori forma esce 2, e il giro aperto prima e chiuso dopo non riporta
+     indietro il cursore.
 
-Con --avvelena sette copie rotte del repository fanno rosso il caso che le sorveglia: l'impronta doppia
+Con --avvelena nove copie rotte del repository fanno rosso il caso che le sorveglia: l'impronta doppia
 accettata (MQ01), il ponte che parla a nome di un altro (MQ03), il visto ignorato (MQ04), il cursore che avanza
 su una fonte troncata (MQ05), il testo nascosto che passa (MQ07), la posta dei connettori fidata senza
-intestazioni (MQ10), il todo quasi uguale ignorato (MQ11). Sulla base fc03145 (dev prima del giro) sono
+intestazioni (MQ10), il todo quasi uguale ignorato (MQ11), il nome del giro ignorato e il cursore che torna
+indietro (MQ12). Sulla base fc03145 (dev prima del giro) sono
 rossi tutti i casi.
 """
 from __future__ import annotations
@@ -49,7 +53,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-CASI = ("MQ01", "MQ02", "MQ03", "MQ04", "MQ05", "MQ06", "MQ07", "MQ08", "MQ09", "MQ10", "MQ11")
+CASI = ("MQ01", "MQ02", "MQ03", "MQ04", "MQ05", "MQ06", "MQ07", "MQ08", "MQ09", "MQ10", "MQ11",
+        "MQ12")
 OGGI = "2026-11-20"
 
 
@@ -416,6 +421,42 @@ def prova(lab: Lab) -> list:
             and e11 == {"t-auto": "tracciato"}):
         rossi.append(f"MQ11 unione al todo quasi uguale: aggiungi {agg11[0]} {(agg11[1] or agg11[2]).strip()[:60]!r}, "
                      f"aperti {quanti}, note {uno.get('note')}, giro2 {e11}")
+
+    # MQ12
+    c = lab.casa("mq12")
+    fonti(c, "task")
+    giri = []
+    for _ in range(2):
+        cod, giro, err = apri(lab, c)
+        nome = giro.get("nome", "assente")
+        giri.append(dict(giro, nome=nome, esiti=[lab.giro(c, "leggi", "task", "--giro", nome)[0],
+                                                 lab.giro(c, "raccogli", "--giro", nome)[0]]))
+    primo, secondo = giri
+
+    def chiuso(g):
+        try:
+            return "fine" in json.loads((Path(g["cartella"]) / "giro.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError, KeyError):
+            return None
+
+    def cursore():
+        try:
+            return json.loads((lab.monitor(c) / "cursori.json").read_text())["cursori"].get("task")
+        except (OSError, ValueError, KeyError):
+            return None
+
+    if "cartella" in primo:  # il primo è aperto da ieri
+        file = Path(primo["cartella"]) / "giro.json"
+        file.write_text(json.dumps(dict(json.loads(file.read_text(encoding="utf-8")), inizio="2026-11-19T08:00")),
+                        encoding="utf-8")
+    storto = lab.giro(c, "chiudi", "--giro", "../fuori")[0]
+    passi = [(lab.giro(c, "chiudi", "--giro", secondo["nome"])[0], chiuso(primo), chiuso(secondo), cursore())]
+    passi.append((lab.giro(c, "chiudi", "--giro", primo["nome"])[0], chiuso(primo), chiuso(secondo), cursore()))
+    ora = secondo.get("inizio")
+    if not (primo["esiti"] == secondo["esiti"] == [0, 0] and primo["nome"] != secondo["nome"] and storto == 2
+            and passi == [(0, False, True, ora), (0, True, True, ora)]):
+        rossi.append(f"MQ12 due giri aperti: {primo['nome']} {primo['esiti']}, {secondo['nome']} {secondo['esiti']}, "
+                     f"storto {storto}, passi {passi}, inizio {ora}")
     return rossi
 
 
@@ -429,6 +470,11 @@ VELENI = (
     ("MQ10", "bin/monitor/giro.py", [("fidati is not None and ", "fidati is None or ")], "connettori senza intestazioni"),
     ("MQ11", "bin/monitor/giro.py", [('gemello = re.search(r"#(\\d+)", err) if cod == 4 else None', "gemello = None")],
      "unione al todo quasi uguale"),
+    ("MQ12", "bin/monitor/giro.py", [("        cartella = GIRI / nome\n",
+                                      "        cartella = Path(CORRENTE.read_text(encoding=\"utf-8\").strip())\n")],
+     "due giri aperti"),
+    ("MQ12", "bin/monitor/giro.py", [('if not piu_avanti(stato["cursori"].get(nome), giro["inizio"]):', "if True:")],
+     "due giri aperti"),
 )
 
 

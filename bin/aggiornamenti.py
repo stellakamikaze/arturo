@@ -54,6 +54,7 @@ verifica all'avvio e a ogni controllo (tag firmato, sha del catalogo, mai più v
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import importlib.util
 import io
 import json
@@ -1225,10 +1226,11 @@ def allarme_installata(r: Path, motivo: str, tag: str = "") -> None:
         pass
 
 
-def verifica_catalogo(orsa: Path, anche_installato: bool = False) -> tuple:
+def verifica_catalogo(orsa: Path, anche_installato: bool = False, titoli: list = None) -> tuple:
     """(rc, tag, sha): rc 0 se il catalogo indica un tag firmato dalla chiave dell'ancora e il tag porta
     proprio lo sha del catalogo; rc 2 se quello sha è già installato, salvo con `anche_installato` (la copia da
-    rimettere di _rimetti). Gli errori li stampa."""
+    rimettere di _rimetti). Gli errori li stampa. In `titoli` mette le voci di NOVITA.md che la copia installata
+    non ha, lette dal rilascio appena verificato."""
     fiducia, radici = _moduli()
     radice_arturo = radici.radice_arturo
     voce = voce_catalogo(orsa)
@@ -1290,9 +1292,20 @@ def verifica_catalogo(orsa: Path, anche_installato: bool = False) -> tuple:
         if diversi:
             return _blocca(f"il rilascio {tag} non è come il suo MANIFEST firmato ({', '.join(diversi[:3])})",
                            True), tag, sha
+        if titoli is not None:
+            mie = set(_titoli(Path(str(prima.get("installPath") or "")) / "NOVITA.md"))
+            titoli.extend(t for t in _titoli(albero / "NOVITA.md") if t not in mie)
     finally:
         togli_cartella(lavoro)
     return 0, tag, sha
+
+
+def _titoli(novita: Path) -> list:
+    """Le intestazioni delle voci di NOVITA.md, dalla più recente. Vuota se il file non si legge."""
+    try:
+        return re.findall(r"^## (\d{4}-\d{2}-\d{2} — .+?)\s*$", novita.read_text(encoding="utf-8"), re.M)
+    except (OSError, UnicodeDecodeError):
+        return []
 
 
 def versione_nuova_plugin(orsa: Path) -> str:
@@ -1480,7 +1493,9 @@ def esito_plugin(r: Path, in_uso: str, stato: dict = None) -> str:
 
 def cmd_plugin(solo_verifica: bool = False) -> int:
     """/aggiorna col plugin. Uscite: 0 applicato, rimesso o già aggiornato, 1 niente da applicare o errore, 3 possibile
-    compromissione, 4 firma non verificabile su questo computer. Con lo sha del catalogo già installato ma la copia
+    compromissione, 4 firma non verificabile su questo computer. Con --verifica non scrive niente in settings.json e
+    non installa: dice cosa arriva (COSA ARRIVA), se gli aggiornamenti sono a mano (A MANO) o se le impostazioni sono
+    arretrate, e il tag resta l'ultima riga, che leggono /novita e sync-config.sh (#7523, M17 e P08). Con lo sha del catalogo già installato ma la copia
     diversa dal suo MANIFEST firmato, la reinstalla (_rimetti, #5480)."""
     _, radici = _moduli()
     orsa = radici.radice_orsa()
@@ -1488,7 +1503,8 @@ def cmd_plugin(solo_verifica: bool = False) -> int:
     if catalogo.returncode != 0:
         print(f"CATALOGO NON AGGIORNATO: {(catalogo.stderr or catalogo.stdout).strip()[:200]}. Verifico quello che ho.",
               file=sys.stderr)
-    rc, tag, sha = verifica_catalogo(orsa)
+    titoli = [] if solo_verifica else None
+    rc, tag, sha = verifica_catalogo(orsa, titoli=titoli)
     if rc == 2:
         vecchio = leggi(file_stato(radice()))
         if vecchio.get("chiusura") and vecchio.get("compromesso") and not installata_pulita(orsa):
@@ -1509,13 +1525,19 @@ def cmd_plugin(solo_verifica: bool = False) -> int:
         # Il plugin può essere arrivato da un'altra strada (claude plugin update, il pannello /plugin): le
         # impostazioni restavano quelle di prima, e qui nessuno lo diceva (#5101).
         percorso = str(installato(orsa).get("installPath") or "")
-        riga = impostazioni_indietro(Path(percorso), orsa) if percorso else ""
+        riga = impostazioni_indietro(Path(percorso), orsa, solo_verifica) if percorso else ""
         if riga:
             print(riga)
         return 0
     if rc != 0:
         return rc
     if solo_verifica:
+        if manuali(radice()):
+            print("A MANO: hai scelto gli aggiornamenti a mano. Prima di installare serve il sì della persona.")
+        for titolo in titoli[:12]:
+            print(f"COSA ARRIVA: {titolo}")
+        if len(titoli) > 12:
+            print(f"COSA ARRIVA: e altre {len(titoli) - 12} novità")
         print(tag)
         return 0
     prima = installato(orsa)
@@ -1611,7 +1633,12 @@ def _rimetti(orsa: Path, motivo: str, solo_verifica: bool) -> int:
     _rinnova_lucchetto()
     # La copia di adesso e la sua voce si mettono da parte prima dell'uninstall: se install poi fallisce (rete,
     # GitHub giù) si rimettono, e Arturo non resta tolto (revisione del 4/12/2026, rilievo n. 32).
-    riserva = _riserva(orsa)
+    try:
+        riserva = _riserva(orsa)
+    except OSError as errore:
+        print(f"APPLICAZIONE NON PARTITA: non riesco a mettere da parte la copia di adesso ({str(errore)[:200]}). "
+              "Non ho toccato niente.")
+        return 1
     tolto = _claude("uninstall", "--keep-data", NOME_PLUGIN, timeout=120)
     if tolto.returncode != 0:
         _via_riserva(riserva)
@@ -1623,13 +1650,19 @@ def _rimetti(orsa: Path, motivo: str, solo_verifica: bool) -> int:
         messo = _claude("install", NOME_PLUGIN)
     if messo.returncode != 0:
         errore = (messo.stderr or messo.stdout).strip()[:200]
-        if _rimetti_riserva(orsa, riserva, acceso):
+        rimessa = _rimetti_riserva(orsa, riserva, acceso)
+        if rimessa == "rimessa":
             print(f"APPLICAZIONE NON PARTITA: claude plugin install non è riuscito due volte ({errore}). Ho rimesso "
                   "la copia di prima, con i file cambiati: Arturo è ancora installato. Rilancia /aggiorna più tardi.")
+        elif rimessa == "spenta":
+            print(f"APPLICAZIONE NON PARTITA: claude plugin install non è riuscito due volte ({errore}). Ho rimesso "
+                  f"la copia di prima, ma il plugin è rimasto spento. {togli_impostazioni(orsa)} "
+                  f"Per riaccenderlo, da un terminale: claude plugin enable {NOME_PLUGIN}")
         else:
+            tenuta = f" La copia di prima è in {riserva['cartella'] / 'copia'}." if riserva else ""
             print(f"APPLICAZIONE NON PARTITA: claude plugin install non è riuscito due volte ({errore}), e non sono "
                   f"riuscito a rimettere la copia di prima: Arturo adesso non è installato. {togli_impostazioni(orsa)} "
-                  f"Per installarlo di nuovo, con la verifica della firma, da un terminale: {INSTALLA}")
+                  f"Per installarlo di nuovo, con la verifica della firma, da un terminale: {INSTALLA}{tenuta}")
         return 1
     _via_riserva(riserva)
     if not acceso:
@@ -1637,18 +1670,35 @@ def _rimetti(orsa: Path, motivo: str, solo_verifica: bool) -> int:
     return _controlla_installata(orsa, {}, tag, sha, rimessa=True)
 
 
+def _impronte(cartella: Path) -> dict:
+    """Percorso relativo -> impronta di ogni file della cartella. Senza __pycache__: la scrive Python mentre gira."""
+    uscita = {}
+    for radice, cartelle, nomi in os.walk(str(cartella)):
+        cartelle[:] = [c for c in cartelle if c != "__pycache__"]
+        for nome in nomi + [c for c in cartelle if os.path.islink(os.path.join(radice, c))]:
+            f = Path(radice) / nome
+            uscita[f.relative_to(cartella).as_posix()] = (
+                "-> " + os.readlink(str(f)) if f.is_symlink() else hashlib.sha256(f.read_bytes()).hexdigest())
+    return uscita
+
+
 def _riserva(orsa: Path) -> dict:
-    """La copia installata e le voci di Arturo in installed_plugins.json, messe da parte; {} se non si può."""
+    """La copia installata e le voci di Arturo in installed_plugins.json, messe da parte; {} se non c'è una copia.
+    OSError se la copia c'è ma non si riesce a metterla da parte intera (disco pieno): allora non si toglie niente."""
     voci = (leggi(orsa / "plugins" / "installed_plugins.json").get("plugins") or {}).get(NOME_PLUGIN)
     percorso = Path(str(installato(orsa).get("installPath") or ""))
-    if not isinstance(voci, list) or not str(percorso) or not percorso.is_dir():
+    if not isinstance(voci, list) or not str(installato(orsa).get("installPath") or "") or not percorso.is_dir():
         return {}
+    cartella = Path(tempfile.mkdtemp(prefix=".arturo-riserva-", dir=str(orsa / "plugins")))
     try:
-        cartella = Path(tempfile.mkdtemp(prefix=".arturo-riserva-", dir=str(orsa / "plugins")))
         shutil.copytree(str(percorso), str(cartella / "copia"), symlinks=True)
-    except (OSError, shutil.Error):
-        return {}
-    return {"voci": voci, "percorso": percorso, "cartella": cartella}
+        impronte = _impronte(cartella / "copia")
+        if impronte != _impronte(percorso):
+            raise OSError("la copia messa da parte non è uguale a quella installata")
+    except OSError:  # shutil.Error ne è una sottoclasse
+        togli_cartella(cartella)
+        raise
+    return {"voci": voci, "percorso": percorso, "cartella": cartella, "impronte": impronte}
 
 
 def _via_riserva(riserva: dict) -> None:
@@ -1656,26 +1706,48 @@ def _via_riserva(riserva: dict) -> None:
         togli_cartella(riserva["cartella"])
 
 
-def _rimetti_riserva(orsa: Path, riserva: dict, acceso: bool) -> bool:
-    """Rimette cartella e voce della copia di prima dopo un install fallito, e riaccende il plugin se era acceso.
-    Vero se Arturo è di nuovo installato."""
-    if not riserva:
-        return False
+def _rimetti_copia(riserva: dict) -> None:
+    """Rimette al suo posto la cartella messa da parte. Un install interrotto può lasciare lì una cartella a metà
+    (#7523, M05): si prepara la copia accanto, si confronta con la riserva e poi si scambia. OSError se non torna."""
+    percorso = riserva["percorso"]
+    if percorso.is_dir() and _impronte(percorso) == riserva["impronte"]:
+        return
+    percorso.parent.mkdir(parents=True, exist_ok=True)
+    accanto = Path(tempfile.mkdtemp(prefix=".arturo-ripristino-", dir=str(percorso.parent)))
     try:
-        if not riserva["percorso"].exists():
-            shutil.copytree(str(riserva["cartella"] / "copia"), str(riserva["percorso"]), symlinks=True)
+        shutil.copytree(str(riserva["cartella"] / "copia"), str(accanto / "nuova"), symlinks=True)
+        if _impronte(accanto / "nuova") != riserva["impronte"]:
+            raise OSError("la copia da rimettere non è uguale alla riserva")
+        if percorso.exists():
+            os.rename(str(percorso), str(accanto / "a-meta"))
+        os.rename(str(accanto / "nuova"), str(percorso))
+    finally:
+        togli_cartella(accanto)
+
+
+def _rimetti_riserva(orsa: Path, riserva: dict, acceso: bool) -> str:
+    """Rimette cartella e voce della copia di prima dopo un install fallito, e riaccende il plugin se era acceso.
+    "rimessa" se Arturo è di nuovo come prima, "spenta" se è installato ma non si è riacceso, "" se non è tornato.
+    La riserva si butta solo quando file e voce sono stati riletti: con "" resta sul disco."""
+    if not riserva:
+        return ""
+    try:
+        _rimetti_copia(riserva)
         f = orsa / "plugins" / "installed_plugins.json"
         dati = leggi(f)
         dati.setdefault("plugins", {})[NOME_PLUGIN] = riserva["voci"]
         scrivi(f, dati)
-    except (OSError, shutil.Error):
-        return False
+        if str(installato(orsa).get("installPath") or "") != str(riserva["percorso"]) \
+                or _impronte(riserva["percorso"]) != riserva["impronte"]:
+            return ""
+    except OSError:
+        return ""
     if acceso and NOME_PLUGIN not in _accesi(orsa):  # uninstall toglie anche la voce in enabledPlugins
         _claude("enable", NOME_PLUGIN, timeout=120)
     elif not acceso and plugin_acceso(orsa):
         _claude("disable", NOME_PLUGIN, timeout=120)
     _via_riserva(riserva)
-    return str(installato(orsa).get("installPath") or "") == str(riserva["percorso"])
+    return "spenta" if acceso and NOME_PLUGIN not in _accesi(orsa) else "rimessa"
 
 
 def _accesi(orsa: Path) -> set:
@@ -1790,11 +1862,12 @@ def applica_impostazioni(copia: Path) -> str:
             "blocco) arrivano con /setup, che chiede a te le voci in conflitto.")
 
 
-def impostazioni_indietro(copia: Path, orsa: Path) -> str:
+def impostazioni_indietro(copia: Path, orsa: Path, solo_verifica: bool = False) -> str:
     """Le impostazioni di una copia arrivata fuori da /aggiorna (claude plugin update, il pannello /plugin): hook e
     skill nuovi, settings.json di prima, e una regola di blocco nuova non arrivava mai (#5101, 10/11/2026). Se il
     frammento della copia è diverso da quello del blocco, e la copia torna col suo MANIFEST firmato, lo unisce.
-    Senza blocco tace: la prima unione la fa /setup. La riga da dire, vuota se non c'era niente da fare."""
+    Senza blocco tace: la prima unione la fa /setup. Con `solo_verifica` lo dice e non scrive niente.
+    La riga da dire, vuota se non c'era niente da fare."""
     frammento = leggi(copia / "impostazioni" / "arturo.json")
     blocco = leggi(orsa / "data" / "arturo-impostazioni.lock")
     # Un blocco in_corso è una scrittura rimasta a metà: si rifà anche col frammento uguale (#7523).
@@ -1812,10 +1885,13 @@ def impostazioni_indietro(copia: Path, orsa: Path) -> str:
         return ""  # all'avvio un errore qui non deve togliere le righe che seguono
     if controllo["firma"] != "ok" or controllo["cambiati"] or controllo["mancano"]:
         return ""  # la deriva dell'avvio dice già che la copia non torna
+    versione = leggi(copia / ".claude-plugin" / "plugin.json").get("version") or "installata"
+    if solo_verifica:
+        return (f"IMPOSTAZIONI ARRETRATE: le voci nuove della versione {versione} di Arturo (permessi, regole di blocco) "
+                "non sono ancora in settings.json. Le scrive /aggiorna.")
     riga = applica_impostazioni(copia)
     if riga.startswith(("IMPOSTAZIONI NON APPLICATE", "IMPOSTAZIONI DA DECIDERE")):
         return riga
-    versione = leggi(copia / ".claude-plugin" / "plugin.json").get("version") or "installata"
     return (f"IMPOSTAZIONI APPLICATE: le voci nuove della versione {versione} di Arturo (permessi, regole di blocco) "
             "sono ora in settings.json." + (f" {riga}" if riga else ""))
 
@@ -1969,6 +2045,13 @@ def main(argv: list, _a_mano: bool = False) -> int:
             return cmd_storia_vista(r)
         if argv in (["manuali"], ["automatici"]):
             scrivi(file_scelta(r), {"modo": argv[0]})
+            # La testata e la barra leggono lo stato: senza, fino al controllo dopo promettevano ancora
+            # "si installa quando chiudi la sessione" a chi ha appena scelto a mano (#7523, P08).
+            stato = leggi(file_stato(r))
+            if argv[0] == "manuali" and stato.get("stato") == "pronto":
+                scrivi_stato(r, dict(stato, stato="manuale", motivo="aggiornamenti a mano"))
+            elif argv[0] == "automatici" and stato.get("plugin") and stato.get("stato") == "manuale":
+                scrivi_stato(r, dict(stato, stato="pronto", motivo=""))
             print("Aggiornamenti a mano: la barra in basso e l'avvio ti dicono quando ce n'è uno, e lo scarichi con "
                   "/aggiorna." if argv[0] == "manuali" else
                   "Aggiornamenti automatici: i rilasci firmati si installano da soli alla chiusura della sessione.")

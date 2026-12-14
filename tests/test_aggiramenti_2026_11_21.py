@@ -33,7 +33,8 @@ GIT = shutil.which("git") or "git"
 # I file che la base presta alla casa finta: il pre-filtro e le guardie toccate.
 SORVEGLIATI = ("hooks/bash-dispatcher.sh", "hooks/block-dangerous.py", "hooks/gh-destructive-guard.py",
                "hooks/comms-guard.py", "hooks/commit-secret-gate.py", "hooks/forma_comando.py")
-ROTTA = "non ha prodotto una decisione valida"
+# La seconda frase è quella fino al 13/12/2026: la controprova gira sul codice di allora.
+ROTTA = ("non ha dato una risposta valida", "non ha prodotto una decisione valida")
 # Una chiave finta, composta qui: scritta intera farebbe scattare il gate su questo stesso file.
 CHIAVE = "AKIA" + "QWERTYUIOPASDFGH"
 CHIAVE_B64 = base64.b64encode(f"aws_access_key_id = {CHIAVE}\n".encode()).decode()
@@ -311,7 +312,7 @@ def decidi(home: Path, comando: str) -> tuple[str, str]:
         return ("silent" if p.returncode == 0 else f"rc{p.returncode}"), p.stderr.strip()[:200]
     uscita = json.loads(p.stdout)["hookSpecificOutput"]
     motivo = uscita.get("permissionDecisionReason", "")
-    if ROTTA in motivo:
+    if any(frase in motivo for frase in ROTTA):
         return "rotta", motivo
     return uscita["permissionDecision"], motivo
 

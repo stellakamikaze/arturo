@@ -89,8 +89,9 @@ e rilancia. Conferma alla persona in una riga le fonti scelte.
 `GIRO="python3 ${CLAUDE_SKILL_DIR}/../../bin/monitor/giro.py"`. Ogni passo passa da lì: senza i
 controlli di `righe.py`, delle impronte e dei cursori, una cosa letta due volte diventa due todo.
 
-1. **Apri il giro.** `$GIRO inizia` stampa la cartella del giro e, per ogni fonte scelta, `come` si
-   legge e quanti `giorni`. Exit 3 vuol dire nessuna fonte scelta: torna al passo 2.
+1. **Apri il giro.** `$GIRO inizia` stampa il `nome` e la cartella del giro e, per ogni fonte scelta, `come` si
+   legge e quanti `giorni`. Tutti i comandi `$GIRO` dei passi dopo finiscono con `--giro <nome>`, il nome
+   stampato qui: un'altra finestra può avere un giro suo aperto. Exit 3 vuol dire nessuna fonte scelta: torna al passo 2.
    Exit 2 vuol dire `cursori.json` illeggibile: riporta la riga ERRORE e fermati.
 2. **Leggi le fonti**, tutte nello stesso messaggio:
    - `come: disco` (todo, sessioni, ponti personali): `$GIRO leggi <fonte>`, una chiamata per fonte;

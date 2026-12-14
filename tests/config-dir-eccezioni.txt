@@ -6,3 +6,4 @@ hooks/block-dangerous.py	claude = os.path.join(_home(), ".claude")	le preferenze
 hooks/protect_claude_md.py	claude = os.path.expanduser('~/.claude')	le preferenze .local restano in ~/.claude, come in block-dangerous.py
 hooks/protect_claude_md.py	claude_dir = os.path.realpath(os.path.expanduser('~/.claude'))	protegge sempre ~/.claude; CLAUDE_CONFIG_DIR si aggiunge subito sotto
 hooks/protect_claude_md.py	home_claude = os.path.expanduser('~/.claude')	gli sblocchi si leggono solo in ~/.claude, come dice il messaggio della guardia
+hooks/profilo.py	predefinita = forme(os.path.join(_casa(), ".claude"))	è proprio la config predefinita: serve a riconoscere un comando che ci entra da un'altra

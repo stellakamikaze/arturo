@@ -84,8 +84,8 @@ reperto, un critico di completezza. Sola lettura: il risultato sono reperti con 
    `~/.claude/arturo/review-termini.local`: il file resta fuori da git.
 2. Copia lo script nello scratchpad (il tool Workflow rifiuta uno `scriptPath` dentro `~/.claude`) e
    lancialo: `cp ~/.claude/skills/system-audit/review.workflow.js <scratchpad>/`, poi
-   `Workflow({scriptPath: "<scratchpad>/review.workflow.js", args: {home: "<$HOME>", scratch: "<scratchpad>/review", dal, oggi}})`.
-   `home` è il valore di `echo "$HOME"`: lo script non vede l'ambiente. `aree: [...]` restringe la run
+   `Workflow({scriptPath: "<scratchpad>/review.workflow.js", args: {config: "<CONFIG>", scratch: "<scratchpad>/review", dal, oggi}})`.
+   `config` è la cartella nella riga `CONFIG:` del passo 1: lo script non vede l'ambiente. `aree: [...]` restringe la run
    (le chiavi stanno in testa allo script). Otto aree: 17 agenti, circa un'ora.
 3. Leggi `copertura` prima dei reperti: un'area fallita o non verificata va detta. Presenta i reperti per
    peso, e separa quelli che toccano guardie e permessi. Prima di applicare una correzione chiedi alla

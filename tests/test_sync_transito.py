@@ -48,6 +48,8 @@ ST30 --prima-del-pull riporta un handoff alla copia di main, poi il pull non par
 ST31 due macchine cambiano il frontmatter della stessa nota (12/12/2026): ogni chiave esce una volta sola. Gli elenchi
      si sommano (una voce tolta resta tolta), uno scalare viene dal commit più recente anche se è dell'altra
      macchina, `metadata:` si unisce allo stesso modo, il corpo tiene le righe di tutte e due.
+ST32 una nota riscritta da un'altra sessione dopo il controllo dei segreti (revisione del 13/12/2026, M06, #7523): nel
+     commit c'è il testo controllato, non quello del disco. Il testo nuovo entra col giro dopo.
 ST17 una macchina ferma riceve le note dell'altra senza spingere niente (24/11/2026): passati i 5 minuti
      dall'ultimo fetch (SYNC_TRANSITO_ENTRATA) il giro fa fetch e rebase; dentro i 5 minuti non tocca la rete.
 
@@ -1029,12 +1031,49 @@ def st30(tmp):
         return f"copia nuova persa: disco={testo!r} ramo={ramo!r} {r.stdout!r}{r.stderr!r}"
 
 
+# La guardia vera, e subito dopo il suo sì un'altra sessione riscrive la nota.
+IN_MEZZO = """import sys
+from pathlib import Path
+sys.path[:0] = [sys.argv[1], str(Path(sys.argv[1]).parent / "hooks")]
+import sync_transito as sy
+vera = sy.segreti
+def in_mezzo(*a):
+    esito = vera(*a)
+    Path(sys.argv[2]).write_bytes(b"riscritta dopo il controllo\\n")
+    return esito
+sy.segreti = in_mezzo
+sys.exit(sy.main(["--giro"]))
+"""
+
+
+def st32(tmp):
+    m = Macchina(tmp, "m", coppia(tmp))
+    nota, h = "data/memory/nota.md", "data/handoffs/a/HANDOFF_1.md"
+    m.scrivi(h, "uno\n")
+    m.scrivi(nota, "prima\n")
+    m.lancia("--migra")
+    n = m.commit_sync()
+    m.scrivi(h, "due\n")
+    m.scrivi(nota, "controllata\n")
+    r = subprocess.run([sys.executable, "-B", "-c", IN_MEZZO, str(SCRIPT.parent), str(m.cl / nota)],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", env=m.env, timeout=120)
+    nel_commit, handoff = m.sync("show", f"HEAD:{nota}"), m.sync("show", f"HEAD:{h}")
+    if r.returncode != 0 or m.commit_sync() != n + 2 or nel_commit != "controllata" or handoff != "due":
+        return f"rc={r.returncode} commit {n}->{m.commit_sync()} nota={nel_commit!r} {handoff!r} {r.stdout!r}{r.stderr[-300:]!r}"
+    della_nota = m.sync("show", "--name-only", "--format=", "HEAD~1").split()
+    if della_nota != [nota]:
+        return f"il commit della memoria porta anche altro: {della_nota}"
+    r = m.lancia("--giro")
+    if r.returncode != 0 or m.sync("show", f"HEAD:{nota}") != "riscritta dopo il controllo":
+        return f"il giro dopo non porta il testo nuovo: rc={r.returncode} {r.stdout!r}"
+
+
 CASI = [("ST01", st01), ("ST02", st02), ("ST03", st03), ("ST04", st04), ("ST05", st05), ("ST06", st06),
         ("ST07", st07), ("ST08", st08), ("ST09", st09), ("ST10", st10), ("ST11", st11), ("ST12", st12),
         ("ST13", st13), ("ST14", st14), ("ST15", st15), ("ST16", st16), ("ST17", st17),
         ("ST18", st18), ("ST19", st19), ("ST20", st20), ("ST21", st21), ("ST22", st22),
         ("ST23", st23), ("ST24", st24), ("ST25", st25), ("ST26", st26), ("ST27", st27), ("ST28", st28),
-        ("ST29", st29), ("ST30", st30), ("ST31", st31),
+        ("ST29", st29), ("ST30", st30), ("ST31", st31), ("ST32", st32),
         ("FY01", fy01), ("FY02", fy02), ("FY03", fy03), ("FY04", fy04), ("FY05", fy05), ("FY06", fy06),
         ("FY07", fy07), ("FY08", fy08), ("FY09", fy09)]
 

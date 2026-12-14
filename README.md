@@ -24,7 +24,7 @@ Se arrivi qui per la prima volta, queste sei righe bastano per decidere. Ognuna 
 - **Per chi è.** Per chi scrive, cerca, organizza e consegna lavori fatti di parole e documenti, e non programma ([Per chi è](#per-chi-è)).
 - **Come si installa.** Apri Claude Code e incolla una frase. Claude fa il resto e chiede un sì a ogni passo ([Installazione](#installazione)).
 - **Il primo comando.** `/setup`, una volta sola. Poi `/inizio` quando cominci a lavorare e `/fine` quando smetti ([Il primo comando](#il-primo-comando)).
-- **Come si toglie.** Con tre comandi. I tuoi file restano sul tuo computer ([Come si toglie](#come-si-toglie)).
+- **Come si toglie.** Con un comando. I tuoi file restano sul tuo computer ([Come si toglie](#come-si-toglie)).
 - **Cosa esce dal tuo computer.** La conversazione va ad Anthropic, come sempre con Claude Code. A chi mantiene Arturo arrivano nomi di comandi e numeri, mai i tuoi testi, e si spegne con un comando ([Cosa esce dal tuo computer](#cosa-esce-dal-tuo-computer)).
 
 ---
@@ -78,7 +78,7 @@ Arturo si installa come plugin di Claude Code. Per cominciare servono tre passi:
 2. Scrivi `claude` e incolla questa frase: `Installa Arturo: https://github.com/stellakamikaze/arturo/blob/landing-v2/INIZIA.md`. Claude installa Arturo e ti chiede un sì prima di ogni passo (vedi [Con Claude Code](#con-claude-code-consigliata)).
 3. Scrivi `/exit` e riapri con `claude`, perché comandi e guardie si caricano all'avvio della sessione; poi scrivi `/setup`, che ti guida una cosa per volta.
 
-Arturo si aggiorna da solo, come Claude Code. Quando esce una versione nuova la barra in basso te lo dice, e alla chiusura della sessione si installa. Si installano solo i rilasci firmati da chi mantiene Arturo. Se preferisci guardare prima, `arturo aggiornamenti manuali` lo spegne e `/aggiorna` ti mostra cosa arriva.
+Arturo si aggiorna da solo, come Claude Code. Quando esce una versione nuova la barra in basso te lo dice, e alla chiusura della sessione si installa. Si installano solo i rilasci firmati da chi mantiene Arturo. Se preferisci guardare prima, `arturo aggiornamenti manuali` lo spegne: da lì in poi `/aggiorna` ti mostra cosa arriva e installa dopo il tuo sì.
 
 ### Requisiti
 
@@ -164,7 +164,7 @@ python3 "$(cat ~/.claude/arturo/radice)/bin/arturo" lascia
 Ti mostra cosa farà e chiede conferma. Toglie da `settings.json` le voci che ha scritto Arturo: i permessi, le regole di blocco, la barra in basso, lo stile e la sandbox, se l'aveva accesa lui. Le voci che avevi prima tornano, quelle che hai cambiato o aggiunto tu restano. Poi toglie il plugin e l'indirizzo da cui Claude Code lo scaricava.
 
 - Per vedere prima cosa farebbe, aggiungi `--prova` in fondo alla riga: non cambia niente.
-- **Non togliere Arturo solo con `claude plugin uninstall`.** `/setup` dà a Claude permessi larghi, perché le guardie di Arturo li controllano. Senza Arturo resterebbero i permessi senza le guardie.
+- **Non togliere Arturo solo con `claude plugin uninstall`, e non spegnerlo dal menu `/plugin`.** `/setup` dà a Claude permessi larghi, perché le guardie di Arturo li controllano. Senza Arturo resterebbero i permessi senza le guardie. Se vuoi solo spegnerlo, prima chiedi a Claude di lanciare `arturo impostazioni togli`.
 - La copia di `settings.json` di prima resta in `~/.claude/settings.json.prima-di-lasciare`.
 
 **Cosa resta.** Restano i file che sono tuoi: i todo, la memoria e i riepiloghi in `~/.claude/data`, le tue aggiunte in `~/.claude/personale`, il tuo `~/.claude/CLAUDE.md` e le skill che hai creato in `~/.claude/skills`. Claude Code continua a funzionare, senza Arturo. Se non ti servono, cancella queste cartelle a mano, insieme a `~/.claude/arturo`. Se in `/setup` hai detto sì al comando breve, nel profilo della shell resta una riga `alias arturo=`: il comando ti dice dove, e la togli con un editor di testo.
@@ -250,7 +250,7 @@ Arturo è gratuito e open source. Lo strumento su cui gira non lo è. Prima di c
 
 - **Claude Code è un servizio a pagamento di Anthropic, un'azienda privata.** Anthropic decide prezzi, limiti e funzioni, e li può cambiare. Arturo non cambia questa condizione.
 - **Quello che scrivi passa dai server di Anthropic.** Le guardie di Arturo fermano segreti e credenziali, ma la conversazione esce comunque dal tuo computer. Anche quello che `/setup` legge nelle tue cartelle passa da Anthropic, come ogni conversazione. Quello che legge resta nella cronologia della conversazione, che Claude Code tiene sul tuo computer e cancella da sola dopo 90 giorni: Arturo non ne fa altre copie, e scrive solo il `CLAUDE.md` che approvi.
-- **Un aggiornamento di Arturo è codice scritto da altri, e gira sul tuo computer.** Arturo si aggiorna da solo alla chiusura della sessione, e installa solo i rilasci firmati con la chiave di chi lo mantiene: la firma si controlla con la chiave che hai già, quindi un repository manomesso non basta per farti girare codice. Se preferisci leggere ogni aggiornamento prima, spegni l'aggiornamento automatico e usa `/aggiorna`, che ti mostra cosa arriva.
+- **Un aggiornamento di Arturo è codice scritto da altri, e gira sul tuo computer.** Arturo si aggiorna da solo alla chiusura della sessione, e installa solo i rilasci firmati con la chiave di chi lo mantiene: la firma si controlla con la chiave che hai già, quindi un repository manomesso non basta per farti girare codice. Se preferisci leggere ogni aggiornamento prima, spegni l'aggiornamento automatico con `arturo aggiornamenti manuali` e usa `/aggiorna`: ti mostra cosa arriva e installa dopo il tuo sì.
 - **Anche Claude Code manda ad Anthropic la sua telemetria d'uso, e Arturo la lascia accesa.** Secondo Anthropic gli eventi non contengono codice, percorsi dei file o comandi. Spegnerla costa: con `DISABLE_TELEMETRY` Claude Code non scarica più le impostazioni delle sue funzioni, e perdi tra l'altro il segno sui testi incollati, che aiuta Claude a non scambiare per tue le istruzioni scritte da altri. Se la vuoi spenta lo stesso, aggiungi `export DISABLE_TELEMETRY=1` al profilo della shell (`~/.zshrc` sul Mac, `~/.bashrc` in Git Bash su Windows).
 - **Arturo manda a chi lo mantiene eventi d'uso, e la telemetria è accesa di default.** Non parte niente finché non rispondi alla domanda che `/setup` ti fa all'inizio: se dici no, si spegne. Dopo il sì escono nomi di comandi, skill e guardie, esiti e numeri, mai i tuoi testi o i tuoi file: l'elenco intero è nell'Impegno 3. Si spegne quando vuoi, con un comando.
 

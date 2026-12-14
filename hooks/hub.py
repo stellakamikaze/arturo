@@ -407,8 +407,8 @@ def _resto_avvio(dati):
 
 def _rotta(nome, come="è rotta"):
     """Il motivo dell'ask per una guardia che si è rotta o che manca."""
-    return ("Una guardia di Arturo %s (%s) e non ha controllato questa azione: senza la sua decisione chiedo "
-            "conferma. Per ripararla lancia /diagnosi, o /aggiorna se c'è una versione nuova. Il guasto è scritto in "
+    return ("Una guardia di Arturo %s (%s) e non ha controllato questa azione. Se hai un dubbio scegli No: non "
+            "parte niente. Per ripararla scrivi /diagnosi, o /aggiorna se c'è una versione nuova. Il guasto è scritto in "
             "%s." % (come, nome, os.path.join(_config_dir(), "session-env", "hub.log")))
 
 
@@ -432,8 +432,8 @@ def main(argv):
     if illeggibile and voce == "pre":
         # Senza evento nessuna guardia sa cosa giudicare: lo strumento non passa in silenzio.
         raccolta.aggiungi_decisione("ask", "Arturo non riesce a leggere cosa sta per fare Claude, e le guardie non "
-                                    "possono controllarlo. Conferma solo se sai di che azione si tratta. Se torna, "
-                                    "lancia /diagnosi.")
+                                    "possono controllarlo. Scegli No: non parte niente. Se torna, "
+                                    "scrivi /diagnosi.")
     if voce in ("prompt", "post"):
         resto = _resto_avvio(dati)
         if resto:
