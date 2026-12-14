@@ -9,7 +9,7 @@ non è chiara, se stampa `SKILL TUE NON SALVATE`, `FILE TUOI NON SALVATI` o `SEG
 
 La coda trova l'handoff dalla riga "- Sessione:" (un altro con `--handoff <percorso>`; attribuzione dei
 commit con `--trailer "<riga>"`). Confronta lo stat di ogni commit (`-- commit <hash> --`) e le righe rimaste
-fuori coi file della sessione. L'ultima riga (`coda: ...`) va nella riga tecnica.
+fuori coi file della sessione. L'ultima riga (`coda: ...`) serve a te: in chiusura dici solo cosa non è riuscito.
 - **rc=1**: gate rosso, niente commit. In rotazione anche `ROTAZIONE rossa`: l'handoff chiede alla persona
   `/clear` e `/inizio`. Riscrivi il passo dopo ("io faccio <passo>") e rilancia.
 - **rc=4**: rebase a metà, config rotta, marcatori di conflitto o blocco delle tue aggiunte, niente commit.
@@ -28,7 +28,7 @@ La coda si può rilanciare senza danni, e un push fallito si ritenta.
 
 **Il sandbox dei comandi.** Un todo o un handoff che il sandbox ferma con `Operation not permitted` vuol dire
 una config di prima dell'aggiornamento: il sandbox lascia scrivere solo `~/.claude/data` (segnalazione n. 81).
-Rilancia quel comando fuori dal sandbox e dillo nella riga tecnica.
+Rilancia quel comando fuori dal sandbox e dillo nella chiusura.
 
 ## Cosa fa la coda, in ordine
 

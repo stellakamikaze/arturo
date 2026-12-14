@@ -34,7 +34,8 @@ La rotazione è il secondo tempo, quando resta un passo di Claude: dopo la coda 
   che la persona legge. Solo le righe del `CLAUDE.md` personale vanno nella sezione `## Note in attesa del
   sì` dell'handoff, col testo. Il prossimo `/fine` scritto dalla persona le propone.
 - **Poi la rotazione.** Con la coda a `rc=0` scegli il passo dopo. Se è un passo di Claude (Chi `io`), la
-  chiusura è una riga ("ruoto: step N fatto · commit abc1234 · riparto da <passo>") e subito la chiamata
+  chiusura sono una o due frasi complete ("Ho riscritto il capitolo tre e l'ho salvato. Adesso riparto da solo
+  dalle note dell'editor"), con le parole "riparto da solo", che `hooks/continua.py` riconosce. Poi subito la chiamata
   `mcp__arturo__ruota` con `progetto` (lo slug), `compito` (il passo dopo in una frase) e `traccia` (cosa
   ha lasciato lo step chiuso: commit, task chiuso, file; vuota se niente di nuovo). È l'ultima
   azione del turno. Mai chiudere con "scrivi /clear e poi /inizio": quel passo lo fa `ruota`.

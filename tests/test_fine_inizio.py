@@ -92,9 +92,9 @@ solo quel pezzo e di scrivere prima il confine; il gate dell'handoff di /fine fa
 che nomina; la bozza di /setup cambia solo la parte corretta.
 F36 sync-progetti porta le correzioni della copia di Federico (revisione del 22/11/2026, passo 2): un progetto
 già allineato non passa da stash e pop, un HEAD staccato è un errore e resta com'era.
-F37 la chiusura di /fine dà i fatti tecnici in un blocco di codice a cinque righe, etichetta in 12 colonne, senza
-bordo e tutto in CP850 (23/11/2026): una riga unica di nove fatti si leggeva male, e ✓ o un emoji nella console
-di Windows diventano quadratini.
+F37 la chiusura di /fine è fatta di frasi complete: cosa è salvato, cosa resta e a chi tocca, come si riprende, con
+un esempio senza termini interni; un passo fallito si dice sempre (13/12/2026, #7521). Prima era un blocco tecnico
+di cinque righe. Rotazione, /inizio e stile Conciso non chiedono più righe da registro coi punti in mezzo.
 F38 un todo o un handoff che rimanda a un elenco ne porta le voci, una per riga: nelle note del todo o in
 Decisioni (segnalazione n. 92, #6168, 27/11/2026). Il todo lasciato a metà riceve cosa è fatto e cosa resta.
 F39 l'avvio senza /inizio (segnalazione n. 70, #5599, 27/11/2026): hooks/session-start.sh lancia arturo contesto
@@ -1915,15 +1915,22 @@ def test_f37(repo: Path) -> None:
     parti = read(repo / "commands" / "fine.md").split("## Chiusura", 1)
     assert len(parti) == 2, "F37 /fine non ha la sezione Chiusura"
     chiusura = parti[1].split("\n## ", 1)[0]
-    blocco = re.search(r"```\n((?:   \S.*\n)+)   ```", chiusura)
-    assert blocco, f"F37 la chiusura di /fine non ha il blocco tecnico in un blocco di codice: {chiusura[:400]!r}"
-    righe = [r[3:] for r in blocco.group(1).splitlines()]
-    etichette = [r[:12].strip() for r in righe]
-    assert etichette == ["chiuso", "controlli", "config", "segnala", "riprendi"], f"F37 etichette: {etichette}"
-    assert all(len(r) > 12 and r[11] == " " and r[12] != " " for r in righe), f"F37 i fatti non stanno in colonna: {righe}"
-    assert not re.search(r"[┌│└╭]", blocco.group(1)), "F37 il blocco tecnico ha un bordo scritto a mano"
-    blocco.group(1).encode("cp850")
-
+    assert "```" not in chiusura, "F37 la chiusura di /fine ha ancora un blocco tecnico"
+    for pezzo in ("frasi complete", "cosa è salvato e dove", "cosa resta da fare e a chi tocca", "come si riprende"):
+        assert pezzo in chiusura, f"F37 la chiusura di /fine non chiede {pezzo!r}"
+    esempio = " ".join(r[2:] for r in chiusura.splitlines() if r.startswith("> "))
+    assert esempio, "F37 la chiusura di /fine non ha un esempio da seguire"
+    for pezzo in ("Ho salvato", "Resta da", "Per riprendere scrivi `/inizio"):
+        assert pezzo in esempio, f"F37 l'esempio di chiusura non dice {pezzo!r}"
+    gergo = re.findall(r"·|\b(?:commit|handoff|gate|validate|retention|push|sync|config)\b", esempio, re.I)
+    assert not gergo, f"F37 l'esempio di chiusura usa termini interni: {gergo}"
+    assert "Un passo saltato o fallito si dice sempre" in " ".join(chiusura.split()), \
+        "F37 la chiusura di /fine può tacere un passo fallito"
+    # Gli altri modelli che la persona legge: nessuno torna al registro coi punti in mezzo.
+    for nome, vecchio in (("commands/fine.md", "chiuso · sessione vuota"), ("shared/fine-rotazione.md", "ruoto: step"),
+                          ("commands/inizio.md", "Ripreso <progetto> ·"),
+                          ("output-styles/conciso.md", "ogni aggiornamento\n  sta in una riga")):
+        assert vecchio not in read(repo / nome), f"F37 {nome} chiede ancora lo stile da registro: {vecchio!r}"
 
 
 def test_f38(repo: Path) -> None:

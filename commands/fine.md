@@ -46,7 +46,7 @@ python3 ~/.claude/bin/inventario-sessione.py; echo "rc=$?"
 Lancialo col parametro `timeout` del tool Bash a 600000. Lo script legge la trascrizione e i file nuovi in
 Download e Scrivania, salta `~/.claude` e propone per ogni voce un `destino` col motivo. Con `rc=2` (manca
 l'id o la trascrizione) o `rc=124` (oltre 120 secondi: non rilanciarlo) ricostruisci l'elenco dalla
-conversazione e dillo nella riga tecnica. Aggiungi i file che lo script non ha visto e i punti pendenti.
+conversazione e dillo nella chiusura. Aggiungi i file che lo script non ha visto e i punti pendenti.
 
 **Shell in background.** Ferma con `TaskStop` le shell `run_in_background` e i Monitor ancora accesi, salvo
 in una rotazione che riprende lo stesso lavoro: Claude Code non le spegne. Un'attesa che deve continuare
@@ -60,7 +60,7 @@ diventa un todo con la data o un job di `bgjob.sh` (`~/.claude/shared/lavori-lun
   oppure i commit dopo l'ultimo handoff sono zero.
 
 Lancia solo i due comandi della FASE 9 (`python3 ~/.claude/bin/fine-coda.py --avvisi`, poi la coda): senza
-handoff la coda fa solo il sync della config. Chiudi con "chiuso · sessione vuota · config: push riuscito".
+handoff la coda fa solo il sync della config. Chiudi con "Non c'era niente da salvare", e di' se qualcosa non è riuscito.
 Se una condizione manca, segui tutte le fasi.
 
 ## FASE 2 · Destino di ogni file
@@ -271,7 +271,7 @@ Con exit 3 non avvisi nessuno. Con exit 0, per ogni riga `AVVISA <nome> (session
 La coda si ferma su un rebase a metà o una config rotta (`hooks/controlla-config.py`), ripete il gate,
 applica la retention, committa (la memoria a parte) e pusha; memoria, todo, `personale/` e `CLAUDE.md` solo
 verso un remote privato. Confronta lo stat di ogni commit (`-- commit <hash> --`) e le righe rimaste fuori
-coi file della sessione. L'ultima riga (`coda: ...`) va nella riga tecnica.
+coi file della sessione. L'ultima riga (`coda: ...`) serve a te.
 Con un `rc=` diverso da 0, con un'uscita non chiara, con `SKILL TUE NON SALVATE`, `FILE TUOI NON SALVATI` o
 `SEGRETO`, o se esiste `~/.claude/personale/fine-coda.py`, leggi `~/.claude/shared/fine-coda-casi.md`.
 
@@ -294,23 +294,21 @@ Leggi `~/.claude/shared/fine-opzionali.md` se la sessione ha prodotto una regola
 
 ## Chiusura
 
-Senza ristampare la ripartenza di `/inizio`, il messaggio ha in quest'ordine:
-1. una riga per file o materiale della FASE 1 con la posizione finale, anche gli scarti;
-2. la Ripartenza dell'handoff in tre righe, col prossimo passo;
-3. il blocco tecnico in un blocco di codice: cinque righe, l'etichetta in 12 colonne e i fatti dopo, senza bordo:
-   ```
-   chiuso      commit a1b2c3d · handoff HANDOFF_2026-10-03_18-40.md
-   controlli   gate verde · validate ok · retention: 1 tolto
-   config      push riuscito
-   segnala     nessuna
-   riprendi    /inizio libro
-   ```
-   config: "push riuscito", "niente da pushare", "push non riuscito: N commit da ritentare" o "solo
-   locale". segnalazione: "inviata n. N", "in coda", "proposta, non inviata", "domanda fatta" o "nessuna".
-   Un passo saltato o fallito lo dice sulla sua riga. Niente emoji né spunte: leggono male su Windows.
+Senza ristampare la ripartenza di `/inizio`, scrivi alla persona poche frasi complete, in italiano naturale:
+1. cosa è salvato e dove (i materiali della FASE 1, scarti compresi: se sono più di tre, uno per riga);
+2. cosa resta da fare e a chi tocca, dalla Ripartenza dell'handoff;
+3. come si riprende.
 
-Se la FASE 7 o la FASE 8 hanno scritto memoria, segue il blocco **Memoria applicata** (un percorso per riga
-e cosa è cambiato). Poi, in una chiusura che la persona legge (non nel giro che ruota), lancia
+> Ho salvato il capitolo tre e la copertina nella cartella del libro, e i controlli non hanno trovato errori.
+> Resta da mandare la bozza all'editor: il testo è pronto in Gmail e l'invio tocca a te. Per riprendere
+> scrivi `/inizio libro`.
+
+Commit, gate, retention e sync restano nell'handoff, salvo che la persona li chieda. Un passo saltato o fallito
+si dice sempre, con l'effetto: "La copia online non è riuscita: due salvataggi restano solo su questo computer"
+(push non riuscito). Una segnalazione partita porta il suo numero. Niente emoji né spunte.
+
+Se la FASE 7 o la FASE 8 hanno scritto memoria, segue il blocco **Memoria applicata** (una frase per voce:
+cosa è cambiato). Poi, in una chiusura che la persona legge (non nel giro che ruota), lancia
 `python3 ~/.claude/bin/arturo memoria ricordate --annuncia`: con exit 0 il blocco "Ho ricordato: 1. … 2. …"
 va nella chiusura com'è. Con exit 3 taci. Nessun menu: la riga finale dice "scrivimi **togli N** per
 toglierne una". Al "togli N" lanci `arturo memoria togli N`, che la sposta in `data/memory/_archive/`, e se

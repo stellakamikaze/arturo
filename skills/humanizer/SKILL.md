@@ -36,7 +36,9 @@ cambino il compito.
 2. **Scrivi la bozza.** Tieni ogni affermazione con un appoggio. Puoi accorciare, unire o dividere
    paragrafi e cambiare la struttura, ma tieni l'informazione. Non aggiungere fatti, nomi, numeri,
    date, citazioni o fonti che non vengono dal testo o dalla persona. Se una frase chiede un
-   dettaglio che non hai, chiedilo o scrivi una frase più semplice. Un'opinione o una reazione è
+   dettaglio che non hai, chiedilo o scrivi una frase più semplice. Non accorciare per abitudine: in
+   italiano il contesto, le ragioni e i passaggi fra una frase e l'altra fanno parte del testo.
+   Un'opinione o una reazione è
    ammessa quando la voce la chiede; un'affermazione di fatto no. La narrativa è esclusa: lì
    inventare è il compito.
 3. **Controlla la bozza.** Prima controlla se hai perso, cambiato o aggiunto un fatto, un nome, un
@@ -49,9 +51,27 @@ cambino il compito.
    Infine la prova di sostanza: togli una frase, e se il lettore non perde un fatto non serviva;
    guarda le lunghezze di un paragrafo, perché frasi tutte uguali suonano meccaniche e frasi tutte
    cortissime suonano da slogan; controlla che il registro resti lo stesso dall'inizio alla fine.
-4. **Scrivi la versione finale.** Di' ogni punto in modo naturale invece di rattoppare una frase
-   segnata alla volta. Se una frase resta storta, riscrivi il paragrafo intorno al suo punto. Varia
-   la lunghezza delle frasi.
+4. **Correggi solo dove c'è un problema.** Di ogni ritocco devi poter dire il motivo: manca
+   un'informazione, una frase suona tradotta, il registro è sbagliato, c'è una promessa che la
+   persona non ha fatto, è rimasto un tic. Riscrivi quel punto, e il paragrafo intorno se resta
+   storto. Il resto della bozza non si tocca. Senza un problema preciso la bozza è già la versione
+   finale: riscriverla per abitudine può peggiorarla.
+
+### Quando il testo lo scrivi tu
+
+Vale per un'email, una lettera, una proposta o un post che parte da zero.
+
+1. **Prima di scrivere** devi sapere a chi va, che cosa vuole ottenere la persona, quali fatti lo
+   sostengono e che cosa lei è disposta a promettere. Cercalo nella conversazione e nei file. Se
+   manca qualcosa che cambia il testo, fai una domanda sola. Se non cambia il testo, non chiedere.
+2. **Parti dai suoi testi.** Scegli due o tre testi in `## I miei testi` e rileggili subito prima di
+   scrivere. Contano, in quest'ordine: la stessa lingua, lo stesso tipo di testo, un destinatario
+   con cui ha lo stesso rapporto, la stessa intenzione (chiedere, rifiutare, sollecitare). L'argomento
+   viene per ultimo. Guarda come apre, come spiega, come chiede e come chiude.
+3. **Dai suoi testi prendi solo il modo di scrivere.** Nomi, cifre, fatti e impegni vengono dalla
+   richiesta di adesso.
+4. **Pensa la frase in italiano.** Un calco sta spesso nella costruzione: "ha avuto un impatto
+   significativo", "fare un contributo", tre sostantivi astratti in fila. Di' chi ha fatto che cosa.
 
 ### Tre modi di scrivere, e chi decide
 
@@ -121,7 +141,8 @@ lingue.
 
 ### Cosa restituisci
 
-- **Testo incollato** (di default): la bozza, un elenco breve dei tic rimasti, la versione finale.
+- **Testo incollato** (di default): la versione finale e, sotto, un elenco breve di ciò che hai
+  cambiato e perché. Se il testo andava già bene dillo, e restituiscilo com'è.
 - **File**: quando la persona nomina un file, prima leggi dal disco tutto il file com'è adesso,
   anche se l'hai scritto tu in questa sessione. Un file lungo lo leggi a pezzi, finché non hai
   coperto ogni sezione. Fai tutto il lavoro ma scrivi nel file solo la versione finale. Cambia solo

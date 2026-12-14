@@ -13,6 +13,26 @@ modo di lavorare.
 
 ---
 
+## 2026-12-14 — I testi che mandi fuori partono dai tuoi testi
+
+**Cosa cambia**:
+- Prima di scrivere un'email, una lettera o una proposta, Arturo rilegge due o tre testi tuoi scritti in una situazione
+  simile: la stessa lingua, lo stesso rapporto con chi legge, lo stesso scopo. Ne prende il modo di scrivere, mai i fatti.
+- Se manca un'informazione che cambia il testo, ti fa una domanda sola prima di scrivere.
+- Quando rilegge una bozza corregge solo i punti che hanno un problema, e ti dice quali. Un testo che va già bene resta
+  com'è.
+- Una correzione tua vale per la situazione in cui l'hai fatta. Se scrivi in modo diretto a un collega, l'email a un ente
+  resta cortese.
+
+**Cosa puoi fare**: se non hai ancora dato ad Arturo la tua voce, lancia `/voce` e porta due o tre testi scritti da te. Se
+ce l'hai già, aggiungi sopra ogni testo a chi andava e a che cosa serviva.
+
+**Il principio dietro**: un testo vero mostra cose che una lista di regole non riesce a dire, per esempio come apri un
+discorso difficile. Lo indica anche uno studio sulla scrittura personalizzata (https://arxiv.org/abs/2611.27211): scrivere
+dalla sola descrizione dello stile, senza i testi della persona, è andato peggio in tutti i confronti.
+
+---
+
 ## 2026-12-14 — Se Arturo aspetta solo te, la sessione resta aperta
 
 **Cosa cambia**:
@@ -24,6 +44,24 @@ modo di lavorare.
 - Creare un progetto in una cartella che esiste già non riscrive il suo `.gitignore`.
 
 **Il principio dietro**: una sessione nuova serve a lavorare. Per aspettare una risposta basta quella aperta.
+
+---
+
+## 2026-12-13 — Arturo ti parla con frasi complete
+
+**Cosa cambia**:
+- Quando chiudi con `/fine`, Arturo ti dice in poche frasi cosa ha salvato, cosa resta da fare e a chi tocca, e come
+  riprendere. Prima stampava un riquadro di cinque righe, con parole come "gate verde" e "retention".
+- Se qualcosa non è andato a buon fine te lo dice sempre, e ti spiega cosa comporta.
+- Anche gli aggiornamenti durante un lavoro lungo, la ripresa automatica e gli avvisi sul contesto sono in frasi
+  complete. Prima: "CV a posto. Cerco sul portale." Adesso: "Ho corretto le date nel CV. Ora cerco l'annuncio sul
+  portale."
+- Arturo parla di sé al maschile. Se preferisci altro, diglielo.
+
+**Da sapere**: le risposte restano brevi. I dettagli tecnici della chiusura stanno nel riepilogo della sessione, e se li
+vuoi in chat basta chiederli.
+
+**Il principio dietro**: si accorcia togliendo ciò che non serve, non le parole che tengono insieme una frase.
 
 ---
 
