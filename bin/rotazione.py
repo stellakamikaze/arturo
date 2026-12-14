@@ -90,8 +90,9 @@ def soglia() -> Tuple[int, str]:
 def riga_contesto(n: int) -> str:
     return (f"CONTEXT: a compito chiuso con una traccia (commit, file, decisione, todo) Arturo fa commit, push e "
             f"chiude il todo, poi parte col passo dopo nello stesso contesto. /fine --rotazione parte solo dopo "
-            f"l'avviso CONTEXT WARNING (contesto oltre il {n}%) o dalle 18. Il tool ruota (mod rotazione) segue "
-            f"sempre: una domanda alla persona viaggia con la rotazione. Senza il mod, all'avviso il compito si chiude e si salva con /fine.")
+            f"l'avviso CONTEXT WARNING (contesto oltre il {n}%) o dalle 18. Il tool ruota (mod rotazione) segue, "
+            f"e parte da solo se resta un passo di Arturo: con la sola domanda alla persona la sessione resta, e ruota dopo "
+            f"la risposta. Senza il mod, all'avviso il compito si chiude e si salva con /fine.")
 
 
 def avviso(n: int) -> str:

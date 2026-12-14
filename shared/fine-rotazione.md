@@ -12,7 +12,7 @@ passo dopo nello stesso contesto (23/11/2026: prima partiva a ogni compito chius
 Arturo 136 rotazioni a settimana costavano circa 6 ore). Un compito conta quando ha
 lasciato una traccia da salvare: un commit, un file, un documento, una decisione, un todo cambiato.
 Un'azione senza traccia (accendere la musica, leggere uno stato) non lo fa partire.
-La rotazione è il secondo tempo, anche se il passo dopo chiede la persona (vedi sotto): dopo la coda il tool `ruota` del mod
+La rotazione è il secondo tempo, quando resta un passo di Claude: dopo la coda il tool `ruota` del mod
 `rotazione` fa `/clear` e `/inizio` da solo, e il lavoro riparte sul passo dopo.
 
 - **Una volta al giorno è completo.** Se `~/.claude/data/handoffs/<slug>/.ultimo-fine-completo` non porta la
@@ -46,11 +46,18 @@ La rotazione è il secondo tempo, anche se il passo dopo chiede la persona (vedi
   `python3 ~/.claude/bin/arturo aggiornamenti riapri`. Con uscita 0 non ruotare: il `/clear` non chiude Claude
   Code, e il rilascio resta fermo. Chiudi con la riga che stampa e con "chiudi e riapri Claude Code, poi
   scrivi **/inizio <slug>**".
-- **Una domanda alla persona viaggia con la rotazione.** Se il passo dopo chiede la persona (una decisione, un
-  invio, un pagamento, un accesso, un gesto fisico), ruoti lo stesso: `compito` è quel passo, e dopo `ruota`
-  la chiusura finisce con la domanda nell'ultima riga. Il mod la porta in `/inizio` con `--in-attesa`, e la
-  sessione nuova si ferma lì e la rifà. Un messaggio della persona nel turno non ferma la rotazione.
-- **Niente rotazione, chiusura normale**, se: la coda esce con un codice diverso da 0; non ci sono passi; il
+- **Con la sola domanda alla persona la sessione resta.** Se ogni passo rimasto aspetta lei (una decisione, un
+  invio, un pagamento, un accesso, un gesto fisico), fai il fine leggero e non chiamare `ruota`: la domanda va
+  nell'handoff, sotto "In sospeso", e nell'ultima riga della chiusura. Alla risposta scrivi la decisione
+  nell'handoff, rilancia la coda e ruota sul passo che la risposta apre; se la risposta chiede poco, fallo qui.
+  Una sessione nuova aperta solo per rifare la domanda costava un avvio intero e non faceva niente (#7538,
+  14/12/2026: 25 sessioni in 18 giorni).
+- **Con un passo tuo ancora da fare ruoti lo stesso.** La domanda che non lo ferma va sotto "In sospeso" e in
+  fondo a `compito` ("alla chiusura chiedi se …"), non nell'ultima riga: `--in-attesa` fermerebbe anche il passo
+  tuo. Un messaggio della persona nel turno non ferma la rotazione.
+- **Una domanda scritta dopo `ruota` non si perde.** Il mod la porta in `/inizio` con `--in-attesa`, anche se
+  c'è testo nella casella, e la sessione nuova si ferma lì e la rifà. È una rete, non il modo di chiedere.
+- **Niente rotazione, chiusura normale**, se: la coda esce con un codice diverso da 0; non ci sono passi, o resta solo una domanda; il
   tool risponde "Rotazione spenta" o "Rotazione fermata". Il fine leggero resta fatto:
   la chiusura alla persona è la raccolta dei risultati, cioè l'esito, una riga per materiale con la sua
   posizione e il prossimo passo con chi lo fa. Se il tool non c'è (mod spento),

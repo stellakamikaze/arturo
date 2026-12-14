@@ -38,8 +38,8 @@ Il contesto stampa `rotazione: sì` quando la sessione l'ha aperta il mod `rotaz
 - Se l'handoff ha la riga `- Piano: <percorso>`, leggi il piano e prendi lo step dopo quello fatto.
 - `prompt-master` in rotazione non si carica: il brief pieno l'ha avuto lo step prima, e la skill si carica al
   primo messaggio vero della persona. La ripartenza porta solo la riga "Brief: <compito>". Poi parti subito.
-- A compito chiuso vale di nuovo `/fine --rotazione`, e il giro riparte; se il passo dopo chiede la persona, la
-  domanda viaggia con `--in-attesa`.
+- A compito chiuso vale di nuovo `/fine --rotazione`, e il giro riparte; se resta solo una domanda alla persona, la
+  sessione resta aperta e ruota dopo la risposta.
 - Con la riga `in attesa: <domanda>` non parti: la sessione di prima ha fatto una domanda alla persona dopo
   la rotazione, e la risposta non è arrivata (segnalazione n. 65). La ripartenza è la frase "Riprendo…" e
   sotto la domanda, con le parole di risposta in grassetto. Aspetti la risposta prima di ogni lavoro.
@@ -174,7 +174,9 @@ scrivere `/add-dir <cartella>`, o di riaprire Claude Code da lì. Fino ad allora
 in `/fine`, comincia con `cd "<cartella>" &&`: senza, `arturo todo --progetto .` e lo slug di
 `/fine` prendono la cartella di partenza (segnalazione n. 37, 30/10/2026).
 
-- **Pull.** Se il progetto ha un remote, aggiornalo senza riscrivere la storia:
+- **Pull.** Prima guarda "Altre sessioni", qui sotto: con un'altra sessione nella stessa cartella il pull e il riporto dei
+  rami cambiano i file sotto il suo lavoro. Lì fai solo `git fetch`, entri nel worktree e da dentro lanci
+  `git merge --ff-only origin/<ramo>`. Altrimenti, se il progetto ha un remote, aggiornalo senza riscrivere la storia:
 
   ```bash
   git remote 2>/dev/null | grep -q . && { GIT_TERMINAL_PROMPT=0 git pull --ff-only 2>&1 || echo "Pull non riuscito: il progetto e il remote hanno storie diverse. Non ho toccato niente."; }
@@ -240,11 +242,12 @@ col nome nuovo:
 BASE="${PROJECTS_BASE:-$HOME/Documents/ClaudeCode}"
 case "$BASE" in "~"*) BASE="$HOME${BASE#\~}" ;; esac   # la tilde fra virgolette non si espande (segnalazione n. 19)
 NOME="nome-del-progetto"   # minuscole e trattini, come lo slug della FASE 1
-mkdir -p "$BASE/$NOME" && cd "$BASE/$NOME" && git init -q -b main
-printf '.DS_Store\nnode_modules/\n*.log\n.env\n' > .gitignore
+mkdir -p "$BASE/$NOME" && cd "$BASE/$NOME" && git init -q -b main &&
+  { [ -e .gitignore ] || printf '.DS_Store\nnode_modules/\n*.log\n.env\n' > .gitignore; }
 ```
 
-Scrivi un `CLAUDE.md` breve: cosa è il progetto in due righe, e una sezione "Materiali" con i
+Se il blocco fallisce, fermati e dillo: la cartella del progetto non c'è. Se la cartella aveva già un `CLAUDE.md`, non
+riscriverlo. Altrimenti scrivi un `CLAUDE.md` breve: cosa è il progetto in due righe, e una sezione "Materiali" con i
 percorsi dei file che stanno fuori dal repo (all'inizio può essere vuota). Poi il primo commit, con l'identità di Git scelta da `/setup`:
 `bash ~/.claude/bin/identita-git.sh . && git add .gitignore CLAUDE.md && git commit -q -m "inizio del progetto"`. Gli handoff non entrano
 mai nel repo del progetto.

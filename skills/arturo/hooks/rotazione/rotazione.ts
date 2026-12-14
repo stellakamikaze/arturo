@@ -88,6 +88,12 @@ export function vediBozza(a: Attesa, testo: string, ora: number):
   return { azione: 'aspetta', attesa: a }
 }
 
+// Vero se nella casella c'è testo che la persona ha scritto adesso. `nota` è la bozza ferma che la rotazione
+// ha già visto e rimette da sola nella casella dopo /inizio: quella non ferma il /clear.
+export function staScrivendo(testo: string, nota: string): boolean {
+  return testo.trim() !== '' && testo !== nota
+}
+
 // Con una domanda aperta la riga porta --in-attesa: /inizio in rotazione si ferma lì e rifà la domanda.
 export function argomentiInizio(r: Rotazione): string {
   const compito = r.compito.replace(/\s+/g, ' ').trim()

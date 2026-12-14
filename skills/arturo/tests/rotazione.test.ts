@@ -220,15 +220,6 @@ test('giro intero: ruota → fine turno → /clear → /inizio con la marca, rig
   expect(d.toast.some(t => t.includes('Sessione rinnovata'))).toBe(true)
 })
 
-test('#6765: la descrizione del tool dice di ruotare sempre, anche col passo della persona', async ($, on) => {
-  const d = motore(on)
-  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
-  const descrizione = d.descrizione ?? ''
-  expect(descrizione).toContain("All'avviso ruota sempre")
-  expect(descrizione).toContain('--in-attesa')
-  expect(descrizione).not.toContain('Non chiamarlo se il prossimo step chiede la persona')
-})
-
 test('domanda con AskUserQuestion dopo ruota: /inizio la porta con --in-attesa', async ($, on) => {
   const d = motore(on)
   const clock = mock.clock(on)
@@ -609,4 +600,79 @@ test('#7409: un nome prova- resta dopo la rotazione', async ($, on) => {
   await $.session.end(fine)
   await clock.advance(2_000)
   expect(d.comandi.map(c => c.command)).toEqual(['clear', 'inizio'])
+})
+
+// #7538, 14/12/2026: col testo nella casella la domanda si perdeva, e /inizio ripartiva senza fermarsi.
+test('#7538: domanda a fine turno con testo nella casella: /inizio la porta con --in-attesa', async ($, on) => {
+  let casella = 'mah'
+  const d = motore(on, { bozza: () => casella })
+  const clock = mock.clock(on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await $.tool.call({ tool: TOOL, progetto: 'arturo', compito: 'step 3' } as never)
+  await $.turn.complete({ reason: 'answer', answer: 'Ruoto.\nRifaccio la copertina?', durationMs: 1, isAborted: false, turnId: 't1' } as never)
+  await clock.advance(62_000)
+  expect(d.comandi).toEqual([{ command: 'clear', args: '' }])
+  casella = ''
+  await $.session.end(fine)
+  await clock.advance(2_000)
+  expect(d.comandi[1]).toEqual({ command: 'inizio', args: 'arturo -- --rotazione step 3 --in-attesa Rifaccio la copertina?' })
+  expect(d.riempita).toBe('mah')
+})
+
+test('#7538: la descrizione dice di restare nella sessione con la sola domanda, e di ruotare dopo la risposta', async ($, on) => {
+  const d = motore(on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  const descrizione = d.descrizione ?? ''
+  expect(descrizione).toContain('Se resta solo una domanda')
+  expect(descrizione).toContain('non chiamarlo')
+  expect(descrizione).toContain('dopo la risposta')
+  expect(descrizione).toContain('anche se la persona ha scritto nel turno')
+})
+
+// #7542, 14/12/2026: il primo /clear partiva dopo 800 ms senza riguardare la casella.
+test('#7542: testo scritto subito dopo la fine del turno: il primo /clear aspetta', async ($, on) => {
+  let casella = ''
+  const d = motore(on, { bozza: () => casella })
+  const clock = mock.clock(on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await $.tool.call({ tool: TOOL, progetto: 'arturo', compito: 'x' } as never)
+  await $.turn.complete(fineTurno('answer'))
+  casella = 'aspetta, prima'
+  await clock.advance(10_000)
+  expect(d.comandi).toEqual([])
+  casella = ''
+  await clock.advance(7_500)
+  expect(d.comandi).toEqual([{ command: 'clear', args: '' }])
+})
+
+test('#7542: un messaggio mandato prima del primo /clear annulla la rotazione', async ($, on) => {
+  const d = motore(on)
+  on('prompt.submit', (_, e) => e as never)
+  const clock = mock.clock(on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await $.tool.call({ tool: TOOL, progetto: 'arturo', compito: 'x' } as never)
+  await $.turn.complete(fineTurno('answer'))
+  await $.prompt.submit({ text: 'aspetta' } as never)
+  await clock.advance(30_000)
+  expect(d.comandi).toEqual([])
+})
+
+test('#7542: il registro non contiene il testo non inviato', async ($, on) => {
+  let casella = 'la mia password segreta'
+  const d = motore(on, { bozza: () => casella, env: { HOME: '/casa' } })
+  const scritti: string[] = []
+  on('fs.read', () => { throw new Error('ENOENT') })
+  on('fs.list', () => { throw new Error('ENOENT') })
+  on('fs.write', (_, e) => {
+    scritti.push(JSON.stringify(e))
+    return { value: undefined }
+  })
+  const clock = mock.clock(on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await $.tool.call({ tool: TOOL, progetto: 'arturo', compito: 'x' } as never)
+  await $.turn.complete(fineTurno('answer'))
+  await clock.advance(62_000)
+  expect(d.comandi).toEqual([{ command: 'clear', args: '' }])
+  expect(scritti.some(s => s.includes('bozza=23 caratteri'))).toBe(true)
+  expect(scritti.some(s => s.includes('password'))).toBe(false)
 })
