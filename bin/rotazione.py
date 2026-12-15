@@ -161,7 +161,8 @@ def stato() -> str:
         "file": f"rotazione al {n}% del contesto usato, scelta da te in {file_soglia()}",
         "arturo": f"rotazione al {n}% del contesto usato, la soglia di Arturo",
     }[fonte]
-    return testo + ". Dalle 18 il /fine del giorno parte anche prima."
+    return testo + (". L'avviso si anticipa da solo se la compattazione automatica di Claude Code è troppo vicina. "
+                    "Dalle 18 il /fine del giorno parte anche prima.")
 
 
 def main(argv: Optional[List[str]] = None) -> int:

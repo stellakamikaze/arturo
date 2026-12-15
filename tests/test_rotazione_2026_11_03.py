@@ -53,6 +53,9 @@ RT19 partenza rapida di /inizio (#6405, 7/12/2026): un comando di avvio rifiutat
 RT20 l'avviso parte prima dell'autocompact (9/12/2026): con CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=70 e la finestra da
      300mila Claude Code 2.1.340 compatta a ~196mila (65%), e la rotazione al 70% non scattava più. Il monitor
      avvisa al 60% usato con l'override, e tace senza.
+RT22 l'avviso lascia 45mila token prima della compattazione anche senza override (15/12/2026): con 300mila avvisa al
+     75% e tace al 70%, con 200mila avvisa al 62% e tace al 55%, con un milione tace al 75%, e una finestra piccola
+     (60mila) tace al 25%. Dopo una compattazione l'avviso torna al primo strumento oltre la soglia.
 RT21 il blocco di /inizio per un progetto nuovo (#7542, 14/12/2026) non riscrive un .gitignore che c'è già, lo crea in
      una cartella nuova, e se la cartella non si può creare non scrive niente dove si trova la shell.
 
@@ -77,8 +80,8 @@ import tempfile
 from datetime import date
 from pathlib import Path
 
-CASI = ["RT01", "RT02", "RT03", "RT04", "RT05", "RT06", "RT07", "RT08", "RT09", "RT10", "RT11", "RT12", "RT13", "RT14", "RT15", "RT16", "RT17", "RT18", "RT19", "RT20", "RT21"]
-DISCRIMINANTI = ["RT01", "RT02", "RT03", "RT05", "RT07", "RT08", "RT09", "RT10", "RT11", "RT12", "RT13", "RT14", "RT15", "RT16", "RT17", "RT18", "RT19", "RT20", "RT21"]
+CASI = ["RT01", "RT02", "RT03", "RT04", "RT05", "RT06", "RT07", "RT08", "RT09", "RT10", "RT11", "RT12", "RT13", "RT14", "RT15", "RT16", "RT17", "RT18", "RT19", "RT20", "RT21", "RT22"]
+DISCRIMINANTI = ["RT01", "RT02", "RT03", "RT05", "RT07", "RT08", "RT09", "RT10", "RT11", "RT12", "RT13", "RT14", "RT15", "RT16", "RT17", "RT18", "RT19", "RT20", "RT21", "RT22"]
 PERCORSI = ["bin", "hooks/radici.py", "hooks/melchior_match.py", "hooks/controlla-config.py", ".gitignore", "hooks/session-start.sh",
             "commands/fine.md", "commands/inizio.md", "hooks/context-monitor.js", "hooks/context-monitor.py",
             # dal 21/11/2026 (#6249) la coda carica la guardia dei segreti, e senza si ferma
@@ -149,6 +152,8 @@ VELENI = [
     (["RT17"], "hooks/context-monitor.py", '"/inizio alla persona. Solo se il tool manca: ")', '"/inizio alla persona. Altrimenti: ")'),
     (["RT18"], "hooks/context-monitor.py", "DEBOUNCE_CALLS = 15 ", "DEBOUNCE_CALLS = 5 "),
     (["RT20"], "hooks/context-monitor.py", "max(avviso_soglia, 100 - tetto)", "max(avviso_soglia, avviso_soglia)"),
+    (["RT22"], "hooks/context-monitor.py", "MARGINE_TOKEN = 45000 ", "MARGINE_TOKEN = 15000 "),
+    (["RT22"], "hooks/context-monitor.py", "        riarma(avvisato_f)\n", ""),
     (["RT20"], "hooks/statusline.js", "            finestra: scalaContesto(", "            finestra_: scalaContesto("),
     (["RT19"], "commands/inizio.md", "Un comando di avvio rifiutato o interrotto ferma l'avvio.",
      "Un comando di avvio rifiutato o interrotto si rilancia."),
@@ -402,12 +407,12 @@ def rotazione(lab: Lab, *a: str, **extra) -> subprocess.CompletedProcess:
                           cwd=str(lab.home))
 
 
-def avvisa_al(lab: Lab, usato: int, finestra: "int | None" = None, **extra) -> bool:
+def avvisa_al(lab: Lab, usato: int, finestra: "int | None" = None, sessione: str = "", **extra) -> bool:
     """Se il monitor del contesto avvisa con le metriche di una sessione al `usato`% di contesto."""
     import json as _json
     import time as _time
     temp = Path(lab.ambiente["TMPDIR"])
-    sessione = f"s-soglia-{usato}-{_time.monotonic_ns()}"
+    sessione = sessione or f"s-soglia-{usato}-{_time.monotonic_ns()}"
     (temp / f"claude-ctx-{sessione}.json").write_text(_json.dumps(
         {"timestamp": int(_time.time()), "remaining_percentage": 100 - usato, "used_pct": usato,
          **({"finestra": finestra} if finestra else {})}), encoding="utf-8")
@@ -664,9 +669,25 @@ def rt20(lab: Lab):
         return "hooks/statusline.js non scrive la finestra nelle metriche"
 
 
+def rt22(lab: Lab):
+    if comando_monitor(lab) is None:
+        return "node assente: il banco prova context-monitor.js"
+    for usato, finestra, atteso in ((75, 300000, True), (70, 300000, False), (62, 200000, True), (55, 200000, False),
+                                    (75, 1000000, False), (81, 1000000, True), (25, 60000, False)):
+        if avvisa_al(lab, usato, finestra=finestra) != atteso:
+            return f"al {usato}% di {finestra} token il monitor {'tace' if atteso else 'avvisa'}"
+    if not avvisa_al(lab, 82, sessione="s-riarmo"):
+        return "il primo avviso della sessione non esce"
+    if avvisa_al(lab, 83, sessione="s-riarmo"):
+        return "il secondo avviso esce senza aspettare i 15 strumenti"
+    avvisa_al(lab, 20, sessione="s-riarmo")
+    if not avvisa_al(lab, 82, sessione="s-riarmo"):
+        return "dopo una compattazione l'avviso aspetta ancora i 15 strumenti"
+
+
 PROVE = {"RT01": rt01, "RT02": rt02, "RT03": rt03, "RT04": rt04, "RT05": rt05, "RT06": rt06, "RT07": rt07, "RT08": rt08,
          "RT09": rt09, "RT10": rt10, "RT11": rt11, "RT12": rt12, "RT13": rt13, "RT14": rt14, "RT15": rt15, "RT16": rt16,
-         "RT17": rt17, "RT18": rt18, "RT19": rt19, "RT20": rt20, "RT21": rt21}
+         "RT17": rt17, "RT18": rt18, "RT19": rt19, "RT20": rt20, "RT21": rt21, "RT22": rt22}
 
 
 def prova(repo: Path, ref: str | None, solo: "list | None" = None) -> list:
