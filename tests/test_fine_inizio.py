@@ -139,6 +139,9 @@ F52 revisione del 13/12/2026 (#7523, S01 e S02): /inizio senza nome, lo slug di 
     si apre col suo titolo.
 F53 un todo già fatto non si ripresenta (segnalazione n. 126, #7533, 15/12/2026): /inizio chiude solo con una prova
     certa; con una prova parziale il todo resta con "Forse già fatto", e senza la fonte non si chiude niente.
+F54 un progetto col punto nel nome (segnalazione n. 152, #7519): "abc-12.34" e "abc-12-34" sono lo stesso
+progetto per handoff, todo, riga di stato e scheda; /fine e il salvataggio automatico scrivono nella cartella
+che c'è già, e la rinomina porta via anche quella.
 
 Dal 3/11/2026 (#4190) /fine tiene in shared/ i blocchi di un caso solo: il modello dell'handoff
 (shared/fine-handoff.md) e il passo del worktree (shared/fine-worktree.md). F08, F13, F16 e F19 leggono
@@ -2508,6 +2511,70 @@ def test_f53(repo: Path) -> None:
         "F53 la risposta \"5 fatto\" non chiude il todo"
 
 
+def test_f54(repo: Path) -> None:
+    """Un progetto col punto nel nome è uno solo, in lettura e in scrittura (segnalazione n. 152, #7519)."""
+    testo = read(serve(repo, "bin/contesto.py", "F54"))
+    assert "def cartella_handoff(" in testo, "F54 non c'è la regola sola della cartella degli handoff"
+
+    def prova(lab: Lab) -> None:
+        def arturo(*argomenti: str, cwd: Path = lab.home) -> str:
+            e = lab.env()
+            e.pop("ARTURO_MEMORIA", None)
+            r = subprocess.run([sys.executable, "-B", str(lab.repo / "bin" / "arturo"), *argomenti], cwd=str(cwd), env=e,
+                               capture_output=True, text=True, encoding="utf-8", timeout=120)
+            return (r.stdout + r.stderr).strip()
+
+        cartella = lab.progetti / "abc-12.34"
+        cartella.mkdir(parents=True)
+        scrivi(lab.handoffs, {"abc-12.34/HANDOFF_2026-10-01_10-00.md": documento("abc-12.34", ripartenza="PP-PUNTO")})
+        arturo("todo", "aggiungi", "Misurare la sala", "--progetto", "abc-12.34", "--chi", "tu")
+        arturo("todo", "stato", "Misure da rifare", "--progetto", "abc-12.34")
+        # Le righe scritte prima della correzione hanno il punto: si rileggono sotto lo stesso progetto.
+        archivi = [f for f in (lab.todo_file, lab.todo_file.with_name("progetti.jsonl")) if f.is_file()]
+        assert len(archivi) == 2, f"F54 gli archivi dei todo: {archivi}"
+        for f in archivi:
+            f.write_text(read(f).replace('"abc-12-34"', '"abc-12.34"'), encoding="utf-8")
+            assert '"abc-12.34"' in read(f), f"F54 {f.name} non ha la riga col nome vecchio"
+
+        for scritto, cwd in (("abc-12.34", lab.home), ("abc-12-34", lab.home), ("", cartella)):
+            out = arturo("contesto", *([scritto] if scritto else []), cwd=cwd)
+            assert out.startswith("PROGETTO abc-12-34\n") and "PP-PUNTO" in out and "Misurare la sala" in out, \
+                f"F54 /inizio {scritto or 'dalla cartella'} perde handoff o todo: {out[:900]}"
+        for nome in ("abc-12.34", "abc-12-34"):
+            assert "Misurare la sala" in arturo("todo", "--progetto", nome), f"F54 arturo todo --progetto {nome} è vuoto"
+            assert "Misure da rifare" in arturo("todo", "stato", "--progetto", nome), f"F54 la riga di stato di {nome}"
+
+        # /fine chiede la cartella a --slug: quella che c'è, non una gemella. Senza handoff resta lo slug.
+        visto = arturo("contesto", "--slug", cwd=cartella)
+        assert visto == "abc-12.34", f"F54 /fine scriverebbe in una cartella nuova: {visto!r}"
+        (lab.progetti / "xyz-9.8").mkdir()
+        visto = arturo("contesto", "--slug", cwd=lab.progetti / "xyz-9.8")
+        assert visto == "xyz-9-8", f"F54 lo slug di un progetto nuovo: {visto!r}"
+
+        # Un /fine di prima ha già aperto la gemella: si leggono tutte e due, e la ripartenza è la più recente.
+        scrivi(lab.handoffs, {"abc-12-34/HANDOFF_2026-10-03_10-00.md": documento("abc-12-34", ripartenza="PP-GEMELLA")})
+        out = arturo("contesto", "abc-12.34")
+        assert "PP-GEMELLA" in out and "HANDOFF_2026-10-01_10-00.md" in out, f"F54 con due cartelle ne legge una: {out[:900]}"
+
+        # La scheda che nomina la cartella col punto, con un altro nome.
+        schede = lab.home / ".claude" / "data" / "memory" / "progetti"
+        schede.mkdir(parents=True, exist_ok=True)
+        (lab.home / "lavori" / "def-5.6").mkdir(parents=True)
+        (schede / "progetto-teatro.md").write_text(
+            "---\nname: progetto-teatro\ntype: project\ncartella: ~/lavori/def-5.6\n---\n\nIl teatro.\n", encoding="utf-8")
+        out = arturo("contesto", "def-5.6")
+        assert out.startswith("PROGETTO teatro\n"), f"F54 la cartella col punto non porta alla sua scheda: {out[:300]}"
+
+        # La rinomina porta via tutte e due le cartelle.
+        cartella.rmdir()
+        out = arturo("progetti", "rinomina", "abc-12.34", "sala")
+        restano = sorted(p.name for p in lab.handoffs.iterdir() if p.is_dir() and p.name.startswith("abc"))
+        arrivati = sorted(p.name for p in (lab.handoffs / "sala").glob("HANDOFF_*.md"))
+        assert not restano and len(arrivati) == 2, f"F54 la rinomina lascia {restano}, porta {arrivati}: {out[-500:]}"
+        assert "Misurare la sala" in arturo("todo", "--progetto", "sala"), "F54 la rinomina perde il todo"
+    con_lab(repo, prova)
+
+
 TESTS = {"F01": test_f01, "F02": test_f02, "F03": test_f03, "F04": test_f04, "F05": test_f05,
          "F06": test_f06, "F07": test_f07, "F08": test_f08, "F09": test_f09, "F10": test_f10,
          "F11": test_f11, "F12": test_f12, "F13": test_f13, "F14": test_f14, "F15": test_f15,
@@ -2519,7 +2586,7 @@ TESTS = {"F01": test_f01, "F02": test_f02, "F03": test_f03, "F04": test_f04, "F0
          "F38": test_f38, "F39": test_f39, "F40": test_f40, "F41": test_f41, "F42": test_f42,
          "F43": test_f43, "F44": test_f44, "F45": test_f45, "F46": test_f46,
          "F47": test_f47, "F48": test_f48, "F49": test_f49, "F50": test_f50, "F51": test_f51,
-         "F52": test_f52, "F53": test_f53}
+         "F52": test_f52, "F53": test_f53, "F54": test_f54}
 
 
 def main() -> int:

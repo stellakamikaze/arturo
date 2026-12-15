@@ -689,7 +689,11 @@ def salva_sessione(sid: str, transcript: Path, dati: dict) -> int:
     richieste = ["/setup (quello che vi siete detti lì non è copiato)" if r == SETUP else sicura(r, scanner)
                  for r in da_salvare[-MAX_RICHIESTE:]]
     adesso = dt.datetime.now().replace(second=0, microsecond=0)
-    cartella_h = radice_orsa() / "data" / "handoffs" / s
+    try:
+        import contesto
+        cartella_h = contesto.cartella_handoff(s)  # quella che il progetto ha già, anche "abc-12.34" (#7519)
+    except Exception:  # noqa: BLE001 - senza contesto.py il lavoro si salva lo stesso
+        cartella_h = radice_orsa() / "data" / "handoffs" / s
     testo = componi(s, cartella, sid, adesso, richieste, file, letto["aperti"],
                     correzioni_della_sessione(sid, scanner), dopo,
                     risposta_sicura(letto["risposta"], scanner), breve(cwd) if fuori_progetto else "")

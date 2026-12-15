@@ -31,7 +31,7 @@ import time
 import uuid
 from pathlib import Path
 sys.path.append(str(Path(os.path.realpath(__file__)).parent.parent / "hooks"))
-from radici import _corto, file_locale, radice_orsa, togli_se_uguale  # noqa: E402
+from radici import _corto, file_locale, radice_orsa, slug_progetto, togli_se_uguale  # noqa: E402
 
 VERSIONE_EVENTI = 1
 VERSIONE_VISTA = 1
@@ -227,6 +227,13 @@ def pulisci(testo) -> str:
     return _CONTROLLO.sub("", _SPAZI.sub(" ", str(testo)))
 
 
+def nome_progetto(testo) -> str:
+    """Il progetto di un todo, con la regola di /inizio e /fine: "abc-12.34" è abc-12-34 (segnalazione n. 152, #7519).
+    Vale in scrittura e rileggendo le righe vecchie. Un nome senza lettere né cifre latine resta com'è."""
+    testo = pulisci(testo).strip()
+    return testo if testo == PROGETTO_PERCORSO else slug_progetto(testo) or testo
+
+
 def normalizza(campi: dict) -> dict:
     """Controlla i campi di un todo. Una stringa vuota svuota il campo."""
     fuori = {}
@@ -240,6 +247,8 @@ def normalizza(campi: dict) -> dict:
             raise ErroreTodo("il titolo non può essere vuoto")
         if chiave == "progetto" and not valore:
             raise ErroreTodo("il progetto non può essere vuoto: usa generale")
+        if chiave == "progetto":
+            valore = nome_progetto(valore)
         if chiave == "chi":
             valore = scelta(valore, CHI, "chi")
         elif chiave == "priorita":
@@ -349,7 +358,7 @@ def carica(file: Path | None = None) -> tuple:
             chiave = e.get("chiave")
             t["chiavi"] = [chiave] if isinstance(chiave, str) and CHIAVE.match(chiave) else []
             t.update({k: pulisci(v) for k, v in dati.items() if k in CAMPI})
-            t["progetto"] = t["progetto"] or "generale"  # righe scritte prima che il vuoto fosse rifiutato
+            t["progetto"] = nome_progetto(t["progetto"]) or "generale"  # righe scritte prima che il vuoto fosse rifiutato
             todo[uid] = t
         else:
             t = todo.get(uid)
@@ -358,7 +367,7 @@ def carica(file: Path | None = None) -> tuple:
                 continue
             if tipo == "modifica":
                 t.update({k: pulisci(v) for k, v in dati.items() if k in CAMPI})
-                t["progetto"] = t["progetto"] or "generale"
+                t["progetto"] = nome_progetto(t["progetto"]) or "generale"
             elif tipo == "stato" and dati.get("stato") in STATI:
                 t["stato"] = dati["stato"]
                 t["motivo"] = pulisci(dati.get("motivo", ""))
@@ -761,7 +770,7 @@ def percorso_stati(file: Path | None = None) -> Path:
 
 
 def scrivi_stato(progetto: str, riga: str, file: Path | None = None) -> dict:
-    progetto, riga = pulisci(progetto).strip(), " ".join(pulisci(riga).split())
+    progetto, riga = nome_progetto(progetto), " ".join(pulisci(riga).split())
     if not progetto:
         raise ErroreTodo("manca il progetto")
     if not riga:
@@ -782,7 +791,7 @@ def togli_stato(progetto: str, file: Path | None = None) -> None:
 
     Il file si scrive solo in coda: la riga nuova ha `riga` vuota e `tolto`, e vale come le altre per data.
     Un Arturo più vecchio la salta perché è vuota, e lì il progetto sparito resta in elenco."""
-    progetto = pulisci(progetto).strip()
+    progetto = nome_progetto(progetto)
     if not progetto:
         raise ErroreTodo("manca il progetto")
     voce = {"v": 1, "progetto": progetto, "riga": "", "tolto": True}
@@ -809,9 +818,10 @@ def _ultime_righe(file: Path | None = None) -> dict:
         tolto = v.get("tolto") is True
         if not tolto and not v["riga"].strip():
             continue
-        attuale = ultime.get(v["progetto"])
+        nome = nome_progetto(v["progetto"])
+        attuale = ultime.get(nome)
         if attuale is None or v["ts"] >= attuale["ts"]:
-            ultime[v["progetto"]] = {"riga": pulisci(v["riga"]), "ts": v["ts"], "tolto": tolto}
+            ultime[nome] = {"riga": pulisci(v["riga"]), "ts": v["ts"], "tolto": tolto}
     return ultime
 
 

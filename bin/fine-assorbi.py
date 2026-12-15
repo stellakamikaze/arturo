@@ -42,7 +42,7 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parent.parent / "hooks"))
-from radici import radice_orsa, scrivi_atomico  # noqa: E402
+from radici import radice_orsa, scrivi_atomico, slug_progetto  # noqa: E402
 
 MARCA = "- Salvato: in automatico"
 ASSORBITO = "- Assorbito da /fine"  # la stessa riga di bin/salva-automatico.py
@@ -87,7 +87,7 @@ def decidi(handoff: Path, slug: str, sid: str, projects: str) -> tuple:
     if sid and sua == sid:
         return 0, f"ASSORBI: {handoff} (salvataggio di questa sessione)"
     nome = campo(testo, "Nome")
-    if nome and slug and nome != slug:
+    if nome and slug and slug_progetto(nome) != slug_progetto(slug):
         return 1, f"SOLO LETTURA: {handoff} (è del progetto {nome}, non di {slug})"
     inizio = inizio_sessione(sid, projects) if sid else None
     if inizio is None:

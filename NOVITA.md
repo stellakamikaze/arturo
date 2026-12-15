@@ -13,6 +13,19 @@ modo di lavorare.
 
 ---
 
+## 2026-12-15 — Un progetto col punto nel nome ritrova handoff e todo
+
+**Cosa cambia**:
+- Se un progetto si chiama come `abc-12.34`, `/inizio` ora trova i suoi handoff e i suoi todo. Prima cercava
+  `abc-12-34` e diceva che non c'era niente (segnalazione n. 152).
+- `/fine` scrive nella cartella di handoff che il progetto ha già. Prima poteva aprirne una seconda, separata dalla
+  vecchia. Se è già successo, `/inizio` legge tutte e due.
+- `arturo todo --progetto` accetta il nome col punto o col trattino, e i todo scritti prima restano al loro posto.
+
+**Il principio**: il nome di un progetto ha una regola sola, la stessa quando Arturo legge e quando scrive.
+
+**A chi serve**: a chi mette nei nomi dei progetti un punto, uno spazio o un trattino basso.
+
 ## 2026-12-15 — Humanizer corregge meno e protegge di più quello che hai scritto
 
 **Cosa cambia**:

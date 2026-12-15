@@ -219,16 +219,22 @@ def codici_diversi(cod_p: tuple, cod_v: tuple) -> bool:
 
 def piano_handoff(perdente: str, vincitore: str) -> list:
     """[(origine, nome nella cartella del vincitore)]: un nome già preso passa al primo minuto libero."""
-    hd_p, hd_v = cx.handoff_dir() / perdente, cx.handoff_dir() / vincitore
-    if not cx.e_cartella(hd_p):
-        return []
+    hd_v = cx.cartella_handoff(vincitore)
+    presi = {p.name for p in hd_v.iterdir()} if cx.e_cartella(hd_v) else set()
+    fuori = []
+    for hd_p in cx.cartelle_handoff(perdente):  # di solito una: due se c'è anche "abc-12.34" (#7519)
+        fuori += _piano_cartella(hd_p, hd_v, perdente, presi)
+    return fuori
+
+
+def _piano_cartella(hd_p: Path, hd_v: Path, perdente: str, presi: set) -> list:
+    """La parte di piano_handoff di una cartella del perdente. Aggiunge a `presi` i nomi che assegna."""
     if hd_p.is_symlink() or os.path.realpath(hd_p) != os.path.join(os.path.realpath(hd_p.parent), hd_p.name):
         # herdr-arturo -> volta (17/11/2026): spostare i file del collegamento li rinominava nella cartella stessa
         if os.path.realpath(hd_p) == os.path.realpath(hd_v):
             return []
         raise Ferma(2, f"la cartella degli handoff {hd_p} è un collegamento a {os.path.realpath(hd_p)}: "
                        "sistemala a mano, poi rilancia", "riparabile")
-    presi = {p.name for p in hd_v.iterdir()} if cx.e_cartella(hd_v) else set()
     fuori = []
     for p in sorted(hd_p.iterdir()):
         nome = p.name
@@ -586,26 +592,27 @@ def scrivi(perdente: str, vincitore: str, r: dict, avvisi: list, creati: list | 
         # la riga del perdente teneva vivo il suo nome in arturo progetti, e un secondo giro passava a zero (#6213)
         fatti["stato_p_tolto"] = True
         ts.togli_stato(perdente)
-    hd_p, hd_v = cx.handoff_dir() / perdente, cx.handoff_dir() / vincitore
+    cartelle_p, hd_v = cx.cartelle_handoff(perdente), cx.cartella_handoff(vincitore)
     if r["handoff"]:
         hd_v.mkdir(parents=True, exist_ok=True)
         for p, nome in r["handoff"]:
             creati.append(hd_v / nome)
             shutil.move(str(p), str(hd_v / nome))
-        try:
-            hd_p.rmdir()
-        except OSError:
-            avvisi.append(f"la cartella {hd_p} non è vuota: guarda cosa è rimasto")
+        for hd_p in cartelle_p:
+            try:
+                hd_p.rmdir()
+            except OSError:
+                avvisi.append(f"la cartella {hd_p} non è vuota: guarda cosa è rimasto")
         for f, testo in rn.handoff_nuovi(hd_v, perdente, vincitore).items():
             rn.scrivi_atomico(f, testo)
     index = cx.handoff_dir() / "INDEX.md"
     if index.exists():
         try:
             testo = index.read_text(encoding="utf-8")
-            nuovo = rn.index_nuovo(testo, perdente, vincitore)
+            nuovo = rn.index_nuovi(testo, [perdente, *(d.name for d in cartelle_p)], vincitore, hd_v.name)
             for p, nome in r["handoff"]:
                 if p.name != nome:
-                    nuovo = nuovo.replace(f"{vincitore}/{p.name})", f"{vincitore}/{nome})")
+                    nuovo = nuovo.replace(f"{hd_v.name}/{p.name})", f"{hd_v.name}/{nome})")
             if nuovo != testo:
                 rn.scrivi_atomico(index, nuovo)
         except (OSError, UnicodeDecodeError) as e:
