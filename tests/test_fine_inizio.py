@@ -137,6 +137,8 @@ F51 revisione del 12/12/2026 (#7503): la retention tiene sempre l'ultimo handoff
 F52 revisione del 13/12/2026 (#7523, S01 e S02): /inizio senza nome, lo slug di /fine e arturo todo danno lo stesso
     progetto da una sottocartella senza git; due cartelle omonime non si scambiano la ripartenza; un progetto nuovo
     si apre col suo titolo.
+F53 un todo già fatto non si ripresenta (segnalazione n. 126, #7533, 15/12/2026): /inizio chiude solo con una prova
+    certa; con una prova parziale il todo resta con "Forse già fatto", e senza la fonte non si chiude niente.
 
 Dal 3/11/2026 (#4190) /fine tiene in shared/ i blocchi di un caso solo: il modello dell'handoff
 (shared/fine-handoff.md) e il passo del worktree (shared/fine-worktree.md). F08, F13, F16 e F19 leggono
@@ -2485,6 +2487,27 @@ def test_f52(repo: Path) -> None:
     con_lab(repo, prova)
 
 
+def test_f53(repo: Path) -> None:
+    """/inizio cerca la prova che un todo sia già fatto, e chiude solo con una prova certa (#7533)."""
+    inizio = read(repo / "commands" / "inizio.md")
+    assert "**È già fatto?**" in inizio, "F53 /inizio presenta i todo senza cercare se sono già fatti"
+    punto = inizio[inizio.index("**È già fatto?**"):inizio.index("## FASE 5")]
+    punto = " ".join(punto[:punto.index("\n2. ")].split())
+    certa, _, resto = punto.partition("**Prova parziale**")
+    parziale, _, manca = resto.partition("**Fonte che manca**")
+    for parte, testo, pezzi in (
+            ("prova certa", certa, ("Il numero del todo citato nel commit non basta", "La sola data nuova non basta",
+                                    "nello stesso thread", "Una bozza non è un invio", "todo fatto ID --titolo-atteso")),
+            ("prova parziale", parziale, ("il todo resta aperto", "Forse già fatto: <la prova>", "**5 fatto**")),
+            ("fonte che manca", manca, ("nessuna chiusura",))):
+        for pezzo in pezzi:
+            assert pezzo in testo, f"F53 {parte}: manca {pezzo!r}"
+    assert "todo fatto" not in parziale + manca, "F53 /inizio chiude un todo senza una prova certa"
+    risposta = read(repo / "shared" / "inizio-risposta.md")
+    assert '"5 fatto"' in risposta and "arturo todo fatto ID`: lo dice la persona" in risposta, \
+        "F53 la risposta \"5 fatto\" non chiude il todo"
+
+
 TESTS = {"F01": test_f01, "F02": test_f02, "F03": test_f03, "F04": test_f04, "F05": test_f05,
          "F06": test_f06, "F07": test_f07, "F08": test_f08, "F09": test_f09, "F10": test_f10,
          "F11": test_f11, "F12": test_f12, "F13": test_f13, "F14": test_f14, "F15": test_f15,
@@ -2496,7 +2519,7 @@ TESTS = {"F01": test_f01, "F02": test_f02, "F03": test_f03, "F04": test_f04, "F0
          "F38": test_f38, "F39": test_f39, "F40": test_f40, "F41": test_f41, "F42": test_f42,
          "F43": test_f43, "F44": test_f44, "F45": test_f45, "F46": test_f46,
          "F47": test_f47, "F48": test_f48, "F49": test_f49, "F50": test_f50, "F51": test_f51,
-         "F52": test_f52}
+         "F52": test_f52, "F53": test_f53}
 
 
 def main() -> int:

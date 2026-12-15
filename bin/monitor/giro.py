@@ -28,7 +28,8 @@ Gli esiti di un item (raccogli):
               From non autenticato o frasi da prompt injection: altrimenti resta proposta. La posta dei
               connettori, senza posta.jsonl, resta sempre proposta
   respinto    da un mittente rifiutato due volte: si conta in una riga, salvo che sia intoccabile
-  proposta    il resto: la persona dice "aggiungi N"
+  proposta    il resto: la persona dice "aggiungi N". Ci resta anche un mittente accolto, se il lettore ha segnato
+              extra.forse_fatto (una prova parziale che la cosa sia già fatta, #7533)
 Intoccabile: urgenza rosso, una promessa, o una scadenza entro 7 giorni. Non si declassa mai.
 
 I file del giro stanno in ~/.claude/data/monitor/giri/<AAAA-MM-GG_HHMM>/; giri/CORRENTE dice qual è
@@ -449,7 +450,7 @@ def cmd_raccogli(argv) -> int:
             esito = "tracciato"
         elif r["hash"] in visti and not intoccabile(r):
             esito = "visto"
-        elif stato_m == "si" and da_mittente_fidato(r, mittente, fidati):
+        elif stato_m == "si" and not (r.get("extra") or {}).get("forse_fatto") and da_mittente_fidato(r, mittente, fidati):
             esito = "auto"
         elif stato_m == "no" and not intoccabile(r):
             esito = "respinto"

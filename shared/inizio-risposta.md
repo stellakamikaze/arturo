@@ -3,9 +3,10 @@
 `/inizio` legge questo file nella FASE 6, quando la persona risponde alla ripartenza. Ogni voce è un caso:
 segui quello della sua risposta.
 
-- **Correzioni.** "8 a te" o "7 scarta" vanno subito nell'archivio, e riporti la riga di conferma:
-  `python3 ~/.claude/bin/arturo todo modifica ID --chi tu|decidi|io` oppure
-  `python3 ~/.claude/bin/arturo todo scarta ID "motivo"`, col motivo nelle sue parole. Non spostare un
+- **Correzioni.** "8 a te", "7 scarta" o "5 fatto" vanno subito nell'archivio, e riporti la riga di conferma:
+  `python3 ~/.claude/bin/arturo todo modifica ID --chi tu|decidi|io`,
+  `python3 ~/.claude/bin/arturo todo scarta ID "motivo"`, col motivo nelle sue parole, oppure
+  `python3 ~/.claude/bin/arturo todo fatto ID`: lo dice la persona, e non serve un controllo tuo. Non spostare un
   todo da tu a io o decidi senza un suo sì.
 - **"tutto il delegabile".** Esegui in sessione, uno dopo l'altro, i todo "Faccio io" reversibili,
   stime comprese dopo il suo sì. Chiudi ognuno solo dopo aver controllato il risultato vero (il test
