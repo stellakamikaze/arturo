@@ -13,6 +13,21 @@ modo di lavorare.
 
 ---
 
+## 2026-12-15 — Arturo salva la sessione prima che Claude Code la riassuma
+
+**Cosa cambia**:
+- Quando la conversazione è quasi piena, Arturo salva il lavoro e riparte pulito. Claude Code ha un meccanismo suo, la
+  compattazione, che riassume la conversazione da solo. I due momenti erano troppo vicini, e spesso il riassunto
+  arrivava prima del salvataggio.
+- Ora Arturo parte almeno 45mila token prima della compattazione, anche se hai scelto una soglia più alta.
+- Dopo una compattazione l'avviso torna subito. Prima aspettava altri 15 comandi.
+
+**Cosa puoi fare**: niente. `arturo rotazione` ti dice la tua soglia. Le sessioni ripartiranno un po' più spesso.
+
+**Il principio dietro**: un salvataggio scritto dalla conversazione intera vale più di uno scritto da un riassunto.
+
+---
+
 ## 2026-12-14 — Gli aggiornamenti di Arturo anche per email, se li vuoi
 
 **Cosa cambia**:
