@@ -86,6 +86,13 @@ caso "gate-fantasma: dopo una pagina web il comando vero resta controllato" trov
 printf -- '---\ndescription: banco\n---\nConta solo il nome dato a mano, con `--name` o `/rename`.\n' > "$K"
 caso "gate-fantasma passa /rename di Claude Code" manca '_banco.md.*cita /rename'
 
+# /chrome è un comando di Claude Code (#7539, 15/12/2026); un refuso resta un avviso.
+printf -- '---\ndescription: banco\n---\nCollega il browser con `/chrome`.\n' > "$K"
+caso "gate-fantasma passa /chrome di Claude Code" manca '_banco.md.*cita /chrome'
+
+printf -- '---\ndescription: banco\n---\nCollega il browser con `/chorme`.\n' > "$K"
+caso "gate-fantasma boccia il refuso /chorme" trova '^WARN  commands/_banco.md:4 cita /chorme'
+
 printf -- '---\ndescription: banco\n---\nApri la pagina web `/pagina-che-non-esiste-mai` nel browser.\n' > "$K"
 caso "gate-fantasma: la pagina web scritta con la barra non è un comando" manca 'pagina-che-non-esiste-mai'
 
