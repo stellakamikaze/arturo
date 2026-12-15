@@ -142,6 +142,8 @@ F53 un todo già fatto non si ripresenta (segnalazione n. 126, #7533, 15/12/2026
 F54 un progetto col punto nel nome (segnalazione n. 152, #7519): "abc-12.34" e "abc-12-34" sono lo stesso
 progetto per handoff, todo, riga di stato e scheda; /fine e il salvataggio automatico scrivono nella cartella
 che c'è già, e la rinomina porta via anche quella.
+F55 cp e mv di una cartella (segnalazione n. 151, #7502): verso un nome nuovo l'inventario elenca quel nome, verso
+una cartella che c'era già cerca la copia dentro, anche se un comando dopo l'ha tolta.
 
 Dal 3/11/2026 (#4190) /fine tiene in shared/ i blocchi di un caso solo: il modello dell'handoff
 (shared/fine-handoff.md) e il passo del worktree (shared/fine-worktree.md). F08, F13, F16 e F19 leggono
@@ -2575,6 +2577,55 @@ def test_f54(repo: Path) -> None:
     con_lab(repo, prova)
 
 
+def test_f55(repo: Path) -> None:
+    """cp e mv di una cartella: il nome nuovo è il suo posto, la cartella che c'era la riceve dentro (#7502)."""
+    script = serve(repo, "bin/inventario-sessione.py", "F55")
+
+    def prova(lab: Lab) -> None:
+        base = lab.progetti / "sala"
+        base.mkdir(parents=True)
+        cartella = lab.home / ".claude" / "projects" / "sala"
+        cartella.mkdir(parents=True)
+
+        # Ogni caso: comandi (eseguiti davvero), percorsi attesi fra i vivi, fra gli spariti, preparazione.
+        casi = {
+            "mv-nuova": (["mkdir -p dest", "mv orig/sotto dest/sotto"], {"dest/sotto"}, {"orig/sotto"}),
+            "cp-nuova": (["cp -Rp orig/sotto build"], {"build"}, set()),
+            "cp-rifatta": (["mkdir build", "rm -rf build && cp -R orig/sotto build"], {"build"}, set()),
+            "cp-contenuto": (["mkdir build", "cp -R orig/sotto/. build"], {"build"}, set()),
+            "mv-esistente": (["mv orig/sotto gia"], {"gia/sotto"}, {"orig/sotto"}),
+            "mkdir-e-tolta": (["mkdir fuori", "cp -R orig/sotto fuori", "rm -rf fuori/sotto"], set(), {"fuori/sotto"}),
+            "esistente-e-tolta": (["cp -R orig/sotto gia", "rm -rf gia/sotto"], set(), {"gia/sotto"}),
+            "esistente-e-spostata": (["mv orig/sotto gia", "mv gia/sotto altrove"], {"altrove"},
+                                     {"orig/sotto", "gia/sotto"}),
+            "file-e-tolto": (["cp orig/LEGGIMI gia", "rm gia/LEGGIMI"], set(), {"gia/LEGGIMI"}),
+        }
+        for nome, (comandi, vivi, spariti) in casi.items():
+            qui = base / nome
+            (qui / "orig" / "sotto").mkdir(parents=True)
+            (qui / "gia").mkdir()
+            (qui / "orig" / "sotto" / "a.txt").write_text("a\n", encoding="utf-8")
+            (qui / "orig" / "LEGGIMI").write_text("b\n", encoding="utf-8")
+            righe = []
+            for i, c in enumerate(comandi):
+                r = lab.run([BASH, "-c", c], cwd=qui)
+                assert r.returncode == 0, f"F55 {nome}: {c!r} non gira: {r.stderr}"
+                righe.append({"timestamp": f"2026-12-15T09:00:0{i}.000Z", "cwd": str(qui), "message": {"content": [
+                    {"type": "tool_use", "id": f"t{i}", "name": "Bash", "input": {"command": c}}]}})
+            (cartella / f"s-{nome}.jsonl").write_text("\n".join(json.dumps(x) for x in righe) + "\n", encoding="utf-8")
+            r = lab.run([sys.executable, "-B", str(script), "--json", "--session", f"s-{nome}",
+                         "--projects", str(lab.home / ".claude" / "projects"), "--home", str(lab.home)])
+            assert r.returncode == 0, f"F55 {nome}: exit {r.returncode}: {r.stderr}"
+            inv = json.loads(r.stdout)
+            visti = [{Path(os.path.relpath(f["path"], qui)).as_posix() for f in inv[k]} for k in ("file", "spariti")]
+            assert visti == [vivi, spariti], f"F55 {nome}: vivi e spariti {visti}, attesi {[vivi, spariti]}"
+            note = {Path(os.path.relpath(f["path"], qui)).as_posix(): f["nota"] for f in inv["spariti"]}
+            if "orig/sotto" in note:
+                arrivo = "dest/sotto" if nome == "mv-nuova" else "gia/sotto"
+                assert note["orig/sotto"].endswith(str(Path(arrivo))), f"F55 {nome}: la nota dice {note}"
+    con_lab(repo, prova)
+
+
 TESTS = {"F01": test_f01, "F02": test_f02, "F03": test_f03, "F04": test_f04, "F05": test_f05,
          "F06": test_f06, "F07": test_f07, "F08": test_f08, "F09": test_f09, "F10": test_f10,
          "F11": test_f11, "F12": test_f12, "F13": test_f13, "F14": test_f14, "F15": test_f15,
@@ -2586,7 +2637,7 @@ TESTS = {"F01": test_f01, "F02": test_f02, "F03": test_f03, "F04": test_f04, "F0
          "F38": test_f38, "F39": test_f39, "F40": test_f40, "F41": test_f41, "F42": test_f42,
          "F43": test_f43, "F44": test_f44, "F45": test_f45, "F46": test_f46,
          "F47": test_f47, "F48": test_f48, "F49": test_f49, "F50": test_f50, "F51": test_f51,
-         "F52": test_f52, "F53": test_f53, "F54": test_f54}
+         "F52": test_f52, "F53": test_f53, "F54": test_f54, "F55": test_f55}
 
 
 def main() -> int:
