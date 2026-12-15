@@ -13,6 +13,25 @@ modo di lavorare.
 
 ---
 
+## 2026-12-15 — Humanizer corregge meno e protegge di più quello che hai scritto
+
+**Cosa cambia**:
+- La skill che toglie ai testi il tono da IA segue la versione 5.0.0 del progetto da cui nasce, che è stato
+  riscritto. Ora parte da chi legge il testo e da che cosa vuoi ottenere.
+- Citazioni, numeri, scadenze e conclusioni hanno una regola loro, che vince su tutte le altre. Se scrivi una
+  cosa con forza, resta con la stessa forza.
+- Una frase "da IA" può essere una tua scelta. Quasi ogni schema del catalogo ora dice anche quando lasciarla.
+- Messaggi, commenti e sfoghi restano come li hai scritti, con le minuscole e le frasi spezzate.
+- Se incolli un testo ricevi solo il testo finito. Prima c'era sempre anche l'elenco delle modifiche.
+
+**Cosa puoi fare**: per vedere le modifiche scrivi "fammi vedere cosa hai cambiato". Per un parere senza
+modifiche scrivi "dimmi solo cosa cambieresti".
+
+**Cosa resta uguale**: Arturo non aggiunge fatti che non vengono da te o dal tuo testo, e la tua voce vince sugli
+schemi. L'originale permette di aggiungere un fatto che il modello crede vero: qui no.
+
+**Il principio dietro**: correggere un testo vuol dire anche riconoscere che cosa va lasciato stare.
+
 ## 2026-12-15 — Arturo controlla se una cosa è già fatta prima di chiedertela
 
 **Cosa cambia**:
