@@ -147,8 +147,6 @@ in costruzione · versione in uso: v0.2.37 · dove: plugin firmato su GitHub, si
 
 ## Prossimi passi
 - prototipo a silo del prodotto, il primo silo scelto · chi: Arturo (#6870)
-- correggere i rilievi della revisione del 22/11, passo 3: file doppi fuori · chi: Arturo (#6416)
-- far tornare verde su Windows il gate in CI · chi: Arturo (#6455)
 
 ## Chi
 - Decide: chi mantiene Arturo (Federico Nejrotti)
