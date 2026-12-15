@@ -13,6 +13,17 @@ modo di lavorare.
 
 ---
 
+## 2026-12-15 — L'inventario di fine sessione dice dove sta davvero una cartella spostata
+
+**Cosa cambia**:
+- Se Claude sposta o copia una cartella verso un nome nuovo, `/fine` ora la elenca al posto giusto. Prima cercava
+  `destinazione/sotto/sotto` e la segnava "non esiste più" (segnalazione n. 151).
+- Se la cartella di arrivo c'era già, l'inventario continua a cercare la copia dentro.
+
+**Il principio**: un file dato per sparito quando è al suo posto ti fa cercare un problema che non c'è.
+
+**A chi serve**: a chi fa riordinare cartelle a Claude e poi chiude con `/fine`.
+
 ## 2026-12-15 — Un progetto col punto nel nome ritrova handoff e todo
 
 **Cosa cambia**:
