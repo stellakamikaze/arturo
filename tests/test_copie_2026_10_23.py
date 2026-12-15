@@ -28,8 +28,8 @@ CP04 gli archivi della persona che non fermano l'aggiornamento (data/handoffs, d
      bin/fine-coda.py, #4291) e nei controlli
      delle modifiche di /inizio e /aggiorna (#4079), e nello stato di bin/aggiornamenti.py (#4767). La fonte è ARCHIVI_PERSONALI di aggiorna-applica.sh:
      un archivio nuovo si aggiunge lì, e questo controllo dice tutte le copie da allineare.
-CP05 lo slug di un progetto è lo stesso in ogni copia (#4263, 30/10/2026): bin/contesto.py e bin/arturo
-     con la stessa espressione, la funzione di hooks/statusline.js e le righe tr | sed di commands/*.md
+CP05 lo slug di un progetto è lo stesso in ogni copia (#4263, 30/10/2026): in Python la regola sola è
+     slug_progetto di hooks/radici.py (#7519), e con lei la funzione di hooks/statusline.js e le righe tr | sed di commands/*.md
      danno gli stessi slug su un elenco di nomi. Solo nomi ASCII: con le lettere accentate tr e sed
      dipendono dalla lingua del sistema.
 CP06 i due filtri dei segreti fuori dalla guardia, bin/segnala.py e hooks/memory-write-scanner.py,
@@ -49,6 +49,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from importlib.machinery import SourceFileLoader
 from pathlib import Path
 
@@ -175,8 +176,10 @@ def test_cp04(repo: Path) -> None:
                          f"{sorted(liste['bin/aggiorna-applica.sh'])}: {diverse}")
 
 
-NOMI = ["Due Mondi", "due_mondi", "--A..b--", "Progetto 2026", "arturo", "UF / Gare & Bandi"]
-SLUG_PY = 're.sub(r"^-+|-+$", "", re.sub(r"[^a-z0-9]+", "-", nome.lower()))'
+NOMI = ["abc-12.34", "Due Mondi", "due_mondi", "--A..b--", "Progetto 2026", "arturo", "UF / Gare & Bandi"]
+COPIA_SLUG = re.compile(r're\.sub\(r"\[\^a-z0-9\]\+", "-", (?:str\()?(?:nome|os\.path\.basename)')
+USANO_SLUG = ("bin/contesto.py", "bin/memoria.py", "bin/todo_store.py", "bin/fine-assorbi.py",
+              "hooks/melchior_match.py", "hooks/memory-retrieve.py", "hooks/scheda-terminale.py")
 TR_SED = re.compile(r"tr '\[:upper:\]' '\[:lower:\]' \| sed -E '[^']+'")
 
 
@@ -185,12 +188,18 @@ def atteso(nome: str) -> str:
 
 
 def test_cp05(repo: Path) -> None:
-    percorso = repo / "bin" / "contesto.py"
-    assert percorso.exists() and SLUG_PY in percorso.read_text(encoding="utf-8"), \
-        "CP05 bin/contesto.py non calcola lo slug come /inizio e /fine"
+    # Dal 15/12/2026 in Python la regola è una sola, radici.slug_progetto: gli altri la importano (#7519).
+    r = subprocess.run([sys.executable, "-B", "-c", "import json, sys; sys.path.insert(0, sys.argv[1]); import radici; "
+                        "print(json.dumps([radici.slug_progetto(n) for n in json.loads(sys.argv[2])]))",
+                        str(repo / "hooks"), json.dumps(NOMI)], capture_output=True, text=True, encoding="utf-8", timeout=30)
+    assert r.returncode == 0 and json.loads(r.stdout) == [atteso(n) for n in NOMI], \
+        f"CP05 hooks/radici.py non calcola lo slug come /inizio e /fine: {r.stdout or r.stderr[-300:]}"
+    for nome in USANO_SLUG:
+        testo = (repo / nome).read_text(encoding="utf-8")
+        assert "slug_progetto" in testo and not COPIA_SLUG.search(testo), f"CP05 {nome} ha una sua copia dello slug"
     # Dal 13/12/2026 bin/arturo non ha più la sua copia: chiama contesto.progetto_di (#7523).
     arturo = (repo / "bin" / "arturo").read_text(encoding="utf-8")
-    assert SLUG_PY not in arturo and "contesto.progetto_di(" in arturo, "CP05 bin/arturo ricalcola lo slug da solo"
+    assert not COPIA_SLUG.search(arturo) and "contesto.progetto_di(" in arturo, "CP05 bin/arturo ricalcola lo slug da solo"
     voluti = [atteso(n) for n in NOMI]
     barra = (repo / "hooks" / "statusline.js").read_text(encoding="utf-8")
     funzione = re.search(r"^function slug\(nome\) \{.*?^\}", barra, re.M | re.S)

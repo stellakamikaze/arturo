@@ -54,7 +54,7 @@ sys.path.insert(0, str(QUI))
 import todo_store as ts  # noqa: E402
 import riporti  # noqa: E402
 sys.path.append(str(Path(os.path.realpath(__file__)).parent.parent / "hooks"))
-from radici import SENZA_PROGETTO, radice_orsa  # noqa: E402
+from radici import SENZA_PROGETTO, radice_orsa, slug_progetto  # noqa: E402
 
 GIORNI = 14
 GIORNI_SCADENZE = 7
@@ -73,7 +73,7 @@ ETICHETTE = {"tu": "TOCCA A TE", "decidi": "DECIDI TU, POI FACCIO IO", "io": "FA
 
 def slug(nome: str) -> str:
     """Lo stesso slug di /inizio, /fine e arturo todo."""
-    return re.sub(r"^-+|-+$", "", re.sub(r"[^a-z0-9]+", "-", nome.lower()))
+    return slug_progetto(nome)
 
 
 def base_progetti() -> Path:
@@ -163,13 +163,40 @@ def modulo_index():
     return mod
 
 
+def cartelle_handoff(s: str) -> list:
+    """Le cartelle degli handoff di un progetto: quella con lo slug, poi quelle che danno lo stesso slug, come
+    "abc-12.34" per abc-12-34 (segnalazione n. 152, #7519). Un collegamento vale solo col nome esatto."""
+    s = slug(s)
+    if not s:
+        return []
+    esatta = handoff_dir() / s
+    fuori = [esatta] if e_cartella(esatta) else []
+    try:
+        voci = sorted(handoff_dir().iterdir())
+    except OSError:
+        return fuori
+    for d in voci:
+        if d.name == s or d.name[:1] in "._" or slug(d.name) != s or d.is_symlink() or not e_cartella(d):
+            continue
+        if not (fuori and os.path.samefile(d, fuori[0])):  # "Libro" e "libro" sono la stessa cartella su un Mac
+            fuori.append(d)
+    return fuori
+
+
+def cartella_handoff(s: str) -> Path:
+    """Dove si scrive un handoff del progetto: la cartella che ha già, o quella nuova col suo slug."""
+    return next(iter(cartelle_handoff(s)), handoff_dir() / s)
+
+
 def handoff_di(s: str) -> list:
     """Gli handoff del progetto, dal più recente: (nome, data, ora, percorso)."""
-    d = handoff_dir() / s
-    if not s or not e_cartella(d):
-        return []
+    return handoff_in(cartelle_handoff(s))
+
+
+def handoff_in(cartelle: list) -> list:
+    """Gli handoff di queste cartelle, nella forma di handoff_di."""
     out = []
-    for f in sorted(d.glob("HANDOFF_*.md"), key=lambda p: p.name, reverse=True):
+    for f in sorted((f for d in cartelle for f in d.glob("HANDOFF_*.md")), key=lambda p: p.name, reverse=True):
         m = re.match(r"^HANDOFF_(\d{4}-\d{2}-\d{2})_(\d{2})-(\d{2})\.md$", f.name)
         if m:
             out.append((f.name, m.group(1), f"{m.group(2)}:{m.group(3)}", f))
@@ -249,7 +276,7 @@ def risolvi_nome(nome: str) -> tuple:
     prefissi = [(" ".join(parole[:k]), " ".join(parole[k:])) for k in range(len(parole), 0, -1)]
     soli = nomi_senza_cartella()
     for pref, resto in prefissi:
-        if slug(pref) and (trova_cartella(pref)[0] or e_cartella(handoff_dir() / slug(pref))):
+        if slug(pref) and (trova_cartella(pref)[0] or cartelle_handoff(pref)):
             return pref, resto, None
         if slug(pref) in soli:
             return (pref if soli[slug(pref)] == slug(pref) else soli[slug(pref)]), resto, None
@@ -584,7 +611,7 @@ def sezione_filoni(progetto: str, ir) -> list:
     """I filoni di tutti gli handoff del progetto, non solo degli ultimi giorni: /fine riusa questi nomi
     nella riga "- Filone:", così un filone non si spezza in due."""
     try:
-        tutti = [h for h in ir.elenca(handoff_dir()) if h["slug"] == progetto]
+        tutti = [h for h in ir.elenca(handoff_dir()) if slug(h["slug"]) == progetto]
     except Exception:  # noqa: BLE001 - i filoni sono un aiuto, non fermano il contesto
         return []
     if not tutti:
@@ -713,7 +740,7 @@ def progetto_di(cwd: Path) -> tuple:
     altro = omonima(cwd)
     s = slug(f"{cwd.parent.name}-{cwd.name}") if altro else slug_cartella(cwd)
     per_nome = s != slug(cwd.name) and not altro  # una scheda la nomina con un altro nome
-    return s, cwd, per_nome or (cwd / "CLAUDE.md").is_file() or e_cartella(handoff_dir() / s)
+    return s, cwd, per_nome or (cwd / "CLAUDE.md").is_file() or bool(cartelle_handoff(s))
 
 
 def identifica(nome: str) -> tuple:
@@ -736,7 +763,7 @@ def identifica(nome: str) -> tuple:
 
 def esiste(s: str) -> bool:
     """True se lo slug è un progetto: ha una cartella, un handoff, una scheda o un todo."""
-    return bool(s) and bool(e_cartella(handoff_dir() / s) or trova_cartella(s)[0] or scheda_progetto(s)
+    return bool(s) and bool(cartelle_handoff(s) or trova_cartella(s)[0] or scheda_progetto(s)
                             or s in nomi_senza_cartella())
 
 
@@ -1027,7 +1054,10 @@ def main(argv: list) -> int:
     if argv[:1] == ["--slug"]:
         # Lo slug dell'handoff di /fine: la cartella git (da un worktree il repository principale), o la
         # cartella corrente, col nome della scheda che la nomina (segnalazione n. 116, #6944).
-        print(progetto_di(Path.cwd().resolve())[0])
+        # Se il progetto ha già una cartella di handoff con un altro nome, come "abc-12.34", esce quel nome: il /fine
+        # scrive lì e non apre una cartella gemella (segnalazione n. 152, #7519).
+        s = progetto_di(Path.cwd().resolve())[0]
+        print(cartella_handoff(s).name if s else s)
         return 0
     if "--json" in argv:
         nome = " ".join(a for a in argv if a != "--json").strip()
@@ -1121,6 +1151,8 @@ def main(argv: list) -> int:
     righe += righe_git
     righe.append("")
     righe += sezione_handoff(elenco, giorni, ir)
+    if elenco and elenco[0][3].parent.name != s:
+        righe.append(f"  cartella dell'ultimo handoff: {elenco[0][3].parent}")
     righe.append("")
     if not esterna:
         righe += sezione_todo(todo, s, dal)

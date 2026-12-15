@@ -12,6 +12,8 @@ proprio codice in ~/.claude/bin o ~/.claude/hooks funziona solo col clone: passa
                     messaggi che dicono alla persona quale comando lanciare.
   file_locale(nome) una preferenza della persona (*.local): ~/.claude/arturo/<nome>, o il vecchio
                     percorso dato come ripiego finché la persona non l'ha spostata.
+  slug_progetto(nome)
+                    il nome di un progetto in minuscole e trattini: la regola sola di handoff, todo e schede.
   senza_persona()   la sessione l'ha aperta uno script (claude -p, l'SDK): un avviso che esce una volta sola non
                     si stampa e non si consuma. La stessa regola di SENZA_PERSONA in session-start.sh.
   scrivi_atomico()  un file scritto tutto o niente, con un temporaneo dal nome unico.
@@ -26,6 +28,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+import re
 import tempfile
 import time
 import uuid
@@ -36,6 +39,13 @@ from typing import Callable, Iterator, NamedTuple, Optional
 # La cartella di data/handoffs dove bin/salva-automatico.py mette il lavoro fatto fuori da un progetto (#7504). Non è
 # un progetto: bin/contesto.py la nomina all'avvio, bin/progetti.py la salta.
 SENZA_PROGETTO = "senza-progetto"
+
+
+def slug_progetto(nome) -> str:
+    """Il nome di un progetto in minuscole e trattini: "abc-12.34", "Abc 12_34" e "abc-12-34" sono lo stesso
+    progetto. Due nomi si confrontano sempre passando di qui: una cartella di handoff o un todo possono portare
+    ancora il nome col punto (segnalazione n. 152, #7519)."""
+    return re.sub(r"[^a-z0-9]+", "-", str(nome).lower()).strip("-")
 
 
 def senza_persona() -> bool:

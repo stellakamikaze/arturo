@@ -131,7 +131,7 @@ def scheda_nuova(testo: str, vecchio: str, nuovo: str) -> str:
     return "".join(righe)
 
 
-def index_nuovo(testo: str, vecchio: str, nuovo: str) -> str:
+def index_nuovo(testo: str, vecchio: str, nuovo: str, cartella: str = "") -> str:
     """Le righe della tabella di INDEX.md del progetto vecchio, col nome nuovo nell'etichetta e nel link."""
     righe = testo.splitlines(keepends=True)
     parola = re.compile(r"(?<![a-z0-9-])" + re.escape(vecchio) + r"(?=$|[\s/—)|])")
@@ -142,9 +142,17 @@ def index_nuovo(testo: str, vecchio: str, nuovo: str) -> str:
         if len(celle) < 4 or not (parola.search(celle[1]) or f"]({vecchio}/" in celle[2] or celle[2].strip().startswith(f"{vecchio}/")):
             continue
         celle[1] = parola.sub(nuovo, celle[1])
-        celle[2] = celle[2].replace(f"]({vecchio}/", f"]({nuovo}/")
+        celle[2] = celle[2].replace(f"]({vecchio}/", f"]({cartella or nuovo}/")
         righe[i] = "|".join(celle)
     return "".join(righe)
+
+
+def index_nuovi(testo: str, vecchi: list, nuovo: str, cartella: str) -> str:
+    """index_nuovo per ogni nome del progetto vecchio: lo slug e le sue cartelle, come abc-12-34 e abc-12.34 (#7519).
+    Il link va nella cartella del progetto nuovo, che può avere un nome diverso dallo slug."""
+    for v in dict.fromkeys(vecchi):
+        testo = index_nuovo(testo, v, nuovo, cartella)
+    return testo
 
 
 def scrivi_atomico(f: Path, testo: str) -> None:
@@ -185,11 +193,12 @@ def rinomina(vecchio_nome: str, nuovo_nome: str, prova: bool = False) -> int:
     stato = ts.stati().get(vecchio)
     stato_nuovo = ts.stati().get(nuovo)
     porta_stato = bool(stato) and (not stato_nuovo or stato["ts"] > stato_nuovo["ts"])
-    hd_vecchia, hd_nuova = cx.handoff_dir() / vecchio, cx.handoff_dir() / nuovo
-    handoff = sorted(p for p in hd_vecchia.iterdir()) if cx.e_cartella(hd_vecchia) else []
-    doppi = [p.name for p in handoff if (hd_nuova / p.name).exists()]
+    hd_vecchie, hd_nuova = cx.cartelle_handoff(vecchio), cx.cartella_handoff(nuovo)
+    handoff = [p for d in hd_vecchie for p in sorted(d.iterdir())]
+    nomi = [p.name for p in handoff]
+    doppi = [n for n in dict.fromkeys(nomi) if (hd_nuova / n).exists() or nomi.count(n) > 1]
     if doppi:
-        print(f"Errore: {hd_nuova} ha già {', '.join(doppi[:3])}: sposta o togli quei file prima di rinominare",
+        print(f"Errore: in {hd_nuova} ci sarebbero due file {', '.join(doppi[:3])}: sposta o togli quei file prima di rinominare",
               file=sys.stderr)
         return 2
     scheda = pg.scheda_di(vecchio)
@@ -233,10 +242,11 @@ def rinomina(vecchio_nome: str, nuovo_nome: str, prova: bool = False) -> int:
         hd_nuova.mkdir(parents=True, exist_ok=True)
         for p in handoff:
             shutil.move(str(p), str(hd_nuova / p.name))
-        try:
-            hd_vecchia.rmdir()
-        except OSError:
-            pass
+        for d in hd_vecchie:
+            try:
+                d.rmdir()
+            except OSError:
+                pass
         for f, testo in handoff_nuovi(hd_nuova, vecchio, nuovo).items():
             scrivi_atomico(f, testo)
     avvisi = []
@@ -245,7 +255,7 @@ def rinomina(vecchio_nome: str, nuovo_nome: str, prova: bool = False) -> int:
         # index-rigenera.py tiene le righe senza file di un progetto che non ha una riga nuova: quelle del nome
         # vecchio restavano come "file non più presente". Prima si riportano al nome nuovo.
         try:
-            riscrivi_sotto_lucchetto(index, lambda testo: index_nuovo(testo, vecchio, nuovo))
+            riscrivi_sotto_lucchetto(index, lambda testo: index_nuovi(testo, [vecchio, *(d.name for d in hd_vecchie)], nuovo, hd_nuova.name))
         except (OSError, UnicodeDecodeError, ts.ErroreTodo) as e:
             avvisi.append(f"INDEX.md non letto: {e}")
     if handoff or index.exists():

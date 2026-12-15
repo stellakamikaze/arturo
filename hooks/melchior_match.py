@@ -62,7 +62,7 @@ import os
 import re
 from pathlib import Path
 sys.path.append(str(Path(os.path.realpath(__file__)).parent))
-from radici import file_locale, radice_orsa, senza_persona  # noqa: E402
+from radici import file_locale, radice_orsa, senza_persona, slug_progetto  # noqa: E402
 
 CLAUDE_DIR = radice_orsa()
 MEMORY_DIR = CLAUDE_DIR / "data" / "memory"
@@ -245,12 +245,15 @@ def trova_scheda(name):
     if not name:
         return None
     name = str(name).lower()
-    for p in _schede(f"progetto-{name}.md"):
-        return p
+    s = slug_progetto(name) or name  # la cartella abc-12.34 è il progetto abc-12-34 (segnalazione n. 152, #7519)
+    for n in dict.fromkeys((name, s)):
+        for p in _schede(f"progetto-{n}.md"):
+            return p
     for p in _schede("progetto-*.md"):
         fm = parse_frontmatter_simple(leggi(p)) or {}
         cartella = str(campo(fm, "cartella") or "").replace("\\", "/").rstrip("/")
-        if name in _nomi(campo(fm, "alias")) or (cartella and cartella.rsplit("/", 1)[-1].lower() == name):
+        if any(n == name or slug_progetto(n) == s
+               for n in (*_nomi(campo(fm, "alias")), cartella.rsplit("/", 1)[-1].lower()) if n):
             return p
     return None
 

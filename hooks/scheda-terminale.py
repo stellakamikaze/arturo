@@ -50,7 +50,7 @@ import unicodedata
 from datetime import datetime
 from pathlib import Path
 sys.path.append(str(Path(os.path.realpath(__file__)).parent))
-from radici import radice_orsa  # noqa: E402
+from radici import radice_orsa, slug_progetto  # noqa: E402
 import scheda_file  # noqa: E402
 import aspetto_valori as aspetto  # noqa: E402
 
@@ -184,8 +184,10 @@ def progetto_da_strumento(dati: dict) -> tuple:
     if config is not None:
         # L'handoff di /fine (data/handoffs/<slug>/) dice il progetto anche a chi non ha scritto nella sua
         # cartella: la sessione di Spoleto lavorava nel browser e nelle email (14/11/2026).
-        if len(config) >= 4 and config[:2] == ("data", "handoffs") and re.fullmatch(r"[a-z0-9][a-z0-9-]{0,39}", config[2]):
-            return config[2], "file"
+        if len(config) >= 4 and config[:2] == ("data", "handoffs") and config[2][:1] not in "._":
+            slug = slug_progetto(config[2])  # la cartella può chiamarsi abc-12.34 (segnalazione n. 152, #7519)
+            if 0 < len(slug) <= 40:
+                return slug, "file"
         return (slug_orsa(config_dir), "file") if len(config) == 1 or config[0] in CONFIG else ("", "")
     # La cartella dei progetti come la legge contesto.base_progetti() di Arturo.
     base = Path(os.path.expanduser(os.environ.get("PROJECTS_BASE") or "~/Documents/ClaudeCode"))
@@ -307,7 +309,7 @@ def sessione_chiusa(sessione: str, transcript: str, adesso: float) -> str:
                 if quando < adesso - CHIUSA_GIORNI * 86400 or quando <= migliore:
                     continue
                 if riga in f.read_text(encoding="utf-8", errors="replace").splitlines():
-                    migliore, slug = quando, f.parent.name
+                    migliore, slug = quando, slug_progetto(f.parent.name)
             except OSError:
                 continue
     except OSError:

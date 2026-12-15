@@ -91,7 +91,7 @@ def ultimi_handoff() -> dict:
     for d in voci:
         if d.name.startswith(".") or d.name == cx.SENZA_PROGETTO or not cx.e_cartella(d) or collegata(d):
             continue
-        lista = cx.handoff_di(d.name)
+        lista = cx.handoff_in([d])
         s = cx.slug(d.name)
         if lista and s and (s not in fuori or lista[0][0] > fuori[s][2].name):
             fuori[s] = (d.name, lista[0][1], lista[0][3])
