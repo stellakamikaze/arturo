@@ -15,7 +15,6 @@ sue scelte sono irregolari e precise. Ogni schema qui sotto è una forma della s
 Le parole di moda cambiano a ogni modello. Le abitudini di struttura restano, per questo vengono
 prima nell'elenco.
 
-Ogni frase che tieni porta al lettore qualcosa che non aveva, dal testo prima o dalla conversazione
-intorno. Un tic è più forte quanto più è raro che una persona attenta lo scriva apposta.
-Gli schemi sono in ordine di forza: dal §1 al §5 basta un'occorrenza per correggere; uno schema
-segnato *debole da solo* chiede la compagnia di altri tic nello stesso passo.
+I segni cambiano molto da un modello all'altro e da un genere all'altro, e una persona può fare
+apposta ognuna di queste scelte. Per questo nessuno schema è una prova. I primi da cercare sono
+quelli dal §1 al §5; uno schema segnato *debole da solo* chiede altri problemi nello stesso passo.

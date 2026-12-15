@@ -2,86 +2,91 @@
 
 Le voci di humanizer, con i numeri che `SKILL.md` cita. Indice in `SKILL.md`.
 
+Ogni schema può essere una scelta voluta di chi scrive: allora resta. Uno schema segnato *debole da
+solo* chiede altri problemi nello stesso passo prima di intervenire. "Che cosa proteggere", in
+`SKILL.md`, vince su tutto il catalogo. Gli esempi "Tieni" mostrano la stessa forma quando funziona.
+
 ## A. Mettere in scena invece di dire
 
-I tic più forti e più frequenti nella prosa dei modelli di oggi. Basta un'occorrenza.
+Cercali per primi. Quando una formula copre un punto utile, dai a quel punto lo spazio che gli serve.
 
 ### 1. Non è X, è Y
 
-**Da riconoscere:** "non è X, è Y"; "non solo X, ma anche Y"; "non si tratta di X, ma di Y"; la
-forma rovesciata "X piuttosto che Y"; lo stesso contrasto diviso in due frasi ("Questo non vuol dire
-X. Vuol dire Y."); una coda negativa mozza ("..., senza pensieri").
-**Il problema:** la metà negativa nega una cosa che nessuno ha detto, così la metà positiva sembra
-più grande. Aggiunge peso senza aggiungere un'affermazione. Di' il punto in positivo. Tieni un
-contrasto solo se la metà negativa corregge un'idea che il lettore ha davvero, o se entrambe le metà
-portano informazione. Resta ammessa la forma breve "X, non Y" quando è un fatto ("Apre, non arbitra").
+**Da riconoscere:** "non è X, è Y"; "non solo X, ma anche Y"; "non si tratta di X, ma di Y"; "meno X,
+più Y"; "X piuttosto che Y"; una coda negativa mozza ("..., senza pensieri"); una negazione in una
+frase e la correzione in quella dopo.
+**Cosa fare:** togli la metà negativa quando nega una cosa che nessuno ha detto. Tieni una correzione
+vera, e un contrasto in cui tutte e due le metà dicono qualcosa al lettore.
 **Prima:**
-> Non è solo un archivio: è una memoria viva del quartiere. Raccoglie foto e lettere dal 1950.
+> Non è solo una chiave nuova. È un traguardo. Per la prima volta ho una casa tutta mia.
 **Dopo:**
-> L'archivio raccoglie le foto e le lettere del quartiere dal 1950.
-**Prima (diviso in due frasi):**
-> Questo non significa che ogni scelta valga l'altra. Significa che nessuno ti dice da fuori quale
-> sia quella giusta.
-**Dopo:**
-> Le scelte sono diverse, ma nessuno ti dice da fuori quale sia quella giusta.
+> Questa chiave apre la prima casa tutta mia.
+**Tieni:**
+> Non abbiamo perso i backup. Abbiamo perso le chiavi per aprirli.
 
 ### 2. Chiuse di una riga e frammenti a effetto
 
-**Da riconoscere:** un paragrafo di una frase che ripete quello prima; "E questo cambia tutto.";
-"Ed è qui che sta la differenza."; "Rileggilo."; la stessa chiusa dopo più sezioni; una frase dopo un
-esempio, una scena o un numero che dice cosa mostravano ("Questo dimostra quanto sia importante...",
-"Il messaggio era chiaro:"); una fila di frammenti ("Nessun compromesso. Nessuna scorciatoia.");
-una parola TUTTA MAIUSCOLA o spezzata dai punti (ogni. singolo. giorno.).
-**Il problema:** la riga chiede al lettore di fermarsi su un'affermazione invece di aggiungerne una.
-Una frase corta regge l'enfasi quando porta un fatto nuovo. Taglia la chiusa che ripete, anche quella
-che spiega l'esempio appena letto. Tienila se aggiunge un fatto o una conseguenza che l'esempio non
-mostra. Unisci una fila di frammenti in una frase che dice una cosa precisa.
+**Da riconoscere:** un verdetto che ripete il paragrafo: "E questo cambia tutto.", "Ed è qui che sta la
+differenza.", "Questo dimostra quanto sia importante...", "Il messaggio era chiaro:"; un riassunto finale
+che comincia con "Insomma" o "In definitiva"; lo stesso fatto tirato in una fila di frasi minuscole con
+la battuta in fondo; una parola TUTTA MAIUSCOLA o spezzata dai punti (ogni. singolo. giorno.).
+**Cosa fare:** dopo un esempio, una scena o un numero guarda se la frase seguente dice solo la lezione.
+Se la tagli, fermati lì: non scrivere un'altra morale al suo posto. Se i frammenti contano solo le
+ripetizioni, rimetti il numero accanto all'azione. Tieni una conseguenza che il lettore non può ricavare
+da sé, un'interruzione voluta, un ripensamento e il ritmo abituale di chi scrive.
 **Prima:**
-> Poi è arrivato il nuovo regolamento. Nessuna deroga. Nessuna eccezione. Le vecchie abitudini
-> erano finite.
+> Ho chiamato mia sorella per dirle che mi avevano preso. Ha urlato così forte che ho allontanato il
+> telefono dall'orecchio. È questa la forza della famiglia.
 **Dopo:**
-> Il nuovo regolamento non prevede deroghe, quindi alcune abitudini di prima non valgono più.
+> Quando ho chiamato mia sorella per dirle che mi avevano preso, ha urlato così forte che ho allontanato
+> il telefono dall'orecchio.
+**Prima:**
+> La stampante si è inceppata. Poi di nuovo. E ancora. Tutto in dieci minuti.
+**Dopo:**
+> La stampante si è inceppata tre volte in dieci minuti.
 
 ### 3. Massime che suonano profonde
 
-**Da riconoscere:** "il punto vero è", "in fondo", "alla fine dei conti", "ciò che conta davvero",
-"la questione di fondo", "il cuore del problema", "X è la lingua di Y", "X diventa una trappola",
-"X non è uno strumento ma uno specchio".
-**Il problema:** un punto ordinario si veste da verità nascosta o da aforisma, e il vestito non
-aggiunge dettagli. Metti al posto della massima l'affermazione precisa.
+**Da riconoscere:** "il punto vero è", "in fondo", "alla fine dei conti", "ciò che conta davvero", "la
+questione di fondo", "il cuore del problema", "X è la moneta di Y", "X è la lingua di Y", "X diventa una
+trappola".
+**Cosa fare:** se la metafora rende più facile un'idea nuova, tienila. Se fa sembrare profonda
+un'affermazione ordinaria, di' che cosa succede.
 **Prima:**
-> Il punto vero è se il gruppo saprà cambiare. Alla fine dei conti, ciò che conta davvero è la
-> prontezza dell'organizzazione.
+> La fiducia è la moneta del lavoro a distanza. In fondo si tratta di mantenere gli impegni anche con
+> fusi orari diversi.
 **Dopo:**
-> La domanda è se il gruppo saprà cambiare. Dipende soprattutto da quanto l'associazione è disposta
-> a cambiare le sue abitudini.
+> Lavoriamo con fusi orari diversi. Conto che tu faccia quello che hai promesso mentre io dormo.
 
 ### 4. Rincorsa prima del punto
 
-**Da riconoscere:** "vediamo insieme", "entriamo nel vivo", "andiamo con ordine", "ecco cosa devi
-sapere", "senza troppi giri di parole", "una premessa", "Sinceramente?", "Diciamocelo", "Ti dirò la
-verità", "La verità è che".
-**Il problema:** chi scrive annuncia il punto o mette in scena la sincerità invece di dare il punto.
-Togli la rincorsa, non solo il suo tono. "Sinceramente" dentro una frase colloquiale è normale; il tic
-è l'attacco staccato prima di un'affermazione qualunque.
+**Da riconoscere:** "Siamo felici di annunciare", "vediamo insieme", "entriamo nel vivo", "ecco cosa devi
+sapere", "senza troppi giri di parole", "una premessa", "Sinceramente?", "Diciamocelo", "La verità è che",
+"la parte che nessuno ti racconta".
+**Cosa fare:** togli l'annuncio della frase che segue. Se la gioia di chi scrive è vera e conta per chi
+legge, tienila in parole sue, dopo la notizia. Di' con il suo nome la cosa che "la parte" o
+"l'aspetto" lasciano nel vago. Tieni un confronto vero ("il passaggio più lento"), una parte reale di un
+tutto e un avviso che serve. "Guarda" e "sinceramente" possono essere parlato normale.
 **Prima:**
-> Vale la pena? Sinceramente? Dipende da quanto lo userai.
+> Ecco cosa devi sapere. Tenere una cartella condivisa fa risparmiare spazio. La parte che nessuno ti
+> racconta? Chi cancella un file lo cancella per tutti.
 **Dopo:**
-> Se vale la pena dipende da quanto lo userai.
+> Una cartella condivisa fa risparmiare spazio, ma chi cancella un file lo cancella per tutti.
 
 ### 5. Discutere con nessuno
 
-**Da riconoscere:** "Non sto dicendo che", "Sia chiaro", "Non fraintendermi", "Questo non vuol dire
-che", "Qualcuno potrebbe pensare... ma", "Si potrebbe essere tentati di", "Verrebbe facile".
-**Il problema:** il testo risponde a un'obiezione o scarta un'opzione che non compare da nessun'altra
-parte, di solito un resto di una bozza precedente. Togli la difesa; se contiene un'affermazione vera,
-dilla. Tieni un'obiezione attribuita a qualcuno o a cui il testo risponde per intero, e un'opzione che
-il lettore valuterebbe davvero. Più rifiuti scollegati di fila pesano più di uno.
+**Da riconoscere:** "Non sto dicendo che", "Sia chiaro", "Non fraintendermi", "Qualcuno potrebbe
+pensare", "Si potrebbe essere tentati di", quando rispondono a un'obiezione che nessuno ha fatto o
+scartano un'alternativa che nessuno ha proposto.
+**Cosa fare:** togli la difesa, e se contiene un'affermazione vera dilla. Tieni una scelta che il lettore
+ha davanti e un'obiezione vera a cui il testo risponde.
 **Prima:**
-> Sia chiaro, non sto dicendo che la sala non serva. Verrebbe facile spostare tutto online, ma il
-> punto è se le persone vengono.
+> Sia chiaro, non sto dicendo che la sala non serva. Si potrebbe essere tentati di spostare tutto online,
+> ma la questione è se le persone vengono.
 **Dopo:**
-> Il punto è se le persone vengono.
+> La questione è se le persone vengono.
+**Tieni in una nota di lavoro:**
+> Chiudere la sala per i lavori farebbe saltare tutti i corsi, quindi imbianchiamo una parete per volta.
 
 ## B. Ritmo per regola
 
@@ -89,80 +94,81 @@ Forme e punteggiatura messe dappertutto, che il significato le chieda o no.
 
 ### 6. Terne forzate
 
-**Il problema:** le idee arrivano a tre per sembrare complete, che il significato abbia tre parti o
-no. Il tic può essere una frase ("innovazione, ispirazione e visione"), tre esempi paralleli o tre
-fatti brevi seguiti da una morale. Controlla che ogni voce porti un'idea diversa. Unisci gli esempi,
-sviluppa il più forte o cambia struttura quando non è così. Tieni tre voci vere quando il significato
-ne chiede tre.
+**Da riconoscere:** tre voci messe per dare un'aria completa ("innovazione, ispirazione e visione"); la
+stessa abitudine fra paragrafi, ognuno con un esempio, un beneficio immaginato e una lezione.
+**Cosa fare:** controlla che ogni voce porti un'idea diversa. Tieni tre voci vere, con il loro ordine e
+il loro peso. Taglia il riempitivo.
 **Prima:**
-> Il festival propone incontri, laboratori e momenti di networking. Chi partecipa troverà
-> innovazione, ispirazione e nuove prospettive.
+> Il laboratorio offre connessione, collaborazione e comunità. Ognuno porta una bozza e legge quella di
+> un compagno.
 **Dopo:**
-> Il festival ha incontri e laboratori, e fra una sessione e l'altra c'è tempo per conoscersi.
+> Porta una bozza al laboratorio: la scambi con un compagno, e ognuno legge quella dell'altro.
 
 ### 7. Attacchi ripetuti
 
-**Il problema:** più frasi di fila cominciano con lo stesso soggetto, spesso "lui" o "lei". Unisci
-le frasi, cambia il soggetto o comincia dall'azione. Non vietare la parola: una frase può ancora
-cominciare con "Lei". A volte chi scrive ripete l'attacco apposta, per il ritmo.
+**Da riconoscere:** frasi di fila che ripetono il soggetto per inerzia, spesso "lui", "lei" o "noi";
+paragrafi interi con la stessa sequenza di mosse.
+**Cosa fare:** unisci le frasi o comincia dall'azione. In italiano spesso basta togliere il pronome. Un
+attacco ripetuto può reggere un ritmo voluto: "Venne. Vide. Vinse." va bene così.
 **Prima:**
-> Lei notò la porta. Lei notò la serratura. Lei mise da parte tutte e due.
+> Lei controllò l'indirizzo. Lei controllò il numero sulla porta. Lei bussò.
 **Dopo:**
-> Notò la porta e la serratura, e mise da parte tutte e due.
+> Prima di bussare controllò che l'indirizzo e il numero sulla porta fossero gli stessi.
 
 ### 8. La lineetta come connettivo buono per tutto
 
-**La regola:** la versione finale non contiene lineette lunghe (—) o medie (–), salvo che il campione
-della persona le usi: allora tienile alla sua frequenza. Al posto di ogni lineetta metti un punto, una
-virgola, i due punti o le parentesi, oppure riscrivi la frase. Vale anche per i trattini con gli spazi
-e per il doppio trattino (` -- `) usato come lineetta. Lascia stare trattini e lineette nel codice,
-nei comandi, nei percorsi e negli indirizzi.
-**Il problema:** la lineetta permette di non scegliere come due frasi stanno insieme, quindi il
-modello la mette ovunque. Molti giornalisti e redattori la usano, quindi una lineetta è *debole da
-sola*; un testo pieno di lineette no.
+**Da riconoscere:** lineette lunghe (—) o medie (–), trattini con gli spazi e doppi trattini (` -- `) che
+uniscono le frasi una dopo l'altra. *Debole da solo.*
+**Cosa fare:** rendi chiaro il legame con le parole o con un altro segno: punto, virgola, due punti,
+parentesi. In un testo della persona tieni una pausa voluta, e se la sua voce usa le lineette tienile alla
+sua frequenza. In un testo che scrivi tu da zero non metterne, salvo che la sua voce le usi. Restano i
+trattini e le lineette nel codice, nei comandi, nei percorsi, negli indirizzi, negli intervalli e nelle
+notazioni fisse (20–25 °C, pp. 12–18).
 **Prima:**
-> La nuova regola — annunciata senza preavviso — riguarda migliaia di persone. Le modifiche --
-> attese da tempo secondo i critici -- partono subito.
+> La nuova regola — annunciata senza preavviso — riguarda migliaia di persone — e parte oggi.
 **Dopo:**
-> La nuova regola, annunciata senza preavviso, riguarda migliaia di persone. Le modifiche, attese da
-> tempo secondo i critici, partono subito.
+> La nuova regola, annunciata senza preavviso, parte oggi e riguarda migliaia di persone.
+**Tieni in un testo della persona:**
+> Stavo per dire di sì — poi ho visto la caparra.
 
 ### 9. Cautele accatastate
 
-**Da riconoscere:** "potrebbe forse", "in qualche misura", "per certi versi", "non è escluso che",
-"si potrebbe sostenere", "in alcuni casi potrebbe".
-**Il problema:** una correzione dopo l'altra aggiunge una cautela dopo l'altra, finché ogni
-affermazione sembra incerta, di solito per riparare un'esagerazione di prima e non per un dubbio
-vero. Tieni una cautela solo se la fonte la sostiene e il significato la chiede. Tieni i limiti di
-validità, gli avvisi legali e di sicurezza e le correzioni vere. "Forse" e "tende a" sono abitudini
-umane, non tic. *Debole da solo.*
+**Da riconoscere:** "potrebbe forse", "in qualche misura", "per certi versi", "non è escluso che", "si
+potrebbe sostenere", "in alcuni casi potrebbe". *Debole da solo.*
+**Cosa fare:** riduci a una le cautele doppie. Tieni il grado vero di incertezza, i limiti di validità,
+gli avvisi legali e di sicurezza e le correzioni. "Forse" e "tende a" spesso sono precisi.
 **Prima:**
-> Si potrebbe forse sostenere che la misura, in alcuni casi, possa avere un certo effetto.
+> Si potrebbe forse sostenere che il sondaggio sembrerebbe indicare un possibile aumento dei resi. Non
+> sappiamo se dipenda dalle nuove condizioni.
 **Dopo:**
-> La misura può avere un effetto.
+> Il sondaggio indica che i resi potrebbero essere in aumento. Non sappiamo se dipenda dalle nuove
+> condizioni.
 
 ### 10. Avverbi e aggettivi a catena
 
 **Da riconoscere:** "profondamente", "radicalmente", "davvero", "assolutamente", "senza dubbio",
 "estremamente" davanti a un fatto ordinario; due aggettivi per ogni nome ("un percorso ricco e
-articolato").
-**Il problema:** l'italiano dei modelli accumula modificatori dove l'inglese metterebbe un trattino
-(lo schema originale è sulle parole composte inglesi). Il fatto forte lo dice da solo. Togli
-l'avverbio e tieni un aggettivo, quello che porta un'informazione. *Debole da solo.*
+articolato"). *Debole da solo.*
+**Cosa fare:** il fatto forte si dice da solo. Togli l'avverbio e tieni l'aggettivo che porta
+un'informazione. Tieni l'enfasi di chi scrive così: "assolutamente no" in un reclamo resta.
 **Prima:**
-> Un progetto profondamente innovativo, ricco e articolato, che sposta radicalmente le riunioni
-> dal lunedì al giovedì.
+> Un progetto profondamente innovativo, ricco e articolato, che sposta radicalmente le riunioni dal
+> lunedì al giovedì.
 **Dopo:**
 > Il progetto sposta le riunioni dal lunedì al giovedì.
 
 ### 11. Passivo e soggetto sparito
 
-**Il problema:** il testo nasconde chi agisce o lascia cadere il soggetto. Usa la voce attiva quando
-rende più chiari chi agisce e cosa fa. *Debole da solo.*
+**Da riconoscere:** "è stato commesso un errore", "si è provveduto a", "è stato ritenuto opportuno".
+*Debole da solo.*
+**Cosa fare:** nomina chi agisce quando serve a capire di chi è la responsabilità. Tieni il passivo se chi
+agisce non si sa o non conta. Un'etichetta corta come "Nessuna configurazione necessaria" in
+un'interfaccia va bene.
 **Prima:**
-> Nessun file di configurazione necessario. I risultati vengono salvati automaticamente.
+> È stato commesso un errore da parte nostra e l'importo è stato addebitato due volte. Il rimborso è
+> stato emesso oggi.
 **Dopo:**
-> Non ti serve un file di configurazione. Il programma salva i risultati da solo.
+> Ti abbiamo addebitato l'importo due volte, per un errore nostro. Oggi ti abbiamo rimborsato.
 
 ## C. Gonfiatura e autorità prese in prestito
 
@@ -170,209 +176,199 @@ Il fatto sotto di solito regge. Tienilo e togli il vestito.
 
 ### 12. Parole da IA
 
-**Da riconoscere:** "fondamentale", "cruciale", "chiave" come aggettivo, "approfondire" e "un
-approfondimento", "panorama" ed "ecosistema" per un settore, "paradigma", "sinergia", "valorizzare",
-"potenziare", "in un'ottica di", "a 360 gradi", "vero e proprio", "fare la
-differenza", "giocare un ruolo chiave", "mettere in luce", "sottolineare" come verbo di commento,
-"testimonianza", "viaggio" per un progetto, "variegato", "meticoloso", "imprescindibile", "inoltre"
-in testa a ogni paragrafo.
-**Il problema:** i modelli usano queste parole molto più delle persone, soprattutto in gruppo. Gli
-elenchi dal §13 al §18 raccolgono frasi che sono tic per come si usano; questo raccoglie parole che
-sono tic ovunque compaiano. Una parola formale fuori da questi elenchi non è un tic da sola.
+**Da riconoscere:** gruppi di giudizi vaghi e di connettivi formali: "fondamentale", "cruciale", "chiave"
+come aggettivo, "approfondire", "panorama" ed "ecosistema" per un settore, "paradigma", "sinergia",
+"valorizzare", "potenziare", "in un'ottica di", "a 360 gradi", "vero e proprio", "fare la differenza",
+"giocare un ruolo chiave", "mettere in luce", "sottolineare" come verbo di commento, "testimonianza",
+"viaggio" per un progetto, "variegato", "meticoloso", "imprescindibile", "inoltre" in testa a ogni
+paragrafo. *Debole da solo.*
+**Cosa fare:** al posto della lode vuota metti il dettaglio che il testo dà già, oppure togli la lode. Un
+termine tecnico preciso, una descrizione letterale o una parola cara a chi scrive restano. Una parola sola
+non prova niente.
 **Prima:**
 > Inoltre, un elemento fondamentale della cucina del territorio è il pesce di lago, vera e propria
 > testimonianza di un patrimonio gastronomico variegato, dal risotto al carpione.
 **Dopo:**
 > Nella cucina del territorio il pesce di lago c'è dal risotto al carpione.
+**Tieni:**
+> Il passaggio chiave della via è a metà parete: lì serve una corda in più.
 
 ### 13. Importanza gonfiata
 
-**Da riconoscere:** "segna un momento decisivo", "una svolta", "lascia un segno indelebile",
-"riflette una tendenza più ampia", "getta le basi per", "un'eredità duratura", "in un panorama in
-continua evoluzione"; "Nonostante le sfide... continua a crescere", le sezioni "Sfide e prospettive"
-e "Uno sguardo al futuro"; "il futuro è luminoso", "un passo nella giusta direzione".
-**Il problema:** un dettaglio ordinario diventa una svolta, la prova di un'eredità o la promessa di
-un futuro. L'abitudine si presenta come una frase, come una sezione di rito "sfide e prospettive" o
-come un paragrafo di chiusura. Tieni il fatto e togli l'importanza. Chiudi sull'ultimo fatto
-concreto; se la fonte dice piani veri, usa quelli.
+**Da riconoscere:** "segna un momento decisivo", "una svolta", "lascia un segno indelebile", "riflette una
+tendenza più ampia", "getta le basi per", "in un panorama in continua evoluzione"; le sezioni di rito
+"Sfide e prospettive" e "Uno sguardo al futuro"; "il futuro è luminoso"; la scena minuscola o il giorno
+preciso con uno sconosciuto immaginario che prova il beneficio.
+**Cosa fare:** chiudi sul risultato. Tieni piani veri, premi, risultati, il giudizio di chi scrive e
+un'esperienza che racconta lui.
 **Prima:**
-> La biblioteca è stata fondata nel 1989, segnando un momento decisivo per la vita culturale del
-> paese e gettando le basi per un'eredità duratura.
+> Esportare un file da 2 GB richiedeva 14 minuti. Ora ne bastano 11. È il tipo di miglioramento che cambia
+> il modo in cui un gruppo pensa al lavoro. Lo senti un martedì pomeriggio, quando qualcuno aspetta un file.
 **Dopo:**
-> La biblioteca è stata fondata nel 1989.
-**Prima (paragrafo di chiusura):**
-> Il futuro si annuncia luminoso: ci aspettano tempi entusiasmanti.
-**Dopo:**
-> (Taglia il paragrafo. Chiudi sull'ultimo fatto concreto.)
+> Esportare un file da 2 GB ora richiede 11 minuti invece di 14.
+**Tieni:**
+> Martedì in quei tre minuti ho richiamato mio padre. Era ancora in fila alla posta.
 
 ### 14. Legami vaghi
 
-**Da riconoscere:** "legato a", "in collegamento con", "associato a", "connesso a", "vicino a" per
-una persona e un'organizzazione.
-**Il problema:** il testo dice che due cose sono collegate senza dire come. "È legato alla direzione
-del museo" nasconde se è il direttore, un consigliere o un consulente. Scrivi il legame che la fonte
-dà. Se la fonte non lo dice, tieni la parola vaga invece di inventare un ruolo.
+**Da riconoscere:** "legato a", "in collegamento con", "associato a", "connesso a", "vicino a" per una
+persona e un'organizzazione, "coinvolto in".
+**Cosa fare:** di' qual è il legame, se il testo o la persona lo dicono. Se no tieni la parola vaga invece
+di inventare un ruolo. In uno studio "associato a" può essere il risultato esatto.
 **Prima:**
-> È legato all'orchestra Rajhans, che ha fondato e dirige.
+> Dall'età di dieci anni sono stata coinvolta nel forno di famiglia, con responsabilità relative alla
+> piegatura delle scatole.
 **Dopo:**
-> Ha fondato l'orchestra Rajhans e la dirige.
+> A dieci anni piegavo le scatole nel forno di famiglia.
 
 ### 15. Gerundi appesi
 
 **Da riconoscere:** "sottolineando", "evidenziando", "valorizzando", "contribuendo a", "favorendo",
-"riflettendo", "testimoniando", "rafforzando", appesi in fondo a un fatto semplice.
-**Il problema:** un gerundio attaccato a un fatto semplice lo fa sembrare più profondo. Attaccarlo a
-una fonte con il nome ("come ha sottolineato il critico") non lo rende vero. Tieni il fatto; tieni il
-gerundio solo se la fonte sostiene ciò che afferma.
+"riflettendo", "testimoniando", "rafforzando", "venendo incontro a", in coda a un fatto semplice.
+**Cosa fare:** chiediti se il fatto regge l'interpretazione. Tieni una conseguenza vera. Tieni distinta la
+lettura di chi guarda dall'intenzione di chi ha fatto l'opera.
 **Prima:**
-> La facciata è dipinta di blu e oro, richiamando il lago e le colline, testimoniando il legame
-> profondo della comunità con il territorio.
+> L'ultimo autobus ora parte alle 23:15, venendo incontro alle esigenze di chi finisce il turno alle 23.
 **Dopo:**
-> La facciata è dipinta di blu e oro, i colori del lago e delle colline.
+> Se finisci il turno alle 23, hai 15 minuti per prendere l'ultimo autobus: ora parte alle 23:15.
 
 ### 16. Tono da brochure
 
-**Da riconoscere:** "nel cuore di", "immerso nel verde", "un ricco patrimonio", "un'offerta
-variegata", "mozzafiato", "imperdibile", "rinomato", "d'eccellenza", "unico nel suo genere", "una
-cornice suggestiva".
-**Il problema:** il testo suona come una pubblicità, soprattutto per luoghi, cultura, prodotti e
-organizzazioni. Di' che cos'è la cosa.
+**Da riconoscere:** "nel cuore di", "immerso nel verde", "un ricco patrimonio", "un'offerta variegata",
+"mozzafiato", "imperdibile", "rinomato", "d'eccellenza", "unico nel suo genere", "una cornice suggestiva".
+**Cosa fare:** al posto della lode di' che cosa trova il lettore. In una proposta tieni l'entusiasmo,
+l'offerta e l'invito, quando servono a chi scrive.
 **Prima:**
-> Immerso nel cuore delle colline a sud di Asti, il borgo offre una cornice suggestiva e un ricco
-> patrimonio culturale, con un castello del Trecento tutto da scoprire.
+> La nostra incantevole pensione vanta una posizione imbattibile, di fronte all'imbarco dei traghetti.
 **Dopo:**
-> Il borgo è sulle colline a sud di Asti e ha un castello del Trecento.
+> Quando scendi dal traghetto guarda dall'altra parte della strada: la nostra pensione è quella.
 
 ### 17. Autorità prese in prestito
 
-**Da riconoscere:** "secondo molti esperti", "diversi studi mostrano", "gli osservatori notano",
-"alcuni critici"; "citato da" seguito da un elenco di testate; "una presenza social attiva", "oltre N
-follower".
-**Il problema:** un nome, o un'autorità senza nome, sta al posto di ciò che è stato detto. Gli esperti
-senza nome reggono un'affermazione; un elenco di testate prestigiose regge una persona. Quando il
-testo di partenza nomina la fonte vera e cosa ha detto, usa quella. Altrimenti taglia l'affermazione
-o l'elenco. Una citazione che manca non è un tic da sola: la maggior parte dei testi non ha fonti.
+**Da riconoscere:** "secondo molti esperti", "diversi studi mostrano", "gli osservatori notano", "alcuni
+critici"; un elenco di testate o di follower al posto di un argomento.
+**Cosa fare:** distingui un credito da un richiamo al prestigio. Tieni le pubblicazioni pertinenti, i numeri
+del pubblico e le attribuzioni. Se il testo o la persona danno la fonte vera e ciò che ha detto, usa quella.
+Se no togli il richiamo vuoto, e con lui l'affermazione che regge solo su quello. Una fonte che manca non
+è un tic.
 **Prima:**
-> Secondo molti esperti, il fiume ha un ruolo cruciale per l'ecosistema della zona.
+> Secondo gli esperti le note in piccolo delle nostre fatture creano molta confusione. Nella nostra prova
+> sette persone su dieci non hanno visto la scadenza.
 **Dopo:**
-> I ricercatori studiano il fiume per le sue caratteristiche insolite.
+> Abbiamo fatto leggere la nostra fattura a dieci persone. Sette non hanno visto la scadenza, scritta in
+> piccolo.
+**Tieni in una biografia:**
+> Ha scritto per due quotidiani nazionali. La sua newsletter ha più di 80.000 iscritti.
 
 ### 18. Evitare "è" e "ha"
 
-**Da riconoscere:** "rappresenta", "costituisce", "si configura come", "si pone come", "funge da",
-"svolge il ruolo di", "vanta", "dispone di", "propone" al posto di "è" e "ha".
-**Il problema:** i verbi semplici diventano giri più lunghi. Scrivi "è", "sono", "ha".
+**Da riconoscere:** "rappresenta", "costituisce", "si configura come", "si pone come", "funge da", "svolge
+il ruolo di", "vanta", "dispone di" al posto di "è" e "ha".
+**Cosa fare:** usa il verbo semplice quando dice la stessa cosa. Tieni il verbo che indica un ruolo
+provvisorio, un servizio o un'azione ("stasera il garage fa da camerino").
 **Prima:**
-> La Galleria 825 rappresenta lo spazio espositivo dell'associazione e vanta quattro sale.
+> La galleria rappresenta lo spazio espositivo dell'associazione e vanta quattro sale.
 **Dopo:**
-> La Galleria 825 è lo spazio espositivo dell'associazione e ha quattro sale.
+> La galleria è lo spazio espositivo dell'associazione e ha quattro sale.
 
 ## D. Formattazione per regola
 
-Anche i modelli di documento e gli editor visivi producono una formattazione pulita. Il tic è la
-decorazione su ogni voce.
-
 ### 19. Grassetto di decorazione
 
-**Il problema:** parole in grassetto senza un motivo, ed elenchi in cui ogni voce ha un'etichetta in
-grassetto con i due punti. Togli il grassetto. Trasforma un elenco a etichette in prosa quando le
-etichette non portano un'informazione loro. Se il campione della persona usa le etichette in
-grassetto, tienile: allora il tic è l'etichetta che ripete la voce, non il grassetto.
+**Da riconoscere:** il grassetto su ogni nome; elenchi in cui l'etichetta ripete la voce.
+**Cosa fare:** togli l'enfasi che cade dappertutto e trasforma in prosa un elenco con etichette che
+ripetono. Tieni le definizioni per chi è nuovo, i passi, gli avvisi e le etichette che aiutano a
+confrontare. Se la voce della persona usa le etichette in grassetto, tienile.
 **Prima:**
-> - **Esperienza:** l'esperienza è stata migliorata con una nuova interfaccia.
-> - **Prestazioni:** le prestazioni sono state potenziate.
-> - **Sicurezza:** la sicurezza è stata rafforzata con la cifratura.
+> - **Ricerca:** la ricerca ora controlla anche il numero di fattura.
+> - **Esportazione:** l'esportazione ora include i rimborsi.
 **Dopo:**
-> L'aggiornamento cambia l'interfaccia, carica le pagine più in fretta e cifra i dati.
+> Ora puoi cercare una fattura dal numero. L'esportazione include anche i rimborsi.
 
 ### 20. Titoli decorati
 
-**Il problema:** titoli con Ogni Parola Maiuscola (un calco dell'inglese, raro in italiano), emoji o
-frecce (→) come decorazione in titoli ed elenchi, una riga orizzontale fra ogni sezione, un titolo
-principale che ripete il titolo del documento. Un titolo scritto per effetto ("La decisione, in una
-schermata") dice cosa contiene la sezione ("Le sei opzioni a confronto"). Maiuscola solo all'inizio,
-niente decorazioni, il titolo una volta.
+**Da riconoscere:** titoli con Ogni Parola Maiuscola (un calco dell'inglese), emoji e frecce in ogni
+sezione, righe orizzontali fra una sezione e l'altra, il titolo del documento ripetuto, un titolo scritto
+per effetto.
+**Cosa fare:** un titolo aiuta a trovare qualcosa. Maiuscola solo all'inizio, salvo lo stile della testata.
+Tieni i simboli che indicano uno stato o che fanno parte della voce.
 **Prima:**
-> ## Strategie Di Rete E Partner Internazionali
+> ## Tutte E Sei Le Opzioni, In Una Schermata
 **Dopo:**
-> ## Strategie di rete e partner internazionali
+> ## Le sei opzioni a confronto
 
 ### 21. Virgolette curve e basse
 
-**Il problema:** virgolette curve (U+201C e U+201D) o basse (U+00AB e U+00BB) dove chi scrive o il
-formato usa quelle dritte ("). Molti editor le curvano da soli, quindi è *debole da solo*. In Arturo
-le virgolette sono dritte, salvo che la voce della persona (`## Le mie regole` di
-`personale/humanizer.md`) o il suo campione usi le basse o le curve: lì decide la voce.
+**Da riconoscere:** virgolette curve (U+201C e U+201D) o basse (U+00AB e U+00BB) dove chi scrive o il
+formato usa quelle dritte ("). Molti editor le curvano da soli. *Debole da solo.*
+**Cosa fare:** in Arturo le virgolette sono dritte, salvo che la voce della persona (`## Le mie regole` di
+`personale/humanizer.md`), il suo campione o il formato di arrivo usino le basse o le curve: lì decide la
+voce. Cambia il segno, mai le parole citate.
 
 ## E. Resti della chat e della bozza
 
-Toglili e basta.
-
 ### 22. Resti del chatbot
 
-**Da riconoscere:** "Certo!", "Ottima domanda!", "Hai perfettamente ragione", "Ecco il testo",
-"Spero ti sia utile", "Fammi sapere se...", "Vuoi che...?", "Posso continuare?", segnaposto non
-riempiti.
-**Il problema:** il saluto, il complimento, l'offerta o la chiusa di un chatbot restano in un testo
-che deve stare in piedi da solo. È il tic più sicuro dell'elenco e il più facile da non vedere quando
-avvolge contenuto vero. Togli l'involucro e tieni il contenuto.
+**Da riconoscere:** "Certo!", "Ottima domanda!", "Hai perfettamente ragione", "Ecco il testo", "Spero ti
+sia utile", "Vuoi che approfondisca?", segnaposto non riempiti, in un testo che sta in piedi da solo.
+**Cosa fare:** togli saluti, complimenti, offerte e chiuse dell'assistente, e tieni il contenuto che
+avvolgono. In una lettera o in un messaggio le richieste vere, i saluti e le firme restano.
 **Prima:**
-> Ottima domanda! Ecco una panoramica: la rassegna è nata nel 2004 da un gruppo di insegnanti. Spero
-> ti sia utile, fammi sapere se vuoi approfondire!
+> Ottima domanda! Ecco un riassunto. La consegna è spostata a giovedì. Fammi sapere se vuoi approfondire!
 **Dopo:**
-> La rassegna è nata nel 2004 da un gruppo di insegnanti.
+> La consegna è spostata a giovedì.
+**Tieni:**
+> Fammi sapere entro mezzogiorno se puoi coprire il turno. Se no lo chiedo a Marta.
 
 ### 23. Limiti di conoscenza e congetture
 
-**Da riconoscere:** "al momento in cui scrivo", "secondo le informazioni disponibili", "non sono
-disponibili dettagli", "non è ampiamente documentato", "preferisce mantenere un basso profilo",
-"probabilmente è cresciuto", "si ritiene che".
-**Il problema:** il testo dice dove finisce ciò che il modello sa, oppure ammette di non avere una
-fonte e poi riempie il buco con un'ipotesi verosimile. Di' cosa la fonte non mostra, oppure togli la
-frase.
+**Da riconoscere:** "al momento del mio ultimo aggiornamento", "secondo le informazioni disponibili", "non
+sono disponibili dettagli", "preferisce mantenere un basso profilo", "probabilmente è cresciuto".
+**Cosa fare:** togli i commenti su ciò che il modello sa o ha cercato, e le ipotesi che riempiono il buco.
+Tieni la data di un dato, una lacuna nei documenti o un limite della fonte, quando cambiano la lettura. Se
+la lacuna non conta, togli la frase.
 **Prima:**
 > Le informazioni sulla sua infanzia non sono disponibili, segno che preferisce un basso profilo.
-> Probabilmente è cresciuta in una famiglia della classe media.
 **Dopo:**
-> Le fonti non dicono niente della sua infanzia. (Oppure togli la sezione.)
+> Le fonti non dicono niente della sua infanzia.
 
 ### 24. Il titolo ripetuto nella prima frase
 
-**Il problema:** un titolo seguito da un paragrafo di una riga che lo ridice prima del contenuto vero.
-Togli la frase ripetuta.
+**Da riconoscere:** sotto "Tempi", una prima frase come "I tempi contano.".
+**Cosa fare:** toglila. Tieni un riassunto che dice qualcosa in più del titolo.
 **Prima:**
-> ## Tempi
+> ## Tempi di risposta
 >
-> I tempi contano.
->
-> Chi trova una pagina lenta se ne va.
+> I tempi di risposta sono importanti. Rispondiamo entro 48 ore, esclusi i fine settimana.
 **Dopo:**
-> ## Tempi
+> ## Tempi di risposta
 >
-> Chi trova una pagina lenta se ne va.
+> Rispondiamo entro 48 ore, esclusi i fine settimana: a chi scrive il venerdì a mezzogiorno, entro
+> mezzogiorno del martedì.
 
 ### 25. Il testo che parla di sé
 
-**Da riconoscere:** cosa il testo ha sostituito ("è stato aggiunto per sostituire"); come è stato
-fatto ("ricavato da", "raccolto da", "quello che non abbiamo potuto verificare è segnalato invece che
-indovinato"); una legenda o un ordine che il lettore vede già ("la tabella qui sotto confronta",
-"questa sezione è ordinata per responsabile"); "In questa sezione vedremo".
-**Il problema:** il testo descrive se stesso invece del suo argomento. Cita una versione precedente
-solo in un registro delle modifiche, nelle note di rilascio e nelle guide di migrazione. Tieni una
-fonte che il lettore può seguire; taglia il racconto di come hai lavorato. Tieni un avviso che cambia
-cosa deve fare il lettore. Di' una convenzione solo quando il lettore non la può capire da sé, e una
-volta. Una sola descrizione della pagina è *debole da sola*.
+**Da riconoscere:** "la tabella qui sotto confronta", "ricavato da", "è stato aggiunto per sostituire", "in
+questa sezione vedremo". *Debole da solo.*
+**Cosa fare:** taglia il racconto della stesura, delle fonti o dell'impaginazione che al lettore non serve.
+Tieni la provenienza di un dato, il metodo che serve per rifare un risultato e le convenzioni che il
+lettore non può capire da sé. Nelle note di rilascio, nelle migrazioni e nelle decisioni di progetto tieni
+i cambiamenti che contano.
 **Prima:**
-> I prezzi qui sotto vengono dai listini pubblicati da ogni fornitore; quello che non abbiamo potuto
-> verificare è segnalato invece che indovinato.
+> Le cifre della tabella qui sotto sono ricavate dai listini pubblicati dai fornitori. Una casella vuota
+> indica un prezzo non pubblicato. Uno zero indica un servizio gratuito. Le cifre sono state controllate a
+> giugno.
 **Dopo:**
-> I prezzi sono quelli dei listini dei fornitori. Due non pubblicano niente: vanno chiamati.
+> A giugno abbiamo controllato i listini dei fornitori. Casella vuota: il fornitore non pubblica il prezzo.
+> Zero: il servizio è gratuito.
 
 ## F. Scrivere per il lettore sbagliato
 
-Quando il testo è una risposta (in un thread, a un'email, a un commento), il lettore conosce già il
-contesto, e il tic è rispiegarglielo (§26). Lo schema intero, con l'esempio, sta in
-`references/lettore-sbagliato.md`: leggilo solo in quel caso.
+### 26. Rispiegare ciò che il lettore sa
+
+Vale quando il testo è una risposta, in un thread, a un'email o a un commento: il lettore conosce già il
+contesto. Lo schema intero, con l'esempio, sta in `references/lettore-sbagliato.md`: leggilo solo in quel
+caso.
 
 ## G. Italiano tradotto
 
@@ -384,11 +380,11 @@ contesto, e il tic è rispiegarglielo (§26). Lo schema intero, con l'esempio, s
 l'aggettivo davanti al nome senza motivo ("significativi miglioramenti"); il possessivo di troppo ("apri il tuo
 computer"); il pronome soggetto ripetuto; la virgola prima della "e" che chiude un elenco; due nomi attaccati come in
 inglese ("gestione progetti clienti").
-**Il problema:** le parole sono italiane e la frase è inglese. Chi legge capisce, ma sente una traduzione. Riscrivi la
-frase come la dirà una persona a voce, con le preposizioni al loro posto. Un termine che il mestiere usa in inglese
-(budget, deadline in un'agenzia) resta, se chi firma lo usa.
+**Cosa fare:** le parole sono italiane e la frase è inglese: chi legge capisce, ma sente una traduzione.
+Riscrivi la frase come la dirà una persona a voce, con le preposizioni al loro posto. Un termine che il
+mestiere usa in inglese (budget, deadline in un'agenzia) resta, se chi firma lo usa.
 **Prima:**
-> Questo approccio ci permette di indirizzare le tue necessità e di supportare il team, realizzando significativi
-> miglioramenti in termini di gestione progetti.
+> Questo approccio ci permette di indirizzare le tue necessità e di supportare il team in termini di
+> gestione progetti.
 **Dopo:**
-> Così rispondiamo a quello che ti serve e diamo una mano al gruppo, che gestirà molto meglio i progetti.
+> Così rispondiamo a quello che ti serve e diamo una mano al gruppo a gestire i progetti.

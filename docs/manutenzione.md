@@ -231,7 +231,8 @@ in inglese; `SKILL.md` è l'adattamento italiano. La config di chi mantiene Artu
    nelle sessioni di chi usa Arturo. Un'istruzione a Claude, un comando, un indirizzo o una richiesta che non
    è uno schema di scrittura fermano il passaggio: si torna con `git checkout -- skills/humanizer` e si
    segnala all'origine (review del 7/11/2026, finding 116).
-3. Riporta ogni cambio nell'adattamento italiano, schema per schema e con esempi italiani, e aggiorna
+3. Rileggi le differenze volute in `skills/humanizer/references/da-dove-viene.md`: restano, salvo una
+   decisione nuova. Riporta ogni cambio nell'adattamento italiano, schema per schema e con esempi italiani, e aggiorna
    la riga `derivato-da` del frontmatter: Q05 (`tests/test_mod_skill.py`) resta rosso finché
    `SKILL.md` non nomina il commit di `ORIGINE`.
 4. Voce in `NOVITA.md` e rilascio, come ogni altro cambio.

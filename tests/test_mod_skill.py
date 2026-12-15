@@ -205,11 +205,22 @@ def test_q05(repo: Path) -> None:
     inglese = repo / "skills" / "humanizer" / "references" / "originale-en.md"
     assert inglese.is_file() and f'version: "{voci["versione"]}"' in read(inglese), \
         "Q05 l'originale inglese manca o non è alla versione di ORIGINE"
-    # ORIGINE ha lo sha intero (finding 116); SKILL.md sta a 30 byte dal tetto e ne nomina i primi 7 caratteri.
+    # ORIGINE ha lo sha intero (finding 116); SKILL.md ne nomina i primi 7 caratteri.
     assert f"{voci['versione']} ({voci['commit'][:7]}" in testo, \
         f"Q05 l'adattamento italiano non nomina versione e commit di ORIGINE ({voci['versione']}, {voci['commit']})"
     assert "personale/humanizer.md" in testo and "Tre modi di scrivere" in testo, \
         "Q05 la skill non legge la voce dall'Orsa o non dice i tre modi di scrivere"
+    # Dal porting della 5.0.0 (15/12/2026): ogni schema numerato dell'origine ha la sua voce nel catalogo
+    # italiano, e l'indice di SKILL.md porta gli stessi numeri e titoli del catalogo.
+    voce = re.compile(r"^### (\d+)\. (.+)$", re.M)
+    catalogo = dict(voce.findall(read(skill.parent / "references" / "catalogo.md")))
+    mancano = [f"{n}. {t}" for n, t in voce.findall(read(inglese)) if n not in catalogo]
+    assert catalogo and not mancano, f"Q05 schemi dell'origine senza voce nel catalogo italiano: {mancano}"
+    indice = dict(re.findall(r"^- §(\d+) (.+?)(?: \(debole da solo\)|: quando .*)?$", testo, re.M))
+    assert indice == catalogo, f"Q05 indice e catalogo diversi: {sorted(set(indice.items()) ^ set(catalogo.items()))}"
+    # L'origine lascia aggiungere un fatto che il modello sa vero: in Arturo no.
+    assert "entrano solo se vengono dal testo o\n  dalla persona" in testo, \
+        "Q05 la skill non dice più che un fatto entra solo dal testo o dalla persona"
 
 
 def _disegno(testo: str) -> str:
