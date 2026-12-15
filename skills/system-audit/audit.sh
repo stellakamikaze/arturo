@@ -400,7 +400,7 @@ for f in trova("/skills/*/hooks/**/*.ts*", recursive=True) + trova("/mods/*/hook
     with open(f, encoding="utf-8", errors="ignore") as src:
         modcmds |= set(re.findall(r"command\.register\(\{\s*name:\s*'([^']+)'", src.read()))
 # Comandi di Claude Code: non stanno su disco.
-NATIVE = {"add-dir", "agents", "artifacts", "bg", "btw", "bug", "clear", "code-review", "compact", "config",
+NATIVE = {"add-dir", "agents", "artifacts", "bg", "btw", "bug", "chrome", "clear", "code-review", "compact", "config",
           "context", "cost", "debug", "doctor", "effort", "exit", "export", "fast", "feedback", "goal", "help",
           "hooks", "ide", "init", "insights", "install-github-app", "login", "logout", "loop", "mcp",
           "memory", "model", "output-style", "permissions", "plan", "plugin", "plugins",

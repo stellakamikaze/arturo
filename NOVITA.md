@@ -13,6 +13,21 @@ modo di lavorare.
 
 ---
 
+## 2026-12-15 — Gli script si provano due volte, e tre correzioni piccole
+
+**Cosa cambia**:
+- Uno script che userai più volte, Arturo lo prova due volte di fila su dati di prova. Così vede se il secondo giro crea
+  righe, file o messaggi doppi. Un invio vero non lo ripete mai per prova.
+- Arturo spiega un nome tecnico quando lo usa, senza dare per scontato che lo ricordi.
+- `/system-audit` non segnala più `/chrome` come un comando che non esiste.
+- Se `/inizio` non riesce ad aprire una copia separata del progetto, sa qual è la causa e non ripete lo stesso tentativo.
+
+**Cosa puoi fare**: niente.
+
+**Il principio dietro**: uno script che funziona la prima volta può ancora sbagliare la seconda.
+
+---
+
 ## 2026-12-15 — Arturo salva la sessione prima che Claude Code la riassuma
 
 **Cosa cambia**:
