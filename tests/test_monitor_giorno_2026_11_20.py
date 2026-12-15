@@ -33,12 +33,17 @@ MQ11 un filo, un todo (#7364): `aggiungi` di un item con un todo aperto quasi ug
 MQ12 due finestre con un giro aperto ciascuna (revisione del 13/12/2026, M13, #7523): `--giro NOME` chiude quello
      giusto e lascia aperto l'altro, un nome fuori forma esce 2, e il giro aperto prima e chiuso dopo non riporta
      indietro il cursore.
+MQ13 una bozza non è un invio (#7533): l'ultimo mittente di un thread con una bozza in coda è chi ha scritto
+     l'ultimo messaggio vero; un thread di sole bozze non ha un ultimo mittente. Prima la bozza della persona contava
+     come risposta data, e il lettore toglieva il thread dalle cose da fare.
+MQ14 forse già fatto (#7533): un item di un mittente accolto con extra.forse_fatto resta `proposta` e non diventa un
+     todo da solo; lo stesso mittente senza quel campo resta `auto`. Il lettore ha le sue regole sulla prova.
 
-Con --avvelena nove copie rotte del repository fanno rosso il caso che le sorveglia: l'impronta doppia
+Con --avvelena undici copie rotte del repository fanno rosso il caso che le sorveglia: l'impronta doppia
 accettata (MQ01), il ponte che parla a nome di un altro (MQ03), il visto ignorato (MQ04), il cursore che avanza
 su una fonte troncata (MQ05), il testo nascosto che passa (MQ07), la posta dei connettori fidata senza
 intestazioni (MQ10), il todo quasi uguale ignorato (MQ11), il nome del giro ignorato e il cursore che torna
-indietro (MQ12). Sulla base fc03145 (dev prima del giro) sono
+indietro (MQ12), la bozza contata come invio (MQ13), il forse già fatto che diventa todo (MQ14). Sulla base fc03145 (dev prima del giro) sono
 rossi tutti i casi.
 """
 from __future__ import annotations
@@ -54,7 +59,7 @@ import tempfile
 from pathlib import Path
 
 CASI = ("MQ01", "MQ02", "MQ03", "MQ04", "MQ05", "MQ06", "MQ07", "MQ08", "MQ09", "MQ10", "MQ11",
-        "MQ12")
+        "MQ12", "MQ13", "MQ14")
 OGGI = "2026-11-20"
 
 
@@ -457,6 +462,49 @@ def prova(lab: Lab) -> list:
             and passi == [(0, False, True, ora), (0, True, True, ora)]):
         rossi.append(f"MQ12 due giri aperti: {primo['nome']} {primo['esiti']}, {secondo['nome']} {secondo['esiti']}, "
                      f"storto {storto}, passi {passi}, inizio {ora}")
+
+    # MQ13
+    def messaggio(chi, *etichette):
+        return {"labelIds": list(etichette), "payload": {"headers": [{"name": "From", "value": chi},
+                                                                     {"name": "Date", "value": "ieri"}]}}
+
+    sys.path.insert(0, str(lab.repo / "bin" / "monitor"))
+    try:
+        import importlib
+        for nome in ("posta_gws", "ponti"):
+            sys.modules.pop(nome, None)
+        pg = importlib.import_module("posta_gws")
+        ultimi = []
+        for msgs in ([messaggio("marta@esempio.it", "INBOX"), messaggio("io@esempio.it", "DRAFT")],
+                     [messaggio("marta@esempio.it", "INBOX"), messaggio("io@esempio.it", "SENT")],
+                     [messaggio("io@esempio.it", "DRAFT")]):
+            pg.gws = lambda *a, _m=msgs, **k: {"messages": _m}
+            ultimi.append(pg.ultimo_mittente(None, "t1"))
+    except Exception as e:
+        ultimi = [f"errore: {e}"]
+    finally:
+        sys.path.pop(0)
+    if ultimi != ["marta@esempio.it (ieri)", "io@esempio.it (ieri)", None]:
+        rossi.append(f"MQ13 bozza contata come invio: {ultimi}")
+
+    # MQ14
+    c = lab.casa("mq14")
+    (lab.monitor(c) / "appreso.json").write_text(json.dumps({"mittenti": {"marta@esempio.it": {"stato": "si"}}}))
+    fonti(c, "google-connettori")
+    esiti14 = []
+    for extra in ({"forse_fatto": True}, {}):
+        cartella14, _ = giro_email(email("t-auto", "marta@esempio.it", extra={"mittente": "marta@esempio.it", **extra}),
+                                   cop("email", 1, 1))
+        try:
+            esiti14.append(items(cartella14)["t-auto"]["esito"])
+        except (OSError, ValueError, KeyError):
+            esiti14.append(None)
+    guida = lab.repo / "bin/monitor/lettore.md"
+    guida = guida.read_text(encoding="utf-8") if guida.is_file() else ""
+    mancano = [x for x in ("### È già fatta?", "Una bozza non è un invio", "extra.forse_fatto", "Forse già fatto: ",
+                           "Fonte che manca") if x not in guida]
+    if esiti14 != ["proposta", "auto"] or mancano:
+        rossi.append(f"MQ14 forse già fatto: esiti {esiti14}, nel lettore mancano {mancano}")
     return rossi
 
 
@@ -475,6 +523,9 @@ VELENI = (
      "due giri aperti"),
     ("MQ12", "bin/monitor/giro.py", [('if not piu_avanti(stato["cursori"].get(nome), giro["inizio"]):', "if True:")],
      "due giri aperti"),
+    ("MQ13", "bin/monitor/posta_gws.py", [(' if "DRAFT" not in (m.get("labelIds") or [])]', "]")],
+     "bozza contata come invio"),
+    ("MQ14", "bin/monitor/giro.py", [('not (r.get("extra") or {}).get("forse_fatto") and ', "")], "forse già fatto"),
 )
 
 

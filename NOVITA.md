@@ -13,6 +13,23 @@ modo di lavorare.
 
 ---
 
+## 2026-12-15 — Arturo controlla se una cosa è già fatta prima di chiedertela
+
+**Cosa cambia**:
+- `/inizio` cerca la prova che un todo sia già fatto: un commit, il file che il todo nomina, l'email che hai spedito.
+  Con una prova certa lo chiude e te lo dice. Con un indizio lo lascia in elenco, con scritto "Forse già fatto" e
+  il motivo (segnalazione n. 126).
+- `/monitor` fa lo stesso con la posta. Una cosa forse già fatta non diventa mai un todo da sola: decidi tu.
+- Una bozza non conta più come risposta inviata. Prima, se avevi una risposta in bozza, `/monitor` poteva togliere
+  quell'email dalle cose da fare.
+
+**Cosa puoi fare**: se vedi "Forse già fatto" ed è vero, in `/inizio` scrivi il numero e "fatto", per esempio "5 fatto". In
+`/monitor` scrivi "scarta" e il numero.
+
+**Il principio dietro**: un elenco che ti ripropone cose già fatte smette di essere letto.
+
+---
+
 ## 2026-12-15 — Gli script si provano due volte, e tre correzioni piccole
 
 **Cosa cambia**:

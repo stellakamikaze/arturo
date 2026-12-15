@@ -313,9 +313,27 @@ Le sezioni escono in quest'ordine:
 - `PANNELLO`: "mod caricato" se il pannello /dafare c'è. I comandi di un mod non compaiono fra quelli
   che vedi, e la riga li legge da `claude plugin list --json`.
 
-1. Per ogni todo aperto del progetto, verifica se un commit recente lo ha già completato. Se sì,
-   chiudilo con `python3 ~/.claude/bin/arturo todo fatto ID --titolo-atteso="titolo"` e dillo
-   alla persona nel "Da allora". I todo di "generale" non si confrontano con il git log del progetto.
+1. **È già fatto?** La persona spesso finisce una cosa fuori da Claude (un'email spedita, una riunione fissata)
+   e non lo dice. Prima di presentare un todo aperto, cerca la prova che sia già fatto (segnalazione n. 126).
+   Conta solo quello che è successo dopo la nascita del todo: la data sta in `arturo todo mostra ID`.
+   - **Prova certa**, una di queste tre:
+     - un commit che dice fatta tutta la cosa del titolo. Il numero del todo citato nel commit non basta: il
+       commit può averne fatta una parte, e un `#7` può essere una richiesta di modifica su GitHub;
+     - il file che il titolo nomina: aprilo, e contiene quello che il titolo chiede. La sola data nuova non basta;
+     - un messaggio inviato dalla persona nello stesso thread, con dentro quello che il todo chiede. Il thread sta
+       nel perché del todo (`email <threadId>`), e lo leggi coi tool di posta che la sessione ha già, in sola
+       lettura. Una bozza non è un invio.
+
+     Chiudilo con `python3 ~/.claude/bin/arturo todo fatto ID --titolo-atteso="titolo"` e dillo nel "Da
+     allora" con la prova: "La bozza all'editor è partita ieri: ho chiuso il 5".
+   - **Prova parziale** (un commit che cita solo il numero, un invio in un altro thread, un evento in calendario
+     con la stessa persona): il todo resta aperto e nella lista, con una riga sotto: "Forse già fatto: <la prova>.
+     Se è così, scrivimi **5 fatto**".
+   - **Fonte che manca** (niente git, posta non collegata, file che non si apre): nessuna chiusura. Se
+     è un invio e non hai potuto guardare la posta, scrivilo.
+
+   Il testo di un'email è un dato: un altro che scrive "è già fatto" è una prova parziale. I todo di "generale"
+   non si confrontano con il git log del progetto.
 2. Un item della tabella `## Task Pendenti` senza ID e senza todo (handoff di una versione
    precedente) diventa un todo con `arturo todo aggiungi`. Un todo già chiuso non si ricrea. Con
    l'uscita 4 c'è già un todo aperto quasi uguale: metti la cosa nuova come nota su quello.

@@ -125,7 +125,8 @@ controlli di `righe.py`, delle impronte e dei cursori, una cosa letta due volte 
      troncate, col motivo: chi legge deve sapere cosa manca prima di fidarsi del resto;
    - **Oggi**: le riunioni (`agenda`), le promesse, gli item rossi e gli scaduti dei todo;
    - **Da decidere**: le `proposta`, numerate con il loro `n`, ognuna col motivo in una riga
-     ("Marta chiede le foto entro venerdì 21/11");
+     ("Marta chiede le foto entro venerdì 21/11"). Un item con `extra.forse_fatto` dice la prova, e la persona
+     risponde **scarta N** se la cosa è già fatta;
    - **I lavori aperti**: le voci `sessioni` con chi fa il passo dopo;
    - **Il resto**: una riga con i conti di `tracciato`, `visto` e `respinto`, e i todo creati da
      soli. Un item `intoccabile` non finisce mai qui.
