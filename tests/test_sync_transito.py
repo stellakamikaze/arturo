@@ -775,6 +775,11 @@ def st26(tmp):
     scelto = modulo.bash_vero("nt", trovati.get)
     if scelto != str(git_dir / "usr" / "bin" / "bash.exe"):
         return f"System32: scelto {scelto!r}"
+    # Dalla cartella System32 which risponde con un percorso relativo, che non nomina System32 (#7518).
+    relativo = {"bash": ".\\bash.EXE", "git": trovati["git"]}
+    scelto = modulo.bash_vero("nt", relativo.get, lambda: "C:\\Windows\\System32")
+    if scelto != str(git_dir / "usr" / "bin" / "bash.exe"):
+        return f"System32 come cartella corrente: scelto {scelto!r}"
     git_bash = "C:\\Program Files\\Git\\usr\\bin\\bash.exe"
     scelto = modulo.bash_vero("nt", {"bash": git_bash, "git": trovati["git"]}.get)
     if scelto != git_bash:

@@ -51,6 +51,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import ntpath
 import os
 import re
 import signal
@@ -67,13 +68,16 @@ import radici  # noqa: E402
 from radici import radice_orsa  # noqa: E402
 import melchior_match as mm  # noqa: E402
 
-def bash_vero(sistema=os.name, cerca=shutil.which):
+def bash_vero(sistema=os.name, cerca=shutil.which, qui=os.getcwd):
     """Il bash per lanciare gh. Su Windows "bash" senza percorso apre il bash.exe di WSL in System32 (#6455), e
     anche shutil.which lo trova lì quando System32 viene prima di Git nel PATH: senza distribuzioni WSL gh non
-    parte, la visibilità resta sconosciuta e il push salta (segnalazione n. 120). Lì si prende il bash di Git."""
+    parte, la visibilità resta sconosciuta e il push salta (segnalazione n. 120). Lì si prende il bash di Git.
+    Un giro partito da System32 riceve ".\\bash.EXE": il percorso diventa assoluto prima del controllo (#7518)."""
     trovato = cerca("bash")
     if sistema != "nt":
         return trovato or "bash"
+    if trovato and not ntpath.isabs(trovato):
+        trovato = ntpath.normpath(ntpath.join(qui(), trovato))
     basso = (trovato or "").lower().replace("/", "\\")
     if trovato and "\\system32\\" not in basso and "\\windowsapps\\" not in basso:
         return trovato
