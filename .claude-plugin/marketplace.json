@@ -8,12 +8,12 @@
     {
       "name": "arturo",
       "description": "Arturo: guardie, metodo e skill condivise sopra Claude Code. Lo strato personale è l'Orsa, in ~/.claude.",
-      "version": "0.2.38",
+      "version": "0.2.39",
       "source": {
         "source": "github",
         "repo": "stellakamikaze/arturo",
-        "ref": "plugin-v0.2.38",
-        "sha": "80a4384ff1193aaa9b84b831bd834d72b3257a7a"
+        "ref": "plugin-v0.2.39",
+        "sha": "475ed9e565f443e5e4ee9e814c222f787d9b0287"
       }
     }
   ]
