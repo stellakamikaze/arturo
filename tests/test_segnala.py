@@ -34,6 +34,8 @@ from pathlib import Path
 
 from salti_windows import dichiara
 from test_sportello_2026_11_04 import Lab as LabSportello
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from fine_testo import testo_fine  # noqa: E402
 
 # Su Windows "bash" per nome è quello di WSL: si prende il bash del PATH (Git Bash).
 BASH = shutil.which("bash") or "bash"
@@ -196,7 +198,7 @@ def test_s07(repo: Path) -> None:
 
 
 def test_s08(repo: Path) -> None:
-    fine = read(repo / "commands" / "fine.md")
+    fine = testo_fine(repo)
     assert "arturo segnala chiedi" in fine, "S08 /fine non chiede la domanda della settimana"
     # 13/12/2026 (#7521): la chiusura di /fine è in frasi complete, e nomina la segnalazione partita.
     chiusura = fine.split("## Chiusura", 1)[1] if "## Chiusura" in fine else ""

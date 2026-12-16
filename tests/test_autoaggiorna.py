@@ -87,6 +87,8 @@ import time
 from pathlib import Path
 
 from leggi_testi import testo_aggiorna  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from fine_testo import testo_fine  # noqa: E402
 
 BASH = shutil.which("bash") or "bash"
 NODE = shutil.which("node") or "node"
@@ -910,7 +912,7 @@ def test_aa38(repo: Path) -> None:
         assert lab.arturo_cli("riapri", ARTURO_AGGIORNAMENTI="manuali").returncode == 1, \
             "AA38 con gli aggiornamenti a mano riapri ferma la rotazione"
     con_lab(repo, "AA38", prova)
-    fine = read(repo / "commands" / "fine.md")
+    fine = testo_fine(repo)
     if "shared/fine-rotazione.md" in fine:   # dal 4/12/2026 il Modo rotazione sta lì (rilievo n. 56)
         fine += read(repo / "shared" / "fine-rotazione.md")
     assert "aggiornamenti riapri" in fine, "AA38 /fine --rotazione non chiede riapri prima di ruotare"

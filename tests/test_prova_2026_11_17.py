@@ -30,6 +30,9 @@ import tempfile
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from fine_testo import testo_fine  # noqa: E402
+
 CASI = ["PV01", "PV02", "PV03", "PV04", "PV05", "PV06", "PV07", "PV08"]
 FINTO = """#!/usr/bin/env python3
 import json, os, sys
@@ -117,7 +120,7 @@ def prova(repo: Path, solo: str = "") -> list:
             if rc1 != 0 or "niente da eliminare" not in out1 or rc2 != 1 or dopo != prima:
                 rossi.append(f"PV04 niente rm: rc {rc1}/{rc2}, rm in più {dopo[len(prima):]!r} · {out1[:120]!r}")
         if not solo or solo == "PV05":
-            fine = (repo / "commands" / "fine.md").read_text(encoding="utf-8")
+            fine = testo_fine(repo)
             casi = repo / "shared" / "metodo-casi.md"
             metodo = casi.read_text(encoding="utf-8") if casi.is_file() else ""
             fase0 = fine.split("## FASE 0", 1)[1].split("## FASE 1", 1)[0] if "## FASE 0" in fine else ""

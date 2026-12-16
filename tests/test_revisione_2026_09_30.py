@@ -29,6 +29,8 @@ from pathlib import Path
 import firme_prova  # dal 17/10/2026 /aggiorna applica solo l'ultimo tag firmato (#3504)
 
 from leggi_testi import testo_aggiorna  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from fine_testo import testo_fine  # noqa: E402
 
 BASH = shutil.which("bash") or "bash"
 GIT_ENV = {
@@ -311,7 +313,7 @@ def test_r05(repo: Path) -> None:
         assert r.returncode == 0 and not r.stdout, "R05 config sana segnalata"
     # Dal 2/12/2026 /inizio controlla la config dentro bin/sync-config.sh (INI-4).
     for comando in ("../bin/sync-config.sh", "fine.md", "aggiorna.md"):
-        testo = testo_aggiorna(repo) if comando == "aggiorna.md" else read(repo / "commands" / comando)
+        testo = {"aggiorna.md": testo_aggiorna, "fine.md": testo_fine}.get(comando, lambda r: read(r / "commands" / comando))(repo)
         assert "controlla-config.py" in testo, f"R05 {comando} non controlla la config"
     assert "controlla-config.py" in read(repo / "hooks" / "session-start.sh"), "R05 l'avvio non controlla la config"
     # Dal 2/12/2026 il sync della FASE 0 sta in bin/sync-config.sh (INI-4).
@@ -329,7 +331,7 @@ def test_r06(repo: Path) -> None:
 
 def test_r07(repo: Path) -> None:
     inizio = read(repo / "commands" / "inizio.md")
-    fine = read(repo / "commands" / "fine.md")
+    fine = testo_fine(repo)
     regola = "tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g'"
     assert regola in inizio and regola in fine, "R07 /inizio e /fine calcolano lo slug dell'handoff in modi diversi"
     assert "ls -t" not in fine and "ls -t" not in inizio, "R07 handoff ordinati per data del file"

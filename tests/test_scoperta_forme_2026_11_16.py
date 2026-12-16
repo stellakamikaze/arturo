@@ -36,6 +36,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from fine_testo import testo_fine  # noqa: E402
 
 SESSIONE = "sessione-prova-forme-0001"
 
@@ -203,7 +205,7 @@ def test_sf09(b: Banco) -> None:
 
 
 def test_sf10(b: Banco) -> None:
-    fine = (b.repo / "commands" / "fine.md").read_text(encoding="utf-8")
+    fine = testo_fine(b.repo)
     # Dal 5/12/2026 (mossa 5 della revisione del 4/12) il seguito di proponi sta in shared/fine-scoperta.md.
     if "~/.claude/shared/fine-scoperta.md" in fine and (b.repo / "shared" / "fine-scoperta.md").is_file():
         fine += "\n" + (b.repo / "shared" / "fine-scoperta.md").read_text(encoding="utf-8")

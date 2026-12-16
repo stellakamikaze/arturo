@@ -20,6 +20,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from fine_testo import testo_fine  # noqa: E402
 
 OGGI = "2026-11-03"
 
@@ -161,7 +163,7 @@ def test_ca05(repo: Path) -> None:
 
 
 def test_ca06(repo: Path) -> None:
-    fine = (repo / "commands" / "fine.md").read_text(encoding="utf-8")
+    fine = testo_fine(repo)
     fonte = (repo / "docs" / "fonte-task.md").read_text(encoding="utf-8")
     assert "--dopo" in fine and "arturo todo stato" in fine, "CA06 /fine non nomina --dopo e arturo todo stato"
     assert "--dopo" in fonte and "`stato [--progetto" in fonte, "CA06 il contratto della fonte non ha --dopo e stato"

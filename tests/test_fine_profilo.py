@@ -33,12 +33,14 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from fine_testo import testo_fine  # noqa: E402
 
 CASI = ["FP01", "FP02", "FP03", "FP04", "FP05", "FP06", "FP07", "FP08", "FP09", "FP10", "FP11", "FP12"]
 BASH = shutil.which("bash") or "bash"
 FILE = ["bin/handoff-gate.sh", "bin/handoff-retention.py", "bin/index-rigenera.py", "bin/todo_store.py",
         "bin/handoff_profilo.py", "hooks/melchior_match.py", "hooks/radici.py",
-        "bin/inventario-sessione.py", "commands/fine.md"]
+        "bin/inventario-sessione.py", "commands/fine.md", "shared/fine-completo.md"]
 PROFILO = ("# il profilo della config di Federico\n"
            "colonna-id = Ticket\n"
            "chi = Claude|Federico: (segreto|OTP/2FA|consenso OAuth|pagamento|invio a terzi|direzione|persone|gesto fisico)\n"
@@ -274,7 +276,7 @@ def prova(b: Banco) -> list:
         rossi.append(f"FP11 elenco vuoto: rc={r.returncode} {r.stdout.strip()[-200:]!r}")
 
     # FP12
-    fine = (b.radice / "commands" / "fine.md").read_text(encoding="utf-8")
+    fine = testo_fine(b.radice)
     nove = fine.split("## FASE 9", 1)[-1].split("```bash", 1)[0]
     uno = fine.split("inventario-sessione.py; echo", 1)[-1][:300]
     if "600000" not in nove or "600000" not in uno:

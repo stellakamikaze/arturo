@@ -87,6 +87,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from fine_testo import testo_fine  # noqa: E402
 
 CASI = ["IP01", "IP02", "IP03", "IP04", "IP05", "IP06", "IP07", "IP08", "IP09", "IP10", "IP11", "IP12", "IP13", "IP14", "IP15",
         "IP16", "IP17", "IP18", "IP19", "IP20", "IP21", "IP22", "IP23", "IP24", "IP25", "IP26", "IP27", "IP28", "IP29",
@@ -181,7 +183,8 @@ def prova(repo: Path) -> list[str]:
         if "hooks" in imp or imp.get("outputStyle") != "arturo:Conciso" or "arturo/radice" not in linea:
             rossi.append(f"IP04 impostazioni: stile {imp.get('outputStyle')!r}, barra {linea[:60]!r}")
 
-        fine = (pacchetto / "skills" / "fine" / "SKILL.md").read_text(encoding="utf-8")
+        fine = "".join((pacchetto / x).read_text(encoding="utf-8") for x in ("skills/fine/SKILL.md", "shared/fine-completo.md",
+                                                                           "shared/fine-rotazione.md"))
         if "${CLAUDE_CONFIG_DIR:-~/.claude}/data/handoffs/" not in fine or "~/.claude/bin/" in fine or "${CLAUDE_PLUGIN_ROOT}/bin/" not in fine:
             rossi.append("IP05 /fine nel pacchetto: dati della persona spostati o codice ancora in ~/.claude/bin")
 
@@ -286,7 +289,7 @@ def prova(repo: Path) -> list[str]:
         commit = esegui(["git", "-C", str(repo_prog), "-c", "user.useConfigOnly=true", "commit", "-q",
                          "--allow-empty", "-m", "x"], env=git_env)
         autore = esegui(["git", "-C", str(repo_prog), "log", "-1", "--format=%an <%ae>"], env=git_env).stdout.strip()
-        testi = [(pacchetto / "skills" / s / "SKILL.md").read_text(encoding="utf-8") for s in ("inizio", "fine")]
+        testi = [(pacchetto / s).read_text(encoding="utf-8") for s in ("skills/inizio/SKILL.md", "shared/fine-completo.md")]
         # arturo migra toglie .git da ~/.claude: l'identità di un /setup di prima passa nel file prima.
         clone = tmp / "clone-orsa"
         esegui(["git", "init", "-q", str(clone)], env=git_env)
@@ -319,7 +322,7 @@ def prova(repo: Path) -> list[str]:
         automatica = esegui(identita + [str(repo_auto)], env=env_auto)
         esegui(["git", "-C", str(repo_auto), "config", "user.useConfigOnly", "true"], env=env_auto)
         rifiutata = esegui(identita + [str(repo_auto)], env=env_auto)
-        avviso_fine = "Se lo script stampa `AVVISO`" in (repo / "commands" / "fine.md").read_text(encoding="utf-8")
+        avviso_fine = "Se lo script stampa `AVVISO`" in testo_fine(repo)
         avviso_inizio = "Se lo script stampa `AVVISO`" in (repo / "commands" / "inizio.md").read_text(encoding="utf-8")
         if automatica.returncode != 0 or "AVVISO" not in automatica.stdout \
                 or rifiutata.returncode != 1 or "MANCA" not in rifiutata.stdout or not avviso_fine or not avviso_inizio:
@@ -822,7 +825,7 @@ VELENI = [
     ("IP21", "bin/identita-git.sh", '      if [ -n "$AUTO" ]; then', '      if false; then'),
     ("IP21", "bin/identita-git.sh", 'NOME="$(leggi name)"; INDIRIZZO="$(leggi email)"',
      'NOME="$(leggi name)"; EMAIL="$(leggi email)"; INDIRIZZO="$EMAIL"'),
-    ("IP21", "commands/fine.md", "Se lo script stampa `AVVISO`", "Se lo script stampa qualcosa"),
+    ("IP21", "shared/fine-completo.md", "Se lo script stampa `AVVISO`", "Se lo script stampa qualcosa"),
     ("IP21", "commands/inizio.md", "Se lo script stampa `AVVISO`", "Se lo script stampa qualcosa"),
     ("IP19", "output-styles/conciso.md", "vale la regola di `~/.claude/shared/metodo.md` (Autonomia), senza copie qui.",
      "cerca un'altra via (`~/.claude/shared/metodo.md` (Autonomia)). L'eccezione è il classificatore della modalità auto."),

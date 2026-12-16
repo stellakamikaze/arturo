@@ -144,6 +144,9 @@ progetto per handoff, todo, riga di stato e scheda; /fine e il salvataggio autom
 che c'è già, e la rinomina porta via anche quella.
 F55 cp e mv di una cartella (segnalazione n. 151, #7502): verso un nome nuovo l'inventario elenca quel nome, verso
 una cartella che c'era già cerca la copia dentro, anche se un comando dopo l'ha tolta.
+F56 un giro della rotazione carica solo lo smistatore e shared/fine-rotazione.md, sotto i 14 KB (#7608, 16/12/2026:
+erano 32), e quel testo basta da solo: inventario, commit, todo, tabella, gate, memoria, coda e ruota. Il modello
+dell'handoff che porta passa il gate.
 
 Dal 3/11/2026 (#4190) /fine tiene in shared/ i blocchi di un caso solo: il modello dell'handoff
 (shared/fine-handoff.md) e il passo del worktree (shared/fine-worktree.md). F08, F13, F16 e F19 leggono
@@ -171,6 +174,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import igiene  # noqa: E402  i nomi della config dell'autore, solo come impronte (#3505)
 
 from leggi_testi import testo_aggiorna, testo_readme  # noqa: E402
+from fine_testo import testo_fine  # noqa: E402
 
 # Su Windows "bash" per nome è quello di WSL: si prende il bash del PATH (Git Bash).
 BASH = shutil.which("bash") or "bash"
@@ -674,7 +678,7 @@ def test_f11(repo: Path) -> None:
 
 
 def test_f12(repo: Path) -> None:
-    fine = read(serve(repo, "commands/fine.md", "F12"))
+    fine = testo_fine(serve(repo, "commands/fine.md", "F12").parents[1])
     # 20/10/2026: /fine numera le fasi come la config dell'autore, il Config Sync è la FASE 9.
     assert "## FASE 9 · Config Sync" in fine, "F12 manca la FASE 9 · Config Sync di /fine"
     inizio = fine.index("## FASE 9 · Config Sync")
@@ -713,7 +717,7 @@ def test_f12(repo: Path) -> None:
 
 def test_f15(repo: Path) -> None:
     """Un progetto che la persona toglie dal sync con una riga sua nel .gitignore resta fuori (segnalazione n. 12)."""
-    fine = read(serve(repo, "commands/fine.md", "F15"))
+    fine = testo_fine(serve(repo, "commands/fine.md", "F15").parents[1])
     assert "## FASE 9 · Config Sync" in fine, "F15 manca la FASE 9 · Config Sync di /fine"
     inizio = fine.index("## FASE 9 · Config Sync")
     blocco = fine[fine.index("```bash\n", inizio) + 8:fine.index("\n```", fine.index("```bash\n", inizio))]
@@ -913,7 +917,7 @@ def variabili_orfane(script: str) -> list:
 
 
 def test_f08(repo: Path) -> None:
-    fine = read(repo / "commands" / "fine.md")
+    fine = testo_fine(repo)
     for pezzo in ("bin/inventario-sessione.py", "bin/handoff-gate.sh", "bin/handoff-retention.py", "bin/fine-coda.py"):
         assert pezzo in fine, f"F08 /fine non usa {pezzo}"
     # dal 30/10/2026 retention con --applica e indice li lancia la coda (#4291)
@@ -946,7 +950,7 @@ def test_f08(repo: Path) -> None:
 
 
 def test_f09(repo: Path) -> None:
-    fine = read(repo / "commands" / "fine.md")
+    fine = testo_fine(repo)
     assert "**Dove va l'handoff.**" in fine, "F09 manca la sezione dell'handoff"
     codice = blocchi(fine.split("**Dove va l'handoff.**", 1)[1])[0]
     # Dal 12/12/2026 (#7504) l'id della sessione lo legge bin/handoff-nome.py, non più il blocco.
@@ -1010,7 +1014,7 @@ def test_f10(repo: Path) -> None:
 
 
 def test_f13(repo: Path) -> None:
-    fine = read(repo / "commands" / "fine.md")
+    fine = testo_fine(repo)
     inizio = read(repo / "commands" / "inizio.md")
     passo = "**Sessione in un worktree**"
     assert all(t in fine for t in ("## FASE 4", passo)) and all(t in inizio for t in ("## FASE 4", "## FASE 5")), \
@@ -1042,7 +1046,7 @@ def test_f16(repo: Path) -> None:
     """In un worktree (segnalazione n. 13, 26/10/2026): /fine riporta nel tree principale i file ignorati
     prima di `git worktree remove`, che li cancella senza avviso; /inizio dice che cicli e variabili
     vanno in uno script, perché la guardia di Claude Code li rifiuta."""
-    fine = read(repo / "commands" / "fine.md")
+    fine = testo_fine(repo)
     inizio = read(repo / "commands" / "inizio.md")
     passo = "**Sessione in un worktree**"
     assert passo in fine and "## FASE 4" in fine, "F16 /fine non ha il passo del worktree"
@@ -1077,7 +1081,7 @@ def test_f17(repo: Path) -> None:
     """Con Arturo come origin un archivio già tracciato esce dal tracciamento (segnalazione n. 14, 26/10/2026):
     la retention ne toglie un handoff e riscrive INDEX.md, e dopo il sync git non ha più modifiche non
     salvate. I file restano su disco come la persona li ha lasciati."""
-    fine = read(serve(repo, "commands/fine.md", "F17"))
+    fine = testo_fine(serve(repo, "commands/fine.md", "F17").parents[1])
     assert "## FASE 9 · Config Sync" in fine, "F17 manca la FASE 9 · Config Sync di /fine"
     inizio = fine.index("## FASE 9 · Config Sync")
     blocco = fine[fine.index("```bash\n", inizio) + 8:fine.index("\n```", fine.index("```bash\n", inizio))]
@@ -1169,7 +1173,7 @@ def test_f19(repo: Path) -> None:
         assert not piu, f"F19 git cherry segna commit mancanti su un ramo riportato con cherry-pick: {piu}"
     con_lab(repo, prova)
     inizio = read(repo / "commands" / "inizio.md")
-    fine = read(repo / "commands" / "fine.md")
+    fine = testo_fine(repo)
     if "**Sessione in un worktree**" in fine and "## FASE 4" in fine:
         fine = passo_worktree(repo, fine, "F19")  # dal 3/11/2026 il controllo sta in shared/fine-worktree.md
     assert "**Rami non riportati.**" in inizio and "--abort" in inizio, "F19 /inizio non dice cosa fare di un ramo non riportato"
@@ -1216,7 +1220,7 @@ def test_f21(repo: Path) -> None:
 def test_f22(repo: Path) -> None:
     """/fine a sessione vuota esce dopo la FASE 1 con la sola coda (proposta n. 29, #4190), e ogni file
     shared/ che /fine fa leggere esiste: un rimando a un file assente toglierebbe un passo senza avviso."""
-    fine = read(repo / "commands" / "fine.md")
+    fine = testo_fine(repo)
     voce = "**Uscita breve a sessione vuota.**"
     assert voce in fine and "## FASE 2" in fine, "F22 /fine non ha l'uscita breve a sessione vuota"
     uscita = fine[fine.index(voce):fine.index("## FASE 2")]
@@ -1330,7 +1334,7 @@ def test_f25(repo: Path) -> None:
     """La sessione senza progetto che continua lascia un handoff breve che /inizio ritrova (proposta n. 23,
     #4071, 4/11/2026). Prima lo slug usciva dalla cartella corrente, cioè la home o la cartella dei progetti,
     e l'uscita breve poteva saltare l'handoff."""
-    fine = read(repo / "commands" / "fine.md")
+    fine = testo_fine(repo)
     voce = "**Uscita breve a sessione vuota.**"
     assert voce in fine and "## FASE 2" in fine, "F25 /fine non ha l'uscita breve"
     uscita = fine[fine.index(voce):fine.index("## FASE 2")]
@@ -1416,7 +1420,7 @@ def test_f28(repo: Path) -> None:
     memoria scheda, /inizio la rilegge con arturo contesto anche aperto dalla home, per un progetto fuori
     dalla base dei progetti. Una seconda scrittura non ripete le voci e tiene le righe scritte a mano.
     Memoria spenta: niente scheda, né scritta né stampata. Un segreto non entra."""
-    fine = read(repo / "commands" / "fine.md")
+    fine = testo_fine(repo)
     assert "## FASE 7 · CLAUDE.md e scheda del progetto" in fine and "## FASE 8" in fine, \
         "F28 /fine non ha la scheda del progetto nella FASE 7"
     fase7 = fine[fine.index("## FASE 7"):fine.index("## FASE 8")]
@@ -1503,7 +1507,7 @@ def test_f28(repo: Path) -> None:
 
 def test_f29(repo: Path) -> None:
     """Note salvate e annunciate (M5 del piano della memoria, 15/11/2026, #5672)."""
-    fine = read(repo / "commands" / "fine.md")
+    fine = testo_fine(repo)
     for titolo in ("## Modo rotazione", "## FASE 1", "## FASE 8", "## FASE 9", "## Chiusura"):
         assert titolo in fine, f"F29 /fine non ha la sezione {titolo!r}"
     fase8 = fine[fine.index("## FASE 8"):fine.index("## FASE 9")]
@@ -1564,7 +1568,7 @@ def test_f29(repo: Path) -> None:
 def test_f30(repo: Path) -> None:
     """Il riporto differito (#4007, 19/11/2026): una sessione che non può uscire dal worktree segna il
     ramo da dentro, e /inizio lo riporta dal tree principale."""
-    fine = read(repo / "commands" / "fine.md")
+    fine = testo_fine(repo)
     inizio = read(repo / "commands" / "inizio.md")
     assert "**Sessione in un worktree**" in fine and "## FASE 4" in fine, "F30 /fine non ha il passo del worktree"
     passo = passo_worktree(repo, fine, "F30")
@@ -1681,7 +1685,7 @@ def test_f31(repo: Path) -> None:
     verificato = metodo[metodo.index("## Skill e attrezzi"):metodo.index("## Errori e correzioni")]
     for pezzo in ('"Finito quando"', '"Attrezzi"', "Prima di costruirne uno, guarda lì", "/creaskill"):
         assert pezzo in verificato, f"F31 il metodo non dice {pezzo!r}"
-    fine = read(repo / "commands" / "fine.md")
+    fine = testo_fine(repo)
     fase8 = fine[fine.index("## FASE 8"):fine.index("## FASE 9")]
     for pezzo in ("~/.claude/skills/<nome>/", "non in memoria", "scrivila dopo il sì",
                   "Una skill di Arturo non si tocca", "/segnala"):
@@ -1690,7 +1694,7 @@ def test_f31(repo: Path) -> None:
 
 def test_f32(repo: Path) -> None:
     """La skill della correzione nella FASE 8, e la skill modificata che resta fuori da un remote non privato."""
-    fine = read(serve(repo, "commands/fine.md", "F32"))
+    fine = testo_fine(serve(repo, "commands/fine.md", "F32").parents[1])
     assert "## FASE 8" in fine and "## FASE 9 · Config Sync" in fine, "F32 mancano le fasi 8 e 9 di /fine"
     fase8 = fine[fine.index("## FASE 8"):fine.index("## FASE 9")]
     for pezzo in ("[skill: <nome>]", "mentre quella skill era in uso"):
@@ -1744,7 +1748,7 @@ def test_f32(repo: Path) -> None:
 
 def test_f33(repo: Path) -> None:
     """Il destino "skill": lo script riusabile di una sessione che ha usato una skill della persona."""
-    fine = read(serve(repo, "commands/fine.md", "F33"))
+    fine = testo_fine(serve(repo, "commands/fine.md", "F33").parents[1])
     assert "## FASE 2" in fine and "## FASE 3" in fine, "F33 mancano le fasi 2 e 3 di /fine"
     fase2 = fine[fine.index("## FASE 2"):fine.index("## FASE 3")]
     for pezzo in ("- **skill**:", "~/.claude/skills/<nome>/", "## Attrezzi"):
@@ -1877,7 +1881,7 @@ def test_f35(repo: Path) -> None:
     for pezzo in ("rifai solo quel pezzo", "scrivi il confine", "l'atteso contro l'ottenuto",
                   "i file che puoi toccare", "I pezzi verdi restano come sono"):
         assert pezzo in errori, f"F35 il metodo non dice {pezzo!r}"
-    fine = read(repo / "commands" / "fine.md")
+    fine = testo_fine(repo)
     fase5 = fine[fine.index("## FASE 5"):fine.index("## FASE 6")]
     assert "Correggi solo le righe che il gate nomina" in fase5 and "il resto resta com'è" in fase5, \
         "F35 il gate dell'handoff fa riscrivere l'handoff intero"
@@ -1919,7 +1923,7 @@ def test_f36(repo: Path) -> None:
 
 
 def test_f37(repo: Path) -> None:
-    parti = read(repo / "commands" / "fine.md").split("## Chiusura", 1)
+    parti = testo_fine(repo).split("## Chiusura", 1)
     assert len(parti) == 2, "F37 /fine non ha la sezione Chiusura"
     chiusura = parti[1].split("\n## ", 1)[0]
     assert "```" not in chiusura, "F37 la chiusura di /fine ha ancora un blocco tecnico"
@@ -2031,7 +2035,7 @@ def test_f40(repo: Path) -> None:
 
 def test_f41(repo: Path) -> None:
     """L'uscita breve a sessione vuota vale anche dentro un progetto senza commit della sessione (FIN-4)."""
-    fine = read(repo / "commands" / "fine.md")
+    fine = testo_fine(repo)
     voce = "**Uscita breve a sessione vuota.**"
     assert voce in fine and "## FASE 2" in fine, "F41 /fine non ha l'uscita breve"
     uscita = fine[fine.index(voce):fine.index("## FASE 2")]
@@ -2044,7 +2048,7 @@ def test_f41(repo: Path) -> None:
 
 def test_f42(repo: Path) -> None:
     """Il controllo dei marcatori di conflitto di /fine (FIN-5): un titolo sottolineato passa, un conflitto no."""
-    fine = read(repo / "commands" / "fine.md")
+    fine = testo_fine(repo)
     riga = next((x for x in fine.splitlines() if x.startswith("git diff --cached | grep") and "MARCATORE" in x), "")
     assert riga, "F42 /fine non controlla più i marcatori di conflitto"
 
@@ -2074,7 +2078,7 @@ def test_f43(repo: Path) -> None:
         "F43 il Modo rotazione di /inizio carica ancora prompt-master come in ogni sessione"
     skill = " ".join(read(repo / "skills" / "prompt-master" / "SKILL.md").split())
     assert "La rotazione automatica non passa dal brief" in skill, "F43 la skill prompt-master non esclude la rotazione"
-    fine = read(repo / "commands" / "fine.md")
+    fine = testo_fine(repo)
     descrizione = fine.split("\n---", 1)[0]
     assert "a ogni passo chiuso" not in descrizione and "dopo l'avviso CONTEXT WARNING" in descrizione, \
         f"F43 la description di /fine non lega --rotazione all'avviso del contesto: {descrizione!r}"
@@ -2089,7 +2093,7 @@ def test_f43(repo: Path) -> None:
 
 def test_f44(repo: Path) -> None:
     """Il Modo rotazione fuori da commands/fine.md, letto solo con --rotazione (rilievo n. 56)."""
-    fine = read(repo / "commands" / "fine.md")
+    fine = testo_fine(repo)
     peso = len(fine.encode("utf-8"))
     assert peso < 30000, f"F44 commands/fine.md pesa {peso} byte, oltre il tetto di 30 KB dell'audit"
     assert "## Modo rotazione" in fine and "## FASE 0" in fine, "F44 /fine non ha più il rimando al Modo rotazione"
@@ -2104,7 +2108,7 @@ def test_f44(repo: Path) -> None:
 
 def test_f45(repo: Path) -> None:
     """Il salvataggio automatico di un'altra sessione non diventa l'handoff di questa (rilievo n. 27)."""
-    fine = read(repo / "commands" / "fine.md")
+    fine = testo_fine(repo)
     assert "**Dove va l'handoff.**" in fine, "F45 manca la sezione dell'handoff"
     codice = blocchi(fine.split("**Dove va l'handoff.**", 1)[1])[0]
     assert "bin/fine-assorbi.py" in codice, "F45 il blocco dell'handoff non chiede a fine-assorbi.py se assorbire"
@@ -2228,7 +2232,7 @@ def test_f46(repo: Path) -> None:
 
 def test_f47(repo: Path) -> None:
     """/fine sotto i 20 KB, con le parti di un caso solo in shared/ (revisione del 4/12/2026, mossa 5)."""
-    fine = read(repo / "commands" / "fine.md")
+    fine = testo_fine(repo)
     peso = len(fine.encode("utf-8"))
     assert peso < 20000, f"F47 commands/fine.md pesa {peso} byte, oltre i 20 KB"
     piatto = " ".join(fine.split())
@@ -2255,7 +2259,7 @@ def test_f47(repo: Path) -> None:
 
 def test_f48(repo: Path) -> None:
     """Due /fine nello stesso minuto non scrivono lo stesso handoff (segnalazione n. 122, #7162)."""
-    fine = read(repo / "commands" / "fine.md")
+    fine = testo_fine(repo)
     assert "**Dove va l'handoff.**" in fine, "F48 manca la sezione dell'handoff"
     codice = blocchi(fine.split("**Dove va l'handoff.**", 1)[1])[0]
     assert "bin/handoff-nome.py" in codice, "F48 il blocco dell'handoff calcola il nome senza guardare i file che ci sono"
@@ -2326,7 +2330,7 @@ def test_f48(repo: Path) -> None:
 
 def test_f49(repo: Path) -> None:
     """Con CLAUDE_CONFIG_DIR l'handoff nasce nella config attiva, dove fine-coda e retention lo cercano (n. 136)."""
-    fine = read(repo / "commands" / "fine.md")
+    fine = testo_fine(repo)
     assert "**Dove va l'handoff.**" in fine, "F49 manca la sezione dell'handoff"
     codice = blocchi(fine.split("**Dove va l'handoff.**", 1)[1])[0]
 
@@ -2577,6 +2581,31 @@ def test_f54(repo: Path) -> None:
     con_lab(repo, prova)
 
 
+def test_f56(repo: Path) -> None:
+    """Il fine leggero in un testo solo (#7608)."""
+    fine = read(serve(repo, "commands/fine.md", "F56"))
+    leggero = read(serve(repo, "shared/fine-rotazione.md", "F56"))
+    caricati = {"commands/fine.md", "shared/fine-rotazione.md"}
+    peso = sum(len(read(repo / f).encode("utf-8")) for f in caricati)
+    assert peso < 14000, f"F56 un giro della rotazione carica {peso} byte, oltre i 14000"
+    assert "## FASE 1" not in fine, "F56 lo smistatore di /fine porta ancora le fasi"
+    for modo, file in (("senza `--rotazione`", "fine-completo.md"), ("con `--rotazione`", "fine-rotazione.md")):
+        assert f"- {modo}: `~/.claude/shared/{file}`" in fine, f"F56 /fine {modo} non fa leggere shared/{file}"
+    for pezzo in ("inventario-sessione.py", "mode=quick", "git diff --cached --stat", "`.env`", "arturo todo --progetto .",
+                  "fine-assorbi.py --rotazione", "handoff-nome.py --prenota", "handoff-gate.sh", "Nessun task pendente",
+                  "arturo memoria scheda", "arturo memoria nota", "fine-coda.py --avvisi", "fine-coda.py --leggero",
+                  "fine-coda-casi.md", "fine-worktree.md", "fine-senza-progetto.md", "mcp__arturo__ruota"):
+        assert pezzo in leggero, f"F56 il fine leggero non dice {pezzo!r}"
+    assert "fine-handoff.md" not in leggero, "F56 il fine leggero fa ancora leggere il modello lungo"
+    modello = leggero.split("```markdown\n", 1)[1].split("```", 1)[0]
+    with tempfile.TemporaryDirectory() as tmp:
+        f = Path(tmp) / "HANDOFF_2026-12-16_10-00.md"
+        f.write_text(re.sub(r"<[^>\n]*>", "compilato", modello), encoding="utf-8")
+        r = subprocess.run([BASH, str(repo / "bin" / "handoff-gate.sh"), str(f)], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace")
+        assert r.returncode == 0, f"F56 il modello del fine leggero non passa il gate: {r.stdout[-400:]!r} {r.stderr[-200:]!r}"
+
+
 def test_f55(repo: Path) -> None:
     """cp e mv di una cartella: il nome nuovo è il suo posto, la cartella che c'era la riceve dentro (#7502)."""
     script = serve(repo, "bin/inventario-sessione.py", "F55")
@@ -2637,7 +2666,7 @@ TESTS = {"F01": test_f01, "F02": test_f02, "F03": test_f03, "F04": test_f04, "F0
          "F38": test_f38, "F39": test_f39, "F40": test_f40, "F41": test_f41, "F42": test_f42,
          "F43": test_f43, "F44": test_f44, "F45": test_f45, "F46": test_f46,
          "F47": test_f47, "F48": test_f48, "F49": test_f49, "F50": test_f50, "F51": test_f51,
-         "F52": test_f52, "F53": test_f53, "F54": test_f54, "F55": test_f55}
+         "F52": test_f52, "F53": test_f53, "F54": test_f54, "F55": test_f55, "F56": test_f56}
 
 
 def main() -> int:

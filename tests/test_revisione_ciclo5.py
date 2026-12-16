@@ -46,6 +46,8 @@ from pathlib import Path
 from unittest import mock
 
 from leggi_testi import testo_aggiorna  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from fine_testo import testo_fine  # noqa: E402
 
 # Su Windows "bash" per nome è quello di WSL: si prende il bash del PATH (Git Bash).
 BASH = shutil.which("bash") or "bash"
@@ -415,7 +417,7 @@ def test_x07(repo: Path) -> None:
 # --- X08 e X09 ----------------------------------------------------------------------------------
 
 def blocco_fine(repo: Path, codice: str) -> str:
-    return blocco(read(repo / "commands" / "fine.md"), "**Todo.**", codice)
+    return blocco(testo_fine(repo), "**Todo.**", codice)
 
 
 def fuori_da_git(repo: Path, codice: str, nome: str) -> None:
@@ -436,7 +438,7 @@ def test_x08(repo: Path) -> None:
 
 
 def test_x09(repo: Path) -> None:
-    fine = read(repo / "commands" / "fine.md")
+    fine = testo_fine(repo)
     assert "$TODO" not in fine and "TODO=" not in fine, "X09 /fine usa una variabile TODO, che sparisce fra le chiamate"
     fuori_da_git(repo, "X09", "Mario Rossi")
 
@@ -474,7 +476,7 @@ def test_x11(repo: Path) -> None:
     aggiunte = [r for r in esempio.splitlines() if "todo aggiungi" in r]
     assert aggiunte and not any("--perche" in r for r in aggiunte), \
         f"X11 l'esempio della skill todo scrive un perché che la persona non ha detto: {aggiunte}"
-    fine = read(repo / "commands" / "fine.md")
+    fine = testo_fine(repo)
     if "~/.claude/shared/fine-handoff.md" in fine and (repo / "shared" / "fine-handoff.md").is_file():
         fine += "\n" + read(repo / "shared" / "fine-handoff.md")   # dal 5/12/2026 le regole dei todo stanno lì
     for nome, testo in (("skill todo", skill), ("/fine", fine)):
