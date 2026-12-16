@@ -2600,10 +2600,12 @@ def test_f56(repo: Path) -> None:
     modello = leggero.split("```markdown\n", 1)[1].split("```", 1)[0]
     with tempfile.TemporaryDirectory() as tmp:
         f = Path(tmp) / "HANDOFF_2026-12-16_10-00.md"
-        f.write_text(re.sub(r"<[^>\n]*>", "compilato", modello), encoding="utf-8")
+        f.write_text(re.sub(r"<[^>\n]*>", "compilato", modello.replace("#4", "#1")), encoding="utf-8")
         # Una casa vuota: il profilo della persona (colonne sue) non entra nella prova.
         casa = {k: x for k, x in os.environ.items() if k != "CLAUDE_CONFIG_DIR"}
-        casa.update(HOME=tmp, USERPROFILE=tmp)
+        casa.update(HOME=tmp, USERPROFILE=tmp, ARTURO_TODO=str(Path(tmp) / "eventi.jsonl"), ARTURO_TELEMETRIA="0")
+        subprocess.run([sys.executable, "-B", str(repo / "bin" / "arturo"), "todo", "aggiungi", "Rileggere il capitolo tre",
+                        "--progetto", "libro", "--chi", "io"], env=casa, capture_output=True, check=True)
         r = subprocess.run([BASH, str(repo / "bin" / "handoff-gate.sh"), str(f)], capture_output=True, text=True,
                            encoding="utf-8", errors="replace", env=casa)
         assert r.returncode == 0, f"F56 il modello del fine leggero non passa il gate: {r.stdout[-400:]!r} {r.stderr[-200:]!r}"
