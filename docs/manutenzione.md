@@ -33,14 +33,14 @@ repository pubblico e senza segreti. A ogni push su `dev` fa `--toccati` sui fil
 (`ARTURO_GATE_BASE`, GS12); un push senza "prima" fa il giro completo. Sul tag `v*`, e a mano da Actions
 ("Run workflow", oppure `gh workflow run gate.yml --ref dev`), fa `--rilascio`. Il nome della run dice il
 modo: "gate toccati", "gate tag" o "gate rilascio", quello a mano. Sul tag il giro si salta se il commit ha già
-un "gate rilascio" verde (dal 12/12/2026): resta dopo un rilascio con `--sicurezza`. Il rilascio gira in 4 parti per sistema, 12 computer in tutto
-(dal 24/11/2026: prima Windows durava 109 minuti). `tests/esegui_gate.py --parte I/N` divide i lavori coi
+un "gate rilascio" verde (dal 12/12/2026): resta dopo un rilascio con `--sicurezza`. Il rilascio gira in 4 parti su Linux e Mac e in 8 su Windows,
+16 computer in tutto (dal 16/12/2026: in 4 parti Windows durava 31 minuti). `tests/esegui_gate.py --parte I/N` divide i lavori coi
 pesi di `tests/gate-pesi.json`; server, shell, js e audit girano nella parte 1. Quando le parti si
 sbilanciano, rifai i pesi dal log di una run verde:
 `gh run view <id> --log > run.log` e poi `python3 tests/esegui_gate.py pesi --root . run.log`.
 Al push su `dev` (dal 1/12/2026) il job `scelta` chiede a `tests/matrice_gate.py` sistemi e parti: Linux in
-2 parti, Windows in 3 (dal 16/12/2026), il Mac in una solo se il push tocca uno script `.sh`, il workflow o un file di codice che
-nomina macOS. I veleni oltre 120 secondi nei pesi (`VELENO_PESANTE`) aspettano il rilascio: la riga
+4 parti, Windows in 8 e niente Mac (dal 16/12/2026). GitHub dà pochi Mac insieme: il giro li aspettava 15 minuti, veniva
+annullato, e il push dopo rifaceva le stesse prove. Se tocchi codice del Mac, il suo banco gira sul tuo Mac prima del push. I veleni oltre 120 secondi nei pesi (`VELENO_PESANTE`) aspettano il rilascio: la riga
 "VELENI RIMANDATI AL RILASCIO" li elenca. Dal 12/12/2026 aspettano il rilascio anche le controprove dei banchi
 che non sono cambiati, né loro, né i moduli di `tests/` che importano, né la loro riga negli elenchi. Il rilascio resta completo sui tre sistemi.
 

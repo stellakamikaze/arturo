@@ -4,9 +4,9 @@
 Perché esiste: al push su dev il gate girava in una parte sola per sistema. Windows durava fino a 50 minuti, e
 il Mac a volte non partiva: GitHub non trovava un computer Mac libero ("job not acquired") e dopo 15 minuti
 annullava il lavoro. Qui la regola:
-  - rilascio (tag v*, a mano, o un push senza il commit di prima): i tre sistemi, 4 parti ciascuno;
-  - push su dev: Linux in 2 parti, Windows in 3, il Mac in una solo se il push tocca un file
-    del Mac (uno script .sh, il workflow, o un file di codice che nomina macOS, Darwin, launchctl, osascript...).
+  - rilascio (tag v*, a mano, o un push senza il commit di prima): Linux e Mac in 4 parti, Windows in 8;
+  - push su dev: Linux in 4 parti e Windows in 8, niente Mac (16/12/2026). GitHub dà pochi Mac insieme: il lavoro
+    aspettava 15 minuti, poi veniva annullato, il giro non era verde e il push dopo rifaceva le stesse prove.
     Il gate del rilascio prova sempre il Mac: la firma lo aspetta (docs/manutenzione.md);
   - tag v* con --gia-verde (12/12/2026, #7503): il commit ha già una run "gate rilascio" verde, la matrice è vuota.
     Prima ogni rilascio rifaceva il giro completo sullo stesso commit, circa 4,6 ore di macchina;
@@ -16,7 +16,7 @@ annullava il lavoro. Qui la regola:
 
   matrice_gate.py --evento E --tipo T --prima SHA [--root R]
       Stampa una riga JSON {"include": [{"os": ..., "parte": "I/N"}, ...]} per strategy.matrix, e su stderr
-      il motivo della scelta del Mac. Stessa regola di "Modo del gate" in .github/workflows/gate.yml: push su
+      il motivo della scelta. Stessa regola di "Modo del gate" in .github/workflows/gate.yml: push su
       un ramo col commit di prima = toccati, il resto = rilascio. Di notte servono --claude-fissata e --claude-ultima.
 
   matrice_gate.py --solo-base --prima SHA --verdi FILE [--root R]
@@ -37,42 +37,9 @@ from pathlib import Path
 from typing import List, Tuple
 
 LINUX, MAC, WINDOWS = "ubuntu-latest", "macos-latest", "windows-latest"
-PARTI_RILASCIO = 4
-# Dal 16/12/2026. Il Mac resta in una parte: GitHub ne dà pochi insieme, e una parte in coda da troppo si annulla.
-PARTI_PUSH = {LINUX: 2, WINDOWS: 3, MAC: 1}
-# Un file di codice che nomina una di queste parole ha un ramo o una differenza solo del Mac. I testi (.md,
-# .json) non cambiano il comportamento sul Mac: nominano macOS spesso, e avrebbero tenuto il Mac in 31 push su 40.
-PAROLE_MAC = re.compile(r"darwin|macos|mac os|osascript|launchctl|launchagent|pbcopy|pbpaste|sw_vers|"
-                        r"bash 3|bash32|\bBSD\b|\.plist", re.I)
-CODICE = (".py", ".js", ".mjs", ".ts", ".swift")
-
-
-def di_codice(f: str) -> bool:
-    nome = f.rsplit("/", 1)[-1]
-    return f.endswith(CODICE) or (f.startswith(("bin/", "hooks/")) and "." not in nome)
-
-
-def cambiati(root: Path, prima: str) -> List[str]:
-    p = subprocess.run(["git", "-C", str(root), "diff", "--name-only", "-z", prima, "HEAD"], capture_output=True)
-    if p.returncode != 0:
-        raise SystemExit(f"FAIL: git diff {prima} HEAD: {p.stderr.decode('utf-8', 'replace').strip()}")
-    return [f for f in p.stdout.decode("utf-8", "replace").split("\0") if f]
-
-
-def tocca_mac(root: Path, files: List[str]) -> Tuple[bool, str]:
-    for f in files:
-        if f.endswith(".sh") or f.startswith(".github/"):
-            return True, f"{f} (script o workflow)"
-        if not di_codice(f):
-            continue
-        try:
-            testo = (root / f).read_text(encoding="utf-8", errors="replace")
-        except OSError:  # cancellato nel push: conta il nome
-            testo = ""
-        trovato = PAROLE_MAC.search(f) or PAROLE_MAC.search(testo)
-        if trovato:
-            return True, f"{f} (nomina {trovato.group(0)!r})"
-    return False, f"nessuno dei {len(files)} file cambiati riguarda il Mac"
+# Dal 16/12/2026. Linux e Windows non hanno coda, e Windows è lento quasi il doppio: 31 minuti in 4 parti.
+PARTI_RILASCIO = {LINUX: 4, MAC: 4, WINDOWS: 8}
+PARTI_PUSH = {LINUX: 4, WINDOWS: 8}
 
 
 def base_verde(root: Path, prima: str, verdi: List[str]) -> str:
@@ -87,8 +54,9 @@ def base_verde(root: Path, prima: str, verdi: List[str]) -> str:
 def notte(fissata: str, ultima: str) -> Tuple[dict, str]:
     if not ultima or ultima == fissata:
         return {"include": []}, f"notte: l'ultima Claude Code ({ultima or '?'}) è quella fissata, niente da provare"
-    voci = [{"os": LINUX, "parte": f"{i}/{PARTI_RILASCIO}", "claude": ultima} for i in range(1, PARTI_RILASCIO + 1)]
-    return {"include": voci}, f"notte: Claude Code {ultima} al posto di {fissata}, Linux in 4 parti"
+    n = PARTI_RILASCIO[LINUX]
+    voci = [{"os": LINUX, "parte": f"{i}/{n}", "claude": ultima} for i in range(1, n + 1)]
+    return {"include": voci}, f"notte: Claude Code {ultima} al posto di {fissata}, Linux in {n} parti"
 
 
 def matrice(root: Path, evento: str, tipo: str, prima: str, gia_verde: str = "") -> Tuple[dict, str]:
@@ -96,18 +64,9 @@ def matrice(root: Path, evento: str, tipo: str, prima: str, gia_verde: str = "")
         return {"include": []}, f"tag: il commit ha già il gate rilascio verde, run {gia_verde}"
     toccati = evento == "push" and tipo == "branch" and bool(prima.strip("0")) and subprocess.run(
         ["git", "-C", str(root), "cat-file", "-e", f"{prima}^{{commit}}"], capture_output=True).returncode == 0
-    if not toccati:
-        voci = [{"os": s, "parte": f"{i}/{PARTI_RILASCIO}"} for s in (LINUX, MAC, WINDOWS)
-                for i in range(1, PARTI_RILASCIO + 1)]
-        return {"include": voci}, "rilascio: i tre sistemi in 4 parti"
-    mac, motivo = tocca_mac(root, cambiati(root, prima))
-    voci = []
-    for s in (LINUX, MAC, WINDOWS):
-        if s == MAC and not mac:
-            continue
-        n = PARTI_PUSH[s]
-        voci += [{"os": s, "parte": f"{i}/{n}"} for i in range(1, n + 1)]
-    return {"include": voci}, ("Mac nel giro: " if mac else "Mac saltato: ") + motivo
+    parti = PARTI_PUSH if toccati else PARTI_RILASCIO
+    voci = [{"os": s, "parte": f"{i}/{n}"} for s, n in parti.items() for i in range(1, n + 1)]
+    return {"include": voci}, "push: Linux e Windows, Mac saltato" if toccati else "rilascio: i tre sistemi"
 
 
 def main(argv: "List[str] | None" = None) -> int:
