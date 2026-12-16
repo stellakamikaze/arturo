@@ -6,7 +6,7 @@ minuti per poi essere annullato. Ora il job scelta di .github/workflows/gate.yml
 quali sistemi e quante parti far girare.
 
 MX01 a mano (workflow_dispatch) e sul tag: i tre sistemi in 4 parti, 12 voci.
-MX02 push su dev che tocca solo testi (README.md, un .json): Linux 1/1, Windows 1/2 e 2/2, niente Mac.
+MX02 push su dev che tocca solo testi (README.md, un .json): Linux in 2 parti, Windows in 3, niente Mac.
 MX03 push che tocca uno script .sh: c'è anche il Mac, in una parte.
 MX04 push che tocca un file di codice che nomina darwin: c'è il Mac. Un .md che nomina macOS non basta (MX02).
 MX05 push col commit di prima che non esiste (storia riscritta, ramo nuovo): 12 voci, come il rilascio.
@@ -46,7 +46,7 @@ GIT_ENV = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid", "GIT
 VELENI = [
     (["MX02"], "        if s == MAC and not mac:\n", "        if False:\n"),
     (["MX02"], "        if not di_codice(f):\n            continue\n", "        pass\n"),
-    (["MX02", "MX03"], "PARTI_PUSH = {LINUX: 1, WINDOWS: 2, MAC: 1}", "PARTI_PUSH = {LINUX: 1, WINDOWS: 1, MAC: 1}"),
+    (["MX02", "MX03"], "PARTI_PUSH = {LINUX: 2, WINDOWS: 3, MAC: 1}", "PARTI_PUSH = {LINUX: 2, WINDOWS: 1, MAC: 1}"),
     (["MX07"], "    if not ultima or ultima == fissata:\n", "    if not ultima:\n"),
     (["MX07"], '"parte": f"{i}/{PARTI_RILASCIO}", "claude": ultima}', '"parte": f"{i}/{PARTI_RILASCIO}"}'),
     (["MX08"], '["git", "-C", str(root), "merge-base", "--is-ancestor", sha, "HEAD"], capture_output=True).returncode == 0',
@@ -55,7 +55,7 @@ VELENI = [
     (["MX10"], '    if gia_verde and evento == "push" and tipo == "tag":\n', "    if False:\n"),
 ]
 RILASCIO = sorted(f"{s} {i}/4" for s in ("ubuntu-latest", "macos-latest", "windows-latest") for i in range(1, 5))
-SENZA_MAC = ["ubuntu-latest 1/1", "windows-latest 1/2", "windows-latest 2/2"]
+SENZA_MAC = ["ubuntu-latest 1/2", "ubuntu-latest 2/2", "windows-latest 1/3", "windows-latest 2/3", "windows-latest 3/3"]
 CON_MAC = sorted(SENZA_MAC + ["macos-latest 1/1"])
 
 
@@ -115,7 +115,7 @@ def mx01(script: Path, base: Path) -> Optional[str]:
 
 def mx02(script: Path, base: Path) -> Optional[str]:
     trovate, _ = push(script, base, {"README.md": "Arturo su macOS\n", "data/x.json": '{"os": "darwin"}\n'})
-    return None if trovate == SENZA_MAC else f"un push di soli testi non dà Linux 1/1 e Windows in 2: {trovate}"
+    return None if trovate == SENZA_MAC else f"un push di soli testi non dà Linux in 2 parti e Windows in 3: {trovate}"
 
 
 def mx03(script: Path, base: Path) -> Optional[str]:
