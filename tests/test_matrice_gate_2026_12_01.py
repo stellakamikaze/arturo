@@ -5,25 +5,24 @@ Al push su dev il gate girava in una parte per sistema, e il Mac aspettava nella
 minuti per poi essere annullato. Ora il job scelta di .github/workflows/gate.yml chiede a matrice_gate.py
 quali sistemi e quante parti far girare.
 
-MX01 a mano (workflow_dispatch) e sul tag: i tre sistemi in 4 parti, 12 voci.
-MX02 push su dev che tocca solo testi (README.md, un .json): Linux in 2 parti, Windows in 3, niente Mac.
-MX03 push che tocca uno script .sh: c'è anche il Mac, in una parte.
-MX04 push che tocca un file di codice che nomina darwin: c'è il Mac. Un .md che nomina macOS non basta (MX02).
-MX05 push col commit di prima che non esiste (storia riscritta, ramo nuovo): 12 voci, come il rilascio.
+MX01 a mano (workflow_dispatch) e sul tag: Linux e Mac in 4 parti, Windows in 8, 16 voci.
+MX02 push su dev che tocca solo testi (README.md, un .json): Linux in 4 parti, Windows in 8, niente Mac.
+MX03 push che tocca uno script .sh: le stesse voci, niente Mac (dal 16/12/2026: la coda dei Mac di GitHub).
+MX04 push che tocca un file di codice che nomina darwin: niente Mac neppure qui, lo prova il rilascio.
+MX05 push col commit di prima che non esiste (storia riscritta, ramo nuovo): 16 voci, come il rilascio.
 MX06 l'uscita è una riga JSON sola su stdout, il motivo va su stderr: il workflow la scrive in GITHUB_OUTPUT.
 MX07 di notte (schedule) il gate prova l'ultima Claude Code: Linux in 4 parti, ogni voce con "claude" uguale
      all'ultima versione. Se l'ultima è quella fissata, la matrice è vuota (revisione del 4/12/2026, rilievo n. 54).
 MX08 --solo-base: la base è la run verde più recente nella storia di HEAD, non uno sha fuori storia; senza run
-     verdi resta il commit di prima. Con quella base un push annullato non perde i suoi file: il .sh del
-     push annullato tiene il Mac nel giro dopo (rilievo n. 24).
+     verdi resta il commit di prima. Con quella base un push annullato non perde i suoi file (rilievo n. 24).
 MX09 il README dice quali sistemi provano i banchi (5/12/2026, verso l'apertura pubblica): il paragrafo
      "Sistemi provati" nomina i tre runner di matrice_gate.py e dice che WSL non ha una prova automatica.
 MX10 il tag con un "gate rilascio" già verde sullo stesso commit ha la matrice vuota; senza, e a mano, fa il giro
      completo (12/12/2026, #7503).
 
 Ogni caso gira su un repository finto. Sulla base b5b6312 (dev prima della correzione) matrice_gate.py non
-c'è, e ogni caso è rosso col suo codice. Con --avvelena tre copie rotte: una tiene sempre il Mac (rossi MX02),
-una legge anche i testi (rossi MX02), una divide Windows in una parte sola (rossi MX02, MX03). Una gira di notte
+c'è, e ogni caso è rosso col suo codice. Con --avvelena le copie rotte: una rimette il Mac al push e una divide
+Windows in una parte sola (rossi MX02, MX03, MX04), una toglie il Mac dal rilascio (rossi MX01, MX05). Una gira di notte
 anche con la versione già fissata, una non passa la versione alle voci (rossi MX07). Una prende il primo sha
 verde senza guardare la storia (rossi MX08). Una salta il giro anche a mano, una non lo salta mai (rossi MX10).
 """
@@ -44,19 +43,18 @@ CASI = ["MX01", "MX02", "MX03", "MX04", "MX05", "MX06", "MX07", "MX08", "MX09", 
 GIT_ENV = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid", "GIT_COMMITTER_NAME": "t",
            "GIT_COMMITTER_EMAIL": "t@example.invalid", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
 VELENI = [
-    (["MX02"], "        if s == MAC and not mac:\n", "        if False:\n"),
-    (["MX02"], "        if not di_codice(f):\n            continue\n", "        pass\n"),
-    (["MX02", "MX03"], "PARTI_PUSH = {LINUX: 2, WINDOWS: 3, MAC: 1}", "PARTI_PUSH = {LINUX: 2, WINDOWS: 1, MAC: 1}"),
+    (["MX02", "MX03", "MX04"], "PARTI_PUSH = {LINUX: 4, WINDOWS: 8}", "PARTI_PUSH = {LINUX: 4, WINDOWS: 8, MAC: 1}"),
+    (["MX02", "MX03", "MX04"], "PARTI_PUSH = {LINUX: 4, WINDOWS: 8}", "PARTI_PUSH = {LINUX: 4, WINDOWS: 1}"),
+    (["MX01", "MX05"], "PARTI_RILASCIO = {LINUX: 4, MAC: 4, WINDOWS: 8}", "PARTI_RILASCIO = {LINUX: 4, WINDOWS: 8}"),
     (["MX07"], "    if not ultima or ultima == fissata:\n", "    if not ultima:\n"),
-    (["MX07"], '"parte": f"{i}/{PARTI_RILASCIO}", "claude": ultima}', '"parte": f"{i}/{PARTI_RILASCIO}"}'),
+    (["MX07"], '"parte": f"{i}/{n}", "claude": ultima}', '"parte": f"{i}/{n}"}'),
     (["MX08"], '["git", "-C", str(root), "merge-base", "--is-ancestor", sha, "HEAD"], capture_output=True).returncode == 0',
      '["git", "-C", str(root), "cat-file", "-e", sha], capture_output=True).returncode == 0'),
     (["MX10"], '    if gia_verde and evento == "push" and tipo == "tag":\n', "    if gia_verde:\n"),
     (["MX10"], '    if gia_verde and evento == "push" and tipo == "tag":\n', "    if False:\n"),
 ]
-RILASCIO = sorted(f"{s} {i}/4" for s in ("ubuntu-latest", "macos-latest", "windows-latest") for i in range(1, 5))
-SENZA_MAC = ["ubuntu-latest 1/2", "ubuntu-latest 2/2", "windows-latest 1/3", "windows-latest 2/3", "windows-latest 3/3"]
-CON_MAC = sorted(SENZA_MAC + ["macos-latest 1/1"])
+PUSH = sorted(f"{s} {i}/{n}" for s, n in (("ubuntu-latest", 4), ("windows-latest", 8)) for i in range(1, n + 1))
+RILASCIO = sorted(PUSH + [f"macos-latest {i}/4" for i in range(1, 5)])
 
 
 class Repo:
@@ -109,23 +107,23 @@ def mx01(script: Path, base: Path) -> Optional[str]:
     for evento, tipo in (("workflow_dispatch", "branch"), ("push", "tag")):
         trovate = voci(lancia(script, repo.root, "--evento", evento, "--tipo", tipo, "--prima", repo.prima))
         if trovate != RILASCIO:
-            return f"{evento}/{tipo} non fa i tre sistemi in 4 parti: {trovate}"
+            return f"{evento}/{tipo} non fa i tre sistemi: {trovate}"
     return None
 
 
 def mx02(script: Path, base: Path) -> Optional[str]:
     trovate, _ = push(script, base, {"README.md": "Arturo su macOS\n", "data/x.json": '{"os": "darwin"}\n'})
-    return None if trovate == SENZA_MAC else f"un push di soli testi non dà Linux in 2 parti e Windows in 3: {trovate}"
+    return None if trovate == PUSH else f"un push di soli testi non dà Linux in 4 parti e Windows in 8: {trovate}"
 
 
 def mx03(script: Path, base: Path) -> Optional[str]:
     trovate, _ = push(script, base, {"hooks/avvio.sh": "#!/bin/bash\necho ok\n"})
-    return None if trovate == CON_MAC else f"un push con uno .sh non tiene il Mac: {trovate}"
+    return None if trovate == PUSH else f"un push con uno .sh non dà le stesse voci: {trovate}"
 
 
 def mx04(script: Path, base: Path) -> Optional[str]:
     trovate, _ = push(script, base, {"bin/apri.py": "import sys\nMAC = sys.platform == 'darwin'\n"})
-    return None if trovate == CON_MAC else f"un .py che nomina darwin non tiene il Mac: {trovate}"
+    return None if trovate == PUSH else f"un .py che nomina darwin non dà le stesse voci: {trovate}"
 
 
 def mx05(script: Path, base: Path) -> Optional[str]:
@@ -179,8 +177,7 @@ def mx08(script: Path, base: Path) -> Optional[str]:
     trovate = (scelta([fuori, verde]), scelta([]))
     if trovate != (verde, annullato):
         return f"--solo-base non sceglie la run verde nella storia: {trovate}, attese {(verde, annullato)}"
-    giro = voci(lancia(script, repo.root, "--evento", "push", "--tipo", "branch", "--prima", trovate[0]))
-    return None if giro == CON_MAC else f"dalla base verde il .sh del push annullato non tiene il Mac: {giro}"
+    return None
 
 
 def mx09(script: Path, base: Path) -> Optional[str]:
@@ -203,7 +200,7 @@ def mx10(script: Path, base: Path) -> Optional[str]:
         return voci(lancia(script, repo.root, "--evento", evento, "--tipo", tipo, "--prima", "", "--gia-verde", verde))
     trovate = (giro("push", "tag", "123"), giro("push", "tag", ""), giro("workflow_dispatch", "branch", "123"))
     if trovate != ([], RILASCIO, RILASCIO):
-        return f"tag verde, tag senza run, a mano: voci {[len(t) for t in trovate]}, attese [0, 12, 12]"
+        return f"tag verde, tag senza run, a mano: voci {[len(t) for t in trovate]}, attese [0, 16, 16]"
     return None
 
 
