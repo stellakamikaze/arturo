@@ -211,7 +211,6 @@ BANCHI=(
   test_strati_2026_11_02.py
   test_impacchetta_2026_11_03.py
   test_lavoro_proprio_2026_10_31.py
-  test_gate_lucchetto_2026_10_31.py
   test_revisione_2026_11_01.py
   test_segnalazioni_2026_11_02.py
   test_monitor_ponti_2026_11_02.py
@@ -392,6 +391,8 @@ BANCHI=(
 # Sotto carico questi danno rossi che da soli passano (T22, SM04: il motivo del lucchetto, #4360) o
 # aprono il browser: girano dopo i lavori in parallelo, uno alla volta.
 IN_FILA=(
+  # INSTABILE su Windows col giro a un lavoro per processore (16/12/2026): misura attese fra processi.
+  test_gate_lucchetto_2026_10_31.py
   test_todo.py
   test_catena_2026_11_03.py
   test_pannello.py
