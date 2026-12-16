@@ -61,6 +61,12 @@ Worker in `GET /` (`Versione del server: <sha>`, la var `VERSIONE_SERVER` che il
 quello, si ferma prima della chiave: prima le migrazioni (`wrangler d1 migrations apply`) e il deploy, poi la firma.
 Si ferma anche con un Worker che non dice la versione o gira un commit che il repository non ha.
 
+**Mentre si lavora** (dal 16/12/2026). Sul proprio computer si lancia solo il banco del componente toccato
+(`python3 tests/test_<cosa>.py --repo .`, e `--avvelena` se cambia il banco). Il giro `--toccati` lo fa la CI al push su
+`dev`, sui tre sistemi: rifarlo prima in locale costa fino a 20 minuti, e il lucchetto ferma le altre sessioni dello
+stesso computer. La CI si aspetta in background, mentre si lavora al passo dopo. Il giro completo serve solo al
+rilascio, e lo fa la CI ("gate rilascio").
+
 Una modifica è pronta per il rilascio quando passano tutte e quattro le cose:
 
 1. **Gate verde**: `ARTURO_GATE_RILASCIO=1 bash tests/verifica-allineamento.sh` esce con `0`. Banchi, controprove e veleni
