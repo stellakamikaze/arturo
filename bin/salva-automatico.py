@@ -22,7 +22,8 @@ Non scrive niente quando:
     dopo l'ultimo /fine non ha lavoro: né una richiesta di almeno quattro parole né un file scritto fuori da
     data/ e dal CLAUDE.md della persona. Con quel lavoro scrive un handoff automatico nuovo, accanto a quello
     di /fine, con la riga "- Dopo il /fine: <file>" e solo il lavoro venuto dopo;
-  - il transcript non ha né una richiesta scritta dalla persona né un file scritto;
+  - il transcript non ha né una richiesta scritta dalla persona né un file scritto (il compito accanto a /inizio
+    è una richiesta, il nome solo no);
   - /fine è arrivato in fondo alla coda senza scrivere un handoff (uscita breve a sessione vuota), la sessione
     non ha scritto file e dopo non c'è lavoro;
   - la sessione è headless (claude -p: entrypoint sdk-*);
@@ -262,6 +263,23 @@ def leggi_transcript(path: Path) -> dict:
             "file_dopo": file_dopo}
 
 
+def richiesta(r: str) -> str:
+    """La richiesta di lavoro dentro un messaggio della persona. Di un /inizio conta il compito scritto dopo il nome,
+    separato dalla stessa funzione di /inizio: fino al 16/12/2026 "/inizio casa-verde controlla il preventivo" senza
+    altri messaggi non lasciava niente (#7598). Col nome solo torna ""."""
+    m = re.match(r"^/(?:[\w-]+:)?inizio(?:\s+(.*))?$", r, re.S)
+    if not m:
+        return r
+    nome, _, dopo = re.sub(r"\s+", " ", f" {m.group(1) or ''} ").partition(" -- ")
+    dopo = re.sub(r"^\s*--rotazione\b", "", dopo).strip()
+    try:
+        import contesto
+        resto = contesto.risolvi_nome(contesto.leggi_argomenti([nome])[0])[1] if nome.strip() else ""
+        return (resto + " " + dopo).strip()
+    except Exception:  # noqa: BLE001 - un nome che non si legge: resta il compito dopo " -- "
+        return dopo
+
+
 def lavoro_dopo_fine(letto: dict) -> tuple:
     """(richieste, file) venuti dopo l'ultimo /fine, senza la coda del /fine stesso: le risposte corte e i
     file che /fine scrive da sé (handoff, memoria, CLAUDE.md della persona, gli script nella cartella tmp del
@@ -270,7 +288,7 @@ def lavoro_dopo_fine(letto: dict) -> tuple:
     propri = (os.path.join(orsa, "data") + os.sep, os.path.join(orsa, "CLAUDE.md"))
     job = os.path.join(orsa, "jobs") + os.sep
     richieste = [r for r in letto["richieste_dopo"]
-                 if not re.match(r"^/(?:[\w-]+:)?inizio(\s|$)", r) and len(r.split()) >= PAROLE_LAVORO]
+                 if len(richiesta(r).split()) >= PAROLE_LAVORO]
     file = []
     for f in letto["file_dopo"]:
         vero = os.path.realpath(os.path.expanduser(f))
@@ -672,7 +690,7 @@ def salva_sessione(sid: str, transcript: Path, dati: dict) -> int:
         progetti = str(transcript.parent.parent)
         file = file_scritti(sid, progetti, str(Path.home()))
         da_salvare = letto["richieste"]
-        richieste_vere = [r for r in da_salvare if not re.match(r"^/(?:[\w-]+:)?inizio(\s|$)", r) and r != SETUP]
+        richieste_vere = [x for x in map(richiesta, da_salvare) if x and x != SETUP]
         if not richieste_vere and not file:
             print("NIENTE: transcript senza richieste e senza file scritti")
             return 0

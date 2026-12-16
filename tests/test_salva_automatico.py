@@ -51,6 +51,9 @@ SV28 un file comparso in Download durante la sessione, che la sessione non ha to
 SV29 revisione del 13/12/2026 (#7523, M14): un /fine che prenota il minuto mentre il salvataggio lo sta scrivendo
      riceve un altro nome, e il salvataggio non lascia la sua prenotazione.
 SV26 il progetto che la persona dà alla sessione dopo /inizio (cache/scheda) vince sul testo di /inizio.
+SV30 "/inizio casa-verde controlla il preventivo" senza altri messaggi si salva: il compito è una richiesta
+     (#7598, 16/12/2026). Vale anche dopo " -- " e dopo un /fine a metà; il nome solo e la marca della
+     rotazione senza compito no.
 """
 from __future__ import annotations
 
@@ -70,7 +73,7 @@ BASH_VERO = shutil.which("bash") or "bash"
 
 CASI = ["SV01", "SV02", "SV03", "SV04", "SV05", "SV06", "SV07", "SV08", "SV09", "SV10", "SV11", "SV12", "SV13", "SV14",
         "SV15", "SV16", "SV17", "SV18", "SV19", "SV20", "SV21", "SV22", "SV23", "SV24", "SV25", "SV26",
-        "SV27", "SV28", "SV29"]
+        "SV27", "SV28", "SV29", "SV30"]
 SA = "bin/salva-automatico.py"
 # caso -> (file, testo, testo rotto)
 VELENI = {
@@ -89,6 +92,7 @@ VELENI = {
     "SV24": (SA, "contesto.progetto_scritto(m.group(1))", "contesto.progetto_scritto(m.group(1).split()[0])"),
     "SV25": ("bin/contesto.py", "                            or s in nomi_senza_cartella())", "                            or False)"),
     "SV26": (SA, "        if dalla_scheda and fonte != \"inizio\":", "        if False:"),
+    "SV30": (SA, "        return (resto + \" \" + dopo).strip()\n", "        return \"\"\n"),
     "SV12": ("bin/contesto.py", "    return (slug_scheda((p,)) if p else \"\") or nome", "    return nome"),
     "SV16": (SA, "    if scelto:\n", "    if scelto and not cartella:\n"),
     "SV13": (SA, "                    correzioni_della_sessione(sid, scanner), dopo,", "                    [], dopo,"),
@@ -601,6 +605,22 @@ def prova(lab: Lab) -> list:
     r = lab.salva("s-sotto", sotto)
     if di("s-sotto") != ["casa-verde"]:
         rossi.append(f"SV25 sottocartella senza git: {di('s-sotto')} {r.stdout.strip()!r} {r.stderr.strip()[-200:]!r}")
+
+    # SV30: il compito scritto accanto a /inizio è una richiesta
+    compiti = {"s-compito": ("casa-verde controlla il preventivo", True), "s-trattini": ("casa verde -- controlla il preventivo", True),
+               "s-rotazione": ("casa-verde -- --rotazione controlla il preventivo", True), "s-nome": ("casa verde", False),
+               "s-sola-marca": ("casa-verde -- --rotazione", False)}
+    for sid, (args, salva) in compiti.items():
+        lab.transcript(sid, [comando("/arturo:inizio", args), utente("istruzioni", meta=True)])
+        r = lab.salva(sid, lab.home)
+        if di(sid) != (["casa-verde"] if salva else []):
+            rossi.append(f"SV30 /inizio {args}: {di(sid)} {r.stdout.strip()!r} {r.stderr.strip()[-200:]!r}")
+    (lab.h / "casa-verde" / "HANDOFF_2026-12-01_09-00.md").write_text("- Sessione: s-dopo-fine\n", encoding="utf-8")
+    lab.transcript("s-dopo-fine", [comando("/inizio", "casa-verde"), comando("/fine"),
+                                   comando("/inizio", "casa-verde controlla il preventivo nuovo")])
+    r = lab.salva("s-dopo-fine", lab.home)
+    if len(di("s-dopo-fine")) != 2:
+        rossi.append(f"SV30 compito dopo un /fine: {di('s-dopo-fine')} {r.stdout.strip()!r} {r.stderr.strip()[-200:]!r}")
 
     cache = lab.cl / "cache" / "scheda"
     cache.mkdir(parents=True, exist_ok=True)
