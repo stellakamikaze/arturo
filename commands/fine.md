@@ -23,17 +23,16 @@ ripartire le fasi.
 
 ## Modo rotazione (`--rotazione`)
 
-Dopo la FASE 0 segui solo `~/.claude/shared/fine-rotazione.md`. Senza `--rotazione` non leggerlo.
+Segui `~/.claude/shared/fine-rotazione.md`. Senza `--rotazione` non leggerlo.
 Il `/fine` scritto dalla persona è sempre completo e non ruota.
 
 ## FASE 0 · Sessione di prova
 
 Prima di tutto lancia `python3 ~/.claude/bin/prova.py --elimina; echo "rc=$?"`. Con `rc=0` la sessione è
-di prova (nome dato a mano con `prova-`, `--name` o `/rename`, e id registrato da chi l'ha lanciata: regola
-nel metodo, #5877): salta tutte le fasi e chiudi con la riga che stampa. Con `rc=1` o `rc=2` prosegui.
+di prova (regola nel metodo, #5877): salta tutte le fasi e chiudi con la riga che stampa. Con `rc=1` o `rc=2` prosegui.
 
 ## Le fasi
 
 Leggi per intero un solo file e seguilo:
 - senza `--rotazione`: `~/.claude/shared/fine-completo.md`;
-- con `--rotazione`: `~/.claude/shared/fine-rotazione.md`, che dice anche quando passare al completo.
+- con `--rotazione`: `~/.claude/shared/fine-rotazione.md`, che dice quando serve il completo.
