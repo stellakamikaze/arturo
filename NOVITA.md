@@ -13,6 +13,18 @@ modo di lavorare.
 
 ---
 
+## 2026-12-16 — Le aggiunte: i permessi in più li scegli tu
+
+**Cosa cambia**:
+- I permessi che servono solo a chi scrive codice, o a chi ha un server suo, stanno ora in due gruppi: `sviluppo` e
+  `server`. `arturo aggiunte` dice a chi servono e cosa cambia. Per accenderli o spegnerli basta chiederlo ad Arturo.
+- Chi installa Arturo adesso parte senza questi permessi, e li sceglie nel secondo tempo di `/setup`.
+- Se usi già Arturo restano tutti accesi: li spegni solo tu. Le protezioni non cambiano in nessun caso.
+
+**Il principio**: un permesso che non ti serve è solo una porta aperta in più.
+
+**A chi serve**: a chi usa Arturo per scrivere e organizzare, e non ha siti o server da gestire.
+
 ## 2026-12-16 — /setup in due tempi: prima un lavoro vero, poi le domande
 
 **Cosa cambia**:

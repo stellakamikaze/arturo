@@ -4,6 +4,9 @@ Col plugin il codice di Arturo sta nella cartella dei plugin di Claude Code, e `
 cartella della persona, non un repo di Arturo: è giusto così, e il resto della FASE 0 sul clone non vale.
 
 Dopo la risposta su cosa esce dal computer (FASE 0), e prima della FASE 1, applica le impostazioni che un plugin non può portare (permessi, `env`, barra in basso, stile):
+- prima di tutto lancia `python3 ~/.claude/bin/arturo aggiunte base --se-nuova`: chi installa adesso parte coi permessi di
+  base, e quelli per chi sviluppa o ha server suoi li sceglie nel secondo tempo. Chi usa già Arturo tiene tutto.
+  Poi rilancia `python3 ~/.claude/bin/arturo impostazioni stato`, perché quello della FASE 0 li contava ancora;
 - prima del sì di' cosa cambia per la persona, con le righe che `stato` stampa. In quest'ordine: cosa farai senza
   chiederle il sì (`permissions.allow`, per gruppi: leggere, scrivere e spostare file, cercare e leggere sul web, usare
   il browser, i comandi), la modalità auto, cosa non potrai fare (`permissions.deny`: quante regole e i tre gruppi
