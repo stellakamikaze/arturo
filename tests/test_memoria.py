@@ -1124,7 +1124,7 @@ def test_y21(repo: Path) -> None:
         "Y21 all'avvio il metodo non porta la voce della persona"
     assert "italiano naturale" in avvio and "§27" in testo("skills/humanizer/SKILL.md"), \
         "Y21 il metodo o humanizer non fermano l'italiano tradotto"
-    assert "Exit 7" in testo("commands/fine.md"), "Y21 /fine non conosce l'exit 7 della nota di voce altrui"
+    assert "Exit 7" in testo("shared/fine-completo.md"), "Y21 /fine non conosce l'exit 7 della nota di voce altrui"
     assert "un'altra persona" in testo("skills/humanizer/SKILL.md") \
         and "Mai un'altra persona come modello" in testo("skills/humanizer/references/voce-cresce.md"), \
         "Y21 humanizer non esclude un'altra persona come modello"

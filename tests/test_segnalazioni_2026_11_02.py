@@ -34,6 +34,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from fine_testo import testo_fine  # noqa: E402
 
 
 def read(path: Path) -> str:
@@ -79,7 +81,7 @@ def test_sg02(repo: Path) -> None:
 
 
 def test_sg03(repo: Path) -> None:
-    inizio, fine = read(repo / "commands" / "inizio.md"), read(repo / "commands" / "fine.md")
+    inizio, fine = read(repo / "commands" / "inizio.md"), testo_fine(repo)
     for nome, testo in (("inizio", inizio), ("fine", fine)):
         assert "Shell cwd was reset" in testo and 'cd "<cartella' in testo, \
             f"SG03 /{nome} non dice cosa fare se la shell torna alla cartella di partenza"

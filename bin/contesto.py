@@ -513,6 +513,37 @@ def sezione_todo(todo: dict, progetto: str, dal: str | None) -> list:
     return righe
 
 
+BREVI_IN_ROTAZIONE = 12
+TITOLO_BREVE = 70
+
+
+def todo_in_breve(righe: list, servono: set, progetto: str) -> list:
+    """I todo aperti per una sessione aperta dalla rotazione (#7608): interi quelli del compito e dell'ultimo handoff,
+    quelli in corso e con una scadenza o la priorità alta; degli altri il titolo dei primi, poi quanti sono e come
+    leggerli. Chi riprende un passo solo non sceglie fra tutti. Le altre sezioni restano come sono."""
+    fuori, brevi, saltati, dentro = [], 0, 0, False
+
+    def conto() -> list:
+        return [f"    e altri {saltati}: python3 {QUI / 'arturo'} todo --progetto {progetto}"] if saltati else []
+    for r in righe:
+        if r.startswith("TODO APERTI"):
+            dentro = True
+        elif dentro and not r:
+            fuori += conto()
+            dentro = False
+        m = re.match(r"    #(\d+) ", r) if dentro else None
+        if not m or m.group(1) in servono or re.search(
+                r" · (?:in corso|priorità alta|scade|scaduto)", r):
+            fuori.append(r)
+        elif brevi < BREVI_IN_ROTAZIONE:
+            brevi += 1
+            titolo = r.split(" · ", 1)[0]
+            fuori.append(titolo if len(titolo) <= TITOLO_BREVE else titolo[:TITOLO_BREVE].rsplit(" ", 1)[0] + "…")
+        else:
+            saltati += 1
+    return fuori + (conto() if dentro else [])
+
+
 def leggi_esterna(progetto: str) -> tuple:
     """(vista, errore) dalla fonte esterna, con lo stesso comando che userebbe la persona."""
     try:
@@ -607,7 +638,10 @@ def riga_quota(adesso: float | None = None) -> str | None:
     return "quota: " + " · ".join(pezzi) if pezzi else None
 
 
-def sezione_filoni(progetto: str, ir) -> list:
+FILONI_IN_ROTAZIONE = 10
+
+
+def sezione_filoni(progetto: str, ir, rotazione: bool = False) -> list:
     """I filoni di tutti gli handoff del progetto, non solo degli ultimi giorni: /fine riusa questi nomi
     nella riga "- Filone:", così un filone non si spezza in due."""
     try:
@@ -617,9 +651,16 @@ def sezione_filoni(progetto: str, ir) -> list:
     if not tutti:
         return []
     righe = ["", 'FILONI NOTI (/fine riusa questi nomi nella riga "- Filone:")']
-    for chiave, gruppo in sorted(ir.per_chiave(tutti).items()):
+    gruppi = sorted(ir.per_chiave(tutti).items())
+    altri = 0
+    if rotazione and len(gruppi) > FILONI_IN_ROTAZIONE:  # bastano i più recenti: il giro continua uno di quelli
+        recenti = sorted(gruppi, key=lambda x: (x[1][0]["data"], x[1][0]["ora"]), reverse=True)[:FILONI_IN_ROTAZIONE]
+        altri, gruppi = len(gruppi) - len(recenti), sorted(recenti)
+    for chiave, gruppo in gruppi:
         nome = ir.filone_esplicito(gruppo[0]["testo"]) or progetto
         righe.append(f'  {nome} · {len(gruppo)} handoff, ultimo {gruppo[0]["data"]} {gruppo[0]["ora"]}')
+    if altri:
+        righe.append(f"  e altri {altri} più vecchi: grep -h '^- Filone:' {handoff_dir() / progetto}/HANDOFF_*.md | sort -u")
     return righe
 
 
@@ -1154,10 +1195,17 @@ def main(argv: list) -> int:
     if elenco and elenco[0][3].parent.name != s:
         righe.append(f"  cartella dell'ultimo handoff: {elenco[0][3].parent}")
     righe.append("")
-    if not esterna:
-        righe += sezione_todo(todo, s, dal)
-    elif vista:
-        righe += sezione_esterna(vista, s, dal)
+    if vista or not esterna:
+        aperti = sezione_esterna(vista, s, dal) if esterna else sezione_todo(todo, s, dal)
+        if rotazione:
+            servono = set(re.findall(r"#(\d+)", compito))
+            if elenco:
+                try:
+                    servono |= set(re.findall(r"#(\d+)", elenco[0][3].read_text(encoding="utf-8", errors="replace")))
+                except OSError:
+                    pass
+            aperti = todo_in_breve(aperti, servono, s)
+        righe += aperti
     else:
         righe += sezione_non_verificata(elenco, ir, errore)
     if not rotazione and not anteprima:
@@ -1165,7 +1213,7 @@ def main(argv: list) -> int:
         righe += domanda or sezione_spazio()
     if avvisi:
         righe += ["", "AVVISI"] + [f"  Attenzione: {a}" for a in avvisi]
-    righe += sezione_filoni(s, ir)
+    righe += sezione_filoni(s, ir, rotazione)
     testo = "\n".join(righe)
     if len(testo) > MAX_CARATTERI:
         # Un'uscita lunga finisce troncata dal tool e /inizio perde la coda (todo, avvisi): meglio tagliare

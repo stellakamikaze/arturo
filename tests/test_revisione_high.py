@@ -12,6 +12,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from fine_testo import testo_fine  # noqa: E402
 
 
 def invoke(hook: Path, payload: dict, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
@@ -77,7 +79,7 @@ def test_h07(repo: Path) -> None:
 
 
 def test_h10(repo: Path) -> None:
-    fine = (repo / "commands" / "fine.md").read_text(encoding="utf-8")
+    fine = testo_fine(repo)
     assert 'git add "$HANDOFF_FILE"' not in fine, "H10 /fine committa l'handoff nel repository del progetto"
     assert 'HANDOFF_FILE="$HDIR/' in fine, "H10 l'handoff non nasce nello store privato"
     # Gli handoff si aggiungono solo dentro il ramo del remote privato. Dal 30/10/2026 il commit di /fine

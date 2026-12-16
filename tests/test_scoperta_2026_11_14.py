@@ -46,9 +46,11 @@ import tempfile
 from pathlib import Path
 
 import voci_hook
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from fine_testo import testo_fine  # noqa: E402
 
 CASI = ["SC01", "SC02", "SC03", "SC04", "SC05", "SC06", "SC07", "SC08", "SC09", "SC10", "SC11", "SC12", "SC13"]
-PERCORSI = ["bin", "hooks", "settings.json", "commands/fine.md",
+PERCORSI = ["bin", "hooks", "settings.json", "commands/fine.md", "shared/fine-completo.md",
             "commands/inizio.md"]
 VELENI = [
     (["SC01"], "bin/scoperta.py", '            nome = re.sub(r"\\d+", "#", nome)\n', ""),
@@ -69,7 +71,7 @@ VELENI = [
     (["SC09"], "bin/scoperta.py", '    tenute = [r for r in _righe(file_manuali) if r.get("sessione") != sessione]',
      "    tenute = list(_righe(file_manuali))"),
     (["SC09"], "bin/scoperta.py", "    pulisci_impronte()\n", ""),
-    (["SC10"], "commands/fine.md", "Fuori dal Modo rotazione lancia poi", "Lancia poi"),
+    (["SC10"], "shared/fine-completo.md", "Fuori dal Modo rotazione lancia poi", "Lancia poi"),
     (["SC11"], "bin/scoperta.py", 'toccati_da_claude(sessione, _ora(dati.get("ora")))', "toccati_da_claude(sessione)"),
     (["SC11"], "bin/scoperta.py", "            if ora is not None and ora >= da:", "            if ora is not None:"),
     (["SC13"], "bin/scoperta.py", "Path(vere.get(percorso, percorso))", "Path(percorso)"),
@@ -401,7 +403,7 @@ def sc10(lab: Lab) -> str:
         return "bin/arturo non ha il comando scoperta"
     if "arturo scoperta impronta" not in (lab.cl / "commands" / "inizio.md").read_text(encoding="utf-8"):
         return "/inizio non prende l'impronta"
-    fine = (lab.cl / "commands" / "fine.md").read_text(encoding="utf-8")
+    fine = testo_fine(lab.cl)
     if "Lancia sempre `python3 ~/.claude/bin/arturo scoperta confronta`" not in fine \
             or "Fuori dal Modo rotazione lancia poi" not in fine:
         return "/fine non confronta sempre o propone anche in rotazione"

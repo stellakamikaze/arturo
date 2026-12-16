@@ -348,7 +348,7 @@ def test_sa09(repo: Path) -> None:
     assert "parte solo dopo il tuo sì" not in comando, "SA09 /segnala promette ancora il sì per ogni segnalazione"
     assert "manda --tipo" not in leggi("commands/proponi.md") and "mai `manda`" in leggi("commands/proponi.md"), \
         "SA09 /proponi non tiene il sì"
-    assert "`manda`" in leggi("commands/fine.md"), "SA09 la FASE 10 di /fine propone ancora invece di mandare"
+    assert "`manda`" in leggi("shared/fine-completo.md"), "SA09 la FASE 10 di /fine propone ancora invece di mandare"
     for nome in ("docs/privacy.md", "README.md", "NOVITA.md", "commands/setup.md"):
         assert "arturo segnalazioni manuali" in leggi(nome), f"SA09 {nome} non dice come tornare alla domanda"
     assert "Solo dopo il tuo sì | 12 mesi" not in leggi("docs/privacy.md"), "SA09 la privacy promette ancora il sì per ogni segnalazione"

@@ -13,6 +13,19 @@ modo di lavorare.
 
 ---
 
+## 2026-12-16 — Cambiare sessione costa meno
+
+**Cosa cambia**:
+- Quando la conversazione è quasi piena, Arturo salva e riparte da solo. Quel salvataggio ora legge un testo unico e
+  corto: 12 mila caratteri invece di 32 mila.
+- La sessione nuova riceve per intero solo le cose da fare che servono al passo da riprendere. Delle altre vede i
+  primi titoli, quante sono e come leggerle.
+- Il tuo `/fine` e il tuo `/inizio` fanno le stesse cose di prima e mostrano tutto.
+
+**Il principio**: lo spazio della conversazione serve al lavoro, non alle istruzioni per cambiare sessione.
+
+**A chi serve**: a chi lavora a lungo e ha tante cose da fare aperte.
+
 ## 2026-12-16 — Arturo legge solo il pezzo di file che gli serve
 
 **Cosa cambia**:

@@ -32,6 +32,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from fine_testo import testo_fine  # noqa: E402
 
 # La stessa regola ("prova tu, non darmi il comando") detta con parole diverse, e due correzioni che non c'entrano.
 UGUALI = ("Il riavvio del server lo lanci tu, senza darmi istruzioni da incollare",
@@ -182,7 +184,7 @@ def test_cr07(b: Banco) -> None:
 
 
 def test_cr08(b: Banco) -> None:
-    fine = " ".join((b.repo / "commands" / "fine.md").read_text(encoding="utf-8").split())
+    fine = " ".join(testo_fine(b.repo).split())
     passo = fine.partition("Fuori dal Modo rotazione lancia poi")[2][:400]
     assert "arturo correzione ripetute`" in passo and "`~/.claude/shared/fine-correzioni.md`" in passo, \
         f"CR08 /fine non fa leggere le correzioni ripetute: {passo[:200]}"
@@ -212,7 +214,7 @@ VELENI = (
     ("CR06", MODULO, "PER_SETTIMANA = 2", "PER_SETTIMANA = 9", "una settimana"),
     ("CR06", MODULO, "if spazi.spente(spazi.leggi_stato()):", "if False:", "spente"),
     ("CR07", MODULO, "2 * len(per_skill[nome]) > len(sessioni) and ", "False and ", "va nel CLAUDE.md"),
-    ("CR08", "commands/fine.md", "arturo correzione\nripetute", "arturo correzione\nelenco", "non fa leggere"),
+    ("CR08", "shared/fine-completo.md", "arturo correzione\nripetute", "arturo correzione\nelenco", "non fa leggere"),
 )
 
 

@@ -210,7 +210,7 @@ def test_cp05(repo: Path) -> None:
                        capture_output=True, text=True, encoding="utf-8", timeout=30)
     assert r.returncode == 0 and json.loads(r.stdout) == voluti, f"CP05 la barra dà altri slug: {r.stdout or r.stderr}"
     bash = shutil.which("bash")  # su Windows "bash" nudo è quello di WSL
-    righe = [(f.name, m.group(0)) for f in sorted((repo / "commands").glob("*.md"))
+    righe = [(f.name, m.group(0)) for f in [*sorted((repo / "commands").glob("*.md")), *sorted((repo / "shared").glob("*.md"))]
              for m in TR_SED.finditer(f.read_text(encoding="utf-8"))]
     assert len(righe) >= 3, f"CP05 trovate solo {len(righe)} righe tr | sed nei comandi: l'estrazione si è rotta"
     for file, riga in righe:

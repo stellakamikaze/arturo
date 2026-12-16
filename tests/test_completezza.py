@@ -12,6 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from leggi_testi import testo_readme  # noqa: E402
+from fine_testo import testo_fine  # noqa: E402
 
 
 def read(path: Path) -> str:
@@ -44,7 +45,7 @@ def test_k4(repo: Path) -> None:
 
 
 def test_k5(repo: Path) -> None:
-    fine = read(repo / "commands" / "fine.md")
+    fine = testo_fine(repo)
     # 20/10/2026: la chiusura di /fine non è più una tabella; dal 13/12/2026 è in frasi complete (#7521).
     tabella = next((row for row in fine.splitlines() if row.startswith("| Config sync")), "")
     chiusura = fine.split("## Chiusura", 1)[1] if "## Chiusura" in fine else ""

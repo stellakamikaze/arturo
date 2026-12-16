@@ -56,6 +56,9 @@ RT20 l'avviso parte prima dell'autocompact (9/12/2026): con CLAUDE_AUTOCOMPACT_P
 RT22 l'avviso lascia 45mila token prima della compattazione anche senza override (15/12/2026): con 300mila avvisa al
      75% e tace al 70%, con 200mila avvisa al 62% e tace al 55%, con un milione tace al 75%, e una finestra piccola
      (60mila) tace al 25%. Dopo una compattazione l'avviso torna al primo strumento oltre la soglia.
+RT23 il contesto di una sessione aperta dalla rotazione (#7608, 16/12/2026) porta interi i todo del compito e
+     dell'ultimo handoff, e dei tanti altri solo il titolo dei primi, il conto e il comando. Anche i filoni vecchi
+     diventano un conto. Un /inizio della persona li vede tutti.
 RT21 il blocco di /inizio per un progetto nuovo (#7542, 14/12/2026) non riscrive un .gitignore che c'è già, lo crea in
      una cartella nuova, e se la cartella non si può creare non scrive niente dove si trova la shell.
 
@@ -80,8 +83,8 @@ import tempfile
 from datetime import date
 from pathlib import Path
 
-CASI = ["RT01", "RT02", "RT03", "RT04", "RT05", "RT06", "RT07", "RT08", "RT09", "RT10", "RT11", "RT12", "RT13", "RT14", "RT15", "RT16", "RT17", "RT18", "RT19", "RT20", "RT21", "RT22"]
-DISCRIMINANTI = ["RT01", "RT02", "RT03", "RT05", "RT07", "RT08", "RT09", "RT10", "RT11", "RT12", "RT13", "RT14", "RT15", "RT16", "RT17", "RT18", "RT19", "RT20", "RT21", "RT22"]
+CASI = ["RT01", "RT02", "RT03", "RT04", "RT05", "RT06", "RT07", "RT08", "RT09", "RT10", "RT11", "RT12", "RT13", "RT14", "RT15", "RT16", "RT17", "RT18", "RT19", "RT20", "RT21", "RT22", "RT23"]
+DISCRIMINANTI = ["RT01", "RT02", "RT03", "RT05", "RT07", "RT08", "RT09", "RT10", "RT11", "RT12", "RT13", "RT14", "RT15", "RT16", "RT17", "RT18", "RT19", "RT20", "RT21", "RT22", "RT23"]
 PERCORSI = ["bin", "hooks/radici.py", "hooks/melchior_match.py", "hooks/controlla-config.py", ".gitignore", "hooks/session-start.sh",
             "commands/fine.md", "commands/inizio.md", "hooks/context-monitor.js", "hooks/context-monitor.py",
             # dal 21/11/2026 (#6249) la coda carica la guardia dei segreti, e senza si ferma
@@ -151,6 +154,9 @@ VELENI = [
      "La persona ha scritto durante il turno: niente rotazione."),
     (["RT17"], "hooks/context-monitor.py", '"/inizio alla persona. Solo se il tool manca: ")', '"/inizio alla persona. Altrimenti: ")'),
     (["RT18"], "hooks/context-monitor.py", "DEBOUNCE_CALLS = 15 ", "DEBOUNCE_CALLS = 5 "),
+    (["RT23"], "bin/contesto.py", "            aperti = todo_in_breve(aperti, servono, s)\n", ""),
+    (["RT23"], "bin/contesto.py", "        if not m or m.group(1) in servono or re.search(", "        if not m or re.search("),
+    (["RT23"], "bin/contesto.py", "righe += sezione_filoni(s, ir, rotazione)", "righe += sezione_filoni(s, ir)"),
     (["RT20"], "hooks/context-monitor.py", "max(avviso_soglia, 100 - tetto)", "max(avviso_soglia, avviso_soglia)"),
     (["RT22"], "hooks/context-monitor.py", "MARGINE_TOKEN = 45000 ", "MARGINE_TOKEN = 15000 "),
     (["RT22"], "hooks/context-monitor.py", "        riarma(avvisato_f)\n", ""),
@@ -669,6 +675,28 @@ def rt20(lab: Lab):
         return "hooks/statusline.js non scrive la finestra nelle metriche"
 
 
+def rt23(lab: Lab):
+    for n in range(1, 31):
+        r = lab.lancia(str(lab.cl / "bin" / "arturo"), "todo", "aggiungi", f"Passo{n} della lavorazione{n * 7} numero{n * 13}",
+                       "--progetto", "libro", "--chi", "io", "--perche", f"MOTIVO-{n}-FINE", "--forza")
+        if r.returncode != 0:
+            return f"todo {n}: {r.stdout[-200:]!r} {r.stderr[-200:]!r}"
+    for n in range(1, 15):
+        lab.handoff(f"HANDOFF_2026-10-{n:02d}_10-00.md").write_text(
+            VERDE.replace("- Nome: libro / Branch: main\n", f"- Nome: libro / Branch: main\n- Filone: filone-{n:02d}\n"), encoding="utf-8")
+    lab.handoff().write_text(VERDE.replace("Nessun task pendente.", "Resta #28, da riprendere."), encoding="utf-8")
+    giro = lab.contesto("libro", "--", "--rotazione", "#25 scrivere i test").stdout
+    tutto = lab.contesto("libro", "--", "#25 scrivere i test").stdout
+    interi = [n for n in range(1, 31) if f"MOTIVO-{n}-FINE" in giro]
+    if interi != [25, 28] or f"Passo1 " not in giro or "e altri 16: python3 " not in giro or "Passo30 " in giro:
+        return f"todo in rotazione: interi {interi}, {[x for x in giro.splitlines() if 'altri' in x]}"
+    if "filone-14" not in giro or "filone-01" in giro or "più vecchi: grep" not in giro:
+        return f"filoni in rotazione: {[x for x in giro.splitlines() if 'filone-' in x or 'vecchi' in x][:14]}"
+    if any(f"MOTIVO-{n}-FINE" not in tutto for n in range(1, 31)) or "filone-01" not in tutto:
+        return "un /inizio della persona non vede tutti i todo o tutti i filoni"
+    return None
+
+
 def rt22(lab: Lab):
     if comando_monitor(lab) is None:
         return "node assente: il banco prova context-monitor.js"
@@ -687,7 +715,7 @@ def rt22(lab: Lab):
 
 PROVE = {"RT01": rt01, "RT02": rt02, "RT03": rt03, "RT04": rt04, "RT05": rt05, "RT06": rt06, "RT07": rt07, "RT08": rt08,
          "RT09": rt09, "RT10": rt10, "RT11": rt11, "RT12": rt12, "RT13": rt13, "RT14": rt14, "RT15": rt15, "RT16": rt16,
-         "RT17": rt17, "RT18": rt18, "RT19": rt19, "RT20": rt20, "RT21": rt21, "RT22": rt22}
+         "RT17": rt17, "RT18": rt18, "RT19": rt19, "RT20": rt20, "RT21": rt21, "RT22": rt22, "RT23": rt23}
 
 
 def prova(repo: Path, ref: str | None, solo: "list | None" = None) -> list:

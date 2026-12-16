@@ -16,6 +16,8 @@ import sys
 import tempfile
 from pathlib import Path
 from typing import Callable
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from fine_testo import testo_fine  # noqa: E402
 
 BASH = shutil.which("bash")
 
@@ -146,7 +148,7 @@ def test_m07(repo: Path) -> None:
 
 
 def test_m08(repo: Path) -> None:
-    fine = read(repo / "commands" / "fine.md")
+    fine = testo_fine(repo)
     # 20/10/2026: il validate sta nella FASE 3, insieme a completezza e commit, come nella config dell'autore.
     validate = fine[fine.find("## FASE 3"):fine.find("## FASE 4")]
     assert "non committare" in validate.lower(), "M08 /fine arriva al commit anche con il validate rosso"
