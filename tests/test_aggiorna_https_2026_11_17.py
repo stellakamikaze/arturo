@@ -389,7 +389,7 @@ def prova(repo: Path, solo: str = None) -> list:
             return ""
 
         for codice, funzione in zip(CASI, (ah01, ah02, ah03, ah04, ah05, ah06, ah07, ah08, ah09, ah10, ah11, ah12,
-                                           ah13)):
+                                           ah13, ah14)):
             caso(codice, funzione)
     return rossi
 

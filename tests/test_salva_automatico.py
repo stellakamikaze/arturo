@@ -92,7 +92,7 @@ VELENI = {
     "SV08": ("hooks/session-end.sh", "nohup python3 \"$ARTURO_CODICE/bin/salva-automatico.py\"",
              "true \"$ARTURO_CODICE/bin/salva-automatico.py\""),
     "SV09": ("bin/contesto.py", "        if n == 0 and SALVATO_AUTO in testo.splitlines():", "        if False:"),
-    "SV10": (SA, "and not mm.memoria_accesa():", "and False:"),
+    "SV10": (SA, "and not mm.memoria_accesa()\n", "and False\n"),
     "SV11": (SA, "            return s, certo\n", "            return \"\", False\n"),
     "SV24": (SA, "contesto.progetto_scritto(m.group(1))", "contesto.progetto_scritto(m.group(1).split()[0])"),
     "SV25": ("bin/contesto.py", "                            or s in nomi_senza_cartella())", "                            or False)"),
@@ -112,7 +112,7 @@ VELENI = {
     "SV23": (SA, "            if nomi is not None and not _prenota(nomi, p):", "            if False:"),
     "SV29": (SA, "            if nomi is not None and not _prenota(nomi, p):",
              "            if nomi is not None and nomi.prenotato(p):"),
-    "SV14": (SA, "    with chiave_sessione(sid):", "    with contextlib.nullcontext():"),
+    "SV14": (SA, "    with chiave_sessione(sid):\n        segna(sid)\n        return", "    with contextlib.nullcontext():\n        segna(sid)\n        return"),
     "SV17": (SA, "        if nome.replace(\"/arturo:\", \"/\", 1) in COMANDI_MUTI:", "        if nome in COMANDI_MUTI:"),
     "SV18": (SA, "        if letto[\"fine_completa\"] and not file and not any(lavoro_dopo_fine(letto)):", "        if False:"),
     "SV19": ("bin/contesto.py", "    if vero and vero not in mostrati:", "    if False:"),
@@ -784,19 +784,19 @@ def orfane(lab: Lab) -> list:
 
     # L'hook di avvio lo lancia da solo, senza la sessione che si apre.
     dal(ieri - 3600)
-    for sid in ("s-hook-spenta", "s-hook-nuova"):
+    for sid in ("s-avvio-spenta", "s-avvio-nuova"):
         scritta(sid, "scrivi la scaletta del capitolo sette")
     subprocess.run([BASH_VERO, str(lab.cl / "hooks" / "session-start.sh")],
-                   input=json.dumps({"session_id": "s-hook-nuova", "source": "startup", "cwd": str(lab.progetto)}),
+                   input=json.dumps({"session_id": "s-avvio-nuova", "source": "startup", "cwd": str(lab.progetto)}),
                    capture_output=True, text=True, encoding="utf-8", errors="replace", env=lab.env(), timeout=90,
                    cwd=str(lab.progetto))
     for _ in range(150):
-        if di("s-hook-spenta"):
+        if di("s-avvio-spenta"):
             break
         time.sleep(0.1)
     else:
         rossi.append("SV31 session-start.sh: la sessione interrotta non è salvata dopo 15 secondi")
-    if di("s-hook-nuova"):
+    if di("s-avvio-nuova"):
         rossi.append("SV32 session-start.sh ha salvato la sessione che si apre")
     return rossi
 
