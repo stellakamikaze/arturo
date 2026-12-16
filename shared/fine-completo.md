@@ -203,12 +203,10 @@ aggiornato in una nota che esiste. **Una nota nuova la salva senza chiedere**, e
 python3 ~/.claude/bin/arturo memoria nota --tipo feedback --nome <nome-della-nota> --descrizione "<una riga>" --testo "<il fatto, con **Why:** e **How to apply:** se è un feedback>"
 ```
 
-- Una chiamata Bash per nota, su una riga sola: con un heredoc, o due note insieme, Claude Code chiede il permesso e la
-  chiusura si ferma (#7589). Nel testo niente virgolette doppie, `$` o apici rovesciati: la shell li interpreta.
+- Una chiamata Bash per nota, su una riga: un heredoc chiede il permesso (#7589). Nel testo niente `"`, `$` o apici rovesciati.
 - `--tipo` è `user`, `feedback`, `project` o `reference`. Il nome è in minuscolo coi trattini.
 - Exit 6: la nota c'è già, aggiorna quella. Exit 5: un segreto o un'istruzione nascosta, riscrivi senza.
-  Exit 7: una nota di voce che prende un'altra persona come modello, non la salvi. Exit 4: memoria spenta,
-  niente nota, e non lo chiedi.
+  Exit 7: una nota di voce col modello di un'altra persona, non la salvi. Exit 4: memoria spenta, non chiedi.
 - **Chiede il sì** solo per il `CLAUDE.md` personale. Un `/fine` scritto dalla persona propone anche le
   righe rimaste in `## Note in attesa del sì` degli handoff precedenti, e al sì le toglie dalla sezione.
 
