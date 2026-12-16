@@ -9,6 +9,7 @@ comporti" di `/setup`: un sì prima di scrivere, linguaggio semplice, il numero 
 - **Fasi da bozza.** Le fasi 6, 7, 7c, 8, 8b e 8c vanno fra gli extra della bozza (FASE 5) solo se il ritratto ne
   mostra il bisogno; altrimenti registra la fase e saltala. Senza ritratto elencale in un messaggio solo, una riga per
   una con a chi serve, e la persona scrive i numeri o "niente". Una fase scelta la fai al suo turno, coi suoi sì.
+  Nello stesso elenco metti i gruppi di "Le aggiunte", più sotto.
 - **Niente segno per ripartire.** `session-env/setup-fase` vale solo nel primo tempo. Il ritratto non resta fra due
   sessioni: se la FASE 5 non è finita, riproponi 2a, 2b e 2c.
 
@@ -199,6 +200,19 @@ sito vetrina): Impeccable guida e rifinisce, Hallmark costruisce. Controlla se c
 
 ---
 
+## Le aggiunte: permessi in più per certi lavori (opzionale)
+
+Non è una fase: niente numero nella telemetria. Solo col plugin. Lancia `python3 ~/.claude/bin/arturo aggiunte`, che dice per
+ogni gruppo a chi serve, cosa cambia e se è acceso.
+
+- Proponi i gruppi spenti nell'elenco degli extra, una riga per uno, con le parole del comando. Il ritratto dice quale
+  consigliare: progetti di codice o siti per `sviluppo`, un server suo o più computer per `server`.
+- Di' che le protezioni restano le stesse, che non occupano spazio e che si tolgono con una frase ("spegni l'aggiunta
+  server").
+- Solo i gruppi che la persona sceglie: `python3 ~/.claude/bin/arturo aggiunte accendi <nome>`. Con "niente" vai avanti.
+
+---
+
 ## La fine del secondo tempo
 
 ```bash
@@ -213,5 +227,6 @@ Senza `personale/humanizer.md`, col sì lancia `/voce`. Per esplorare da solo, i
 
 Chiudi con un riepilogo semplice:
 - Ritratto (2b, 2c): fatto o saltato. "Arturo non ne fa copie: resta nella cronologia della conversazione, che Claude Code cancella dopo 90 giorni, e nel CLAUDE.md approvato."
+- Le aggiunte accese. Si cambiano quando vuole: basta dirlo.
 - Per ogni fase (2a, 4b, 5, 6, 7, 7c, 8, 8b, 8c), il suo nome semplice e se è fatta o saltata. Una fase saltata si recupera con `/setup secondo tempo`.
 - Chiudi con "Prossimo passo:" e una sola azione.
