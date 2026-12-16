@@ -42,6 +42,10 @@ import subprocess
 import tempfile
 import time
 from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from leggi_testi import testo_setup  # noqa: E402
 
 BASH = shutil.which("bash") or "bash"
 
@@ -122,7 +126,7 @@ def test_lt06(repo: Path) -> None:
     assert not re.search(r"```bash\n(B=\"\$HOME/\.claude-backup.*?)```", readme, re.S) \
         and "claude plugin install arturo@arturo" in readme, \
         "LT06 l'installazione del README sposta ancora tutta ~/.claude invece di installare il plugin"
-    setup = (repo / "commands" / "setup.md").read_text(encoding="utf-8")
+    setup = testo_setup(repo)
     # Dal 9/11/2026 /setup non ha una copia sua del blocco: rimanda alla guida (review del 7/11, L10).
     assert "#a-mano-esteso" in setup and "git clone https://github.com/stellakamikaze/arturo.git" not in setup, \
         "LT06 /setup ha un suo comando di installazione invece del rimando alla guida"

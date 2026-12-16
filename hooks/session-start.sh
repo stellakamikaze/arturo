@@ -717,6 +717,16 @@ if [ "$SENZA_PERSONA" = 0 ] && [ "$CODICE_A_PARTE" = 1 ] \
   fi
 fi
 
+# Il secondo tempo di /setup (16/12/2026, #7546): la FASE 9 scrive "da proporre" solo a chi finisce il primo tempo adesso.
+# L'avvio lo propone una volta, poi segna "proposto". Chi aveva già finito /setup non ha il file e non vede niente.
+if [ "$SENZA_PERSONA" = 0 ] && [ "$RIPRESA" != 1 ] && [ -f "$ORSA_RADICE/data/setup-secondo-tempo" ]; then
+  leggi _secondo "$ORSA_RADICE/data/setup-secondo-tempo"
+  if [ "$_secondo" = "da proporre" ]; then
+    printf 'proposto\n' > "$ORSA_RADICE/data/setup-secondo-tempo"
+    echo "SETUP: la persona ha finito il primo tempo di /setup. Nella tua prima risposta fai quello che chiede, poi in una riga dille che con /setup secondo tempo Arturo impara come lavora e le mostra le aggiunte. Se dice di no non insistere: questo invito non torna."
+  fi
+fi
+
 # Segnalazioni (11/11/2026): di default Claude le scrive e le manda da solo a chi mantiene Arturo, e dice cosa è
 # partito. L'avviso esce una volta sola (arturo segnala avviso, segno in session-env/segnalazioni-annuncio). Con
 # "arturo segnalazioni manuali" o ARTURO_SEGNALAZIONI=manuali torna l'invito a proporre /segnala. "arturo segnala

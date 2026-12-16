@@ -37,6 +37,9 @@ import zipfile
 from pathlib import Path
 from typing import Callable, Dict, List, Tuple
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from leggi_testi import testo_setup  # noqa: E402
+
 SEGRETO_DEL_CORPO = "FRASE-SEGRETA-DEL-CORPO"
 IBAN = "IT60X0542811101000000123456"
 PDF = b"%PDF-1.4 scaletta finta\n"
@@ -244,7 +247,7 @@ def test_st12(b: Banco) -> None:
     ritratto = (b.repo / "shared" / "setup-ritratto.md").read_text(encoding="utf-8")
     assert "## 2a. Lo storico delle chat" in ritratto and "storico.py leggi --cartella '<cartella>'" in ritratto, \
         "ST12 setup-ritratto.md non ha la parte 2a"
-    setup = (b.repo / "commands" / "setup.md").read_text(encoding="utf-8")
+    setup = testo_setup(b.repo)
     fasi = re.findall(r"^## FASE (\w+) ", setup, re.M)
     assert "2a" in fasi and fasi.index("2a") < fasi.index("2b"), f"ST12 la FASE 2a non viene prima della 2b: {fasi}"
 
@@ -276,7 +279,7 @@ VELENI = (
      "rete o telemetria"),
     ("ST11", [("bin/arturo", '    "storico": ("storico",', '    "storico-vecchio": ("storico",')],
      "non arriva"),
-    ("ST12", [("commands/setup.md", "## FASE 2a ", "## FASE 2z ")], "2a"),
+    ("ST12", [("shared/setup-secondo-tempo.md", "## FASE 2a ", "## FASE 2z ")], "2a"),
 )
 
 

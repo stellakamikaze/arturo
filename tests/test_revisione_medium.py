@@ -19,6 +19,9 @@ from typing import Callable
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fine_testo import testo_fine  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from leggi_testi import testo_setup  # noqa: E402
+
 BASH = shutil.which("bash")
 
 
@@ -110,7 +113,7 @@ def test_m03(repo: Path) -> None:
 
 
 def test_m05(repo: Path) -> None:
-    assert "setup-repository.md" in read(repo / "commands" / "setup.md") and \
+    assert "setup-repository.md" in testo_setup(repo) and \
         "remote rename origin upstream" in read(repo / "shared" / "setup-repository.md"), "M05 /setup crea origin senza tenere Arturo come upstream"
     # Dal 22/11/2026 il README installa il plugin: niente clone, niente origin da rinominare (TP06 di
     # test_testi_pubblici.py). La forma di prima resta in shared/setup-repository.md, per /setup.
@@ -187,7 +190,7 @@ def test_m11(repo: Path) -> None:
 
 
 def test_m12(repo: Path) -> None:
-    assert "${BASE/#\\~/$HOME}" in read(repo / "commands" / "setup.md"), "M12 mkdir riceve la tilde fra virgolette e crea una cartella chiamata ~"
+    assert "${BASE/#\\~/$HOME}" in testo_setup(repo), "M12 mkdir riceve la tilde fra virgolette e crea una cartella chiamata ~"
 
 
 def test_m13(repo: Path) -> None:

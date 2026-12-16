@@ -26,7 +26,7 @@ from pathlib import Path
 
 import yaml
 
-from leggi_testi import testo_aggiorna  # noqa: E402
+from leggi_testi import testo_aggiorna, testo_setup  # noqa: E402
 
 # Su Windows "bash" per nome è quello di WSL: si prende il bash del PATH (Git Bash).
 BASH = shutil.which("bash") or "bash"
@@ -230,7 +230,7 @@ def test_p09(repo: Path) -> None:
 
 
 def test_p10(repo: Path) -> None:
-    testo = read(repo / "commands" / "setup.md")
+    testo = testo_setup(repo)
     assert "hosts-interni.local" in testo, "P10 setup.md non nomina hosts-interni.local"
     assert "INTERNAL_HOSTS" not in testo, (
         "P10 setup.md dice ancora di aggiungere host a INTERNAL_HOSTS nei .py"

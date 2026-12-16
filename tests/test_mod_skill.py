@@ -52,6 +52,9 @@ from typing import Callable, Dict, List
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import igiene  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from leggi_testi import testo_setup  # noqa: E402
+
 PERCORSO_MACCHINA = re.compile(r"/Users/")
 
 
@@ -294,7 +297,7 @@ def test_q10(repo: Path) -> None:
     assert "impeccable document" in testo and "lock the system" in testo, "Q10 la nota non dice chi scrive DESIGN.md"
     assert "install-hook.mjs" in testo, "Q10 la nota non avvisa dell'hook che scrive in settings.json"
     assert "docs/hallmark.md" in read(repo / "docs" / "impeccable.md"), "Q10 la nota di Impeccable non rimanda a Hallmark"
-    setup = read(repo / "commands" / "setup.md")
+    setup = testo_setup(repo)
     fase = setup.split("## FASE 8c", 1)[-1].split("## FASE 9", 1)[0]
     assert "## La regola per il tuo CLAUDE.md" in testo and "impeccable guida, hallmark costruisce" in testo, \
         "Q10 la nota non porta la regola della catena per CLAUDE.md"
@@ -394,8 +397,7 @@ def test_q14(repo: Path) -> None:
         "Q14 voce-cresce.md fa ancora l'intervista a metà lavoro invece di proporre /voce"
     assert "references/voce-modello.md" in read(repo / "skills" / "humanizer" / "SKILL.md"), \
         "Q14 humanizer non nomina il modello della voce"
-    dieci = read(repo / "commands" / "setup.md").split("## FASE 10", 1)[-1].split("\n## ", 1)[0]
-    assert "col sì lancia `/voce`" in dieci, "Q14 /setup FASE 10 non propone /voce"
+    assert "col sì lancia `/voce`" in testo_setup(repo), "Q14 /setup non propone /voce alla fine del secondo tempo"
 
 
 AGENTI_SENZA_CLAUDE_MD = ("test-runner", "performance-profiler", "ui-ux-consultant", "architecture-reviewer")
