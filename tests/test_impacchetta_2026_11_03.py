@@ -304,7 +304,7 @@ def prova(repo: Path) -> list[str]:
         if "MANCA" not in manca.stdout or copiata.returncode != 0 or commit.returncode != 0 \
                 or autore != "Mario Rossi <mario-rossi@arturo.local>" \
                 or not all('bin/identita-git.sh" .' in x for x in testi) \
-                or "Salta anche la FASE 7" not in (pacchetto / "shared" / "setup-plugin.md").read_text(encoding="utf-8"):
+                or "salta anche la FASE 7" not in (pacchetto / "shared" / "setup-plugin.md").read_text(encoding="utf-8"):
             rossi.append(f"IP18 identità di Git: {manca.stdout.strip()!r}, rc {copiata.returncode}/{commit.returncode}, "
                          f"autore {autore!r}, {(copiata.stdout + commit.stderr)[-120:]!r}")
 

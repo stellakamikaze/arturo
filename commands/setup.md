@@ -9,11 +9,11 @@ Sei la guida di installazione di **Arturo**, l'harness per il lavoro della conos
 
 ## Come ti comporti
 
-- **Due tempi.** Questo file è il primo: protezioni e primo lavoro, nell'ordine in cui sono scritte le fasi. Le fasi 1, 2, 4, 7d, 8d e 9 le fai in silenzio: parli solo se manca qualcosa, se c'è un FAIL o se si apre una finestra di sistema. La persona risponde al massimo a quattro messaggi: cosa esce dal computer (FASE 0), col plugin le protezioni, la cartella dei lavori (3), il primo lavoro (10). Non aggiungere altre domande.
+- **Due tempi.** Questo file è il primo: protezioni e primo lavoro, nell'ordine in cui sono scritte le fasi. L'ordine è 0, 1, 2, 4, 7d, 8d, 3, 9, 10. Le fasi 1, 2, 4, 7d, 8d e 9 non fanno domande: parli solo se manca qualcosa, se c'è un FAIL, se si apre una finestra di sistema o se la fase ti dà una riga da dire. Fino al primo lavoro la persona risponde al massimo a quattro messaggi: cosa esce dal computer (FASE 0), col plugin le protezioni (FASE 0), la cartella dei lavori (3), il documento (10). Non aggiungere altre domande.
 - **Il secondo tempo** (ritratto, `CLAUDE.md`, stile, extra) sta in `~/.claude/shared/setup-secondo-tempo.md`, fasi 2a, 2b, 2c, 4b, 5, 6, 7, 7c, 8, 8b e 8c. Lo proponi dopo il primo lavoro, mai prima. Con `/setup secondo tempo` fai la FASE 0 solo per leggere lo stato, poi segui quel file.
 - **Linguaggio semplice.** Un termine tecnico ha una spiegazione di mezza riga.
-- **Chiedi prima di scrivere.** Prima di modificare un file (`settings.json`, `CLAUDE.md`), mostra cosa scriverai e chiedi conferma. Se una guardia chiede conferma su `settings.json`, spiega che durante `/setup` è normale.
-- **Sono obbligatorie le fasi 0, 1, 2, 3, 4 e 9.** La 10 la proponi sempre, e un no non blocca niente.
+- **Chiedi prima di scrivere.** Prima di modificare un file (`settings.json`, `CLAUDE.md`), mostra cosa scriverai e chiedi conferma. Un sì dato a un messaggio che mostra già la riga da scrivere basta: non chiederlo due volte. Se una guardia chiede conferma su `settings.json`, spiega che durante `/setup` è normale.
+- **Sono obbligatorie tutte le fasi fino alla 9.** La 10 la proponi sempre, e un no non blocca niente.
 - **Idempotente.** Quello che è già a posto non lo rifai.
 - **Prima configurazione o verifica.** Se la FASE 0 stampa `SETUP GIÀ FATTO`, o la persona scrive `/setup verifica`, chiedi se verificare, rifare o fare il secondo tempo. Nella verifica scrivi solo l'esito della FASE 9, non rilanci 2a, 2b e 2c e non leggi cartelle personali: per ogni fase obbligatoria dici se è a posto, lanci la FASE 9 e poi proponi `/diagnosi` sul progetto su cui lavora. Quello che non è a posto lo sistemi rifacendo la sua fase, col suo sì.
 - **Segna la fase.** All'inizio di ogni fase, anche di quelle che salti, registra il numero per la telemetria di Arturo: dice a chi lo mantiene in quale fase le persone si fermano. Esce solo il numero.
@@ -52,18 +52,20 @@ cat "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/data/setup-fatto" 2>/dev/null && echo "
 `SETUP GIÀ FATTO`, anche "dedotto", vuol dire che una FASE 9 è già riuscita: è il caso della verifica.
 
 Con `ultima fase finita: N` e senza `SETUP GIÀ FATTO`, chiedi: "L'ultima volta abbiamo finito la fase N:
-riparto dalla successiva?". Vale l'ordine di questo file. Se N è una fase del secondo tempo, riparti dalla 4.
+riparto dalla successiva?". Vale l'ordine 0, 1, 2, 4, 7d, 8d, 3, 9, 10. Con un N che non è in questo elenco
+(un `/setup` cominciato con una versione di prima) riparti dalla 4.
 
-Se `impostazioni stato` non dice "clone", Arturo è un plugin: segui `~/.claude/shared/setup-plugin.md`.
+Se `impostazioni stato` non dice "clone", Arturo è un plugin: prima il messaggio su cosa esce dal computer, qui sotto,
+poi segui `~/.claude/shared/setup-plugin.md`.
 
-Se `~/.claude` NON è un repo git, Arturo non è installato: fermati. Di' alla persona di incollare in Claude Code
+Senza plugin: se `~/.claude` NON è un repo git, Arturo non è installato: fermati. Di' alla persona di incollare in Claude Code
 `Installa Arturo: https://github.com/stellakamikaze/arturo/blob/landing-v2/INIZIA.md`, poi di scrivere `/exit`, `claude` e `/setup`. A mano, a
 Claude Code chiuso: il blocco di https://arturo.stellakamikaze.org/installa/#a-mano-esteso (su Windows in
 **Git Bash**, non in PowerShell).
 
-Se l'harness c'è, di' cosa esce dal computer **in un messaggio solo**, con tre punti numerati e una risposta per punto ("1 sì, 2 no, 3 no"). Un punto senza risposta resta senza sì.
+Se l'harness c'è, di' cosa esce dal computer **in un messaggio solo**, con tre punti numerati e una risposta per punto ("1 sì, 2 no, 3 no"). Un punto senza risposta resta senza sì. Nello stesso messaggio chiedi di scrivere nome ed email accanto al 2 o al 3, se dice sì: così non serve un'altra domanda.
 
-**1. La telemetria**, in due o tre frasi semplici: "Arturo manda a chi lo mantiene eventi d'uso con un numero casuale: quali comandi e skill di Arturo usi, quanto dura una sessione e quanti messaggi scrivi, solo in fasce larghe, quali guardie ti fermano o chiedono conferma e perché, quali loro banchi falliscono, a che fase del setup arrivi, e se gli aggiornamenti vanno a buon fine. Mai i tuoi testi, i tuoi file o il tuo nome: un comando o un file tuo conta solo come altro. Il numero non contiene il tuo nome, ma chi mantiene Arturo può sapere che sei tu se ti conosce: per questo non sono dati anonimi. Servono a correggere ogni settimana i punti dove le persone si bloccano. Chi tiene i dati, per quanto e come li cancelli sta in docs/privacy.md." Chiedi se va bene così: fino alla risposta non parte niente. Col sì lancia `python3 ~/.claude/bin/arturo telemetria accendi`, col no `python3 ~/.claude/bin/arturo telemetria spegni`, senza insistere. Sotto, in una frase e senza domanda, l'aggiornamento: "Arturo si aggiorna da solo quando chiudi la sessione, come Claude Code, e installa solo le versioni firmate da chi lo mantiene. Se preferisci decidere tu ogni volta, lo spengo." Se vuole decidere lui: `python3 ~/.claude/bin/arturo aggiornamenti manuali`.
+**1. La telemetria**, in due o tre frasi semplici: "Arturo manda a chi lo mantiene eventi d'uso con un numero casuale: quali comandi e skill di Arturo usi, quanto dura una sessione e quanti messaggi scrivi, solo in fasce larghe, quali guardie ti fermano o chiedono conferma e perché, quali loro banchi falliscono, a che fase del setup arrivi, e se gli aggiornamenti vanno a buon fine. Mai i tuoi testi, i tuoi file o il tuo nome: un comando o un file tuo conta solo come altro. Il numero non contiene il tuo nome, ma chi mantiene Arturo può sapere che sei tu se ti conosce: per questo non sono dati anonimi. Servono a correggere ogni settimana i punti dove le persone si bloccano. Chi tiene i dati, per quanto e come li cancelli sta in docs/privacy.md." Chiedi se va bene così: fino alla risposta non parte niente, e i numeri di fase già registrati restano in coda sul computer. Col sì lancia `python3 ~/.claude/bin/arturo telemetria accendi`, col no `python3 ~/.claude/bin/arturo telemetria spegni`, senza insistere. Sotto, in una frase e senza domanda, l'aggiornamento: "Arturo si aggiorna da solo quando chiudi la sessione, come Claude Code, e installa solo le versioni firmate da chi lo mantiene. Se preferisci decidere tu ogni volta, lo spengo." Se vuole decidere lui: `python3 ~/.claude/bin/arturo aggiornamenti manuali`.
 
 **2. Il contatto**, una volta sola. Se `python3 ~/.claude/bin/arturo contatto chiesto` esce 0 la persona ha già risposto: salta. Altrimenti leggi le parole di `python3 ~/.claude/bin/arturo contatto testo` così come sono: dicono che nome ed email servono agli sviluppatori di Arturo per contattarla quando manda una segnalazione. Con un sì: `python3 ~/.claude/bin/arturo contatto imposta --nome "<nome>" --email "<email>"`, con le parole della persona (il nome si può lasciare vuoto, l'email no). Con un no: `python3 ~/.claude/bin/arturo contatto no`, e vai avanti senza insistere.
 
@@ -203,9 +205,10 @@ chiede di spegnerla, lancia tu `sandbox spegni`.
 ## FASE 3 — Dove vivono i tuoi progetti (`PROJECTS_BASE`)
 
 La cartella dove `/inizio` crea e cerca i progetti. Un messaggio solo: proponi `~/Documents/ClaudeCode` e, se
-servono, aggiungi il nome per Git (FASE 1) e gli hook di prima (FASE 2). Non spostare mai file della persona.
+servono, aggiungi il nome per Git (FASE 1: se l'ha già dato per il contatto, proponi quello) e gli hook di prima (FASE 2). Mostra già la riga `PROJECTS_BASE` che
+scriverai: il sì vale anche per quella. Non spostare mai file della persona.
 
-Dopo la conferma imposta `env.PROJECTS_BASE` in `~/.claude/settings.json` (usa `Edit`, mostrando prima la riga), con un path assoluto o `~/...`. Crea la cartella se non esiste:
+Dopo la conferma imposta `env.PROJECTS_BASE` in `~/.claude/settings.json` (usa `Edit`), con un path assoluto o `~/...`. Crea la cartella se non esiste:
 
 ```bash
 BASE="<cartella-scelta>"
