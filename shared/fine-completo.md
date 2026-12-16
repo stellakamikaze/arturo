@@ -1,6 +1,6 @@
 # /fine completo
 
-Lo legge `/fine` senza `--rotazione`, o in rotazione se il completo di oggi manca (#7608).
+Lo legge `/fine` senza `--rotazione` (#7608).
 
 ## FASE 1 · Inventario
 
