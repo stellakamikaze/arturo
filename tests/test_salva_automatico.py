@@ -54,6 +54,11 @@ SV26 il progetto che la persona dà alla sessione dopo /inizio (cache/scheda) vi
 SV30 "/inizio casa-verde controlla il preventivo" senza altri messaggi si salva: il compito è una richiesta
      (#7598, 16/12/2026). Vale anche dopo " -- " e dopo un /fine a metà; il nome solo e la marca della
      rotazione senza compito no.
+SV31 una sessione interrotta senza l'evento di chiusura (computer spento di colpo) si salva all'avvio dopo, con
+     --orfane e con hooks/session-start.sh: l'handoff porta l'ora e la cartella della trascrizione (#7598, 16/12/2026).
+SV32 --orfane lascia stare la sessione corrente, una viva, una già giudicata (anche se il suo automatico è passato a
+     un'altra sessione), una venuta prima del primo giro e una a memoria spenta; un pid passato a un altro
+     programma non vale come sessione viva; senza la cartella delle sessioni vive non salva niente.
 """
 from __future__ import annotations
 
@@ -73,7 +78,7 @@ BASH_VERO = shutil.which("bash") or "bash"
 
 CASI = ["SV01", "SV02", "SV03", "SV04", "SV05", "SV06", "SV07", "SV08", "SV09", "SV10", "SV11", "SV12", "SV13", "SV14",
         "SV15", "SV16", "SV17", "SV18", "SV19", "SV20", "SV21", "SV22", "SV23", "SV24", "SV25", "SV26",
-        "SV27", "SV28", "SV29", "SV30"]
+        "SV27", "SV28", "SV29", "SV30", "SV31", "SV32"]
 SA = "bin/salva-automatico.py"
 # caso -> (file, testo, testo rotto)
 VELENI = {
@@ -93,6 +98,8 @@ VELENI = {
     "SV25": ("bin/contesto.py", "                            or s in nomi_senza_cartella())", "                            or False)"),
     "SV26": (SA, "        if dalla_scheda and fonte != \"inizio\":", "        if False:"),
     "SV30": (SA, "        return (resto + \" \" + dopo).strip()\n", "        return \"\"\n"),
+    "SV31": ("hooks/session-start.sh", "\"$ARTURO_CODICE/bin/salva-automatico.py\" --orfane", "\"$ARTURO_CODICE/bin/salva-automatico.py\" --help"),
+    "SV32": (SA, "        if sid in vive or giudicata(sid, ora):", "        if sid in vive:"),
     "SV12": ("bin/contesto.py", "    return (slug_scheda((p,)) if p else \"\") or nome", "    return nome"),
     "SV16": (SA, "    if scelto:\n", "    if scelto and not cartella:\n"),
     "SV13": (SA, "                    correzioni_della_sessione(sid, scanner), dopo,", "                    [], dopo,"),
@@ -679,6 +686,8 @@ def prova(lab: Lab) -> list:
     if r.stdout.split() != ["HANDOFF_2026-12-01_10-30.md", "HANDOFF_2026-12-01_10-31.md", ".HANDOFF_2026-12-01_10-31.md.lock"]:
         rossi.append(f"SV29 /fine e salvataggio nello stesso minuto: {r.stdout.strip()!r} {r.stderr.strip()[-300:]!r}")
 
+    rossi += orfane(lab)
+
     # SV08: session-end.sh lo lancia
     lab.transcript("s-hook", [utente("chiudi il capitolo tre")])
     dati = json.dumps({"session_id": "s-hook", "transcript_path": str(lab.projects / "s-hook.jsonl"),
@@ -693,6 +702,102 @@ def prova(lab: Lab) -> list:
         time.sleep(0.1)
     if not visto:
         rossi.append("SV08 session-end.sh: nessun handoff della sessione dopo 10 secondi")
+    return rossi
+
+
+def orfane(lab: Lab) -> list:
+    """SV31 e SV32: le sessioni rimaste senza l'evento di chiusura."""
+    rossi = []
+    ieri = time.time() - 86400
+    segni, vive = lab.cl / "cache" / "salvate", lab.cl / "sessions"
+
+    def scritta(sid: str, testo: str, quando: float = ieri) -> None:
+        p = lab.transcript(sid, [dict(utente(testo), cwd=str(lab.progetto))])
+        os.utime(p, (quando, quando))
+
+    def giro(*args: str, **env) -> str:
+        r = subprocess.run([sys.executable, "-B", str(lab.cl / SA), "--orfane", *args], input="", capture_output=True,
+                           text=True, encoding="utf-8", errors="replace", env=lab.env(**env), timeout=120, cwd=str(lab.home))
+        return (r.stdout.strip() + r.stderr.strip())[-400:]
+
+    def di(sid: str) -> list:
+        return [p.name for p in lab.tutti() if f"- Sessione: {sid}" in p.read_text(encoding="utf-8").splitlines()]
+
+    def dal(quando: float) -> None:
+        segni.mkdir(parents=True, exist_ok=True)
+        (segni / ".dal").write_text("", encoding="utf-8")
+        os.utime(segni / ".dal", (quando, quando))
+
+    shutil.rmtree(segni, ignore_errors=True)
+    for p in lab.projects.glob("*.jsonl"):  # quelle dei casi di prima non contano qui
+        os.utime(p, (ieri - 30 * 86400,) * 2)
+    scritta("s-spenta", "scrivi la scena del blackout nel capitolo quattro")
+    uscita = giro()
+    if di("s-spenta"):
+        rossi.append(f"SV32 senza la cartella sessions: {uscita!r}")
+    vive.mkdir()
+    uscita = giro()
+    if di("s-spenta"):
+        rossi.append(f"SV32 sessione venuta prima del primo giro: {uscita!r}")
+
+    dal(ieri - 3600)
+    uscita = giro()
+    nome = time.strftime("HANDOFF_%Y-%m-%d_%H-%M.md", time.localtime(ieri))
+    if di("s-spenta") != [nome] or not (lab.h / "mio-libro" / nome).is_file():
+        rossi.append(f"SV31 sessione interrotta: {di('s-spenta')} atteso {nome} {uscita!r}")
+
+    # L'automatico passa a un'altra sessione, come fa fine-assorbi.py: la prima non torna orfana.
+    for p in lab.tutti():
+        testo = p.read_text(encoding="utf-8")
+        if "- Sessione: s-spenta" in testo:
+            p.write_text(testo.replace("- Sessione: s-spenta", "- Sessione: s-dopo"), encoding="utf-8")
+    scritta("s-chiusa", "correggi il dialogo del capitolo cinque")
+    lab.salva("s-chiusa", lab.progetto)
+    for p in lab.tutti():
+        if "- Sessione: s-chiusa" in p.read_text(encoding="utf-8"):
+            p.unlink()
+    for sid in ("s-corrente", "s-viva", "s-riusata"):
+        scritta(sid, "riscrivi il finale del capitolo sei")
+    (vive / "1.json").write_text(json.dumps({"pid": os.getpid(), "sessionId": "s-viva"}), encoding="utf-8")
+    (vive / "2.json").write_text(json.dumps({"pid": os.getpid(), "sessionId": "s-riusata",
+                                             "procStart": "Thu Jan  1 10:00:00 2026"}), encoding="utf-8")
+    uscita = giro("--sessione", "s-corrente")
+    atteso = {"s-spenta": 0, "s-chiusa": 0, "s-corrente": 0, "s-viva": 0, "s-riusata": 0 if os.name == "nt" else 1}
+    visto = {sid: len(di(sid)) for sid in atteso}
+    if visto != atteso:
+        rossi.append(f"SV32 chi si salva: {visto} atteso {atteso} {uscita!r}")
+    if os.name != "nt":
+        inizio = subprocess.run(["ps", "-p", str(os.getpid()), "-o", "lstart="], capture_output=True, text=True,
+                                env=dict(os.environ, TZ="UTC", LC_ALL="C")).stdout.strip()
+        scritta("s-accesa", "riscrivi il finale del capitolo nove")
+        (vive / "3.json").write_text(json.dumps({"pid": os.getpid(), "sessionId": "s-accesa", "procStart": inizio}),
+                                     encoding="utf-8")
+        uscita = giro("--sessione", "s-corrente")
+        if di("s-accesa"):
+            rossi.append(f"SV32 sessione viva con la sua ora di avvio: {uscita!r}")
+
+    scritta("s-muta", "questo lavoro è fatto a memoria spenta")
+    giro(ARTURO_MEMORIA="0", *())
+    uscita = giro()
+    if di("s-muta"):
+        rossi.append(f"SV32 lavoro fatto a memoria spenta: {uscita!r}")
+
+    # L'hook di avvio lo lancia da solo, senza la sessione che si apre.
+    dal(ieri - 3600)
+    for sid in ("s-hook-spenta", "s-hook-nuova"):
+        scritta(sid, "scrivi la scaletta del capitolo sette")
+    subprocess.run([BASH_VERO, str(lab.cl / "hooks" / "session-start.sh")],
+                   input=json.dumps({"session_id": "s-hook-nuova", "source": "startup", "cwd": str(lab.progetto)}),
+                   capture_output=True, text=True, encoding="utf-8", errors="replace", env=lab.env(), timeout=90,
+                   cwd=str(lab.progetto))
+    for _ in range(150):
+        if di("s-hook-spenta"):
+            break
+        time.sleep(0.1)
+    else:
+        rossi.append("SV31 session-start.sh: la sessione interrotta non è salvata dopo 15 secondi")
+    if di("s-hook-nuova"):
+        rossi.append("SV32 session-start.sh ha salvato la sessione che si apre")
     return rossi
 
 

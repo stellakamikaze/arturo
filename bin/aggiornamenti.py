@@ -1544,10 +1544,31 @@ def cmd_plugin(solo_verifica: bool = False) -> int:
     _rinnova_lucchetto()
     aggiorna = _claude("update", NOME_PLUGIN)
     if aggiorna.returncode != 0:
-        print(f"APPLICAZIONE NON PARTITA: claude plugin update non è riuscito "
-              f"({(aggiorna.stderr or aggiorna.stdout).strip()[:200]}). Non ho toccato niente.")
-        return 1
+        return _update_fallito(orsa, prima, tag, sha, (aggiorna.stderr or aggiorna.stdout).strip()[:200])
     return _controlla_installata(orsa, prima, tag, sha)
+
+
+def _update_fallito(orsa: Path, prima: dict, tag: str, sha: str, errore: str) -> int:
+    """`claude plugin update` è uscito con un errore, o ha superato il tempo: può aver già cambiato qualcosa, quindi
+    prima si guarda cosa c'è. Fino al 16/12/2026 qui si leggeva "Non ho toccato niente" senza controllare (#7598)."""
+    detto = f"APPLICAZIONE NON PARTITA: claude plugin update non è riuscito ({errore})."
+    versione = str(prima.get("version") or "di prima")
+    if installato(orsa) != prima:
+        # La versione nuova è arrivata intera, oppure quella di prima non torna: decide il controllo di sempre.
+        if installata_pulita(orsa) or _ripristina(orsa, prima) != "rimessa":
+            return _controlla_installata(orsa, prima, tag, sha)
+        detto += f" La versione nuova è arrivata a metà, e ho rimesso la versione {versione}."
+    elif not prima:
+        print(f"{detto} Arturo non risulta installato.")
+        return 1
+    else:
+        detto += f" La versione {versione} è ancora al suo posto."
+    cartella = Path(str(prima.get("installPath") or ""))
+    rotta = da_rimettere(orsa) if cartella.is_dir() else "la sua cartella non c'è più"
+    if rotta:
+        detto += f" Ma la copia non è più intera: {rotta}."
+    print(f"{detto} Rilancia /aggiorna più tardi.")
+    return 1
 
 
 def _controlla_installata(orsa: Path, prima: dict, tag: str, sha: str, rimessa: bool = False) -> int:
@@ -1641,9 +1662,14 @@ def _rimetti(orsa: Path, motivo: str, solo_verifica: bool) -> int:
         return 1
     tolto = _claude("uninstall", "--keep-data", NOME_PLUGIN, timeout=120)
     if tolto.returncode != 0:
-        _via_riserva(riserva)
-        print(f"APPLICAZIONE NON PARTITA: claude plugin uninstall non è riuscito "
-              f"({(tolto.stderr or tolto.stdout).strip()[:200]}). Non ho toccato niente.")
+        # Un uninstall fallito può aver già tolto la voce o dei file: si rimette la riserva e si rilegge (#7598).
+        errore = (tolto.stderr or tolto.stdout).strip()[:200]
+        if _rimetti_riserva(orsa, riserva, acceso) == "rimessa":
+            print(f"APPLICAZIONE NON PARTITA: claude plugin uninstall non è riuscito ({errore}). La copia di prima è al "
+                  "suo posto, con i file cambiati. Rilancia /aggiorna più tardi.")
+        else:
+            print(f"APPLICAZIONE NON PARTITA: claude plugin uninstall non è riuscito ({errore}), e la copia di prima non "
+                  f"è tornata accesa. Da un terminale: claude plugin enable {NOME_PLUGIN}")
         return 1
     messo = _claude("install", NOME_PLUGIN)
     if messo.returncode != 0:

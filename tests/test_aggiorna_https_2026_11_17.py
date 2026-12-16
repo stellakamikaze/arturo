@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AH01-AH13: /arturo:aggiorna passa dal classificatore e ripiega da solo su HTTPS (17/11/2026, #5880).
+"""AH01-AH14: /arturo:aggiorna passa dal classificatore e ripiega da solo su HTTPS (17/11/2026, #5880).
 
 Il 13/11 sul MacBook la chiave SSH non entrava su GitHub: Claude Code scaricava il catalogo via HTTPS da solo,
 ma `claude plugin install` e `update` usano git@github.com e fallivano (riprodotto il 17/11 con Claude Code
@@ -28,6 +28,7 @@ AH10 (rilievo n. 32) se la copia di prima non si può rimettere, toglie i permes
 Revisione con Astra del 13/12/2026 (#7523, M05):
 AH11 un install interrotto che lascia una cartella a metà: la copia di prima torna intera, e non si dice
      "rimessa" guardando solo che la cartella ci sia;
+AH14 un uninstall che esce con un errore dopo aver tolto la copia: torna la copia di prima, accesa (#7598, 16/12/2026);
 AH12 la copia di adesso non si riesce a mettere da parte (disco pieno): l'uninstall non parte;
 AH13 la copia di prima non si riesce a rimettere: la riserva resta sul disco e il messaggio dice dov'è.
 
@@ -49,8 +50,8 @@ import tempfile
 from pathlib import Path
 
 CASI = ["AH01", "AH02", "AH03", "AH04", "AH05", "AH06", "AH07", "AH08", "AH09", "AH10", "AH11",
-        "AH12", "AH13"]
-DISCRIMINANTI = ["AH01", "AH04", "AH05", "AH06", "AH07", "AH08", "AH09", "AH10", "AH11", "AH12", "AH13"]
+        "AH12", "AH13", "AH14"]
+DISCRIMINANTI = ["AH01", "AH04", "AH05", "AH06", "AH07", "AH08", "AH09", "AH10", "AH11", "AH12", "AH13", "AH14"]
 # Il frammento di prova di AH08 e AH10: due permessi larghi e una regola di blocco.
 FRAMMENTO = {"permissions": {"allow": ["Write", "Bash(cp:*)"], "defaultMode": "auto", "deny": ["Read(~/.ssh/**)"]}}
 REGOLA = "Arturo's own updater, unmodified"
@@ -279,7 +280,8 @@ def prova(repo: Path, solo: str = None) -> list:
                 return f"copia disattivata, permessi larghi rimasti: esito {esito}, {larghi(orsa)}, {uscita.getvalue()[-160:]!r}"
             return ""
 
-        def rimetti(nome: str, copia_presente: bool, a_meta: bool = False, copie_buone: int = 99):
+        def rimetti(nome: str, copia_presente: bool, a_meta: bool = False, copie_buone: int = 99,
+                    uninstall_rotto: bool = False):
             """_rimetti con install che fallisce sempre: (rc, uscita, orsa, cartella della copia, chiamate). Con a_meta
             l'install lascia una cartella incompleta; dopo copie_buone copie di cartelle il disco è pieno."""
             agg_r = copia_plugin(f"codice-{nome}")
@@ -301,6 +303,9 @@ def prova(repo: Path, solo: str = None) -> list:
                     shutil.rmtree(copia, ignore_errors=True)
                     elenco.write_text(json.dumps({"version": 2, "plugins": {}}), encoding="utf-8")
                     settings.get("enabledPlugins", {}).pop("arturo@arturo", None)
+                    if uninstall_rotto:  # ha già tolto tutto, poi esce con un errore
+                        (orsa / "settings.json").write_text(json.dumps(settings), encoding="utf-8")
+                        return subprocess.CompletedProcess(argomenti, 1, "", "tempo scaduto")
                 elif argomenti[0] == "enable":
                     settings.setdefault("enabledPlugins", {})["arturo@arturo"] = True
                 elif argomenti[0] == "install":
@@ -329,6 +334,15 @@ def prova(repo: Path, solo: str = None) -> list:
             finally:
                 shutil.copytree = vera
             return rc, uscita.getvalue(), orsa, copia, fatte
+
+        def ah14():
+            rc, testo, orsa, copia, fatte = rimetti("ah14", True, uninstall_rotto=True)
+            acceso = (json.loads((orsa / "settings.json").read_text(encoding="utf-8")).get("enabledPlugins") or {})
+            elenco = json.loads((orsa / "plugins" / "installed_plugins.json").read_text(encoding="utf-8"))["plugins"]
+            if rc != 1 or "install" in fatte or not (copia / "bin" / "x.py").is_file() or "arturo@arturo" not in elenco \
+                    or acceso.get("arturo@arturo") is not True or "Non ho toccato niente" in testo:
+                return f"uninstall fallito a metà: rc {rc}, chiamate {fatte}, voci {list(elenco)}, acceso {acceso}, {testo[-200:]!r}"
+            return ""
 
         def ah09():
             rc, testo, orsa, copia, fatte = rimetti("ah09", True)
@@ -397,6 +411,7 @@ VELENI = [
     ("AH10", "bin/aggiornamenti.py", "Per installarlo di nuovo, con la verifica della firma, da un terminale: {INSTALLA}",
      "Rilancia /aggiorna, o claude plugin install arturo@arturo."),
     ("AH10", "bin/aggiornamenti.py", 'Arturo adesso non è installato. {togli_impostazioni(orsa)} ', "Arturo adesso non è installato. "),
+    ("AH14", "bin/aggiornamenti.py", '        if _rimetti_riserva(orsa, riserva, acceso) == "rimessa":', "        if True:"),
     ("AH11", "bin/aggiornamenti.py", 'if percorso.is_dir() and _impronte(percorso) == riserva["impronte"]:',
      "if percorso.is_dir():"),
     ("AH12", "bin/aggiornamenti.py", "        togli_cartella(cartella)\n        raise\n",

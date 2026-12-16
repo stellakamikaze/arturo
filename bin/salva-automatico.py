@@ -37,12 +37,20 @@ lasciava niente (#7504).
 Un secondo giro della stessa sessione riscrive il suo handoff automatico: nessun doppione. Due giri insieme
 (un congedo da Volta ne lancia più d'uno) passano uno alla volta, con una chiave per sessione (#5784).
 
+Un computer spento di colpo non manda l'evento di chiusura: all'avvio dopo hooks/session-start.sh lancia --orfane, che
+cerca le trascrizioni degli ultimi 7 giorni senza un salvataggio, la più recente prima e al più 5 per avvio, e le salva
+con l'ora e la cartella che hanno dentro (#7598, 16/12/2026). Lascia stare le sessioni vive (<radice>/sessions/<pid>.json)
+e quelle già giudicate: ogni giro di questo script lascia un segno vuoto in cache/salvate/<id>, così un automatico passato
+a un'altra sessione o tolto dalla persona non torna. Il lavoro fatto prima del primo giro, o a memoria spenta, resta fuori.
+
 USO
   salva-automatico.py < json-dell-hook
+  salva-automatico.py --orfane [--sessione ID]   la sessione che si sta aprendo, da lasciare stare
   Solo per i banchi: --projects DIR (dove cercare il transcript se il JSON non lo dice).
 
 USCITA
-  una riga: "SALVATO: <percorso>" oppure "NIENTE: <motivo>". Exit 0 sempre, salvo uso sbagliato (2).
+  una riga: "SALVATO: <percorso>" oppure "NIENTE: <motivo>", una per sessione con --orfane. Exit 0 sempre, salvo uso
+  sbagliato (2).
 """
 from __future__ import annotations
 
@@ -63,7 +71,7 @@ from pathlib import Path
 QUI = Path(os.path.realpath(__file__)).parent
 sys.path.insert(0, str(QUI))
 sys.path.append(str(QUI.parent / "hooks"))
-from radici import SENZA_PROGETTO, radice_orsa  # noqa: E402
+from radici import SENZA_PROGETTO, processo_vivo, radice_orsa  # noqa: E402
 
 MARCA = "- Salvato: in automatico"
 # Un automatico che il /fine di un'altra sessione ha fatto suo (bin/fine-assorbi.py): qui non si riscrive.
@@ -76,6 +84,9 @@ MAX_SENZA_PROGETTO = 30
 MAX_FILE = 30
 CHIAVE_ATTESA = 60  # secondi che un giro aspetta la chiave della sessione tenuta da un altro giro
 CHIAVE_VECCHIA = 300  # una chiave più vecchia l'ha lasciata un giro morto: si toglie
+ORFANE_GIORNI = 7  # quanto indietro --orfane cerca le sessioni interrotte
+ORFANE_PER_GIRO = 5
+MARGINE_CHIUSURA = 30  # secondi: Claude Code può scrivere ancora nella trascrizione mentre si chiude
 # I comandi che non dicono cosa stavi facendo.
 COMANDI_MUTI = {"/clear", "/fine", "/exit", "/quit", "/compact", "/resume", "/model", "/config", "/status",
                 "/cost", "/help", "/login", "/logout", "/doctor", "/memory", "/permissions", "/context"}
@@ -616,6 +627,106 @@ def chiave_sessione(sid: str):
                 pass
 
 
+# --- le sessioni interrotte ------------------------------------------------------------------------------
+
+def segna(nome: str) -> None:
+    """Il segno vuoto di una sessione giudicata adesso, o ".dal": da quando --orfane guarda. Un file per sessione,
+    così due giri insieme non si pestano."""
+    try:
+        cartella = radice_orsa() / "cache" / "salvate"
+        cartella.mkdir(parents=True, exist_ok=True)
+        (cartella / nome).touch()
+    except OSError:
+        pass
+
+
+def giudicata(sid: str, ora: float) -> bool:
+    """La sessione è già passata di qui dopo l'ultima scrittura della sua trascrizione (ora)."""
+    try:
+        return (radice_orsa() / "cache" / "salvate" / sid).stat().st_mtime + MARGINE_CHIUSURA >= ora
+    except OSError:
+        return False
+
+
+def avvii(pid: list) -> dict:
+    """{pid: ora di avvio} in UTC, nella forma del campo procStart di Claude Code. Vuoto dove ps non c'è (Windows)."""
+    if not pid or os.name == "nt":
+        return {}
+    try:
+        r = subprocess.run(["ps", "-o", "pid=,lstart=", "-p", ",".join(map(str, pid))], capture_output=True, text=True,
+                           timeout=15, env={**os.environ, "TZ": "UTC", "LC_ALL": "C"})
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    return {int(p[0]): p[1:] for p in map(str.split, r.stdout.splitlines()) if len(p) == 6 and p[0].isdigit()}
+
+
+def sessioni_vive(cartella: Path) -> set:
+    """Gli id delle sessioni aperte. Dopo uno spegnimento i file <pid>.json restano, e il loro numero può essere di un
+    altro programma: se l'ora di avvio si legge da tutte e due le parti ed è diversa, la sessione non è viva."""
+    aperte = []
+    for f in cartella.glob("*.json"):
+        try:
+            d = json.loads(f.read_text(encoding="utf-8"))
+            pid, sid = int(d.get("pid") or f.stem), str(d.get("sessionId") or "")
+        except (OSError, ValueError, TypeError, AttributeError):
+            continue
+        if sid and processo_vivo(pid):
+            aperte.append((pid, sid, str(d.get("procStart") or "").split()))
+    ore = avvii([pid for pid, _, _ in aperte])
+    return {sid for pid, sid, detto in aperte if len(detto) != 5 or ore.get(pid, detto) == detto}
+
+
+def cartella_della_sessione(transcript: Path) -> str:
+    """L'ultima cartella di lavoro scritta nella trascrizione."""
+    cwd = ""
+    for r in righe(transcript):
+        cwd = str(r.get("cwd") or "") or cwd
+    return cwd
+
+
+def salva_orfane(projects: str, corrente: str) -> int:
+    sessioni, cartella = radice_orsa() / "sessions", radice_orsa() / "cache" / "salvate"
+    if not sessioni.is_dir():  # senza, una sessione aperta sembrerebbe interrotta
+        print("NIENTE: non so quali sessioni sono aperte")
+        return 0
+    adesso = time.time()
+    try:
+        dal = (cartella / ".dal").stat().st_mtime
+    except OSError:
+        segna(".dal")
+        print("NIENTE: primo giro, da adesso in poi")
+        return 0
+    trovate = []
+    for p in glob.glob(os.path.join(projects, "*", "*.jsonl")):
+        try:
+            ora = os.stat(p).st_mtime
+        except OSError:
+            continue
+        if ora > max(dal, adesso - ORFANE_GIORNI * 86400):
+            trovate.append((ora, p))
+    vive, salvate = sessioni_vive(sessioni) | {corrente}, 0
+    for ora, p in sorted(trovate, reverse=True):
+        sid = Path(p).stem
+        if sid in vive or giudicata(sid, ora):
+            continue
+        with chiave_sessione(sid):
+            segna(sid)
+            salva_sessione(sid, Path(p), {"cwd": cartella_della_sessione(Path(p))},
+                           dt.datetime.fromtimestamp(ora))
+        salvate += 1
+        if salvate == ORFANE_PER_GIRO:
+            break
+    for segno in cartella.glob("[!.]*"):
+        try:
+            if segno.stat().st_mtime < adesso - (ORFANE_GIORNI + 1) * 86400:
+                segno.unlink()
+        except OSError:
+            continue
+    if not salvate:
+        print("NIENTE: nessuna sessione interrotta")
+    return 0
+
+
 def main(argv: list) -> int:
     for flusso in (sys.stdout, sys.stderr):
         try:
@@ -624,6 +735,8 @@ def main(argv: list) -> int:
             pass
     parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument("--projects", default=str(radice_orsa() / "projects"))
+    parser.add_argument("--orfane", action="store_true")
+    parser.add_argument("--sessione", default="")
     parser.add_argument("-h", "--help", action="store_true")
     a, resto = parser.parse_known_args(argv)
     if a.help:
@@ -632,17 +745,20 @@ def main(argv: list) -> int:
     if resto:
         print(f"salva-automatico: argomento sconosciuto: {resto[0]}", file=sys.stderr)
         return 2
+    mm = carica("melchior_match", QUI.parent / "hooks" / "melchior_match.py")
+    spenta = mm is not None and hasattr(mm, "memoria_accesa") and not mm.memoria_accesa()
+    if a.orfane and not spenta:
+        return salva_orfane(a.projects, a.sessione)
+    if spenta:
+        segna(".dal")  # il lavoro fatto a memoria spenta non si salva nemmeno dopo, quando torna accesa
+        print("NIENTE: memoria spenta")
+        return 0
     try:
         dati = json.loads(sys.stdin.read() or "{}")
     except ValueError:
         dati = {}
     if not isinstance(dati, dict):
         dati = {}
-
-    mm = carica("melchior_match", QUI.parent / "hooks" / "melchior_match.py")
-    if mm is not None and hasattr(mm, "memoria_accesa") and not mm.memoria_accesa():
-        print("NIENTE: memoria spenta")
-        return 0
     sid = str(dati.get("session_id") or "")
     transcript = Path(str(dati.get("transcript_path") or ""))
     if sid and not transcript.is_file():
@@ -652,11 +768,13 @@ def main(argv: list) -> int:
         print("NIENTE: id di sessione o transcript assente")
         return 0
     with chiave_sessione(sid):
+        segna(sid)
         return salva_sessione(sid, transcript, dati)
 
 
-def salva_sessione(sid: str, transcript: Path, dati: dict) -> int:
-    """Cerca l'handoff della sessione e scrive il suo automatico: il tratto che gira sotto la chiave."""
+def salva_sessione(sid: str, transcript: Path, dati: dict, quando: dt.datetime | None = None) -> int:
+    """Cerca l'handoff della sessione e scrive il suo automatico: il tratto che gira sotto la chiave. L'ora
+    dell'handoff è adesso, o quando la sessione si è interrotta."""
     letto = leggi_transcript(transcript)
     # L'handoff di /fine più recente della sessione, e l'automatico se è venuto dopo. Un /fine a metà non
     # chiude la sessione: fino al 22/11/2026 il lavoro venuto dopo si perdeva (A5, revisione del 20/11).
@@ -706,7 +824,7 @@ def salva_sessione(sid: str, transcript: Path, dati: dict) -> int:
     scanner = carica("memory_write_scanner", QUI.parent / "hooks" / "memory-write-scanner.py")
     richieste = ["/setup (quello che vi siete detti lì non è copiato)" if r == SETUP else sicura(r, scanner)
                  for r in da_salvare[-MAX_RICHIESTE:]]
-    adesso = dt.datetime.now().replace(second=0, microsecond=0)
+    adesso = (quando or dt.datetime.now()).replace(second=0, microsecond=0)
     try:
         import contesto
         cartella_h = contesto.cartella_handoff(s)  # quella che il progetto ha già, anche "abc-12.34" (#7519)

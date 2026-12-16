@@ -44,6 +44,9 @@ async function main() {
     cli("aggiungi", "Due", "--progetto", "p");
     cli("aggiungi", "Scegliere la sala", "--progetto", "p", "--chi", "decidi");
     cli("aggiungi", "Quattro", "--progetto", "p");
+    // Un progetto dove ogni todo aspetta un todo di un altro progetto: non ha un prossimo passo (#7598, 16/12/2026).
+    cli("aggiungi", "Stampare la locandina", "--progetto", "attesa");
+    cli("dopo", "5", "1");
 
     srv = spawn(PYTHON, [path.join(REPO, "bin", "arturo"), "web", "--non-aprire", "--porta", "0"], { env, cwd: home });
     FIGLI.push(srv);
@@ -118,10 +121,14 @@ async function main() {
     await cdp("Page.enable");
     await cdp("Page.navigate", { url });
     // 0. Il tavolo: "Da dove partirei", un foglio per il progetto, il foglio apre il progetto.
-    controlla(await finche(`!!document.querySelector('.foglio .foglio-nome a')`, 10000), "il tavolo non mostra il foglio del progetto");
+    controlla(await finche(`!!document.querySelector('.foglio .foglio-nome a[data-progetto="attesa"]')`, 10000), "il tavolo non mostra il foglio del progetto");
+    const fermo = await valuta(`(function () { var f = document.querySelector('.foglio a[data-progetto="attesa"]').closest(".foglio");
+      return [!!f.querySelector(".foglio-prossimo"), (f.querySelector(".foglio-quieto") || {}).textContent, f.querySelector(".foglio-altri") ? f.querySelector(".foglio-altri").textContent : ""].join(" | "); })()`);
+    controlla(/^false \| Tutto in attesa/.test(fermo) && fermo.indexOf("Stampare la locandina") !== -1 && fermo.indexOf("aspetta #1") !== -1,
+      `un progetto tutto in attesa mostra un prossimo passo: ${JSON.stringify(fermo)}`);
     const daDove = await valuta(`(document.getElementById("da-dove-titolo") || {}).textContent || ""`);
     controlla(daDove.indexOf("Uno") !== -1, `"Da dove partirei" non sceglie il primo todo della persona: ${JSON.stringify(daDove)}`);
-    await valuta(`document.querySelector('.foglio .foglio-nome a').click(); true`);
+    await valuta(`document.querySelector('.foglio .foglio-nome a[data-progetto="p"]').click(); true`);
     controlla(await finche(`document.getElementById("titolo").textContent === "p" && !!document.querySelector('.todo[data-id="4"]')`, 10000),
       "il foglio non apre la pagina del progetto");
     // Il dettaglio: storia e note lette da /api/todo, Indietro torna al progetto.
