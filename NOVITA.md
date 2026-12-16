@@ -13,6 +13,18 @@ modo di lavorare.
 
 ---
 
+## 2026-12-16 — Con la sandbox accesa, /aggiorna funziona e /fine non si ferma
+
+**Cosa cambia**:
+- Su Mac, con la sandbox dei comandi accesa, `/aggiorna` restava chiuso dentro e non raggiungeva GitHub. Ora `/setup`
+  scrive una regola che lascia uscire solo il comando che controlla e installa la versione firmata. Se hai già fatto
+  `/setup`, rilancialo una volta.
+- `/fine` salva una nota in memoria senza far comparire la richiesta di permesso.
+
+**Il principio**: una protezione che ferma gli aggiornamenti tiene il computer indietro. L'apertura è una sola e stretta.
+
+**A chi serve**: a chi usa Arturo su Mac, Linux o WSL2 con la sandbox accesa.
+
 ## 2026-12-16 — Cambiare sessione costa meno
 
 **Cosa cambia**:
