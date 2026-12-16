@@ -8,7 +8,7 @@
 #   - a ogni tag di rilascio v*, e a mano (Actions, "Run workflow"), --rilascio: il giro completo, diviso in
 #     4 parti per sistema (24/11/2026: Windows 109 minuti, Mac 93 su un computer solo). Ogni parte fa i suoi
 #     lavori (tests/esegui_gate.py --parte, pesi in tests/gate-pesi.json); server, shell, js e audit la parte 1.
-#     Al push su dev (1/12/2026, tests/matrice_gate.py): Linux in una parte, Windows in 2, il Mac in una solo se
+#     Al push su dev (16/12/2026, tests/matrice_gate.py): Linux in 2 parti, Windows in 3, il Mac in una solo se
 #     il push tocca un file del Mac. La coda dei Mac di GitHub fermava il giro anche 15 minuti per poi annullarlo.
 #     I veleni oltre 120 secondi aspettano il gate del rilascio (tests/esegui_gate.py, VELENO_PESANTE);
 #   - ogni notte, --rilascio su Linux con l'ultima versione di Claude Code (revisione del 4/12/2026, rilievo

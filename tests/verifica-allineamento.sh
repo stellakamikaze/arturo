@@ -211,7 +211,6 @@ BANCHI=(
   test_strati_2026_11_02.py
   test_impacchetta_2026_11_03.py
   test_lavoro_proprio_2026_10_31.py
-  test_gate_lucchetto_2026_10_31.py
   test_revisione_2026_11_01.py
   test_segnalazioni_2026_11_02.py
   test_monitor_ponti_2026_11_02.py
@@ -394,6 +393,8 @@ BANCHI=(
 # Sotto carico questi danno rossi che da soli passano (T22, SM04: il motivo del lucchetto, #4360) o
 # aprono il browser: girano dopo i lavori in parallelo, uno alla volta.
 IN_FILA=(
+  # INSTABILE su Windows col giro a un lavoro per processore (16/12/2026): misura attese fra processi.
+  test_gate_lucchetto_2026_10_31.py
   test_todo.py
   test_catena_2026_11_03.py
   test_pannello.py
@@ -943,7 +944,7 @@ VELENI=(
 
 # Banchi, controprove e veleni girano in parallelo e tutti, anche dopo un rosso: un giro dice ogni rosso
 # (3/11/2026: 22 minuti in fila su un Mac, cinque giri per il rilascio 0.2.0). ARTURO_GATE_LAVORI
-# sceglie quanti worker; il default è metà dei core, al massimo 4.
+# sceglie quanti worker; il default è uno per processore, fino a 8.
 ESITO=0
 python3 -B "$ROOT/tests/esegui_gate.py" esegui --root "$ROOT" --fixture "$FIXTURE/lavori" $PARZIALE_MODO $RILASCIO \
   ${ARTURO_GATE_LAVORI:+--lavori "$ARTURO_GATE_LAVORI"} ${PARTE:+--parte "$PARTE"} --py38 "$PY38" --elenchi \

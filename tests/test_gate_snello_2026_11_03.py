@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GS01-GS24: il gate snello (3/11/2026), cioè tests/esegui_gate.py che fa girare i lavori del gate in parallelo.
+"""GS01-GS25: il gate snello (3/11/2026), cioè tests/esegui_gate.py che fa girare i lavori del gate in parallelo.
 
 GS01 un lavoro rosso non ferma gli altri: due rossi in liste diverse (un banco e una controprova) escono
      tutti e due nel rapporto, i verdi girano lo stesso e l'esecutore esce 1.
@@ -61,6 +61,9 @@ GS23 senza ARTURO_GATE_BASE --toccati parte dal merge-base con origin/dev (5/12/
 GS24 con --toccati una controprova gira solo se è cambiato il banco, un modulo di tests/ che importa o la sua riga
      in verifica-allineamento.sh: un cambio al codice provato la lascia al rilascio, e la riga lo dice. Il banco
      gira lo stesso. Con --rilascio la controprova torna (12/12/2026, #7503).
+GS25 un lavoro rosso nel giro insieme si ripete da solo: se passa esce come INSTABILE, col suo errore, e il gate è
+     verde; un rosso vero resta rosso (GS01). Su una macchina senza tempi l'ordine segue tests/gate-pesi.json, e i
+     lavori insieme sono uno per processore, fino a 8 (16/12/2026: sul Mac di GitHub erano uno, 65 minuti).
 
 Ogni caso gira su un repository finto con banchi finti, così misura l'esecutore e non i banchi veri.
 Con --avvelena girano tre esecutori rotti. Uno ignora il codice d'uscita dei lavori: GS01 e GS04 devono
@@ -121,10 +124,17 @@ BANCHI["sito.py"] = (
     "try:\n    import gs11_modulo  # noqa: F401\n    visto = True\nexcept ImportError:\n    visto = False\n"
     "Path(os.environ['GS_OUT'], 'sito.json').write_text(json.dumps("
     "{'visto': visto, 'base': os.environ.get('PYTHONUSERBASE'), 'vera': os.environ.get('ARTURO_GATE_HOME_VERA')}))\n")
+BANCHI["instabile.py"] = (
+    "import os, sys\nfrom pathlib import Path\nsegno = Path(os.environ['GS_OUT'], 'gia')\n"
+    "if segno.exists():\n    print('PASS')\n    sys.exit(0)\n"
+    "segno.write_text('x')\nprint('ROTTO-CARICO')\nsys.exit(1)\n")
 BANCHI["aiuto.py"] = "VALORE = 1\n"
 BANCHI["usa_aiuto.py"] = "import aiuto\nprint('PASS', aiuto.VALORE)\n"
 SALTO = "        if not rilascio and x.impronta and impronte.get(x.id) == x.impronta:\n"
 VELENI = (
+    (("GS25",), "    for x in [x for x in paralleli if x.rosso]:\n", "    for x in []:\n"),
+    (("GS25",), "{**leggi_pesi(root), **tempi}", "tempi"),
+    (("GS25",), "max(1, min(8, os.cpu_count() or 2))", "max(1, min(4, (os.cpu_count() or 2) // 2))"),
     (("GS01", "GS04"), "        lavoro.rosso = p.returncode != 0\n", "        lavoro.rosso = False\n"),
     (("GS05", "GS06", "GS07"), SALTO, "        if True:\n"),
     (("GS05",), SALTO, "        if False:\n"),
@@ -741,11 +751,29 @@ def test_gs24(esecutore: Path) -> None:
         assert fatti == [banco, contro], f"GS24 riga nuova negli elenchi e la controprova non gira: {fatti} {uscita[-300:]!r}"
 
 
+def test_gs25(esecutore: Path) -> None:
+    with tempfile.TemporaryDirectory() as t:
+        lab = Lab(Path(t), esecutore)
+        r = lab.esegui("--lavori", "2", "--banchi", "instabile.py", "ok_a.py", env={"GS_OUT": t})
+        assert r.returncode == 0 and "INSTABILE banco:instabile.py" in r.stdout and "ROTTO-CARICO" in r.stdout \
+            and "rossi=0 instabili=1" in r.stdout, f"GS25 un rosso da carico non si ripete da solo: {r.returncode} {r.stdout[-400:]!r}"
+        (lab.root / "tests" / "gate-pesi.json").write_text(json.dumps({"banco:ok_b.py": 50}), encoding="utf-8")
+        lab.tempi().unlink()
+        r = lab.esegui("--lavori", "1", "--banchi", "ok_a.py", "ok_b.py")
+        assert ordine(r.stdout) == ["banco:ok_b.py", "banco:ok_a.py"], f"GS25 senza tempi i pesi non contano: {r.stdout!r}"
+        # Nove lavori, così il tetto è il numero di processori o 8.
+        banchi = ["ok_a.py", "ok_b.py", "usa_aiuto.py"]
+        r = lab.esegui("--banchi", *banchi, "--veleni", *banchi, "--in-fila", "aiuto.py", "--py38", sys.executable,
+                       "--banchi-py38", *banchi)
+        attesi = min(8, os.cpu_count() or 2)
+        assert f"worker={attesi} " in r.stdout, f"GS25 i lavori insieme non sono {attesi}: {r.stdout[-300:]!r}"
+
+
 TESTS = {"GS01": test_gs01, "GS02": test_gs02, "GS03": test_gs03, "GS04": test_gs04, "GS05": test_gs05,
          "GS06": test_gs06, "GS07": test_gs07, "GS08": test_gs08, "GS09": test_gs09, "GS10": test_gs10,
          "GS11": test_gs11, "GS12": test_gs12, "GS13": test_gs13, "GS14": test_gs14, "GS15": test_gs15,
          "GS16": test_gs16, "GS17": test_gs17, "GS18": test_gs18, "GS19": test_gs19, "GS20": test_gs20,
-         "GS21": test_gs21, "GS22": test_gs22, "GS23": test_gs23, "GS24": test_gs24}
+         "GS21": test_gs21, "GS22": test_gs22, "GS23": test_gs23, "GS24": test_gs24, "GS25": test_gs25}
 
 
 def avvelena(repo: Path) -> None:

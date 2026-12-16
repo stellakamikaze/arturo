@@ -216,7 +216,7 @@ def base_utente(interprete: str = sys.executable) -> Dict[str, str]:
     return _BASI_UTENTE[interprete]
 
 
-def esegui_uno(lavoro: Lavoro, w: Worker, root: Path, py38: str) -> None:
+def esegui_uno(lavoro: Lavoro, w: Worker, root: Path, py38: str, prefisso: str = "") -> None:
     inizio = time.monotonic()
     try:
         p = subprocess.run(lavoro.comando(w, root, py38), env=w.env(), cwd=str(w.dir), capture_output=True,
@@ -229,7 +229,7 @@ def esegui_uno(lavoro: Lavoro, w: Worker, root: Path, py38: str) -> None:
         lavoro.log, lavoro.rosso = f"non partito: {type(e).__name__} {e}", True
     lavoro.secondi = time.monotonic() - inizio
     esito = "ROSSO" if lavoro.rosso else "OK"
-    print(f"{esito:5} {lavoro.secondi:6.1f}s  {lavoro.id}", flush=True)
+    print(f"{prefisso}{esito:5} {lavoro.secondi:6.1f}s  {lavoro.id}", flush=True)
 
 
 def cartella_comune(root: Path) -> Path:
@@ -651,10 +651,12 @@ def esegui(a: argparse.Namespace) -> int:
     if saltate:
         print(f"CONTROPROVE IN CACHE: {saltate} saltate, banco, fonti e base come all'ultima verde"
               " (--rilascio le rifà tutte)", flush=True)
+    # Su una macchina nuova (la CI) i tempi dell'ultimo giro non ci sono: valgono i pesi del repository (16/12/2026).
     tempi = leggi_tempi(f_tempi)
-    # Prima i più lunghi: l'ultimo lavoro lungo partito tardi allunga tutto il giro. Senza tempi, l'ordine
-    # delle liste (sort stabile).
-    paralleli.sort(key=lambda x: -tempi.get(x.id, 0.0))
+    attesi = {**leggi_pesi(root), **tempi}
+    # Prima i più lunghi: l'ultimo lavoro lungo partito tardi allunga tutto il giro. Senza tempi né pesi,
+    # l'ordine delle liste (sort stabile).
+    paralleli.sort(key=lambda x: -attesi.get(x.id, 0.0))
     n = max(1, min(a.lavori, len(paralleli) or 1))
     workers = [Worker(fixture, i) for i in range(n)]
     inizio = time.monotonic()
@@ -677,6 +679,16 @@ def esegui(a: argparse.Namespace) -> int:
         t.start()
     for t in fili:
         t.join()
+    # Un rosso del giro insieme può venire dal carico degli altri lavori: si ripete una volta, da solo. Un guasto
+    # vero cade anche lì; uno passato si nomina, perché un banco che cade sotto carico va corretto o messo IN_FILA.
+    instabili = []
+    for x in [x for x in paralleli if x.rosso]:
+        primo = x.log
+        esegui_uno(x, workers[0], root, a.py38, "DA SOLO ")
+        if not x.rosso:
+            instabili.append(x)
+            coda_log = "\n".join(primo.rstrip().splitlines()[-RIGHE_ROSSO:])
+            print(f"INSTABILE {x.id}: rosso insieme agli altri, verde da solo\n{coda_log}", flush=True)
     for x in in_fila:
         esegui_uno(x, workers[0], root, a.py38)
 
@@ -712,7 +724,7 @@ def esegui(a: argparse.Namespace) -> int:
     for x in tutti:
         conta[x.tipo] = conta.get(x.tipo, 0) + 1
     riepilogo = " ".join(f"{k}={v}" for k, v in sorted(conta.items()))
-    print(f"\nLAVORI: {riepilogo} worker={n} parte={parte}/{parti} rossi={len(rossi)} controprove saltate={saltate}"
+    print(f"\nLAVORI: {riepilogo} worker={n} parte={parte}/{parti} rossi={len(rossi)} instabili={len(instabili)} controprove saltate={saltate}"
           f" in {time.monotonic() - inizio:.0f}s"
           + (" PARZIALE (solo i rossi del giro prima: non vale per un rilascio)" if a.rossi else "")
           + (" PARZIALE (solo i lavori dei file cambiati: non vale per un rilascio)" if a.toccati else ""))
@@ -732,7 +744,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     e = sub.add_parser("esegui")
     e.add_argument("--root", required=True)
     e.add_argument("--fixture", required=True)
-    e.add_argument("--lavori", type=int, default=max(1, min(4, (os.cpu_count() or 2) // 2)))
+    e.add_argument("--lavori", type=int, default=max(1, min(8, os.cpu_count() or 2)),
+                   help="quanti lavori insieme: uno per processore, fino a 8 (fino al 16/12/2026 metà, al massimo 4)")
     e.add_argument("--rossi", action="store_true")
     e.add_argument("--toccati", action="store_true")
     e.add_argument("--rilascio", action="store_true")
