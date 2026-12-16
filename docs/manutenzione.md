@@ -198,7 +198,7 @@ Una modifica è pronta per il rilascio quando passano tutte e quattro le cose:
      verify-tag "plugin-$V"
    SHA=$(git -C ../arturo-plugin rev-parse HEAD)
    git worktree add ../arturo-catalogo catalogo    # la prima volta: --orphan -b catalogo, come sopra
-   python3 bin/impacchetta.py --catalogo ../arturo-catalogo --tag "plugin-$V" --sha "$SHA"
+   python3 bin/impacchetta.py --catalogo ../arturo-catalogo --tag "plugin-$V" --sha "$SHA"   # più la grafica, sotto
    git -C ../arturo-catalogo commit -am "catalogo: plugin-$V"
    python3 bin/impacchetta.py --verifica ../arturo-plugin --firmato && git push origin plugin "plugin-$V" catalogo
    ```
@@ -209,6 +209,23 @@ Una modifica è pronta per il rilascio quando passano tutte e quattro le cose:
    Con `--firma` il pacchetto nasce dal tag `$V` con `git archive`, non dall'albero di lavoro: un file non
    salvato o una modifica di un'altra sessione non entrano nel MANIFEST firmato (finding 112). Il push parte
    solo dopo `verify-tag` del tag del plugin e la verifica del pacchetto con la firma obbligatoria.
+
+   **Il plugin della grafica** (`arturo-grafica`, #7545) ha un ramo suo, `grafica`, e tag `grafica-vN.N.N`. Esce solo quando
+   cambiano `skills/anatomy` o `skills/diagram-design`, con il numero del rilascio di Arturo di quel giorno, prima del
+   catalogo. La prima volta è obbligatorio: senza, `--catalogo` si ferma, perché chi aggiorna resterebbe senza le due skill.
+
+   ```bash
+   git worktree add ../arturo-grafica grafica      # la prima volta: git worktree add --orphan -b grafica ../arturo-grafica
+   python3 bin/impacchetta.py --plugin grafica --uscita ../arturo-grafica --versione "$V" --firma "$CHIAVE"
+   git -C ../arturo-grafica add -A && git -C ../arturo-grafica commit -m "Grafica $V"
+   git -C ../arturo-grafica -c gpg.format=ssh -c user.signingkey="$CHIAVE" tag -s "grafica-$V" -m "Arturo $V, grafica"
+   git -C ../arturo-grafica -c gpg.format=ssh -c gpg.ssh.allowedSignersFile="$PWD/firme/rilasci.allowed_signers" \
+     verify-tag "grafica-$V"
+   python3 bin/impacchetta.py --verifica ../arturo-grafica --firmato && git push origin grafica "grafica-$V"
+   ```
+
+   Poi al comando `--catalogo` aggiungi `--tag-grafica "grafica-$V" --sha-grafica "$(git -C ../arturo-grafica rev-parse HEAD)"`.
+   Senza le due opzioni il catalogo tiene la grafica che indica già.
 
    L'ordine conta: prima il tag firmato del plugin, poi il catalogo che lo indica. Un catalogo che
    indica un tag senza firma, o uno sha diverso da quello del tag, ferma tutti con "possibile

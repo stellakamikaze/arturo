@@ -387,6 +387,8 @@ BANCHI=(
   test_permessi.py
   # arturo aggiunte, i permessi della modalità auto a gruppi (16/12/2026, #7545): AG01-AG14.
   test_aggiunte.py
+  # Il plugin a parte con anatomy e diagram-design (16/12/2026, #7545): GR01-GR10.
+  test_grafica.py
   # arturo browser, la mappa dei profili Chrome (11/12/2026, #5692): BR01-BR06.
   test_browser.py
 )
@@ -788,6 +790,8 @@ BASELINE=(
   "test_browser.py 7339930"
   # Le aggiunte (16/12/2026, #7545): senza bin/aggiunte.py AG01-AG14 rossi. 5c714dd, il dev prima.
   "test_aggiunte.py 5c714dd"
+  # La grafica in un plugin a parte (16/12/2026, #7545): senza bin/plugin_aggiunti.py GR01-GR10 rossi.
+  "test_grafica.py 576d0f1"
 )
 
 # I veleni dei banchi che li hanno: una copia del repository rotta nel punto sorvegliato deve far

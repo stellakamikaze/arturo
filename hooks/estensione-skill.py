@@ -33,7 +33,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(os.path.realpath(__file__)).parent))
-from radici import in_orsa, radice_arturo, radice_orsa  # noqa: E402
+from radici import PLUGIN_GRAFICA, SKILL_GRAFICA, in_orsa, radice_arturo, radice_orsa  # noqa: E402
 
 LIMITE = 6000
 LIMITE_SEZIONE = 1500
@@ -48,6 +48,9 @@ BRIEF = {"prompt-master"}
 
 def nome_di_arturo(skill: str) -> str | None:
     """Il nome della skill di Arturo chiamata, o None se è di qualcun altro."""
+    grafica = skill[len(PLUGIN_GRAFICA) + 1:] if skill.startswith(PLUGIN_GRAFICA + ":") else skill
+    if grafica in SKILL_GRAFICA:
+        return grafica  # col plugin stanno in un plugin a parte (#7545): qui la cartella non c'è
     if skill.startswith("arturo:"):
         skill = skill[len("arturo:"):]
     elif ":" in skill:
