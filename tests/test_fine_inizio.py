@@ -1515,6 +1515,9 @@ def test_f29(repo: Path) -> None:
                   "arturo memoria igiene", "--se-dovuta", "solo nel fine completo"):
         assert pezzo in fase8, f"F29 la FASE 8 di /fine non dice {pezzo!r}"
     assert "Chiede il sì** per una nota nuova" not in fine, "F29 /fine chiede ancora il sì per una nota nuova"
+    assert "<<'NOTA'" not in fase8 and '--testo "' in fase8, "F29 la nota torna a un heredoc, che chiede il permesso (#7589)"
+    aggiorna = (repo / "commands" / "aggiorna.md").read_text(encoding="utf-8")
+    assert "plugin --verifica\n```" in aggiorna, "F29 /aggiorna accoda altro alla verifica, che resta nel sandbox (#7591)"
     chiusura = fine[fine.index("## Chiusura"):]
     for pezzo in ("arturo memoria ricordate --annuncia", "togli N", "arturo memoria togli N", "non nel giro che ruota"):
         assert pezzo in chiusura, f"F29 la Chiusura di /fine non dice {pezzo!r}"

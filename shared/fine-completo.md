@@ -200,11 +200,11 @@ persona (la sua voce sta in `~/.claude/personale/humanizer.md`, la propone la sk
 aggiornato in una nota che esiste. **Una nota nuova la salva senza chiedere**, e la chiusura la annuncia:
 
 ```bash
-python3 ~/.claude/bin/arturo memoria nota --tipo feedback --nome <nome-della-nota> --descrizione "<una riga>" <<'NOTA'
-<il fatto, con **Why:** e **How to apply:** se è un feedback>
-NOTA
+python3 ~/.claude/bin/arturo memoria nota --tipo feedback --nome <nome-della-nota> --descrizione "<una riga>" --testo "<il fatto, con **Why:** e **How to apply:** se è un feedback>"
 ```
 
+- Una chiamata Bash per nota, su una riga sola: con un heredoc, o due note insieme, Claude Code chiede il permesso e la
+  chiusura si ferma (#7589). Nel testo niente virgolette doppie, `$` o apici rovesciati: la shell li interpreta.
 - `--tipo` è `user`, `feedback`, `project` o `reference`. Il nome è in minuscolo coi trattini.
 - Exit 6: la nota c'è già, aggiorna quella. Exit 5: un segreto o un'istruzione nascosta, riscrivi senza.
   Exit 7: una nota di voce che prende un'altra persona come modello, non la salvi. Exit 4: memoria spenta,

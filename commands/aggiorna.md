@@ -41,8 +41,11 @@ grezzo incollato senza spiegazione.
 ## Passo 0 — Plugin o copia in ~/.claude
 
 ```bash
-python3 ~/.claude/bin/aggiornamenti.py plugin --verifica; echo "rc=$?"
+python3 ~/.claude/bin/aggiornamenti.py plugin --verifica
 ```
+
+Lancia il comando da solo, senza niente in coda: con `; echo` una regola della persona che lo fa girare fuori dal sandbox
+non combacia più, e la rete resta chiusa (#7591). Sotto, `rc` è il codice d'uscita che riporta il tool Bash: senza errore è 0.
 
 Se Arturo è installato come **plugin** (`rc` 0, 1, 3 o 4), segui solo questo passo e salta il resto, `indietro` e
 `personale` compresi. Con `rc=5` è una copia in `~/.claude`: leggi per intero `~/.claude/shared/aggiorna-clone.md` e
