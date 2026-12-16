@@ -50,6 +50,19 @@ RADICE = os.path.dirname(QUI)
 sys.path.insert(0, QUI)
 import nel_processo  # noqa: E402  esegue un hook come __main__, dal bytecode in cache
 
+# Su Windows un programma da console lanciato da un processo senza console apre una finestra di Terminale: la
+# voce `sfondo` gira così, e il 16/12/2026 il claude del titolo della sessione ne apriva una sullo schermo. Gli
+# hook girano in questo processo, quindi ogni loro figlio nasce con CREATE_NO_WINDOW; DETACHED_PROCESS si toglie
+# perché lo annulla. Stesso rimedio di bin/aggiornamenti.py (FW05).
+if os.name == "nt":
+    class _SenzaFinestra(subprocess.Popen):
+        def __init__(self, *args, **kw):
+            flag = (kw.get("creationflags") or 0) & ~0x00000008  # DETACHED_PROCESS
+            kw["creationflags"] = flag | 0x08000000  # CREATE_NO_WINDOW
+            super().__init__(*args, **kw)
+
+    subprocess.Popen = _SenzaFinestra
+
 EDIT = "Edit|MultiEdit|Write|NotebookEdit"
 WEB_EGRESS = ("WebFetch|mcp__jina__.*|mcp__tavily__.*|mcp__playwright__browser_navigate|"
               "mcp__playwright-ff__browser_navigate|mcp__claude-in-chrome__navigate|"

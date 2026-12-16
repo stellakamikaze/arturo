@@ -17,6 +17,9 @@ FW03 hooks/statusline.js non lancia con detached: true (review del 7/11/2026, fi
      Windows i lanci staccati della barra usano detached: false, cioè CREATE_NO_WINDOW.
 FW04 la barra non moltiplica i git status appesi (finding 59): con un git finto che dorme e la cache
      invecchiata a mano, quattro giri della barra lasciano vivo un solo git. Su Windows si salta.
+FW05 hooks/hub.py fa nascere ogni figlio con CREATE_NO_WINDOW e senza DETACHED_PROCESS (16/12/2026): il claude
+     del titolo della sessione, lanciato dalla voce `sfondo`, apriva una finestra di Terminale. Su Windows si
+     leggono i flag veri di CreateProcess, altrove il testo. Non è nella controprova: efaa296 non ha hub.py.
 
 Sulla base efaa296 (dev prima della correzione) sono rossi FW01, FW02, FW03 e FW04.
 """
@@ -36,7 +39,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from salti_windows import attesi_senza_salti, dichiara  # noqa: E402
 
-CASI = ["FW01", "FW02", "FW03", "FW04"]
+CASI = ["FW01", "FW02", "FW03", "FW04", "FW05"]
 DISCRIMINANTI = ["FW01", "FW02", "FW03", "FW04"]
 LANCI = ["bin/aggiornamenti.py", "bin/telemetria.py", "hooks/gws-esito.py", "hooks/gws-token-health.py"]
 FLAG = re.compile(r"creationflags[\"']?\]?\s*[=:]\s*([^#\n]+)")
@@ -77,7 +80,42 @@ def prova(repo: Path) -> list:
     esito = fw04(barra)
     if esito:
         rossi.append(f"FW04 {esito}")
+    esito = fw05(repo / "hooks" / "hub.py")
+    if esito:
+        rossi.append(f"FW05 {esito}")
     return rossi
+
+
+FIGLIO_FW05 = r"""
+import json, subprocess, sys
+sys.path.insert(0, sys.argv[1])
+import hub
+visti = []
+vero = subprocess._winapi.CreateProcess
+def spia(*a):
+    visti.append(a[5])
+    return vero(*a)
+subprocess._winapi.CreateProcess = spia
+subprocess.run([sys.executable, "-c", "pass"], capture_output=True)
+subprocess.Popen([sys.executable, "-c", "pass"], creationflags=0x00000008 | 0x00000200).wait()
+print(json.dumps(visti))
+"""
+
+
+def fw05(hub: Path) -> str:
+    if not hub.exists():
+        return ""
+    if os.name != "nt":
+        testo = hub.read_text(encoding="utf-8")
+        return "" if "subprocess.Popen = _SenzaFinestra" in testo else "hub.py non nasconde la finestra dei figli"
+    r = subprocess.run([sys.executable, "-B", "-c", FIGLIO_FW05, str(hub.parent)], capture_output=True, text=True, timeout=60)
+    try:
+        flag = json.loads(r.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        return f"il figlio di prova non risponde: {(r.stdout + r.stderr)[-240:]}"
+    if len(flag) != 2 or not all(f & 0x08000000 and not f & 0x00000008 for f in flag) or not flag[1] & 0x200:
+        return f"hub.py lancia figli che aprono una finestra: flag {[hex(f) for f in flag]}"
+    return ""
 
 
 def fw04(barra: Path) -> str:
