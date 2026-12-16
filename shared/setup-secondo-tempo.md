@@ -200,15 +200,16 @@ sito vetrina): Impeccable guida e rifinisce, Hallmark costruisce. Controlla se c
 
 ---
 
-## Le aggiunte: permessi in più per certi lavori (opzionale)
+## Le aggiunte: permessi e skill in più per certi lavori (opzionale)
 
 Non è una fase: niente numero nella telemetria. Solo col plugin. Lancia `python3 ~/.claude/bin/arturo aggiunte`, che dice per
 ogni gruppo a chi serve, cosa cambia e se è acceso.
 
 - Proponi i gruppi spenti nell'elenco degli extra, una riga per uno, con le parole del comando. Il ritratto dice quale
-  consigliare: progetti di codice o siti per `sviluppo`, un server suo o più computer per `server`.
-- Di' che le protezioni restano le stesse, che non occupano spazio e che si tolgono con una frase ("spegni l'aggiunta
-  server").
+  consigliare: progetti di codice o siti per `sviluppo`, un server suo o più computer per `server`, documenti e
+  presentazioni con schemi o figure per `grafica`.
+- Di' che le protezioni restano le stesse, che `grafica` scarica circa 8 MB e gli altri niente, e che si tolgono con una
+  frase ("spegni l'aggiunta server").
 - Solo i gruppi che la persona sceglie: `python3 ~/.claude/bin/arturo aggiunte accendi <nome>`. Con "niente" vai avanti.
 
 ---

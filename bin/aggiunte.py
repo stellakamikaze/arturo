@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""arturo aggiunte: i permessi della modalità auto che servono solo a chi fa certi lavori, a gruppi (#7545).
+"""arturo aggiunte: permessi e skill che servono solo a chi fa certi lavori, a gruppi (#7545).
 
   arturo aggiunte                    l'elenco: a chi serve ogni gruppo, cosa cambia, se è acceso o spento
   arturo aggiunte accendi NOME...    accende uno o più gruppi, col nome o col numero dell'elenco
@@ -9,6 +9,8 @@
 
 Spegnere un gruppo toglie delle regole che consentono (autoMode.allow), e quei passi tornano al controllo di Claude
 Code. Le guardie, le regole di blocco e le richieste di conferma non si toccano mai, accesi o spenti.
+
+Il gruppo grafica non ha regole: è un plugin a parte, che si installa e si toglie (bin/plugin_aggiunti.py).
 
 La scelta sta in ~/.claude/data/arturo-aggiunte.json, {"spente": [...]}. Senza il file i gruppi sono tutti accesi: chi
 usava già Arturo non perde niente con l'aggiornamento. Le regole le scrive e le toglie `arturo impostazioni`, che
@@ -56,6 +58,13 @@ GRUPPI = {
             "Read-only system diagnostics on the user's own Windows machine",
         ),
     },
+    "grafica": {
+        "serve": "a chi mette diagrammi e figure in pagine, documenti o presentazioni",
+        "cambia": "arrivano due skill, diagram-design per schemi e grafici e anatomy per le figure isometriche. È un "
+                  "plugin a parte, circa 8 MB",
+        "regole": (),
+        "plugin": True,
+    },
 }
 
 
@@ -84,6 +93,10 @@ def spente(orsa: Path, blocco: dict) -> list:
     except (OSError, ValueError):
         pass
     return _note(blocco.get("spente"))
+
+
+def con_regole(nomi) -> list:
+    return [g for g in _note(nomi) if GRUPPI[g]["regole"]]
 
 
 def di_gruppo(regola, nomi) -> bool:
@@ -134,18 +147,19 @@ def _scegli(parole: list) -> list:
 def elenco(imp, orsa: Path, clone: bool) -> int:
     blocco = {} if clone else imp._leggi(orsa / "data" / "arturo-impostazioni.lock")
     fuori = [] if clone else spente(orsa, blocco)
-    print("Le aggiunte di Arturo: permessi in più, per chi fa certi lavori. Non occupano spazio.")
+    print("Le aggiunte di Arturo: permessi e skill in più, per chi fa certi lavori.")
     for i, (nome, g) in enumerate(GRUPPI.items(), 1):
-        print(f"\n{i}. {nome}: {'spenta' if nome in fuori else 'accesa'}\n"
+        stato = _plugin().stato(orsa) if g.get("plugin") and not clone else "spenta" if nome in fuori else "accesa"
+        print(f"\n{i}. {nome}: {stato}\n"
               f"   Serve {g['serve']}.\n"
               f"   Da accesa: {g['cambia']}.")
-    print("\nDa spenta, quei passi li valuta il controllo di Claude Code, che può fermarsi a chiederti. Le protezioni di "
-          "Arturo restano le stesse.")
+    print("\nCon sviluppo o server spenti, quei passi li valuta il controllo di Claude Code, che può fermarsi a chiederti. "
+          "Le protezioni di Arturo restano le stesse.")
     if clone:
         print("Qui Arturo è un clone in ~/.claude: le aggiunte sono tutte accese, e si scelgono solo col plugin.")
         return 0
     print("Si cambia con: arturo aggiunte accendi NOME, arturo aggiunte spegni NOME.")
-    if isinstance(blocco.get("frammento"), dict) and _note(blocco.get("spente")) != fuori:
+    if isinstance(blocco.get("frammento"), dict) and con_regole(blocco.get("spente")) != con_regole(fuori):
         print("DA APPLICARE: l'ultima scelta non è ancora nelle impostazioni. Lancia: arturo impostazioni applica")
     return 0
 
@@ -157,6 +171,33 @@ def nuova(imp, orsa: Path) -> bool:
     # Un settings.json arrivato da un altro computer ha già i permessi di Arturo: anche quella persona lo usava già.
     frammento = imp.locale(imp._leggi(imp.CODICE / "impostazioni" / "arturo.json"))
     return not imp.con_arturo_dentro(imp._leggi(orsa / "settings.json"), frammento)
+
+
+def _plugin():
+    sys.path.insert(0, str(Path(os.path.realpath(__file__)).parent))
+    import plugin_aggiunti  # noqa: PLC0415 - legge questo modulo
+    return plugin_aggiunti
+
+
+def _cambia_plugin(orsa: Path, nomi: list, accendi: bool) -> int:
+    """Installa o toglie il plugin dei gruppi che ne hanno uno. La scelta è già scritta: se adesso non riesce (senza
+    rete, o dentro la sandbox, che non lascia scrivere la cartella dei plugin) la finisce l'avvio dopo."""
+    if not any(GRUPPI[g].get("plugin") for g in nomi):
+        return 0
+    modulo = _plugin()
+    rc = []
+    occupato = modulo.agg.cmd_applica(
+        orsa, occupato=modulo.agg.OCCUPATO, fare=lambda _r: rc.append((modulo.metti if accendi else modulo.togli)(orsa)) or 0)
+    if rc == [0]:
+        return 0
+    if occupato == modulo.agg.OCCUPATO:
+        print("GRAFICA: Arturo si sta aggiornando da un'altra sessione.", file=sys.stderr)
+    if rc not in ([3], [4]):
+        if accendi:
+            modulo.da_rifare(orsa)
+        print("GRAFICA: la scelta è segnata, e la finisce da solo l'avvio alla prossima apertura di Claude Code.",
+              file=sys.stderr)
+    return (rc or [1])[0]
 
 
 def _applica(imp) -> tuple:
@@ -175,10 +216,13 @@ def cambia(imp, orsa: Path, nomi: list, accendi: bool) -> int:
     com_era = file.read_bytes() if file.exists() else None
     scrivi_atomico(file, json.dumps({"spente": dopo}, ensure_ascii=False) + "\n")
     elencate, stato = ", ".join(nomi), "accese" if accendi else "spente"
+    if not con_regole(nomi):
+        print(f"AGGIUNTE: {stato} {elencate}.")
+        return _cambia_plugin(orsa, nomi, accendi)
     if not isinstance(blocco.get("frammento"), dict):
         print(f"AGGIUNTE: {stato} {elencate}. I permessi di Arturo non sono ancora nelle impostazioni: li scrive /setup, "
               "con questa scelta.")
-        return 0
+        return _cambia_plugin(orsa, nomi, accendi)
     esito, uscita, errori = _applica(imp)
     if esito not in (0, imp.DA_DECIDERE):
         if com_era is None:
@@ -199,7 +243,7 @@ def cambia(imp, orsa: Path, nomi: list, accendi: bool) -> int:
     if accendi and mancano:
         print(f"Regole che mancano: {len(mancano)}. Le avevi tolte tu da settings.json: per rimetterle spegni il gruppo "
               "e riaccendilo.")
-    return 0
+    return _cambia_plugin(orsa, nomi, accendi)
 
 
 def main(argv: list) -> int:

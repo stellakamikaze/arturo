@@ -293,7 +293,7 @@ def ag13(b: Banco) -> None:
     uscita = b.bene(o, "aggiunte")
     assert "1. sviluppo: accesa" in uscita and "2. server: spenta" in uscita, f"elenco: {uscita!r}"
     prima = (o / SCELTA).read_text(encoding="utf-8")
-    for sbagliato in (["spegni", "guardie"], ["spegni", "0"], ["accendi", "3"]):
+    for sbagliato in (["spegni", "guardie"], ["spegni", "0"], ["accendi", "4"]):
         r = b.arturo(o, "aggiunte", *sbagliato)
         assert r.returncode == 1 and "sviluppo" in r.stderr, f"{sbagliato} esce {r.returncode}: {r.stderr!r}"
     for incompleto in (["spegni"], ["base", "server"], ["boh"]):

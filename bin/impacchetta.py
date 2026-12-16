@@ -25,8 +25,13 @@ I percorsi ai dati della persona (~/.claude/data, personale, CLAUDE.md, session-
                                                 il pacchetto rispetta il contratto (rc 1 se no); --firmato
                                                 vuole anche MANIFEST.sig
   python3 bin/impacchetta.py --catalogo DIR --tag plugin-v0.3.0 --sha SHA [--repo stellakamikaze/arturo]
+                             [--tag-grafica grafica-v0.3.0 --sha-grafica SHA]
                                                 il catalogo pubblicato (ramo catalogo): Arturo fissato allo
-                                                sha del tag firmato (strati F3)
+                                                sha del tag firmato (strati F3), e accanto arturo-grafica. Senza
+                                                le due opzioni resta la grafica che il catalogo ha già
+
+Le skill di SKILL_GRAFICA (hooks/radici.py) non entrano nel plugin di Arturo: escono in arturo-grafica, un plugin a
+parte (#7545). `--plugin grafica` con --uscita genera quello.
 """
 from __future__ import annotations
 
@@ -44,6 +49,7 @@ from pathlib import Path
 RADICE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RADICE / "hooks"))
 import fiducia  # noqa: E402
+from radici import PLUGIN_GRAFICA, SKILL_GRAFICA  # noqa: E402
 NOME = "arturo"
 # Cosa entra nel plugin. Restano fuori: tests (si girano sul repository), server (il Worker della
 # telemetria, si pubblica a parte), settings.json (diventa hooks.json più impostazioni/arturo.json).
@@ -70,6 +76,9 @@ MATCHER_METODO = "startup|clear|compact"
 # disable-model-invocation il giro della rotazione col plugin non partiva).
 CHIAMATI_DAL_MODELLO = ("fine", "segnala", "diagnosi", "creaskill", "voce")
 TAG_PLUGIN = re.compile(r"plugin-v\d{1,4}\.\d{1,4}\.\d{1,6}")
+TAG_GRAFICA = re.compile(r"grafica-v\d{1,4}\.\d{1,4}\.\d{1,6}")
+DESCRIZIONE_GRAFICA = ("La grafica di Arturo: diagram-design per diagrammi e grafici, anatomy per le figure isometriche. "
+                       "Si accende e si spegne con arturo aggiunte.")
 VARIANTI_HOME = (r"~/\.claude", r"\$HOME/\.claude", r"\$\{HOME\}/\.claude", r"\$\{ARTURO_CODICE:-\$HOME/\.claude\}")
 
 
@@ -83,7 +92,7 @@ def versione_da_git() -> str:
 
 
 def skill_di_arturo() -> set[str]:
-    nomi = {p.name for p in (RADICE / "skills").iterdir() if p.is_dir()}
+    nomi = {p.name for p in (RADICE / "skills").iterdir() if p.is_dir() and p.name not in SKILL_GRAFICA}
     return nomi | {p.stem for p in (RADICE / "commands").glob("*.md")}
 
 
@@ -238,7 +247,7 @@ def comando_in_skill(sorgente: Path, dest: Path) -> None:
     (dest / "SKILL.md").write_text(testo, encoding="utf-8")
 
 
-def pacchetto_di_arturo(cartella: Path) -> bool:
+def pacchetto_di_arturo(cartella: Path, nome: str = NOME) -> bool:
     """Vero se l'ha scritta questo script: plugin.json col nome di Arturo e il MANIFEST, che un altro plugin non ha.
     Il repository di Arturo non ha né l'uno né l'altro."""
     meta = cartella / ".claude-plugin"
@@ -246,14 +255,15 @@ def pacchetto_di_arturo(cartella: Path) -> bool:
         dati = json.loads((meta / "plugin.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return False
-    return isinstance(dati, dict) and dati.get("name") == NOME and (meta / "MANIFEST").is_file()
+    return isinstance(dati, dict) and dati.get("name") == nome and (meta / "MANIFEST").is_file()
 
 
-def impacchetta(uscita: Path, versione: str) -> None:
+def svuota(uscita: Path, nome: str = NOME) -> None:
+    """La cartella del pacchetto, vuota. Ne cancella il contenuto solo se è un pacchetto col nome `nome`."""
     if uscita.exists():
         # Una worktree appena creata col ramo plugin (--orphan) ha solo il file .git: è vuota. Fino al 13/12/2026
         # bastava un plugin.json qualsiasi, e una destinazione sbagliata cancellava il plugin di un altro (T09, #7523).
-        if not pacchetto_di_arturo(uscita) and any(v.name != ".git" for v in uscita.iterdir()):
+        if not pacchetto_di_arturo(uscita, nome) and any(v.name != ".git" for v in uscita.iterdir()):
             raise SystemExit(f"{uscita} non è vuota e non è un pacchetto di Arturo: non la cancello")
         # Il pacchetto si rigenera da zero, tranne .git (il ramo plugin in una worktree).
         for voce in uscita.iterdir():
@@ -261,9 +271,34 @@ def impacchetta(uscita: Path, versione: str) -> None:
                 continue
             shutil.rmtree(voce) if voce.is_dir() and not voce.is_symlink() else voce.unlink()
     uscita.mkdir(parents=True, exist_ok=True)
+
+
+def impacchetta_grafica(uscita: Path, versione: str) -> None:
+    """Il plugin arturo-grafica: le sole skill di SKILL_GRAFICA, copiate come sono. Niente hook, niente impostazioni."""
+    svuota(uscita, PLUGIN_GRAFICA)
+    for s in SKILL_GRAFICA:
+        shutil.copytree(RADICE / "skills" / s, uscita / "skills" / s, ignore=IGNORA, symlinks=True)
+    (uscita / "README.md").write_text(
+        f"# {PLUGIN_GRAFICA}\n\n{DESCRIZIONE_GRAFICA}\n\nSono copie delle skill di Cathryn Lavery e di Ryan, con la loro "
+        "licenza MIT accanto. Arturo: https://github.com/stellakamikaze/arturo\n", encoding="utf-8")
+    meta = uscita / ".claude-plugin"
+    meta.mkdir(exist_ok=True)
+    (meta / "plugin.json").write_text(json.dumps({
+        "name": PLUGIN_GRAFICA, "version": versione.lstrip("v"), "description": DESCRIZIONE_GRAFICA,
+        "author": {"name": "Federico Nejrotti", "url": "https://stellakamikaze.org"},
+        "homepage": "https://github.com/stellakamikaze/arturo", "license": "MIT",
+    }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    (uscita / ".gitattributes").write_text("* -text\n", encoding="utf-8")
+    fiducia.scrivi_manifest(uscita)
+
+
+def impacchetta(uscita: Path, versione: str) -> None:
+    svuota(uscita)
     for c in CARTELLE:
         if (RADICE / c).is_dir():
             shutil.copytree(RADICE / c, uscita / c, ignore=IGNORA, symlinks=True)
+    for s in SKILL_GRAFICA:
+        shutil.rmtree(uscita / "skills" / s, ignore_errors=True)
     for f in FILE:
         if (RADICE / f).is_file():
             (uscita / f).parent.mkdir(parents=True, exist_ok=True)
@@ -328,7 +363,25 @@ def impacchetta(uscita: Path, versione: str) -> None:
     fiducia.scrivi_manifest(uscita)
 
 
-def catalogo(cartella: Path, tag: str, sha: str, repo: str) -> None:
+def voce_grafica(f: Path, tag: str, sha: str, repo: str) -> dict:
+    """La voce di arturo-grafica nel catalogo: quella del tag nuovo, oppure quella che c'è già in `f`."""
+    if tag or sha:
+        if not TAG_GRAFICA.fullmatch(tag or "") or not re.fullmatch(r"[0-9a-f]{40}", sha or ""):
+            raise SystemExit("la grafica vuole --tag-grafica grafica-vN.N.N e --sha-grafica con lo sha intero")
+        return {"name": PLUGIN_GRAFICA, "description": DESCRIZIONE_GRAFICA, "version": tag[len("grafica-v"):],
+                "source": {"source": "github", "repo": repo, "ref": tag, "sha": sha}}
+    try:
+        voci = json.loads(f.read_text(encoding="utf-8")).get("plugins") or []
+    except (OSError, ValueError):
+        voci = []
+    voce = next((v for v in voci if v.get("name") == PLUGIN_GRAFICA), None)
+    if voce is None:
+        # Senza, chi aggiorna Arturo perderebbe le due skill: il plugin nuovo non le porta più.
+        raise SystemExit("il catalogo non ha ancora arturo-grafica: servono --tag-grafica e --sha-grafica")
+    return voce
+
+
+def catalogo(cartella: Path, tag: str, sha: str, repo: str, tag_grafica: str = "", sha_grafica: str = "") -> None:
     """Il catalogo che le persone aggiungono (claude plugin marketplace add stellakamikaze/arturo#catalogo).
     Arturo vi è fissato allo sha del tag firmato: Claude Code installa quello sha e nient'altro, e
     `aggiornamenti.py plugin` controlla prima che il tag sia firmato e porti proprio quello sha."""
@@ -338,11 +391,12 @@ def catalogo(cartella: Path, tag: str, sha: str, repo: str) -> None:
         raise SystemExit("lo sha va scritto intero, 40 caratteri esadecimali")
     descrizione = "Arturo: guardie, metodo e skill condivise sopra Claude Code. Lo strato personale è l'Orsa, in ~/.claude."
     meta = cartella / ".claude-plugin"
+    grafica = voce_grafica(meta / "marketplace.json", tag_grafica, sha_grafica, repo)
     meta.mkdir(parents=True, exist_ok=True)
     (meta / "marketplace.json").write_text(json.dumps({
         "name": NOME, "owner": {"name": "Federico Nejrotti"}, "description": descrizione,
         "plugins": [{"name": NOME, "description": descrizione, "version": tag[len("plugin-v"):],
-                     "source": {"source": "github", "repo": repo, "ref": tag, "sha": sha}}],
+                     "source": {"source": "github", "repo": repo, "ref": tag, "sha": sha}}, grafica],
     }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
@@ -371,15 +425,26 @@ def dal_tag(argomenti) -> int:
             except TypeError:  # Python senza i filtri di tarfile (3.9.6 di macOS): l'archivio lo genera git qui
                 tar.extractall(sorgente)  # noqa: S202
         comando = [sys.executable, str(sorgente / "bin" / "impacchetta.py"), "--uscita", str(argomenti.uscita.resolve()),
-                   "--versione", versione, "--firma", str(argomenti.firma.resolve())]
+                   "--versione", versione, "--firma", str(argomenti.firma.resolve()), "--plugin", argomenti.plugin]
         print(f"pacchetto dal tag {versione} ({commit.stdout.strip()[:12]}), non dall'albero di lavoro")
         return subprocess.run(comando, env=dict(os.environ, ARTURO_IMPACCHETTA_DAL_TAG=versione)).returncode
+
+
+def verifica_grafica(cartella: Path, firmato: bool = False) -> list[str]:
+    """Il contratto di arturo-grafica: le due skill con la loro licenza, nient'altro che gira da solo, MANIFEST e firma."""
+    errori = [f"skills/{s}/{f}: manca" for s in SKILL_GRAFICA for f in ("SKILL.md", "LICENSE")
+              if not (cartella / "skills" / s / f).is_file()]
+    attese = {"skills", ".claude-plugin", ".gitattributes", "README.md", ".git"}
+    errori += [f"{v.name}: non fa parte del plugin della grafica" for v in cartella.iterdir() if v.name not in attese]
+    return errori + verifica_firme(cartella, firmato, RADICE / fiducia.FIRMATARI)
 
 
 def verifica(cartella: Path, firmato: bool = False) -> list[str]:
     """Il contratto del pacchetto: niente codice cercato in ~/.claude, hook tutti nel plugin. Con `firmato`
     (un pacchetto da pubblicare) anche la firma del MANIFEST è obbligatoria (finding 110)."""
-    errori = []
+    if pacchetto_di_arturo(cartella, PLUGIN_GRAFICA):
+        return verifica_grafica(cartella, firmato)
+    errori = [f"skills/{s}: sta in {PLUGIN_GRAFICA}, non qui" for s in SKILL_GRAFICA if (cartella / "skills" / s).exists()]
     voci = "|".join(re.escape(c) for c in CODICE if c not in ("docs", "tests"))
     fisso = re.compile(rf"(?:~|\$HOME|\$\{{HOME\}})/\.claude/(?!commands/\")(?:{voci})(?:/|\b)")
     for md in cartella.rglob("*.md"):
@@ -410,6 +475,11 @@ def verifica(cartella: Path, firmato: bool = False) -> list[str]:
         errori.append(f"skills/{NOME}/.claude-plugin nel pacchetto: il mod lo porta il plugin, non è un plugin a sé")
     if (cartella / "commands").exists():
         errori.append("commands/ nel pacchetto: un comando del plugin prende il prefisso arturo:")
+    return errori + verifica_firme(cartella, firmato, cartella / fiducia.FIRMATARI)
+
+
+def verifica_firme(cartella: Path, firmato: bool, firmatari: Path) -> list[str]:
+    errori = []
     differenze = fiducia.confronta(cartella)
     if differenze is None:
         errori.append(f"{fiducia.MANIFEST}: manca o non si legge")
@@ -419,7 +489,7 @@ def verifica(cartella: Path, firmato: bool = False) -> list[str]:
     if firmato and not (cartella / fiducia.FIRMA).is_file():
         errori.append(f"{fiducia.FIRMA}: manca, e un pacchetto da pubblicare va firmato")
     if (cartella / fiducia.FIRMA).is_file():
-        esito, motivo = fiducia.verifica_firma(cartella, cartella / fiducia.FIRMATARI)
+        esito, motivo = fiducia.verifica_firma(cartella, firmatari)
         if esito != "ok":
             errori.append(f"{fiducia.FIRMA}: {motivo}")
     return errori
@@ -437,11 +507,15 @@ def main() -> int:
     parser.add_argument("--sha")
     parser.add_argument("--repo", default="stellakamikaze/arturo")
     parser.add_argument("--firmato", action="store_true", help="con --verifica: la firma del MANIFEST è obbligatoria")
+    parser.add_argument("--plugin", choices=("arturo", "grafica"), default="arturo", help="con --uscita: quale plugin")
+    parser.add_argument("--tag-grafica", default="")
+    parser.add_argument("--sha-grafica", default="")
     argomenti = parser.parse_args()
     if argomenti.catalogo:
         if not (argomenti.tag and argomenti.sha):
             parser.error("--catalogo vuole --tag e --sha")
-        catalogo(argomenti.catalogo, argomenti.tag, argomenti.sha, argomenti.repo)
+        catalogo(argomenti.catalogo, argomenti.tag, argomenti.sha, argomenti.repo, argomenti.tag_grafica,
+                 argomenti.sha_grafica)
         print(f"catalogo in {argomenti.catalogo}: arturo {argomenti.tag} @ {argomenti.sha[:12]}")
         return 0
     if argomenti.verifica:
@@ -454,7 +528,8 @@ def main() -> int:
         rc = dal_tag(argomenti)
         if rc >= 0:
             return rc
-    impacchetta(argomenti.uscita.resolve(), argomenti.versione or versione_da_git())
+    genera = impacchetta_grafica if argomenti.plugin == "grafica" else impacchetta
+    genera(argomenti.uscita.resolve(), argomenti.versione or versione_da_git())
     if argomenti.firma:
         fiducia.firma(argomenti.uscita.resolve(), argomenti.firma)
     errori = verifica(argomenti.uscita.resolve(), firmato=bool(argomenti.firma))

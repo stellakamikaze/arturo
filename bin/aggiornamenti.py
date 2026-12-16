@@ -86,6 +86,7 @@ sys.path.insert(0, str(Path(os.path.realpath(__file__)).parent.parent / "hooks")
 AIUTO = __doc__.split("\n\n")[2] if __doc__ else ""
 NOME_PLUGIN = "arturo@arturo"
 TAG_PLUGIN = re.compile(r"plugin-v(\d{1,4})\.(\d{1,4})\.(\d{1,6})")
+TAG_GRAFICA = re.compile(r"grafica-v(\d{1,4})\.(\d{1,4})\.(\d{1,6})")  # il plugin arturo-grafica (#7545)
 ORA = 3600            # controlla scarica al massimo una volta all'ora
 OCCUPATO = 6          # uscita interna di cmd_applica: un'altra applicazione tiene il lucchetto
 ATTESA_MAX = 90       # secondi: quanto applica aspetta che Claude Code si chiuda davvero
@@ -1001,20 +1002,21 @@ def _claude(*argomenti, timeout: int = 300, env_extra: dict = None) -> subproces
     return esito
 
 
-def installato(orsa: Path) -> dict:
-    """La voce di Arturo in plugins/installed_plugins.json: installPath, version, gitCommitSha."""
-    voci = (leggi(orsa / "plugins" / "installed_plugins.json").get("plugins") or {}).get(NOME_PLUGIN) or []
+def installato(orsa: Path, nome: str = "arturo") -> dict:
+    """La voce di Arturo in plugins/installed_plugins.json: installPath, version, gitCommitSha. Con `nome` quella di un
+    altro plugin dello stesso catalogo (bin/plugin_aggiunti.py)."""
+    voci = (leggi(orsa / "plugins" / "installed_plugins.json").get("plugins") or {}).get(f"{nome}@arturo") or []
     voci = [v for v in voci if isinstance(v, dict)]
     return next((v for v in voci if v.get("scope") == "user"), voci[0] if voci else {})
 
 
-def voce_catalogo(orsa: Path) -> dict:
-    """La voce di Arturo nel catalogo scaricato da Claude Code (plugins/known_marketplaces.json)."""
+def voce_catalogo(orsa: Path, nome: str = "arturo") -> dict:
+    """La voce di Arturo, o del plugin `nome`, nel catalogo scaricato da Claude Code (plugins/known_marketplaces.json)."""
     catalogo = (leggi(orsa / "plugins" / "known_marketplaces.json").get("arturo") or {}).get("installLocation")
     if not catalogo:
         return {}
     dati = leggi(Path(catalogo) / ".claude-plugin" / "marketplace.json")
-    return next((p for p in dati.get("plugins") or [] if isinstance(p, dict) and p.get("name") == "arturo"), {})
+    return next((p for p in dati.get("plugins") or [] if isinstance(p, dict) and p.get("name") == nome), {})
 
 
 # La voce di Arturo nel catalogo dice solo quale rilascio installare (7/11/2026). Claude Code unisce al plugin
@@ -1226,25 +1228,28 @@ def allarme_installata(r: Path, motivo: str, tag: str = "") -> None:
         pass
 
 
-def verifica_catalogo(orsa: Path, anche_installato: bool = False, titoli: list = None) -> tuple:
+def verifica_catalogo(orsa: Path, anche_installato: bool = False, titoli: list = None, nome: str = "arturo") -> tuple:
     """(rc, tag, sha): rc 0 se il catalogo indica un tag firmato dalla chiave dell'ancora e il tag porta
     proprio lo sha del catalogo; rc 2 se quello sha è già installato, salvo con `anche_installato` (la copia da
     rimettere di _rimetti). Gli errori li stampa. In `titoli` mette le voci di NOVITA.md che la copia installata
-    non ha, lette dal rilascio appena verificato."""
+    non ha, lette dal rilascio appena verificato. `nome` è un altro plugin del catalogo, con la sua forma di tag: la
+    chiave resta quella di Arturo."""
     fiducia, radici = _moduli()
     radice_arturo = radici.radice_arturo
-    voce = voce_catalogo(orsa)
+    di_arturo = nome == "arturo"
+    chi, forma, esempio = ("Arturo", TAG_PLUGIN, "plugin-vN.N.N") if di_arturo else (nome, TAG_GRAFICA, "grafica-vN.N.N")
+    voce = voce_catalogo(orsa, nome)
     sorgente = voce.get("source") if isinstance(voce.get("source"), dict) else {}
     tag, sha = str(sorgente.get("ref") or ""), str(sorgente.get("sha") or "")
     if not voce:
-        print("NESSUN RILASCIO: il catalogo di Arturo non c'è o non elenca Arturo (claude plugin marketplace list).",
+        print(f"NESSUN RILASCIO: il catalogo di Arturo non c'è o non elenca {chi} (claude plugin marketplace list).",
               file=sys.stderr)
         return 1, "", ""
     estranea = voce_estranea(voce)
     if estranea:
         return _blocca(estranea, True), tag, sha
-    if not TAG_PLUGIN.fullmatch(tag) or not re.fullmatch(r"[0-9a-f]{40}", sha):
-        return _blocca("il catalogo non fissa Arturo a un tag plugin-vN.N.N e al suo sha", True), tag, sha
+    if not forma.fullmatch(tag) or not re.fullmatch(r"[0-9a-f]{40}", sha):
+        return _blocca(f"il catalogo non fissa {chi} a un tag {esempio} e al suo sha", True), tag, sha
     if sorgente.get("source") == "github" and re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", str(sorgente.get("repo"))):
         url = f"https://github.com/{sorgente['repo']}.git"
     elif sorgente.get("source") == "url" and URL_AMMESSO.fullmatch(str(sorgente.get("url"))):
@@ -1255,7 +1260,7 @@ def verifica_catalogo(orsa: Path, anche_installato: bool = False, titoli: list =
     # sempre una versione che non arriva (review del 10/11/2026).
     if voce.get("version") and numero(str(voce["version"])) != numero(tag):
         return _blocca(f"il catalogo chiama {voce['version']} il rilascio {tag}", True), tag, sha
-    prima = installato(orsa)
+    prima = installato(orsa, nome)
     if prima.get("gitCommitSha") == sha and not anche_installato:
         return 2, tag, sha
     if numero(tag) < numero(str(prima.get("version") or "")):
@@ -1285,9 +1290,11 @@ def verifica_catalogo(orsa: Path, anche_installato: bool = False, titoli: list =
             print(f"NESSUN RILASCIO: non riesco a leggere i file di {tag} ({(estratto.stderr or '').strip()[:160]}). "
                   "Non applico niente.", file=sys.stderr)
             return 1, tag, sha
-        controllo = fiducia.controlla(albero, orsa)
+        controllo = fiducia.controlla(albero, orsa, None if di_arturo else fiducia.firmatari_per(radice_arturo(), orsa))
         if controllo["firma"] != "ok":
             return _blocca(controllo["motivo"], controllo["firma"] != "non-verificabile"), tag, sha
+        if not di_arturo and leggi(albero / ".claude-plugin" / "plugin.json").get("name") != nome:
+            return _blocca(f"il rilascio {tag} non contiene il plugin {nome}", True), tag, sha
         diversi = controllo["cambiati"] + controllo["mancano"]
         if diversi:
             return _blocca(f"il rilascio {tag} non è come il suo MANIFEST firmato ({', '.join(diversi[:3])})",
@@ -1400,6 +1407,20 @@ def segna_sessione(r: Path, in_uso: str) -> None:
         pass
 
 
+def _aggiunti():
+    """Il plugin della grafica (#7545), caricato solo quando serve."""
+    import plugin_aggiunti  # noqa: PLC0415
+    return plugin_aggiunti
+
+
+def allinea_aggiunti(orsa: Path) -> None:
+    """Il plugin della grafica come l'ha scelto la persona. Un suo errore non cambia l'esito dell'aggiornamento."""
+    try:
+        _aggiunti().allinea(orsa)
+    except Exception as errore:  # noqa: BLE001
+        print(f"GRAFICA NON CONTROLLATA: {str(errore)[:200]}", file=sys.stderr)
+
+
 def stato_plugin(r: Path) -> int:
     """La riga dell'avvio col plugin: solo se l'ultimo controllo ha visto un rilascio più nuovo, ancora non installato.
 
@@ -1431,6 +1452,12 @@ def stato_plugin(r: Path) -> int:
     riga = "" if stato.get("compromesso") else impostazioni_indietro(radici.radice_arturo(), radici.radice_orsa())
     if riga:
         print(f"ARTURO: {riga} Dillo alla persona in una frase.")
+    try:
+        riga = _aggiunti().avvio(r, radici.radice_orsa())
+    except Exception:  # noqa: BLE001 - le righe che seguono escono comunque
+        riga = ""
+    if riga:
+        print(riga)
     nuova = versione_nuova_plugin(radici.radice_orsa()) if stato.get("plugin") and stato.get("versione") else ""
     if stato.get("plugin") and stato.get("stato") == "manuale" and stato.get("versione") \
             and nuova == stato["versione"]:
@@ -1528,6 +1555,8 @@ def cmd_plugin(solo_verifica: bool = False) -> int:
         riga = impostazioni_indietro(Path(percorso), orsa, solo_verifica) if percorso else ""
         if riga:
             print(riga)
+        if not solo_verifica:
+            allinea_aggiunti(orsa)
         return 0
     if rc != 0:
         return rc
@@ -1606,6 +1635,7 @@ def _controlla_installata(orsa: Path, prima: dict, tag: str, sha: str, rimessa: 
         print(f"APPLICATO: {tag}. Riavvia Claude Code per usarlo.")
     if impostazioni:
         print(impostazioni)
+    allinea_aggiunti(orsa)
     return 0
 
 
@@ -1798,6 +1828,7 @@ def _applica_plugin(r: Path) -> int:
     versione = versione_nuova_plugin(radici.radice_orsa())
     sha_prima = str(installato(radici.radice_orsa()).get("gitCommitSha") or "")
     if not versione:
+        allinea_aggiunti(radici.radice_orsa())
         return 0
     vecchio = leggi(file_stato(r))
     if vecchio.get("stato") == "pronto" and vecchio.get("versione") == versione:
@@ -2047,6 +2078,9 @@ def main(argv: list, _a_mano: bool = False) -> int:
                       "Riprova tra un minuto.")
                 return 1
             return rc
+        if modo_plugin() and argv == ["aggiunte"]:  # staccato dall'avvio: installa o toglie il plugin della grafica
+            _, radici = _moduli()
+            return cmd_applica(r, fare=lambda _r: _aggiunti().allinea(radici.radice_orsa()))
         if modo_plugin() and argv and argv[0] in ("stato", "controlla", "applica", "firmato"):
             # Col plugin non c'è git: stato e controlla dicono se c'è un rilascio nuovo (#4860), e la chiusura lo
             # installa con la strada di /aggiorna (10/11/2026). `applica --avvio` non serve: il plugin non rinvia.

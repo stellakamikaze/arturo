@@ -340,7 +340,7 @@ def caso_fd05(repo: Path, tmp: Path) -> list:
     sha = "a" * 40
     cartella = tmp / "fd05"
     fatto = esegui([sys.executable, repo / "bin" / "impacchetta.py", "--catalogo", cartella, "--tag", "plugin-v0.3.0",
-                    "--sha", sha])
+                    "--sha", sha, "--tag-grafica", "grafica-v0.3.0", "--sha-grafica", sha])
     dati = {}
     try:
         dati = json.loads((cartella / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
@@ -348,7 +348,7 @@ def caso_fd05(repo: Path, tmp: Path) -> list:
         pass
     voce = (dati.get("plugins") or [{}])[0]
     fuori = esegui([sys.executable, repo / "bin" / "impacchetta.py", "--catalogo", tmp / "fd05b", "--tag", "v0.3.0",
-                    "--sha", sha])
+                    "--sha", sha, "--tag-grafica", "grafica-v0.3.0", "--sha-grafica", sha])
     attesa = {"source": "github", "repo": "stellakamikaze/arturo", "ref": "plugin-v0.3.0", "sha": sha}
     if fatto.returncode != 0 or dati.get("name") != "arturo" or voce.get("source") != attesa or fuori.returncode == 0:
         return [f"FD05 catalogo: rc {fatto.returncode}/{fuori.returncode}, voce {voce}"]

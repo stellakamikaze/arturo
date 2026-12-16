@@ -13,6 +13,21 @@ modo di lavorare.
 
 ---
 
+## 2026-12-16 — La grafica diventa un'aggiunta: la tieni solo se ti serve
+
+**Cosa cambia**:
+- Le due skill per diagrammi e figure, `diagram-design` e `anatomy`, stanno ora in un plugin a parte, `arturo-grafica`.
+  Arturo da solo pesa circa 8 MB in meno.
+- Se usi già Arturo non perdi niente: il plugin si installa da solo al primo avvio dopo l'aggiornamento, con la firma
+  verificata, e le due skill tornano alla riapertura di Claude Code. Con gli aggiornamenti a mano Arturo te lo chiede.
+- Chi installa adesso lo sceglie nel secondo tempo di `/setup`. Per accenderlo o toglierlo basta chiederlo ad Arturo, o
+  scrivere `arturo aggiunte accendi grafica` e `spegni grafica`.
+- Se le chiami col nome intero, ora è `arturo-grafica:diagram-design` e `arturo-grafica:anatomy`.
+
+**Il principio**: uno strumento che non usi non deve occupare spazio né attenzione.
+
+**A chi serve**: a chi scrive e organizza senza disegnare, e a chi ha una connessione lenta.
+
 ## 2026-12-16 — Le aggiunte: i permessi in più li scegli tu
 
 **Cosa cambia**:

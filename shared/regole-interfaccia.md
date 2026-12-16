@@ -16,7 +16,7 @@ Le regole "fissa" sono errori oggettivi o requisiti di accessibilità. Le regole
 
 ## Attrezzi per diagrammi e figure
 
-Un diagramma (flusso, architettura, linea del tempo, mappa, grafico editoriale) lo disegna la skill `diagram-design`. Una figura che spiega come funziona un sistema o un oggetto (disegno isometrico, figura interattiva, tavola A4) la costruisce la skill `anatomy`. Le due skill arrivano con Arturo e valgono su ogni superficie: pagina, documento, presentazione, README. Il loro risultato passa comunque dalla Parte A, "Dati e grafici".
+Un diagramma (flusso, architettura, linea del tempo, mappa, grafico editoriale) lo disegna la skill `diagram-design`. Una figura che spiega come funziona un sistema o un oggetto (disegno isometrico, figura interattiva, tavola A4) la costruisce la skill `anatomy`. Le due skill stanno nel plugin `arturo-grafica` di Arturo (si accende con `arturo aggiunte accendi grafica`) e valgono su ogni superficie: pagina, documento, presentazione, README. Il loro risultato passa comunque dalla Parte A, "Dati e grafici".
 
 Gli altri strumenti, con le catene di lavoro e gli spunti, stanno in `libreria-visiva.md`, nella stessa cartella.
 
