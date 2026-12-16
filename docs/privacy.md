@@ -83,7 +83,7 @@ Se prima di Arturo usavi Claude, ChatGPT o Gemini nel browser o nell'app, `/setu
 
 ## Il salvataggio di una sessione chiusa senza /fine
 
-- **Cosa legge.** Quando chiudi una sessione senza `/fine`, uno script sul tuo computer legge quella conversazione. Non usa un modello e non va in rete.
+- **Cosa legge.** Quando chiudi una sessione senza `/fine`, uno script sul tuo computer legge quella conversazione. Non usa un modello e non va in rete. Dal 16/12/2026 lo stesso script parte anche quando apri Claude, per le conversazioni degli ultimi 7 giorni interrotte da uno spegnimento del computer. Per non rileggere una conversazione lascia un file vuoto col suo id in `~/.claude/cache/salvate/`, che toglie dopo 8 giorni.
 - **Cosa resta.** Un file in `~/.claude/data/handoffs/` con le tue ultime cinque richieste, l'ultima risposta di Claude (dal 12/12/2026, al massimo 900 caratteri circa), i file scritti e il lavoro aperto. Dal 13/12/2026 non entra quello che vi dite durante `/setup`, né un file arrivato in Download o sulla Scrivania che la sessione non ha toccato. Un testo in cui il controllo trova un possibile segreto non viene copiato. Fuori da un progetto il file porta anche la cartella in cui lavoravi, e restano gli ultimi 30.
 - **Dove va.** Segue i tuoi handoff: se la tua `~/.claude` è collegata a un repository privato, va anche lì. A chi mantiene Arturo non arriva mai il testo, solo il fatto che un salvataggio c'è stato, se la telemetria è accesa.
 - **Come lo spegni.** Con `arturo memoria spegni`: a memoria spenta il salvataggio non parte.

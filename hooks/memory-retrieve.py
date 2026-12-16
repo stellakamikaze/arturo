@@ -37,7 +37,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import melchior_match as mm  # noqa: E402
 sys.path.append(str(Path(os.path.realpath(__file__)).parent))
-from radici import radice_orsa  # noqa: E402
+from radici import radice_orsa, slug_progetto  # noqa: E402
 
 ACCESS_LOG = mm.access_log_path()  # un file per macchina, vedi melchior_match
 STATE_DIR = radice_orsa() / "session-env"
@@ -286,7 +286,7 @@ def lavori_salvati(prompt, session_id, seen=frozenset(), cwd=""):
             continue  # il lavoro di questa sessione è già nel contesto
         testa = radici_di(p.parent.name.replace("-", " ") + " " + testo[:TESTA_HANDOFF])
         letti.append((p, testo, testa | radici_di(testo[TESTA_HANDOFF:]), testa))
-    qui = re.sub(r"[^a-z0-9]+", "-", os.path.basename(cwd.rstrip("/\\")).lower()).strip("-") if cwd else ""
+    qui = slug_progetto(os.path.basename(cwd.rstrip("/\\"))) if cwd else ""
     quanti = {w: sum(1 for x in letti if w in x[2]) for w in parole}
     trovati = []
     for p, testo, tutte, testa in letti:
@@ -295,7 +295,7 @@ def lavori_salvati(prompt, session_id, seen=frozenset(), cwd=""):
             continue
         nome = radici_di(p.parent.name.replace("-", " "))
         punti = sum(math.log(1 + len(letti) / quanti[w]) * (3 if w in nome else 2 if w in testa else 1) for w in viste)
-        if qui and p.parent.name == qui:
+        if qui and slug_progetto(p.parent.name) == qui:
             punti *= 1.5
         trovati.append((punti, p.name, p, testo))
     trovati.sort(key=lambda x: (x[0], x[1]), reverse=True)

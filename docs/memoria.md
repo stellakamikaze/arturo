@@ -31,6 +31,8 @@ Ogni cosa ricordata è una nota: un file di testo con poche righe in testa e il 
   legge solo la conversazione, e salta quello che vi dite durante `/setup`. Una richiesta o una risposta con dentro una password non viene copiata. Al
   prossimo `/inizio` lo vedi in cima, e il primo `/fine` lo completa senza farne un doppione. Una sessione senza
   richieste né file non lascia niente, e a memoria spenta il salvataggio non parte.
+- Se il computer si spegne di colpo, il salvataggio parte quando riapri Claude: Arturo cerca le sessioni degli
+  ultimi 7 giorni rimaste a metà e le salva con l'ora in cui si sono fermate, al più cinque per volta.
 - Vale anche fuori da un progetto, per esempio dalla home o da una cartella di documenti. Quei lavori stanno in
   `data/handoffs/senza-progetto/`, gli ultimi 30. Quando riapri Claude nella home, Arturo gli indica gli ultimi tre
   della settimana; in un'altra cartella, quelli fatti lì.

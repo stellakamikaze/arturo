@@ -13,6 +13,115 @@ modo di lavorare.
 
 ---
 
+## 2026-12-16 — Sette punti dove Arturo perdeva un lavoro o diceva una cosa non vera
+
+**Cosa cambia**:
+- Se il computer si spegne di colpo, la volta dopo che apri Claude Arturo salva da solo le sessioni rimaste a metà,
+  con l'ora in cui si sono fermate. Prima il salvataggio partiva solo chiudendo la sessione.
+- `/inizio casa-verde controlla il preventivo`, chiuso senza altri messaggi, ora lascia il suo riepilogo.
+- Una nota lasciata sulla finestra di Volta da un altro computer non chiude più la cosa da fare sbagliata. Se la sua
+  non è su questo computer, Arturo lo dice e non tocca niente.
+- Se l'aggiornamento del plugin si interrompe, Arturo guarda cosa è rimasto installato prima di parlare, e se la
+  versione nuova è arrivata a metà rimette quella di prima. Prima diceva "Non ho toccato niente" senza controllare.
+- Una nota della memoria tolta e poi rimessa a posto a mano si può togliere di nuovo.
+- La pagina dei progetti non mostra più come prossimo passo una cosa che ne aspetta un'altra: scrive "Tutto in attesa".
+- `arturo lascia` non dice più "FATTO" se i file di Claude Code che elencano i plugin sono rovinati: prova lo stesso a
+  togliere Arturo e dice quale file correggere.
+
+**Il principio**: prima di dire com'è andata, si guarda.
+
+**A chi serve**: a tutti. Il salvataggio dopo uno spegnimento parte da solo e non chiede niente.
+
+## 2026-12-15 — L'inventario di fine sessione dice dove sta davvero una cartella spostata
+
+**Cosa cambia**:
+- Se Claude sposta o copia una cartella verso un nome nuovo, `/fine` ora la elenca al posto giusto. Prima cercava
+  `destinazione/sotto/sotto` e la segnava "non esiste più" (segnalazione n. 151).
+- Se la cartella di arrivo c'era già, l'inventario continua a cercare la copia dentro.
+
+**Il principio**: un file dato per sparito quando è al suo posto ti fa cercare un problema che non c'è.
+
+**A chi serve**: a chi fa riordinare cartelle a Claude e poi chiude con `/fine`.
+
+## 2026-12-15 — Un progetto col punto nel nome ritrova handoff e todo
+
+**Cosa cambia**:
+- Se un progetto si chiama come `abc-12.34`, `/inizio` ora trova i suoi handoff e i suoi todo. Prima cercava
+  `abc-12-34` e diceva che non c'era niente (segnalazione n. 152).
+- `/fine` scrive nella cartella di handoff che il progetto ha già. Prima poteva aprirne una seconda, separata dalla
+  vecchia. Se è già successo, `/inizio` legge tutte e due.
+- `arturo todo --progetto` accetta il nome col punto o col trattino, e i todo scritti prima restano al loro posto.
+
+**Il principio**: il nome di un progetto ha una regola sola, la stessa quando Arturo legge e quando scrive.
+
+**A chi serve**: a chi mette nei nomi dei progetti un punto, uno spazio o un trattino basso.
+
+## 2026-12-15 — Humanizer corregge meno e protegge di più quello che hai scritto
+
+**Cosa cambia**:
+- La skill che toglie ai testi il tono da IA segue la versione 5.0.0 del progetto da cui nasce, che è stato
+  riscritto. Ora parte da chi legge il testo e da che cosa vuoi ottenere.
+- Citazioni, numeri, scadenze e conclusioni hanno una regola loro, che vince su tutte le altre. Se scrivi una
+  cosa con forza, resta con la stessa forza.
+- Una frase "da IA" può essere una tua scelta. Quasi ogni schema del catalogo ora dice anche quando lasciarla.
+- Messaggi, commenti e sfoghi restano come li hai scritti, con le minuscole e le frasi spezzate.
+- Se incolli un testo ricevi solo il testo finito. Prima c'era sempre anche l'elenco delle modifiche.
+
+**Cosa puoi fare**: per vedere le modifiche scrivi "fammi vedere cosa hai cambiato". Per un parere senza
+modifiche scrivi "dimmi solo cosa cambieresti".
+
+**Cosa resta uguale**: Arturo non aggiunge fatti che non vengono da te o dal tuo testo, e la tua voce vince sugli
+schemi. L'originale permette di aggiungere un fatto che il modello crede vero: qui no.
+
+**Il principio dietro**: correggere un testo vuol dire anche riconoscere che cosa va lasciato stare.
+
+## 2026-12-15 — Arturo controlla se una cosa è già fatta prima di chiedertela
+
+**Cosa cambia**:
+- `/inizio` cerca la prova che un todo sia già fatto: un commit, il file che il todo nomina, l'email che hai spedito.
+  Con una prova certa lo chiude e te lo dice. Con un indizio lo lascia in elenco, con scritto "Forse già fatto" e
+  il motivo (segnalazione n. 126).
+- `/monitor` fa lo stesso con la posta. Una cosa forse già fatta non diventa mai un todo da sola: decidi tu.
+- Una bozza non conta più come risposta inviata. Prima, se avevi una risposta in bozza, `/monitor` poteva togliere
+  quell'email dalle cose da fare.
+
+**Cosa puoi fare**: se vedi "Forse già fatto" ed è vero, in `/inizio` scrivi il numero e "fatto", per esempio "5 fatto". In
+`/monitor` scrivi "scarta" e il numero.
+
+**Il principio dietro**: un elenco che ti ripropone cose già fatte smette di essere letto.
+
+---
+
+## 2026-12-15 — Gli script si provano due volte, e tre correzioni piccole
+
+**Cosa cambia**:
+- Uno script che userai più volte, Arturo lo prova due volte di fila su dati di prova. Così vede se il secondo giro crea
+  righe, file o messaggi doppi. Un invio vero non lo ripete mai per prova.
+- Arturo spiega un nome tecnico quando lo usa, senza dare per scontato che lo ricordi.
+- `/system-audit` non segnala più `/chrome` come un comando che non esiste.
+- Se `/inizio` non riesce ad aprire una copia separata del progetto, sa qual è la causa e non ripete lo stesso tentativo.
+
+**Cosa puoi fare**: niente.
+
+**Il principio dietro**: uno script che funziona la prima volta può ancora sbagliare la seconda.
+
+---
+
+## 2026-12-15 — Arturo salva la sessione prima che Claude Code la riassuma
+
+**Cosa cambia**:
+- Quando la conversazione è quasi piena, Arturo salva il lavoro e riparte pulito. Claude Code ha un meccanismo suo, la
+  compattazione, che riassume la conversazione da solo. I due momenti erano troppo vicini, e spesso il riassunto
+  arrivava prima del salvataggio.
+- Ora Arturo parte almeno 45mila token prima della compattazione, anche se hai scelto una soglia più alta.
+- Dopo una compattazione l'avviso torna subito. Prima aspettava altri 15 comandi.
+
+**Cosa puoi fare**: niente. `arturo rotazione` ti dice la tua soglia. Le sessioni ripartiranno un po' più spesso.
+
+**Il principio dietro**: un salvataggio scritto dalla conversazione intera vale più di uno scritto da un riassunto.
+
+---
+
 ## 2026-12-14 — Gli aggiornamenti di Arturo anche per email, se li vuoi
 
 **Cosa cambia**:

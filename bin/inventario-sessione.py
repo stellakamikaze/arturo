@@ -14,6 +14,8 @@ FONTI
   - il transcript ~/.claude/projects/*/<ID>.jsonl e i subagent in <ID>/subagents/**/*.jsonl;
   - tool_use Write, Edit, MultiEdit, NotebookEdit (file_path o notebook_path);
   - comandi Bash: > >> &> tee, cp e mv (destinazione), -o --output --out, --pdf <file.pdf>.
+    Con cp e mv di una cartella la destinazione è un nome nuovo, o una cartella che c'era già e la
+    riceve dentro: lo decide la classe Cartelle, da ciò che la sessione ha fatto prima e dopo;
     Le righe si dividono solo fuori dalle virgolette: una stringa su più righe resta un comando;
   - oggetti creati online con i connettori (un file su Drive, una bozza di email), con gws (documents,
     presentations, spreadsheets, drafts create, files create o copy) o con i tuoi script elencati in
@@ -230,8 +232,55 @@ def comandi_semplici(riga):
     if cmd:
         yield cmd
 
-def analizza_bash(comando, cwd, home, var=None):
-    """Ritorna (scritture, spostati, non_risolti). scritture: lista (path, fonte)."""
+class Cartelle:
+    """Le cartelle che la sessione ha visto esistere, nell'ordine dei comandi. `mv a/x b` finisce in b/x se b
+    c'era già, e in b se il nome è nuovo: a fine sessione b esiste in tutti e due i casi, e il disco da solo
+    non lo dice (#7502, segnalazione n. 151)."""
+
+    def __init__(self, home):
+        self.viste = {home, *cartelle_lavoro(home), *radici_temporanee()}
+        self.incerte = {}      # destinazione presa per nuova -> dove starebbe la copia se c'era già
+        self.smentite = {}     # le incerte che un comando dopo ha smentito
+
+    def vista(self, d):
+        if d:
+            self.viste.add(d)
+
+    def esisteva(self, d):
+        return any(sotto(v, d) for v in self.viste)
+
+    def tolta(self, p):
+        """rm o mv di p: p non c'è più, la cartella che lo conteneva sì."""
+        for d, dentro in list(self.incerte.items()):
+            if sotto(p, dentro):
+                self.smentite[d] = self.incerte.pop(d)
+        self.viste = {v for v in self.viste if not sotto(v, p)}
+        self.vista(os.path.dirname(p))
+
+    def arrivo(self, nome, opzioni, sorgente, d):
+        """Dove finisce una sorgente sola copiata o spostata in d, che a fine sessione è una cartella."""
+        dentro = os.path.join(d, os.path.basename(sorgente))
+        ricorsivo = nome == "mv" or any(
+            o in ("--recursive", "--archive") or re.match(r"-[A-Za-z]*[rRa]", o) for o in opzioni)
+        # Un file non crea una cartella: se d è una cartella, c'era già.
+        if os.path.lexists(dentro) or not ricorsivo or self.esisteva(d):
+            return dentro
+        if nome == "cp" and os.path.exists(sorgente):
+            cartella = os.path.isdir(sorgente)
+        else:                  # la sorgente non c'è più: si guarda la sessione, poi il nome
+            cartella = (self.esisteva(sorgente) or os.path.basename(d) == os.path.basename(sorgente)
+                        or not os.path.splitext(sorgente)[1])
+        if not cartella:
+            return dentro
+        self.incerte[d] = dentro
+        return d
+
+
+def analizza_bash(comando, cwd, home, var=None, cartelle=None):
+    """Ritorna (scritture, spostati, non_risolti). scritture: lista (path, fonte).
+    cartelle: la memoria dei comandi di prima, la stessa per tutta la trascrizione."""
+    cartelle = cartelle or Cartelle(home)
+    cartelle.vista(cwd)
     var = dict(var or {})
     var.setdefault("HOME", home)
     if os.environ.get("TMPDIR"):
@@ -266,6 +315,7 @@ def analizza_bash(comando, cwd, home, var=None):
                     irrisolti += 1
                 elif (a := assoluto(p, cwd)):
                     scritte.append((a, "Bash >"))
+                    cartelle.vista(os.path.dirname(a))
             # assegnazioni e wrapper in testa
             while parole and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", parole[0]):
                 if len(parole) == 1 or all(re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", w) for w in parole):
@@ -308,9 +358,16 @@ def analizza_bash(comando, cwd, home, var=None):
                 dest = args[0] if args and args[0] != "-" else home
                 e = espandi(dest, var, home)
                 cwd = assoluto(e, cwd) if e else None
+                cartelle.vista(cwd)
+                continue
+            if nome in ("mkdir", "rm", "rmdir"):
+                for a in args:
+                    e = None if a.startswith("-") else espandi(a, var, home)
+                    if e and (x := assoluto(e, cwd)):
+                        (cartelle.vista if nome == "mkdir" else cartelle.tolta)(x)
                 continue
             if nome in ("cp", "mv"):
-                destdir, posiz, fine_opz, j = None, [], False, 0
+                destdir, posiz, opzioni, fine_opz, j = None, [], [], False, 0
                 while j < len(args):
                     a = args[j]
                     if not fine_opz and a == "--":
@@ -320,7 +377,7 @@ def analizza_bash(comando, cwd, home, var=None):
                     elif not fine_opz and a.startswith("--target-directory="):
                         destdir = a.split("=", 1)[1]
                     elif not fine_opz and a.startswith("-") and a != "-":
-                        pass
+                        opzioni.append(a)
                     else:
                         posiz.append(a)
                     j += 1
@@ -341,6 +398,10 @@ def analizza_bash(comando, cwd, home, var=None):
                     sa = assoluto(sp, cwd) if sp else None
                     if unico and not os.path.isdir(d) and not destdir.endswith("/"):
                         target = d
+                    elif sp and sp.endswith("/."):    # cp -R a/. b: il contenuto di a, dentro b
+                        target = d
+                    elif unico and sa and os.path.isdir(d):
+                        target = cartelle.arrivo(nome, opzioni, sa, d)
                     elif sa:
                         target = os.path.join(d, os.path.basename(sa.rstrip("/")))
                     else:
@@ -349,6 +410,8 @@ def analizza_bash(comando, cwd, home, var=None):
                     scritte.append((target, f"Bash {nome}"))
                     if nome == "mv" and sa:
                         spostati.append((sa, target))
+                        cartelle.tolta(sa)
+                    cartelle.vista(d if os.path.isdir(d) else os.path.dirname(target))
                 continue
             if nome == "tee":
                 for a in args:
@@ -359,6 +422,7 @@ def analizza_bash(comando, cwd, home, var=None):
                         irrisolti += 1
                     elif (x := assoluto(p, cwd)):
                         scritte.append((x, "Bash tee"))
+                        cartelle.vista(os.path.dirname(x))
                 continue
             if nome in NO_O:
                 continue
@@ -382,6 +446,7 @@ def analizza_bash(comando, cwd, home, var=None):
                     irrisolti += 1
                 elif (x := assoluto(p, cwd)):
                     scritte.append((x, "Bash -o"))
+                    cartelle.vista(os.path.dirname(x))
     return scritte, spostati, irrisolti
 
 # --- oggetti creati online -----------------------------------------------------------------
@@ -662,6 +727,7 @@ def raccogli(sid, projects, home, orsa=None):
     for tr in principali + sub:
         agente = "sessione" if tr in principali else "subagent"
         attesi = {}                                   # tool_use_id -> tipo dell'oggetto online
+        cartelle = Cartelle(home)
         for r in leggi_jsonl(tr):
             t = timestamp(r)
             if t and (ultimo is None or t > ultimo):
@@ -678,9 +744,10 @@ def raccogli(sid, projects, home, orsa=None):
                         p = inp.get("file_path") or inp.get("notebook_path")
                         if isinstance(p, str) and (a := assoluto(p, r.get("cwd"))):
                             aggiungi(a, nome, agente)
+                            cartelle.vista(os.path.dirname(a))
                     elif nome == "Bash":
                         cmd = inp.get("command") or ""
-                        sc, sp, ir = analizza_bash(cmd, r.get("cwd"), home)
+                        sc, sp, ir = analizza_bash(cmd, r.get("cwd"), home, cartelle=cartelle)
                         irrisolti += ir
                         for p, fonte in sc:
                             aggiungi(p, fonte, agente)
@@ -696,6 +763,15 @@ def raccogli(sid, projects, home, orsa=None):
                 elif c.get("type") == "tool_result" and c.get("tool_use_id") in attesi:
                     t, cmd = attesi.pop(c["tool_use_id"])
                     online.append({"tipo": t, "id": id_online(testo_risultato(c), cmd), "agente": agente})
+        # Un comando dopo ha tolto la copia da dentro la cartella: la cartella c'era già.
+        for d, dentro in cartelle.smentite.items():
+            if d in file:
+                vecchio = file.pop(d)
+                f = file.setdefault(dentro, {"fonti": set(), "agenti": set(), "operazioni": 0})
+                f["fonti"] |= vecchio["fonti"]; f["agenti"] |= vecchio["agenti"]
+                f["operazioni"] += vecchio["operazioni"]
+            for s in [s for s, dest in spostati.items() if dest == d]:
+                spostati[s] = dentro
 
     # Downloads e Desktop tra l'avvio e l'ultimo record (più 10 minuti): una sessione
     # vecchia non raccoglie i download dei giorni dopo

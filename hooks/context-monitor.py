@@ -18,8 +18,10 @@ cambiano. La persona sceglie il punto della rotazione con `arturo rotazione N` (
 il percento USATO, da 30 a 85, in personale/rotazione.txt dell'Orsa. La variabile d'ambiente vince.
 Tetto dell'autocompact (9/12/2026): con CLAUDE_AUTOCOMPACT_PCT_OVERRIDE Claude Code compatta al P% della finestra
 meno 20mila token di riserva. Dalla 2.1.340 l'override vale anche su autoCompactWindow: con P=70 e 300mila la
-compattazione partiva a ~196mila (65%), prima dell'avviso al 70%, e la rotazione non scattava più. L'avviso parte
-almeno 5 punti prima del punto della compattazione, qualunque soglia abbia scelto la persona.
+compattazione partiva a ~196mila (65%), prima dell'avviso al 70%, e la rotazione non scattava più.
+Dal 15/12/2026 il tetto vale anche senza override: con 300mila la compattazione parte a ~267mila, l'avviso all'80%
+lasciava 27mila token e in 109 casi su 154 la sessione si compattava prima di ruotare (al 70%: 2 su 133). L'avviso
+parte almeno 45mila token prima della compattazione, qualunque soglia abbia scelto la persona.
 Fra due avvisi passano 15 strumenti (erano 5 fino al 6/12/2026: 3.690 avvisi in 14 giorni su una macchina, #7257);
 il passaggio da WARNING a CRITICAL avvisa subito.
 
@@ -83,21 +85,31 @@ def soglia_persona():
 
 
 RISERVA_COMPATTAZIONE = 20000  # token che Claude Code toglie alla finestra prima di applicare l'override
-MARGINE_COMPATTAZIONE = 5      # punti di contesto fra l'avviso e la compattazione
+CUSCINO_COMPATTAZIONE = 13000  # token che toglie ancora senza override: con 300mila compatta a ~267mila
+MARGINE_TOKEN = 45000          # fra l'avviso e la compattazione: il 95% dei giri avviso-rotazione sta in 46mila
+MARGINE_COMPATTAZIONE = 5      # punti di contesto, quando la finestra in token manca o è piccola
+TETTO_MINIMO = 30              # sotto, il margine in token farebbe ruotare di continuo una finestra piccola
 
 
 def tetto_compattazione(finestra):
-    """Il percento usato oltre il quale l'avviso non può aspettare, o None senza override.
+    """Il percento usato oltre il quale l'avviso non può aspettare, o None se non si sa dove parte la compattazione.
 
-    `finestra` è la scala in token delle metriche (la scrive la statusline); senza, la riserva vale il 10%."""
+    `finestra` è la scala in token delle metriche (la scrive la statusline); senza, conta solo l'override e la
+    riserva vale il 10%."""
     p = _numero(os.environ.get("CLAUDE_AUTOCOMPACT_PCT_OVERRIDE"))
-    if not 0 < p <= 100:
+    con_override = 0 < p <= 100
+    if (isinstance(finestra, (int, float)) and not isinstance(finestra, bool)
+            and finestra > RISERVA_COMPATTAZIONE + CUSCINO_COMPATTAZIONE):
+        utile = finestra - RISERVA_COMPATTAZIONE
+        punto = utile - CUSCINO_COMPATTAZIONE
+        if con_override:
+            punto = min(punto, p * utile / 100)
+        largo = int((punto - MARGINE_TOKEN) * 100 / finestra)
+        stretto = int(punto * 100 / finestra) - MARGINE_COMPATTAZIONE
+        return max(1, largo, min(TETTO_MINIMO, stretto))
+    if not con_override:
         return None
-    if isinstance(finestra, (int, float)) and not isinstance(finestra, bool) and finestra > RISERVA_COMPATTAZIONE:
-        punto = p * (finestra - RISERVA_COMPATTAZIONE) / finestra
-    else:
-        punto = p * 0.9
-    return max(1, int(punto) - MARGINE_COMPATTAZIONE)
+    return max(1, int(p * 0.9) - MARGINE_COMPATTAZIONE)
 
 
 def _testo(n):
@@ -105,6 +117,22 @@ def _testo(n):
     if isinstance(n, float) and n.is_integer():
         return str(int(n))
     return str(n)
+
+
+def riarma(avvisato_f):
+    """Contesto tornato sotto la soglia (una compattazione): il prossimo avviso esce subito, senza i 15 strumenti
+    di attesa, che bastavano a far partire la compattazione dopo. `rotazioneProposta` resta."""
+    try:
+        with open(avvisato_f, encoding="utf-8") as f:
+            stato = json.load(f)
+        if not isinstance(stato, dict) or stato.get("lastLevel") is None:
+            return
+        stato["lastLevel"] = None
+        stato["callsSinceWarn"] = 0
+        with open(avvisato_f, "w", encoding="utf-8") as f:
+            f.write(json.dumps(stato, separators=(",", ":"), ensure_ascii=False))
+    except (OSError, ValueError):
+        pass  # nessun avviso ancora uscito, o file rotto
 
 
 def avviso(data):
@@ -138,10 +166,11 @@ def avviso(data):
     tetto = tetto_compattazione(metriche.get("finestra"))
     if tetto is not None:
         avviso_soglia = max(avviso_soglia, 100 - tetto)
+    avvisato_f = os.path.join(cartella, "claude-ctx-%s-warned.json" % sessione)
     if rimasto > avviso_soglia:
+        riarma(avvisato_f)
         return None
 
-    avvisato_f = os.path.join(cartella, "claude-ctx-%s-warned.json" % sessione)
     stato = {"callsSinceWarn": 0, "lastLevel": None}
     primo = True
     if os.path.exists(avvisato_f):
@@ -150,7 +179,7 @@ def avviso(data):
                 letto = json.load(f)
             if isinstance(letto, dict):
                 stato = letto
-            primo = False
+            primo = stato.get("lastLevel") is None
         except (OSError, ValueError):
             pass  # file rotto: si riparte
     stato["callsSinceWarn"] = (stato.get("callsSinceWarn") or 0) + 1

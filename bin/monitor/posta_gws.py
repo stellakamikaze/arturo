@@ -241,7 +241,9 @@ def leggi(cartella, account, verso, mid):
 def ultimo_mittente(cartella, tid):
     t = gws(cartella, "gmail", "users", "threads", "get", "--params", json.dumps(
         {"userId": "me", "id": tid, "format": "metadata", "metadataHeaders": ["From", "Date"]}))
-    msgs = t.get("messages", [])
+    # Una bozza sta nel thread come gli altri messaggi: contarla come ultima parola della persona toglieva il
+    # thread dalle cose da fare prima dell'invio (#7533).
+    msgs = [m for m in t.get("messages", []) if "DRAFT" not in (m.get("labelIds") or [])]
     if not msgs:
         return None
     h = intestazioni(msgs[-1].get("payload", {}), ("From", "Date"))

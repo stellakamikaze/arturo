@@ -58,7 +58,7 @@ sys.path.insert(0, str(QUI.parent / "hooks"))
 sys.path.append(str(QUI))  # in fondo: disegno.py, senza coprire i moduli di scripts/ e hooks/
 import melchior_match as mm  # noqa: E402
 import melchior_recall as mr  # noqa: E402
-from radici import radice_arturo, scrivi_atomico  # noqa: E402
+from radici import radice_arturo, scrivi_atomico, slug_progetto  # noqa: E402
 from disegno import a_capo  # noqa: E402
 import todo_store as ts  # noqa: E402  il lucchetto fra processi (rilievo n. 39)
 
@@ -403,11 +403,6 @@ SEZIONI = {"decisione": "## Decisioni chiuse", "errore": "## Errori da non ripet
 MAX_VOCE = 300
 MAX_DESCRIZIONE = 200
 _SCANNER = []
-
-
-def slug_progetto(nome: str) -> str:
-    """Lo slug di /inizio, /fine e arturo todo (come bin/contesto.py)."""
-    return re.sub(r"^-+|-+$", "", re.sub(r"[^a-z0-9]+", "-", str(nome).lower()))
 
 
 def una_riga(testo, n: int = MAX_VOCE) -> str:
@@ -840,7 +835,8 @@ def _togli(chiave: str, dati: dict) -> int:
         f = trovate[0]
         rel = f.relative_to(mm.MEMORY_DIR).as_posix()
         voce = next((v for v in reversed(dati["voci"]) if v["file"] == rel), None)
-    if voce is not None and voce.get("tolta"):
+    # Una nota rimessa a posto a mano, come dice l'ultima riga qui sotto, si può togliere di nuovo (#7598).
+    if voce is not None and voce.get("tolta") and not f.is_file():
         print(f"la nota {voce['nome']} è già nell'archivio")
         return 0
     if not f.is_file():

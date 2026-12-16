@@ -20,6 +20,7 @@ leggi la sezione che serve prima di iniziare.
 
 - Una skill con la sezione "Finito quando" si chiude con quella lista: controlli ogni riga prima di consegnare e dici l'esito.
 - Uno script o un modello che costruisci per un lavoro che torna va nella cartella della skill di quel lavoro, con una riga in "Attrezzi" che lo cita. Prima di costruirne uno, guarda lì. Senza una skill, proponi `/creaskill`.
+- Uno script che torna si prova due volte di fila, su dati di prova: il secondo giro non deve duplicare righe, file o messaggi. Un invio, un pagamento o una cancellazione veri non si ripetono per prova.
 
 ## Errori e correzioni
 

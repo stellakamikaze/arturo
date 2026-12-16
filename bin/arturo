@@ -407,6 +407,8 @@ def todo(argv: list) -> int:
 
     if getattr(args, "progetto", None) == ".":
         args.progetto = progetto_corrente()
+    elif getattr(args, "progetto", None):
+        args.progetto = ts.nome_progetto(args.progetto)
 
     todo_map, avvisi = ts.carica()
     atteso = atteso_da(args, esatti) if cmd in SCRIVONO else {}

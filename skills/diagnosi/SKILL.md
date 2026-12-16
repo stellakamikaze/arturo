@@ -127,10 +127,11 @@ Con `rc=2` il progetto non c'è: proponi i nomi simili che stampa e fermati. Dal
 guarda git (modifiche non salvate, conflitti, commit dopo l'ultimo handoff), l'ultimo handoff,
 i todo aperti, le scadenze passate e gli AVVISI.
 
-Poi due controlli sugli handoff, in sola lettura:
+Poi due controlli sugli handoff, in sola lettura. `<cartella>` è lo slug, o il nome in fondo alla riga
+"cartella dell'ultimo handoff" se il contesto la stampa:
 
 ```bash
-H=$(ls -t ${CLAUDE_CONFIG_DIR:-~/.claude}/data/handoffs/<slug>/HANDOFF_*.md 2>/dev/null | head -1)
+H=$(ls -t ${CLAUDE_CONFIG_DIR:-~/.claude}/data/handoffs/<cartella>/HANDOFF_*.md 2>/dev/null | head -1)
 [ -n "$H" ] && { bash "${CLAUDE_PLUGIN_ROOT}/bin/handoff-gate.sh" "$H"; echo "gate rc=$?"; } || echo "nessun handoff"
 python3 "${CLAUDE_PLUGIN_ROOT}/bin/index-rigenera.py" --dry-run --diff; echo "indice rc=$?"
 ```

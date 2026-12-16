@@ -59,6 +59,21 @@ Le date dette a parole ("domani", "entro venerdì") contano dalla data del **mes
 Scrivi la data assoluta nel riassunto e in `scadenza`. L'intestazione `Date` porta il fuso del
 mittente: convertila nell'ora della persona prima di datare.
 
+### È già fatta?
+
+Prima di consegnare un item, cerca nel materiale che hai letto se la cosa è già fatta. Guarda solo ciò che è
+successo dopo la richiesta.
+- **Prova certa**: un messaggio inviato dalla persona nello stesso thread, con dentro quello che le chiedevano
+  (il file, la risposta, la data). Niente item. Una risposta che prende tempo ("te lo mando domani") non è la cosa
+  fatta: è una promessa (sezione 2).
+- **Prova parziale**: un invio alla stessa persona in un altro thread, un evento in calendario con lei, qualcuno
+  che scrive "già risolto". L'item resta, il `riassunto` comincia con "Forse già fatto: " e dice la prova, e
+  `extra.forse_fatto` è `true`. Così il todo non nasce da solo: decide la persona.
+- **Una bozza non è un invio.** Un messaggio con l'etichetta `DRAFT` non conta, nemmeno se è l'ultimo del
+  thread.
+- **Fonte che manca**: senza gli inviati o senza il calendario non puoi dire che una cosa è fatta. L'item resta
+  com'è, e la copertura dice cosa non hai letto.
+
 ## 4. Il calendario
 
 Solo con `CONNETTORI` e se il testo di spawn dice `CALENDARIO=sì`: gli eventi di oggi e di domani con
@@ -78,7 +93,8 @@ Per la posta:
 - `progetto`: lo slug di un progetto della persona solo se il testo di spawn te ne dà l'elenco e il
   thread ne parla senza dubbio; altrimenti `null`;
 - `extra`: sempre `mittente` (l'indirizzo, in minuscolo), poi `oggetto` e, col file, `account`.
-  Dal `mittente` il giro decide se il todo nasce da solo o resta una proposta per la persona.
+  Dal `mittente` il giro decide se il todo nasce da solo o resta una proposta per la persona. Con una prova
+  parziale che la cosa sia già fatta, anche `forse_fatto`: `true`.
 
 L'ultima riga è la copertura della posta:
 

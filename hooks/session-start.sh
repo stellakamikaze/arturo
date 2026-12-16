@@ -311,6 +311,10 @@ _re='"source"[[:space:]]*:[[:space:]]*"([a-z]*)"'
 [[ $HOOK_INPUT =~ $_re ]] && AVVIO_SOURCE="${BASH_REMATCH[1]}"
 _re='"session_id"[[:space:]]*:[[:space:]]*"([A-Za-z0-9_-]*)"'
 [[ $HOOK_INPUT =~ $_re ]] && AVVIO_SESSIONE="${BASH_REMATCH[1]}"
+# Un computer spento di colpo non manda l'evento di chiusura: le sessioni interrotte si salvano qui, all'avvio dopo
+# (#7598, 16/12/2026). Staccato e muto, come shell-orfane.py.
+[ "$AVVIO_SOURCE" != compact ] && [ -f "$ARTURO_CODICE/bin/salva-automatico.py" ] \
+  && ( python3 "$ARTURO_CODICE/bin/salva-automatico.py" --orfane --sessione "$AVVIO_SESSIONE" </dev/null >/dev/null 2>&1 & )
 # Per il lettore in testa al file: in quale sessione dare gli avvisi arrivati dopo il tetto (#7469).
 [ -n "${ARTURO_AVVIO_CORPO:-}" ] && [ -n "$AVVIO_SESSIONE" ] && echo "@ARTURO-SESSIONE:$AVVIO_SESSIONE"
 # Su resume le regole fisse dell'avvio (CONTEXT) sono già nella trascrizione ripresa: una
