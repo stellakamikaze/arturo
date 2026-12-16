@@ -190,25 +190,22 @@ La domanda: **cosa di questa sessione serve fra tre mesi?** Il test: **può ripr
   Le correzioni della sessione (`arturo correzione elenco`) passano da questo test: finiscono con la sessione.
 - Vale per un lavoro che ha una skill della persona (`~/.claude/skills/<nome>/`): la correzione va in quella
   skill, in "Cosa non fare" o in "Finito quando", e non in memoria. Mostra la riga e scrivila dopo il sì.
-  Una correzione che l'elenco chiude con `[skill: <nome>]` è nata mentre quella skill era in uso: la skill è
-  quella, salvo che la regola non riguardi il suo lavoro.
+  Una correzione con `[skill: <nome>]` è nata mentre quella skill era in uso: va lì, se riguarda il suo lavoro.
   Una skill di Arturo non si tocca: lì la correzione parte con `/segnala`.
 
 Mai in memoria: todo, uno stato che si legge dal vivo, una correzione una tantum, la copia di un documento
 stabile, password e chiavi, dati sensibili (salute, politica, religione, dati di terzi), come scrive la
-persona (la sua voce sta in `~/.claude/personale/humanizer.md`, la propone la skill `humanizer`). Claude **applica** una riga nel `CLAUDE.md` del progetto e un fatto
+persona (sta in `~/.claude/personale/humanizer.md`, skill `humanizer`). Claude **applica** una riga nel `CLAUDE.md` del progetto e un fatto
 aggiornato in una nota che esiste. **Una nota nuova la salva senza chiedere**, e la chiusura la annuncia:
 
 ```bash
-python3 ~/.claude/bin/arturo memoria nota --tipo feedback --nome <nome-della-nota> --descrizione "<una riga>" <<'NOTA'
-<il fatto, con **Why:** e **How to apply:** se è un feedback>
-NOTA
+python3 ~/.claude/bin/arturo memoria nota --tipo feedback --nome <nome-della-nota> --descrizione "<una riga>" --testo "<il fatto, con **Why:** e **How to apply:** se è un feedback>"
 ```
 
-- `--tipo` è `user`, `feedback`, `project` o `reference`. Il nome è in minuscolo coi trattini.
-- Exit 6: la nota c'è già, aggiorna quella. Exit 5: un segreto o un'istruzione nascosta, riscrivi senza.
-  Exit 7: una nota di voce che prende un'altra persona come modello, non la salvi. Exit 4: memoria spenta,
-  niente nota, e non lo chiedi.
+- Una chiamata Bash per nota, su una riga: un heredoc chiede il permesso. Nel testo niente `"`, `$` o apici rovesciati.
+- `--tipo`: `user`, `feedback`, `project` o `reference`. Nome in minuscolo coi trattini.
+- Exit 6: la nota c'è già, aggiorna quella. Exit 5: segreto o istruzione nascosta, riscrivi senza.
+  Exit 7: una nota di voce col modello di un'altra persona, non la salvi. Exit 4: memoria spenta, non chiedi.
 - **Chiede il sì** solo per il `CLAUDE.md` personale. Un `/fine` scritto dalla persona propone anche le
   righe rimaste in `## Note in attesa del sì` degli handoff precedenti, e al sì le toglie dalla sezione.
 

@@ -92,7 +92,8 @@ Cosa serve fra tre mesi e può ripresentarsi? Un fatto del progetto va nel suo `
 è cambiato un fatto durevole del progetto o se il progetto non ha ancora la scheda: `python3 ~/.claude/bin/arturo memoria
 scheda <slug> --cosa "<cos'è>" --decisione "<scelta>" --errore "NON fare X: causa Y"`. Un fatto che vale ovunque è una
 nota: cerca prima con `arturo memoria cerca`, poi `arturo memoria nota --tipo feedback --nome <nome> --descrizione "<una
-riga>"`, col testo su stdin. Exit 4: memoria spenta. Exit 5: un segreto, riscrivi senza. Exit 6: la nota c'è già.
+riga>" --testo "<il fatto>"`, una chiamata per nota, senza heredoc, e nel testo niente virgolette doppie, `$` o apici
+rovesciati. Exit 4: memoria spenta. Exit 5: un segreto, riscrivi senza. Exit 6: la nota c'è già.
 Mai password, chiavi o dati sensibili. Le note nuove si salvano senza chiedere, ma il fine leggero non lancia `ricordate --annuncia`:
 le annuncia la prima chiusura che la persona legge. Solo le righe del `CLAUDE.md` personale vanno nella sezione
 `## Note in attesa del sì` dell'handoff: il prossimo `/fine` scritto dalla persona le propone.
