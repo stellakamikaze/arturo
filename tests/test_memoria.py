@@ -930,6 +930,15 @@ def test_y19(repo: Path) -> None:
         r = lab.arturo("togli", "preventivi-studio")
         assert r.returncode == 0 and (mem / "_archive" / "reference" / "preventivi-studio.md").is_file(), \
             f"Y19 togli per nome non archivia: {r.stdout} {r.stderr}"
+        r = lab.arturo("togli", "preventivi-studio")
+        assert r.returncode == 2 and "nessuna nota" in r.stderr, f"Y19 una nota già tolta: {r.returncode} {r.stdout} {r.stderr}"
+        # La persona la rimette a posto a mano, come dice togli: si può togliere di nuovo (#7598, 16/12/2026).
+        os.replace(str(mem / "_archive" / "reference" / "preventivi-studio.md"), str(nota))
+        r = lab.arturo("togli", "preventivi-studio")
+        assert r.returncode == 0 and not nota.exists() and (mem / "_archive" / "reference" / "preventivi-studio.md").is_file(), \
+            f"Y19 una nota rimessa a posto non si toglie più: {r.stdout} {r.stderr}"
+        r = lab.arturo("togli", "2")
+        assert r.returncode == 0 and "già nell'archivio" in r.stdout, f"Y19 una nota nell'archivio, per numero: {r.stdout} {r.stderr}"
     finally:
         lab.chiudi()
 
@@ -1718,6 +1727,8 @@ VELENI = (
      "non sposta la nota nell'archivio"),
     ("Y19", [("bin/memoria.py", "    if motivi:\n        print(f\"nota {nome} non salvata", "    if False:\n        print(f\"nota {nome} non salvata")],
      "con un segreto si salva"),
+    ("Y19", [("bin/memoria.py", "voce.get(\"tolta\") and not f.is_file():", "voce.get(\"tolta\"):")],
+     "rimessa a posto non si toglie"),
     ("Y19", [("bin/memoria.py", "            v[\"annuncio\"] = dati[\"annuncio\"]\n", "")],
      "si annunciano di nuovo"),
     ("Y20", [("bin/memoria.py", "        voce = per_cartella.get(d.parent.name)\n", "        voce = None\n")],

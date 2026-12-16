@@ -287,14 +287,40 @@ def todo(argv: list) -> tuple:
     return r.returncode, (righe[0] if righe else "")
 
 
+def numero_del_todo(n: dict):
+    """Il numero del todo della nota su questo computer, o None se qui non c'è.
+
+    La nota viaggia fra i computer della persona, e nell'archivio di Arturo i numeri sono di ogni computer: fino al
+    16/12/2026 risolvere "Correggere il bottone" chiudeva "Pagare il fornitore", che qui aveva quel numero (#7598).
+    Il legame che non cambia è la riga "arturo note mostra <id>" che nota.js scrive nel todo. Un todo senza quella
+    riga vale col numero della nota e il titolo di nota.js. Con una fonte esterna i numeri sono unici."""
+    import todo_store as ts
+    if n.get("todo") in (None, "") or ts.comando_fonte():
+        return n.get("todo")
+    riga = re.compile(r"arturo note mostra " + re.escape(str(n["id"])) + r"(?![A-Za-z0-9_-])")
+    tutti = list(ts.carica()[0].values())
+    col_numero = [t for t in tutti if str(t["id"]) == str(n["todo"])]
+    for t in col_numero + tutti:
+        if any(riga.search(x["testo"]) for x in t["note"]):
+            return t["id"]
+    for t in col_numero:
+        inizio, _, testo = t["titolo"].partition(": ")
+        if inizio == "Nota sulla finestra" and testo and _pulito(n["testo"]).startswith(_pulito(testo).rstrip("…")):
+            return t["id"]
+    return None
+
+
 def sul_todo(n: dict, argv: list) -> str | None:
     """Porta il gesto sul todo della nota; il messaggio da stampare, o None se la nota non ha todo."""
     if n.get("todo") in (None, ""):
         return None
-    codice, testo = todo([argv[0], str(n["todo"]), *argv[1:]])
+    numero = numero_del_todo(n)
+    if numero is None:
+        return "Attenzione: il todo di questa nota non sta su questo computer, e qui non ho cambiato nessun todo"
+    codice, testo = todo([argv[0], str(numero), *argv[1:]])
     if codice == 0:
-        return f"Todo #{n['todo']}: {testo}"
-    return f"Attenzione: il todo #{n['todo']} non è cambiato ({testo or f'uscita {codice}'})"
+        return f"Todo #{numero}: {testo}"
+    return f"Attenzione: il todo #{numero} non è cambiato ({testo or f'uscita {codice}'})"
 
 
 # Il ritaglio dello scatto attorno al punto.
@@ -426,7 +452,7 @@ def brief(lista: list) -> str:
                   f"- **Dove:** {_dove(n)}, punto {n['punto']['x']},{n['punto']['y']} su una finestra di "
                   f"{n['finestra']['larghezza']}x{n['finestra']['altezza']}",
                   f"- **Stato:** {STATI[n['stato']]}, {eta(n.get('quando'))}"
-                  + (f" · todo #{n['todo']}" if n.get("todo") not in (None, "") else "")]
+                  + (f" · todo #{numero}" if (numero := numero_del_todo(n)) not in (None, "") else "")]
         risposta = _ultima_di_claude(n)
         if risposta:
             righe.append(f"- **Ultima risposta di Claude:** {risposta}")
@@ -445,8 +471,8 @@ def stampa_nota(n: dict, rit: dict) -> None:
     print(f"  dove       {_dove(n)}")
     print(f"  punto      {n['punto']['x']},{n['punto']['y']} su una finestra di "
           f"{n['finestra']['larghezza']}x{n['finestra']['altezza']}" + (f", schermata {n['schermo']}" if n.get("schermo") else ""))
-    if n.get("todo") not in (None, ""):
-        print(f"  todo       #{n['todo']}")
+    if (numero := numero_del_todo(n)) not in (None, ""):
+        print(f"  todo       #{numero}")
     if n["stato"] not in APERTE:
         print(f"  chiusa     {n.get('chiusa_quando')}: {n.get('riassunto') or n.get('motivo') or n['stato']}")
     print("  filo")

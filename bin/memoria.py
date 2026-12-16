@@ -835,7 +835,8 @@ def _togli(chiave: str, dati: dict) -> int:
         f = trovate[0]
         rel = f.relative_to(mm.MEMORY_DIR).as_posix()
         voce = next((v for v in reversed(dati["voci"]) if v["file"] == rel), None)
-    if voce is not None and voce.get("tolta"):
+    # Una nota rimessa a posto a mano, come dice l'ultima riga qui sotto, si può togliere di nuovo (#7598).
+    if voce is not None and voce.get("tolta") and not f.is_file():
         print(f"la nota {voce['nome']} è già nell'archivio")
         return 0
     if not f.is_file():

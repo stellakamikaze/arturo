@@ -17,8 +17,11 @@ NF06 un numero che due note aperte hanno in due progetti diversi è ambiguo: pre
 NF07 la rilettura: se il file cambia fra lettura e scrittura (il mod ha appena aggiunto una voce), la risposta di
      Claude si rifà sulla versione nuova, e nessuna delle due voci si perde.
 
+NF08 una nota nata su un altro computer porta un numero di todo che qui è di un'altra cosa: quella non si tocca, e si
+     chiude il todo di questo computer che nomina la nota; se non c'è, la nota si chiude con un avviso. Il titolo vale
+     solo sul todo col numero della nota (#7598, 16/12/2026).
 Sulla base 1b4a7b0 (il dev prima di bin/note_finestra.py) il comando non c'è, e ogni caso è rosso col suo codice.
-Con --avvelena otto copie rotte di note_finestra.py, ognuna rossa nel caso che la sorveglia.
+Con --avvelena nove copie rotte di note_finestra.py, ognuna rossa nel caso che la sorveglia.
 """
 from __future__ import annotations
 
@@ -32,7 +35,7 @@ import tempfile
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
-CASI = ["NF01", "NF02", "NF03", "NF04", "NF05", "NF06", "NF07"]
+CASI = ["NF01", "NF02", "NF03", "NF04", "NF05", "NF06", "NF07", "NF08"]
 VELENI = [
     (["NF01"], '        if n["stato"] in APERTE:\n            per_progetto', '        if True:\n            per_progetto'),
     (["NF01"], '[{"chi": PERSONA_DI_SERIE, "quando": d.get("quando"), "testo": d["testo"]}]', "[]"),
@@ -43,6 +46,7 @@ VELENI = [
     (["NF05"], '["scarta", testo or "Nota scartata dalla finestra"]', '["fatto"]'),
     (["NF06"], "        if len(stesse) == 1:\n", "        if stesse:\n"),
     (["NF07"], "        if ora != letto:\n", "        if False:\n"),
+    (["NF08"], "    numero = numero_del_todo(n)\n", "    numero = n[\"todo\"]\n"),
 ]
 
 
@@ -85,8 +89,8 @@ class Lab:
     def leggi(self, ident: str) -> dict:
         return json.loads((self.note / ident / "nota.json").read_text(encoding="utf-8"))
 
-    def todo_nuovo(self, titolo: str) -> int:
-        r = self.arturo("todo", "aggiungi", titolo, "--progetto", "volta")
+    def todo_nuovo(self, titolo: str, *altro: str) -> int:
+        r = self.arturo("todo", "aggiungi", titolo, "--progetto", "volta", *altro)
         assert r.returncode == 0, f"todo aggiungi: {r.stdout}{r.stderr}"
         return int(r.stdout.split("#")[1].split(":")[0])
 
@@ -122,8 +126,8 @@ def nf01(lab: Lab) -> Optional[str]:
 
 
 def _una_col_todo(lab: Lab, testo: str = "il bottone è storto") -> tuple:
-    numero = lab.todo_nuovo("Nota sulla finestra")
     ident = "2026-11-12_07-00-00"
+    numero = lab.todo_nuovo(f"Nota sulla finestra: {testo}", "--note", f"Tipo: correggere. Per partire: arturo note mostra {ident}")
     lab.scrivi(ident, nota("2026-11-12T07:00:00.000Z", testo, "volta", todo=numero))
     return ident, numero
 
@@ -225,8 +229,34 @@ def nf07(lab: Lab) -> Optional[str]:
     return None
 
 
+def nf08(lab: Lab) -> Optional[str]:
+    fornitore = lab.todo_nuovo("Pagare il fornitore")
+    stato = lambda numero: lab.todo(numero).get("stato")  # noqa: E731
+    sola, qui, vecchia = "2026-11-15_07-00-00", "2026-11-16_07-00-00", "2026-11-17_07-00-00"
+    lab.scrivi(sola, nota("2026-11-15T07:00:00.000Z", "correggere il bottone", "volta", todo=fornitore))
+    r = lab.arturo("note", "risolvi", sola, "corretto il bottone")
+    if r.returncode != 0 or lab.leggi(sola).get("stato") != "risolta" or stato(fornitore) != "da fare" \
+            or "Attenzione" not in r.stdout:
+        return f"NF08 nota senza todo qui: rc {r.returncode}, fornitore {stato(fornitore)} {(r.stdout + r.stderr)[-200:]!r}"
+    # Un id che comincia come quello della nota è di un'altra nota.
+    altra = lab.todo_nuovo("Nota sulla finestra: altra", "--note", f"Per partire: arturo note mostra {qui}-2")
+    giusto = lab.todo_nuovo("Nota sulla finestra: il margine è storto", "--note", f"Per partire: arturo note mostra {qui}")
+    lab.scrivi(qui, nota("2026-11-16T07:00:00.000Z", "il margine è storto", "volta", todo=fornitore))
+    r = lab.arturo("note", "risolvi", qui, "raddrizzato il margine")
+    visto = [stato(x) for x in (fornitore, altra, giusto)]
+    if r.returncode != 0 or visto != ["da fare", "da fare", "fatto"] or f"#{giusto}" not in r.stdout:
+        return f"NF08 nota con un altro numero qui: rc {r.returncode}, stati {visto} {(r.stdout + r.stderr)[-200:]!r}"
+    testo = "il titolo della finestra " + "è troppo lungo " * 9
+    col_titolo = lab.todo_nuovo("Nota sulla finestra: " + testo[:100].rsplit(" ", 1)[0] + "…")
+    lab.scrivi(vecchia, nota("2026-11-17T07:00:00.000Z", testo.strip(), "volta", todo=col_titolo))
+    r = lab.arturo("note", "risolvi", vecchia, "accorciato")
+    if r.returncode != 0 or stato(col_titolo) != "fatto":
+        return f"NF08 todo riconosciuto dal titolo: rc {r.returncode}, {stato(col_titolo)} {(r.stdout + r.stderr)[-200:]!r}"
+    return None
+
+
 PROVE: Dict[str, Callable[[Lab], Optional[str]]] = {
-    "NF01": nf01, "NF02": nf02, "NF03": nf03, "NF04": nf04, "NF05": nf05, "NF06": nf06, "NF07": nf07}
+    "NF01": nf01, "NF02": nf02, "NF03": nf03, "NF04": nf04, "NF05": nf05, "NF06": nf06, "NF07": nf07, "NF08": nf08}
 
 
 def prova(repo: Path, ref: Optional[str], solo: Optional[List[str]] = None) -> List[str]:

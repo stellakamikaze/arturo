@@ -17,6 +17,7 @@ larghi senza guardie. Rilanciarlo continua da dove si era fermato. Todo, memoria
 """
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import sys
@@ -131,19 +132,36 @@ def togli_file(percorso: Path) -> None:
         pass
 
 
+def registro_rotto(f: Path) -> bool:
+    """Il registro dei plugin di Claude Code c'è ma non si legge: non dice se Arturo è installato."""
+    if not f.exists():
+        return False
+    try:
+        return not isinstance(json.loads(f.read_text(encoding="utf-8-sig")), dict)
+    except (OSError, ValueError):
+        return True
+
+
 def togli_plugin() -> list:
-    """Toglie plugin e catalogo. I comandi da rifare, vuoto se è andato tutto bene."""
+    """Toglie plugin e catalogo. I comandi da rifare, vuoto se è andato tutto bene. Con un registro che non si legge
+    prova lo stesso, e il comando resta da rifare se dopo il registro è ancora rotto: fino al 16/12/2026 saltava il
+    passo e il comando diceva FATTO (#7598)."""
     orsa, da_rifare = radice_orsa(), []
+    installati, cataloghi = (orsa / "plugins" / n for n in ("installed_plugins.json", "known_marketplaces.json"))
     passi = []
-    if aggiornamenti.installato(orsa):
+    if aggiornamenti.installato(orsa) or registro_rotto(installati):
         passi.append(("uninstall", PLUGIN))
-    if MERCATO in aggiornamenti.leggi(orsa / "plugins" / "known_marketplaces.json"):
+    if MERCATO in aggiornamenti.leggi(cataloghi) or registro_rotto(cataloghi):
         passi.append(("marketplace", "remove", MERCATO))
     for passo in passi:
         esito = aggiornamenti._claude(*passo, env_extra={"ARTURO_AGGIORNAMENTI": "manuali"})
         if esito.returncode != 0:
             da_rifare.append("claude plugin " + " ".join(passo))
             print(f"claude plugin {passo[0]}: {(esito.stderr or esito.stdout).strip()[:200]}", file=sys.stderr)
+        elif registro_rotto(installati if passo[0] == "uninstall" else cataloghi):
+            da_rifare.append("claude plugin " + " ".join(passo))
+            print(f"{installati if passo[0] == 'uninstall' else cataloghi} non si legge: non so se Arturo è uscito. "
+                  "Correggi quel file, o chiedi a Claude Code di farlo.", file=sys.stderr)
     return da_rifare
 
 

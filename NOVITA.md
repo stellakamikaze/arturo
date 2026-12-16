@@ -13,6 +13,25 @@ modo di lavorare.
 
 ---
 
+## 2026-12-16 — Sette punti dove Arturo perdeva un lavoro o diceva una cosa non vera
+
+**Cosa cambia**:
+- Se il computer si spegne di colpo, la volta dopo che apri Claude Arturo salva da solo le sessioni rimaste a metà,
+  con l'ora in cui si sono fermate. Prima il salvataggio partiva solo chiudendo la sessione.
+- `/inizio casa-verde controlla il preventivo`, chiuso senza altri messaggi, ora lascia il suo riepilogo.
+- Una nota lasciata sulla finestra di Volta da un altro computer non chiude più la cosa da fare sbagliata. Se la sua
+  non è su questo computer, Arturo lo dice e non tocca niente.
+- Se l'aggiornamento del plugin si interrompe, Arturo guarda cosa è rimasto installato prima di parlare, e se la
+  versione nuova è arrivata a metà rimette quella di prima. Prima diceva "Non ho toccato niente" senza controllare.
+- Una nota della memoria tolta e poi rimessa a posto a mano si può togliere di nuovo.
+- La pagina dei progetti non mostra più come prossimo passo una cosa che ne aspetta un'altra: scrive "Tutto in attesa".
+- `arturo lascia` non dice più "FATTO" se i file di Claude Code che elencano i plugin sono rovinati: prova lo stesso a
+  togliere Arturo e dice quale file correggere.
+
+**Il principio**: prima di dire com'è andata, si guarda.
+
+**A chi serve**: a tutti. Il salvataggio dopo uno spegnimento parte da solo e non chiede niente.
+
 ## 2026-12-15 — L'inventario di fine sessione dice dove sta davvero una cartella spostata
 
 **Cosa cambia**:

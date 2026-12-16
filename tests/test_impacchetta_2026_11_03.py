@@ -730,6 +730,15 @@ def ip29(p: Pacchetto) -> None:
     chiamate = [x.strip() for x in registro.read_text(encoding="utf-8").splitlines()]
     assert r.returncode == 0 and "FATTO" in r.stdout and dati_di(orsa) == attesi, f"secondo giro: {r.stderr[-200:]}"
     assert chiamate == ["plugin uninstall arturo@arturo", "plugin marketplace remove arturo"], f"chiamate {chiamate}"
+    # Coi registri dei plugin rotti non si sa se Arturo c'è: si prova a toglierlo, e non si dice FATTO (#7598, 16/12/2026).
+    for rotto in ("installed_plugins.json", "known_marketplaces.json"):
+        for nome in ("installed_plugins.json", "known_marketplaces.json"):
+            (orsa / "plugins" / nome).write_text('{"plugins": {' if nome == rotto else "{}", encoding="utf-8")
+        registro.unlink(missing_ok=True)
+        r = p.arturo(orsa, "lascia", "--si", **finto)
+        chiamate = registro.read_text(encoding="utf-8") if registro.exists() else ""
+        assert r.returncode == 1 and "FATTO" not in r.stdout and rotto in r.stderr and "arturo" in chiamate, \
+            f"registro {rotto} rotto: rc {r.returncode} {r.stdout[-160:]!r} {r.stderr[-300:]!r} chiamate {chiamate!r}"
 
 
 # Un percorso del codice che la shell spezza su uno spazio: dopo uno spazio o un segno di shell, senza virgolette.
@@ -840,6 +849,7 @@ VELENI = [
     ("IP28", "bin/sandbox.py", 'if not via or any(v["via"] == ["enabled"] for v in aggiunte):', "if not via:"),
     ("IP29", "bin/lascia.py", "    vie = [via for via, _ in impostazioni._foglie(base)]\n", "    vie = impostazioni.LARGHI\n"),
     ("IP29", "bin/lascia.py", "    aperte = aggiornamenti.processi_claude()\n", "    aperte = 0\n"),
+    ("IP29", "bin/lascia.py", "        return not isinstance(json.loads(f.read_text(encoding=\"utf-8-sig\")), dict)\n", "        return False\n"),
     ("IP29", "bin/lascia.py", "    if da_rifare:\n        problemi", "    if False:\n        problemi"),
     ("IP30", "bin/impacchetta.py", "cita(riscrivi(prima, radice_codice, skill), radice_codice)",
      "riscrivi(prima, radice_codice, skill)"),

@@ -674,6 +674,11 @@
     return tutti && tutti[nome] ? tutti[nome] : null;
   }
 
+  // Un progetto senza un prossimo passo: è fermo, oppure ogni todo aspetta un altro todo (#7598).
+  function tuttoFermo(suoi) {
+    return suoi.every(function (t) { return t.gruppo === "fermo"; }) ? "Tutto fermo" : "Tutto in attesa";
+  }
+
   function foglio(nome) {
     var c = stato.dati.progetti[nome];
     var riga = statoDi(nome);
@@ -682,7 +687,7 @@
     var persona = suoi.some(function (t) { return t.gruppo === "tu" || t.gruppo === "decidi"; });
     // Il prossimo passo non aspetta nessuno: la stessa esclusione di "Da dove partirei".
     var liberi = suoi.filter(function (t) { return t.gruppo !== "fermo" && !(t.attende || []).length; });
-    var primo = liberi[0] || suoi.filter(function (t) { return t.gruppo !== "fermo"; })[0] || null;
+    var primo = liberi[0] || null;
     var altri = suoi.filter(function (t) { return t !== primo; });
     var scadenze = suoi.filter(function (t) { return t.giorni !== null; }).sort(function (a, b) { return a.giorni - b.giorni; });
     var vicina = scadenze[0] || null;
@@ -700,7 +705,7 @@
       primo ? el("p", { classe: "foglio-prossimo" }, [
         segno(primo, false),
         el("span", {}, [el("a", { href: indirizzo(nome, primo.id), testo: primo.titolo })].concat(segnali(primo)))
-      ]) : el("p", { classe: "foglio-quieto", testo: suoi.length ? "Tutto fermo: aspetta qualcosa." : "Niente di aperto." }),
+      ]) : el("p", { classe: "foglio-quieto", testo: suoi.length ? tuttoFermo(suoi) + ": aspetta qualcosa." : "Niente di aperto." }),
       altri.length ? el("ul", { classe: "foglio-altri" }, altri.slice(0, IN_VISTA).map(function (t) {
         return el("li", {}, [segno(t, false), el("span", {}, [el("a", { href: indirizzo(nome, t.id), testo: t.titolo })].concat(segnali(t)))]);
       }).concat(altri.length > IN_VISTA ? [el("li", { classe: "foglio-ancora" }, [
@@ -782,7 +787,7 @@
     var suoi = aperti().filter(function (t) { return t.progetto === nome; });
     suoi.sort(function (a, b) { return ORDINE_GRUPPI.indexOf(a.gruppo) - ORDINE_GRUPPI.indexOf(b.gruppo); });
     var liberi = suoi.filter(function (t) { return t.gruppo !== "fermo" && !(t.attende || []).length; });
-    var primo = liberi[0] || suoi.filter(function (t) { return t.gruppo !== "fermo"; })[0] || null;
+    var primo = liberi[0] || null;
     var persona = suoi.some(function (t) { return t.gruppo === "tu" || t.gruppo === "decidi"; });
     var scaduti = scadutiIn(suoi);
     function numero(n, etichetta, classe) {
@@ -795,7 +800,7 @@
       el("td", { classe: "col-prossimo" }, primo ? [
         el("a", { href: indirizzo(nome, primo.id), testo: primo.titolo, title: primo.titolo }),
         primo.giorni !== null && primo.giorni < 0 ? el("span", { classe: "prossimo-scaduto", testo: primo.scadenza_testo }) : null
-      ] : [el("span", { classe: "prossimo-quieto", testo: suoi.length ? "Tutto fermo" : "Niente di aperto" })])
+      ] : [el("span", { classe: "prossimo-quieto", testo: suoi.length ? tuttoFermo(suoi) : "Niente di aperto" })])
     ].concat(COLONNE.map(function (c) { return numero(conta(suoi, c[0]), c[1]); }))
       .concat([numero(scaduti, "Scaduti", "col-numero--scaduti")]));
   }
