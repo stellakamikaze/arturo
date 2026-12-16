@@ -4,6 +4,10 @@ Una versione è uno stato consegnato e usabile. Ogni versione ha il suo tag git 
 
 Questo file parte il 30/11/2026 dagli ultimi tag; le versioni prima stanno nei tag e in `NOVITA.md`.
 
+## v0.2.38 · 16/12/2026
+Una sessione interrotta da uno spegnimento si ritrova alla riapertura; una nota di Volta non chiude più la cosa da fare sbagliata; Arturo salva prima che Claude Code riassuma la conversazione, controlla se una cosa è già fatta prima di chiederla e dice com'è andato davvero un aggiornamento interrotto.
+Dove: plugin firmato, tag v0.2.38
+
 ## v0.2.37 · 14/12/2026
 Arturo ti chiede una volta sola se vuoi gli aggiornamenti per email, in un elenco separato dai dati d'uso; una segnalazione arriva una volta sola e quella ritirata resta ritirata; i dati scaduti si cancellano ogni mattina.
 Dove: plugin firmato, tag v0.2.37

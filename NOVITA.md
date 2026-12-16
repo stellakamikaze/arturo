@@ -13,6 +13,18 @@ modo di lavorare.
 
 ---
 
+## 2026-12-16 — Arturo legge solo il pezzo di file che gli serve
+
+**Cosa cambia**:
+- Prima di leggere un file Arturo cerca il punto che gli serve, poi apre solo quelle righe.
+- La conversazione si riempie più piano, quindi Arturo deve chiudere e ripartire meno spesso.
+
+**Il principio**: una regola entra se una prova dice che serve. Su tre difetti veri, corretti sei volte con la regola
+e sei senza, il testo letto è sceso del 30% e il costo dell'11%. Le correzioni erano giuste in tutte e 36 le prove. Un
+limite automatico alle uscite dei comandi, provato insieme, le faceva rileggere a pezzi: non c'è.
+
+**A chi serve**: a chi lavora in sessioni lunghe, soprattutto sul codice.
+
 ## 2026-12-16 — Sette punti dove Arturo perdeva un lavoro o diceva una cosa non vera
 
 **Cosa cambia**:
