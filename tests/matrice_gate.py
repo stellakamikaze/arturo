@@ -5,7 +5,7 @@ Perché esiste: al push su dev il gate girava in una parte sola per sistema. Win
 il Mac a volte non partiva: GitHub non trovava un computer Mac libero ("job not acquired") e dopo 15 minuti
 annullava il lavoro. Qui la regola:
   - rilascio (tag v*, a mano, o un push senza il commit di prima): i tre sistemi, 4 parti ciascuno;
-  - push su dev: Linux in una parte, Windows in 2 parti, il Mac in una parte solo se il push tocca un file
+  - push su dev: Linux in 2 parti, Windows in 3, il Mac in 2 solo se il push tocca un file
     del Mac (uno script .sh, il workflow, o un file di codice che nomina macOS, Darwin, launchctl, osascript...).
     Il gate del rilascio prova sempre il Mac: la firma lo aspetta (docs/manutenzione.md);
   - tag v* con --gia-verde (12/12/2026, #7503): il commit ha già una run "gate rilascio" verde, la matrice è vuota.
@@ -38,7 +38,8 @@ from typing import List, Tuple
 
 LINUX, MAC, WINDOWS = "ubuntu-latest", "macos-latest", "windows-latest"
 PARTI_RILASCIO = 4
-PARTI_PUSH = {LINUX: 1, WINDOWS: 2, MAC: 1}
+# Dal 16/12/2026: con una parte sola il Mac durava 65 minuti e Linux 28.
+PARTI_PUSH = {LINUX: 2, WINDOWS: 3, MAC: 2}
 # Un file di codice che nomina una di queste parole ha un ramo o una differenza solo del Mac. I testi (.md,
 # .json) non cambiano il comportamento sul Mac: nominano macOS spesso, e avrebbero tenuto il Mac in 31 push su 40.
 PAROLE_MAC = re.compile(r"darwin|macos|mac os|osascript|launchctl|launchagent|pbcopy|pbpaste|sw_vers|"

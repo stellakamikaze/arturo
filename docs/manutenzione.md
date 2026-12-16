@@ -39,7 +39,7 @@ pesi di `tests/gate-pesi.json`; server, shell, js e audit girano nella parte 1. 
 sbilanciano, rifai i pesi dal log di una run verde:
 `gh run view <id> --log > run.log` e poi `python3 tests/esegui_gate.py pesi --root . run.log`.
 Al push su `dev` (dal 1/12/2026) il job `scelta` chiede a `tests/matrice_gate.py` sistemi e parti: Linux in
-una parte, Windows in 2, il Mac solo se il push tocca uno script `.sh`, il workflow o un file di codice che
+2 parti, Windows in 3 (dal 16/12/2026), il Mac in 2 solo se il push tocca uno script `.sh`, il workflow o un file di codice che
 nomina macOS. I veleni oltre 120 secondi nei pesi (`VELENO_PESANTE`) aspettano il rilascio: la riga
 "VELENI RIMANDATI AL RILASCIO" li elenca. Dal 12/12/2026 aspettano il rilascio anche le controprove dei banchi
 che non sono cambiati, né loro, né i moduli di `tests/` che importano, né la loro riga negli elenchi. Il rilascio resta completo sui tre sistemi.
@@ -64,9 +64,9 @@ Si ferma anche con un Worker che non dice la versione o gira un commit che il re
 Una modifica è pronta per il rilascio quando passano tutte e quattro le cose:
 
 1. **Gate verde**: `ARTURO_GATE_RILASCIO=1 bash tests/verifica-allineamento.sh` esce con `0`. Banchi, controprove e veleni
-   girano in parallelo (`tests/esegui_gate.py`, `ARTURO_GATE_LAVORI` per il numero di worker) e tutti
+   girano in parallelo (`tests/esegui_gate.py`, uno per processore fino a 8, `ARTURO_GATE_LAVORI` per cambiarlo) e tutti
    anche dopo un rosso: un giro elenca ogni rosso sotto `=== ROSSO`. I banchi che sotto carico danno
-   rossi che da soli passano vanno nella lista `IN_FILA`. Dopo una correzione `--rossi` rifà solo i
+   rossi che da soli passano escono come `INSTABILE` (il gate li ripete da soli) e vanno nella lista `IN_FILA`. Dopo una correzione `--rossi` rifà solo i
    rossi del giro prima, e `--toccati` solo i lavori con una fonte fra i file cambiati (il banco più
    i file tracciati che il banco nomina o importa): stampano `PARZIALE` e non valgono per il tag, che
    vuole un giro completo verde. `--toccati` confronta da `ARTURO_GATE_BASE` o, senza, dal merge-base con

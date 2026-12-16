@@ -939,7 +939,7 @@ VELENI=(
 
 # Banchi, controprove e veleni girano in parallelo e tutti, anche dopo un rosso: un giro dice ogni rosso
 # (3/11/2026: 22 minuti in fila su un Mac, cinque giri per il rilascio 0.2.0). ARTURO_GATE_LAVORI
-# sceglie quanti worker; il default è metà dei core, al massimo 4.
+# sceglie quanti worker; il default è uno per processore, fino a 8.
 ESITO=0
 python3 -B "$ROOT/tests/esegui_gate.py" esegui --root "$ROOT" --fixture "$FIXTURE/lavori" $PARZIALE_MODO $RILASCIO \
   ${ARTURO_GATE_LAVORI:+--lavori "$ARTURO_GATE_LAVORI"} ${PARTE:+--parte "$PARTE"} --py38 "$PY38" --elenchi \
