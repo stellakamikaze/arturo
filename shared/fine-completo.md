@@ -203,7 +203,7 @@ python3 ~/.claude/bin/arturo memoria nota --tipo feedback --nome <nome-della-not
 ```
 
 - Una chiamata Bash per nota, su una riga: un heredoc chiede il permesso (#7589). Nel testo niente `"`, `$` o apici rovesciati.
-- `--tipo` è `user`, `feedback`, `project` o `reference`. Il nome è in minuscolo coi trattini.
+- `--tipo`: `user`, `feedback`, `project` o `reference`. Nome in minuscolo coi trattini.
 - Exit 6: la nota c'è già, aggiorna quella. Exit 5: un segreto o un'istruzione nascosta, riscrivi senza.
   Exit 7: una nota di voce col modello di un'altra persona, non la salvi. Exit 4: memoria spenta, non chiedi.
 - **Chiede il sì** solo per il `CLAUDE.md` personale. Un `/fine` scritto dalla persona propone anche le
