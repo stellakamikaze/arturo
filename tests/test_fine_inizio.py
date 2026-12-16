@@ -2601,8 +2601,11 @@ def test_f56(repo: Path) -> None:
     with tempfile.TemporaryDirectory() as tmp:
         f = Path(tmp) / "HANDOFF_2026-12-16_10-00.md"
         f.write_text(re.sub(r"<[^>\n]*>", "compilato", modello), encoding="utf-8")
+        # Una casa vuota: il profilo della persona (colonne sue) non entra nella prova.
+        casa = {k: x for k, x in os.environ.items() if k != "CLAUDE_CONFIG_DIR"}
+        casa.update(HOME=tmp, USERPROFILE=tmp)
         r = subprocess.run([BASH, str(repo / "bin" / "handoff-gate.sh"), str(f)], capture_output=True, text=True,
-                           encoding="utf-8", errors="replace")
+                           encoding="utf-8", errors="replace", env=casa)
         assert r.returncode == 0, f"F56 il modello del fine leggero non passa il gate: {r.stdout[-400:]!r} {r.stderr[-200:]!r}"
 
 
