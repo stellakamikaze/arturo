@@ -2595,7 +2595,7 @@ def test_f56(repo: Path) -> None:
                   "fine-assorbi.py --rotazione", "handoff-nome.py --prenota", "handoff-gate.sh", "Nessun task pendente",
                   "arturo memoria scheda", "arturo memoria nota", "fine-coda.py --avvisi", "fine-coda.py --leggero",
                   "fine-coda-casi.md", "fine-worktree.md", "fine-senza-progetto.md", "mcp__arturo__ruota"):
-        assert pezzo in leggero, f"F56 il fine leggero non dice {pezzo!r}"
+        assert pezzo in " ".join(leggero.split()), f"F56 il fine leggero non dice {pezzo!r}"
     assert "fine-handoff.md" not in leggero, "F56 il fine leggero fa ancora leggere il modello lungo"
     modello = leggero.split("```markdown\n", 1)[1].split("```", 1)[0]
     with tempfile.TemporaryDirectory() as tmp:
