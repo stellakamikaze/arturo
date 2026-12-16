@@ -29,7 +29,7 @@ import aggiornamenti  # noqa: E402
 import impostazioni  # noqa: E402
 import sandbox  # noqa: E402
 import schede_mac  # noqa: E402
-from radici import comando_arturo, radice_orsa  # noqa: E402
+from radici import PLUGIN_GRAFICA, comando_arturo, radice_orsa  # noqa: E402
 
 PLUGIN = "arturo@arturo"
 MERCATO = "arturo"
@@ -149,6 +149,8 @@ def togli_plugin() -> list:
     orsa, da_rifare = radice_orsa(), []
     installati, cataloghi = (orsa / "plugins" / n for n in ("installed_plugins.json", "known_marketplaces.json"))
     passi = []
+    if aggiornamenti.installato(orsa, PLUGIN_GRAFICA):  # prima di Arturo: dopo, il suo catalogo non c'è più
+        passi.append(("uninstall", f"{PLUGIN_GRAFICA}@{MERCATO}"))
     if aggiornamenti.installato(orsa) or registro_rotto(installati):
         passi.append(("uninstall", PLUGIN))
     if MERCATO in aggiornamenti.leggi(cataloghi) or registro_rotto(cataloghi):

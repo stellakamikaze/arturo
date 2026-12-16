@@ -40,6 +40,11 @@ from typing import Callable, Iterator, NamedTuple, Optional
 # un progetto: bin/contesto.py la nomina all'avvio, bin/progetti.py la salta.
 SENZA_PROGETTO = "senza-progetto"
 
+# Le due skill di grafica: nel repository stanno in skills/, col plugin escono in un plugin a parte (#7545). Le leggono
+# bin/impacchetta.py, bin/plugin_aggiunti.py, bin/personale.py e hooks/estensione-skill.py.
+PLUGIN_GRAFICA = "arturo-grafica"
+SKILL_GRAFICA = ("anatomy", "diagram-design")
+
 
 def slug_progetto(nome) -> str:
     """Il nome di un progetto in minuscole e trattini: "abc-12.34", "Abc 12_34" e "abc-12-34" sono lo stesso

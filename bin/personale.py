@@ -410,6 +410,18 @@ def dichiarate(r: Path) -> list:
             if riga.split("#", 1)[0].strip()]
 
 
+def grafica_installata(r: Path) -> dict:
+    """skill -> plugin per il plugin della grafica (#7545), se c'è: una skill della persona può avere lo stesso nome."""
+    sys.path.append(str(Path(os.path.realpath(__file__)).parent.parent / "hooks"))
+    from radici import PLUGIN_GRAFICA, SKILL_GRAFICA  # noqa: PLC0415
+    try:
+        registro = json.loads((r / "plugins" / "installed_plugins.json").read_text(encoding="utf-8-sig"))
+        c_e = bool((registro.get("plugins") or {}).get(f"{PLUGIN_GRAFICA}@arturo"))
+    except (OSError, ValueError, AttributeError):
+        c_e = False
+    return {n: PLUGIN_GRAFICA for n in SKILL_GRAFICA} if c_e else {}
+
+
 def omonimi(r: Path | None = None, codice: Path | None = None) -> int:
     r = r or radice()
     codice = Path(os.path.realpath(codice or Path(__file__).resolve().parent.parent))
@@ -417,19 +429,21 @@ def omonimi(r: Path | None = None, codice: Path | None = None) -> int:
         print("OMONIMI: Arturo è un clone in ~/.claude, le skill sono le stesse: niente da controllare.")
         return 0
     di_arturo = nomi(codice)
+    prefisso = grafica_installata(r)
+    di_arturo.update({n: f"{plugin}, skills/{n}" for n, plugin in prefisso.items()})
     della_persona = nomi(r, codice)
     comuni = sorted(set(di_arturo) & set(della_persona))
     voluti = dichiarate(r)
     esito = 0
     sostituiti = [n for n in comuni if n in voluti]
     if sostituiti:
-        print("SOSTITUITI: " + ", ".join(f"{n} (Arturo: arturo:{n})" for n in sostituiti))
+        print("SOSTITUITI: " + ", ".join(f"{n} (Arturo: {prefisso.get(n, 'arturo')}:{n})" for n in sostituiti))
     for n in comuni:
         if n not in voluti:
             esito = 1
             print(f"OMONIMO NON DICHIARATO: {n} è sia tuo ({della_persona[n]}) sia di Arturo ({di_arturo[n]}). "
-                  f"Il nome da solo porta al tuo, per quello di Arturo scrivi arturo:{n}. Se è voluto, scrivi {n} in "
-                  f"~/.claude/{SOSTITUZIONI}; altrimenti cambia nome al tuo.")
+                  f"Il nome da solo porta al tuo, per quello di Arturo scrivi {prefisso.get(n, 'arturo')}:{n}. Se è voluto, "
+                  f"scrivi {n} in ~/.claude/{SOSTITUZIONI}; altrimenti cambia nome al tuo.")
     for n in voluti:
         if n not in comuni:
             esito = 1

@@ -90,6 +90,8 @@ Senza argomento, secondo la riga della verifica:
   proponi `/setup`, senza applicarli tu.
   `IMPOSTAZIONI TENUTE` dice quali preferenze restano della persona (barra, lingua, stile): dillo in una frase, col
   comando per prendere quelle di Arturo.
+- Una riga `GRAFICA` parla del plugin a parte con le skill dei diagrammi: riportala in una frase. Se dice che non è
+  installata, l'aggiornamento di Arturo è riuscito lo stesso, e ci riprova il prossimo avvio.
 - `AGGIORNAMENTO IN CORSO`: la chiusura di un'altra sessione sta già installando la versione nuova.
   Diglielo in una frase e proponi di riprovare tra un minuto: non rilanciare da solo.
 - `rc=3` (`POSSIBILE COMPROMISSIONE`) o `rc=4` (`FIRMA NON VERIFICABILE`): vale

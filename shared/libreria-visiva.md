@@ -7,7 +7,7 @@ La persona può avere la sua parte in `~/.claude/personale/libreria-visiva.md`: 
 ## Come si legge
 
 Ogni voce ha uno stato:
-- **dentro**: arriva con Arturo, la usi subito;
+- **dentro**: arriva con Arturo, la usi subito. `diagram-design` e `anatomy` stanno nel plugin `arturo-grafica`: se non ci sono, `arturo aggiunte accendi grafica`;
 - **consigliato**: si installa dalla sua fonte, col sì della persona;
 - **repertorio**: pacchetto o raccolta che prendi solo se il progetto lo chiede;
 - **spunto**: si guarda e se ne prende un'idea, mai la grafica o il codice;
