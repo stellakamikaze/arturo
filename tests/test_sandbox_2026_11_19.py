@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SB01-SB08: la sandbox di Claude Code, scelta della persona: il plugin non la accende, /setup sì sul Mac
+"""SB01-SB09: la sandbox di Claude Code, scelta della persona: il plugin non la accende, /setup sì sul Mac
 (19/11/2026, #6098; 21/11/2026, #6322).
 
 SB01 il frammento di Arturo non accende la sandbox: settings.json del repo e il frammento del plugin non hanno
@@ -15,6 +15,8 @@ SB06 accendi lascia la copia settings.json.prima-della-sandbox, uguale al file d
 SB07 la FASE 8d di /setup lancia accendi --setup senza domanda; --setup accende e dà la riga per la persona,
      ma lascia spenta la sandbox che la persona ha spento ("spenta da te"); un accendi semplice la riaccende.
 SB08 su Windows accendi non scrive niente e dice perché: Claude Code lì non ha la sandbox.
+SB09 col plugin accendi esclude i due comandi di /aggiorna e nient'altro di Arturo, e spegni li toglie; per la copia in
+     ~/.claude non li scrive. Le voci combaciano coi comandi della skill, e non con un altro script o con altro in coda.
 
 Sulla base f500fc1 ogni controllo deve fallire con un AssertionError che comincia con il suo codice.
 """
@@ -197,6 +199,38 @@ def test_sb07(repo: Path) -> None:
         pulisci(radice)
 
 
+def test_sb09(repo: Path) -> None:
+    from fnmatch import fnmatchcase
+    radice = casa(PERSONA)
+    vecchio = os.environ.get("ARTURO_CODICE")
+    cache = radice / "plugins" / "cache" / "arturo" / "arturo"
+    try:
+        os.environ["ARTURO_CODICE"] = str(cache / "0.2.38")
+        arturo(repo, radice, "SB09", "accendi")
+        voci = [v for v in leggi(radice)["sandbox"]["excludedCommands"] if "aggiornamenti.py" in v]
+        assert len(voci) == 2, f"SB09 col plugin accendi non esclude i due comandi di /aggiorna: {voci!r}"
+
+        def fuori(comando: str) -> bool:
+            return any(fnmatchcase(comando, v) for v in voci)
+
+        script = f'python3 "{cache}/0.2.39/bin/aggiornamenti.py" plugin'
+        assert fuori(script) and fuori(script + " --verifica"), f"SB09 le voci non coprono /aggiorna: {voci!r}"
+        for altro in (script + ' --verifica; echo "rc=$?"', f'python3 "/tmp/x.py" "{cache}/0.2.39/bin/aggiornamenti.py" plugin',
+                      f'python3 "{cache}/0.2.39/bin/arturo" lascia', "python3 /tmp/aggiornamenti.py plugin"):
+            assert not fuori(altro), f"SB09 le voci fanno uscire dalla sandbox anche {altro!r}"
+        arturo(repo, radice, "SB09", "spegni")
+        assert leggi(radice) == PERSONA, "SB09 spegni lascia le voci di /aggiorna"
+        os.environ["ARTURO_CODICE"] = str(radice)
+        arturo(repo, radice, "SB09", "accendi")
+        assert "aggiornamenti.py" not in json.dumps(leggi(radice)), "SB09 la copia in ~/.claude ha le voci del plugin"
+    finally:
+        if vecchio is None:
+            os.environ.pop("ARTURO_CODICE", None)
+        else:
+            os.environ["ARTURO_CODICE"] = vecchio
+        pulisci(radice)
+
+
 def test_sb08(repo: Path) -> None:
     radice = casa(PERSONA)
     script = repo / "bin" / "sandbox.py"
@@ -217,7 +251,7 @@ def test_sb08(repo: Path) -> None:
 
 
 TESTS = {"SB01": test_sb01, "SB02": test_sb02, "SB03": test_sb03, "SB04": test_sb04, "SB05": test_sb05,
-         "SB06": test_sb06, "SB07": test_sb07, "SB08": test_sb08}
+         "SB06": test_sb06, "SB07": test_sb07, "SB08": test_sb08, "SB09": test_sb09}
 
 
 def main() -> int:

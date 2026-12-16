@@ -19,6 +19,10 @@ Cosa scrive accendi, e perché:
   quasi tutta la macchina, credenziali comprese ("There is no built-in credential deny list").
 - excludedCommands per git in rete, ssh, scp, rsync, gh, gws, bw e claude: su macOS git e ssh su SSH
   falliscono dentro la sandbox, e gh, gws e bw devono leggere le loro credenziali. Girano fuori, come oggi.
+- excludedCommands anche per la verifica e l'installazione di /aggiorna, solo col plugin (decisione del
+  16/12/2026, #7591): vogliono la rete verso github.com e scrivono in plugins/. La voce comincia dalla cartella
+  dei plugin e finisce con l'argomento, e l'asterisco sta solo al posto della versione. Un comando con altro in
+  coda (`; echo`) non combacia e resta dentro. Claude Code non la tratta come un confine di sicurezza.
 - filesystem.allowWrite per data, cache e session-env di ~/.claude: Arturo ci scrive da Bash (todo,
   correzioni, segnalazioni, ripartenza). La voce per data c'è già nel frammento di Arturo. Con
   CLAUDE_CONFIG_DIR le voci indicano quella cartella: la sandbox non espande le variabili (PP10 di
@@ -107,13 +111,24 @@ def _foglie(blocco: dict, via: tuple = ()):
             yield via + (chiave,), valore, False
 
 
+def regole_aggiorna() -> list:
+    """Le due voci di excludedCommands per /aggiorna (#7591), nella forma che la skill scrive nel Bash: il percorso del
+    plugin tra virgolette. Vuota per la copia in ~/.claude, che si aggiorna con altri comandi."""
+    codice = Path(os.environ.get("ARTURO_CODICE") or Path(os.path.abspath(__file__)).parent.parent)
+    if codice.parts[-5:-1] != ("plugins", "cache", "arturo", "arturo"):
+        return []
+    script = f'python3 "{codice.parent}/*/bin/aggiornamenti.py" plugin'
+    return [script, f"{script} --verifica"]
+
+
 def aggiungi(settings: dict) -> tuple:
     """(settings con il blocco, voci aggiunte). Una voce che la persona ha già non si tocca e non si
     registra: spegni non la toglierà."""
     nuovo = copy.deepcopy(settings)
     sandbox = nuovo.setdefault("sandbox", {})
     aggiunte = []
-    for via, valore, in_lista in _foglie(BLOCCO):
+    blocco = dict(BLOCCO, excludedCommands=BLOCCO["excludedCommands"] + regole_aggiorna())
+    for via, valore, in_lista in _foglie(blocco):
         if via == ("filesystem", "allowWrite"):
             valore = in_orsa(valore)
         nodo = sandbox
