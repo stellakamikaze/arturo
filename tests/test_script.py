@@ -34,6 +34,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import igiene  # noqa: E402  i nomi della config dell'autore, solo come impronte (#3505)
+from leggi_testi import testo_setup  # noqa: E402
 
 BASH = shutil.which("bash") or "bash"
 
@@ -141,7 +142,7 @@ def test_z03(repo: Path) -> None:
     bg = esiste(repo, "bin/bgjob.sh", "Z03")
     doc = read(repo / "shared" / "lavori-lunghi.md")
     assert "bin/bgjob.sh" in doc, "Z03 shared/lavori-lunghi.md non spiega bgjob.sh"
-    assert "shared/lavori-lunghi.md" in read(repo / "commands" / "setup.md"), \
+    assert "shared/lavori-lunghi.md" in testo_setup(repo), \
         "Z03 /setup non propone la regola dei lavori lunghi per il CLAUDE.md"
     with tempfile.TemporaryDirectory() as d:
         env = dict(os.environ, BGJOB_DIR=str(Path(d) / "jobs"))
@@ -343,7 +344,7 @@ def test_z08(repo: Path) -> None:
     assert modulo.esito(200, False) == (0, ""), "Z08 una pagina buona non passa"
     assert modulo.e_challenge(PaginaFinta("Just a moment...", "Checking your browser")), "Z08 challenge non riconosciuta"
     assert not modulo.e_challenge(PaginaFinta("Bandi aperti", "Contributi per la cultura")), "Z08 pagina vera presa per challenge"
-    setup = read(repo / "commands" / "setup.md")
+    setup = testo_setup(repo)
     assert "tools/scrapling/setup.sh" in setup and "300 MB" in setup and "sì" in setup.split("FASE 8b", 1)[-1][:1500], \
         "Z08 /setup non propone scrape come fase facoltativa con il sì prima"
     if platform.system() == "Windows":

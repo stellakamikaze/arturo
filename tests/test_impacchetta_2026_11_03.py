@@ -270,7 +270,9 @@ def prova(repo: Path) -> list[str]:
         nome_mio = esegui([BASH, "-c", "NOME=mia-lettera\n" + blocco_bash(pacchetto / "skills" / "creaskill" / "SKILL.md",
                                                                           "Prima controlla che sia libero").split("\n", 1)[1]],
                           cwd=progetto, env=casa_env)
-        if "~/.claude/output-styles/<nome>.md" not in originale or "arturo:Conciso" not in originale \
+        secondo = pacchetto / "shared" / "setup-secondo-tempo.md"  # lo stile sta nel secondo tempo dal 16/12/2026
+        stile = originale + (secondo.read_text(encoding="utf-8") if secondo.is_file() else "")
+        if "~/.claude/output-styles/<nome>.md" not in stile or "arturo:Conciso" not in stile \
                 or "già installato" not in scrape.stdout or "OCCUPATO" not in nome_preso.stdout \
                 or "OCCUPATO" not in nome_mio.stdout:
             rossi.append(f"IP17 dati della persona col plugin: scrape {scrape.stdout.strip()!r}, "
@@ -304,7 +306,7 @@ def prova(repo: Path) -> list[str]:
         if "MANCA" not in manca.stdout or copiata.returncode != 0 or commit.returncode != 0 \
                 or autore != "Mario Rossi <mario-rossi@arturo.local>" \
                 or not all('bin/identita-git.sh" .' in x for x in testi) \
-                or "Salta anche la FASE 7" not in (pacchetto / "shared" / "setup-plugin.md").read_text(encoding="utf-8"):
+                or "salta anche la FASE 7" not in (pacchetto / "shared" / "setup-plugin.md").read_text(encoding="utf-8"):
             rossi.append(f"IP18 identità di Git: {manca.stdout.strip()!r}, rc {copiata.returncode}/{commit.returncode}, "
                          f"autore {autore!r}, {(copiata.stdout + commit.stderr)[-120:]!r}")
 

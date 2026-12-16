@@ -37,6 +37,7 @@ data/browser/
 data/memory/
 # Il segno della FASE 9 di /setup: dice che questa installazione è configurata.
 data/setup-fatto
+data/setup-secondo-tempo
 # La scelta fra aggiornamenti automatici e manuali (bin/aggiornamenti.py): è di chi usa Arturo.
 data/aggiornamenti.json
 # La copia dei settings di prima dell'installazione col plugin (4/11/2026, #4567): è di questo computer,

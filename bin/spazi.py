@@ -124,6 +124,14 @@ def setup_fatto() -> bool:
     return (radice_orsa() / "data" / "setup-fatto").is_file()
 
 
+def secondo_tempo_da_proporre() -> bool:
+    """True fra la fine del primo tempo di /setup e la proposta del secondo (#7546): una proposta per volta."""
+    try:
+        return (radice_orsa() / "data" / "setup-secondo-tempo").read_text(encoding="utf-8").strip() == "da proporre"
+    except OSError:
+        return False
+
+
 def uso_provato() -> bool:
     """True se la persona lavora già con Arturo anche senza il segno di /setup: chi ha installato prima del
     16/10/2026 o ha copiato la config non l'ha, e le proposte tacevano per sempre (#7508)."""
@@ -294,6 +302,8 @@ def perche_tace(stato: dict) -> Optional[str]:
         return "spente"
     if not setup_fatto() and not uso_provato():
         return "/setup non è ancora finito"
+    if secondo_tempo_da_proporre():
+        return "prima arriva il secondo tempo di /setup"
     ultima = stato.get("ultima")
     try:
         if ultima and (oggi() - dt.date.fromisoformat(ultima)).days < INTERVALLO:

@@ -45,6 +45,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import voci_hook  # noqa: E402  matcher anche dalla TABELLA di hub
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from leggi_testi import testo_setup  # noqa: E402
+
 BASH = shutil.which("bash") or "bash"
 NODE = shutil.which("node") or "node"
 
@@ -232,7 +235,7 @@ def test_k10(repo: Path) -> None:
     assert "Conciso" in nomi, f"K10 manca lo stile Conciso: trovati {sorted(nomi)}"
     scelto = impostazioni(repo).get("outputStyle")
     assert scelto in nomi, f"K10 outputStyle {scelto!r} non è uno stile di Arturo"
-    setup = (repo / "commands" / "setup.md").read_text(encoding="utf-8")
+    setup = testo_setup(repo)
     assert "Stile di scrittura" in setup and all(n in setup for n in ("Conciso", "Explanatory", "Learning")), \
         "K10 /setup non fa scegliere lo stile"
 
@@ -310,7 +313,7 @@ def test_k14(repo: Path) -> None:
     # il setup prima della v2026-10-16.3 ripartiva dalla prima configurazione.
     assert "data/setup-fatto" in (repo / ".gitignore").read_text(encoding="utf-8").splitlines(), \
         "K14 .gitignore senza data/setup-fatto: il segno resta come file non tracciato"
-    setup = (repo / "commands" / "setup.md").read_text(encoding="utf-8")
+    setup = testo_setup(repo)
     fase0 = setup.split("## FASE 0", 1)[1].split("```bash\n", 1)[1].split("```", 1)[0]
 
     def prova(aggiornato: bool, fail: int) -> tuple:
@@ -427,7 +430,7 @@ def test_k16(repo: Path) -> None:
     assert "That is authentication, not exfiltration." in soft, "K16 la soft_deny sui segreti prende l'autenticazione"
     assert "Deleting or overwriting a real *.env* file" in soft, "K16 la soft_deny su prod vale ancora per ogni percorso"
     assert "Read(//tmp/**)" not in d["permissions"]["allow"], "K16 Read(//tmp/**) ripete Read"
-    assert "Machines and sites of this user" in (repo / "commands" / "setup.md").read_text(encoding="utf-8"), \
+    assert "Machines and sites of this user" in testo_setup(repo), \
         "K16 /setup non scrive le macchine della persona in autoMode.environment"
 
 

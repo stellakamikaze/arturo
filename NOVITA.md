@@ -13,6 +13,19 @@ modo di lavorare.
 
 ---
 
+## 2026-12-16 — /setup in due tempi: prima un lavoro vero, poi le domande
+
+**Cosa cambia**:
+- Chi installa Arturo risponde al massimo a quattro messaggi, poi lavora subito su un suo documento: un riassunto, un
+  controllo o una bozza.
+- Il resto (conoscerti, le regole su come aiutarti, le aggiunte) è un secondo tempo. Arturo lo propone dopo il primo
+  lavoro, al più un'altra volta all'avvio, e un no vale per sempre. Si apre quando vuoi con `/setup secondo tempo`.
+- Se hai già finito `/setup` non cambia niente.
+
+**Il principio**: si capisce a cosa serve uno strumento usandolo, non configurandolo.
+
+**A chi serve**: a chi installa Arturo adesso, o lo consiglia a qualcuno.
+
 ## 2026-12-16 — Con la sandbox accesa, /aggiorna funziona e /fine non si ferma
 
 **Cosa cambia**:

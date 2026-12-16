@@ -19,3 +19,9 @@ def testo_readme(repo: Path) -> str:
     """Il README e il suo catalogo tecnico, uno dopo l'altro."""
     parti = (repo / "README.md", repo / "docs" / "riferimento.md")
     return "\n".join(p.read_text(encoding="utf-8") for p in parti if p.is_file())
+
+
+def testo_setup(repo: Path) -> str:
+    """I due tempi di /setup, uno dopo l'altro (16/12/2026, #7546). Prima c'era un file solo."""
+    parti = (repo / "commands" / "setup.md", repo / "shared" / "setup-secondo-tempo.md")
+    return "\n".join(p.read_text(encoding="utf-8") for p in parti if p.is_file())

@@ -50,6 +50,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from server_locale import ServerLocale  # noqa: E402
 from pulizia import togli  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from leggi_testi import testo_setup  # noqa: E402
+
 
 class Server:
     """Registra ogni POST. `status` decide la risposta; None simula un server spento."""
@@ -355,7 +358,7 @@ def test_m12(repo: Path) -> None:
         lab.arturo("telemetria", "registra", evento, valore)
     assert len(lab.coda()) == prima, f"M12 entra un valore fuori regola: {lab.coda()[prima:]}"
     # Ogni fase vera di /setup (con la lettera, come 4b) deve passare: una fase nuova non va persa.
-    fasi = re.findall(r"^## FASE (\w+) ", read(repo / "commands" / "setup.md"), re.M)
+    fasi = re.findall(r"^## FASE (\w+) ", testo_setup(repo), re.M)
     assert len(fasi) >= 11, f"M12 fasi di /setup non trovate: {fasi}"
     for fase in fasi:
         lab.arturo("telemetria", "registra", "setup", f"fase:{fase}")

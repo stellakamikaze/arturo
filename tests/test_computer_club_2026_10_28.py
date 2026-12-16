@@ -44,7 +44,7 @@ from server_locale import ServerLocale  # noqa: E402
 from salti_windows import dichiara  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from leggi_testi import testo_readme  # noqa: E402
+from leggi_testi import testo_readme, testo_setup  # noqa: E402
 
 NODE = shutil.which("node") or "node"
 
@@ -157,7 +157,7 @@ def test_cc04(repo: Path) -> None:
 
 
 def test_cc05(repo: Path) -> None:
-    setup = read(repo / "commands" / "setup.md")
+    setup = testo_setup(repo)
     riepilogo = setup[setup.index("## Riepilogo finale"):]
     for parola in ("/dafare", "quota", "suona"):
         assert parola in riepilogo, f"CC05 il riepilogo di /setup non presenta {parola}"

@@ -58,7 +58,7 @@ GENERATI = (".claude-plugin/types", "tsconfig.json")
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import igiene  # noqa: E402
 
-from leggi_testi import testo_aggiorna, testo_readme  # noqa: E402
+from leggi_testi import testo_aggiorna, testo_readme, testo_setup  # noqa: E402
 
 
 def read(path: Path) -> str:
@@ -593,7 +593,7 @@ def test_u11(repo: Path) -> None:
     entry = sezione(novita, prima.group(0))
     assert "/dafare" in entry and "<!-- Nota dell'autore: la scrive Federico prima del rilascio su main. -->" in entry, \
         "U11 la entry di NOVITA non nomina /dafare o non ha il segnaposto della nota dell'autore"
-    setup = read(repo / "commands" / "setup.md")
+    setup = testo_setup(repo)
     assert "claude --version" in setup, "U11 /setup non controlla la versione di Claude Code"
     # La versione minima sta in tests/mod_versioni.py (12/12/2026): qui la stessa, e nessun'altra.
     trovata = re.search(r'^MINIMA = "([\d.]+)"$', read(repo / "tests" / "mod_versioni.py"), re.M)

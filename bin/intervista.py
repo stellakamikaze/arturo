@@ -155,6 +155,14 @@ def giorno_setup() -> Optional[dt.date]:
         return None
 
 
+def secondo_tempo_da_proporre() -> bool:
+    """True fra la fine del primo tempo di /setup e la proposta del secondo, che fa già le sue domande (#7546)."""
+    try:
+        return (radice_orsa() / "data" / "setup-secondo-tempo").read_text(encoding="utf-8").strip() == "da proporre"
+    except OSError:
+        return False
+
+
 def sezioni_claude_md() -> Dict[str, str]:
     """Le sezioni del CLAUDE.md della persona, titolo in minuscolo -> testo. Il CLAUDE.md è suo: si legge e basta."""
     try:
@@ -275,6 +283,8 @@ def perche_tace(stato: dict) -> Optional[str]:
     inizio = giorno_setup()
     if inizio is None:
         return "/setup non è ancora finito"
+    if secondo_tempo_da_proporre():
+        return "prima arriva il secondo tempo di /setup"
     passati = (oggi() - inizio).days
     if passati > GIORNI:
         return f"finita: sono passati {passati} giorni da /setup (dura {GIORNI})"

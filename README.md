@@ -10,7 +10,7 @@ Un harness è l'insieme di regole e strumenti che sta intorno a un'intelligenza 
 
 Claude Code è l'IA di Anthropic che lavora sui file del tuo computer: legge e scrive i tuoi documenti, cerca sul web, prepara le bozze delle email e riprende il lavoro dal punto in cui l'avevi lasciato. Arturo te lo consegna già configurato, in italiano, con regole che chiedono una conferma prima di ogni gesto che non si annulla, come cancellare una cartella, mandare un messaggio o mettere una password in un commit. Arturo è gratuito e open source, con licenza MIT; Claude Code richiede un abbonamento a pagamento ad Anthropic.
 
-La guida passo per passo sta su [arturo.stellakamikaze.org](https://arturo.stellakamikaze.org): ci vuole circa un'ora, e ogni comando è già scritto: lo copi e lo incolli. Funziona su Mac, Windows e Linux. Su Linux lo provano i banchi automatici; l'uso di ogni giorno, finora, è su Mac e Windows. Quali sistemi provano i banchi, e quali no, lo dice [Requisiti](#requisiti).
+La guida passo per passo sta su [arturo.stellakamikaze.org](https://arturo.stellakamikaze.org): ci vuole circa un'ora per tutto, il primo lavoro arriva subito dopo le protezioni, e ogni comando è già scritto: lo copi e lo incolli. Funziona su Mac, Windows e Linux. Su Linux lo provano i banchi automatici; l'uso di ogni giorno, finora, è su Mac e Windows. Quali sistemi provano i banchi, e quali no, lo dice [Requisiti](#requisiti).
 
 Arturo nasce dalla configurazione con cui lavoro in Claude Code, ripulita dai miei dati, dalle credenziali e dai riferimenti alle mie macchine. Lo sviluppo ogni giorno, e gli aggiornamenti arrivano a chi lo usa in automatico, con una firma che prova che vengono da me.
 

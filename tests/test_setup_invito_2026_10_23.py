@@ -193,8 +193,25 @@ def test_si08(repo: Path) -> None:
         assert seconda == [], f"SI08 l'invito torna nello stesso giorno: {seconda!r}"
 
 
+def test_si09(repo: Path) -> None:
+    """Il secondo tempo (#7546): chi ha finito il primo riceve un invito solo, chi aveva già finito /setup nessuno."""
+    for segno, attesi in (("da proporre", 1), ("rifiutato", 0), ("fatto", 0), (None, 0)):
+        with cartella() as t:
+            radice = Path(t)
+            home, codice = plugin(repo, radice)
+            dati = home / ".claude" / "data"
+            dati.mkdir(exist_ok=True)
+            (dati / "setup-fatto").write_text("2026-12-16\n", encoding="utf-8")
+            if segno:
+                (dati / "setup-secondo-tempo").write_text(segno + "\n", encoding="utf-8")
+            prima = avvio_plugin(home, codice, radice)
+            assert len(prima) == attesi and all("/setup secondo tempo" in r for r in prima), \
+                f"SI09 invito al secondo tempo sbagliato con {segno!r}: {prima!r}"
+            assert avvio_plugin(home, codice, radice) == [], f"SI09 l'invito al secondo tempo torna ({segno!r})"
+
+
 TESTS = {"SI01": test_si01, "SI02": test_si02, "SI03": test_si03, "SI04": test_si04, "SI05": test_si05,
-         "SI06": test_si06, "SI07": test_si07, "SI08": test_si08}
+         "SI06": test_si06, "SI07": test_si07, "SI08": test_si08, "SI09": test_si09}
 
 
 def main() -> int:

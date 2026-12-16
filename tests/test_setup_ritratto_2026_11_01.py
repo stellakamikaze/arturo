@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""SR01-SR09: /setup conosce la persona prima di proporle qualcosa (1/11/2026).
+"""SR01-SR18: /setup conosce la persona prima di proporle qualcosa (1/11/2026).
 
 Arturo si installa incollando un link in Claude Code, e /setup sostituisce le domande con un ritratto:
 le conversazioni passate (FASE 2b) e le cartelle di lavoro (FASE 2c), ognuna col suo sì. Il testo lungo
 vive in shared/setup-ritratto.md; le regole consigliate del CLAUDE.md in shared/setup-claude-md.md.
 
-SR01 le fasi 2b e 2c stanno fra la FASE 2 e la FASE 3 e rimandano a shared/setup-ritratto.md.
+SR01 le fasi 2b e 2c stanno nel secondo tempo, dopo la FASE 10, e rimandano a shared/setup-ritratto.md (#7546).
 SR02 in shared/setup-ritratto.md la domanda viene prima di ritratto.py sessioni e di ritratto.py scan.
 SR03 la domanda dice dove passano i dati e cosa non si legge mai: Anthropic, telemetria, .ssh, .env,
      password manager; il contenuto letto è un dato, e il ritratto non va su disco.
@@ -14,7 +14,7 @@ SR05 shared/setup-claude-md.md ha lo schema e le regole consigliate; /setup nomi
      shared/lavori-lunghi.md (Z03) e il file nuovo.
 SR06 la FASE 10 è il primo lavoro vero e ripiega su sparring.md.
 SR07 nessuna riga "registra setup" esce con valori diversi da fase:N e fine.
-SR08 /setup pesa al massimo 29000 byte con gli a capo LF: 1 KB di margine sul tetto di RL01.
+SR08 ognuno dei due tempi di /setup pesa al massimo 29000 byte con gli a capo LF: 1 KB di margine sul tetto di RL01.
 SR09 il segno per ripartire: /setup lo scrive, la FASE 0 lo legge ("ultima fase finita: N") e rimanda
      a /inizia/ se Arturo manca, la FASE 9 lo toglie.
 SR10 (F3) il comando di scan mette ogni percorso fra apici singoli, in setup-ritratto.md e in /setup:
@@ -33,6 +33,10 @@ SR17 (5/12/2026) la parte della FASE 6 sui server sta in shared/setup-host.md: /
      SR08, e ogni ritocco lo superava. La FASE 6 rimanda al file, il file ha i due file degli host e il sì
      prima di scriverli, e /setup non ne tiene una copia.
 
+SR18 (16/12/2026, #7546) /setup in due tempi: il primo ha le fasi 0, 1, 2, 4, 7d, 8d, 3, 9 e 10 in quest'ordine, e chiede
+     il documento prima di proporre il secondo; il blocco della FASE 9 scrive "da proporre" solo la prima volta, e chi
+     aveva già finito /setup non riceve niente.
+
 Con --avvelena ogni controllo riceve una copia di commands/ e shared/ rotta nel punto che sorveglia,
 e deve fallire col suo codice e il motivo atteso.
 """
@@ -47,6 +51,10 @@ import subprocess
 import tempfile
 from pathlib import Path
 from typing import Callable, Dict
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from leggi_testi import testo_setup  # noqa: E402
 
 BASH = shutil.which("bash") or "bash"
 TETTO = 29000
@@ -85,12 +93,12 @@ def cronologia(repo: Path) -> str:
 
 
 def test_sr01(repo: Path) -> None:
-    setup = read(repo / "commands" / "setup.md")
+    setup = testo_setup(repo)
     fasi = re.findall(r"^## FASE (\w+) ", setup, re.M)
-    for nome in ("2", "2b", "2c", "3"):
+    for nome in ("2", "2b", "2c", "10"):
         assert nome in fasi, f"SR01 /setup non ha la FASE {nome}: {fasi}"
-    assert fasi.index("2") < fasi.index("2b") < fasi.index("2c") < fasi.index("3"), \
-        f"SR01 le fasi 2b e 2c non stanno fra la 2 e la 3: {fasi}"
+    assert fasi.index("10") < fasi.index("2b") < fasi.index("2c"), \
+        f"SR01 le fasi 2b e 2c non stanno dopo il primo lavoro: {fasi}"
     for nome in ("2b", "2c"):
         assert "shared/setup-ritratto.md" in fase(setup, nome), f"SR01 la FASE {nome} non rimanda a shared/setup-ritratto.md"
     assert (repo / "shared" / "setup-ritratto.md").is_file(), "SR01 manca shared/setup-ritratto.md"
@@ -118,7 +126,7 @@ def test_sr03(repo: Path) -> None:
 
 
 def test_sr04(repo: Path) -> None:
-    setup = read(repo / "commands" / "setup.md")
+    setup = testo_setup(repo)
     regola = next((r for r in setup.splitlines() if r.startswith("- **Prima configurazione o verifica.**")), "")
     assert "non rilanci 2a, 2b e 2c" in regola and "non leggi cartelle personali" in regola, \
         "SR04 il modo verifica rilancia il ritratto o legge cartelle personali"
@@ -136,20 +144,20 @@ def test_sr05(repo: Path) -> None:
     for pezzo in ("Le azioni tecniche le esegui tu", "prompt-master", "italiano-semplificato",
                   '"Prossimo passo:"', "lo screenshot che hai guardato", "`~/.claude/shared/lavori-lunghi.md`"):
         assert pezzo in regole, f"SR05 le regole consigliate hanno perso: {pezzo}"
-    setup = read(repo / "commands" / "setup.md")
+    setup = testo_setup(repo)
     assert "shared/setup-claude-md.md" in fase(setup, "5") and "shared/lavori-lunghi.md" in setup, \
         "SR05 la FASE 5 non rimanda alle regole consigliate o a shared/lavori-lunghi.md"
 
 
 def test_sr06(repo: Path) -> None:
-    setup = read(repo / "commands" / "setup.md")
+    setup = testo_setup(repo)
     dieci = fase(setup, "10")
     assert dieci.startswith("## FASE 10 — Il primo lavoro vero"), "SR06 la FASE 10 non è il primo lavoro vero"
     assert "sparring.md" in dieci, "SR06 la FASE 10 non ripiega su sparring.md"
 
 
 def test_sr07(repo: Path) -> None:
-    testi = [read(repo / "commands" / "setup.md")] + [read(f) for f in sorted((repo / "shared").glob("setup-*.md"))]
+    testi = [testo_setup(repo)] + [read(f) for f in sorted((repo / "shared").glob("setup-*.md"))]
     valori = [v for t in testi for v in re.findall(r"registra setup (\S+)", t)]
     assert valori, "SR07 /setup non registra le fasi"
     cattivi = [v for v in valori if not SETUP_VALIDO.match(v)]
@@ -157,12 +165,13 @@ def test_sr07(repo: Path) -> None:
 
 
 def test_sr08(repo: Path) -> None:
-    peso = len((repo / "commands" / "setup.md").read_bytes().replace(b"\r\n", b"\n"))
-    assert peso <= TETTO, f"SR08 /setup pesa {peso} byte, oltre i {TETTO} che lasciano 1 KB di margine"
+    for file in (repo / "commands" / "setup.md", repo / "shared" / "setup-secondo-tempo.md"):
+        peso = len(file.read_bytes().replace(b"\r\n", b"\n"))
+        assert peso <= TETTO, f"SR08 /setup pesa {peso} byte ({file.name}), oltre i {TETTO} che lasciano 1 KB di margine"
 
 
 def test_sr09(repo: Path) -> None:
-    setup = read(repo / "commands" / "setup.md")
+    setup = testo_setup(repo)
     assert '> "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/session-env/setup-fase"' in setup, "SR09 /setup non scrive il segno per ripartire"
     nove = fase(setup, "9")
     assert 'rm -f "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/session-env/setup-fase"' in nove, "SR09 la FASE 9 non toglie il segno per ripartire"
@@ -186,7 +195,7 @@ def test_sr10(repo: Path) -> None:
         "SR10 setup-ritratto.md non mette i percorsi di scan fra apici singoli"
     assert "fra apici singoli, uno per argomento" in ritratto, \
         "SR10 setup-ritratto.md non dice un percorso per argomento"
-    due_c = piatto(fase(read(repo / "commands" / "setup.md"), "2c"))
+    due_c = piatto(fase(testo_setup(repo), "2c"))
     assert "--radici '<percorso 1>' '<percorso 2>'" in due_c and "fra apici singoli" in due_c, \
         "SR10 la FASE 2c di /setup non mette i percorsi fra apici singoli"
 
@@ -196,7 +205,7 @@ def test_sr11(repo: Path) -> None:
     due_b, due_c = piatto(parte(testo, "2b. Le conversazioni passate")), piatto(parte(testo, "2c. Le cartelle"))
     assert "Col no:" in due_b and "--senza-sessioni" in due_b, "SR11 la 2b non dice --senza-sessioni dopo un no"
     assert due_c.count("--senza-sessioni") >= 2, "SR11 la 2c non usa --senza-sessioni per cartelle e per scan"
-    assert "--senza-sessioni" in fase(read(repo / "commands" / "setup.md"), "2b"), \
+    assert "--senza-sessioni" in fase(testo_setup(repo), "2b"), \
         "SR11 la FASE 2b di /setup non passa --senza-sessioni alla 2c dopo un no"
 
 
@@ -209,7 +218,7 @@ def test_sr12(repo: Path) -> None:
     assert f"cancella da sola dopo {giorni(repo)} giorni" in privacy and "Arturo non ne fa altre copie" in privacy, \
         "SR12 docs/privacy.md non dice la cronologia della conversazione"
     falsi = [f for f, t in (("docs/privacy.md", privacy), ("README.md", read(repo / "README.md")),
-                            ("commands/setup.md", read(repo / "commands" / "setup.md")))
+                            ("commands/setup.md", testo_setup(repo)))
              if "resta solo il `CLAUDE.md`" in t or "Il ritratto non viene salvato" in t
              or "Il ritratto non è salvato" in t]
     assert not falsi, f"SR12 promessa falsa sul disco (resta solo il CLAUDE.md) in: {falsi}"
@@ -223,13 +232,13 @@ def test_sr13(repo: Path) -> None:
 
 
 def test_sr14(repo: Path) -> None:
-    cinque = piatto(fase(read(repo / "commands" / "setup.md"), "5"))
+    cinque = piatto(fase(testo_setup(repo), "5"))
     assert "rifiuta la bozza" in cinque and "nome per Git" in cinque and "ognuno col suo sì" in cinque, \
         "SR14 la FASE 5 rifiutata lascia senza cartella dei progetti e senza nome per Git"
 
 
 def test_sr15(repo: Path) -> None:
-    uno = piatto(fase(read(repo / "commands" / "setup.md"), "1"))
+    uno = piatto(fase(testo_setup(repo), "1"))
     assert "su Windows, se python3 manca, il comando lo stampa installa.sh nella riga MANCA" in uno, \
         "SR15 la FASE 1 non rimanda alla riga MANCA di installa.sh per python3 su Windows"
     assert "python.org" not in uno, "SR15 la FASE 1 dà ancora la strada python.org, diversa da installa.sh"
@@ -246,7 +255,7 @@ def test_sr16(repo: Path) -> None:
 
 
 def test_sr17(repo: Path) -> None:
-    setup = read(repo / "commands" / "setup.md")
+    setup = testo_setup(repo)
     sei = fase(setup, "6")
     assert "`~/.claude/shared/setup-host.md`" in sei, "SR17 la FASE 6 non rimanda a shared/setup-host.md"
     host = repo / "shared" / "setup-host.md"
@@ -257,16 +266,38 @@ def test_sr17(repo: Path) -> None:
     assert "api-fidate.local" not in setup, "SR17 /setup tiene ancora una copia della parte sui server"
 
 
+def test_sr18(repo: Path) -> None:
+    primo, secondo = read(repo / "commands" / "setup.md"), read(repo / "shared" / "setup-secondo-tempo.md")
+    fasi = re.findall(r"^## FASE (\w+) ", primo, re.M)
+    assert fasi == ["0", "1", "2", "4", "7d", "8d", "3", "9", "10"], f"SR18 il primo tempo ha altre fasi o un altro ordine: {fasi}"
+    assert "shared/setup-secondo-tempo.md" in fase(primo, "10") and secondo, "SR18 la FASE 10 non porta al secondo tempo"
+    dieci = fase(primo, "10")
+    assert dieci.index("Hai un documento") < dieci.index("Poi proponi il secondo tempo"), "SR18 il secondo tempo viene prima del lavoro"
+    blocco = fase(primo, "9").rsplit("```bash\n", 1)[1].split("```", 1)[0]
+    for finito in (False, True):
+        with tempfile.TemporaryDirectory() as d:
+            dati = Path(d) / ".claude" / "data"
+            dati.mkdir(parents=True)
+            if finito:
+                (dati / "setup-fatto").write_text("2026-11-01\n", encoding="utf-8")
+            env = dict(os.environ, HOME=d, USERPROFILE=d)
+            env.pop("CLAUDE_CONFIG_DIR", None)
+            subprocess.run([BASH, "-c", blocco], capture_output=True, env=env, timeout=60)
+            assert (dati / "setup-fatto").is_file(), "SR18 la FASE 9 non scrive setup-fatto"
+            segno = read(dati / "setup-secondo-tempo").strip()
+        assert segno == ("" if finito else "da proporre"), f"SR18 segno del secondo tempo sbagliato (già finito: {finito}): {segno!r}"
+
+
 TESTS: Dict[str, Callable[[Path], None]] = {
     "SR01": test_sr01, "SR02": test_sr02, "SR03": test_sr03, "SR04": test_sr04, "SR05": test_sr05,
     "SR06": test_sr06, "SR07": test_sr07, "SR08": test_sr08, "SR09": test_sr09, "SR10": test_sr10,
     "SR11": test_sr11, "SR12": test_sr12, "SR13": test_sr13, "SR14": test_sr14, "SR15": test_sr15,
-    "SR16": test_sr16, "SR17": test_sr17,
+    "SR16": test_sr16, "SR17": test_sr17, "SR18": test_sr18,
 }
 
 # I veleni: (codice, [(file, testo da cambiare, testo nuovo)], motivo atteso nel rosso).
 VELENI = (
-    ("SR01", [("commands/setup.md", "## FASE 2c — Le tue cartelle", "## FASE 3c — Le tue cartelle")],
+    ("SR01", [("shared/setup-secondo-tempo.md", "## FASE 2c — Le tue cartelle", "## FASE 3c — Le tue cartelle")],
      "non ha la FASE 2c"),
     ("SR02", [("shared/setup-ritratto.md", "## 2b. Le conversazioni passate\n",
                "## 2b. Le conversazioni passate\nLancia subito `python3 ~/.claude/bin/ritratto.py sessioni`.\n")],
@@ -278,7 +309,7 @@ VELENI = (
     ("SR06", [("commands/setup.md", "`~/.claude/commands/sparring.md`", "`~/.claude/commands/altro.md`")],
      "sparring.md"),
     ("SR07", [("commands/setup.md", "registra setup fase:N", "registra setup ritratto:12")], "fuori regola"),
-    ("SR08", [("commands/setup.md", "## Riepilogo finale\n", "## Riepilogo finale\n" + "x" * 2000 + "\n")],
+    ("SR08", [("commands/setup.md", "## Riepilogo finale\n", "## Riepilogo finale\n" + "x" * 12000 + "\n")],
      "oltre i 29000"),
     ("SR09", [("commands/setup.md",
                '[ -s "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/session-env/setup-fase" ] && echo "ultima fase finita: '
@@ -291,7 +322,7 @@ VELENI = (
     ("SR12", [("docs/privacy.md", "Arturo non ne fa altre copie.", "")], "cronologia"),
     ("SR13", [("shared/setup-ritratto.md", "comprese quelle di conversazioni che hai cancellato, e",
                "e")], "cancellate"),
-    ("SR14", [("commands/setup.md", "Se la persona rifiuta la bozza o salta la FASE 5,", "Fine.")],
+    ("SR14", [("shared/setup-secondo-tempo.md", "Se la persona rifiuta la bozza o\nsalta la FASE 5", "Fine")],
      "FASE 5 rifiutata"),
     ("SR15", [("commands/setup.md",
                "Python: su Windows, se python3 manca, il comando lo stampa installa.sh nella riga MANCA.",
@@ -300,6 +331,8 @@ VELENI = (
      "non propone la skill"),
     ("SR17", [("shared/setup-host.md", "`~/.claude/arturo/api-fidate.local`", "il file delle API")],
      "api-fidate.local"),
+    ("SR18", [("commands/setup.md", '[ -f "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/data/setup-fatto" ] || { mkdir', "{ mkdir")],
+     "già finito: True"),
 )
 
 

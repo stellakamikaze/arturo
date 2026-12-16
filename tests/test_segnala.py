@@ -37,6 +37,9 @@ from test_sportello_2026_11_04 import Lab as LabSportello
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fine_testo import testo_fine  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from leggi_testi import testo_setup  # noqa: E402
+
 # Su Windows "bash" per nome è quello di WSL: si prende il bash del PATH (Git Bash).
 BASH = shutil.which("bash") or "bash"
 
@@ -203,7 +206,7 @@ def test_s08(repo: Path) -> None:
     # 13/12/2026 (#7521): la chiusura di /fine è in frasi complete, e nomina la segnalazione partita.
     chiusura = fine.split("## Chiusura", 1)[1] if "## Chiusura" in fine else ""
     assert "| Segnalazione" in fine or "segnalazione partita" in chiusura, "S08 la chiusura di /fine non dice la segnalazione"
-    assert "/segnala" in read(repo / "commands" / "setup.md"), "S08 /setup non presenta /segnala"
+    assert "/segnala" in testo_setup(repo), "S08 /setup non presenta /segnala"
     assert "/segnala" in read(repo / "README.md"), "S08 il README non cita /segnala"
     assert "federico@stellakamikaze.org" in read(repo / "bin" / "segnala.py"), "S08 l'indirizzo email manca"
     assert (repo / ".github" / "ISSUE_TEMPLATE" / "integrazione.yml").exists(), "S08 manca il modello integrazione"
