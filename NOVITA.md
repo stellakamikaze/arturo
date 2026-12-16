@@ -13,6 +13,43 @@ modo di lavorare.
 
 ---
 
+## 2026-12-16 — Con la sandbox accesa, /aggiorna funziona e /fine non si ferma
+
+**Cosa cambia**:
+- Su Mac, con la sandbox dei comandi accesa, `/aggiorna` restava chiuso dentro e non raggiungeva GitHub. Ora `/setup`
+  scrive una regola che lascia uscire solo il comando che controlla e installa la versione firmata. Se hai già fatto
+  `/setup`, rilancialo una volta.
+- `/fine` salva una nota in memoria senza far comparire la richiesta di permesso.
+
+**Il principio**: una protezione che ferma gli aggiornamenti tiene il computer indietro. L'apertura è una sola e stretta.
+
+**A chi serve**: a chi usa Arturo su Mac, Linux o WSL2 con la sandbox accesa.
+
+## 2026-12-16 — Cambiare sessione costa meno
+
+**Cosa cambia**:
+- Quando la conversazione è quasi piena, Arturo salva e riparte da solo. Quel salvataggio ora legge un testo unico e
+  corto: 12 mila caratteri invece di 32 mila.
+- La sessione nuova riceve per intero solo le cose da fare che servono al passo da riprendere. Delle altre vede i
+  primi titoli, quante sono e come leggerle.
+- Il tuo `/fine` e il tuo `/inizio` fanno le stesse cose di prima e mostrano tutto.
+
+**Il principio**: lo spazio della conversazione serve al lavoro, non alle istruzioni per cambiare sessione.
+
+**A chi serve**: a chi lavora a lungo e ha tante cose da fare aperte.
+
+## 2026-12-16 — Arturo legge solo il pezzo di file che gli serve
+
+**Cosa cambia**:
+- Prima di leggere un file Arturo cerca il punto che gli serve, poi apre solo quelle righe.
+- La conversazione si riempie più piano, quindi Arturo deve chiudere e ripartire meno spesso.
+
+**Il principio**: una regola entra se una prova dice che serve. Su tre difetti veri, corretti sei volte con la regola
+e sei senza, il testo letto è sceso del 30% e il costo dell'11%. Le correzioni erano giuste in tutte e 36 le prove. Un
+limite automatico alle uscite dei comandi, provato insieme, le faceva rileggere a pezzi: non c'è.
+
+**A chi serve**: a chi lavora in sessioni lunghe, soprattutto sul codice.
+
 ## 2026-12-16 — Sette punti dove Arturo perdeva un lavoro o diceva una cosa non vera
 
 **Cosa cambia**:
