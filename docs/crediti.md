@@ -24,6 +24,7 @@ Per le skill copiate com'è, il file `ORIGINE` nella cartella dice il repository
 |---|---|---|---|---|
 | `shared/procedura-guidata.sh` | [mattpocock/skills](https://github.com/mattpocock/skills) | Matt Pocock | MIT | in testa al file |
 | le domande a giri di `prompt-master`, le cose da delegare di `/guidami`, la rispiegazione dello stile Conciso | [mattpocock/skills](https://github.com/mattpocock/skills) | Matt Pocock | MIT | qui e in `come-e-fatto.md`: sono idee riscritte, non copie |
+| le guardie della persona (`arturo guardia`) | [hookify](https://github.com/anthropics/claude-plugins-official/tree/main/plugins/hookify) | Anthropic | Apache-2.0 | in testa a `hooks/guardia_persona.py`: idea riscritta, non una copia |
 
 ## Font
 

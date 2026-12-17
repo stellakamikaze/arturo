@@ -42,6 +42,9 @@ con l'hook spento o rotto. Fuori da Herdr (HC_TERMINAL_ID vuoto) non parte nessu
 (#7037) anche un turno che finisce con lavoro in background vivo (un comando con run_in_background, un
 Monitor) manda "working": prima Volta diceva "Aspetta un comando" mentre la shell girava (in_volo()).
 
+Dopo, se il turno finisce, guarda le guardie della persona sulla risposta (#7526, guardie_persona()), anche con
+ARTURO_CONTINUA=0.
+
 Si spegne con ARTURO_CONTINUA=0. Con ARTURO_CONTINUA=ombra non blocca, ma scrive nel registro "ombra-<esito>"
 per ogni turno che avrebbe fatto continuare: misura se l'hook serve (snellimento, 9/12/2026). Non gira dentro
 la chiamata al modello di titolo-sessione.py (ARTURO_TITOLO_FIGLIO), dove tace anche verso Herdr. Ogni errore: exit 0 in silenzio. Solo libreria standard,
@@ -444,13 +447,32 @@ def herdr(stato: str) -> None:
         pass
 
 
+def guardie_persona(dati: dict) -> bool:
+    """Le guardie della persona sulla risposta (#7526, guardia_persona.py): un blocco, una volta sola per turno, o una
+    riga alla persona."""
+    if dati.get("stop_hook_active"):
+        return False
+    import guardia_persona  # noqa: PLC0415 - quasi nessuno ne ha: si carica solo qui
+    motivo, riga = guardia_persona.fine_turno(testo_del_turno(dati), dati.get("session_id"))
+    if motivo or riga:
+        sys.stdout.write(json.dumps({"decision": "block", "reason": motivo} if motivo else {"systemMessage": riga},
+                                    ensure_ascii=False))
+        sys.stdout.flush()
+    return bool(motivo)
+
+
 def main() -> bool:
     """Vero se il turno continua (block scritto su stdout)."""
-    if os.environ.get("ARTURO_CONTINUA") == "0" or os.environ.get("ARTURO_TITOLO_FIGLIO"):
+    if os.environ.get("ARTURO_TITOLO_FIGLIO"):
         return False
     dati = json.loads(sys.stdin.buffer.read().decode("utf-8") or "{}")
     if not isinstance(dati, dict) or str(dati.get("hook_event_name") or "Stop") != "Stop":
         return False
+    return (os.environ.get("ARTURO_CONTINUA") != "0" and passo_di_claude(dati)) or guardie_persona(dati)
+
+
+def passo_di_claude(dati: dict) -> bool:
+    """Vero se il passo dopo è di Claude o la chiusura ha un difetto (block scritto su stdout)."""
     sessione = sessione_di(dati.get("session_id"))
     if not sessione:
         return False
