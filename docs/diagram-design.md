@@ -1,7 +1,11 @@
-# diagram-design e anatomy: diagrammi e figure, dentro Arturo
+# diagram-design e anatomy: diagrammi e figure, con Arturo
 
 Dal 2/12/2026 Arturo porta due skill di altri autori per le consegne visive. Sono copie dell'originale
 così come sono, con la licenza e il credito accanto. Arturo non le riscrive e le segue con i suoi rilasci.
+
+Stanno in un plugin a parte, `arturo-grafica` (circa 8 MB), firmato con la stessa chiave di Arturo. `arturo aggiunte accendi
+grafica` lo installa, `spegni grafica` lo toglie. Chi usava già Arturo lo riceve da solo, chi installa adesso lo sceglie
+nel secondo tempo di `/setup`. Con Arturo dentro `~/.claude`, la forma di prima, le due skill stanno in `skills/`.
 
 | Skill | Cosa fa | Autore e fonte | Licenza |
 |---|---|---|---|
@@ -40,7 +44,7 @@ dice quando usarlo, con quale licenza e, dove serve, cosa esce dal computer.
 
 ## Se le avevi installate a parte
 
-Col plugin, le copie di Arturo si chiamano `arturo:diagram-design` e `arturo:anatomy`. Se hai già una tua
+Col plugin, le copie di Arturo si chiamano `arturo-grafica:diagram-design` e `arturo-grafica:anatomy`. Se hai già una tua
 copia in `~/.claude/skills/`, il nome da solo porta alla tua, e `/system-audit` la segnala come omonimo.
 Hai due strade:
 

@@ -186,10 +186,11 @@ def fissa_ancora(cartella: Path, orsa: Path) -> bool:
         return False
 
 
-def controlla(cartella: Path, orsa: Path) -> dict:
+def controlla(cartella: Path, orsa: Path, firmatari: Path = None) -> dict:
     """Firma e impronte di una copia del plugin: {'firma', 'motivo', 'cambiati', 'mancano', 'in_piu'}.
-    Con la firma che manca o non torna i file non si confrontano: il MANIFEST stesso non vale."""
-    esito, motivo = verifica_firma(cartella, firmatari_per(cartella, orsa))
+    Con la firma che manca o non torna i file non si confrontano: il MANIFEST stesso non vale.
+    Un plugin aggiunto (arturo-grafica) non porta una chiave: chi chiama passa in `firmatari` quella di Arturo."""
+    esito, motivo = verifica_firma(cartella, firmatari or firmatari_per(cartella, orsa))
     dati = {"firma": esito, "motivo": motivo, "cambiati": [], "mancano": [], "in_piu": []}
     if esito in ("ok", "non-verificabile"):
         differenze = confronta(cartella)

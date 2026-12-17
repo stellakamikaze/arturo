@@ -13,6 +13,46 @@ modo di lavorare.
 
 ---
 
+## 2026-12-16 — La grafica diventa un'aggiunta: la tieni solo se ti serve
+
+**Cosa cambia**:
+- Le due skill per diagrammi e figure, `diagram-design` e `anatomy`, stanno ora in un plugin a parte, `arturo-grafica`.
+  Arturo da solo pesa circa 8 MB in meno.
+- Se usi già Arturo non perdi niente: il plugin si installa da solo al primo avvio dopo l'aggiornamento, con la firma
+  verificata, e le due skill tornano alla riapertura di Claude Code. Con gli aggiornamenti a mano Arturo te lo chiede.
+- Chi installa adesso lo sceglie nel secondo tempo di `/setup`. Per accenderlo o toglierlo basta chiederlo ad Arturo, o
+  scrivere `arturo aggiunte accendi grafica` e `spegni grafica`.
+- Se le chiami col nome intero, ora è `arturo-grafica:diagram-design` e `arturo-grafica:anatomy`.
+
+**Il principio**: uno strumento che non usi non deve occupare spazio né attenzione.
+
+**A chi serve**: a chi scrive e organizza senza disegnare, e a chi ha una connessione lenta.
+
+## 2026-12-16 — Le aggiunte: i permessi in più li scegli tu
+
+**Cosa cambia**:
+- I permessi che servono solo a chi scrive codice, o a chi ha un server suo, stanno ora in due gruppi: `sviluppo` e
+  `server`. `arturo aggiunte` dice a chi servono e cosa cambia. Per accenderli o spegnerli basta chiederlo ad Arturo.
+- Chi installa Arturo adesso parte senza questi permessi, e li sceglie nel secondo tempo di `/setup`.
+- Se usi già Arturo restano tutti accesi: li spegni solo tu. Le protezioni non cambiano in nessun caso.
+
+**Il principio**: un permesso che non ti serve è solo una porta aperta in più.
+
+**A chi serve**: a chi usa Arturo per scrivere e organizzare, e non ha siti o server da gestire.
+
+## 2026-12-16 — /setup in due tempi: prima un lavoro vero, poi le domande
+
+**Cosa cambia**:
+- Chi installa Arturo risponde al massimo a quattro messaggi, poi lavora subito su un suo documento: un riassunto, un
+  controllo o una bozza.
+- Il resto (conoscerti, le regole su come aiutarti, le aggiunte) è un secondo tempo. Arturo lo propone dopo il primo
+  lavoro, al più un'altra volta all'avvio, e un no vale per sempre. Si apre quando vuoi con `/setup secondo tempo`.
+- Se hai già finito `/setup` non cambia niente.
+
+**Il principio**: si capisce a cosa serve uno strumento usandolo, non configurandolo.
+
+**A chi serve**: a chi installa Arturo adesso, o lo consiglia a qualcuno.
+
 ## 2026-12-16 — Con la sandbox accesa, /aggiorna funziona e /fine non si ferma
 
 **Cosa cambia**:

@@ -3,11 +3,14 @@
 Col plugin il codice di Arturo sta nella cartella dei plugin di Claude Code, e `~/.claude` è la
 cartella della persona, non un repo di Arturo: è giusto così, e il resto della FASE 0 sul clone non vale.
 
-Prima di andare avanti applica le impostazioni che un plugin non può portare (permessi, `env`, barra in basso, stile):
+Dopo la risposta su cosa esce dal computer (FASE 0), e prima della FASE 1, applica le impostazioni che un plugin non può portare (permessi, `env`, barra in basso, stile):
+- prima di tutto lancia `python3 "$ARTURO_CODICE/bin/arturo" aggiunte base --se-nuova`: chi installa adesso parte coi permessi di
+  base, e quelli per chi sviluppa o ha server suoi li sceglie nel secondo tempo. Chi usa già Arturo tiene tutto.
+  Poi rilancia `python3 "$ARTURO_CODICE/bin/arturo" impostazioni stato`, perché quello della FASE 0 li contava ancora;
 - prima del sì di' cosa cambia per la persona, con le righe che `stato` stampa. In quest'ordine: cosa farai senza
   chiederle il sì (`permissions.allow`, per gruppi: leggere, scrivere e spostare file, cercare e leggere sul web, usare
   il browser, i comandi), la modalità auto, cosa non potrai fare (`permissions.deny`: quante regole e i tre gruppi
-  più importanti), la barra, la lingua e lo stile. Offri l'elenco intero e lo mostri se lo vuole. Poi chiedi conferma,
+  più importanti), la barra, la lingua e lo stile. Nello stesso messaggio offri l'elenco intero e chiedi conferma,
   perché cambia `~/.claude/settings.json`;
 - col sì lancia `python3 "$ARTURO_CODICE/bin/arturo" impostazioni applica`. La prima volta salva una copia in
   `settings.json.prima-di-arturo`, e il file di blocco `data/arturo-impostazioni.lock` ricorda cosa ha
@@ -23,7 +26,7 @@ Prima di andare avanti applica le impostazioni che un plugin non può portare (p
 - chiudi con `impostazioni stato`: deve dire "già applicate" senza hook doppi.
 Il metodo di Arturo (`$ARTURO_CODICE/shared/metodo.md`) col plugin arriva da solo all'avvio di ogni sessione.
 
-Salta anche la FASE 7: per chi parte dal plugin `~/.claude` di solito non è un repository, e la sincronizzazione
+Nel secondo tempo salta anche la FASE 7: per chi parte dal plugin `~/.claude` di solito non è un repository, e la sincronizzazione
 tra macchine di `/setup` vale solo col clone. Se lo è già (chi viene dal clone, o chi ce l'ha messa da sé) vale la
 sezione "Multi-macchina" del README. Dillo in una riga se la persona usa più computer, e aggiungi che su un
 secondo computer non si fa `git init` in `~/.claude` per collegarlo al repository di un altro: la cartella

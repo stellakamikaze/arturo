@@ -80,8 +80,8 @@ computer stanno in [`memoria.md`](memoria.md).
 | mattpocock/skills | le domande a giri, le cose da delegare, la procedura guidata e la rispiegazione | MIT | dentro Arturo, riscritto in prompt-master, `/guidami`, lo stile Conciso e `shared/procedura-guidata.sh` | chi mantiene Arturo, a mano dall'origine |
 | Impeccable | design delle interfacce | Apache-2.0 | `/setup`, fase 8c ([`impeccable.md`](impeccable.md)) | `npx impeccable update` |
 | Hallmark | pagine nuove che non sembrano generate | MIT | `/setup`, fase 8c ([`hallmark.md`](hallmark.md)) | si reinstalla dalla fonte |
-| diagram-design | diagrammi editoriali in HTML e SVG | MIT | dentro Arturo, copiata com'è ([`diagram-design.md`](diagram-design.md)) | chi mantiene Arturo, con `bin/skill-origine.py` |
-| anatomy | figure isometriche che spiegano un sistema | MIT | dentro Arturo, copiata com'è ([`diagram-design.md`](diagram-design.md)) | chi mantiene Arturo, con `bin/skill-origine.py` |
+| diagram-design | diagrammi editoriali in HTML e SVG | MIT | nel plugin `arturo-grafica`, copiata com'è ([`diagram-design.md`](diagram-design.md)) | chi mantiene Arturo, con `bin/skill-origine.py` |
+| anatomy | figure isometriche che spiegano un sistema | MIT | nel plugin `arturo-grafica`, copiata com'è ([`diagram-design.md`](diagram-design.md)) | chi mantiene Arturo, con `bin/skill-origine.py` |
 | scrape | legge una pagina web senza browser | BSD-3 | `/setup`, facoltativo | `tools/scrapling/setup.sh` |
 
 ## Scrivere: tre lavori, tre posti

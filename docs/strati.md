@@ -82,6 +82,28 @@ file.
 
 Un plugin di Claude Code vive in `~/.claude/plugins/`, fuori dai file della persona. L'aggiornamento sostituisce la sua cartella e non tocca l'Orsa: la separazione la garantisce Claude Code. Un plugin però non porta permessi, `autoMode`, `env`, `statusLine`, lo stile di base e il `CLAUDE.md`. Queste voci le scrive `/setup` nei settings della persona, con il file di blocco; il metodo arriva con l'hook di avvio. Pacchetto e prove: [`prove-plugin.md`](prove-plugin.md).
 
+## Le aggiunte: permessi e skill a gruppi
+
+Le regole di `autoMode.allow` che servono solo a chi sviluppa o amministra server stanno in gruppi (`GRUPPI` in
+`bin/aggiunte.py`). `arturo aggiunte` le elenca, le accende e le spegne; la scelta sta in `data/arturo-aggiunte.json`.
+
+- Senza quel file i gruppi sono tutti accesi: un aggiornamento non toglie niente a chi usava già Arturo. Chi installa
+  adesso parte coi gruppi spenti, perché `/setup` lancia `aggiunte base --se-nuova`.
+- Un gruppo tocca solo regole che consentono. Guardie, `deny`, `ask`, `soft_deny` ed `environment` restano uguali.
+- Il file di blocco tiene il frammento intero e, in `spente`, i gruppi lasciati fuori. Una regola uguale scritta dalla
+  persona resta sua anche a gruppo spento.
+- Una regola nuova di un gruppo va in `settings.json` e il suo inizio in `GRUPPI`: il banco `tests/test_aggiunte.py` (AG01)
+  diventa rosso se un inizio non trova una regola sola. Una regola che non è in nessun gruppo fa parte del base.
+
+Il gruppo `grafica` non ha regole: è un plugin a parte, `arturo-grafica`, perché Claude Code non sa nascondere una skill di
+un plugin. `bin/plugin_aggiunti.py` lo installa, lo aggiorna e lo toglie.
+
+- Sta nello stesso catalogo, fissato a un tag `grafica-vN.N.N` e al suo sha. Prima di installarlo Arturo verifica tag e
+  MANIFEST con la propria chiave, poi ricontrolla la copia installata. Se non torna la toglie.
+- Lo portano alla scelta della persona `/aggiorna`, la chiusura della sessione e, se manca, l'avvio.
+- Se la persona lo toglie dal pannello `/plugin`, Arturo non lo rimette: lo ricorda in `session-env/arturo-grafica.json`.
+- Nel repository le due skill restano in `skills/`: chi ha Arturo in `~/.claude` le trova lì.
+
 ## Nei thread cloud dei progetti di Claude Code
 
 I progetti di Claude Code (in beta) aprono un thread per compito, di solito in una sessione cloud. Un thread

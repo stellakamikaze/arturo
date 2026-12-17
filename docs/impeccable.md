@@ -52,7 +52,7 @@ accessibilità WCAG 2.2. Non ripete le sue e non la sostituisce: se c'è un conf
 Claude le controlla prima di dire "fatto". Se Impeccable manca, lo stesso file porta anche le regole di base.
 
 Un diagramma dentro l'interfaccia lo disegna la skill `diagram-design`, una figura che spiega come funziona un
-oggetto o un sistema la costruisce la skill `anatomy`. Arrivano tutte e due con Arturo: `docs/diagram-design.md`.
+oggetto o un sistema la costruisce la skill `anatomy`. Stanno tutte e due nel plugin `arturo-grafica`: `docs/diagram-design.md`.
 
 ## Con Hallmark
 

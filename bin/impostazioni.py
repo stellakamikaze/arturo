@@ -55,6 +55,10 @@ dopo una migrazione, o per chi partiva senza settings.json, quella copia nasceva
 I due file si scrivono uno dopo l'altro. Il blocco va per primo, col segno `in_corso` e il frammento di prima: se il
 computer si spegne nel mezzo, il giro dopo legge dai settings cosa era arrivato (#7523).
 
+Le regole dei gruppi che la persona ha spento con `arturo aggiunte` restano fuori dall'unione. Il blocco tiene il
+frammento intero, perché l'avvio lo confronta con quello del plugin, e in `spente` i gruppi lasciati fuori: senza,
+un gruppo riacceso sembrerebbe tolto dalla persona e non tornerebbe più (#7545).
+
 Nel clone (Arturo dentro ~/.claude) settings.json è già quello di Arturo: non c'è niente da applicare.
 """
 from __future__ import annotations
@@ -91,6 +95,13 @@ def locale(frammento):
 
 def _unione():
     spec = importlib.util.spec_from_file_location("unisci_settings", CODICE / "bin" / "unisci-settings.py")
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+def _aggiunte():
+    spec = importlib.util.spec_from_file_location("aggiunte_arturo", CODICE / "bin" / "aggiunte.py")
     modulo = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(modulo)
     return modulo
@@ -352,13 +363,22 @@ def gia_di(blocco: dict, prima: dict, base: dict) -> dict:
     return voci_della_persona({}, {}, prima, base)
 
 
+def effettivo(blocco: dict) -> dict:
+    """Il blocco col solo frammento scritto davvero: senza le regole dei gruppi spenti allora, e senza `spente`."""
+    nuovo = {k: v for k, v in blocco.items() if k != "spente"}
+    if isinstance(nuovo.get("frammento"), dict):
+        nuovo["frammento"] = _aggiunte().filtra(nuovo["frammento"], blocco.get("spente"))
+    return nuovo
+
+
 def ripreso(blocco: dict, settings: dict) -> dict:
-    """Il blocco senza `in_corso`. Se la scrittura si è fermata nel mezzo, il frammento da tenere è quello di prima più
-    le voci di quello nuovo che nei settings ci sono: così una voce non arrivata arriva al giro dopo."""
+    """Il blocco effettivo e senza `in_corso`. Se la scrittura si è fermata nel mezzo, il frammento da tenere è quello
+    di prima più le voci di quello nuovo che nei settings ci sono: così una voce non arrivata arriva al giro dopo."""
     in_corso = blocco.get("in_corso")
+    blocco = effettivo(blocco)
     if not isinstance(in_corso, dict):
         return blocco
-    frammento = locale(in_corso.get("frammento") or {})
+    frammento = locale(effettivo(in_corso).get("frammento") or {})
     for via, suo in _foglie(locale(blocco.get("frammento") or {})):
         mio, vecchio = _prendi(settings, via), _prendi(frammento, via)
         if isinstance(suo, list) and isinstance(mio, list):
@@ -374,7 +394,7 @@ def scrivi_coppia(radice: Path, settings, blocco: dict, prima: dict) -> None:
     rispetto all'altro. `prima` è il blocco che c'era: torna lui se settings.json non si scrive (disco pieno)."""
     file = radice / "data" / "arturo-impostazioni.lock"
     if settings is not None:
-        _scrivi(file, dict(blocco, in_corso={"frammento": prima.get("frammento") or {}}))
+        _scrivi(file, dict(blocco, in_corso={k: prima[k] for k in ("frammento", "spente") if prima.get(k)}))
         try:
             _scrivi(radice / "settings.json", settings)
         except OSError:
@@ -416,14 +436,26 @@ def calcola(togli_doppi: bool = False, di_arturo: tuple = (), mie: tuple = ()) -
     base = blocco.get("frammento", unisci.MANCA)
     base = base if base is unisci.MANCA else locale(base)
     nostro = senza_ripetuti(senza_doppi(attuale) if togli_doppi else attuale)
-    loro = locale(frammento)
+    aggiunte = _aggiunte()
+    spente = aggiunte.spente(orsa(), c.blocco_prima)
+    intero = locale(frammento)  # con le regole dei gruppi spenti: servono a riconoscere quelle della persona
+    loro = aggiunte.filtra(intero, spente)
     prima = _leggi(orsa() / "settings.json.prima-di-arturo")
     if base is not unisci.MANCA:
-        gia_persona = voci_della_persona(gia_di(blocco, prima, base), base, nostro, loro)
+        gia_persona = voci_della_persona(gia_di(blocco, prima, base), base, nostro, intero)
     elif not con_arturo_dentro(nostro, loro):
-        gia_persona = voci_della_persona({}, {}, nostro, loro)
+        gia_persona = voci_della_persona({}, {}, nostro, intero)
     else:  # un clone di prima, o una scrittura rimasta a metà prima del 13/12/2026: quei permessi sono di Arturo
-        gia_persona = {} if con_arturo_dentro(prima, loro) else voci_della_persona({}, {}, prima, loro)
+        gia_persona = {} if con_arturo_dentro(prima, loro) else voci_della_persona({}, {}, prima, intero)
+        if aggiunte.regole(nostro, spente):  # quelle dei gruppi spenti escono
+            base = {"autoMode": {"allow": aggiunte.regole(nostro, spente)}}
+    # Una regola di gruppo che la persona aveva già e poi ha tolto non è più sua: un gruppo riacceso la riporta come
+    # di Arturo. Se c'è ancora, spegnere il gruppo non la porta via: per l'unione Arturo non l'aveva scritta.
+    tutte = list(aggiunte.GRUPPI)
+    gia_persona = aggiunte.senza(gia_persona, [r for r in aggiunte.regole(gia_persona, tutte)
+                                               if r not in aggiunte.regole(nostro, tutte)])
+    if base is not unisci.MANCA:
+        base = aggiunte.senza(base, aggiunte.regole(gia_persona, spente))
     nostro = json.loads(json.dumps(nostro))
     for voce in di_arturo:
         _metti(nostro, *_una_voce(loro, voce))
@@ -457,6 +489,8 @@ def calcola(togli_doppi: bool = False, di_arturo: tuple = (), mie: tuple = ()) -
     c.blocco = {k: v for k, v in blocco.items() if k != "mie"}  # i segni "adottato" e "migrato" restano
     c.blocco.update(versione=_leggi(CODICE / ".claude-plugin" / "plugin.json").get("version", ""), frammento=nuovo,
                     gia=gia_persona)
+    if spente:
+        c.blocco["spente"] = spente
     if gia or mie:
         c.blocco["mie"] = sorted({*gia, *mie})
     return c
@@ -523,8 +557,10 @@ def adotta(forza: bool = False) -> int:
         return 1
     versione = _leggi(CODICE / ".claude-plugin" / "plugin.json").get("version", "")
     # Con adotta Arturo non scrive niente: tutto quello che c'è, anche uguale al suo, è della persona.
-    _scrivi(blocco_file, {"versione": versione, "frammento": frammento, "adottato": True,
-                          "gia": voci_della_persona({}, {}, settings, locale(frammento))})
+    nuovo = {"versione": versione, "frammento": frammento, "adottato": True,
+             "gia": voci_della_persona({}, {}, settings, locale(frammento))}
+    spente = _aggiunte().spente(orsa(), blocco)
+    _scrivi(blocco_file, dict(nuovo, spente=spente) if spente else nuovo)
     print(f"IMPOSTAZIONI: adottate ({versione or 'versione senza numero'}). settings.json non è cambiato; "
           "da qui arrivano solo i cambi futuri di Arturo.")
     if mancano:
