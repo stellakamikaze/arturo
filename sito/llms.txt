@@ -41,7 +41,7 @@ Il racconto per intero, in sette passi: https://arturo.stellakamikaze.org/#racco
 - `/aggiorna`: mostra cosa cambia nella versione nuova, controlla che non travolga le tue modifiche e la applica. `/aggiorna indietro` torna alla versione di prima.
 - `/novita`: racconta gli aggiornamenti non ancora visti, con il principio dietro.
 - `/segnala`: manda a chi mantiene Arturo un problema o un'idea. Claude scrive la bozza, tu la leggi e dici sì.
-- `/setup`: la prima configurazione guidata, una cosa per volta. `/setup verifica` controlla una configurazione già fatta.
+- `/setup`: la prima configurazione guidata, in due tempi. Nel primo ci sono le protezioni, la cartella dei lavori e un lavoro su un documento della persona. Il secondo si può rifiutare: con il suo sì Claude legge conversazioni e cartelle, scrive la bozza del `CLAUDE.md` e propone le aggiunte. `/setup secondo tempo` lo riapre, `/setup verifica` controlla una configurazione già fatta.
 - `/guidami`: guarda gli ultimi appunti e propone tre o quattro cose da fare adesso, con il primo passo.
 - `/diagnosi`: controlla che Arturo regga, poi lo stato del progetto e i file fuori posto.
 - `/creaskill`: fa quattro domande e trasforma un lavoro che fai spesso in una skill tua.

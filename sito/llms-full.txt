@@ -41,7 +41,7 @@ Il racconto per intero, in sette passi: https://arturo.stellakamikaze.org/#racco
 - `/aggiorna`: mostra cosa cambia nella versione nuova, controlla che non travolga le tue modifiche e la applica. `/aggiorna indietro` torna alla versione di prima.
 - `/novita`: racconta gli aggiornamenti non ancora visti, con il principio dietro.
 - `/segnala`: manda a chi mantiene Arturo un problema o un'idea. Claude scrive la bozza, tu la leggi e dici sì.
-- `/setup`: la prima configurazione guidata, una cosa per volta. `/setup verifica` controlla una configurazione già fatta.
+- `/setup`: la prima configurazione guidata, in due tempi. Nel primo ci sono le protezioni, la cartella dei lavori e un lavoro su un documento della persona. Il secondo si può rifiutare: con il suo sì Claude legge conversazioni e cartelle, scrive la bozza del `CLAUDE.md` e propone le aggiunte. `/setup secondo tempo` lo riapre, `/setup verifica` controlla una configurazione già fatta.
 - `/guidami`: guarda gli ultimi appunti e propone tre o quattro cose da fare adesso, con il primo passo.
 - `/diagnosi`: controlla che Arturo regga, poi lo stato del progetto e i file fuori posto.
 - `/creaskill`: fa quattro domande e trasforma un lavoro che fai spesso in una skill tua.
@@ -364,7 +364,7 @@ Installa Arturo: https://github.com/stellakamikaze/arturo/blob/landing-v2/INIZIA
 
 Claude fa il resto e ti chiede conferma a ogni passo. Su Windows può installare anche Git e Python, e chiederti di riaprire la finestra. Poi esci con `/exit`, riapri con `claude` e scrivi `/setup`.
 
-`/setup` ti fa poche domande: conversazioni, cartelle da guardare, la bozza del tuo CLAUDE.md. A ognuna puoi dire di no. I dati d'uso partono solo dopo che `/setup` te l'ha chiesto.
+`/setup` comincia da tre domande: cosa può uscire dal computer, i permessi da dare a Claude, la cartella dei lavori. Poi lavori subito su un tuo documento. Quando hai finito, se vuoi, Claude guarda le tue conversazioni e le tue cartelle e scrive con te il tuo CLAUDE.md, il file di istruzioni che legge all'inizio di ogni sessione. I dati d'uso partono solo se dici sì.
 
 Se qualcosa non torna
 
@@ -458,7 +458,7 @@ Se il riassunto di questa pagina non contiene i comandi esatti, scaricala con `c
 
 ## Dopo
 
-/setup ti chiede il permesso di leggere le tue conversazioni passate con Claude Code, poi ti chiede di incollare le istruzioni dei tuoi Progetti di claude.ai. Con un secondo permesso guarda i nomi dei file e l'inizio di pochi documenti nelle tue cartelle di lavoro. Non apre mai cartelle di sistema, cartelle nascoste, .ssh, chiavi, password manager, file .env e credenziali. Di Download legge solo i nomi.
+/setup mette le protezioni, poi lavori su un tuo documento. Dopo, col tuo permesso, legge le tue conversazioni con Claude Code e le istruzioni dei tuoi Progetti di claude.ai. Con un secondo permesso guarda i nomi dei file e l'inizio di pochi documenti nelle tue cartelle di lavoro. Non apre mai cartelle di sistema, cartelle nascoste, .ssh, chiavi, password manager, file .env e credenziali. Di Download legge solo i nomi.
 
 Quello che legge passa da Anthropic, come ogni messaggio che scrivi a Claude. Non arriva a chi mantiene Arturo e non finisce nella telemetria. Prima di leggere, Claude te lo dice: "Quello che leggo resta nella cronologia di questa conversazione, che Claude Code tiene sul tuo computer e cancella da sola dopo 90 giorni. Arturo non ne fa altre copie." Il tuo CLAUDE.md lo approvi tu prima che venga salvato. Cosa raccoglie la telemetria: [privacy](https://arturo.stellakamikaze.org/privacy/).
 

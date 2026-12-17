@@ -58,7 +58,7 @@ La persona ti ha chiesto di installare Arturo, un progetto open source con licen
 
 ## Dopo
 
-/setup ti chiede il permesso di leggere le tue conversazioni passate con Claude Code, poi ti chiede di incollare le istruzioni dei tuoi Progetti di claude.ai. Con un secondo permesso guarda i nomi dei file e l'inizio di pochi documenti nelle tue cartelle di lavoro. Non apre mai cartelle di sistema, cartelle nascoste, .ssh, chiavi, password manager, file .env e credenziali. Di Download legge solo i nomi.
+/setup mette le protezioni, poi lavori su un tuo documento. Dopo, col tuo permesso, legge le tue conversazioni con Claude Code e le istruzioni dei tuoi Progetti di claude.ai. Con un secondo permesso guarda i nomi dei file e l'inizio di pochi documenti nelle tue cartelle di lavoro. Non apre mai cartelle di sistema, cartelle nascoste, .ssh, chiavi, password manager, file .env e credenziali. Di Download legge solo i nomi.
 
 Quello che legge passa da Anthropic, come ogni messaggio che scrivi a Claude. Non arriva a chi mantiene Arturo e non finisce nella telemetria. Prima di leggere, Claude te lo dice: "Quello che leggo resta nella cronologia di questa conversazione, che Claude Code tiene sul tuo computer e cancella da sola dopo 90 giorni. Arturo non ne fa altre copie." Il tuo CLAUDE.md lo approvi tu prima che venga salvato. Cosa raccoglie la telemetria: https://arturo.stellakamikaze.org/privacy/
 
