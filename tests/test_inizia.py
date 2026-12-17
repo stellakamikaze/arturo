@@ -64,11 +64,11 @@ SENZA_VIRGOLETTE = ("sito/index.html", "sito/inizia/index.html", "sito/installa/
 # Le pagine che restano raggiungibili dopo la landing singola (18/11/2026) e i loro generatori:
 # nessuna porta più a una pagina che la home ha assorbito. strumenti/pagine/pagine.py resta fuori:
 # scrive anche le pagine scollegate, che si citano fra loro; la sua pagina en/ è nell'elenco.
-RAGGIUNGIBILI = ("sito/index.html", "sito/inizia/index.html", "sito/roadmap/index.html", "sito/privacy/index.html",
+RAGGIUNGIBILI = ("sito/index.html", "sito/inizia/index.html", "sito/roadmap/index.html", "sito/novita/index.html", "sito/privacy/index.html",
                  "sito/feedback/index.html", "sito/en/index.html", "sito/llms.txt", "sito/sitemap.xml",
-                 "strumenti/roadmap.py", "strumenti/pagine/base.py")
+                 "strumenti/roadmap.py", "strumenti/novita.py", "strumenti/pagine/base.py")
 ASSORBITE = re.compile(r'(?:href="|https://arturo\.stellakamikaze\.org/)(?:\.\./|/)?'
-                       r'(installa|novita|idee|mestieri|organizzazioni|finestra|confronto|claude-code-[a-z-]+)/')
+                       r'(installa|idee|mestieri|organizzazioni|finestra|confronto|claude-code-[a-z-]+)/')
 # I file che i casi leggono: --avvelena li copia, poi ne rompe uno.
 LETTI = tuple(dict.fromkeys(SENZA_VIRGOLETTE + RAGGIUNGIBILI + ("sito/sitemap.xml", "server/arturo-sito.conf", "INIZIA.md", "README.md")))
 VIRGOLETTE = re.compile("[«»“”„‘’]")
@@ -333,6 +333,12 @@ def caso_frase_in_vista(repo):
 def caso_server(repo):
     c = leggi(repo, "server/arturo-sito.conf")
     assert re.search(r"location = /inizia \{[^}]*try_files /inizia/index\.html =404;", c), "manca location = /inizia"
+    # /novita/ è una pagina vera dal 17/12/2026: se torna fra i rimandi alla home, i collegamenti non portano da nessuna parte.
+    rimandi = re.findall(r"location ~ (\S+) \{ return 301", c)
+    assert rimandi and not any(re.search(x, "/novita/") for x in rimandi), "/novita/ rimanda alla home"
+    assert any(re.search(x, "/confronto/") for x in rimandi), "/confronto/ non rimanda più alla home"
+    assert "<loc>https://arturo.stellakamikaze.org/novita/</loc>" in leggi(repo, "sito/sitemap.xml"), "la sitemap non ha /novita/"
+    assert 'href="novita/"' in leggi(repo, "sito/index.html"), "la home non porta alle novità"
     assert "charset utf-8;" in c and "charset_types text/plain;" in c, "manca il charset"
     assert re.search(r"location = /installa\.sh \{(?:[^{}]|\{\s*\})*?default_type text/plain;", c), "installa.sh non è text/plain"
 
@@ -464,9 +470,12 @@ VELENI = [
     ("P1 il generatore delle pagine torna alla guida", "strumenti/pagine/base.py", sostituisci(
         'href="../#installa">Tutti i passi</a>', 'href="../installa/">Tutti i passi</a>'),
      caso_pagina_sola, "strumenti/pagine/base.py: href=\"../installa/"),
-    ("P1 llms.txt torna alle novità del sito", "sito/llms.txt", sostituisci(
-        "https://arturo.stellakamikaze.org/#installa", "https://arturo.stellakamikaze.org/novita/"),
-     caso_pagina_sola, "sito/llms.txt: https://arturo.stellakamikaze.org/novita/"),
+    ("P1 llms.txt torna a una pagina assorbita", "sito/llms.txt", sostituisci(
+        "https://arturo.stellakamikaze.org/#installa", "https://arturo.stellakamikaze.org/installa/"),
+     caso_pagina_sola, "sito/llms.txt: https://arturo.stellakamikaze.org/installa/"),
+    ("le novità tornano un rimando alla home", "server/arturo-sito.conf", sostituisci(
+        "|confronto|claude-code", "|confronto|novita|claude-code"),
+     caso_server, "/novita/ rimanda alla home"),
     ("F8 virgolette basse in DESIGN.md", "DESIGN.md", sostituisci(
         '"Sessione di esempio"', "\u00abSessione di esempio\u00bb"),
      caso_virgolette, "DESIGN.md:"),
