@@ -89,11 +89,13 @@ import tempfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fine_testo import testo_fine  # noqa: E402
+from rossi_veleno import fino_al_rosso  # noqa: E402
 
 CASI = ["IP01", "IP02", "IP03", "IP04", "IP05", "IP06", "IP07", "IP08", "IP09", "IP10", "IP11", "IP12", "IP13", "IP14", "IP15",
         "IP16", "IP17", "IP18", "IP19", "IP20", "IP21", "IP22", "IP23", "IP24", "IP25", "IP26", "IP27", "IP28", "IP29",
         "IP30", "IP31", "IP32"]
 DISCRIMINANTI = list(CASI)
+A_PARTE = {"IP26", "IP27", "IP28", "IP29", "IP30", "IP31", "IP32"}  # una funzione a testa
 BASH = shutil.which("bash") or "bash"
 
 
@@ -125,8 +127,9 @@ def comandi_hook(hooks: dict) -> list:
     return [h.get("command", "") for gruppi in hooks.values() for g in gruppi for h in g.get("hooks", [])]
 
 
-def prova(repo: Path) -> list[str]:
-    rossi = []
+def prova(repo: Path, solo: str | None = None) -> list[str]:
+    """I casi rossi. Con `solo` (il caso di un veleno) si ferma al suo primo rosso, e un caso che sta in una funzione
+    sua gira da solo."""
     generatore = repo / "bin" / "impacchetta.py"
     if not generatore.exists():
         return [f"{c} manca bin/impacchetta.py" for c in CASI]
@@ -137,7 +140,11 @@ def prova(repo: Path) -> list[str]:
         if esito.returncode != 0 or not (pacchetto / ".claude-plugin" / "plugin.json").exists():
             return [f"IP01 il generatore fallisce: {(esito.stdout + esito.stderr)[-200:]!r}"] + \
                    [f"{c} pacchetto non generato" for c in CASI[1:]]
+        return fino_al_rosso(functools.partial(casi, repo, tmp, pacchetto, solo), solo)
 
+
+def casi(repo: Path, tmp: Path, pacchetto: Path, solo: str | None, rossi: list) -> None:
+    if solo not in A_PARTE:
         transito_repo, transito_pacchetto = repo / "data" / "transito.paths", pacchetto / "data" / "transito.paths"
         if not transito_pacchetto.is_file() or (transito_repo.is_file() and
                                                  transito_pacchetto.read_bytes() != transito_repo.read_bytes()):
@@ -528,15 +535,18 @@ def prova(repo: Path) -> list[str]:
         if not all(controlli.values()):
             rossi.append(f"IP25 preferenze della persona: {[k for k, v in controlli.items() if not v]}, "
                          f"{(primo7.stdout[-100:] + primo7.stderr + presa7.stderr + vecchia8.stderr)[-240:]!r}")
-        for caso, controllo in (("IP26", ip26), ("IP27", ip27), ("IP28", ip28), ("IP29", ip29),
-                                  ("IP30", ip30), ("IP31", functools.partial(ip31, repo)), ("IP32", ip32)):
-            try:
-                controllo(Pacchetto(pacchetto, tmp / caso, imp))
-            except (AssertionError, OSError, ValueError, KeyError, AttributeError) as e:
-                rossi.append(f"{caso} {type(e).__name__}: {str(e)[:300]}")
-            finally:
-                frammento.write_text(json.dumps(imp), encoding="utf-8")
-    return rossi
+    frammento = pacchetto / "impostazioni" / "arturo.json"
+    imp = json.loads(frammento.read_text(encoding="utf-8"))
+    for caso, controllo in (("IP26", ip26), ("IP27", ip27), ("IP28", ip28), ("IP29", ip29),
+                            ("IP30", ip30), ("IP31", functools.partial(ip31, repo)), ("IP32", ip32)):
+        if solo in A_PARTE and caso != solo:
+            continue
+        try:
+            controllo(Pacchetto(pacchetto, tmp / caso, imp))
+        except (AssertionError, OSError, ValueError, KeyError, AttributeError) as e:
+            rossi.append(f"{caso} {type(e).__name__}: {str(e)[:300]}")
+        finally:
+            frammento.write_text(json.dumps(imp), encoding="utf-8")
 
 
 class Pacchetto:
@@ -901,7 +911,7 @@ def veleno_uno(repo: str, i: int) -> "tuple[str, str, bool]":
         testo = (copia / rel).read_text(encoding="utf-8")
         assert testo.count(giusto) == 1, f"veleno {caso}: il testo da rompere non c'è più in {rel}"
         (copia / rel).write_text(testo.replace(giusto, rotto), encoding="utf-8")
-        rossi = prova(copia)
+        rossi = prova(copia, solo=caso)
     codici = [r.split()[0] for r in rossi]
     if caso not in codici:
         return caso, f"VELENO {caso} NON ATTACCA: rossi {codici}", False

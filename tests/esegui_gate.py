@@ -74,7 +74,7 @@ TETTO = 1800  # un lavoro appeso non deve tenere fermo il gate per sempre
 PESI = Path("tests") / "gate-pesi.json"  # i tempi della CI, per dividere i lavori fra le parti
 # Con --toccati un veleno che nei pesi supera questi secondi aspetta il rilascio (1/12/2026): quattro veleni
 # valevano 44 minuti a ogni push su dev. Il loro banco gira lo stesso; il veleno lo rifà il gate del tag.
-VELENO_PESANTE = 120.0
+VELENO_PESANTE = 240.0  # 120 fino al 17/12/2026, coi pesi vecchi; coi tempi veri di Windows ne restano fuori otto, come prima
 RIGA_LAVORO = re.compile(r"(?:^|\s)(?:OK|ROSSO)\s+([\d.]+)s\s+((?:banco|py38|controprova|veleno):\S+)\s*$")
 RIGHE_ROSSO = 40
 PAROLA = re.compile(r"[\w.\-]+")

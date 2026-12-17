@@ -611,9 +611,10 @@ FUNZIONI = {"CN01": cn01, "CN02": cn02, "CN03": cn03, "CN04": cn04, "CN05": cn05
             "CN08": cn08, "CN09": cn09, "CN10": cn10, "CN11": cn11, "CN12": cn12, "CN13": cn13, "CN14": cn14}
 
 
-def prova(hooks: Path) -> list:
+def prova(hooks: Path, solo: "set | None" = None) -> list:
+    """Con `solo` (i casi di un veleno) girano solo quelli: ogni caso ha la sua cartella (#7623)."""
     rossi = []
-    for codice in CASI:
+    for codice in [c for c in CASI if solo is None or c in solo]:
         with tempfile.TemporaryDirectory(prefix=f"cn-{codice.lower()}-") as d:
             try:
                 r = FUNZIONI[codice](Lab(hooks, Path(d)))
@@ -717,7 +718,7 @@ def avvelena(hooks: Path) -> int:
             copia = Path(d) / "hooks"
             shutil.copytree(str(hooks), str(copia), ignore=shutil.ignore_patterns("__pycache__"))
             (copia / nome).write_text(testi[nome].replace(vecchio, nuovo), encoding="utf-8")
-            rossi = {r.split()[0] for r in prova(copia)}
+            rossi = {r.split()[0] for r in prova(copia, solo=attesi)}
         mancano = attesi - rossi
         print(f"VELENO {etichetta} ({nome}) " + (f"ROSSO: {sorted(rossi)}" if not mancano else f"NON ATTACCA {sorted(mancano)}"))
         morsi += not mancano
