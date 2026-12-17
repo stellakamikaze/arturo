@@ -10,11 +10,14 @@ decidere: quali frasi sono vere, in quante sessioni, quante proposte, e cosa è 
                                                 Exit 3: niente da leggere, o i limiti sono pieni
   arturo correzione regola "TESTO" SIGLA...     propone la regola con le frasi come prova. Exit 4: le sigle
                                                 stanno in meno di SOGLIA sessioni diverse, niente proposta
-  arturo correzione risposta ID si|no           la risposta della persona
+  arturo correzione torna ID SIGLA...           la regola ID, accettata, non ha funzionato: le correzioni venute dopo
+                                                il sì sono la prova. Claude propone una guardia o un testo nuovo
+  arturo correzione risposta ID si|no           la risposta della persona, alla regola o al suo ritorno
 
 I limiti sono quelli della Scoperta: una proposta per sessione e due in sette giorni. Una regola proposta non
 torna, qualunque sia la risposta, e `arturo spazi spegni` ferma anche queste. L'elenco esce solo se c'è una
-correzione che nessun /fine ha ancora letto. Lo stato sta in ~/.claude/data/correzioni/regole/stato.json: il
+correzione che nessun /fine ha ancora letto. Dopo il sì a una regola basta una correzione nuova, e allora esce solo
+ciò che è venuto dopo il sì (#7526, 17/12/2026): prima una regola accettata che non funzionava non tornava mai. Lo stato sta in ~/.claude/data/correzioni/regole/stato.json: il
 testo della regola scritto da Claude, le sigle, le date e la risposta, mai le frasi. Solo libreria standard,
 Python 3.8 o successivo, niente rete.
 """
@@ -74,7 +77,23 @@ def sigla(sessione: str, testo: str) -> str:
 
 def gia_proposte(stato: dict) -> set:
     """Le sigle delle correzioni che stanno già in una regola proposta."""
-    return {s for r in stato["regole"].values() for s in (r.get("sigle") or []) if isinstance(s, str)}
+    return {s for r in stato["regole"].values() for p in [r] + ritorni(r) for s in (p.get("sigle") or [])
+            if isinstance(s, str)}
+
+
+def ritorni(r: dict) -> list:
+    """Le volte che una regola accettata è tornata, ognuna con le sue sigle e la risposta."""
+    voci = r.get("ritorni")
+    return [x for x in voci if isinstance(x, dict)] if isinstance(voci, list) else []
+
+
+def accettata_il(r: dict) -> str:
+    """Da quando la regola vale, o "" se non vale: senza un sì, o se la persona ha già detto no a un suo ritorno.
+    Le risposte di prima del 17/12/2026 hanno solo il giorno: contano dalla sua fine."""
+    if r.get("risposta") != "sì" or any(x.get("risposta") == "no" for x in ritorni(r)):
+        return ""
+    inizi = [str(r.get("risposta_quando") or "") or str(r.get("risposta_data") or "") + "T23:59:59"]
+    return max(inizi + [str(x.get("risposta_quando") or x.get("quando") or "") for x in ritorni(r)])
 
 
 def recenti() -> list:
@@ -109,7 +128,7 @@ def data(quando: str) -> str:
 
 
 def limiti_permettono(stato: dict, sessione: str) -> bool:
-    fatte = list(stato["regole"].values())
+    fatte = [p for r in stato["regole"].values() for p in [r] + ritorni(r)]
     if sum(1 for r in fatte if r.get("sessione") == sessione) >= PER_SESSIONE:
         return False
     da = (dt.datetime.now() - dt.timedelta(days=7)).isoformat(timespec="seconds")
@@ -124,11 +143,17 @@ def ripetute(sessione: str) -> int:
         stato = leggi_stato()
         voci = recenti()
         letti = set(stato["letti"])
-        if len({c["sessione"] for c in voci}) < SOGLIA or all(c["sigla"] in letti for c in voci) \
-                or not limiti_permettono(stato, sessione):
+        valide = {i: accettata_il(r) for i, r in stato["regole"].items() if accettata_il(r)}
+        dopo_il_si = [c for c in voci if valide and c["quando"] > min(valide.values())]
+        if all(c["sigla"] in letti for c in voci) or not limiti_permettono(stato, sessione):
             print("Niente da leggere.")
             return NIENTE
-        stato["letti"] = [c["sigla"] for c in voci]
+        if len({c["sessione"] for c in voci}) < SOGLIA:
+            voci = dopo_il_si
+            if not {c["sigla"] for c in voci} - letti:
+                print("Niente da leggere.")
+                return NIENTE
+        stato["letti"] = sorted(letti & {c["sigla"] for c in recenti()} | {c["sigla"] for c in voci})
         scrivi_stato(stato)
     quante = len({c["sessione"] for c in voci})
     print(f"CORREZIONI DEGLI ULTIMI {correzioni.GIORNI} GIORNI ({len(voci)}, in {quante} sessioni: "
@@ -136,9 +161,14 @@ def ripetute(sessione: str) -> int:
     for c in voci:
         print(f"{c['sigla']} · {data(c['quando'])} · {c['sessione'][:8]} · {c['testo']}"
               + (f" [skill: {c['skill']}]" if c["skill"] else ""))
-    if stato["regole"]:
+    if valide:
+        print("REGOLE ACCETTATE (se una correzione venuta dopo il sì dice la stessa cosa, la regola non funziona: torna ID SIGLA):")
+        for i, quando in valide.items():
+            print(f"- {i} · dal {data(quando)} · {stato['regole'][i].get('testo')}")
+    altre = [r for i, r in stato["regole"].items() if i not in valide]
+    if altre:
         print("REGOLE GIÀ PROPOSTE (non tornano, nemmeno con altre parole):")
-        for r in stato["regole"].values():
+        for r in altre:
             print(f"- {r.get('testo')} ({r.get('risposta') or 'senza risposta'})")
     return 0
 
@@ -201,6 +231,37 @@ def regola(sessione: str, argomenti: list) -> int:
     return 0
 
 
+def torna(sessione: str, argomenti: list) -> int:
+    ident, sigle = (argomenti or [""])[0], list(dict.fromkeys(a.strip(",").lower() for a in argomenti[1:]))
+    with ts.Lucchetto(_lucchetto()):
+        stato = leggi_stato()
+        r = stato["regole"].get(ident)
+        dal = accettata_il(r) if r else ""
+        per_sigla = {c["sigla"]: c for c in recenti()}
+        ignote = [s for s in sigle if s not in per_sigla]
+        if not dal or not sigle or ignote:
+            print("Errore: " + (f"sigle che non stanno nell'elenco: {', '.join(ignote)}." if dal and ignote else
+                                "scrivi arturo correzione torna ID SIGLA..., con l'ID di una regola accettata.")
+                  + " ID e sigle li stampa arturo correzione ripetute.", file=sys.stderr)
+            return 2
+        if not limiti_permettono(stato, sessione):
+            print(f"Niente proposta: al massimo {PER_SESSIONE} per sessione e {PER_SETTIMANA} in sette giorni.")
+            return NIENTE
+        membri = [per_sigla[s] for s in sigle]
+        prima = [c["sigla"] for c in membri if c["quando"] <= dal]
+        if prima:
+            print(f"Niente proposta: {', '.join(prima)} è di prima del sì alla regola, non dice se funziona.")
+            return POCHE
+        r["ritorni"] = ritorni(r) + [{"sigle": sigle, "sessione": sessione, "risposta": None,
+                                      "quando": dt.datetime.now().isoformat(timespec="seconds")}]
+        scrivi_stato(stato)
+    print(f"REGOLA {ident} NON BASTA: l'hai accettata il {data(dal)}, e dopo hai corretto di nuovo la stessa cosa.")
+    print(f"\nRegola di oggi: {r.get('testo')}\n\nProve:")
+    for c in membri:
+        print(f"- {data(c['quando'])}: \"{c['testo']}\"")
+    return 0
+
+
 def risposta(argomenti: list) -> int:
     ident, detta = (argomenti + ["", ""])[:2]
     detta = {"si": "sì", "sì": "sì", "no": "no"}.get(detta.lower(), "")
@@ -209,7 +270,10 @@ def risposta(argomenti: list) -> int:
         if not detta or ident not in stato["regole"]:
             print("Errore: scrivi arturo correzione risposta ID si|no, con l'ID di una regola proposta.", file=sys.stderr)
             return 2
-        stato["regole"][ident].update(risposta=detta, risposta_data=dt.date.today().isoformat())
+        r = stato["regole"][ident]
+        aperti = [x for x in ritorni(r) if not x.get("risposta")]  # la risposta va al ritorno, se ce n'è uno aperto
+        (aperti[-1] if aperti else r).update(risposta=detta, risposta_data=dt.date.today().isoformat(),
+                                             risposta_quando=dt.datetime.now().isoformat(timespec="seconds"))
         scrivi_stato(stato)
     print(f"{ident}: risposta {detta}, la proposta non torna.")
     return 0
@@ -219,4 +283,6 @@ def main(verbo: str, argomenti: list) -> int:
     if verbo == "risposta":
         return risposta(argomenti)
     sessione = correzioni.sessione_corrente()
+    if verbo == "torna":
+        return torna(sessione, argomenti)
     return ripetute(sessione) if verbo == "ripetute" else regola(sessione, argomenti)

@@ -97,7 +97,7 @@ export const DERIVA_NOMI = {
   hooks: ["agente-worktree.py", "aspetto_valori.py", "avvio-fetch.py", "avvio_passi.py", "bash-dispatcher.sh", "block-dangerous.py", "bozze-mcp-auto-approve.py",
     "carta-sessione.py", "commit-secret-gate.py", "comms-guard.py", "comms-prefilter.py", "context-monitor.js", "context-monitor.py",
     "continua.py", "controlla-config.py", "credential-leak-scanner.py", "data-guard.py", "deriva.py", "dispatcher.py", "emoji_remover.py", "estensione-skill.py",
-    "evento_bash.py", "exfil-guard.py", "fiducia.py", "fine_turno.py", "forma_comando.py", "gh-destructive-guard.py", "gws-esito.py", "gws-token-health.py",
+    "evento_bash.py", "exfil-guard.py", "fiducia.py", "fine_turno.py", "forma_comando.py", "gh-destructive-guard.py", "guardia_persona.py", "gws-esito.py", "gws-token-health.py",
     "herdr-permesso.py", "herdr-stato-windows.py", "herdr-stato.sh", "heredoc.py", "hub.py", "inject-now.py", "inject-now.sh", "input-notifier-start.sh", "melchior-postwrite.py", "melchior_match.py",
     "memory-autoload.py", "memory-comando.py", "memory-firma.py", "memory-retrieve.py", "memory-write-scanner.py", "metodo.sh", "nel_processo.py", "prefiltro_bash.py",
     "prefiltro_regex.py", "profilo.py", "prompt-injection-scanner.py", "protect_claude_md.py", "radici.py", "regola-worktree.py", "scheda-terminale.py", "scheda_file.py",

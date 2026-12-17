@@ -200,7 +200,7 @@ CASI = [("CR01", test_cr01), ("CR02", test_cr02), ("CR03", test_cr03), ("CR04", 
 
 MODULO = "bin/correzioni_ripetute.py"
 VELENI = (
-    ("CR01", MODULO, 'if len({c["sessione"] for c in voci}) < SOGLIA or', 'if len({c["sessione"] for c in voci}) < 2 or',
+    ("CR01", MODULO, 'if len({c["sessione"] for c in voci}) < SOGLIA:', 'if len({c["sessione"] for c in voci}) < 2:',
      "due sessioni"),
     ("CR02", MODULO, 'all(c["sigla"] in letti for c in voci)', "False", "torna a ogni /fine"),
     ("CR03", MODULO, '{"testo": testo, "sigle": sigle,', '{"testo": testo, "frasi": [c["testo"] for c in membri], "sigle": sigle,',

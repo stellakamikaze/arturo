@@ -385,6 +385,8 @@ BANCHI=(
   test_config_dir.py
   # arturo permessi, le regole della modalità auto della persona (revisione del 10/12/2026, proposta 7): PM01-PM06.
   test_permessi.py
+  # Le guardie della persona e la regola accettata che non basta (17/12/2026, #7526): GP01-GP10.
+  test_guardia_persona.py
   # arturo aggiunte, i permessi della modalità auto a gruppi (16/12/2026, #7545): AG01-AG14.
   test_aggiunte.py
   # Il plugin a parte con anatomy e diagram-design (16/12/2026, #7545): GR01-GR10.
@@ -439,7 +441,7 @@ IN_FILA=(
 
 # Il minimo dichiarato è Python 3.8: la CLI e la pagina girano anche con quello. I banchi
 # lanciano la CLI con l'interprete che li esegue (sys.executable).
-PY38_BANCHI=(test_autoaggiorna.py test_aggiorna_firmato.py test_review_struttura.py test_todo.py test_web.py test_segnala.py test_telemetria.py test_deriva.py test_deriva_allineata.py test_personale.py test_memoria.py test_fine_inizio.py test_script.py test_guardie_unite.py test_heredoc.py test_heredoc_confini.py test_diagnosi.py test_hook_utf8.py test_scheda.py test_schede_mac_2026_10_29.py test_ritratto_2026_11_01.py test_setup_ritratto_2026_11_01.py test_telemetria_fase2_2026_11_03.py test_amend_2026_11_03.py test_sportello_2026_11_04.py test_contatto_2026_11_10.py test_bash32_2026_11_10.py test_progetti_memoria_2026_11_11.py test_rinomina_2026_11_19.py test_unisci_2026_11_20.py test_elimina_nuovo_2026_11_22.py test_injection_scanner.py test_scheda_file.py test_carta_sessione.py test_continua.py test_storico_2026_11_15.py test_intervista_2026_11_15.py test_fascicolo_2026_11_15.py test_spazi_2026_11_16.py test_correzioni_ripetute.py test_scoperta_forme_2026_11_16.py test_ripartenza_2026_11_17.py test_telemetria_log_dimentica_2026_11_20.py test_fine_gia_chiusa.py test_fine_avvisi.py test_note_finestra.py test_browser.py test_permessi.py test_aggiunte.py test_orsa.py)
+PY38_BANCHI=(test_autoaggiorna.py test_aggiorna_firmato.py test_review_struttura.py test_todo.py test_web.py test_segnala.py test_telemetria.py test_deriva.py test_deriva_allineata.py test_personale.py test_memoria.py test_fine_inizio.py test_script.py test_guardie_unite.py test_heredoc.py test_heredoc_confini.py test_diagnosi.py test_hook_utf8.py test_scheda.py test_schede_mac_2026_10_29.py test_ritratto_2026_11_01.py test_setup_ritratto_2026_11_01.py test_telemetria_fase2_2026_11_03.py test_amend_2026_11_03.py test_sportello_2026_11_04.py test_contatto_2026_11_10.py test_bash32_2026_11_10.py test_progetti_memoria_2026_11_11.py test_rinomina_2026_11_19.py test_unisci_2026_11_20.py test_elimina_nuovo_2026_11_22.py test_injection_scanner.py test_scheda_file.py test_carta_sessione.py test_continua.py test_storico_2026_11_15.py test_intervista_2026_11_15.py test_fascicolo_2026_11_15.py test_spazi_2026_11_16.py test_correzioni_ripetute.py test_scoperta_forme_2026_11_16.py test_ripartenza_2026_11_17.py test_telemetria_log_dimentica_2026_11_20.py test_fine_gia_chiusa.py test_fine_avvisi.py test_note_finestra.py test_browser.py test_permessi.py test_aggiunte.py test_orsa.py test_guardia_persona.py)
 if [[ -z "$PY38" && -n "$RILASCIO" ]]; then
   # Un rilascio prova il minimo dichiarato: senza 3.8 i suoi banchi salterebbero in silenzio (review del
   # 7/11/2026, finding 91).
@@ -908,6 +910,8 @@ VELENI=(
   test_spazi_2026_11_16.py
   # Le correzioni ripetute (#7508): ogni rottura di correzioni_ripetute.py, di spazi.py o di /fine fa rosso il suo caso CR.
   test_correzioni_ripetute.py
+  # Le guardie della persona (#7526): ogni rottura dell'hook, del comando o di correzioni_ripetute.py fa rosso il suo caso GP.
+  test_guardia_persona.py
   # Le forme della Scoperta (16/11/2026): ogni rottura di scoperta_forme.py, scoperta.py o /fine fa rosso il suo caso SF.
   test_scoperta_forme_2026_11_16.py
   # Il file di sessione (C1): ogni rottura di scheda_file.py o di arturo sessione fa rosso il suo caso SE.

@@ -90,6 +90,8 @@ TABELLA = {
         ("Bash", None, "hooks/memory-comando.py", [], 1, None),
         ("mcp__.*[Dd]raft.*", None, "hooks/bozze-mcp-auto-approve.py", [], 5, None),
         (WEB_EGRESS, None, "hooks/web-egress-guard.py", [], 20, None),
+        # Le regole della persona (#7526): di stile, non di sicurezza. Sta fra i SUGGERIMENTI.
+        (EDIT + "|Bash", None, "hooks/guardia_persona.py", [], 2, None),
     ],
     "post": [
         ("Bash", "commit", "hooks/block-dangerous.py", ["dopo"], 10, None),
@@ -120,6 +122,7 @@ TABELLA = {
         ("", None, "hooks/profilo.py", [], 3, None),
         ("", None, "hooks/inject-now.py", [], 4, None),
         ("", None, "hooks/memory-retrieve.py", [], 5, None),
+        ("", None, "hooks/guardia_persona.py", [], 2, None),
     ],
     # Le voci in background. Prima la scheda: ordina gli eventi con l'ora in cui parte. Per ultimo il titolo, che a
     # volte aspetta il modello fino a 45 s (TETTO in titolo-sessione.py).
@@ -143,7 +146,7 @@ EVENTO = {"pre": "PreToolUse", "post": "PostToolUse", "postfail": "PostToolUseFa
 # Gli hook di `pre` che danno solo un promemoria e non decidono mai: se non finiscono in tempo si perde il
 # promemoria, non una guardia, e non si chiede conferma. L'11/12/2026 memory-comando.py (tetto 1 s) ha fatto
 # comparire 8 conferme in un giorno su un Windows carico. hub.log lo segna lo stesso.
-SUGGERIMENTI = {"hooks/memory-comando.py"}
+SUGGERIMENTI = {"hooks/memory-comando.py", "hooks/guardia_persona.py"}
 
 # Le guardie di `pre`: se una esce con un codice che non è 0 né 2 non ha deciso, e senza la sua decisione si chiede
 # conferma (12/12/2026, #7503). Prima il guasto finiva solo in hub.log, e lo strumento passava senza controlli.

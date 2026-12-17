@@ -177,7 +177,7 @@ def main(argv: list) -> int:
             if testo:
                 print(testo)
         return 0
-    if verbo in ("ripetute", "regola", "risposta"):
+    if verbo in ("ripetute", "regola", "torna", "risposta"):
         import correzioni_ripetute
         return correzioni_ripetute.main(verbo, argv[1:])
     sessione = sessione_corrente()
@@ -227,7 +227,7 @@ def main(argv: list) -> int:
         scrivi(sessione, voci)
         print("Tolta: " + tolta["testo"])
         return 0
-    print(f"Comando sconosciuto: {verbo}. I comandi sono aggiungi, elenco, togli, ripetute, regola, risposta e blocco.", file=sys.stderr)
+    print(f"Comando sconosciuto: {verbo}. I comandi sono aggiungi, elenco, togli, ripetute, regola, torna, risposta e blocco.", file=sys.stderr)
     return 2
 
 
