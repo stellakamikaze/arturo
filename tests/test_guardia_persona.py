@@ -182,8 +182,9 @@ def gp08(lab: Lab) -> None:
 
 def gp09(lab: Lab) -> None:
     lab.guardia(*ORIGINALI)
-    for _ in range(2):
-        lab.bash("mv originali/lettera-a-rosa.doc b.doc")
+    lab.bash("mv originali/lettera-a-rosa.doc b.doc")
+    assert "scattata 1 volta," in lab.guardia().stdout, f"elenco: {lab.guardia().stdout}"
+    lab.bash("mv originali/lettera-a-rosa.doc b.doc")
     registro = (lab.cl / "cache" / "guardie-persona" / "registro.jsonl").read_text(encoding="utf-8")
     assert len(registro.splitlines()) == 2 and "rosa" not in registro, f"registro: {registro}"
     assert "scattata 2 volte" in lab.guardia().stdout, f"elenco: {lab.guardia().stdout}"

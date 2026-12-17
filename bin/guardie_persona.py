@@ -193,7 +193,7 @@ def elenco() -> str:
             continue
         quante, ultima = conto.get(g["nome"], (0, ""))
         righe.append(f"- {g['nome']} · {g['azione']} · guarda {g['dove']} · "
-                     + (f"scattata {quante} volte, l'ultima il {ultima}" if quante else "mai scattata") + f"\n  {g['regola']}")
+                     + (f"scattata {quante} volt{'a' if quante == 1 else 'e'}, l'ultima il {ultima}" if quante else "mai scattata") + f"\n  {g['regola']}")
     return f"LE TUE GUARDIE ({len(voci)}):\n" + "\n".join(righe)
 
 
