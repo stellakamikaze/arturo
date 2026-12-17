@@ -48,6 +48,7 @@ rottura fa rosso il suo caso.
 from __future__ import annotations
 
 import argparse
+import functools
 import hashlib
 import json
 import os
@@ -57,6 +58,7 @@ import sys
 import tempfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from rossi_veleno import fino_al_rosso  # noqa: E402
 from salti_windows import dichiara  # noqa: E402
 
 CASI = ["UN01", "UN02", "UN03", "UN04", "UN05", "UN06", "UN07", "UN08", "UN09", "UN10", "UN11", "UN12", "UN13",
@@ -215,8 +217,11 @@ class Lab:
         return h.hexdigest()
 
 
-def prova(repo: Path, rompi=None) -> list:
-    rossi = []
+def prova(repo: Path, rompi=None, solo: "str | None" = None) -> list:
+    return fino_al_rosso(functools.partial(casi, repo, rompi), solo)
+
+
+def casi(repo: Path, rompi, rossi: list) -> None:
     with tempfile.TemporaryDirectory(prefix="arturo-un-") as tmp:
         lab = Lab(repo, Path(tmp))
         if rompi:
@@ -531,7 +536,6 @@ def prova(repo: Path, rompi=None) -> list:
         r = lab.arturo("progetti", "unisci", "bozza-codice", "senza-scheda", "--solo-memoria")
         if r.returncode != 2 or lab.impronta() != prima:
             rossi.append(f"UN27 vincitore senza scheda: rc={r.returncode}, albero cambiato={lab.impronta() != prima}")
-    return rossi
 
 
 def main() -> int:
@@ -547,7 +551,7 @@ def main() -> int:
         inerti = []
         for caso in CASI:
             try:
-                rossi = prova(repo, VELENI[caso])
+                rossi = prova(repo, VELENI[caso], solo=caso)
             except AssertionError as e:
                 inerti.append(f"{caso}: {e}")
                 continue

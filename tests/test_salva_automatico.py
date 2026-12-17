@@ -63,6 +63,7 @@ SV32 --orfane lascia stare la sessione corrente, una viva, una già giudicata (a
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import os
 import shutil
@@ -72,6 +73,8 @@ import contextlib
 import tempfile
 import time
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from rossi_veleno import fino_al_rosso  # noqa: E402
 
 # Il bash del PATH: un "bash" senza percorso, su Windows, apre il bash.exe di WSL in System32 (#6455).
 BASH_VERO = shutil.which("bash") or "bash"
@@ -266,8 +269,11 @@ print(scritto, presi[0], *sorted(p.name for p in d.glob(".*")))
 """
 
 
-def prova(lab: Lab) -> list:
-    rossi = []
+def prova(lab: Lab, solo: "str | None" = None) -> list:
+    return fino_al_rosso(functools.partial(casi, lab), solo)
+
+
+def casi(lab: Lab, rossi: list) -> None:
     scritto = lab.progetto / "capitolo-due.md"
     scritto.write_text("due\n", encoding="utf-8")
 
@@ -686,7 +692,8 @@ def prova(lab: Lab) -> list:
     if r.stdout.split() != ["HANDOFF_2026-12-01_10-30.md", "HANDOFF_2026-12-01_10-31.md", ".HANDOFF_2026-12-01_10-31.md.lock"]:
         rossi.append(f"SV29 /fine e salvataggio nello stesso minuto: {r.stdout.strip()!r} {r.stderr.strip()[-300:]!r}")
 
-    rossi += orfane(lab)
+    for rosso in orfane(lab):
+        rossi.append(rosso)
 
     # SV08: session-end.sh lo lancia
     lab.transcript("s-hook", [utente("chiudi il capitolo tre")])
@@ -702,7 +709,6 @@ def prova(lab: Lab) -> list:
         time.sleep(0.1)
     if not visto:
         rossi.append("SV08 session-end.sh: nessun handoff della sessione dopo 10 secondi")
-    return rossi
 
 
 def orfane(lab: Lab) -> list:
@@ -801,6 +807,21 @@ def orfane(lab: Lab) -> list:
     return rossi
 
 
+def veleno_uno(repo: str, i: int) -> str:
+    """Il veleno del caso i: vuoto se morde, altrimenti il motivo. Gira in un processo suo."""
+    caso = CASI[i]
+    dove, vecchio, rotto = VELENI[caso]
+    with cartella_prova() as tmp:
+        lab = Lab(Path(repo), Path(tmp))
+        sorgente = lab.cl / dove
+        testo = sorgente.read_text(encoding="utf-8")
+        if testo.count(vecchio) != 1:
+            return f"{caso}: il punto da rompere compare {testo.count(vecchio)} volte"
+        sorgente.write_text(testo.replace(vecchio, rotto), encoding="utf-8")
+        morde = any(r.startswith(caso + " ") for r in prova(lab, solo=caso))
+    return "" if morde else f"{caso}: la rottura non lo fa rosso"
+
+
 def main() -> int:
     for flusso in (sys.stdout, sys.stderr):  # su Windows la pipe è in cp1252
         if hasattr(flusso, "reconfigure"):
@@ -810,19 +831,9 @@ def main() -> int:
     parser.add_argument("--avvelena", action="store_true")
     argomenti = parser.parse_args()
     if argomenti.avvelena:
-        inerti = []
-        for caso in CASI:
-            dove, vecchio, rotto = VELENI[caso]
-            with cartella_prova() as tmp:
-                lab = Lab(Path(argomenti.repo), Path(tmp))
-                sorgente = lab.cl / dove
-                testo = sorgente.read_text(encoding="utf-8")
-                if testo.count(vecchio) != 1:
-                    inerti.append(f"{caso}: il punto da rompere compare {testo.count(vecchio)} volte")
-                    continue
-                sorgente.write_text(testo.replace(vecchio, rotto), encoding="utf-8")
-                if not any(r.startswith(caso + " ") for r in prova(lab)):
-                    inerti.append(f"{caso}: la rottura non lo fa rosso")
+        from veleni_paralleli import in_parallelo  # noqa: PLC0415 - le copie rotte in più processi
+        esiti = in_parallelo(functools.partial(veleno_uno, argomenti.repo), len(CASI))
+        inerti = [e for e in esiti if e]
         assert not inerti, "veleni che non attaccano:\n" + "\n".join(inerti)
         print(f"VELENI_ROSSI={','.join(CASI)} veleni={len(CASI)}")
         return 0
