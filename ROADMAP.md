@@ -1,6 +1,6 @@
 # La strada di Arturo
 
-Aggiornata il 2026-12-14
+Aggiornata il 2026-12-17
 
 Questa pagina dice su cosa lavora Arturo adesso, cosa viene dopo e cosa aspetta una decisione. La aggiorna chi mantiene Arturo, a ogni giro di lavoro. Le versioni uscite e le loro novità stanno in `NOVITA.md`. Ogni blocco ha il numero della versione con cui esce: oggi Arturo è alla 0.2, e la 1.0 sarà il rilascio pubblico. Ogni voce dice il suo strato: Protezione, Metodo, Memoria, Collegamenti, Scoperta e Orsa, oppure Ingresso e Misura, che servono a tutti (`docs/strati.md`).
 
@@ -265,6 +265,9 @@ Queste voci aspettano una scelta di chi mantiene Arturo. Il lavoro collegato par
 
 ## Uscito di recente
 
+- 17 dicembre 2026, versione 0.2.40: `/setup` è in due tempi, con le protezioni e un lavoro su un tuo documento prima delle altre domande. I permessi per chi scrive codice, quelli per chi ha un server suo e le skill per diagrammi e figure diventano aggiunte, che scegli tu.
+- 16 dicembre 2026, versione 0.2.39: Arturo legge solo il pezzo di file che gli serve, cambiare sessione costa meno, e con la sandbox accesa `/aggiorna` funziona e `/fine` non si ferma.
+- 16 dicembre 2026, versione 0.2.38: Arturo salva la sessione prima che Claude Code la riassuma, controlla se una cosa è già fatta prima di chiedertela, e ritrova handoff e todo di un progetto col punto nel nome.
 - 14 dicembre 2026, versione 0.2.37: Arturo ti chiede una volta sola se vuoi gli aggiornamenti per email, e una segnalazione ritirata resta ritirata.
 - 14 dicembre 2026, versione 0.2.36: Arturo chiude e riprende un lavoro con frasi complete, i testi che mandi fuori partono dai tuoi testi, se resta solo una domanda per te la sessione non cambia, e Arturo si toglie con un comando.
 - 9 dicembre 2026, versione 0.2.32: il brief prima del lavoro diventa una scelta di Claude e la sessione ruota all'80% del contesto usato, la memoria porta al massimo tre note con la regola leggibile, e Arturo non passa più all'inglese a metà lavoro.
