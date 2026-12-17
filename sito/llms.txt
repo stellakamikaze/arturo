@@ -102,6 +102,7 @@ Il sito è una pagina sola: il racconto in sette passi, ognuno con il suo approf
 - [I limiti](https://arturo.stellakamikaze.org/#impegni): abbonamento, cosa passa da Anthropic, aggiornamenti, dati d'uso
 - [Installa Arturo con Claude Code](https://github.com/stellakamikaze/arturo/blob/landing-v2/INIZIA.md): i passi da incollare in Claude Code, per Claude e per la persona; la copia sul sito sta in https://arturo.stellakamikaze.org/inizia/
 - [La strada di Arturo](https://arturo.stellakamikaze.org/roadmap/): la roadmap, su cosa si lavora adesso e dopo, con i commenti di chi lo usa
+- [Novità di Arturo](https://arturo.stellakamikaze.org/novita/): cosa cambia a ogni aggiornamento, con il principio dietro
 - [Dimmi com'è andata](https://arturo.stellakamikaze.org/feedback/): il modulo per scrivere un problema o un'idea a chi mantiene Arturo
 - [Privacy](https://arturo.stellakamikaze.org/privacy/): cosa raccolgono il sito, il modulo di feedback e la telemetria di Arturo
 - [Arturo in English](https://arturo.stellakamikaze.org/en/): what Arturo is, who it is for and how to install it (Arturo itself speaks Italian)
