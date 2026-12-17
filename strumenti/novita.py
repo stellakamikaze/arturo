@@ -144,6 +144,9 @@ def voci(testo: str) -> list:
     elenco = []
     corrente = None
     for riga in testo.splitlines():
+        # Un commento HTML su una riga è una nota per chi mantiene Arturo: in pagina usciva come testo (17/12/2026).
+        if re.fullmatch(r"\s*<!--.*-->\s*", riga):
+            continue
         m = TESTA_VOCE.match(riga)
         if m:
             corrente = {"data": m.group(1), "titolo": m.group(2), "righe": []}
