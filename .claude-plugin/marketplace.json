@@ -8,12 +8,23 @@
     {
       "name": "arturo",
       "description": "Arturo: guardie, metodo e skill condivise sopra Claude Code. Lo strato personale è l'Orsa, in ~/.claude.",
-      "version": "0.2.39",
+      "version": "0.2.40",
       "source": {
         "source": "github",
         "repo": "stellakamikaze/arturo",
-        "ref": "plugin-v0.2.39",
-        "sha": "475ed9e565f443e5e4ee9e814c222f787d9b0287"
+        "ref": "plugin-v0.2.40",
+        "sha": "0f79f7b75107f5f4d3156f562f99b66ccf9d93ca"
+      }
+    },
+    {
+      "name": "arturo-grafica",
+      "description": "La grafica di Arturo: diagram-design per diagrammi e grafici, anatomy per le figure isometriche. Si accende e si spegne con arturo aggiunte.",
+      "version": "0.2.40",
+      "source": {
+        "source": "github",
+        "repo": "stellakamikaze/arturo",
+        "ref": "grafica-v0.2.40",
+        "sha": "691545bc85277906a306cb8a43b86782ebdd5342"
       }
     }
   ]
