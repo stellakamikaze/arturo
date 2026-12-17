@@ -386,7 +386,7 @@ Può sembrare strano leggerli nella pagina che ti invita a installarlo, ma credo
 - **Quello che scrivi passa da Anthropic.** Succede anche in chat, e vale anche per i file che Claude legge, che pure restano nelle tue cartelle. Con Pro e Max scegli tu, nelle impostazioni della privacy di Claude, se Anthropic li usa per addestrare i modelli; con Team ed Enterprise non li usa.
 - **Lo mantiene una persona sola.** Sono io, Federico Nejrotti. Per questo a una redazione conviene confermare gli aggiornamenti uno per uno: lo chiedi all'IA. Come segnalare un problema di sicurezza sta in [SECURITY.md](https://github.com/stellakamikaze/arturo/blob/main/SECURITY.md).
 - **Gli aggiornamenti sono codice che arriva da fuori.** Si installano da soli soltanto se li ho firmati io, e puoi chiedere di confermarli uno per uno.
-- **Arturo manda dati d'uso, attivi di default.** Sono eventi da un elenco chiuso e mi servono a capire dove ci si blocca: mai testi, file o nomi. Partono solo dopo che `/setup` te l'ha chiesto. Per spegnerli chiedilo all'IA, che lancia `arturo telemetria spegni`.
+- **Arturo manda dati d'uso, se dici sì.** Sono eventi da un elenco chiuso e mi servono a capire dove ci si blocca: mai testi, file o nomi. Partono solo se dici sì quando `/setup` te lo chiede. Per spegnerli chiedilo all'IA, che lancia `arturo telemetria spegni`.
 - **Per uno studio o una redazione, oggi ognuno lo installa per sé.** Le regole condivise fra colleghi non ci sono ancora: uno strato comune, con la voce e le regole dell'organizzazione, tornerà più avanti.
 
 ---
