@@ -1,0 +1,11 @@
+{
+  "name": "arturo-grafica",
+  "version": "0.2.40",
+  "description": "La grafica di Arturo: diagram-design per diagrammi e grafici, anatomy per le figure isometriche. Si accende e si spegne con arturo aggiunte.",
+  "author": {
+    "name": "Federico Nejrotti",
+    "url": "https://stellakamikaze.org"
+  },
+  "homepage": "https://github.com/stellakamikaze/arturo",
+  "license": "MIT"
+}
