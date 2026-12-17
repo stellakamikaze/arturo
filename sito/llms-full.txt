@@ -476,7 +476,7 @@ URL: https://arturo.stellakamikaze.org/roadmap/
 
 Questa pagina dice su cosa lavora Arturo adesso, cosa viene dopo e cosa aspetta una decisione. La aggiorna chi mantiene Arturo, a ogni giro di lavoro. Le versioni uscite e le loro novità stanno in `NOVITA.md`. Ogni blocco ha il numero della versione con cui esce: oggi Arturo è alla 0.2, e la 1.0 sarà il rilascio pubblico. Ogni voce dice il suo strato: Protezione, Metodo, Memoria, Collegamenti, Scoperta e Orsa, oppure Ingresso e Misura, che servono a tutti (`docs/strati.md`). Ogni voce si commenta nella pagina delle persone che usano Arturo: si entra con l'email dell'invito, e ognuno legge i commenti degli altri.
 
-Aggiornata il 21 novembre 2026
+Aggiornata il 17 dicembre 2026
 
 [Commenta la roadmap](https://arturo.stellakamikaze.org/sviluppo/roadmap/) [ROADMAP.md su GitHub](https://github.com/stellakamikaze/arturo/blob/dev/ROADMAP.md)
 
@@ -510,6 +510,24 @@ Una revisione ha riletto i comandi, le skill e le guardie di Arturo. Ha trovato 
 
 In corso
 
+### [Le correzioni della revisione di dicembre](https://arturo.stellakamikaze.org/roadmap/#revisione-dicembre)
+
+Le correzioni dei nove gruppi sono uscite nella 0.2.29. Il secondo giro del 6/12, che chiude i tre difetti con una seconda configurazione di Claude Code (PP08-PP10), altre falle delle guardie e il gate dei test, è uscito nella 0.2.30. Resta da provare `/apri` su un Windows vero.
+
+Strato: Protezione, Ingresso e Misura.
+
+A dicembre una revisione ha riletto tutto Arturo: guardie, comandi, aggiornamenti, test e testi. Le basi reggono. Ha trovato però un difetto di fondo: chi mantiene Arturo lo usa con la sua configurazione, su un Mac. Così i guasti di chi parte da zero non si vedevano: una seconda configurazione di Claude Code, la sandbox accesa, Linux.
+
+Le correzioni sono pronte in nove gruppi. Le guardie chiedono conferma guardando dove un comando scrive e cosa legge, non il nome del programma. La chiusura delle sessioni è più leggera, e la correzione automatica delle segnalazioni non pubblica più da sola: apre una richiesta di modifica in bozza, da rivedere. Due sessioni che scrivono insieme non si cancellano più il lavoro, e `arturo impostazioni togli` toglie i permessi larghi di Arturo senza toccare le tue voci. Il gate dei test segue i file a catena e si ferma se gira dentro un repository git.
+
+Per chi arriva adesso cambia l'ingresso. Il README dice in poche righe cos'è Arturo, per chi è, come si installa, qual è il primo comando, come si toglie e cosa esce dal tuo computer. A ogni modifica una prova automatica fa il giro di una persona nuova su un computer pulito, anche su Linux: installa Arturo, lo avvia, accende la sandbox, lo aggiorna e lo toglie con i comandi scritti nel README. Il repository ha anche le pagine per chi vuole contribuire, il codice di condotta e l'elenco dei lavori di altri che Arturo usa, con le loro licenze.
+
+La prova ha trovato tre difetti con una seconda configurazione di Claude Code: alcuni file finivano nella cartella sbagliata, la barra in basso non trovava Arturo e la sandbox apriva le cartelle sbagliate. Il secondo giro li ha corretti. Lo stesso giro fa chiedere conferma anche per le risposte e gli inoltri di Gmail e per i messaggi di Google Chat, fa vedere al gate dei commit altre forme di segreti e mette un tetto per rete alle segnalazioni.
+
+[Commenta questa voce](https://arturo.stellakamikaze.org/sviluppo/roadmap/#revisione-dicembre)
+
+In corso
+
 ### [Meno conferme, le stesse guardie](https://arturo.stellakamikaze.org/roadmap/#conferme)
 
 Una parte è scritta e aspetta il banco di prova.
@@ -534,11 +552,9 @@ L'intestazione di Claude Code, con la sua mascotte, non si può cambiare: nessun
 
 [Commenta questa voce](https://arturo.stellakamikaze.org/sviluppo/roadmap/#testata)
 
-In corso
+Uscito nella 0.2.4
 
 ### [I testi che scrivi con Claude suonano tuoi](https://arturo.stellakamikaze.org/roadmap/#scrittura)
-
-La skill `humanizer` è su dev ed esce con il prossimo rilascio.
 
 Strato: Metodo.
 
@@ -546,11 +562,9 @@ Un post, un'email o una proposta scritti con Claude si riconoscono: contrasti in
 
 [Commenta questa voce](https://arturo.stellakamikaze.org/sviluppo/roadmap/#scrittura)
 
-Pronto per il prossimo rilascio
+Uscito nella 0.2.21: la lista "Finito quando" nelle skill, le correzioni che portano il nome della skill, il destino degli script in `/fine`, l'avviso per le skill che hai già e la proposta della prima skill
 
 ### [Un lavoro che torna diventa una skill tua](https://arturo.stellakamikaze.org/roadmap/#skill-tue)
-
-Su dev ci sono la lista "Finito quando" nelle skill, le correzioni che portano il nome della skill, il destino degli script in `/fine`, l'avviso per le skill che hai già e la proposta della prima skill.
 
 Strato: Orsa, con il Metodo.
 
@@ -566,7 +580,7 @@ In corso
 
 ### [Le vostre segnalazioni](https://arturo.stellakamikaze.org/roadmap/#segnalazioni)
 
-Col prossimo rilascio escono quattro proposte: colori e barra in un file tuo che gli aggiornamenti non toccano, la sessione chiusa in viola, gli elenchi lunghi in un file e la riga d'esempio nel brief.
+Nella 0.2.20 sono uscite quattro proposte: colori e barra in un file tuo che gli aggiornamenti non toccano, la sessione chiusa in viola, gli elenchi lunghi in un file e la riga d'esempio nel brief.
 
 Strato: Misura.
 
@@ -580,7 +594,7 @@ In corso
 
 ### [Arturo ti propone cosa automatizzare](https://arturo.stellakamikaze.org/roadmap/#scoperta)
 
-La prima versione è pronta sul ramo di sviluppo `dev` ed esce col prossimo rilascio. Comprende il comando `arturo scoperta`, l'indice che si aggiorna dopo ogni modifica, l'impronta dei file presa da `/inizio` e la proposta che arriva con `/fine`. Per ora non manda niente alla telemetria: i conteggi partiranno solo quando sarà pubblicato il testo nuovo sulla privacy.
+La prima versione è uscita nella 0.2.13, sintesi e pagine nella 0.2.16. Comprende il comando `arturo scoperta`, l'indice che si aggiorna dopo ogni modifica, l'impronta dei file presa da `/inizio` e la proposta che arriva con `/fine`. Per ora non manda niente alla telemetria: i conteggi partiranno solo quando sarà pubblicato il testo nuovo sulla privacy.
 
 Strato: Scoperta.
 
@@ -590,11 +604,11 @@ La Scoperta legge anche l'indice delle tue chat, se l'hai fatto con `/setup`: un
 
 [Commenta questa voce](https://arturo.stellakamikaze.org/sviluppo/roadmap/#scoperta)
 
-In corso
+In prova
 
 ### [Arturo parte da quello che hai già fatto con l'IA](https://arturo.stellakamikaze.org/roadmap/#storico)
 
-Su un ramo di sviluppo ci sono `arturo storico`, la fase 2a di `/setup` e il testo nuovo della privacy, approvato il 15/11. Restano la prova su un'esportazione vera e la verifica dei percorsi delle impostazioni nei tre servizi.
+`arturo storico`, la fase 2a di `/setup` e il testo nuovo della privacy, approvato il 15/11, sono usciti nella 0.2.16. Mancano ancora la prova su un'esportazione vera e la verifica dei percorsi delle impostazioni nei tre servizi.
 
 Strato: Ingresso, con la Memoria.
 
@@ -602,11 +616,11 @@ Chi arriva ad Arturo ha spesso mesi di chat alle spalle, su Claude, ChatGPT o Ge
 
 [Commenta questa voce](https://arturo.stellakamikaze.org/sviluppo/roadmap/#storico)
 
-In corso
+In prova
 
 ### [L'intervista che continua](https://arturo.stellakamikaze.org/roadmap/#intervista)
 
-Su un ramo di sviluppo ci sono `arturo intervista`, la domanda in `/inizio` e le domande per famiglia in [I mestieri della conoscenza](https://github.com/stellakamikaze/arturo/blob/main/docs/mestieri.md). Per ora dura sei settimane dopo `/setup`, ma la durata è ancora fra le voci da decidere.
+`arturo intervista`, la domanda in `/inizio` e le domande per famiglia in [I mestieri della conoscenza](https://github.com/stellakamikaze/arturo/blob/main/docs/mestieri.md) sono usciti nella 0.2.16. Per ora dura sei settimane dopo `/setup`, ma la durata è ancora fra le voci da decidere.
 
 Strato: Metodo, con la Memoria.
 
@@ -614,15 +628,17 @@ Strato: Metodo, con la Memoria.
 
 [Commenta questa voce](https://arturo.stellakamikaze.org/sviluppo/roadmap/#intervista)
 
-Pronto
+Pronto, anche per chi usa più computer
 
 ### [Il passaggio al plugin per chi usa già Arturo](https://arturo.stellakamikaze.org/roadmap/#passaggio)
 
-Il comando è `arturo migra`. Su Mac l'avvio propone la prova, e il passaggio lo lanci tu, a mano. Chi mantiene Arturo decide quando chiederlo a tutti.
+Il comando è `arturo migra`. Su Mac l'avvio propone la prova, e il passaggio lo lanci tu, a mano. Data proposta per lo spegnimento della copia: 31 gennaio 2027.
 
 Strato: Ingresso.
 
-Un comando fa il passaggio in modo guidato: prima una prova che non tocca niente e ti mostra cosa cambia, poi una copia di sicurezza, poi il passaggio. Un secondo comando riporta tutto com'era. Il passaggio vero parte solo se lo lanci tu da un Terminale.
+Un comando fa il passaggio in modo guidato: prima una prova che non tocca niente e ti mostra cosa cambia, poi una copia di sicurezza, poi il passaggio. Un secondo comando riporta tutto com'era. Il passaggio vero parte solo se lo lanci tu da un Terminale. Con più computer si passa un computer alla volta, coi passi di `docs/migrazione.md`.
+
+Le persone nuove entrano dal plugin: lo script d'installazione installa il plugin al posto della copia dentro `~/.claude`. La copia riceve gli aggiornamenti firmati fino al 31 gennaio 2027. Dopo quella data i rilasci escono solo come plugin, e l'avvio della copia ricorda il passaggio. La data è una proposta, e la conferma chi mantiene Arturo (voce "Da decidere").
 
 [Commenta questa voce](https://arturo.stellakamikaze.org/sviluppo/roadmap/#passaggio)
 
@@ -642,7 +658,7 @@ In corso
 
 ### [Assistenti per ruolo: posta, agenda, archivio](https://arturo.stellakamikaze.org/roadmap/#ruoli)
 
-È uscita la parte che trova i tuoi strumenti collegati. Su dev c'è il primo avvio dello smistamento: /monitor ti mostra le fonti che sa leggere e tu scegli quali. /monitor impara dalle tue correzioni (scarti, ripristini, mittenti, voci del report) e ha una guida per adattarlo al tuo lavoro.
+Sono usciti la parte che trova i tuoi strumenti collegati e il primo avvio dello smistamento: /monitor ti mostra le fonti che sa leggere e tu scegli quali. Dalla 0.2.17 /monitor impara dalle tue correzioni (scarti, ripristini, mittenti, voci del report) e ha una guida per adattarlo al tuo lavoro; nella 0.2.21 è uscito il giro quotidiano.
 
 Strato: Collegamenti.
 
@@ -650,11 +666,11 @@ Ogni ruolo di un assistente diventa una skill di Arturo: smistare cosa ti arriva
 
 [Commenta questa voce](https://arturo.stellakamikaze.org/sviluppo/roadmap/#ruoli)
 
-In corso
+Da fare per chi usa Arturo
 
 ### [Una sessione ferma riparte da sola](https://arturo.stellakamikaze.org/roadmap/#ripresa)
 
-Nasce dalla prima `/revisione` del 17 novembre 2026. Dal 17 novembre Volta fa ripartire da sola le sessioni ferme per il limite o per la connessione persa. Restano i lavori lunghi in parallelo che aspettano il limite.
+Nasce dalla prima `/revisione` del 17 novembre 2026. Dal 17 novembre la ripresa da sola funziona solo in Volta, la prova di chi mantiene Arturo, e deve ancora entrare in Arturo. Restano anche i lavori lunghi in parallelo che aspettano il limite.
 
 Strato: Ingresso.
 
@@ -692,7 +708,7 @@ In corso
 
 ### [Esportare un progetto e limitare cosa Claude legge](https://arturo.stellakamikaze.org/roadmap/#contesto)
 
-Su un ramo di sviluppo ci sono `arturo fascicolo esporta` e `arturo fascicolo importa`. Come limitare cosa Claude legge aspetta una decisione.
+`arturo fascicolo esporta` e `arturo fascicolo importa` sono usciti nella 0.2.16. Come limitare cosa Claude legge aspetta una decisione.
 
 Strato: Memoria, con la Protezione.
 
@@ -700,7 +716,7 @@ Il modello gira sui server dell'azienda che lo vende, ma la memoria di Arturo st
 
 [Commenta questa voce](https://arturo.stellakamikaze.org/sviluppo/roadmap/#contesto)
 
-Pronto per il prossimo rilascio
+Uscito nella 0.2.16
 
 ### [Arturo ti propone uno spazio quando ti serve](https://arturo.stellakamikaze.org/roadmap/#spazi)
 
@@ -736,6 +752,7 @@ Queste voci aspettano una scelta di chi mantiene Arturo. Il lavoro collegato par
 
 - Su quale Mac e con quale account fare la prova del plugin da zero.
 - Quando far partire il passaggio al plugin per chi usa già Arturo.
+- Se spegnere la copia dentro `~/.claude` il 31 gennaio 2027, come propone la voce "Il passaggio al plugin per chi usa già Arturo".
 - Quale vista dei progetti tenere, e se tenere la pagina `/dafare`.
 - Se i vecchi compiti di migrazione della configurazione personale sono superati dalla voce "Chi mantiene Arturo lo usa come voi".
 - Come limitare cosa Claude legge: quali cartelle escludere e come segnare un file come riservato (voce "Esportare un progetto e limitare cosa Claude legge").
@@ -744,10 +761,23 @@ Queste voci aspettano una scelta di chi mantiene Arturo. Il lavoro collegato par
 
 ## Uscito di recente. Le ultime versioni, raccontate in Novità.
 
+- 17 dicembre 2026, versione 0.2.40: `/setup` è in due tempi, con le protezioni e un lavoro su un tuo documento prima delle altre domande. I permessi per chi scrive codice, quelli per chi ha un server suo e le skill per diagrammi e figure diventano aggiunte, che scegli tu.
+- 16 dicembre 2026, versione 0.2.39: Arturo legge solo il pezzo di file che gli serve, cambiare sessione costa meno, e con la sandbox accesa `/aggiorna` funziona e `/fine` non si ferma.
+- 16 dicembre 2026, versione 0.2.38: Arturo salva la sessione prima che Claude Code la riassuma, controlla se una cosa è già fatta prima di chiedertela, e ritrova handoff e todo di un progetto col punto nel nome.
+- 14 dicembre 2026, versione 0.2.37: Arturo ti chiede una volta sola se vuoi gli aggiornamenti per email, e una segnalazione ritirata resta ritirata.
+- 14 dicembre 2026, versione 0.2.36: Arturo chiude e riprende un lavoro con frasi complete, i testi che mandi fuori partono dai tuoi testi, se resta solo una domanda per te la sessione non cambia, e Arturo si toglie con un comando.
+- 9 dicembre 2026, versione 0.2.32: il brief prima del lavoro diventa una scelta di Claude e la sessione ruota all'80% del contesto usato, la memoria porta al massimo tre note con la regola leggibile, e Arturo non passa più all'inglese a metà lavoro.
+- 7 dicembre 2026, versione 0.2.31: una notifica di sistema dice quale sessione ti aspetta, `/inizio` parte più in fretta e regge la sandbox, e due `/fine` nello stesso minuto scrivono due handoff.
+- 6 dicembre 2026, versione 0.2.30: il secondo giro della revisione di dicembre. Con una seconda configurazione di Claude Code Arturo resta in quella cartella, e le guardie chiudono altre falle.
+- 5 dicembre 2026, versione 0.2.29: le correzioni della revisione di dicembre. Le guardie chiedono conferma quando non finiscono in tempo, due sessioni che scrivono insieme non si cancellano il lavoro, `arturo impostazioni togli` toglie i permessi larghi e il README parte da cosa serve a chi arriva.
+- 22 novembre 2026, versione 0.2.23: il messaggio di avvio arriva anche su un computer carico, `/inizio` aspetta la lettura più lenta e non la somma, e un `/fine` su una sessione già chiusa non riparte.
+- 22 novembre 2026, versione 0.2.23: su un computer lento l'avvio si ferma da solo dopo 7,5 secondi e tiene gli avvisi già scritti.
+- 22 novembre 2026, versione 0.2.22: sul Mac `/setup` accende la sandbox, le protezioni chiedono conferma quando un comando nasconde il programma che lancia, e partono più veloci su comandi dieci volte più lunghi.
 - 21 novembre 2026, versione 0.2.21: Arturo ti propone la tua prima skill quando gli dici il lavoro che rifai, ogni lavoro che torna ha la sua lista "Finito quando", e cancelli i tuoi dati d'uso dal server con un comando.
 - 19 novembre 2026, versione 0.2.20: i dati d'uso partono solo dopo la tua risposta a `/setup`.
 - 17 novembre 2026, versione 0.2.18: in Volta una sessione ferma per il limite o per la rete riparte da sola.
 - 17 novembre 2026, versione 0.2.17: `/monitor` impara dalle tue correzioni.
+- 16 novembre 2026, versione 0.2.16: Arturo legge lo storico delle tue chat, ti fa una domanda al giorno su quello che non sa del tuo lavoro, esporta un progetto per un collega e ti propone uno spazio quando ti serve.
 - 15 novembre 2026, versione 0.2.14: la memoria lavora da sola, con una scheda per ogni progetto che `/fine` scrive e `/inizio` rilegge.
 - 14 novembre 2026, versione 0.2.13: Lancillotto esce da Arturo, e i suoi dati sul server sono cancellati.
 - 11 novembre 2026, versione 0.2.11: le segnalazioni partono da sole, e subito dopo Claude ti dice cosa è partito e come ritirarla.
