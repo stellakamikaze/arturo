@@ -132,22 +132,22 @@ URL: https://arturo.stellakamikaze.org/
 
 # Arturo: Claude Code in italiano, dalla chat ai tuoi file
 
-## Porta l'IA dalla chat al tuo computer. Anche se non hai mai aperto un terminale.
+## Arturo porta l'IA dentro il tuo lavoro. Anche se non hai mai aperto un terminale.
 
-Arturo non è un'intelligenza artificiale, è una briglia per Claude Code, il programma di Anthropic che lavora sui tuoi file: istruzioni pronte, in italiano, per chi scrive, insegna, fotografa, produce o cura. È gratuito e open source.
+Arturo è una **briglia per Claude Code**, il programma di Anthropic che lavora sui file del tuo computer. Sono istruzioni pronte, in italiano, che gli dicono cosa può fare da solo e cosa deve chiederti. L'ho fatto per chi scrive, insegna, fotografa, organizza eventi o cura un archivio. È gratuito e open source.
 
 [Installa Arturo](https://arturo.stellakamikaze.org/#installa) [Come funziona](https://arturo.stellakamikaze.org/#racconto)
 
-## Dalla chat al terminale, con una guida.
+## Il tuo lavoro sta nelle cartelle. Arturo ci porta l'IA, con delle regole.
 
-### 1. Per chi lavora con la conoscenza.
+### 1. Il mestiere viene prima del codice.
 
-Scrivi, fotografi, insegni, organizzi eventi o curi un archivio: raccogli materiali e ne ricavi qualcosa da consegnare. Oggi lo fai in chat con l'IA, e puoi continuare a farlo.
+Un pezzo, una lezione, il consuntivo di un festival: in chat con l'IA li prepari già, e puoi continuare. **Arturo conosce sei famiglie di mestieri**, con i loro materiali e i lavori che tornano, e le sue domande partono da lì. Non serve saper programmare.
 
 Le sei famiglie di mestieri
 
-- La parola, l'immagine, l'insegnamento e la ricerca, la produzione, la consulenza, l'archivio e la cura.
-- Per ognuna Arturo conosce i materiali, i lavori che tornano e le domande da farti.
+- Sono la parola, l'immagine, l'insegnamento e la ricerca, la produzione, la consulenza, l'archivio e la cura.
+- Di ognuna Arturo conosce i materiali, i lavori che tornano e le domande da farti.
 - Il tuo mestiere non c'è? [Scrivimelo](https://arturo.stellakamikaze.org/feedback/).
 
 Giornalismo, pubblicità, editoria, uffici stampa, traduzione
@@ -156,11 +156,11 @@ Il lavoro che torna. Dalla trascrizione al pezzo, e lo stesso formato ogni setti
 
 ### 2. Nel terminale il recinto della chat salta.
 
-In chat l'IA vede solo quello che le incolli. Nel terminale, la finestra dove si danno comandi al computer, ha accesso ai tuoi file: legge le cartelle, scrive i file, costruisce pagine da condividere.
+In chat l'IA vede solo quello che le incolli o le carichi. Nel terminale, la finestra dove si scrivono i comandi al computer, **ha accesso ai tuoi file**: legge le cartelle, scrive i documenti e costruisce pagine da condividere.
 
 Perché il terminale
 
-- In chat il lavoro di raccolta resta a te: apri i file, copi i pezzi, li incolli, riporti la risposta dove serve.
+- In chat la raccolta resta a te: apri i file, copi i pezzi, li incolli, riporti la risposta dove serve.
 - Nel terminale Claude Code mette a confronto cinque fonti senza che tu ne copi una riga, e scrive il risultato in un file.
 - Conta più conoscere il proprio mestiere che saper programmare: lo dice [una ricerca di Anthropic](https://www.anthropic.com/research/claude-code-expertise) sulle sessioni di Claude Code.
 
@@ -186,14 +186,14 @@ Il dossier è pronto. Un dubbio: il preventivo dice 120 posti, le persone stimat
 
 Esempio con Gmail e Calendar collegati: `/setup` ti aiuta a collegarli.
 
-### 3. Nel terminale, Arturo tiene le briglie.
+### 3. Arturo tiene le briglie.
 
-Sono istruzioni pronte: dicono a Claude Code cosa fa da solo, cosa ti chiede, come chiude la sera e riparte la mattina. Prima di cancellare una cartella, mandare un'email o caricare un file su un sito, ti chiede un sì.
+Dare il computer a un'IA senza regole è una cattiva idea. Arturo gliele dà già scritte: che cosa può fare da sola e che cosa deve chiederti. Prima di cancellare una cartella, mandare un'email o caricare un file su un sito, Claude Code **aspetta il tuo sì**.
 
 Cosa c'è dentro
 
 - Il modello risponde, Claude Code gli apre il tuo computer, Arturo gli mette le briglie: regole, comandi e abitudini in italiano.
-- Le guardie controllano i comandi dell'IA prima che partano: quelle che non si annullano aspettano il tuo sì, quelle dannose si fermano.
+- Le guardie controllano i comandi dell'IA prima che partano: quelli che non si annullano aspettano il tuo sì, quelli dannosi si fermano.
 - `/fine` salva il lavoro e scrive un appunto col prossimo passo; `/inizio` lo rilegge il giorno dopo.
 - Si aggiorna da solo a fine sessione, solo coi rilasci firmati. Se chiedi all'IA gli aggiornamenti manuali (`arturo aggiornamenti manuali`), li confermi uno per uno.
 
@@ -206,11 +206,11 @@ La cartella resta finché non dici sì.
 
 Sessione di esempio. Il messaggio della guardia è quello che Arturo mostra davvero.
 
-## Un ambiente di lavoro che resta tuo.
+## Quello che costruisci resta tuo.
 
-### 4. Il modello è dell'azienda, il contesto è tuo.
+### 4. Il contesto è tuo.
 
-Documenti, decisioni e memoria restano file di testo sul tuo computer: li ordini come vuoi, li passi a un collega e non li perdi se cambi servizio.
+Il modello è di Anthropic, e lo usi in abbonamento. Il contesto, cioè i documenti, le decisioni e la memoria, **è fatto di file sul tuo computer**: li ordini come vuoi, li passi a un collega e non li perdi se cambi servizio. Quello che Claude legge passa da Anthropic, come in chat.
 
 Di chi sono i dati
 
@@ -221,9 +221,9 @@ Di chi sono i dati
 
 Progetti, appunti, note della memoria. File di testo sul tuo computer.
 
-### 5. Con Arturo, l'IA impara come lavori.
+### 5. Arturo impara come lavori.
 
-Se gli dai l'esportazione delle tue chat, al primo avvio la legge e ne ricava un indice dei lavori: tiene i lavori che approvi, non le conversazioni. Poi, per sei settimane, ti fa al massimo una domanda al giorno sul tuo mestiere. La lettura delle chat è nuova: la sto provando sulle prime esportazioni vere.
+Una parte del tuo lavoro è già scritta nelle vecchie chat. Scarichi le conversazioni da ChatGPT, Claude.ai o Gemini, e Arturo ne ricava un **indice dei lavori**: tiene quelli che approvi e lascia fuori le conversazioni. È una funzione nuova, la sto provando sulle prime esportazioni vere. Poi, per sei settimane, ti fa al massimo una domanda al giorno sul tuo mestiere.
 
 Le tue vecchie chat
 
@@ -264,9 +264,9 @@ La domanda di oggi. Quale lavoro rifai ogni mese?
 
 Esempio. Il testo delle chat resta nell'esportazione, che puoi cancellare.
 
-### 6. Quando un lavoro torna, l'IA te lo propone.
+### 6. Quello che rifai può diventare un comando.
 
-Se un lavoro torna, ti propone di automatizzarlo e ti mostra quando l'hai rifatto. Oppure una sintesi, o una pagina interattiva: la lezione con cui gli studenti giocano, il consuntivo dove il cliente sposta le cifre.
+Se aggiorni lo stesso report ogni settimana, Arturo se ne accorge, ti mostra le date e ti propone di automatizzarlo. Può proporti anche una sintesi, o una pagina interattiva: la lezione con cui gli studenti giocano, il consuntivo dove il cliente sposta le cifre. **Ogni proposta aspetta il tuo sì.**
 
 Le proposte di Arturo
 
@@ -313,9 +313,9 @@ Budget 11.000 € | fuori di 1.000 € |
 
 Sposta il catering: il totale cambia subito.
 
-### 7. Lo adatti a te, con ordine.
+### 7. Le correzioni diventano regole.
 
-Regole, comandi e perfino il suo nome stanno nell'Orsa, la memoria sta in Melchior: sono strati tuoi, che gli aggiornamenti non toccano. Se correggi l'IA sulla stessa cosa in tre sessioni diverse, ti propone di farne una regola. Per chi non ama il terminale sto provando [Volta](https://volta.stellakamikaze.org), una finestra simile alla chat: è in prova e si installa a parte.
+Se correggi l'IA sulla stessa cosa in tre sessioni diverse, Arturo ti propone di farne una regola. Le regole e i comandi tuoi stanno nell'Orsa, la memoria sta in Melchior: sono **strati tuoi, che gli aggiornamenti non toccano**. Per chi non ama il terminale sto provando [Volta](https://volta.stellakamikaze.org), una finestra simile alla chat: è in prova e si installa a parte.
 
 L'Orsa e Melchior
 
@@ -374,18 +374,20 @@ Se qualcosa non torna
 - Claude scrive che lo script non è uguale alla copia su GitHub: fermati e [scrivimelo](https://arturo.stellakamikaze.org/feedback/).
 - Il tuo accesso, le tue conversazioni e i tuoi plugin restano come sono: Arturo arriva come plugin di Claude Code.
 
-Preferisci leggere ogni comando prima di lanciarlo? La strada a mano sta nel README.
+Se vuoi leggere ogni comando prima di lanciarlo, la strada a mano sta nel README.
 
 [README su GitHub](https://github.com/stellakamikaze/arturo#installazione)
 
-## I limiti, detti prima.
+## Arturo ha dei limiti.
+
+Può sembrare strano leggerli nella pagina che ti invita a installarlo, ma credo che tu debba conoscerli prima di dargli il tuo computer.
 
 - **Claude Code è a pagamento.** Serve un abbonamento Claude, e prezzi e limiti li decide Anthropic.
-- **Quello che scrivi passa da Anthropic.** Come in chat. Lo stesso vale per i file che Claude legge, anche se restano nelle tue cartelle. Con Pro e Max scegli tu, nelle impostazioni della privacy di Claude, se Anthropic li usa per addestrare i modelli; con Team ed Enterprise non li usa.
-- **Lo mantiene una persona sola.** Sono io, Federico Nejrotti. Per una redazione conviene confermare gli aggiornamenti uno per uno: lo chiedi all'IA. Come segnalare un problema di sicurezza sta in [SECURITY.md](https://github.com/stellakamikaze/arturo/blob/main/SECURITY.md).
+- **Quello che scrivi passa da Anthropic.** Succede anche in chat, e vale anche per i file che Claude legge, che pure restano nelle tue cartelle. Con Pro e Max scegli tu, nelle impostazioni della privacy di Claude, se Anthropic li usa per addestrare i modelli; con Team ed Enterprise non li usa.
+- **Lo mantiene una persona sola.** Sono io, Federico Nejrotti. Per questo a una redazione conviene confermare gli aggiornamenti uno per uno: lo chiedi all'IA. Come segnalare un problema di sicurezza sta in [SECURITY.md](https://github.com/stellakamikaze/arturo/blob/main/SECURITY.md).
 - **Gli aggiornamenti sono codice che arriva da fuori.** Si installano da soli soltanto se li ho firmati io, e puoi chiedere di confermarli uno per uno.
-- **Arturo manda dati d'uso, attivi di default.** Eventi da un elenco chiuso, per capire dove ci si blocca. Mai testi, file o nomi. Partono solo dopo che `/setup` te l'ha chiesto. Per spegnerli chiedilo all'IA, che lancia `arturo telemetria spegni`.
-- **Per uno studio o una redazione, oggi ognuno lo installa per sé.** Non ci sono ancora regole condivise fra colleghi. Uno strato comune, con la voce e le regole dell'organizzazione, tornerà più avanti.
+- **Arturo manda dati d'uso, se dici sì.** Sono eventi da un elenco chiuso e mi servono a capire dove ci si blocca: mai testi, file o nomi. Partono solo se dici sì quando `/setup` te lo chiede. Per spegnerli chiedilo all'IA, che lancia `arturo telemetria spegni`.
+- **Per uno studio o una redazione, oggi ognuno lo installa per sé.** Le regole condivise fra colleghi non ci sono ancora: uno strato comune, con la voce e le regole dell'organizzazione, tornerà più avanti.
 
 ---
 
@@ -978,15 +980,15 @@ URL: https://arturo.stellakamikaze.org/en/
 
 # Arturo, a Claude Code harness in Italian
 
-Arturo is a harness for knowledge work, made for people who already use AI in chat but have never opened a terminal. It is free and open source, and it speaks Italian.
+Arturo brings AI inside your work. It is a harness for Claude Code, made for people who already use AI in chat and have never opened a terminal. It is free and open source, and it speaks Italian.
 
 ## What it is
 
-Claude Code is Anthropic's AI that works on the files on your computer: it reads and writes documents, runs commands and picks up the work where you left it ([official documentation](https://code.claude.com/docs/en/overview)). Arturo is a harness for it, the set of rules, commands and automations around Claude Code that guide its work. The [README](https://github.com/stellakamikaze/arturo) counts 23 guards and automations, 11 slash commands, 8 subagents and 7 skills. The guards stop Claude before actions that cannot be undone, such as deleting a folder, sending a message or committing a password, and ask you first.
+Claude Code is Anthropic's AI that works on the files on your computer: it reads and writes documents, runs commands and picks up the work where you left it ([official documentation](https://code.claude.com/docs/en/overview)). Handing your computer to an AI without rules is a bad idea. Arturo is the harness: the rules, commands and automations that guide Claude Code while it works. The [README](https://github.com/stellakamikaze/arturo) counts 23 guards and automations, 11 slash commands, 8 subagents and 7 skills. The guards stop Claude before actions that cannot be undone, such as deleting a folder, sending a message or committing a password, and ask you first.
 
 ## Who it is for
 
-I'm a writer, not a programmer, and I moved from the chat window to the terminal for two reasons. In a chat I collected the material myself: I opened the files, copied the parts I needed, pasted them into the conversation and then carried the answer back into a document. Claude Code works inside my folders, so it fetches notes, transcripts and spreadsheets on its own, compares them and writes the result to a file. The other reason is continuity: when I close a session, Arturo leaves a summary with what's left to do, and the next morning the work picks up from there instead of from a blank conversation.
+Your craft comes before the code. I'm a writer, not a programmer, and I moved from the chat window to the terminal for two reasons. In a chat I did the collecting: I opened the files, copied the parts I needed, pasted them in and carried the answer back into a document. Claude Code works inside my folders, so it fetches notes, transcripts and spreadsheets on its own, compares them and writes the result to a file. The other reason is continuity. When I close a session, Arturo leaves a summary with what's left to do, and the next morning the work picks up from there.
 
 Anthropic saw the same use grow across Claude Code sessions. Between October 2025 and April 2026, writing and data analysis roughly doubled, from about 10% to 20% of sessions, and people outside software reached verified success in about 26% of their sessions, against 30% for software occupations. The gap is four points, and according to the study knowing your field matters more than knowing how to code. The [study](https://www.anthropic.com/research/claude-code-expertise) concludes that what happens on Claude Code may be a preview of where knowledge work is headed. Two people who don't work for Anthropic reach a similar conclusion. Simon Willison, an independent programmer who has written about these tools for years, wrote that Claude Code [is poorly named](https://simonwillison.net/2025/Oct/16/claude-skills/), because it is a tool for general computer automation and not only for writing code. Ethan Mollick, who studies AI at work at Wharton, points to [the same reason](https://www.oneusefulthing.org/p/claude-code-and-what-comes-next) I found: Claude Code is powerful because it works on your computer and your files, and it is useful to knowledge workers of all types, even though it is built for programmers. That is why I built Arturo, which sets Claude Code up for people who don't code.
 
@@ -994,7 +996,7 @@ Independent evidence also shows where AI gets things wrong. In a 2023 [experimen
 
 Arturo answers these risks in two different ways. Against data theft it has rules that ask for a yes before any step that can't be undone, such as deleting a folder or sending a message; the same check for web pages that carry data out is still being built. Against a wrong answer accepted on trust no rule is enough: the person doing the work checks the result, which is why knowing your field matters, as Anthropic's study also says.
 
-People who already use ChatGPT or Claude in chat, mostly for writing, research and keeping documents in order, and want the AI to work inside their folders without learning the terminal. Arturo speaks Italian: its commands, guard messages, setup and documentation are in Italian, and staying in Italian is one of the project's commitments. This is its only page in English.
+Arturo is for people who already use ChatGPT or Claude in chat, mostly for writing, research and keeping documents in order, and want the AI to work inside their folders without having to learn the terminal. It speaks Italian: its commands, guard messages, setup and documentation are in Italian, and staying in Italian is one of the project's commitments. This is its only page in English.
 
 Arturo maps knowledge work into six families: writing (journalism, advertising, publishing), images (art direction, photography, design), teaching and research, production (events, festivals, culture), consulting and analysis, archives and curation. Your own rules and skills live in a separate layer, the Orsa, that updates never touch. It also builds a work index from the chats you export from ChatGPT, Claude.ai or Gemini, asks a short daily question in the first weeks, and makes proposals that can be a summary document or a local web page shaped on your trade.
 
