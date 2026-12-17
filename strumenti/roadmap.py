@@ -298,7 +298,7 @@ MODELLO = """<!doctype html>
     </div>
     <div class="chiusura__vie">
       <a class="azione azione--chiara" href="../feedback/">Scrivimi</a>
-      <a class="azione azione--bordo" href="https://github.com/stellakamikaze/arturo/blob/main/NOVITA.md">Le novità</a>
+      <a class="azione azione--bordo" href="../novita/">Le novità</a>
     </div>
   </div>
 </section>
