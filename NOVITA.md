@@ -13,6 +13,19 @@ modo di lavorare.
 
 ---
 
+## 2026-12-18 — Dopo un aggiornamento la sessione si riavvia da sola
+
+**Cosa cambia**:
+- Prima, se Arturo si aggiornava mentre lavoravi, a fine passo ti chiedeva di chiudere Claude Code, riaprirlo e
+  riscrivere `/inizio`. Ora una sessione in background, anche dentro Volta, salva, si riavvia con la versione nuova e
+  riparte dal passo dopo.
+- Se stai scrivendo, il riavvio si ferma e il tuo testo resta nella casella.
+- In un terminale normale e su Windows resta la richiesta di chiudere e riaprire.
+
+**Il principio**: un passo tecnico lo fa Arturo, non tu.
+
+**A chi serve**: a chi tiene sessioni lunghe aperte, soprattutto con Volta.
+
 ## 2026-12-17 — Se una regola non basta, Arturo se ne accorge
 
 **Cosa cambia**:
