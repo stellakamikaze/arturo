@@ -13,6 +13,14 @@ modo di lavorare.
 
 ---
 
+## 2026-12-18 — La procedura guidata si scrive in una cartella permessa
+
+**Cosa cambia**: quando un passo lo puoi fare solo tu su un sito, Arturo prepara una procedura guidata da lanciare nel
+Terminale. La scriveva in una cartella che Claude Code ora protegge, e la scrittura veniva rifiutata. Ora la scrive in
+`~/.claude/data/procedure/` (segnalazione n. 157).
+
+**A chi serve**: a chi collega Google o un altro servizio che chiede una chiave.
+
 ## 2026-12-18 — Dopo un aggiornamento la sessione si riavvia da sola
 
 **Cosa cambia**:

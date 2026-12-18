@@ -187,6 +187,8 @@ def test_cc07(repo: Path) -> None:
     testa = read(script)[:3000]
     assert "mattpocock/skills" in testa and "MIT" in testa, "CC07 la procedura guidata non cita l'origine e la licenza"
     assert "osascript" in testa and "Git Bash" in testa, "CC07 la procedura guidata non dice come aprirla nel Terminale"
+    assert testa.count("~/.claude/data/procedure/<nome>.sh") == 3 and "session-env/<nome>" not in testa, \
+        "CC07 la procedura guidata si copia in una cartella dove Claude Code non può scrivere (segnalazione n. 157)"
     stile = " ".join(read(repo / "output-styles" / "conciso.md").split())
     assert "procedura-guidata.sh" in stile and "mai col prefisso `!`" in stile, "CC07 lo stile Conciso non usa la procedura guidata nel Terminale"
     assert "procedura-guidata.sh" in read(repo / "docs" / "onboarding" / "gws.md"), "CC07 la guida Google non usa la procedura guidata"
