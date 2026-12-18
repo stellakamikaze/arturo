@@ -7,12 +7,17 @@ import {
   decidi,
   domandaAperta,
   GIRI_MAX,
+  idJob,
+  idSessione,
+  leggiRipresa,
   messaggioDellaPersona,
   modCambiati,
   nomeDaTrascrizione,
   nomeDopoRotazione,
   nomeTool,
   pluginAggiornati,
+  RIAVVIO_SCADENZA_MS,
+  scriviRipresa,
   spenta,
   testoDomande,
   tettoGiri,
@@ -675,4 +680,166 @@ test('#7542: il registro non contiene il testo non inviato', async ($, on) => {
   expect(d.comandi).toEqual([{ command: 'clear', args: '' }])
   expect(scritti.some(s => s.includes('bozza=23 caratteri'))).toBe(true)
   expect(scritti.some(s => s.includes('password'))).toBe(false)
+})
+
+// --- #7650: il riavvio da sola di una sessione in background ---------------------------------
+
+describe('#7650 riavvio, parte pura', () => {
+  test('id del job e della conversazione', () => {
+    expect(idJob('/casa/.claude/jobs/bf3d0439')).toBe('bf3d0439')
+    expect(idJob('C:\\casa\\jobs\\bf3d0439\\')).toBe('bf3d0439')
+    expect(idJob(undefined)).toBeUndefined()
+    expect(idJob('/casa/jobs/a b')).toBeUndefined()
+    expect(idSessione('/casa/p/9dc6915a-af32.jsonl')).toBe('9dc6915a-af32')
+    expect(idSessione(undefined)).toBeUndefined()
+  })
+  test('il compito va e torna; scaduto, vuoto, rotto o con slug non valido no', () => {
+    const rot = { progetto: 'arturo', compito: 'step "2" $(x)', domanda: 'Va bene?', traccia: 'commit a' }
+    const testo = scriviRipresa(rot, 'bozza', 1_000)
+    expect(leggiRipresa(testo, 2_000)).toEqual({ rot, bozza: 'bozza' })
+    expect(leggiRipresa(testo, 1_001 + RIAVVIO_SCADENZA_MS)).toBeUndefined()
+    expect(leggiRipresa('', 2_000)).toBeUndefined()
+    expect(leggiRipresa('{', 2_000)).toBeUndefined()
+    expect(leggiRipresa(scriviRipresa({ ...rot, progetto: 'a b' }, '', 1_000), 2_000)).toBeUndefined()
+  })
+})
+
+const FILE_RIAVVIO = '/casa/.claude/cache/rotazione-riavvio-job1.json'
+
+function inBackground(on: On, opz: { puo?: boolean; pronto?: boolean; cambiato?: boolean; avvia?: number; file?: string; bozza?: () => string } = {}) {
+  const d = motore(on, { env: { HOME: '/casa', CLAUDE_JOB_DIR: '/casa/.claude/jobs/job1' }, bozza: opz.bozza })
+  const lanci: string[][] = []
+  const disco: Record<string, string> = opz.file === undefined ? {} : { [FILE_RIAVVIO]: opz.file }
+  on('session.info', () => ({ value: { transcriptPath: '/casa/s1.jsonl' } }) as never)
+  on('fs.list', (_, e) => {
+    const p = normale((e as { path: string }).path)
+    if (p === '/casa/.claude/mods') return { value: [{ name: 'invio', kind: 'dir', size: 0, mtimeMs: 0 }] } as never
+    if (p === '/casa/.claude/mods/invio')
+      return { value: [{ name: 'a.ts', kind: 'file', size: 1, mtimeMs: opz.cambiato === false ? 1 : 5_000 }] } as never
+    throw new Error(`ENOENT ${p}`)
+  })
+  on('fs.read', (_, e) => {
+    const p = normale((e as { path: string }).path)
+    if (p in disco) return { value: disco[p] as string }
+    throw new Error(`ENOENT ${p}`)
+  })
+  on('fs.write', (_, e) => {
+    const x = e as unknown as { path: string; content?: string; text?: string; data?: string }
+    disco[normale(x.path)] = String(x.content ?? x.text ?? x.data ?? '')
+    return { value: undefined }
+  })
+  on('process.run', (_, e) => {
+    const argv = e.argv.slice(2)
+    lanci.push([...argv])
+    const stdout = argv[0] === 'controlla' ? JSON.stringify({ puo: opz.puo ?? true, pronto: opz.pronto ?? false }) : ''
+    const exitCode = argv[0] === 'avvia' ? opz.avvia ?? 0 : 0
+    return { value: { exitCode, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+  })
+  return { d, lanci, disco }
+}
+const avviaSessione = { cwd: '/', surface: 'terminal', isInteractive: true } as const
+const ruota2 = { tool: TOOL, progetto: 'arturo', compito: 'step 2', traccia: 'commit a' } as never
+
+test('#7650: in background un mod cambiato riavvia la sessione, senza /clear e senza chiedere niente', async ($, on) => {
+  const { d, lanci, disco } = inBackground(on)
+  const clock = mock.clock(on, { now: 1_000 })
+  await $.session.start(avviaSessione)
+  const r = JSON.stringify(await $.tool.call(ruota2))
+  expect(r).toContain('si riavvia da sola')
+  expect(r).not.toContain('Rotazione fermata')
+  await $.turn.complete(fineTurno('answer'))
+  await clock.advance(10_000)
+  expect(lanci).toEqual([['controlla', 'job1', 's1'], ['avvia', 'job1', 's1']])
+  expect(d.comandi).toEqual([])
+  expect(JSON.parse(disco[FILE_RIAVVIO] as string).compito).toBe('step 2')
+})
+
+test('#7650: un rilascio pronto, senza mod cambiati, riavvia lo stesso', async ($, on) => {
+  const { lanci } = inBackground(on, { cambiato: false, pronto: true })
+  const clock = mock.clock(on, { now: 1_000 })
+  await $.session.start(avviaSessione)
+  await $.tool.call(ruota2)
+  await $.turn.complete(fineTurno('answer'))
+  await clock.advance(2_000)
+  expect(lanci.at(-1)).toEqual(['avvia', 'job1', 's1'])
+})
+
+test('#7650: niente di cambiato: il /clear di sempre', async ($, on) => {
+  const { d, lanci } = inBackground(on, { cambiato: false })
+  const clock = mock.clock(on, { now: 1_000 })
+  await $.session.start(avviaSessione)
+  await $.tool.call(ruota2)
+  await $.turn.complete(fineTurno('answer'))
+  await clock.advance(1_000)
+  expect(d.comandi).toEqual([{ command: 'clear', args: '' }])
+  expect(lanci.map(l => l[0])).toEqual(['controlla'])
+})
+
+test('#7650: il job è di un altra conversazione: resta la richiesta di riaprire', async ($, on) => {
+  inBackground(on, { puo: false })
+  mock.clock(on, { now: 1_000 })
+  await $.session.start(avviaSessione)
+  expect(JSON.stringify(await $.tool.call(ruota2))).toContain('riaprire Claude Code')
+})
+
+test('#7650: il processo nuovo legge il compito una volta sola, poi /clear e /inizio', async ($, on) => {
+  const file = scriviRipresa({ progetto: 'arturo', compito: 'step 2', domanda: 'Va bene?' }, 'testo mio', 500)
+  const { d, disco } = inBackground(on, { file })
+  const clock = mock.clock(on, { now: 1_000 })
+  await $.session.start(avviaSessione)
+  expect(disco[FILE_RIAVVIO]).toBe('')
+  await clock.advance(3_500)
+  expect(d.comandi).toEqual([{ command: 'clear', args: '' }])
+  await $.session.end(fine)
+  await clock.advance(2_000)
+  expect(d.comandi.at(-1)).toEqual({ command: 'inizio', args: 'arturo -- --rotazione step 2 --in-attesa Va bene?' })
+  expect(d.riempita).toBe('testo mio')
+})
+
+test('#7650: un compito scaduto non riparte', async ($, on) => {
+  const file = scriviRipresa({ progetto: 'arturo', compito: 'step 2' }, '', 0)
+  const { d } = inBackground(on, { file })
+  const clock = mock.clock(on, { now: RIAVVIO_SCADENZA_MS + 1 })
+  await $.session.start(avviaSessione)
+  await clock.advance(20_000)
+  expect(d.comandi).toEqual([])
+})
+
+test('#7650: chi scrive mentre il rilascio si installa ferma il riavvio', async ($, on) => {
+  let bozza = ''
+  const { d, disco } = inBackground(on, { bozza: () => bozza })
+  const clock = mock.clock(on, { now: 1_000 })
+  await $.session.start(avviaSessione)
+  await $.tool.call(ruota2)
+  await $.turn.complete(fineTurno('answer'))
+  await clock.advance(1_500)
+  expect(disco[FILE_RIAVVIO]).not.toBe('')
+  bozza = 'aspetta'
+  await clock.advance(3_000)
+  expect(disco[FILE_RIAVVIO]).toBe('')
+  expect(d.toast.at(-1)).toContain('stai scrivendo')
+})
+
+test('#7650: lo script che non parte svuota il compito e dice di riaprire', async ($, on) => {
+  const { d, disco } = inBackground(on, { avvia: 1 })
+  const clock = mock.clock(on, { now: 1_000 })
+  await $.session.start(avviaSessione)
+  await $.tool.call(ruota2)
+  await $.turn.complete(fineTurno('answer'))
+  await clock.advance(2_000)
+  expect(disco[FILE_RIAVVIO]).toBe('')
+  expect(d.toast.at(-1)).toContain('chiudi e riapri Claude Code')
+})
+
+test('#7650: un /clear a mano durante l attesa annulla il riavvio e non lancia /inizio', async ($, on) => {
+  const { d, disco } = inBackground(on)
+  const clock = mock.clock(on, { now: 1_000 })
+  await $.session.start(avviaSessione)
+  await $.tool.call(ruota2)
+  await $.turn.complete(fineTurno('answer'))
+  await clock.advance(1_500)
+  await $.session.end(fine)
+  await clock.advance(5_000)
+  expect(disco[FILE_RIAVVIO]).toBe('')
+  expect(d.comandi).toEqual([])
 })

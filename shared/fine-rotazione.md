@@ -110,8 +110,10 @@ coda, o con `SKILL TUE NON SALVATE`, `FILE TUOI NON SALVATI` o `SEGRETO`, leggi 
 ## La rotazione
 
 - **Un rilascio pronto vuole una riapertura vera.** Prima di `ruota` lancia
-  `python3 ~/.claude/bin/arturo aggiornamenti riapri`. Con uscita 0 non ruotare: il `/clear` non chiude Claude
-  Code, e il rilascio resta fermo. Chiudi con la riga che stampa e con "chiudi e riapri Claude Code, poi
+  `python3 ~/.claude/bin/arturo aggiornamenti riapri; echo "rc=$? job=$CLAUDE_JOB_DIR"`. Con `rc=0` e `job=` pieno
+  (sessione in background, su Mac e Linux) chiama `ruota` lo stesso: il mod installa il rilascio, riavvia la
+  sessione e riparte dal compito. Con `rc=0` e `job=` vuoto, o su Windows, non ruotare: il `/clear` non chiude
+  Claude Code, e il rilascio resta fermo. Chiudi con la riga che stampa e con "chiudi e riapri Claude Code, poi
   scrivi **/inizio <slug>**".
 - **Poi la rotazione.** Con la coda a `rc=0` scegli il passo dopo. Se è un passo di Claude (Chi `io`), la
   chiusura sono una o due frasi complete ("Ho riscritto il capitolo tre e l'ho salvato. Adesso riparto da solo
@@ -130,6 +132,8 @@ coda, o con `SKILL TUE NON SALVATE`, `FILE TUOI NON SALVATI` o `SEGRETO`, leggi 
 - **Il mod tiene il conto dei giri.** Dopo due giri di fila senza una traccia nuova, o oltre 10 giri senza un
   messaggio della persona (`ARTURO_ROTAZIONE_GIRI` cambia il tetto), `ruota` risponde "Rotazione fermata".
   Lì non richiami il tool: chiudi con la raccolta dei risultati. Il conto riparte al messaggio dopo.
+- **Arturo cambiato a sessione aperta.** In background `ruota` risponde "la sessione si riavvia da sola": chiudi il
+  turno, senza chiedere di riaprire. In un terminale normale risponde "Rotazione fermata" e dice come chiudere.
 - **Niente rotazione, chiusura normale**, se: la coda esce con un codice diverso da 0; non ci sono passi, o resta solo una domanda; il
   tool risponde "Rotazione spenta" o "Rotazione fermata". Il fine leggero resta fatto:
   la chiusura alla persona è la raccolta dei risultati, cioè l'esito, una riga per materiale con la sua

@@ -150,6 +150,7 @@
  "banco:test_revisione_low.py": 2.4,
  "banco:test_revisione_medi_2026_11_22.py": 7.3,
  "banco:test_revisione_medium.py": 55.2,
+ "banco:test_riavvia_sessione.py": 12.0,
  "banco:test_rilascio_2026_11_02.py": 9.0,
  "banco:test_rinomina_2026_11_19.py": 4.8,
  "banco:test_ripartenza_2026_11_17.py": 1.3,

@@ -222,6 +222,8 @@ BANCHI=(
   test_amend_2026_11_03.py
   test_testata_banchi_2026_11_03.py
   test_rotazione_2026_11_03.py
+  # Il riavvio da sola di una sessione in background dopo un aggiornamento (18/12/2026, #7650): RS01-RS07.
+  test_riavvia_sessione.py
   test_segnalazioni_2026_11_03.py
   test_segnalazioni_2026_11_04.py
   test_gate_snello_2026_11_03.py

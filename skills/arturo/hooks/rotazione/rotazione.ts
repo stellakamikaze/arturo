@@ -16,7 +16,48 @@ export const BOZZA_FERMA_MS = 60_000
 export const ATTESA_BOZZA_MAX_MS = 10 * 60_000
 
 // `domanda`: la domanda alla persona arrivata dopo ruota nello stesso turno (segnalazione n. 65, 10/11/2026).
-export type Rotazione = { progetto: string; compito: string; domanda?: string; traccia?: string }
+// `riavvio`: il job in background da riavviare al posto di /clear, dopo un aggiornamento (#7650).
+export type Rotazione = { progetto: string; compito: string; domanda?: string; traccia?: string; riavvio?: Riavvio }
+export type Riavvio = { id: string; sessione: string }
+
+// Il compito lasciato al processo nuovo vale per questo tempo: installare un rilascio può prendere due minuti.
+export const RIAVVIO_SCADENZA_MS = 5 * 60_000
+// Nel processo nuovo /clear aspetta che la sessione abbia finito di aprirsi.
+export const ATTESA_RIPRESA_MS = 3000
+// Ogni quanto si guarda la casella mentre lo script installa e riavvia.
+export const CASELLA_RIAVVIO_MS = 2000
+
+// L'id del job dalla sua cartella (CLAUDE_JOB_DIR, ~/.claude/jobs/<id>). Fuori dal background non c'è.
+export function idJob(cartella: string | undefined): string | undefined {
+  const id = (cartella ?? '').replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? ''
+  return /^[A-Za-z0-9][\w-]*$/.test(id) ? id : undefined
+}
+
+// L'id della conversazione dal nome della trascrizione (<id>.jsonl).
+export function idSessione(trascrizione: string | undefined): string | undefined {
+  return /([A-Za-z0-9][\w-]*)\.jsonl$/.exec(trascrizione ?? '')?.[1]
+}
+
+export type Ripresa = { rot: Rotazione; bozza: string }
+
+export function scriviRipresa(rot: Rotazione, bozza: string, ora: number): string {
+  const { progetto, compito, domanda, traccia } = rot
+  return JSON.stringify({ progetto, compito, domanda, traccia, bozza, ora })
+}
+
+// Il file scritto dal processo di prima. Vuoto, rotto, scaduto o con uno slug non valido: niente da riprendere.
+export function leggiRipresa(testo: string, ora: number): Ripresa | undefined {
+  try {
+    const d = JSON.parse(testo) as Record<string, unknown>
+    if (typeof d.ora !== 'number' || ora - d.ora > RIAVVIO_SCADENZA_MS || ora < d.ora - 60_000) return undefined
+    const rot = leggiArgomenti(d)
+    if (typeof rot === 'string') return undefined
+    if (typeof d.domanda === 'string' && d.domanda) rot.domanda = d.domanda
+    return { rot, bozza: typeof d.bozza === 'string' ? d.bozza : '' }
+  } catch {
+    return undefined
+  }
+}
 
 // Quanto della domanda viaggia nella riga di /inizio.
 export const DOMANDA_MAX = 300
