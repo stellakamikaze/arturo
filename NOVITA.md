@@ -13,6 +13,32 @@ modo di lavorare.
 
 ---
 
+## 2026-12-18 — Dopo un aggiornamento la sessione si riavvia da sola
+
+**Cosa cambia**:
+- Prima, se Arturo si aggiornava mentre lavoravi, a fine passo ti chiedeva di chiudere Claude Code, riaprirlo e
+  riscrivere `/inizio`. Ora una sessione in background, anche dentro Volta, salva, si riavvia con la versione nuova e
+  riparte dal passo dopo.
+- Se stai scrivendo, il riavvio si ferma e il tuo testo resta nella casella.
+- In un terminale normale e su Windows resta la richiesta di chiudere e riaprire.
+
+**Il principio**: un passo tecnico lo fa Arturo, non tu.
+
+**A chi serve**: a chi tiene sessioni lunghe aperte, soprattutto con Volta.
+
+## 2026-12-17 — Se una regola non basta, Arturo se ne accorge
+
+**Cosa cambia**:
+- Quando accetti una regola e poi devi correggere Claude di nuovo sulla stessa cosa, `/fine` te lo dice. Ti mostra la
+  regola e la correzione venuta dopo, e propone un testo più chiaro oppure una guardia.
+- Una guardia è un controllo su una regola tua: "le date in forma 4/11", "mai toccare la cartella originali". Guarda i
+  comandi, i file che Claude scrive o le sue risposte. All'inizio avvisa soltanto: blocca solo se lo chiedi tu.
+- Puoi chiederne una quando vuoi, a parole tue. `arturo guardia` le elenca e dice quante volte sono scattate.
+
+**Il principio**: una regola scritta è un consiglio. Se torna l'errore, serve un controllo o una regola migliore.
+
+**A chi serve**: a chi ripete a Claude la stessa correzione.
+
 ## 2026-12-16 — La grafica diventa un'aggiunta: la tieni solo se ti serve
 
 **Cosa cambia**:

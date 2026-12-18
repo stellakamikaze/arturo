@@ -4,6 +4,10 @@ Una versione è uno stato consegnato e usabile. Ogni versione ha il suo tag git 
 
 Questo file parte il 30/11/2026 dagli ultimi tag; le versioni prima stanno nei tag e in `NOVITA.md`.
 
+## v0.2.40 · 17/12/2026
+/setup è in due tempi: prima le protezioni e un lavoro su un documento della persona, poi le domande facoltative. I permessi per chi scrive codice o ha un server suo si scelgono con `arturo aggiunte`. Le skill di grafica stanno in un plugin a parte, e Arturo da solo pesa circa 8 MB in meno.
+Dove: plugin firmato, tag v0.2.40 · grafica firmata, tag grafica-v0.2.40
+
 ## v0.2.39 · 16/12/2026
 Arturo legge solo il pezzo di file che gli serve e cambiare sessione costa meno; /fine salva le note senza chiedere il permesso; /aggiorna funziona anche con la sandbox accesa, dopo aver rilanciato /setup una volta; su Windows non si aprono più finestre di Terminale da sole.
 Dove: plugin firmato, tag v0.2.39

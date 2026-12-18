@@ -8,6 +8,8 @@ import type { EngineInterface, Register } from 'claude-code'
 import {
   ATTESA_CLEAR_MS,
   ATTESA_INIZIO_MS,
+  ATTESA_RIPRESA_MS,
+  CASELLA_RIAVVIO_MS,
   type Attesa,
   argomentiInizio,
   CONTROLLO_BOZZA_MS,
@@ -23,6 +25,12 @@ import {
   type FileMod,
   tettoGiri,
   domandaAperta,
+  idJob,
+  idSessione,
+  leggiRipresa,
+  RIAVVIO_SCADENZA_MS,
+  type Riavvio,
+  scriviRipresa,
   testoDomande,
   vediBozza,
   leggiArgomenti,
@@ -33,7 +41,7 @@ import {
   spenta,
   staScrivendo,
 } from './rotazione'
-import { type Avanti, type Evento, casa, configInUso, parteSpenta, stato } from '../parti'
+import { type Avanti, type Evento, casa, configInUso, parteSpenta, radiceCodice, stato } from '../parti'
 
 const CHIAVE_ULTIMA = 'ultima-rotazione'
 // i giri fatti dall'ultimo messaggio della persona (#6334)
@@ -92,6 +100,7 @@ export async function avvio($: EngineInterface, e: Evento<'session.start'>, next
     isDeferred: false,
   })
   nomeRegistrato = tool
+  if (interattiva) await riprendi($)
   return r
 }
 
@@ -163,15 +172,16 @@ export async function fineTurno($: EngineInterface, e: Evento<'turn.complete'>, 
   return r
 }
 
-async function avviaClear($: EngineInterface, rot: Rotazione, ora: number): Promise<void> {
+async function avviaClear($: EngineInterface, rot: Rotazione, ora: number, attesaMs = ATTESA_CLEAR_MS): Promise<void> {
   inCorso = rot
   nomePrima = await leggiNome($)
   await $.store.set(CHIAVE_ULTIMA, ora)
-  $.clock.after(ATTESA_CLEAR_MS, () => primoClear($, rot))
+  $.clock.after(attesaMs, () => primoClear($, rot))
+  if (rot.riavvio) return // il riavvio ha la sua scadenza, in lanciaRiavvio
   // Il 3/11 un /clear deciso non è partito (1 su 8): se dopo 5 s la sessione non si è chiusa,
   // un secondo tentativo, registrato.
   const attesa = inCorso
-  $.clock.after(ATTESA_CLEAR_MS + RIPROVA_CLEAR_MS, async () => {
+  $.clock.after(attesaMs + RIPROVA_CLEAR_MS, async () => {
     if (inCorso !== attesa || !attesa) return
     // La persona può aver cominciato a scrivere dopo la fine del turno: il secondo /clear
     // cancellerebbe la conversazione sotto le sue mani (finding 65).
@@ -200,7 +210,7 @@ async function primoClear($: EngineInterface, rot: Rotazione): Promise<void> {
   if (inCorso !== rot) return
   const box = await $.prompt.read().catch(() => ({ text: '' }))
   if (inCorso !== rot) return
-  if (!staScrivendo(box.text, bozzaDaRimettere)) return lanciaClear($)
+  if (!staScrivendo(box.text, bozzaDaRimettere)) return rot.riavvio ? lanciaRiavvio($, rot, rot.riavvio) : lanciaClear($)
   const ora = await $.clock.now()
   if (inCorso !== rot) return
   inCorso = undefined
@@ -212,6 +222,8 @@ async function primoClear($: EngineInterface, rot: Rotazione): Promise<void> {
 }
 
 function annullaClear($: EngineInterface, motivo: string): void {
+  // Col file vuoto lo script staccato non riavvia più (#7650).
+  if (inCorso?.riavvio) void scriviCompito($, inCorso.riavvio.id, '')
   inCorso = undefined
   bozzaDaRimettere = ''
   stato($, 'rotazione', undefined)
@@ -283,7 +295,9 @@ export const register: Register = on => {
     const r = leggiArgomenti(e)
     if (typeof r === 'string') return { deny: `rotazione: ${r}` }
     const cambiati = await cercaModCambiati($)
-    if (cambiati.length > 0) {
+    // In background la sessione si riavvia da sola, e il processo nuovo carica la versione nuova (#7650).
+    const riavvio = await cercaRiavvio($, cambiati.length > 0)
+    if (cambiati.length > 0 && !riavvio) {
       await registra($, `ruota: mod cambiati dopo l'avvio del processo (${cambiati.join(', ')}) → ferma`)
       stato($, 'rotazione', `rotazione ferma: riapri Claude Code (${cambiati.join(', ')} cambiato)`)
       $.ui.toast(`rotazione: ${cambiati.join(', ')} è cambiato a sessione aperta, riapri Claude Code`)
@@ -309,8 +323,14 @@ export const register: Register = on => {
           'riepilogo per la persona, cosa è fatto e il prossimo passo. Il conto riparte al suo prossimo messaggio.',
       }
     }
-    armata = r
+    armata = riavvio ? { ...r, riavvio } : r
     stato($, 'rotazione', `rotazione pronta: a fine turno riparto da "${r.compito}"`)
+    if (riavvio)
+      return {
+        result:
+          `Rotazione armata: Arturo è aggiornato, quindi a fine turno la sessione si riavvia da sola, poi /inizio ${argomentiInizio(r)}. ` +
+          'Chiudi il turno ora, senza chiedere alla persona di riaprire Claude Code.',
+      }
     return { result: `Rotazione armata: a fine turno /clear, poi /inizio ${argomentiInizio(r)}. Chiudi il turno ora.` }
   })
 }
@@ -320,6 +340,10 @@ export async function fineSessione($: EngineInterface, e: Evento<'session.end'>,
   if (await parteSpenta($, 'rotazione')) return next(e)
   const r = await next(e)
   if (e.reason !== 'clear' || !inCorso) return r
+  if (inCorso.riavvio) {
+    annullaClear($, '/clear scritto a mano: riavvio annullato')
+    return r
+  }
   const rot = inCorso
   inCorso = undefined
   // la riga "rotazione pronta" della sessione vecchia resterebbe sotto il prompt
@@ -346,6 +370,90 @@ async function registra($: EngineInterface, riga: string): Promise<void> {
     await $.fs.write(f, righe.join('\n') + '\n')
   } catch {
     // il registro non deve mai fermare la rotazione
+  }
+}
+
+async function scriviCompito($: EngineInterface, id: string, testo: string): Promise<void> {
+  const radice = await configInUso($, await casa($))
+  if (!radice) throw new Error('cartella della config non trovata')
+  await $.fs.write(`${radice}/cache/rotazione-riavvio-${id}.json`, testo)
+}
+
+// Uno script di Arturo, col primo Python che parte.
+async function script($: EngineInterface, argomenti: string[]): Promise<string | undefined> {
+  const file = `${radiceCodice($.plugin.root)}/bin/riavvia-sessione.py`
+  for (const py of ['python3', 'python']) {
+    const r = await $.process.run([py, file, ...argomenti], { timeoutMs: 30_000 }).catch(() => undefined)
+    if (r?.exitCode === 0) return r.stdout
+  }
+  return undefined
+}
+
+// Il job da riavviare, se questa è una sessione in background e c'è un motivo: un mod cambiato sotto il processo
+// (`cambiato`), o un rilascio pronto che aspetta una chiusura vera. Un errore vale come no.
+async function cercaRiavvio($: EngineInterface, cambiato: boolean): Promise<Riavvio | undefined> {
+  try {
+    const id = idJob(await $.env.get('CLAUDE_JOB_DIR').catch(() => undefined))
+    if (!id) return undefined
+    const sessione = idSessione((await $.session.info()).transcriptPath)
+    if (!sessione) return undefined
+    const esito = JSON.parse((await script($, ['controlla', id, sessione])) ?? '{}') as { puo?: unknown; pronto?: unknown }
+    await registra($, `riavvio: cambiato=${cambiato} puo=${esito.puo === true} pronto=${esito.pronto === true}`)
+    return esito.puo === true && (cambiato || esito.pronto === true) ? { id, sessione } : undefined
+  } catch {
+    return undefined
+  }
+}
+
+async function lanciaRiavvio($: EngineInterface, rot: Rotazione, riavvio: Riavvio): Promise<void> {
+  try {
+    await scriviCompito($, riavvio.id, scriviRipresa(rot, bozzaDaRimettere, await $.clock.now()))
+    if (inCorso !== rot) return scriviCompito($, riavvio.id, '')
+    stato($, 'rotazione', 'rotazione: mi riavvio con la versione nuova di Arturo')
+    if ((await script($, ['avvia', riavvio.id, riavvio.sessione])) === undefined) throw new Error('lo script non parte')
+    await registra($, `riavvio: lanciato su ${riavvio.id}`)
+    sorvegliaCasella($, rot)
+    $.clock.after(RIAVVIO_SCADENZA_MS, async () => {
+      if (inCorso !== rot) return
+      annullaClear($, `il riavvio non è partito: chiudi e riapri Claude Code, poi /inizio ${rot.progetto}`)
+      await registra($, 'riavvio: la sessione è ancora aperta dopo la scadenza → annullato')
+    })
+  } catch (err) {
+    await registra($, `riavvio: fallito ${String(err)}`)
+    if (inCorso === rot) annullaClear($, `il riavvio non è partito: chiudi e riapri Claude Code, poi /inizio ${rot.progetto}`)
+  }
+}
+
+// Installare il rilascio può prendere un minuto: chi comincia a scrivere in quel tempo ferma il riavvio, che
+// cancellerebbe il testo non inviato.
+function sorvegliaCasella($: EngineInterface, rot: Rotazione): void {
+  $.clock.after(CASELLA_RIAVVIO_MS, async () => {
+    if (inCorso !== rot) return
+    const box = await $.prompt.read().catch(() => ({ text: '' }))
+    if (inCorso !== rot) return
+    if (!staScrivendo(box.text, bozzaDaRimettere)) return sorvegliaCasella($, rot)
+    annullaClear($, 'stai scrivendo: riavvio annullato')
+    await registra($, 'riavvio: testo nella casella → annullato')
+  })
+}
+
+// Nel processo nuovo: il compito lasciato da quello di prima, una volta sola, poi il giro di sempre (/clear, /inizio).
+async function riprendi($: EngineInterface): Promise<void> {
+  try {
+    const id = idJob(await $.env.get('CLAUDE_JOB_DIR').catch(() => undefined))
+    if (!id || inCorso || armata) return
+    const radice = await configInUso($, await casa($))
+    const testo = await $.fs.read(`${radice}/cache/rotazione-riavvio-${id}.json`).catch(() => '')
+    if (typeof testo !== 'string' || testo.trim() === '') return
+    await scriviCompito($, id, '')
+    const ora = await $.clock.now()
+    const ripresa = leggiRipresa(testo, ora)
+    await registra($, `riavvio: processo nuovo, ${ripresa ? 'riprendo il compito' : 'compito scaduto o rotto'}`)
+    if (!ripresa) return
+    bozzaDaRimettere = ripresa.bozza
+    await avviaClear($, ripresa.rot, ora, ATTESA_RIPRESA_MS)
+  } catch (err) {
+    await registra($, `riavvio: ripresa fallita ${String(err)}`)
   }
 }
 
