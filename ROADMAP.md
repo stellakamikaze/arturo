@@ -265,6 +265,7 @@ Queste voci aspettano una scelta di chi mantiene Arturo. Il lavoro collegato par
 
 ## Uscito di recente
 
+- 18 dicembre 2026, versione 0.2.41: dopo un aggiornamento una sessione in background si riavvia da sola e riprende il lavoro, su Mac e Linux. Se una regola che hai accettato non basta, Arturo se ne accorge e ti propone un testo più chiaro o un controllo.
 - 17 dicembre 2026, versione 0.2.40: `/setup` è in due tempi, con le protezioni e un lavoro su un tuo documento prima delle altre domande. I permessi per chi scrive codice, quelli per chi ha un server suo e le skill per diagrammi e figure diventano aggiunte, che scegli tu.
 - 16 dicembre 2026, versione 0.2.39: Arturo legge solo il pezzo di file che gli serve, cambiare sessione costa meno, e con la sandbox accesa `/aggiorna` funziona e `/fine` non si ferma.
 - 16 dicembre 2026, versione 0.2.38: Arturo salva la sessione prima che Claude Code la riassuma, controlla se una cosa è già fatta prima di chiedertela, e ritrova handoff e todo di un progetto col punto nel nome.
