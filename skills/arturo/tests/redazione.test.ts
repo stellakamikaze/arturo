@@ -174,6 +174,33 @@ describe('redigi', () => {
     expect(text.includes(CRED)).toBe(false)
     expect(text).toContain('[REDATTO:generic-secret')
   })
+
+  // Segnalazione n. 158: nel base64 di un docx BSA… compare per caso, e la sigla rompeva il file da caricare.
+  const BRAVE = 'BSA' + 'q'.repeat(12)
+  const BLOCCO = 'UEsDBBQABgAI+/'.repeat(20)
+
+  test('n. 158: un blocco base64 lungo e continuo passa intero', async () => {
+    for (const src of [`${BLOCCO}${BRAVE}/${BLOCCO}==`, `{"base64Content":"${BLOCCO}${BRAVE}"}`, `${BRAVE}+${BLOCCO}`]) {
+      const { text, count } = await redigi(src)
+      expect(text).toBe(src)
+      expect(count).toBe(0)
+    }
+  })
+
+  test('n. 158: fuori dal blocco, o in un pezzo corto, la chiave resta redatta', async () => {
+    for (const src of [`${BLOCCO}== ${BRAVE}`, `${BLOCCO}\n${BRAVE}\n${BLOCCO}`, `chiave=${BRAVE}`, `abc/${BRAVE}`]) {
+      const { text, count } = await redigi(src)
+      expect(text.includes(BRAVE)).toBe(false)
+      expect(text).toContain('[REDATTO:brave-key len=15 ')
+      expect(count).toBe(1)
+    }
+  })
+
+  test('n. 158: un token lungo dopo il nome della chiave resta redatto', async () => {
+    const { text } = await redigi(`token: ${BLOCCO}`)
+    expect(text.includes(BLOCCO)).toBe(false)
+    expect(text).toContain('token: [REDATTO:generic-secret')
+  })
 })
 
 // Revisione del 4/12/2026: un Read esente non passa dalla redazione. Il nome di una cartella di fixture seguito

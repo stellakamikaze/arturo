@@ -56,6 +56,21 @@ async function replaceAsync(text: string, modello: RegExp, fn: (m: RegExpExecArr
 
 const INTERPOLAZIONE = /^(?:\$\{[^}]*\}|\$[A-Za-z_][A-Za-z0-9_]*|%s|\{[^}]*\})$/
 
+// Nel base64 di un file una forma di soli caratteri base64 (BSA…, AKIA…, AIza…) compare per caso, e la sigla
+// rompeva il file da caricare (segnalazione n. 158). Da 200 caratteri di fila in su è un blocco di dati: le
+// chiavi di quelle forme sono molto più corte. Le forme con un trattino, un punto o il nome della chiave restano.
+const BLOCCO_BASE64 = 200
+const SOLO_BASE64 = /^[A-Za-z0-9+/]+$/
+
+function nelBase64(m: RegExpExecArray): boolean {
+  if (!SOLO_BASE64.test(m[0])) return false
+  let da = m.index
+  let a = da + m[0].length
+  while (a - da < BLOCCO_BASE64 && SOLO_BASE64.test(m.input.charAt(da - 1))) da -= 1
+  while (a - da < BLOCCO_BASE64 && SOLO_BASE64.test(m.input.charAt(a))) a += 1
+  return a - da >= BLOCCO_BASE64
+}
+
 export async function redigi(text: string): Promise<{ text: string; count: number }> {
   let count = 0
   // I link presigned escono dal testo prima delle regole e rientrano alla fine (patterns.ts, PRESIGNED).
@@ -71,6 +86,7 @@ export async function redigi(text: string): Promise<{ text: string; count: numbe
   })
   for (const [re, tipo] of PATTERNS) {
     out = await replaceAsync(out, re, async m => {
+      if (nelBase64(m)) return m[0]
       count += 1
       // Col gruppo resta il nome della chiave: la sigla prende solo il valore, che sta in fondo al match.
       const valore = m[1]
