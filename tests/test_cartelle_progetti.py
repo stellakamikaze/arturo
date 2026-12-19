@@ -171,6 +171,18 @@ def cp06(repo: Path) -> None:
         r = lab.run([BASH, str(repo / "bin" / "sync-progetti.sh")])
         mancanti = [n for n in ("sito-rossi", "deck", "rimasto") if f"--- {n} ---" not in r.stdout]
         assert r.returncode == 0 and not mancanti, f"CP06 sync-progetti salta {mancanti}: {esito(r)}"
+        if os.name == "nt":
+            return  # qui Python chiude già le righe con CR LF: il giro sopra l'ha provato
+        # un Python che chiude le righe con CR LF, come su Windows (gate del 19/12/2026: nessun repository trovato)
+        finto = lab.tmp / "bin-crlf"
+        finto.mkdir()
+        (finto / "python3").write_text(f"#!/bin/sh\n{sys.executable!r} \"$@\" | awk '{{printf \"%s\\r\\n\", $0}}'\n", encoding="utf-8")
+        (finto / "python3").chmod(0o755)
+        env = dict(lab.env(), PATH=str(finto) + os.pathsep + os.environ.get("PATH", ""))
+        r = subprocess.run([BASH, str(repo / "bin" / "sync-progetti.sh")], cwd=str(lab.home), env=env, capture_output=True,
+                           text=True, encoding="utf-8", errors="replace", timeout=120)
+        mancanti = [n for n in ("sito-rossi", "deck", "rimasto") if f"--- {n} ---" not in r.stdout]
+        assert r.returncode == 0 and not mancanti, f"CP06 con le righe chiuse da CR LF sync-progetti salta {mancanti}: {esito(r)}"
     con_lab(repo, prova)
 
 
