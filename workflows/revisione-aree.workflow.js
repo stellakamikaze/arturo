@@ -20,7 +20,7 @@ export const meta = {
 
 // args arriva come oggetto. Un lancio sbagliato lo passa come stringa JSON: senza questa lettura ogni args.x è
 // undefined e la run gira per decine di minuti sui valori di ripiego, senza dirlo.
-const leggiArgs = (grezzo, obbligatori) => {
+const leggiArgs = (grezzo, obbligatori, facoltativi) => {
   let a = grezzo
   if (typeof a === 'string') {
     try { a = JSON.parse(a) } catch (errore) { throw new Error('args è una stringa che non è JSON: passalo come oggetto') }
@@ -28,6 +28,11 @@ const leggiArgs = (grezzo, obbligatori) => {
   if (!a || typeof a !== 'object' || Array.isArray(a)) throw new Error(`args richiesto: un oggetto con ${obbligatori.join(', ')}`)
   const mancano = obbligatori.filter(k => a[k] === undefined || a[k] === null || a[k] === '' || (Array.isArray(a[k]) && !a[k].length))
   if (mancano.length) throw new Error(`args: manca ${mancano.join(', ')}`)
+  // Una chiave facoltativa scritta male girava sui valori di ripiego senza dirlo: "vincoli_in_più" toglieva i
+  // divieti in più da ogni prompt, "revisori: true" lasciava il revisore spento (revisione del 19/12/2026).
+  const ammesse = [...obbligatori, ...(facoltativi || [])]
+  const ignote = facoltativi ? Object.keys(a).filter(k => !ammesse.includes(k)) : []
+  if (ignote.length) throw new Error(`args: chiave sconosciuta ${ignote.join(', ')}. Le chiavi sono ${ammesse.join(', ')}`)
   return a
 }
 
@@ -64,6 +69,7 @@ const VINCOLI = {
 }
 const vincoli = (nome, inPiu) => {
   if (!VINCOLI[nome]) throw new Error(`vincoli "${nome}" non esiste: scegli fra ${Object.keys(VINCOLI).join(', ')}`)
+  if (inPiu !== undefined && inPiu !== null && !Array.isArray(inPiu)) throw new Error('vincoli_in_piu: una lista di righe, non una stringa')
   return ['VINCOLI, senza eccezioni', ...[...VINCOLI[nome], ...(inPiu || [])].map(riga => `- ${riga}`)].join('\n')
 }
 
@@ -134,7 +140,8 @@ ${JSON.stringify(rilievi, null, 1)}`
 //   modello: 'opus',                         solo se serve un modello diverso da quello della sessione
 //   agenti: {revisore, scettico, critico},   tipo di agente per ruolo, per esempio 'arturo:bug-finder'
 // }
-const A = leggiArgs(args, ['radice', 'aree'])
+const A = leggiArgs(args, ['radice', 'aree'],
+  ['cosa', 'commit', 'data', 'vincoli', 'vincoli_in_piu', 'digest', 'prove', 'soglia', 'verifica', 'massimo_rilievi', 'tetto', 'critico', 'modello', 'agenti'])
 if (!Array.isArray(A.aree)) throw new Error('args.aree: una lista di {chiave, prompt, percorsi?}')
 A.aree.forEach((a, i) => { if (!a || !a.chiave || !a.prompt) throw new Error(`args.aree[${i}]: servono chiave e prompt`) })
 const CHIAVI = A.aree.map(a => a.chiave)

@@ -3,8 +3,8 @@
 
 WS01 i blocchi comuni dentro i workflow sono uguali a shared/workflow/comuni.js; i vincoli sono quattro, ognuno sotto
      le 15 righe; i workflow stanno al primo livello di workflows/ col nome nel campo meta.
-WS02 revisione-aree legge args anche come stringa; senza radice o aree, con due chiavi uguali o vincoli sbagliati si
-     ferma prima di lanciare agenti.
+WS02 revisione-aree legge args anche come stringa; senza radice o aree, con due chiavi uguali, vincoli sbagliati o una
+     chiave sconosciuta si ferma prima di lanciare agenti.
 WS03 revisione-aree, uno scettico per area: i vincoli stanno in ogni prompt, scettico e critico compresi; gli id li dà
      il workflow; un verdetto che manca vale non-verificato, mai smentito; i doppioni si tolgono; l'uscita ha la forma
      arturo-rilievi/1.
@@ -12,17 +12,23 @@ WS04 sotto la soglia un rilievo non va allo scettico e resta non-verificato.
 WS05 il tetto: troppo basso ferma il lancio; a lotti taglia un poco a ogni area, mai un'area intera, e lo dice.
 WS06 un revisore, uno scettico o il critico che cade si vede nella copertura e non ferma gli altri.
 WS07 correzione-rilievi rifiuta un referto di forma diversa, un id sconosciuto o in due gruppi, due gruppi sullo stesso
-     file, una cartella dentro Documenti: sempre prima di lanciare agenti.
+     file, una cartella dentro Documenti, una chiave sconosciuta: sempre prima di lanciare agenti.
 WS08 i due workflow in fila: ogni rilievo di un gruppo esce con un esito; fatto senza commit e nessun esito diventano
      bloccato; un verdetto smentito non arriva al correttore; il revisore legge solo i fatti; la PR non si unisce.
-WS09 con isolamento worktree ogni correttore ha la sua copia e la chiusura sblocca ed elenca le copie.
+     Col clone ogni comando porta la sua cartella, le prove hanno il percorso dalla radice della copia, e un revisore
+     o un correttore che cade o getta un errore non fa sparire commit, percorso ed esiti.
+WS09 con isolamento worktree ogni correttore ha la sua copia, il revisore legge i commit senza -C, e la chiusura
+     elenca e sblocca le copie: è fatta solo se ogni ramo corretto ha la sua copia, sbloccata.
+WS10 il pacchetto del plugin porta workflows/ e shared/: senza, i due nomi non arrivano a chi usa Arturo.
 
 --allinea riscrive i blocchi comuni dentro i workflow da shared/workflow/comuni.js.
 --avvelena rompe una regola alla volta su una copia: ogni veleno deve far rosso il suo caso.
+--solo WS05 lancia un caso solo. --baseline-ref è la controprova del gate: sulla base ogni caso è rosso.
 """
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import shutil
 import subprocess
@@ -36,6 +42,7 @@ REVISIONE = "workflows/revisione-aree.workflow.js"
 CORREZIONE = "workflows/correzione-rilievi.workflow.js"
 SCHELETRO = "shared/workflow/scheletro.workflow.js"
 MOTORE = "tests/workflow_finto.mjs"
+IMPACCHETTA = "bin/impacchetta.py"
 CON_COMUNI = (REVISIONE, CORREZIONE, SCHELETRO)
 APRE, CHIUDE = "// >>> comuni\n", "// <<< comuni\n"
 
@@ -115,7 +122,8 @@ def ws02(repo: Path) -> None:
     assert not oggetto["errore"] and oggetto["risultato"] == stringa["risultato"], f"WS02 args come stringa: {stringa['errore']}"
     for args, atteso in ((None, "args richiesto"), ({"aree": DUE_AREE}, "manca radice"), ({"radice": "/r", "aree": []}, "manca aree"),
                          (dict(BASE, aree=DUE_AREE + [DUE_AREE[0]]), "stessa chiave"), (dict(BASE, vincoli="boh"), "non esiste"),
-                         (dict(BASE, vincoli="correzione"), "sono di correzione-rilievi"), ("{rotto", "non è JSON")):
+                         (dict(BASE, vincoli="correzione"), "sono di correzione-rilievi"), ("{rotto", "non è JSON"),
+                         (dict(BASE, critica=False), "chiave sconosciuta critica")):
         letto = gira(repo, REVISIONE, args, risposte_area())
         assert atteso in letto["errore"] and not letto["chiamate"], f"WS02 {atteso!r}: {letto['errore']!r}, {len(letto['chiamate'])} agenti"
 
@@ -209,6 +217,11 @@ def ws07(repo: Path) -> None:
         ({k: v for k, v in base.items() if k != "cartella"}, "args.cartella richiesta"),
         (dict(base, tetto=1), "tetto 1"),
         ({k: v for k, v in base.items() if k != "base"}, "manca base"),
+        (dict(base, revisori=True), "chiave sconosciuta revisori"),
+        (dict(base, gate_dove="agent"), "args.gate_dove"),
+        (dict(base, verdetti="confermato"), "args.verdetti"),
+        (dict(base, vincoli_in_piu="una riga sola"), "vincoli_in_piu: una lista"),
+        (dict(base, gruppi=[gruppi[0], dict(gruppi[1], file=["/r/hooks/a.py"])]), "toccano lo stesso file"),
     )
     for args, atteso in casi:
         letto = gira(repo, CORREZIONE, args, [{"etichetta": ".", "risposta": {"correttore": {}}}])
@@ -231,9 +244,17 @@ def ws08(repo: Path) -> None:
     assert sorted(chiamate) == ["fix:due", "fix:uno", "rev:uno"], f"WS08 agenti: {sorted(chiamate)}"
     correttore = chiamate["fix:uno"]["prompt"]
     regole = motore(repo, "--comuni", str(repo / COMUNI))["testo"]["correzione"]
-    assert regole in correttore and "git clone --reference /repo --dissociate --branch dev" in correttore and "/tmp/cloni/uno" in correttore \
-        and "checkout -b correzione/uno" in correttore and "Non unirla" in correttore and "python3 t.py" in correttore \
+    assert regole in correttore and "git -C /repo rev-parse --path-format=absolute --git-common-dir" in correttore \
+        and "git clone --reference-if-able <la cartella" in correttore and "--dissociate --branch dev" in correttore \
+        and "git -C /tmp/cloni/uno checkout -b correzione/uno" in correttore and "Non unirla" in correttore \
         and "Non lanciare il gate" in correttore and '"proposta": "stretta"' in correttore, "WS08 il prompt del correttore"
+    assert "cd /tmp/cloni/uno && python3 t.py" in correttore and "git -C /tmp/cloni/uno push -u origin correzione/uno" in correttore \
+        and "cd /tmp/cloni/uno && gh pr create --base dev --head correzione/uno --title" in correttore, "WS08 un comando senza la cartella del clone"
+    assert '"file": "a.py"' in correttore and '"file": "/r/' not in correttore and "merge-base --is-ancestor abc1234 HEAD" in correttore, \
+        "WS08 la prova non ha il percorso dalla radice della copia, o manca il controllo del commit rivisto"
+    revisore = chiamate["rev:uno"]["prompt"]
+    assert "git -C /tmp/cloni/uno show <commit>" in revisore and "funziona come prima" in revisore and '"file": "a.py"' in revisore \
+        and '"file": "/r/' not in revisore and "Non aprirlo in /r" in revisore, "WS08 il prompt del revisore"
     assert '"id": "a-2"' not in correttore, "WS08 un rilievo smentito arriva al correttore"
     assert '"id": "a-1"' in chiamate["rev:uno"]["prompt"] and '"id": "d-1"' not in chiamate["rev:uno"]["prompt"], "WS08 il revisore non legge i soli fatti"
     per_id = {e["id"]: e for e in esito["esiti"]}
@@ -245,32 +266,67 @@ def ws08(repo: Path) -> None:
     assert per_id["b-2"]["esito"] == "bloccato" and per_id["b-2"]["motivo"] == "il correttore è caduto", f"WS08 b-2: {per_id['b-2']}"
     assert esito["forma"] == "arturo-correzioni/1" and esito["conteggi"] == {"fatto": 1, "saltato": 1, "bloccato": 3} \
         and esito["fuori_dai_gruppi"] == ["a-3", "critico-1"], f"WS08 testata: {esito['conteggi']} {esito['fuori_dai_gruppi']}"
-    assert esito["gruppi"][0]["da_lanciare"] == ["cd /tmp/cloni/uno && bash gate.sh"] and esito["chiusura"] == {"copie": [], "fatta": True}, \
+    assert esito["gruppi"][0]["da_lanciare"] == ["cd /tmp/cloni/uno && bash gate.sh"] and esito["chiusura"] == {"copie": [], "fatta": True, "da_sbloccare": []}, \
         f"WS08 gate nel main o chiusura: {esito['gruppi'][0]} {esito['chiusura']}"
     senza_pr = gira(repo, CORREZIONE, dict(args, pr=False, revisore=False, gate_dove="agente"), risposte)
     prompt = next(c for c in senza_pr["chiamate"] if c["label"] == "fix:uno")["prompt"]
-    assert "Non mandare il ramo" in prompt and "gh pr create" not in prompt and "Lancia il gate: bash gate.sh" in prompt \
+    assert "Non mandare il ramo" in prompt and "gh pr create" not in prompt and "Lancia il gate: cd /tmp/cloni/uno && bash gate.sh" in prompt \
         and [c["label"] for c in senza_pr["chiamate"]] == ["fix:uno", "fix:due"] and senza_pr["risultato"]["gruppi"][0]["da_lanciare"] == [], \
         "WS08 senza PR, senza revisore, col gate all'agente"
+    # Il revisore che cade o getta un errore: il lavoro del correttore resta, e il rilievo dice che il controllo manca.
+    for risposta, atteso in ((None, "il revisore è caduto"), ({"getta": "tetto di token"}, "ha gettato un errore: tetto di token")):
+        senza = gira(repo, CORREZIONE, args, risposte[:2] + [{"etichetta": "^rev:uno$", "risposta": risposta}])
+        a1 = next(e for e in senza["risultato"]["esiti"] if e["id"] == "a-1")
+        assert a1["esito"] == "fatto" and a1["commit"] and a1["revisore"] == "caduto" and atteso in a1["motivo_revisore"], f"WS08 revisore {atteso}: {a1}"
+        assert senza["risultato"]["gruppi"][0]["percorso"] == "/tmp/cloni/uno" and senza["risultato"]["gruppi"][0]["da_lanciare"] \
+            and any("restano senza controllo" in r for r in senza["registro"]), f"WS08 revisore {atteso}: {senza['risultato']['gruppi'][0]} {senza['registro']}"
+    getta = gira(repo, CORREZIONE, args, [{"etichetta": "^fix:uno$", "risposta": {"getta": "boom"}}] + risposte[1:])
+    per_id = {e["id"]: e for e in getta["risultato"]["esiti"]}
+    assert not getta["errore"] and [per_id[i]["esito"] for i in ("a-1", "d-1", "e-1", "a-2")] == ["bloccato"] * 3 + ["saltato"] \
+        and per_id["a-1"]["motivo"] == "il correttore è caduto" and any("ha gettato un errore: boom" in r for r in getta["registro"]) \
+        and getta["risultato"]["gruppi"][0]["da_lanciare"] == [], f"WS08 correttore che getta: {getta['errore']} {per_id}"
 
 
 def ws09(repo: Path) -> None:
     buono = referto(repo)
-    args = {"referto": buono, "gruppi": [{"chiave": "uno", "rilievi": ["a-1"], "file": ["hooks"]}], "repo": "/repo", "base": "dev", "isolamento": "worktree"}
+    args = {"referto": buono, "gruppi": [{"chiave": "uno", "rilievi": ["a-1"], "file": ["hooks"]}], "repo": "/repo", "base": "dev", "isolamento": "worktree",
+            "banco": "python3 t.py"}
     copie = {"copie": [{"percorso": "/repo/.claude/worktrees/x", "ramo": "correzione/uno", "sbloccata": True}]}
     letto = gira(repo, CORREZIONE, args, [{"etichetta": "^fix:", "risposta": {"correttore": {"ramo": "correzione/uno"}}}, {"etichetta": "^chiusura$", "risposta": copie}])
     assert not letto["errore"], f"WS09 {letto['errore']}"
     chiamate = {c["label"]: c for c in letto["chiamate"]}
-    assert chiamate["fix:uno"]["isolation"] == "worktree" and "git clone" not in chiamate["fix:uno"]["prompt"], "WS09 il correttore senza la sua copia di lavoro"
-    assert "worktree unlock" in chiamate["chiusura"]["prompt"] and "correzione/uno" in chiamate["chiusura"]["prompt"] and not chiamate["chiusura"]["isolation"], \
-        "WS09 il prompt della chiusura"
-    assert letto["risultato"]["chiusura"] == dict(copie, fatta=True), f"WS09 chiusura: {letto['risultato']['chiusura']}"
+    assert chiamate["fix:uno"]["isolation"] == "worktree" and "git clone" not in chiamate["fix:uno"]["prompt"] \
+        and "meno di 60 secondi: python3 t.py" in chiamate["fix:uno"]["prompt"] and "git -C" not in chiamate["fix:uno"]["prompt"], \
+        "WS09 il correttore senza la sua copia di lavoro, o con un comando che esce dalla copia"
+    chiude = chiamate["chiusura"]["prompt"]
+    assert "git worktree unlock <percorso>" in chiude and "correzione/uno" in chiude and not chiamate["chiusura"]["isolation"] \
+        and "Fanno eccezione git worktree list e git worktree unlock" in chiude and "git worktree list --porcelain, senza -C" in chiude \
+        and "git -C" not in chiude, "WS09 il prompt della chiusura"
+    assert letto["risultato"]["chiusura"] == dict(copie, fatta=True, da_sbloccare=[]), f"WS09 chiusura: {letto['risultato']['chiusura']}"
+    col_revisore = gira(repo, CORREZIONE, dict(args, revisore=True), [{"etichetta": "^fix:", "risposta": {"correttore": {"ramo": "correzione/uno"}}},
+                                                                  {"etichetta": "^rev:", "risposta": {"controllo": {}}}, {"etichetta": "^chiusura$", "risposta": copie}])
+    rilegge = next(c for c in col_revisore["chiamate"] if c["label"] == "rev:uno")["prompt"]
+    assert "git show <commit>" in rilegge and "git -C" not in rilegge and col_revisore["risultato"]["esiti"][0]["revisore"] == "conferma", \
+        "WS09 il revisore entra nella copia di un altro agente"
+    bloccata = {"copie": [{"percorso": "/repo/.claude/worktrees/x", "ramo": "refs/heads/correzione/uno", "sbloccata": False}]}
+    for risposta, atteso, riga in ((bloccata, ["/repo/.claude/worktrees/x"], "ancora bloccate"), ({"copie": []}, [], "nessuna copia di lavoro trovata")):
+        resta = gira(repo, CORREZIONE, args, [{"etichetta": "^fix:", "risposta": {"correttore": {"ramo": "correzione/uno"}}}, {"etichetta": "^chiusura$", "risposta": risposta}])
+        assert resta["risultato"]["chiusura"]["fatta"] is False and resta["risultato"]["chiusura"]["da_sbloccare"] == atteso \
+            and any(riga in r for r in resta["registro"]), f"WS09 chiusura data per fatta: {resta['risultato']['chiusura']} {resta['registro']}"
     caduta = gira(repo, CORREZIONE, args, [{"etichetta": "^fix:", "risposta": {"correttore": {}}}, {"etichetta": "^chiusura$", "risposta": None}])
-    assert caduta["risultato"]["chiusura"] == {"copie": [], "fatta": False} and any("restano bloccate" in r for r in caduta["registro"]), \
+    assert caduta["risultato"]["chiusura"] == {"copie": [], "fatta": False, "da_sbloccare": []} and any("restano bloccate" in r for r in caduta["registro"]), \
         f"WS09 chiusura caduta: {caduta['risultato']['chiusura']}"
 
 
-CASI = {"WS01": ws01, "WS02": ws02, "WS03": ws03, "WS04": ws04, "WS05": ws05, "WS06": ws06, "WS07": ws07, "WS08": ws08, "WS09": ws09}
+def ws10(repo: Path) -> None:
+    albero = ast.parse((repo / IMPACCHETTA).read_text(encoding="utf-8"))
+    cartelle = next((ast.literal_eval(n.value) for n in albero.body if isinstance(n, ast.Assign)
+                     and any(getattr(t, "id", "") == "CARTELLE" for t in n.targets)), [])
+    assert "workflows" in cartelle and "shared" in cartelle, f"WS10 CARTELLE di {IMPACCHETTA} senza workflows o shared: {cartelle}"
+
+
+CASI = {"WS01": ws01, "WS02": ws02, "WS03": ws03, "WS04": ws04, "WS05": ws05, "WS06": ws06, "WS07": ws07, "WS08": ws08, "WS09": ws09,
+        "WS10": ws10}
 # (caso, file, riga giusta, riga rotta)
 VELENI = [
     ("WS01", COMUNI, "un agente fermo da 180 secondi viene chiuso", "un agente fermo da 181 secondi viene chiuso"),
@@ -288,11 +344,23 @@ VELENI = [
     ("WS07", CORREZIONE, "if (a === b || a.startsWith(`${b}/`) || b.startsWith(`${a}/`)) throw", "if (false) throw"),
     ("WS07", CORREZIONE, "if (DOVE.has(id)) throw", "if (false) throw"),
     ("WS08", CORREZIONE, "if (e.esito === 'fatto' && !e.commit) return", "if (false) return"),
-    ("WS08", CORREZIONE, "const scelti = tutti.filter(r => DA_CORREGGERE.includes(r.verdetto))", "const scelti = tutti"),
+    ("WS02", REVISIONE, "  if (ignote.length) throw", "  if (false) throw"),
+    ("WS07", CORREZIONE, "  if (ignote.length) throw", "  if (false) throw"),
+    ("WS07", CORREZIONE, "const GRUPPI = A.gruppi.map(g => ({ ...g, file: g.file.map(relativo) }))", "const GRUPPI = A.gruppi"),
+    ("WS08", CORREZIONE, "    scelti: tutti.filter(r => DA_CORREGGERE.includes(r.verdetto)),", "    scelti: tutti,"),
+    ("WS08", CORREZIONE, "const qui = (g) => ISOLA === 'clone' ? `cd ${copiaDi(g)} && ` : ''", "const qui = (g) => ''"),
+    ("WS08", CORREZIONE, "  git clone --reference-if-able <la cartella stampata dal secondo comando> --dissociate", "  git clone --reference ${A.repo} --dissociate"),
+    ("WS08", CORREZIONE, "const provaDi = (r) => ({ ...r.prova, file: relativo(r.prova.file) })", "const provaDi = (r) => r.prova"),
+    ("WS08", CORREZIONE, "      .catch(errore => { gettato = errore.message || 'errore'; return null })\n", ""),
+    ("WS08", CORREZIONE, "      .catch(errore => { log(`ATTENZIONE: gruppo ${g.chiave}: il correttore ha gettato un errore: ${errore.message}`); return null })\n", ""),
+    ("WS09", CORREZIONE, "'Fanno eccezione git worktree list e git worktree unlock: il secondo", "'Fa eccezione git worktree unlock: il secondo"),
+    ("WS09", CORREZIONE, "fatta: !!reso && !senzaCopia.length && !daSbloccare.length", "fatta: !!reso"),
+    ("WS09", CORREZIONE, "  const mostra = ISOLA === 'clone' ? `git -C ${percorso} show` : 'git show'", "  const mostra = `git -C ${percorso} show`"),
     ("WS08", CORREZIONE, "const fatti = lavoro.esiti.filter(e => e.esito === 'fatto')", "const fatti = lavoro.esiti"),
     ("WS09", CORREZIONE, "...(ISOLA === 'worktree' ? { isolation: 'worktree' } : {}) }))", "}))"),
+    ("WS10", IMPACCHETTA, '            "workflows"]\n', '            ]\n'),
 ]
-COPIATI = (COMUNI, REVISIONE, CORREZIONE, SCHELETRO, MOTORE)
+COPIATI = (COMUNI, REVISIONE, CORREZIONE, SCHELETRO, MOTORE, IMPACCHETTA)
 
 
 def prova(repo: Path, solo: Optional[str] = None) -> List[str]:
@@ -311,6 +379,13 @@ def prova(repo: Path, solo: Optional[str] = None) -> List[str]:
 
 def avvelena(repo: Path) -> int:
     testi: Dict[str, str] = {f: (repo / f).read_text(encoding="utf-8") for f in COPIATI if (repo / f).is_file()}
+    # Un caso già rosso farebbe rosso ogni suo veleno, e il veleno non direbbe più niente.
+    gia_rossi = prova(repo)
+    if gia_rossi:
+        for r in gia_rossi:
+            print("FAIL", r)
+        print("VELENO INERTE il banco è rosso senza veleno: prima va fatto verde")
+        return 1
     inerti = []
     for codice, file, giusta, rotta in VELENI:
         if testi[file].count(giusta) != 1:
@@ -335,7 +410,8 @@ def main() -> int:
             flusso.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser()
     parser.add_argument("--repo", default=str(Path(__file__).resolve().parents[1]))
-    parser.add_argument("--baseline-ref")
+    parser.add_argument("--baseline-ref", help="controprova: sulla base senza workflows/ e shared/workflow/ ogni caso è rosso")
+    parser.add_argument("--solo", help="un caso, per esempio WS05")
     parser.add_argument("--avvelena", action="store_true")
     parser.add_argument("--allinea", action="store_true")
     a = parser.parse_args()
@@ -344,10 +420,20 @@ def main() -> int:
         return allinea(repo)
     if a.avvelena:
         return avvelena(repo)
-    rossi = prova(repo)
+    solo = a.solo.upper() if a.solo else None
+    if solo and solo not in CASI:
+        print(f"FAIL --solo {a.solo}: i casi sono {', '.join(CASI)}")
+        return 2
+    rossi = prova(repo, solo)
+    if a.baseline_ref:
+        codici = sorted(r.split()[0] for r in rossi)
+        assert len(rossi) == len(CASI), f"baseline non discriminante: rossi {codici} su {len(CASI)} casi"
+        print(f"BASELINE_DISCRIMINANTE={','.join(codici)}")
+        return 0
     for r in rossi:
         print("FAIL", r)
-    print(f"workflow salvati: {len(CASI) - len(rossi)}/{len(CASI)} casi verdi")
+    totale = 1 if solo else len(CASI)
+    print(f"workflow salvati: {totale - len(rossi)}/{totale} casi verdi")
     return 1 if rossi else 0
 
 

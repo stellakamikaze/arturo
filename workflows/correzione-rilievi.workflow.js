@@ -20,7 +20,7 @@ export const meta = {
 
 // args arriva come oggetto. Un lancio sbagliato lo passa come stringa JSON: senza questa lettura ogni args.x è
 // undefined e la run gira per decine di minuti sui valori di ripiego, senza dirlo.
-const leggiArgs = (grezzo, obbligatori) => {
+const leggiArgs = (grezzo, obbligatori, facoltativi) => {
   let a = grezzo
   if (typeof a === 'string') {
     try { a = JSON.parse(a) } catch (errore) { throw new Error('args è una stringa che non è JSON: passalo come oggetto') }
@@ -28,6 +28,11 @@ const leggiArgs = (grezzo, obbligatori) => {
   if (!a || typeof a !== 'object' || Array.isArray(a)) throw new Error(`args richiesto: un oggetto con ${obbligatori.join(', ')}`)
   const mancano = obbligatori.filter(k => a[k] === undefined || a[k] === null || a[k] === '' || (Array.isArray(a[k]) && !a[k].length))
   if (mancano.length) throw new Error(`args: manca ${mancano.join(', ')}`)
+  // Una chiave facoltativa scritta male girava sui valori di ripiego senza dirlo: "vincoli_in_più" toglieva i
+  // divieti in più da ogni prompt, "revisori: true" lasciava il revisore spento (revisione del 19/12/2026).
+  const ammesse = [...obbligatori, ...(facoltativi || [])]
+  const ignote = facoltativi ? Object.keys(a).filter(k => !ammesse.includes(k)) : []
+  if (ignote.length) throw new Error(`args: chiave sconosciuta ${ignote.join(', ')}. Le chiavi sono ${ammesse.join(', ')}`)
   return a
 }
 
@@ -64,6 +69,7 @@ const VINCOLI = {
 }
 const vincoli = (nome, inPiu) => {
   if (!VINCOLI[nome]) throw new Error(`vincoli "${nome}" non esiste: scegli fra ${Object.keys(VINCOLI).join(', ')}`)
+  if (inPiu !== undefined && inPiu !== null && !Array.isArray(inPiu)) throw new Error('vincoli_in_piu: una lista di righe, non una stringa')
   return ['VINCOLI, senza eccezioni', ...[...VINCOLI[nome], ...(inPiu || [])].map(riga => `- ${riga}`)].join('\n')
 }
 
@@ -120,8 +126,8 @@ ${JSON.stringify(rilievi, null, 1)}`
 // args: {
 //   referto: {forma: 'arturo-rilievi/1', rilievi: [...]},   obbligatorio: l'uscita di revisione-aree
 //   gruppi: [{chiave, rilievi: ['id', ...], file: ['percorso', ...]}],   obbligatorio: gruppi con file diversi
-//   repo: '/percorso/assoluto',              obbligatorio: il repository da correggere
-//   base: 'dev',                             obbligatorio: il ramo da cui partono i rami di correzione
+//   repo: '/percorso/assoluto',              obbligatorio: il repository da correggere, o una sua copia di lavoro
+//   base: 'dev',                             obbligatorio: il ramo da cui partono i rami di correzione, presente su origin
 //   isolamento: 'clone',                     'clone': un clone per gruppo dentro args.cartella. 'worktree': una
 //                                            copia di lavoro per agente, solo se la sessione è aperta nel repository
 //   cartella: '/percorso/vuoto',             obbligatoria con 'clone': fuori da Documenti, Scrivania e Download
@@ -133,7 +139,8 @@ ${JSON.stringify(rilievi, null, 1)}`
 //   pr: false,                               true: l'agente manda il ramo e apre la PR verso la base. Mai l'unione
 //   vincoli_in_piu: ['...'], tetto: 12, modello: 'opus'
 // }
-const A = leggiArgs(args, ['referto', 'gruppi', 'repo', 'base'])
+const A = leggiArgs(args, ['referto', 'gruppi', 'repo', 'base'],
+  ['isolamento', 'cartella', 'prefisso', 'verdetti', 'banco', 'gate', 'gate_dove', 'revisore', 'pr', 'vincoli_in_piu', 'tetto', 'modello'])
 let R = A.referto
 if (typeof R === 'string') { try { R = JSON.parse(R) } catch (errore) { R = null } }
 const CAMPI = ['id', 'titolo', 'prova', 'proposta', 'verdetto']
@@ -148,7 +155,21 @@ if (ISOLA === 'clone' && !A.cartella) throw new Error('args.cartella richiesta c
 if (ISOLA === 'clone' && /[\\/](Documents|Documenti|Desktop|Scrivania|Downloads|Download)[\\/]/i.test(`${A.cartella}/`)) {
   throw new Error('args.cartella sta in Documenti, Scrivania o Download: lì un agente in background perde l\'accesso ai file. Scegli una cartella fuori, per esempio sotto quella temporanea della sessione')
 }
+if (A.gate_dove !== undefined && !['main', 'agente'].includes(A.gate_dove)) throw new Error('args.gate_dove: "main" o "agente"')
+if (A.verdetti !== undefined && (!Array.isArray(A.verdetti) || !A.verdetti.length)) throw new Error('args.verdetti: una lista, per esempio ["confermato", "parziale"]')
 if (!Array.isArray(A.gruppi)) throw new Error('args.gruppi: una lista di {chiave, rilievi, file}')
+const netto = (percorso) => String(percorso).replace(/\/+$/, '')
+// La revisione scrive ogni prova col percorso assoluto dentro la sua radice, e chi corregge lavora in un'altra copia:
+// qui i percorsi diventano relativi alla radice del referto, e i prompt dicono di aprirli nella copia. Senza, il
+// revisore apriva il file nella radice rivista, dove nessuno l'ha corretto (revisione del 19/12/2026).
+const RADICE = typeof R.radice === 'string' && R.radice ? netto(R.radice) : ''
+const relativo = (percorso) => {
+  if (/^https?:/i.test(String(percorso))) return String(percorso)
+  const p = netto(percorso)
+  if (!RADICE) return p
+  return p === RADICE ? '.' : (p.startsWith(`${RADICE}/`) ? p.slice(RADICE.length + 1) : p)
+}
+const provaDi = (r) => ({ ...r.prova, file: relativo(r.prova.file) })
 const PER_ID = new Map(R.rilievi.map(r => [r.id, r]))
 const DOVE = new Map()
 A.gruppi.forEach((g, i) => {
@@ -163,10 +184,9 @@ A.gruppi.forEach((g, i) => {
   })
 })
 if (new Set(A.gruppi.map(g => g.chiave)).size !== A.gruppi.length) throw new Error('args.gruppi: due gruppi hanno la stessa chiave')
+const GRUPPI = A.gruppi.map(g => ({ ...g, file: g.file.map(relativo) }))
 // Due gruppi sullo stesso file si pestano al momento di unire: si ferma qui, prima di spendere agenti.
-const netto = (percorso) => percorso.replace(/\/+$/, '')
-A.gruppi.forEach((g, i) => A.gruppi.slice(i + 1).forEach(h => g.file.forEach(x => h.file.forEach(y => {
-  const a = netto(x), b = netto(y)
+GRUPPI.forEach((g, i) => GRUPPI.slice(i + 1).forEach(h => g.file.forEach(a => h.file.forEach(b => {
   if (a === b || a.startsWith(`${b}/`) || b.startsWith(`${a}/`)) throw new Error(`i gruppi ${g.chiave} e ${h.chiave} toccano lo stesso file: ${a.length > b.length ? a : b}`)
 }))))
 const DA_CORREGGERE = A.verdetti || ['confermato', 'parziale']
@@ -175,15 +195,21 @@ const PR = A.pr === true
 const GATE_QUI = A.gate && A.gate_dove === 'agente'
 const PREFISSO = A.prefisso || 'correzione'
 const TETTO = A.tetto || 12
-const SERVONO = A.gruppi.length * (REVISORE ? 2 : 1) + (ISOLA === 'worktree' ? 1 : 0)
-if (SERVONO > TETTO) throw new Error(`tetto ${TETTO}: ${A.gruppi.length} gruppi${REVISORE ? ' col revisore' : ''} chiedono ${SERVONO} agenti. Alza il tetto o unisci i gruppi`)
+const SERVONO = GRUPPI.length * (REVISORE ? 2 : 1) + (ISOLA === 'worktree' ? 1 : 0)
+if (SERVONO > TETTO) throw new Error(`tetto ${TETTO}: ${GRUPPI.length} gruppi${REVISORE ? ' col revisore' : ''} chiedono ${SERVONO} agenti. Alza il tetto o unisci i gruppi`)
 const REGOLE = vincoli('correzione', A.vincoli_in_piu)
 const con = (altro) => ({ ...(A.modello ? { model: A.modello } : {}), ...altro })
 const ramoDi = (g) => `${PREFISSO}/${g.chiave}`
 const copiaDi = (g) => `${netto(A.cartella || '')}/${g.chiave}`
+// La cartella di un agente torna a quella di partenza a ogni comando. Col clone ogni comando porta la sua cartella:
+// senza, banco e gate giravano sull'albero della sessione e davano un verde che non diceva niente.
+const qui = (g) => ISOLA === 'clone' ? `cd ${copiaDi(g)} && ` : ''
+const git = (g) => ISOLA === 'clone' ? `git -C ${copiaDi(g)}` : 'git'
 const fuoriDaiGruppi = R.rilievi.filter(r => !DOVE.has(r.id)).map(r => r.id)
-log(`correzione-rilievi: args ${typeof args} · ${A.gruppi.length} gruppi · ${DOVE.size} rilievi su ${R.rilievi.length} · isolamento ${ISOLA} · revisore ${REVISORE ? 'sì' : 'no'} · PR ${PR ? 'sì' : 'no'}`)
+log(`correzione-rilievi: args ${typeof args} · ${GRUPPI.length} gruppi · ${DOVE.size} rilievi su ${R.rilievi.length} · isolamento ${ISOLA} · revisore ${REVISORE ? 'sì' : 'no'} · PR ${PR ? 'sì' : 'no'}`)
 if (fuoriDaiGruppi.length) log(`${fuoriDaiGruppi.length} rilievi del referto non stanno in nessun gruppo: ${fuoriDaiGruppi.join(', ')}`)
+const fuoriRadice = RADICE ? R.rilievi.filter(r => DOVE.has(r.id) && relativo(r.prova.file).startsWith('/')).map(r => r.id) : []
+if (fuoriRadice.length) log(`ATTENZIONE: la prova di ${fuoriRadice.join(', ')} sta fuori dalla radice del referto (${RADICE}): nella copia quel file può non esserci`)
 
 const ESITI = {
   type: 'object',
@@ -222,18 +248,32 @@ const CONTROLLI = {
   required: ['controlli'],
 }
 
+// Il riferimento del clone è la cartella git comune: git rifiuta --reference su una copia di lavoro (worktree), e una
+// sessione isolata in una copia di lavoro può passare come repo solo quella (prove del 19/12/2026).
 const copia = (g) => ISOLA === 'clone'
   ? `LA TUA COPIA
 Crea il clone ${copiaDi(g)}, un comando alla volta:
   git -C ${A.repo} remote get-url origin
-  git clone --reference ${A.repo} --dissociate --branch ${A.base} <l'indirizzo di origin> ${copiaDi(g)}
+  git -C ${A.repo} rev-parse --path-format=absolute --git-common-dir
+  git clone --reference-if-able <la cartella stampata dal secondo comando> --dissociate --branch ${A.base} <l'indirizzo di origin> ${copiaDi(g)}
   git -C ${copiaDi(g)} checkout -b ${ramoDi(g)}
-Lavora solo dentro ${copiaDi(g)}. Il repository ${A.repo} non si tocca. Nel campo percorso scrivi ${copiaDi(g)}.`
+Se i primi due comandi vengono rifiutati perché la sessione è isolata in una copia di lavoro, lanciali senza "-C ${A.repo}".
+Se ${copiaDi(g)} esiste già (una corsa ripresa), non cancellarla e non clonare di nuovo. Se è un clone sul ramo ${ramoDi(g)}, riparti da lì: un rilievo che ha già un commit col suo id in testa (git -C ${copiaDi(g)} log --oneline origin/${A.base}..${ramoDi(g)}) esce fatto con quel commit. Altrimenti tutti i rilievi escono bloccato, col motivo.
+Lavora solo dentro ${copiaDi(g)}. Il repository ${A.repo} non si tocca. La cartella non resta fra un comando e l'altro: ogni comando git porta -C ${copiaDi(g)}, e ogni altro comando comincia con cd ${copiaDi(g)} &&. Nel campo percorso scrivi ${copiaDi(g)}.`
   : `LA TUA COPIA
 Sei in una copia di lavoro isolata di ${A.repo}. Crea il ramo, un comando alla volta:
   git fetch origin ${A.base}
   git checkout -b ${ramoDi(g)} origin/${A.base}
+Se il ramo ${ramoDi(g)} esiste già (una corsa ripresa), non forzare e non cancellarlo: tutti i rilievi escono bloccato, e nel motivo scrivi la copia di lavoro che tiene quel ramo (la dice git worktree list).
 Lavora solo nella cartella in cui ti trovi, e scrivila nel campo percorso (la dice pwd).`
+const doveLaProva = (g) => [
+  RADICE
+    ? `Il file di ogni prova è scritto dalla radice del repository: è il file che la revisione ha letto in ${RADICE}. Aprilo nella tua copia, mai in quella cartella.`
+    : 'Il file di ogni prova va aperto nella tua copia: se il percorso punta a un\'altra cartella, cerca lo stesso file nella tua copia.',
+  R.commit
+    ? `La revisione ha letto il commit ${R.commit}. Controlla che la tua copia lo contenga: ${git(g)} merge-base --is-ancestor ${R.commit} HEAD (exit 0 vuol dire sì). Se non lo contiene, i numeri di riga possono non combaciare: cerca ogni prova per citazione, e comincia il motivo di ogni esito con "base senza il commit rivisto".`
+    : '',
+].filter(Boolean).join('\n')
 const correttore = (g, scelti) => agent(
   `Correggi i rilievi del gruppo "${g.chiave}" nel repository ${A.repo}, ramo base ${A.base}.
 
@@ -241,38 +281,54 @@ ${REGOLE}
 
 ${copia(g)}
 
-I TUOI FILE: ${g.file.join(', ')}
+I TUOI FILE, dalla radice della tua copia: ${g.file.join(', ')}
 
 RILIEVI (${scelti.length})
-${JSON.stringify(scelti.map(r => ({ id: r.id, gravita: r.gravita, titolo: r.titolo, prova: r.prova, proposta: r.proposta_corretta || r.proposta, verdetto: r.verdetto, motivo: r.motivo || '' })), null, 1)}
+${JSON.stringify(scelti.map(r => ({ id: r.id, gravita: r.gravita, titolo: r.titolo, prova: provaDi(r), proposta: r.proposta_corretta || r.proposta, verdetto: r.verdetto, motivo: r.motivo || '' })), null, 1)}
+
+${doveLaProva(g)}
 
 PER OGNI RILIEVO
-1. Apri la prova. Se oggi non regge più, l'esito è saltato, col perché.
-2. Correggi nel modo più piccolo che chiude il rilievo.${A.banco ? ` Poi lancia la prova veloce, se dura meno di 60 secondi: ${A.banco}` : ''}
+1. Apri la prova nella tua copia. Se oggi non regge più, l'esito è saltato, col perché.
+2. Correggi nel modo più piccolo che chiude il rilievo.${A.banco ? ` Poi lancia la prova veloce, se dura meno di 60 secondi: ${qui(g)}${A.banco}` : ''}
 3. Fai un commit coi soli file toccati. Il messaggio comincia con l'id del rilievo.
 4. Se serve un file fuori dai tuoi, o una decisione che non è tua, l'esito è bloccato, col perché.
 
 ALLA FINE
-${GATE_QUI ? `Lancia il gate: ${A.gate}. Se è rosso per una tua correzione, sistemala o segna quel rilievo bloccato.` : 'Non lanciare il gate: lo lancia chi ha avviato il workflow.'}
-${PR ? `Manda il ramo con git push -u origin ${ramoDi(g)} e apri la PR verso ${A.base} con gh pr create --base ${A.base}. Non unirla. Nel campo pr scrivi il suo indirizzo.` : 'Non mandare il ramo: resta nella tua copia. Il campo pr resta vuoto.'}
+${GATE_QUI ? `Lancia il gate: ${qui(g)}${A.gate}. Se è rosso per una tua correzione, sistemala o segna quel rilievo bloccato.` : 'Non lanciare il gate: lo lancia chi ha avviato il workflow.'}
+${PR ? `Manda il ramo con ${git(g)} push -u origin ${ramoDi(g)} e apri la PR verso ${A.base} con ${qui(g)}gh pr create --base ${A.base} --head ${ramoDi(g)} --title "<titolo>" --body "<corpo>": nel titolo il gruppo e cosa corregge, nel corpo una riga per rilievo col suo id e il suo commit. Non unirla. Nel campo pr scrivi il suo indirizzo.` : 'Non mandare il ramo: resta nella tua copia. Il campo pr resta vuoto.'}
 Restituisci ramo, percorso, pr e un esito per ogni rilievo, con lo stesso id. Un esito fatto porta il suo commit.`,
   con({ label: `fix:${g.chiave}`, phase: 'Correzione', schema: ESITI, ...(ISOLA === 'worktree' ? { isolation: 'worktree' } : {}) }))
-const controllo = (g, fatti, percorso) => agent(
-  `Sei un revisore indipendente. Nella copia ${percorso}, sul ramo ${ramoDi(g)}, un altro agente ha corretto i rilievi qui sotto.
+// Col clone il revisore legge i commit nel clone. Con le copie di lavoro li legge dalla sua cartella, senza -C: i
+// commit di tutte le copie stanno nello stesso repository, e una sessione isolata non può entrare nella copia di un altro.
+const controllo = (g, fatti, percorso) => {
+  const mostra = ISOLA === 'clone' ? `git -C ${percorso} show` : 'git show'
+  return agent(
+    `Sei un revisore indipendente. ${ISOLA === 'clone' ? `Nella copia ${percorso}, sul ramo ${ramoDi(g)},` : `Sul ramo ${ramoDi(g)} di questo repository`} un altro agente ha corretto i rilievi qui sotto.
 
 ${vincoli('sola-lettura', A.vincoli_in_piu)}
 
-Per ogni rilievo leggi il suo commit (git -C ${percorso} show <commit>) e rispondi a due domande: la prova del rilievo oggi non regge più? la correzione rompe qualcos'altro nei file che tocca? tiene è vero solo con due sì. Nel dubbio tiene è falso, col motivo. Un controllo per ogni rilievo, con lo stesso id.
+Per ogni rilievo leggi il suo commit con ${mostra} <commit>. Il file di ogni prova è scritto dalla radice del repository: com'è dopo la correzione lo dice ${mostra} <commit>:<file della prova>.${RADICE ? ` Non aprirlo in ${RADICE}: lì nessuno l'ha corretto.` : ''}
+Rispondi a due domande: dopo il commit la prova del rilievo non regge più? Il resto dei file che il commit tocca funziona come prima? tiene è vero solo con due sì. Nel dubbio tiene è falso, col motivo. Un controllo per ogni rilievo, con lo stesso id.
 
 RILIEVI CORRETTI
-${JSON.stringify(fatti.map(e => ({ id: e.id, commit: e.commit, titolo: PER_ID.get(e.id).titolo, prova: PER_ID.get(e.id).prova, proposta: PER_ID.get(e.id).proposta_corretta || PER_ID.get(e.id).proposta })), null, 1)}`,
-  con({ label: `rev:${g.chiave}`, phase: 'Controllo', schema: CONTROLLI }))
+${JSON.stringify(fatti.map(e => ({ id: e.id, commit: e.commit, titolo: PER_ID.get(e.id).titolo, prova: provaDi(PER_ID.get(e.id)), proposta: PER_ID.get(e.id).proposta_corretta || PER_ID.get(e.id).proposta })), null, 1)}`,
+    con({ label: `rev:${g.chiave}`, phase: 'Controllo', schema: CONTROLLI }))
+}
 
+const dividi = (g) => {
+  const tutti = g.rilievi.map(id => PER_ID.get(id))
+  return {
+    scelti: tutti.filter(r => DA_CORREGGERE.includes(r.verdetto)),
+    saltati: tutti.filter(r => !DA_CORREGGERE.includes(r.verdetto))
+      .map(r => ({ id: r.id, esito: 'saltato', commit: '', motivo: `verdetto ${r.verdetto}: non si corregge` })),
+  }
+}
 // Ogni rilievo di un gruppo esce con un esito. Quello che l'agente non dà diventa "bloccato", col perché.
-const chiudi = (g, scelti, saltati, reso) => {
+const chiudi = (g, scelti, saltati, reso, perche) => {
   const suoi = scelti.map(r => {
     const e = reso && reso.esiti.find(x => x.id === r.id)
-    if (!reso) return { id: r.id, esito: 'bloccato', commit: '', motivo: 'il correttore è caduto' }
+    if (!reso) return { id: r.id, esito: 'bloccato', commit: '', motivo: perche || 'il correttore è caduto' }
     if (!e) return { id: r.id, esito: 'bloccato', commit: '', motivo: 'nessun esito dal correttore' }
     if (e.esito === 'fatto' && !e.commit) return { id: r.id, esito: 'bloccato', commit: '', motivo: `dato per fatto senza commit: ${e.motivo}` }
     return { id: r.id, esito: e.esito, commit: e.esito === 'fatto' ? e.commit : '', motivo: e.motivo }
@@ -282,57 +338,86 @@ const chiudi = (g, scelti, saltati, reso) => {
 
 phase('Correzione')
 const lavori = await pipeline(
-  A.gruppi,
+  GRUPPI,
   g => {
-    const tutti = g.rilievi.map(id => PER_ID.get(id))
-    const scelti = tutti.filter(r => DA_CORREGGERE.includes(r.verdetto))
-    const saltati = tutti.filter(r => !DA_CORREGGERE.includes(r.verdetto))
-      .map(r => ({ id: r.id, esito: 'saltato', commit: '', motivo: `verdetto ${r.verdetto}: non si corregge` }))
+    const { scelti, saltati } = dividi(g)
     if (!scelti.length) return { g, esiti: chiudi(g, [], saltati, null), ramo: '', percorso: '', pr: '' }
-    return correttore(g, scelti).then(reso => ({
-      g, esiti: chiudi(g, scelti, saltati, reso), ramo: reso ? reso.ramo : ramoDi(g), percorso: reso ? reso.percorso : '', pr: (reso && reso.pr) || '',
-    }))
+    // Un agente che getta un errore (il tetto di token finito) vale come un agente caduto: il gruppo resta in uscita.
+    return correttore(g, scelti)
+      .catch(errore => { log(`ATTENZIONE: gruppo ${g.chiave}: il correttore ha gettato un errore: ${errore.message}`); return null })
+      .then(reso => ({
+        g, esiti: chiudi(g, scelti, saltati, reso), ramo: reso ? reso.ramo : ramoDi(g),
+        percorso: ISOLA === 'clone' ? copiaDi(g) : (reso ? reso.percorso : ''), pr: (reso && reso.pr) || '',
+      }))
   },
   (lavoro) => {
     const fatti = lavoro.esiti.filter(e => e.esito === 'fatto')
-    if (!REVISORE || !fatti.length || !lavoro.percorso) return lavoro
-    return controllo(lavoro.g, fatti, lavoro.percorso).then(letto => ({
-      ...lavoro,
-      esiti: lavoro.esiti.map(e => {
-        if (e.esito !== 'fatto') return e
-        const c = letto && letto.controlli.find(x => x.id === e.id)
-        return c ? { ...e, revisore: c.tiene ? 'conferma' : 'non-conferma', motivo_revisore: c.motivo } : e
-      }),
-    }))
+    if (!REVISORE || !fatti.length) return lavoro
+    const senza = (perche) => {
+      log(`ATTENZIONE: gruppo ${lavoro.g.chiave}: ${perche}. I suoi ${fatti.length} rilievi fatti restano senza controllo`)
+      return { ...lavoro, esiti: lavoro.esiti.map(e => e.esito === 'fatto' ? { ...e, revisore: 'caduto', motivo_revisore: perche } : e) }
+    }
+    // L'errore si prende prima del then: uno stadio che getta rende null per tutto il gruppo, e commit, percorso e PR
+    // del correttore, che ha già finito, sparivano dall'uscita.
+    let gettato = ''
+    return controllo(lavoro.g, fatti, lavoro.percorso)
+      .catch(errore => { gettato = errore.message || 'errore'; return null })
+      .then(letto => {
+        if (!letto) return senza(gettato ? `il revisore ha gettato un errore: ${gettato}` : 'il revisore è caduto')
+        return {
+          ...lavoro,
+          esiti: lavoro.esiti.map(e => {
+            if (e.esito !== 'fatto') return e
+            const c = letto.controlli.find(x => x.id === e.id)
+            return c ? { ...e, revisore: c.tiene ? 'conferma' : 'non-conferma', motivo_revisore: c.motivo }
+              : { ...e, revisore: 'caduto', motivo_revisore: 'il revisore non ha dato un controllo per questo rilievo' }
+          }),
+        }
+      })
   },
 )
-// Un gruppo il cui passo getta un errore torna vuoto: i suoi rilievi escono bloccati, non spariscono.
-const gruppi = A.gruppi.map((g, i) => lavori[i] || { g, esiti: chiudi(g, g.rilievi.map(id => PER_ID.get(id)), [], null), ramo: ramoDi(g), percorso: '', pr: '' })
+// Un gruppo il cui stadio getta un errore torna vuoto: i suoi rilievi escono bloccati, non spariscono.
+const gruppi = GRUPPI.map((g, i) => {
+  if (lavori[i]) return lavori[i]
+  const { scelti, saltati } = dividi(g)
+  const perche = 'uno stadio del gruppo ha gettato un errore: guarda il ramo, i commit possono esserci'
+  log(`ATTENZIONE: gruppo ${g.chiave}: ${perche}`)
+  return { g, esiti: chiudi(g, scelti, saltati, null, perche), ramo: ramoDi(g), percorso: ISOLA === 'clone' ? copiaDi(g) : '', pr: '' }
+})
 
-let chiusura = { copie: [], fatta: ISOLA !== 'worktree' }
+let chiusura = { copie: [], fatta: ISOLA !== 'worktree', da_sbloccare: [] }
 if (ISOLA === 'worktree') {
   // Le copie di lavoro degli agenti restano bloccate dopo il lancio, e la pulizia le salta: qui si sbloccano e si elencano.
   phase('Chiusura')
   const rami = gruppi.map(x => x.ramo).filter(Boolean)
-  const reso = await agent(
+  const attesi = gruppi.filter(x => x.ramo && x.esiti.some(e => e.esito === 'fatto')).map(x => x.ramo)
+  const reso = !rami.length ? { copie: [] } : await agent(
     `Chiudi il lancio di correzione-rilievi nel repository ${A.repo}.
 
-${vincoli('sola-lettura', ['Fa eccezione git worktree unlock, sulle sole copie di lavoro dei rami elencati qui sotto.'])}
+${vincoli('sola-lettura', ['Fanno eccezione git worktree list e git worktree unlock: il secondo solo sulle copie di lavoro dei rami elencati qui sotto.'])}
 
-Elenca le copie di lavoro con git -C ${A.repo} worktree list --porcelain. Per ogni copia su uno di questi rami: ${rami.join(', ')}. Se è bloccata, sbloccala con git -C ${A.repo} worktree unlock <percorso>. Non toglierne nessuna: le toglie chi unisce i rami. Restituisci l'elenco.`,
+Elenca le copie di lavoro con git worktree list --porcelain, senza -C: la sessione è aperta in questo repository. Guarda solo le copie su uno di questi rami: ${rami.join(', ')}. Se una è bloccata (ha la riga "locked"), sbloccala con git worktree unlock <percorso>. Non toglierne nessuna: le toglie chi unisce i rami. Restituisci l'elenco di quelle copie: sbloccata è vero se alla fine la copia non è bloccata, falso se lo sblocco è stato rifiutato.`,
     con({ label: 'chiusura', phase: 'Chiusura', schema: {
       type: 'object',
       properties: { copie: { type: 'array', items: { type: 'object', properties: { percorso: { type: 'string' }, ramo: { type: 'string' }, sbloccata: { type: 'boolean' } }, required: ['percorso', 'ramo', 'sbloccata'] } } },
       required: ['copie'],
-    } }))
-  chiusura = { copie: reso ? reso.copie : [], fatta: !!reso }
+    } })).catch(errore => { log(`ATTENZIONE: la chiusura ha gettato un errore: ${errore.message}`); return null })
+  const copie = reso ? reso.copie : []
+  const nome = (ramo) => String(ramo).replace(/^refs\/heads\//, '')
+  const senzaCopia = attesi.filter(ramo => !copie.some(c => nome(c.ramo) === ramo))
+  const daSbloccare = copie.filter(c => !c.sbloccata).map(c => c.percorso)
+  chiusura = { copie, fatta: !!reso && !senzaCopia.length && !daSbloccare.length, da_sbloccare: daSbloccare }
   if (!reso) log('ATTENZIONE: la chiusura è caduta: le copie di lavoro del lancio restano bloccate')
+  if (reso && senzaCopia.length) log(`ATTENZIONE: nessuna copia di lavoro trovata per i rami ${senzaCopia.join(', ')}`)
+  if (daSbloccare.length) log(`ATTENZIONE: copie di lavoro ancora bloccate: ${daSbloccare.join(', ')}`)
 }
 
 const esiti = gruppi.flatMap(x => x.esiti)
-const conteggi = {}
+const conteggi = {}, revisori = {}
 esiti.forEach(e => { conteggi[e.esito] = (conteggi[e.esito] || 0) + 1 })
-log(`correzione-rilievi: ${esiti.length} rilievi · ${Object.keys(conteggi).map(k => `${k} ${conteggi[k]}`).join(' · ') || 'nessuno'}`)
+esiti.filter(e => e.esito === 'fatto').forEach(e => { revisori[e.revisore] = (revisori[e.revisore] || 0) + 1 })
+const conta = (voci) => Object.keys(voci).map(k => `${k} ${voci[k]}`).join(' · ')
+log(`correzione-rilievi: ${esiti.length} rilievi · ${conta(conteggi) || 'nessuno'}${REVISORE && conta(revisori) ? ` · revisore: ${conta(revisori)}` : ''}`)
 return {
   forma: 'arturo-correzioni/1',
   repo: A.repo,
@@ -342,7 +427,7 @@ return {
     ramo: x.ramo,
     percorso: x.percorso,
     pr: x.pr,
-    da_lanciare: A.gate && !GATE_QUI && x.percorso ? [`cd ${x.percorso} && ${A.gate}`] : [],
+    da_lanciare: A.gate && !GATE_QUI && x.percorso && x.esiti.some(e => e.esito === 'fatto') ? [`cd ${x.percorso} && ${A.gate}`] : [],
   })),
   esiti,
   conteggi,

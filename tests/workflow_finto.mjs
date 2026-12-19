@@ -5,7 +5,8 @@
 //   node tests/workflow_finto.mjs --comuni comuni.js       legge i blocchi comuni: vincoli, gravità, verdetti
 //
 // Lo scenario: { args, risposte: [{etichetta: 'regex sulla label', risposta: ...}] }. La prima voce che combacia
-// risponde. Una risposta null è un agente caduto. Tre risposte si costruiscono dagli id che stanno nel prompt:
+// risponde. Una risposta null è un agente caduto. Una risposta { getta: 'testo' } è un agente che getta un errore,
+// come fa il motore vero quando il tetto di token è finito. Tre risposte si costruiscono dagli id che stanno nel prompt:
 //   { scettico: { predefinito: 'confermato', per_id: {id: verdetto}, salta: [id] } }
 //   { correttore: { predefinito: 'fatto', per_id: {id: esito}, salta: [id], senza_commit: [id], ramo, percorso, pr } }
 //   { controllo: { predefinito: true, per_id: {id: false} } }
@@ -71,6 +72,7 @@ const agent = async (prompt, opzioni = {}) => {
     agentType: opzioni.agentType || '', isolation: opzioni.isolation || '', prompt })
   const voce = (scenario.risposte || []).find(r => new RegExp(r.etichetta).test(opzioni.label || ''))
   if (!voce) throw new Error(`motore finto: nessuna risposta per l'agente "${opzioni.label}"`)
+  if (voce.risposta && voce.risposta.getta) throw new Error(voce.risposta.getta)
   return costruisci(voce.risposta, prompt)
 }
 // Come nel motore vero: uno stadio che getta lascia null al posto della voce, e la chiamata non fallisce.

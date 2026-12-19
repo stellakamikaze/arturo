@@ -10,6 +10,7 @@ ne ricava una cartella pronta per Claude Code come plugin:
                                   del mod (skills/arturo/hooks/register.tsx) sotto "modules"
   impostazioni/arturo.json        il resto di settings.json: lo applica /setup col file di blocco
   skills/<comando>/SKILL.md       ogni commands/<comando>.md, con name: (il nome resta senza prefisso)
+  workflows/<nome>.workflow.js    i workflow salvati: Claude Code li carica da qui col nome arturo:<nome>
   .gitattributes                  "* -text": il ramo plugin si scarica senza riscrivere gli a capo
   .claude-plugin/MANIFEST         sha256 e percorso di ogni file (strati F3, hooks/fiducia.py); con --firma
                                   anche MANIFEST.sig, firmato con la chiave dei rilasci
@@ -53,7 +54,10 @@ from radici import PLUGIN_GRAFICA, SKILL_GRAFICA  # noqa: E402
 NOME = "arturo"
 # Cosa entra nel plugin. Restano fuori: tests (si girano sul repository), server (il Worker della
 # telemetria, si pubblica a parte), settings.json (diventa hooks.json più impostazioni/arturo.json).
-CARTELLE = ["agents", "bin", "docs", "firme", "hooks", "output-styles", "scripts", "shared", "skills", "tools"]
+# workflows: i workflow salvati del tool Workflow (19/12/2026, #7682). Claude Code legge solo il primo livello
+# della cartella, e il nome viene dal campo meta.name dello script.
+CARTELLE = ["agents", "bin", "docs", "firme", "hooks", "output-styles", "scripts", "shared", "skills", "tools",
+            "workflows"]
 # data/transito.paths: l'elenco dei path del ramo sync, che bin/sync_transito.py legge accanto a sé (0.2.24 non
 # l'aveva, e lo script installato non trovava nessun path di transito: #6621, 24/11/2026).
 FILE = ["LICENSE", "NOVITA.md", "PRODUCT.md", "README.md", "ROADMAP.md", "SECURITY.md", "VERSIONI.md", "package.json",
