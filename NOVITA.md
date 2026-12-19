@@ -13,6 +13,24 @@ modo di lavorare.
 
 ---
 
+## 2026-12-19 — La cartella dei progetti si può dividere in aree
+
+**Cosa cambia**:
+- Finora Arturo cercava i progetti solo uno accanto all'altro, dentro la cartella dei progetti. Ora li trova anche
+  dentro delle aree, per esempio `lavoro/clienti` e `personale`.
+- Le aree le scrivi in un elenco, `data/progetti/cartelle.json` nella tua cartella `~/.claude`: quali aree ci sono e
+  in quale area sta ogni cartella. La forma è scritta in `hooks/radici.py`.
+- Un progetto vale sia al posto nuovo sia al posto vecchio: puoi spostare le cartelle un po' alla volta.
+- `/inizio`, `arturo progetti`, `/diagnosi`, `/inizio --tutti`, il titolo della scheda del terminale e la guardia sulle
+  cancellazioni leggono tutti lo stesso elenco. Un'area non passa per un progetto, e `rm -rf` su un'area chiede
+  conferma come sulla cartella dei progetti.
+- Senza l'elenco non cambia niente: i progetti restano a un livello.
+
+**Il principio**: dove sta un progetto lo dice un elenco solo, e tutti gli strumenti leggono quello.
+
+**A chi serve**: a chi ha tante cartelle di progetto e le vuole raggruppare. `/setup` non propone ancora le aree:
+per ora l'elenco si scrive a mano, o lo scrive Claude se glielo chiedi.
+
 ## 2026-12-19 — Due workflow pronti per rivedere e correggere a più agenti
 
 **Cosa cambia**:

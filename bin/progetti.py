@@ -51,20 +51,29 @@ MAX_RIGA = 200
 RIGHE_SCHEDA = 150  # il frontmatter sta in cima; 40 righe tagliavano 8 schede vere con answers lunghi (13/11/2026)
 
 
-def cartelle() -> dict:
-    """{slug: nome} delle cartelle della base dei progetti, senza le nascoste e quelle con "_" davanti."""
+def percorsi_cartelle() -> dict:
+    """{slug: cartella} dei progetti della base, accanto o dentro le aree (#7665), senza le nascoste, quelle
+    con "_" davanti e quelle dentro un'area con "_" davanti ("_archivio")."""
     fuori = {}
-    try:
-        voci = sorted(cx.base_progetti().iterdir())
-    except OSError:
-        return fuori
-    for p in voci:
-        if p.name[:1] in "._" or not cx.e_cartella(p):
+    base = cx.base_progetti()
+    for p in cx.cp.cartelle_progetti(base):
+        nome = cx.cp.nome_noto(p, base)
+        try:
+            sopra = p.relative_to(base).parts
+        except ValueError:
+            sopra = (p.name,)
+        if nome[:1] in "._" or any(x[:1] in "._" for x in sopra):
             continue
-        s = cx.slug(p.name)
+        s = cx.slug(nome)
         if s:
-            fuori.setdefault(s, p.name)
+            fuori.setdefault(s, p)
     return fuori
+
+
+def cartelle() -> dict:
+    """{slug: nome} delle cartelle di progetto: il nome con cui le conoscono schede, handoff e todo."""
+    base = cx.base_progetti()
+    return {s: cx.cp.nome_noto(p, base) for s, p in percorsi_cartelle().items()}
 
 
 def collegata(d: Path) -> bool:

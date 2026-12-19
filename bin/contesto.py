@@ -55,6 +55,7 @@ import todo_store as ts  # noqa: E402
 import riporti  # noqa: E402
 sys.path.append(str(Path(os.path.realpath(__file__)).parent.parent / "hooks"))
 from radici import SENZA_PROGETTO, radice_orsa, slug_progetto  # noqa: E402
+import radici as cp  # noqa: E402 - la cartella dei progetti e le sue aree
 
 GIORNI = 14
 GIORNI_SCADENZE = 7
@@ -77,10 +78,15 @@ def slug(nome: str) -> str:
 
 
 def base_progetti() -> Path:
-    pb = os.environ.get("PROJECTS_BASE") or str(Path.home() / "Documents" / "ClaudeCode")
-    if pb.startswith("~"):
-        pb = str(Path.home()) + pb[1:]
-    return Path(pb)
+    """La cartella dei progetti. I progetti possono stare lì accanto o dentro le aree: dove, lo dice
+    hooks/radici.py (#7665)."""
+    return cp.base_progetti()
+
+
+def contenitore(cartella: Path) -> bool:
+    """True per la home e per una cartella che tiene progetti senza esserlo: la base, un'area, un progetto
+    con più cartelle."""
+    return cartella == Path.home().resolve() or cp.e_contenitore(cartella)
 
 
 def handoff_dir() -> Path:
@@ -137,21 +143,23 @@ def trova_cartella(nome: str) -> tuple:
     """(cartella o None, contenitore). Senza nome vale la cartella corrente, se è un progetto."""
     cwd, home, pb = Path.cwd().resolve(), Path.home().resolve(), base_progetti()
     if not nome:
-        if cwd in (home, pb.resolve() if pb.exists() else pb):
+        if contenitore(cwd):
             return None, True
         cima = cima_git(cwd)
         return (cima if cima and cima != home else progetto_di(cwd)[1]), False
     cima = cima_git(cwd)
-    if cima and slug(cima.name) == slug(nome) and cima != home:
+    if cima and slug(nome) in (slug(cima.name), slug(cp.nome_noto(cima, pb))) and cima != home:
         return cima, False
-    for c in (pb / nome, home / "Documents" / nome, home / "Projects" / nome, home / nome, cwd / nome):
-        if e_cartella(c) and c != home:
+    # Nella base il progetto può stare accanto agli altri o dentro un'area, e un'area non è un progetto (#7665).
+    nella_base = cp.trova_progetto(nome, pb)
+    for c in (nella_base, home / "Documents" / nome, home / "Projects" / nome, home / nome, cwd / nome):
+        if c is not None and e_cartella(c) and c != home and not cp.e_contenitore(c, pb):
             return c.resolve(), False
     # Il nome scritto come slug ("mio-progetto") per una cartella "mio_progetto" o "Mio Progetto":
     # l'INDEX e gli handoff usano lo slug (segnalazione n. 21, 27/10/2026).
     if pb.is_dir() and slug(nome):
-        for c in sorted(pb.iterdir()):
-            if c.is_dir() and not c.name.startswith(".") and slug(c.name) == slug(nome):
+        for c in cp.cartelle_progetti(pb):
+            if slug(nome) in (slug(c.name), slug(cp.nome_noto(c, pb))):
                 return c.resolve(), False
     return None, False
 
@@ -205,12 +213,11 @@ def handoff_in(cartelle: list) -> list:
 
 def nomi_noti() -> set:
     """Le cartelle dei progetti e quelle degli handoff, senza quella dei lavori che un progetto non ce l'hanno."""
-    nomi = set()
-    for d in (base_progetti(), handoff_dir()):
-        try:
-            nomi.update(p.name for p in d.iterdir() if p.is_dir() and not p.name.startswith("."))
-        except OSError:
-            continue
+    nomi = {cp.nome_noto(p) for p in cp.cartelle_progetti()}
+    try:
+        nomi.update(p.name for p in handoff_dir().iterdir() if p.is_dir() and not p.name.startswith("."))
+    except OSError:
+        pass
     return nomi - {SENZA_PROGETTO}
 
 
@@ -706,8 +713,10 @@ def slug_cartella(cartella: Path) -> str:
     """Lo slug del progetto di una cartella, uno per /inizio, l'apertura, arturo todo e /fine (segnalazione
     n. 116, #6944). Se una scheda la nomina (cartella: o alias:), vale lo slug della scheda: la cartella
     fiorucci-v4 è il progetto fiorucci. Senza scheda vale il nome della cartella. È la regola di
-    salva-automatico.py dal 18/11/2026 (SV12): la scheda vince anche su handoff già sotto il nome della cartella."""
-    nome = slug(cartella.name)
+    salva-automatico.py dal 18/11/2026 (SV12): la scheda vince anche su handoff già sotto il nome della cartella.
+    Dentro un'area la cartella può chiamarsi "deck" in "rossi": vale il nome che ha nell'elenco delle cartelle
+    (cp.nome_noto, #7665)."""
+    nome = slug(cp.nome_noto(cartella))
     if not nome:
         return nome
     mm = memoria()
@@ -762,7 +771,7 @@ def progetto_di(cwd: Path) -> tuple:
     pb = pb.resolve() if pb.exists() else pb
     repo = [c for c in cartelle_avvio(cwd) if c != home] if cima_git(cwd) else []
     for c in (cwd, *cwd.parents):
-        if c in (home, pb) or c in home.parents:
+        if c in (home, pb) or c in home.parents or cp.e_contenitore(c):
             break
         s = scheda_del_percorso(c)
         if s:
@@ -772,7 +781,9 @@ def progetto_di(cwd: Path) -> tuple:
     if repo:
         return slug_cartella(repo[-1]), repo[-1], True
     if pb in cwd.parents:
-        prima = pb / cwd.relative_to(pb).parts[0]
+        prima = cp.cartella_di(cwd, pb)
+        if prima is None:  # un'area: tiene progetti, non lo è
+            return slug(cwd.name), cwd, False
         if prima.name[:1] not in "._":
             return slug_cartella(prima), prima, bool(slug(prima.name))
         return slug(cwd.name), cwd, False
@@ -1047,8 +1058,8 @@ def righe_avvio() -> list:
     escono gli ultimi lavori senza progetto, in una cartella che non è un progetto quelli fatti lì (#7504). Sola
     lettura, come il resto del contesto.
     """
-    cwd, home, pb = Path.cwd().resolve(), Path.home().resolve(), base_progetti()
-    if cwd in (home, pb.resolve() if pb.exists() else pb):
+    cwd = Path.cwd().resolve()
+    if contenitore(cwd):
         return righe_senza_progetto()
     possibili = [progetto_di(cwd)[0]]
     if cima_git(cwd):  # un worktree può avere handoff sotto il suo nome

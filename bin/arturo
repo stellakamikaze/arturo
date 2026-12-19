@@ -96,8 +96,7 @@ def progetto_corrente() -> str:
     try:
         import contesto
         cwd, config = Path.cwd().resolve(), radice_orsa().resolve()
-        pb = contesto.base_progetti()
-        if cwd in (Path.home().resolve(), pb.resolve() if pb.exists() else pb) or config in (cwd, *cwd.parents):
+        if contesto.contenitore(cwd) or config in (cwd, *cwd.parents):
             return "generale"
         nome, _, noto = contesto.progetto_di(cwd)
     except OSError:
