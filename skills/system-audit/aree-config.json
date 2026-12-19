@@ -1,0 +1,50 @@
+{
+  "_nota": "Le aree della revisione a più agenti della config (/system-audit). review-prep.sh le unisce a radice, data e file preparati, e scrive args.json per il workflow revisione-aree. Per restringere una run togli voci da aree dentro args.json, non qui.",
+  "vincoli_in_piu": [
+    "I file preparati portano già le ricerche: config-log.txt (i commit coi file toccati), touched-files.txt, gone-files.txt (file toccati che oggi non esistono), git-status.txt (lavoro non salvato di altre sessioni), root-ls.txt, tree.txt, ignored-root.txt, grep-index.txt (credenziali lette a mano, percorsi di una sola macchina, termini scelti dalla persona). Parti da grep-index.txt e tree.txt, poi apri i file. Se Bash ti viene negato, lavora col solo Read.",
+    "Il lavoro non salvato di altre sessioni (git-status.txt) si segnala: non è un rilievo da correggere.",
+    "Le righe con \"rimosso\", \"archiviato\", \"dismesso\" sono storia. È un resto solo un riferimento operativo: codice che lo chiama, regola che lo prescrive, hook che lo carica.",
+    "I dati della persona (data/, projects/, personale/, CLAUDE.md) non sono rilievi: non citarne il contenuto."
+  ],
+  "aree": [
+    {
+      "chiave": "permessi",
+      "prompt": "settings.json, autoMode e hooks/. Regole allow, deny e ask morte o in contraddizione, voci di autoMode per sistemi che non ci sono più, hook registrati ma assenti o viceversa, variabili di ambiente obsolete, doppioni fra hook e mod.",
+      "percorsi": ["settings.json", "hooks"]
+    },
+    {
+      "chiave": "resti",
+      "prompt": "Resti di sistemi dismessi (vedi grep-index.txt) ancora operativi in bin/, tests/, statusline, skills/, commands/ e README.md. Distingui ciò che è solo storia da ciò che è rimasto attivo ma orfano.",
+      "percorsi": ["bin", "tests", "skills", "commands", "README.md"]
+    },
+    {
+      "chiave": "skill-comandi",
+      "prompt": "skills/, commands/ e agents/. Description che promettono ciò che il corpo non fa, percorsi citati che non esistono (controlla con tree.txt), skill sovrapposte, regole in contraddizione fra skill e comandi.",
+      "percorsi": ["skills", "commands", "agents"]
+    },
+    {
+      "chiave": "istruzioni",
+      "prompt": "README.md, docs/, output-styles/ e shared/. Righe che descrivono il codice in modo falso, sigle non definite, contraddizioni, impalcature da potare secondo il Test Bitter Lesson (una regola che compensa un limite del modello invece di dare una garanzia).",
+      "percorsi": ["README.md", "docs", "output-styles", "shared"]
+    },
+    {
+      "chiave": "script",
+      "prompt": "bin/, tools/, gli script toccati nel periodo e la statusline. Codice doppio fra script e hook, percorsi di una sola macchina, script che nessuno chiama più, comportamenti che cambiano in silenzio.",
+      "percorsi": ["bin", "tools"]
+    },
+    {
+      "chiave": "radice",
+      "prompt": "La radice della config e .gitignore (root-ls.txt, ignored-root.txt, git-status.txt). File di runtime non ignorati, backup sparsi, cartelle di sistemi dismessi, voci di .gitignore verso cose che non esistono."
+    },
+    {
+      "chiave": "banchi",
+      "prompt": "tests/, tests/verifica-allineamento.sh e skills/*/tests/. Banchi su disco fuori dal set del gate, banchi che provano componenti tolti, gate senza caso avvelenato, exit code letti dopo una pipe.",
+      "percorsi": ["tests", "skills"]
+    },
+    {
+      "chiave": "workflow",
+      "prompt": "I workflow salvati (workflows/, shared/workflow/, skills/*/*.workflow.js) e le skill che fanno a mano un lavoro a più agenti o una verifica. Trappole note non applicate (args come stringa, limiti silenziosi, barriere inutili, cartelle di lavoro condivise fra run) e occasioni concrete per un workflow salvato. Un'occasione è un rilievo di gravità bassa, col titolo che comincia con \"Occasione:\".",
+      "percorsi": ["workflows", "shared/workflow", "skills"]
+    }
+  ]
+}

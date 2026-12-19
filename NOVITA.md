@@ -25,6 +25,8 @@ modo di lavorare.
 - Prima Claude riscriveva lo script a ogni lavoro: in un mese undici volte la revisione e cinque la correzione, ogni
   volta con regole un po' diverse. Ora i divieti per gli agenti, la forma dei rilievi e le istruzioni dello scettico
   stanno in un file solo, e un banco controlla che i workflow li usino uguali.
+- La revisione completa della config di `/system-audit` usa lo stesso workflow. Lo script che la prepara scrive anche
+  gli argomenti già pronti, con le otto aree: Claude non copia più uno script suo prima del lancio.
 - I parametri stanno in `shared/workflow/LEGGIMI.md`. Lì accanto c'è anche lo scheletro da cui parte un workflow nuovo.
 
 **Il principio**: un lavoro che torna uguale diventa uno strumento, e le regole si scrivono una volta.
