@@ -22,6 +22,9 @@ WS09 con isolamento worktree ogni correttore ha la sua copia, il revisore legge 
 WS10 il pacchetto del plugin porta workflows/ e shared/: senza, i due nomi non arrivano a chi usa Arturo.
 WS11 uno scettico o il critico che getta un errore vale come caduto: i rilievi restano non-verificato, l'area non passa
      per non letta, la run arriva in fondo e il messaggio dell'errore sta nel registro. Vale anche per lo scheletro.
+WS12 fra due doppioni resta il verdetto più forte (confermato, parziale, incerto, gia-chiuso, smentito, non-verificato),
+     poi il più grave, poi il primo; il rilievo tolto resta quasi intero in copertura.doppioni e lo scarto sta nel
+     registro; il critico passa dallo stesso controllo e legge i rilievi smentiti e già chiusi, per non riportarli.
 
 --allinea riscrive i blocchi comuni dentro i workflow da shared/workflow/comuni.js.
 --avvelena rompe una regola alla volta su una copia: ogni veleno deve far rosso il suo caso.
@@ -150,7 +153,8 @@ def ws03(repo: Path) -> None:
         f"WS03 verdetti: { {k: v['verdetto'] for k, v in per_id.items()} }"
     assert per_id["a-3"]["verdetto"] == "non-verificato", f"WS03 un verdetto che manca vale {per_id['a-3']['verdetto']}"
     assert per_id["critico-1"]["verdetto"] == "non-verificato" and per_id["critico-1"]["area"] == "critico", "WS03 il rilievo del critico"
-    assert esito["copertura"]["doppioni"] == [{"id": "b-1", "uguale_a": "a-1"}], f"WS03 doppioni: {esito['copertura']['doppioni']}"
+    assert esito["copertura"]["doppioni"] == [{"id": "b-1", "uguale_a": "a-1", "area": "b", "gravita": "alta", "titolo": "titolo /r/a.py:1",
+                                               "verdetto": "parziale", "motivo": "finto: b-1"}], f"WS03 doppioni: {esito['copertura']['doppioni']}"
     assert esito["conteggi"] == {"confermato": 1, "smentito": 1, "non-verificato": 2, "parziale": 1}, f"WS03 conteggi: {esito['conteggi']}"
     tipi = gira(repo, REVISIONE, dict(BASE, modello="opus", agenti={"revisore": "arturo:bug-finder"}, prove="/p"), risposte_area())["chiamate"]
     assert all(c["model"] == "opus" for c in tipi) and [c["agentType"] for c in tipi if c["label"].startswith("rev:")] == ["arturo:bug-finder"] * 2 \
@@ -368,8 +372,57 @@ def ws11(repo: Path) -> None:
         f"WS11 lo scheletro, lo scettico di una voce che getta un errore: {voci['risultato']} {voci['registro']}"
 
 
+def ws12(repo: Path) -> None:
+    # Otto righe, ognuna trovata da tutte e due le aree. Sulle prime sette il rilievo che deve restare sta nell'area b,
+    # la seconda: con "vince il primo" restavano quelli di a. Le righe 1-6 provano l'ordine dei verdetti a coppie vicine,
+    # la 7 la gravità a parità di verdetto, la 8 il primo a parità di tutto.
+    otto = {k: {"rilievi": [rilievo("media" if (k, n) == ("a", 7) else "alta", "/r/x.py", n) for n in range(1, 9)]} for k in "ab"}
+    di_a = {"a-1": "smentito", "a-3": "gia-chiuso", "a-4": "incerto", "a-5": "parziale", "a-6": "smentito"}   # a-2 resta senza verdetto
+    di_b = {"b-2": "smentito", "b-3": "incerto", "b-4": "parziale", "b-6": "gia-chiuso"}
+    letto = gira(repo, REVISIONE, dict(BASE, critico=False), [
+        {"etichetta": "^rev:a$", "risposta": otto["a"]}, {"etichetta": "^rev:b$", "risposta": otto["b"]},
+        {"etichetta": "^ver:a$", "risposta": {"scettico": {"per_id": di_a, "salta": ["a-2"]}}}, {"etichetta": "^ver:b$", "risposta": {"scettico": {"per_id": di_b}}}])
+    assert not letto["errore"], f"WS12 {letto['errore']}"
+    esito = letto["risultato"]
+    assert sorted(r["id"] for r in esito["rilievi"]) == ["a-8", "b-1", "b-2", "b-3", "b-4", "b-5", "b-6", "b-7"], \
+        f"WS12 fra due doppioni non resta il verdetto più forte, poi il più grave, poi il primo: {[(r['id'], r['verdetto'], r['gravita']) for r in esito['rilievi']]}"
+    doppioni = esito["copertura"]["doppioni"]
+    assert {d["id"]: d["uguale_a"] for d in doppioni} == dict({f"a-{n}": f"b-{n}" for n in range(1, 8)}, **{"b-8": "a-8"}), f"WS12 doppioni: {doppioni}"
+    assert doppioni[0] == {"id": "a-1", "uguale_a": "b-1", "area": "a", "gravita": "alta", "titolo": "titolo /r/x.py:1", "verdetto": "smentito",
+                           "motivo": "finto: a-1"}, f"WS12 il rilievo tolto non resta quasi intero: {doppioni[0]}"
+    assert any(r.startswith("doppioni tolti: 8 (a-1 uguale a b-1, ") for r in letto["registro"]), f"WS12 lo scarto non sta nel registro: {letto['registro']}"
+    # A lotti i doppioni si tolgono prima della verifica, e decide la gravità. Con la soglia media, se restava il basso
+    # dell'area a, l'alto dell'area b non arrivava a nessuno scettico.
+    a_lotti = gira(repo, REVISIONE, dict(BASE, verifica="lotti", soglia="media", critico=False), [
+        {"etichetta": "^rev:a$", "risposta": {"rilievi": [rilievo("bassa", "/r/y.py")]}}, {"etichetta": "^rev:b$", "risposta": {"rilievi": [rilievo("alta", "/r/y.py")]}},
+        {"etichetta": "^ver:", "risposta": {"scettico": {}}}])
+    assert not a_lotti["errore"], f"WS12 a lotti: {a_lotti['errore']}"
+    assert [(r["id"], r["verdetto"]) for r in a_lotti["risultato"]["rilievi"]] == [("b-1", "confermato")] \
+        and [c["label"] for c in a_lotti["chiamate"] if c["label"].startswith("ver:")] == ["ver:lotto-1"], \
+        f"WS12 a lotti, alta contro bassa: {a_lotti['risultato']['rilievi']}"
+    assert a_lotti["risultato"]["copertura"]["doppioni"] == [{"id": "a-1", "uguale_a": "b-1", "area": "a", "gravita": "bassa", "titolo": "titolo /r/y.py:1"}], \
+        f"WS12 a lotti, doppioni: {a_lotti['risultato']['copertura']['doppioni']}"
+    # Il critico. Il suo primo rilievo sta sulla riga di a-2, smentito: resta a-2. Il secondo sulla riga di a-3, che è
+    # meno grave e senza verdetto: resta quello del critico. Il terzo è nuovo.
+    tre = {"rilievi": [rilievo("alta", "/r/a.py", 2), rilievo("alta", "/r/a.py", 3), rilievo("media", "/r/c.py", 9)]}
+    col_critico = gira(repo, REVISIONE, BASE, risposte_area(critico=tre))
+    assert not col_critico["errore"], f"WS12 il critico: {col_critico['errore']}"
+    esito = col_critico["risultato"]
+    assert sorted(r["id"] for r in esito["rilievi"]) == ["a-1", "a-2", "b-2", "critico-2", "critico-3"], \
+        f"WS12 il critico non passa dal controllo dei doppioni: {sorted(r['id'] for r in esito['rilievi'])}"
+    assert esito["copertura"]["doppioni"][1:] == [
+        {"id": "a-3", "uguale_a": "critico-2", "area": "a", "gravita": "bassa", "titolo": "titolo /r/a.py:3", "verdetto": "non-verificato",
+         "motivo": "lo scettico non ha dato un verdetto"},
+        {"id": "critico-1", "uguale_a": "a-2", "area": "critico", "gravita": "alta", "titolo": "titolo /r/a.py:2", "verdetto": "non-verificato",
+         "motivo": "viene dal critico: nessuno scettico lo ha provato"}], f"WS12 i doppioni del critico: {esito['copertura']['doppioni']}"
+    prompt = next(c for c in col_critico["chiamate"] if c["label"] == "critico")["prompt"]
+    tenuti, _, esaminati = prompt.partition("già esaminati: non riportarli")
+    assert "titolo /r/a.py:2" in esaminati.split("Cosa manca?")[0] and '"verdetto": "smentito"' in esaminati \
+        and "titolo /r/a.py:2" not in tenuti and "titolo /r/a.py:1" in tenuti, "WS12 il critico non legge i rilievi smentiti come già esaminati"
+
+
 CASI = {"WS01": ws01, "WS02": ws02, "WS03": ws03, "WS04": ws04, "WS05": ws05, "WS06": ws06, "WS07": ws07, "WS08": ws08, "WS09": ws09,
-        "WS10": ws10, "WS11": ws11}
+        "WS10": ws10, "WS11": ws11, "WS12": ws12}
 # (caso, file, riga giusta, riga rotta)
 VELENI = [
     ("WS01", COMUNI, "un agente fermo da 180 secondi viene chiuso", "un agente fermo da 181 secondi viene chiuso"),
@@ -377,7 +430,9 @@ VELENI = [
     ("WS02", REVISIONE, "if (new Set(CHIAVI).size !== CHIAVI.length) throw", "if (false) throw"),
     ("WS03", REVISIONE, "`${CONTESTO}\\n\\n${REGOLE}\\n\\n${scettico(lotto.map(perScettico))}`", "`${CONTESTO}\\n\\n${scettico(lotto.map(perScettico))}`"),
     ("WS03", REVISIONE, "verdetto: 'non-verificato', motivo: perche", "verdetto: 'smentito', motivo: perche"),
-    ("WS03", REVISIONE, "if (visti.has(chiave)) doppioni.push", "if (false) doppioni.push"),
+    ("WS03", REVISIONE, "tenuti: lista.filter(resta), ", "tenuti: lista, "),
+    ("WS03", REVISIONE, ", area: r.area, gravita: r.gravita, titolo: r.titolo,\n", ",\n"),
+    ("WS03", REVISIONE, "    ...(r.verdetto ? { verdetto: r.verdetto, motivo: r.motivo } : {}) })", "    })"),
     ("WS04", REVISIONE, "const sopraSoglia = (r) => peso(r.gravita) <= peso(SOGLIA)", "const sopraSoglia = (r) => true"),
     ("WS05", REVISIONE, "if (MODO === 'area' && QUOTA < A.aree.length) {", "if (false) {"),
     ("WS05", REVISIONE, "const daVerificare = inFila.slice(0, QUOTA * 10), fuori = inFila.slice(QUOTA * 10)",
@@ -406,6 +461,12 @@ VELENI = [
     ("WS11", REVISIONE, "lotti.flatMap((lotto, i) => giudicati[i] || senzaScettico(lotto, i))", "giudicati.filter(Boolean).flat()"),
     ("WS11", REVISIONE, "  } catch (errore) { log(`ATTENZIONE: il critico ha gettato un errore: ${errore.message}`) }", "  } finally {}"),
     ("WS11", SCHELETRO, "      .catch(errore => { log(`ATTENZIONE: ver:${voce} ha gettato un errore: ${errore.message}`); return null })\n", ""),
+    ("WS12", REVISIONE, "const ORDINE = ['confermato', 'parziale', 'incerto', 'gia-chiuso', 'smentito', 'non-verificato']", "const ORDINE = []"),
+    ("WS12", REVISIONE, "'gia-chiuso', 'smentito', 'non-verificato']", "'gia-chiuso', 'non-verificato', 'smentito']"),
+    ("WS12", REVISIONE, " : peso(x.gravita) < peso(y.gravita)", " : false"),
+    ("WS12", REVISIONE, "const conCritico = senzaDoppioni([...rilievi, ...extra])", "const conCritico = { tenuti: [...rilievi, ...extra], doppioni: [] }"),
+    ("WS12", REVISIONE, "const esaminati = rilievi.filter(r => ['smentito', 'gia-chiuso'].includes(r.verdetto))", "const esaminati = []"),
+    ("WS12", REVISIONE, "if (doppioni.length) log(`doppioni tolti:", "if (false) log(`doppioni tolti:"),
 ]
 COPIATI = (COMUNI, REVISIONE, CORREZIONE, SCHELETRO, MOTORE, IMPACCHETTA)
 

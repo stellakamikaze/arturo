@@ -201,14 +201,24 @@ const peso = (gravita) => GRAVITA.indexOf(gravita)
 const sopraSoglia = (r) => peso(r.gravita) <= peso(SOGLIA)
 // Due rilievi con la stessa prova sono uno: per una pagina web conta l'indirizzo, per un file il percorso e la riga.
 const chiaveProva = (p) => /^https?:/i.test(p.file) ? p.file.replace(/#.*$/, '').replace(/\/+$/, '').toLowerCase() : `${p.file}:${p.riga}`
+// Fra due doppioni resta il verdetto che uno scettico ha dato davvero, nell'ordine qui sotto: un doppione che nessuno
+// ha provato non toglie dal referto un confermato. A parità di verdetto resta il più grave, a parità di tutto il primo.
+// Prima della verifica nessuno ha un verdetto, e decide la gravità. Gli id non cambiano.
+const ORDINE = ['confermato', 'parziale', 'incerto', 'gia-chiuso', 'smentito', 'non-verificato']
+const rango = (r) => ORDINE.includes(r.verdetto) ? ORDINE.indexOf(r.verdetto) : ORDINE.length
+const vince = (x, y) => rango(x) !== rango(y) ? rango(x) < rango(y) : peso(x.gravita) < peso(y.gravita)
 const senzaDoppioni = (lista) => {
-  const visti = new Map(), tenuti = [], doppioni = []
+  const vincitore = new Map()
   lista.forEach(r => {
     const chiave = chiaveProva(r.prova)
-    if (visti.has(chiave)) doppioni.push({ id: r.id, uguale_a: visti.get(chiave) })
-    else { visti.set(chiave, r.id); tenuti.push(r) }
+    if (!vincitore.has(chiave) || vince(r, vincitore.get(chiave))) vincitore.set(chiave, r)
   })
-  return { tenuti, doppioni }
+  const resta = (r) => vincitore.get(chiaveProva(r.prova)) === r
+  // Il rilievo tolto resta quasi intero: la chiave è file e riga, e due difetti diversi sulla stessa riga si uniscono.
+  // Con questi campi chi legge il referto li ritrova. Verdetto e motivo ci sono se uno scettico è già passato.
+  const tolto = (r) => ({ id: r.id, uguale_a: vincitore.get(chiaveProva(r.prova)).id, area: r.area, gravita: r.gravita, titolo: r.titolo,
+    ...(r.verdetto ? { verdetto: r.verdetto, motivo: r.motivo } : {}) })
+  return { tenuti: lista.filter(resta), doppioni: lista.filter(r => !resta(r)).map(tolto) }
 }
 const perScettico = (r) => ({ id: r.id, area: r.area, gravita: r.gravita, titolo: r.titolo, prova: r.prova, proposta: r.proposta })
 const giudica = (rilievi, verdetti, perche) => rilievi.map(r => {
@@ -296,12 +306,16 @@ let extra = [], criticoCaduto = false
 if (CRITICO) {
   phase('Sintesi')
   const tenuti = rilievi.filter(r => !['smentito', 'gia-chiuso'].includes(r.verdetto))
+  // Senza l'elenco dei rilievi smentiti o già chiusi il critico li ritrova da solo e li riporta come nuovi.
+  const esaminati = rilievi.filter(r => ['smentito', 'gia-chiuso'].includes(r.verdetto))
+  const giaEsaminati = esaminati.length ? `\nRilievi smentiti o già chiusi, già esaminati: non riportarli.\n${JSON.stringify(
+    esaminati.map(r => ({ area: r.area, titolo: r.titolo, file: r.prova.file, riga: r.prova.riga, verdetto: r.verdetto })), null, 1)}` : ''
   // Il critico che getta un errore vale come un critico caduto: i rilievi già verificati escono lo stesso.
   let letto = null
   try {
     letto = await agent(
       `${CONTESTO}\n\n${REGOLE}\n\nSei il critico di completezza. Aree riviste: ${CHIAVI.join(', ')}${cadute.length ? ` (non lette: ${cadute.join(', ')})` : ''}. Rilievi tenuti:
-${JSON.stringify(tenuti.map(r => ({ area: r.area, titolo: r.titolo, file: r.prova.file })), null, 1)}
+${JSON.stringify(tenuti.map(r => ({ area: r.area, titolo: r.titolo, file: r.prova.file })), null, 1)}${giaEsaminati}
 
 Cosa manca? Una zona della radice che nessuna area ha letto, un'affermazione senza verifica, una fonte non aperta. Controlla tu e restituisci SOLO rilievi nuovi, al massimo 6, ognuno con la sua prova. Se non manca niente, una lista vuota. Nel campo id scrivi "x".`,
       con('critico', { label: 'critico', phase: 'Sintesi', schema: RILIEVI }))
@@ -312,7 +326,12 @@ Cosa manca? Una zona della radice che nessuna area ha letto, un'affermazione sen
     'viene dal critico: nessuno scettico lo ha provato')
 }
 
-const tutti = [...rilievi, ...extra]
+// Il critico passa dal controllo dei doppioni dopo i rilievi delle aree: un suo rilievo su una prova già presente
+// finisce fra i doppioni. Resta il suo solo se quello dell'area è non-verificato e meno grave.
+const conCritico = senzaDoppioni([...rilievi, ...extra])
+const tutti = conCritico.tenuti
+doppioni = [...doppioni, ...conCritico.doppioni]
+if (doppioni.length) log(`doppioni tolti: ${doppioni.length} (${doppioni.map(d => `${d.id} uguale a ${d.uguale_a}`).join(', ')}): il dettaglio sta in copertura.doppioni`)
 const conteggi = {}
 tutti.forEach(r => { conteggi[r.verdetto] = (conteggi[r.verdetto] || 0) + 1 })
 log(`revisione-aree: ${tutti.length} rilievi · ${Object.keys(conteggi).map(k => `${k} ${conteggi[k]}`).join(' · ') || 'nessuno'}`)
