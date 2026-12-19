@@ -222,10 +222,19 @@ const revisore = (a) => agent(
 
 Restituisci al massimo ${MASSIMO} rilievi, i più pesanti. Gravità: alta se rompe o espone qualcosa adesso, media se è sbagliato o fragile senza danno immediato, bassa se è igiene. Nel campo id scrivi "x": lo numera il workflow.`,
   con('revisore', { label: `rev:${a.chiave}`, phase: 'Revisione', schema: RILIEVI }))
-const numera = (a, letto) => {
-  if (letto.rilievi.length > MASSIMO) log(`${a.chiave}: ${letto.rilievi.length} rilievi, tenuti i primi ${MASSIMO}`)
-  return letto.rilievi.slice(0, MASSIMO).map((r, i) => ({ ...r, id: `${a.chiave}-${i + 1}`, area: a.chiave }))
+// Un taglio tiene i più gravi, non i primi scritti: il prompt chiede "i più pesanti", non un ordine. L'ordinamento
+// è stabile: a pari gravità resta l'ordine di chi ha scritto. Cosa esce lo dicono il log e copertura.tagliati.
+// Senza taglio la lista resta com'è.
+const tagliati = []
+const taglia = (lista, massimo, area) => {
+  if (lista.length <= massimo) return lista
+  const perPeso = [...lista].sort((x, y) => peso(x.gravita) - peso(y.gravita))
+  const fuori = perPeso.slice(massimo)
+  fuori.forEach(r => tagliati.push({ area, gravita: r.gravita, titolo: r.titolo }))
+  log(`ATTENZIONE: ${area}: ${lista.length} rilievi, tenuti i ${massimo} più gravi. Fuori: ${fuori.map(r => `${r.titolo} (${r.gravita})`).join(' · ')}`)
+  return perPeso.slice(0, massimo)
 }
+const numera = (a, letto) => taglia(letto.rilievi, MASSIMO, a.chiave).map((r, i) => ({ ...r, id: `${a.chiave}-${i + 1}`, area: a.chiave }))
 const verifica = (lotto, etichetta) => agent(
   `${CONTESTO}\n\n${REGOLE}\n\n${scettico(lotto.map(perScettico))}`,
   con('scettico', { label: `ver:${etichetta}`, phase: 'Verifica', schema: VERDETTI_DI_LOTTO }))
@@ -290,7 +299,8 @@ ${JSON.stringify(tenuti.map(r => ({ area: r.area, titolo: r.titolo, file: r.prov
 Cosa manca? Una zona della radice che nessuna area ha letto, un'affermazione senza verifica, una fonte non aperta. Controlla tu e restituisci SOLO rilievi nuovi, al massimo 6, ognuno con la sua prova. Se non manca niente, una lista vuota. Nel campo id scrivi "x".`,
     con('critico', { label: 'critico', phase: 'Sintesi', schema: RILIEVI }))
   criticoCaduto = !letto
-  extra = giudica((letto ? letto.rilievi : []).slice(0, 6).map((r, i) => ({ ...r, id: `critico-${i + 1}`, area: 'critico' })), [],
+  if (criticoCaduto) log('ATTENZIONE: critico caduto: nessuno ha cercato cosa manca')
+  extra = giudica(taglia(letto ? letto.rilievi : [], 6, 'critico').map((r, i) => ({ ...r, id: `critico-${i + 1}`, area: 'critico' })), [],
     'viene dal critico: nessuno scettico lo ha provato')
 }
 
@@ -313,6 +323,8 @@ return {
     sotto_soglia: tutti.filter(r => r.motivo === 'sotto la soglia').length,
     oltre_il_tetto: oltreIlTetto,
     doppioni,
+    // Nell'ordine delle aree, il critico per ultimo: i revisori finiscono in un ordine che cambia a ogni run.
+    tagliati: [...CHIAVI, 'critico'].flatMap(chiave => tagliati.filter(r => r.area === chiave)),
     critico_caduto: criticoCaduto,
   },
 }
