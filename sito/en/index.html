@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Arturo: a free, open source Claude Code harness in Italian</title>
-<meta name="description" content="Arturo is a harness for knowledge work, made for people who already use AI in chat but have never opened a terminal. Free, open source (MIT), in Italian.">
+<meta name="description" content="AI lacks the memory of your work. Arturo keeps decisions, documents and next steps in files on your computer, inside Claude Code. Free, open source (MIT), in Italian.">
 <link rel="canonical" href="https://arturo.stellakamikaze.org/en/">
 <link rel="alternate" hreflang="it" href="https://arturo.stellakamikaze.org/">
 <link rel="alternate" hreflang="en" href="https://arturo.stellakamikaze.org/en/">
@@ -13,7 +13,7 @@
 <meta property="og:site_name" content="Arturo">
 <meta property="og:locale" content="en_US">
 <meta property="og:title" content="Arturo: a free, open source Claude Code harness in Italian">
-<meta property="og:description" content="Arturo is a harness for knowledge work, made for people who already use AI in chat but have never opened a terminal. Free, open source (MIT), in Italian.">
+<meta property="og:description" content="AI lacks the memory of your work. Arturo keeps decisions, documents and next steps in files on your computer, inside Claude Code. Free, open source (MIT), in Italian.">
 <meta property="og:url" content="https://arturo.stellakamikaze.org/en/">
 <meta property="og:image" content="https://arturo.stellakamikaze.org/img/anteprima-github.png">
 <meta property="og:image:width" content="1280">
@@ -22,7 +22,7 @@
 <meta property="article:modified_time" content="2026-11-04">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Arturo: a free, open source Claude Code harness in Italian">
-<meta name="twitter:description" content="Arturo is a harness for knowledge work, made for people who already use AI in chat but have never opened a terminal. Free, open source (MIT), in Italian.">
+<meta name="twitter:description" content="AI lacks the memory of your work. Arturo keeps decisions, documents and next steps in files on your computer, inside Claude Code. Free, open source (MIT), in Italian.">
 <meta name="twitter:image" content="https://arturo.stellakamikaze.org/img/anteprima-github.png">
 <script type="application/ld+json">
 {
@@ -33,7 +33,7 @@
    "@id": "https://arturo.stellakamikaze.org/en/#pagina",
    "url": "https://arturo.stellakamikaze.org/en/",
    "name": "Arturo: a free, open source Claude Code harness in Italian",
-   "description": "Arturo is a harness for knowledge work, made for people who already use AI in chat but have never opened a terminal. Free, open source (MIT), in Italian.",
+   "description": "AI lacks the memory of your work. Arturo keeps decisions, documents and next steps in files on your computer, inside Claude Code. Free, open source (MIT), in Italian.",
    "inLanguage": "en",
    "dateModified": "2026-11-04",
    "isPartOf": {
@@ -54,7 +54,7 @@
    "@id": "https://arturo.stellakamikaze.org/#arturo",
    "name": "Arturo",
    "url": "https://arturo.stellakamikaze.org/",
-   "description": "Arturo is a harness for knowledge work, made for people who already use AI in chat but have never opened a terminal. Free, open source (MIT), in Italian.",
+   "description": "AI lacks the memory of your work. Arturo keeps decisions, documents and next steps in files on your computer, inside Claude Code. Free, open source (MIT), in Italian.",
    "applicationCategory": "DeveloperApplication",
    "operatingSystem": "macOS, Windows, Linux",
    "softwareRequirements": "Claude Code",
@@ -360,8 +360,8 @@ a.menu__voce:hover{color:var(--inchiostro);text-decoration:underline;text-decora
           <li aria-current="page">In English</li>
         </ol>
       </nav>
-      <h1 id="titolo">Arturo, a Claude Code harness in Italian</h1>
-      <p class="testata__lead">Arturo brings AI inside your work. It is a harness for Claude Code, made for people who already use AI in chat and have never opened a terminal. It is free and open source, and it speaks Italian.</p>
+      <h1 id="titolo">AI lacks the memory of your work. Arturo builds it with you.</h1>
+      <p class="testata__lead">Claude, ChatGPT and Gemini already answer well. With every new conversation, though, the work starts over: documents to find again, decisions to explain again. Arturo keeps them in files on your computer and picks up from there. It is free and open source, it speaks Italian, and it works inside Claude Code, Anthropic's program that acts on the files on your computer.</p>
     </div>
   </div>
 </header>
@@ -371,22 +371,26 @@ a.menu__voce:hover{color:var(--inchiostro);text-decoration:underline;text-decora
 <section class="sezione">
   <div class="dentro">
     <div class="voci">
-      <article class="voce" id="what" aria-labelledby="t-what">
-        <h2 id="t-what">What it is</h2>
+      <article class="voce" id="how" aria-labelledby="t-how">
+        <h2 id="t-how">How Arturo works</h2>
         <div class="voce__corpo">
-          <p>Claude Code is Anthropic's AI that works on the files on your computer: it reads and writes documents, runs commands and picks up the work where you left it (<a href="https://code.claude.com/docs/en/overview">official documentation</a>). Handing your computer to an AI without rules is a bad idea. Arturo is the harness: the rules, commands and automations that guide Claude Code while it works. The <a href="https://github.com/stellakamikaze/arturo">README</a> counts 23 guards and automations, 11 slash commands, 8 subagents and 7 skills. The guards stop Claude before actions that cannot be undone, such as deleting a folder, sending a message or committing a password, and ask you first.</p>
+          <p><strong>Each day starts from the day before.</strong> At the end of the day, with <code>/fine</code>, Arturo writes down the decisions taken, the open questions and the next step. The morning after, with <code>/inizio</code>, it reads them again, and the work resumes where it stopped.</p>
+          <p><strong>The memory belongs to the person doing the work.</strong> Documents, decisions and notes are files on your computer. You order them as you like, hand them to a colleague, and keep them when you change service. What Claude reads goes through Anthropic, as it does in chat.</p>
+          <p><strong>The AI works where the documents are.</strong> In a chat you collect the material, paste it in and carry the result back by hand. Inside Claude Code the AI opens the folders, compares the sources and writes to a file (<a href="https://code.claude.com/docs/en/overview">official documentation</a>).</p>
+          <p><strong>The craft comes before the tool.</strong> I believe a good result depends first on the competence of the person working: someone who writes, photographs, teaches, runs a festival or keeps an archive. Arturo is built on six families of trades: writing (journalism, advertising, publishing), images (art direction, photography, design), teaching and research, production (events, festivals, culture), consulting and analysis, archives and curation.</p>
+          <p><strong>Habits become tools.</strong> Arturo notices the jobs that come back every week and proposes to automate them, naming the days it saw them. A correction asked for on three different days can become a rule. Every proposal waits for a yes, and after a no it does not come back. Your own rules and skills live in a separate layer, the Orsa, that updates never touch.</p>
+          <p><strong>There is an archive in your old conversations.</strong> Part of the work is already written in ChatGPT, Claude.ai or Gemini. From the export of your chats Arturo builds an index of your jobs, and keeps only the ones you approve. It is a recent feature, and I am trying it on the first real exports.</p>
+          <p><strong>Arturo asks before it acts.</strong> Handing your computer to an algorithm calls for caution. Before deleting a folder, sending an email or uploading a file to a site, Arturo stops and asks for confirmation. The final reading, before the yes, is yours.</p>
+          <p>Arturo is for people who already use ChatGPT or Claude in chat, mostly for writing, research and keeping documents in order, and want the AI to work inside their folders without having to learn the terminal. It speaks Italian: its commands, guard messages, setup and documentation are in Italian, and staying in Italian is one of the project's commitments. This is its only page in English.</p>
         </div>
       </article>
 
       <article class="voce" id="who" aria-labelledby="t-who">
-        <h2 id="t-who">Who it is for</h2>
+        <h2 id="t-who">What the evidence says</h2>
         <div class="voce__corpo">
-          <p>Your craft comes before the code. I'm a writer, not a programmer, and I moved from the chat window to the terminal for two reasons. In a chat I did the collecting: I opened the files, copied the parts I needed, pasted them in and carried the answer back into a document. Claude Code works inside my folders, so it fetches notes, transcripts and spreadsheets on its own, compares them and writes the result to a file. The other reason is continuity. When I close a session, Arturo leaves a summary with what's left to do, and the next morning the work picks up from there.</p>
-          <p>Anthropic saw the same use grow across Claude Code sessions. Between October 2025 and April 2026, writing and data analysis roughly doubled, from about 10% to 20% of sessions, and people outside software reached verified success in about 26% of their sessions, against 30% for software occupations. The gap is four points, and according to the study knowing your field matters more than knowing how to code. The <a href="https://www.anthropic.com/research/claude-code-expertise">study</a> concludes that what happens on Claude Code may be a preview of where knowledge work is headed. Two people who don't work for Anthropic reach a similar conclusion. Simon Willison, an independent programmer who has written about these tools for years, wrote that Claude Code <a href="https://simonwillison.net/2025/Oct/16/claude-skills/">is poorly named</a>, because it is a tool for general computer automation and not only for writing code. Ethan Mollick, who studies AI at work at Wharton, points to <a href="https://www.oneusefulthing.org/p/claude-code-and-what-comes-next">the same reason</a> I found: Claude Code is powerful because it works on your computer and your files, and it is useful to knowledge workers of all types, even though it is built for programmers. That is why I built Arturo, which sets Claude Code up for people who don't code.</p>
+          <p>I'm a writer, not a programmer. Anthropic saw the same kind of use grow across Claude Code sessions. Between October 2025 and April 2026, writing and data analysis roughly doubled, from about 10% to 20% of sessions, and people outside software reached verified success in about 26% of their sessions, against 30% for software occupations. The gap is four points, and according to the study knowing your field matters more than knowing how to code. The <a href="https://www.anthropic.com/research/claude-code-expertise">study</a> concludes that what happens on Claude Code may be a preview of where knowledge work is headed. Two people who don't work for Anthropic reach a similar conclusion. Simon Willison, an independent programmer who has written about these tools for years, wrote that Claude Code <a href="https://simonwillison.net/2025/Oct/16/claude-skills/">is poorly named</a>, because it is a tool for general computer automation and not only for writing code. Ethan Mollick, who studies AI at work at Wharton, points to <a href="https://www.oneusefulthing.org/p/claude-code-and-what-comes-next">the same reason</a> I found: Claude Code is powerful because it works on your computer and your files, and it is useful to knowledge workers of all types, even though it is built for programmers. That is why I built Arturo, which sets Claude Code up for people who don't code.</p>
           <p>Independent evidence also shows where AI gets things wrong. In a 2023 <a href="https://www.oneusefulthing.org/p/centaurs-and-cyborgs-on-the-jagged">experiment</a> by Harvard and Boston Consulting Group with 758 consultants, those using GPT-4 on tasks within the AI's reach finished 12.2% more of them, 25.1% faster and at 40% higher quality; on a task built to fall outside it, those using AI got the right answer 60 to 70% of the time, against 84% for those working without it. A Microsoft Research <a href="https://www.microsoft.com/en-us/research/publication/the-impact-of-generative-ai-on-critical-thinking-self-reported-reductions-in-cognitive-effort-and-confidence-effects-from-a-survey-of-knowledge-workers/">study</a> of 319 knowledge workers found that knowledge workers with higher confidence in AI report using less critical thinking. And Willison warns that an agent that reads your private data, meets text written by others and can communicate externally <a href="https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/">can be used to steal it</a>, because that text can carry instructions the agent follows as if they came from you.</p>
           <p>Arturo answers these risks in two different ways. Against data theft it has rules that ask for a yes before any step that can't be undone, such as deleting a folder or sending a message; the same check for web pages that carry data out is still being built. Against a wrong answer accepted on trust no rule is enough: the person doing the work checks the result, which is why knowing your field matters, as Anthropic's study also says.</p>
-          <p>Arturo is for people who already use ChatGPT or Claude in chat, mostly for writing, research and keeping documents in order, and want the AI to work inside their folders without having to learn the terminal. It speaks Italian: its commands, guard messages, setup and documentation are in Italian, and staying in Italian is one of the project's commitments. This is its only page in English.</p>
-          <p>Arturo maps knowledge work into six families: writing (journalism, advertising, publishing), images (art direction, photography, design), teaching and research, production (events, festivals, culture), consulting and analysis, archives and curation. Your own rules and skills live in a separate layer, the Orsa, that updates never touch. It also builds a work index from the chats you export from ChatGPT, Claude.ai or Gemini, asks a short daily question in the first weeks, and makes proposals that can be a summary document or a local web page shaped on your trade.</p>
         </div>
       </article>
 
@@ -396,7 +400,8 @@ a.menu__voce:hover{color:var(--inchiostro);text-decoration:underline;text-decora
           <p>Install Claude Code, which needs a paid Anthropic plan that includes it (Pro, Max, Team, Enterprise or Console). Open it and paste this sentence, Italian for "Install Arturo":</p>
           <pre class="frase frase--chiara">Installa Arturo: https://<wbr>arturo.stellakamikaze.org/<wbr>inizia/</pre>
           <p>Claude reads the linked page, downloads Arturo's install script, compares it with the copy on GitHub and runs it after you say yes. Then type <code>/exit</code>, <code>claude</code> and <code>/setup</code>. The <a href="../#installa" hreflang="it">full install section</a> is in Italian, and the code is on <a href="https://github.com/stellakamikaze/arturo">GitHub</a>.</p>
-          <p>Before you start: Claude Code is a paid service, and what you write goes through Anthropic's servers. Arturo sends usage events from a closed list to its maintainer only after you say yes when <code>/setup</code> asks, and never your texts or files; <code>python3 ~/.claude/bin/arturo telemetria spegni</code> turns them off. Arturo is maintained by one person, Federico Nejrotti.</p>
+          <p>Before you start: Claude Code is a paid service, and what you write goes through Anthropic's servers. Arturo sends usage events from a closed list to its maintainer only after you say yes when <code>/setup</code> asks, and never your texts or files; <code>python3 ~/.claude/bin/arturo telemetria spegni</code> turns them off.</p>
+          <p>Arturo has limits. It is maintained by one person, Federico Nejrotti, its checks can be wrong, and Claude Code is a paid service run by a private company. I think this should be said before you install it.</p>
         </div>
       </article>
     </div>
