@@ -13,6 +13,53 @@ modo di lavorare.
 
 ---
 
+## 2026-12-19 — La cartella dei progetti si può dividere in aree
+
+**Cosa cambia**:
+- Finora Arturo cercava i progetti solo uno accanto all'altro, dentro la cartella dei progetti. Ora li trova anche
+  dentro delle aree, per esempio `lavoro/clienti` e `personale`.
+- Le aree le scrivi in un elenco, `data/progetti/cartelle.json` nella tua cartella `~/.claude`: quali aree ci sono e
+  in quale area sta ogni cartella. La forma è scritta in `hooks/radici.py`.
+- Un progetto vale sia al posto nuovo sia al posto vecchio: puoi spostare le cartelle un po' alla volta.
+- `/inizio`, `arturo progetti`, `/diagnosi`, `/inizio --tutti`, il titolo della scheda del terminale e la guardia sulle
+  cancellazioni leggono tutti lo stesso elenco. Un'area non passa per un progetto, e `rm -rf` su un'area chiede
+  conferma come sulla cartella dei progetti.
+- Senza l'elenco non cambia niente: i progetti restano a un livello.
+
+**Il principio**: dove sta un progetto lo dice un elenco solo, e tutti gli strumenti leggono quello.
+
+**A chi serve**: a chi ha tante cartelle di progetto e le vuole raggruppare. `/setup` non propone ancora le aree:
+per ora l'elenco si scrive a mano, o lo scrive Claude se glielo chiedi.
+
+## 2026-12-19 — Due workflow pronti per rivedere e correggere a più agenti
+
+**Cosa cambia**:
+- Quando chiedi una revisione a più agenti, Claude ha un workflow già pronto, `arturo:revisione-aree`. Tu o Claude
+  scegliete le aree. Ogni area ha un revisore, poi uno scettico prova a smentire ogni rilievo, e un critico cerca cosa
+  manca. Lavora in sola lettura.
+- `arturo:correzione-rilievi` prende quei rilievi e li corregge: un agente per gruppo di file, ognuno in una copia
+  separata del repository. Ogni rilievo esce con un esito: fatto, saltato o bloccato. Se lo chiedi apre le PR, e non le
+  unisce mai.
+- Prima Claude riscriveva lo script a ogni lavoro: in un mese undici volte la revisione e cinque la correzione, ogni
+  volta con regole un po' diverse. Ora i divieti per gli agenti, la forma dei rilievi e le istruzioni dello scettico
+  stanno in un file solo, e un banco controlla che i workflow li usino uguali.
+- La revisione completa della config di `/system-audit` usa lo stesso workflow. Lo script che la prepara scrive anche
+  gli argomenti già pronti, con le otto aree: Claude non copia più uno script suo prima del lancio.
+- I parametri stanno in `shared/workflow/LEGGIMI.md`. Lì accanto c'è anche lo scheletro da cui parte un workflow nuovo.
+
+**Il principio**: un lavoro che torna uguale diventa uno strumento, e le regole si scrivono una volta.
+
+**A chi serve**: a chi fa rivedere a più agenti codice, configurazione o documenti. I due workflow partono solo quando
+chiedi tu un lavoro a più agenti, e compaiono nelle sessioni aperte dopo l'aggiornamento.
+
+## 2026-12-18 — La procedura guidata si scrive in una cartella permessa
+
+**Cosa cambia**: quando un passo lo puoi fare solo tu su un sito, Arturo prepara una procedura guidata da lanciare nel
+Terminale. La scriveva in una cartella che Claude Code ora protegge, e la scrittura veniva rifiutata. Ora la scrive in
+`~/.claude/data/procedure/` (segnalazione n. 157).
+
+**A chi serve**: a chi collega Google o un altro servizio che chiede una chiave.
+
 ## 2026-12-18 — Dopo un aggiornamento la sessione si riavvia da sola
 
 **Cosa cambia**:

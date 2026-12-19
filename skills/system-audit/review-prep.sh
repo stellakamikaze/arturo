@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
-# review-prep.sh: prepara i digest per review.workflow.js (revisione con più agenti della config).
+# review-prep.sh: prepara la revisione con più agenti della config, che gira sul workflow salvato
+# revisione-aree (shared/workflow/LEGGIMI.md).
 #
-# Gli agenti di un workflow leggono soltanto (Read): ogni ricerca la fa questo script, prima, e gli
-# agenti leggono i file che scrive.
+# Le ricerche le fa questo script, prima: gli agenti partono dai file che scrive, e lavorano anche
+# dove Bash è negato.
 #
 #   bash ~/.claude/skills/system-audit/review-prep.sh <cartella-di-uscita> [dal AAAA-MM-GG]
 #
 # Scrive in <cartella>: config-log.txt, touched-files.txt, gone-files.txt, git-status.txt,
-# root-ls.txt, tree.txt, ignored-root.txt, grep-index.txt. Stampa i conteggi.
-# Exit 1 se manca la cartella di uscita. Col plugin ~/.claude non è un repository git: i quattro file della
+# root-ls.txt, tree.txt, ignored-root.txt, grep-index.txt, e args.json: gli argomenti del workflow
+# già pronti, con le aree di aree-config.json (accanto a questo script). Stampa i conteggi.
+# Exit 1 se manca la cartella di uscita o se args.json non si scrive. Col plugin ~/.claude non è un repository git: i quattro file della
 # storia (config-log, touched-files, gone-files, git-status) portano una riga SENZA GIT, gli altri si scrivono.
 #
 # I termini dell'indice grep: un elenco neutro qui sotto, più le righe del file facoltativo
@@ -35,13 +37,13 @@ else
   echo "SENZA GIT: $H non è un repository git, salto log e stato"
 fi
 ls -la "$H" > "$OUT/root-ls.txt"
-(cd "$H" && ls -R skills commands agents hooks bin shared tests tools docs output-styles 2>/dev/null | grep -v '^$') > "$OUT/tree.txt"
+(cd "$H" && ls -R skills commands agents hooks bin shared tests tools docs output-styles workflows 2>/dev/null | grep -v '^$') > "$OUT/tree.txt"
 (cd "$H" && git check-ignore -v $(ls -A) 2>/dev/null) > "$OUT/ignored-root.txt"
 
 # Indice grep: credenziali lette a mano, percorsi fissi di una sola macchina, exit code letti dopo
 # una pipe, timeout che su un Mac senza coreutils non esiste, segnaposti rimasti nel codice.
 TERMINI='cat ~/.claude/data/credentials|/(Users|home)/[A-Za-z0-9._-]+/|C:\\Users\\|PIPESTATUS|(^|[^-])timeout [0-9]|\bTODO\b|\bFIXME\b'
-DOVE=(CLAUDE.md README.md settings.json commands skills agents hooks bin shared tests tools docs output-styles)
+DOVE=(CLAUDE.md README.md settings.json commands skills agents hooks bin shared tests tools docs output-styles workflows)
 cerca() { (cd "$H" && grep -rnIE "$@" "${DOVE[@]}" 2>/dev/null | grep -v '/node_modules/\|/\.venv/\|/__pycache__/' | cut -c1-240); }
 {
   cerca "$TERMINI"
@@ -55,7 +57,39 @@ cerca() { (cd "$H" && grep -rnIE "$@" "${DOVE[@]}" 2>/dev/null | grep -v '/node_
   fi
 } | sort -u > "$OUT/grep-index.txt"
 
-echo "CONFIG: $(cd "$H" && pwd)"  # il valore di args.config per review.workflow.js
+# Gli argomenti di revisione-aree. Radice, periodo e file preparati li sa solo questo script: lo script del
+# workflow non vede né il disco né l'ambiente. Prima la sessione li ricopiava a mano nella chiamata, e con
+# CLAUDE_CONFIG_DIR i revisori aprivano un'altra config (13/12/2026, #7523, T10).
+RADICE="$(cd "$H" && pwd)"
+OGGI="$(date +%Y-%m-%d)"
+COMMIT="$(git -C "$H" rev-parse --short HEAD 2>/dev/null || true)"
+python3 - "$(dirname "$0")/aree-config.json" "$OUT" "$RADICE" "$DAL" "$OGGI" "$COMMIT" <<'PY' || { echo "ERRORE: args.json non scritto"; exit 1; }
+import json
+import os
+import sys
+
+aree, out, radice, dal, oggi, commit = sys.argv[1:7]
+with open(aree, encoding="utf-8") as f:
+    fisse = json.load(f)
+out = os.path.abspath(out)
+nomi = ["config-log", "touched-files", "gone-files", "git-status", "root-ls", "tree", "ignored-root", "grep-index"]
+args = {
+    "radice": radice.replace("\\", "/"),
+    "cosa": "la config di Claude Code, con le modifiche dal %s al %s" % (dal, oggi),
+    "data": oggi,
+    "vincoli": "sola-lettura",
+    "vincoli_in_piu": fisse["vincoli_in_piu"],
+    "digest": [os.path.join(out, n + ".txt").replace("\\", "/") for n in nomi],
+    "aree": fisse["aree"],
+}
+if commit:
+    args["commit"] = commit
+with open(os.path.join(out, "args.json"), "w", encoding="utf-8") as f:
+    json.dump(args, f, ensure_ascii=False, indent=1)
+    f.write("\n")
+PY
+echo "CONFIG: $RADICE"
+echo "ARGS: $OUT/args.json"
 for f in config-log touched-files gone-files git-status root-ls tree ignored-root grep-index; do
   printf '%-14s %6s righe\n' "$f" "$(wc -l < "$OUT/$f.txt" | tr -d ' ')"
 done

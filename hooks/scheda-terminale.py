@@ -51,6 +51,7 @@ from datetime import datetime
 from pathlib import Path
 sys.path.append(str(Path(os.path.realpath(__file__)).parent))
 from radici import radice_orsa, slug_progetto  # noqa: E402
+import radici as cp  # noqa: E402 - la cartella dei progetti e le sue aree
 import scheda_file  # noqa: E402
 import aspetto_valori as aspetto  # noqa: E402
 
@@ -122,11 +123,11 @@ def progetto_da_cartella(cwd: str) -> str:
         uscita = r.stdout.strip()
         if r.returncode == 0 and uscita:
             p = Path(uscita)
-            return (p.parent if p.name == ".git" else p).name
-    base = Path(os.path.expanduser(os.environ.get("PROJECTS_BASE") or "~/Documents/ClaudeCode"))
-    parti = dentro(Path(cwd), base)
-    if parti and parti[0][:1] not in "._":
-        return parti[0]
+            return cp.nome_noto(p.parent if p.name == ".git" else p)
+    # Il progetto è il primo livello sotto la base o sotto un'area, col nome che ha nell'elenco (#7665).
+    cartella = cp.cartella_di(Path(cwd))
+    if cartella is not None and cartella.name[:1] not in "._":
+        return cp.nome_noto(cartella)
     return Path(cwd).name or "claude"
 
 
@@ -190,11 +191,10 @@ def progetto_da_strumento(dati: dict) -> tuple:
                 return slug, "file"
         return (slug_orsa(config_dir), "file") if len(config) == 1 or config[0] in CONFIG else ("", "")
     # La cartella dei progetti come la legge contesto.base_progetti() di Arturo.
-    base = Path(os.path.expanduser(os.environ.get("PROJECTS_BASE") or "~/Documents/ClaudeCode"))
-    parti = dentro(percorso, base)
-    if not parti or len(parti) < 2:
+    cartella = cp.cartella_di(percorso)
+    if cartella is None or dentro(percorso, cartella) in (None, ()):
         return "", ""
-    return progetto_in_base(base, parti[0]), "file"
+    return progetto_in_base(cartella), "file"
 
 
 def slug_orsa(config_dir: Path) -> str:
@@ -210,14 +210,13 @@ def slug_orsa(config_dir: Path) -> str:
     return "claude-config"
 
 
-def progetto_in_base(base: Path, nome: str) -> str:
-    """Il progetto di una cartella di primo livello della base. Una cartella accanto ai progetti che è un
-    worktree (.git è un file) vale il repo principale: "arturo-inizio-5465" è arturo, non un progetto
-    nuovo (12/11/2026)."""
-    cartella = base / nome
+def progetto_in_base(cartella: Path) -> str:
+    """Il progetto di una cartella di progetto della base (cp.cartella_di: accanto alle altre o dentro
+    un'area). Una cartella accanto ai progetti che è un worktree (.git è un file) vale il repo principale:
+    "arturo-inizio-5465" è arturo, non un progetto nuovo (12/11/2026)."""
     if (cartella / ".git").is_file():
         return progetto_da_cartella(str(cartella))[:40]
-    return nome[:40]
+    return cp.nome_noto(cartella)[:40]
 
 
 def istante(testo) -> float:
@@ -491,10 +490,9 @@ def main() -> int:
         # libera aperta nella base dei progetti non resta "Senza progetto" mentre lavora in uno (14/11/2026).
         if not progetto and salvato.get("fonte") in (None, "", "cartella"):
             cwd = str(dati.get("cwd") or "")
-            base = Path(os.path.expanduser(os.environ.get("PROJECTS_BASE") or "~/Documents/ClaudeCode"))
-            parti = dentro(Path(cwd), base) if cwd else None
-            if parti:
-                progetto, fonte = progetto_in_base(base, parti[0]), "cartella"
+            cartella = cp.cartella_di(Path(cwd)) if cwd else None
+            if cartella is not None:
+                progetto, fonte = progetto_in_base(cartella), "cartella"
     if not progetto:
         progetto, fonte = salvato.get("progetto") or "", salvato.get("fonte") or ""
     if not progetto:

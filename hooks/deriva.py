@@ -37,7 +37,7 @@ import fiducia  # noqa: E402
 
 MASSIMO = 50
 RADICI = ("agents", "bin", "commands", "docs", "firme", "hooks", "output-styles", "server", "shared", "skills",
-          "tests", "tools", ".github")
+          "tests", "tools", "workflows", ".github")
 # Solo il punto va protetto: il trattino fuori da [] non ha un senso speciale, e così la regex resta
 # uguale, lettera per lettera, a quelle di bin/telemetria.py e server/logica.js.
 FILE = re.compile(r"^(?!.*\.\.)((" + "|".join(r.replace(".", r"\.") for r in RADICI) + r")/[A-Za-z0-9_./-]{1,70}|[A-Za-z0-9_.-]{1,40})$")

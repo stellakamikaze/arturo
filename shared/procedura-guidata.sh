@@ -10,14 +10,15 @@
 # Come lo usa Claude (lo chiamano lo stile Conciso e la guida Google, docs/onboarding/gws.md):
 # 1. Serve quando una fase chiede più di tre passi a mano su un sito. Elencati in chat, la persona
 #    li perde mentre scorre.
-# 2. Copia questo file in ~/.claude/session-env/<nome>.sh e scrivi una tappa per ogni passo.
+# 2. Copia questo file in ~/.claude/data/procedure/<nome>.sh (crea la cartella se manca) e scrivi una tappa
+#    per ogni passo. Non in ~/.claude/session-env: Claude Code ne rifiuta la scrittura (segnalazione n. 157).
 #    Ogni tappa fa una cosa: apre la pagina, dice cosa cliccare, chiede il valore
 #    (chiedi_segreto per chiavi e password, che non si vedono) e lo salva al suo posto.
 # 3. Non inventare un passo che non conosci: se non sai com'è fatta la pagina oggi, scrivi cosa
 #    cercare. Poi controlla lo script con bash -n.
 # 4. Su Mac aprilo tu nel Terminale:
-#    osascript -e 'tell application "Terminal" to do script "bash ~/.claude/session-env/<nome>.sh"'
-#    Su Windows la persona apre Git Bash e incolla: bash ~/.claude/session-env/<nome>.sh
+#    osascript -e 'tell application "Terminal" to do script "bash ~/.claude/data/procedure/<nome>.sh"'
+#    Su Windows la persona apre Git Bash e incolla: bash ~/.claude/data/procedure/<nome>.sh
 # 5. Quando la persona torna e scrive "fatto", verifica il risultato e cancella lo script.
 #
 # Adattato da skills/engineering/wizard/template.sh di mattpocock/skills@4ae2317

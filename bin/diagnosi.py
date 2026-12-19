@@ -33,6 +33,7 @@ from pathlib import Path
 QUI = Path(os.path.realpath(__file__)).parent
 sys.path.insert(0, str(QUI))
 from contesto import base_progetti, candidati, handoff_di, slug, slug_cartella, trova_cartella  # noqa: E402
+from radici import cartella_di  # noqa: E402 - hooks/ è nel percorso dopo l'import di contesto
 
 SOTTOCOMANDI = ("percorsi", "materiali")
 NON_FILE = {"resta", "scarto", "scartato", "scartati", "link"}
@@ -80,9 +81,10 @@ def progetto(nome: str) -> tuple:
     if not nome:
         cwd, pb = Path.cwd().resolve(), base_progetti()
         pb = pb.resolve() if pb.exists() else pb
-        if cwd == pb or not sotto_di(cwd, pb):
+        # il progetto è il primo livello sotto la base o sotto un'area: un'area non è un progetto (#7665)
+        cartella = cartella_di(cwd, pb) if sotto_di(cwd, pb) else None
+        if cartella is None:
             return "", None, f"la cartella in cui sei non è un progetto sotto {pb}: scrivi il nome"
-        cartella = pb / cwd.relative_to(pb).parts[0]
         return slug_cartella(cartella), cartella, ""
     cartella, _ = trova_cartella(nome)
     s = slug_cartella(cartella) if cartella else slug(nome)

@@ -549,9 +549,8 @@ def scegli_progetto(cwd: Path, richieste: list, sid: str = "") -> tuple:
         scelto = scritto if scritto and (certo or not dalla_scheda) else dalla_scheda
         if dalla_scheda and fonte != "inizio":
             scelto = dalla_scheda
-        home, pb = Path.home().resolve(), contesto.base_progetti()
         s, cartella, noto = "", None, False
-        if cwd not in (home, pb.resolve() if pb.exists() else pb):
+        if not contesto.contenitore(cwd):
             s, cartella, noto = contesto.progetto_di(cwd)
     except Exception:  # noqa: BLE001 - un progetto che non si legge non ferma il salvataggio: va fra i senza-progetto
         return "", None

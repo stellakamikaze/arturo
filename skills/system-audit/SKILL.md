@@ -72,24 +72,30 @@ I limiti di questo passaggio stanno in Importante.
 
 ## Revisione con più agenti (a richiesta: "revisione completa della config", "ultracode")
 
-L'audit vede ciò che un controllo fisso sa vedere. Per un giudizio su settimane di modifiche c'è un
-workflow salvato: un revisore per area, un verificatore avversario per area che prova a smentire ogni
-reperto, un critico di completezza. Sola lettura: il risultato sono reperti con prova e proposta.
+L'audit vede ciò che un controllo fisso sa vedere. Per un giudizio su settimane di modifiche c'è il
+workflow salvato `revisione-aree`: un revisore per area, uno scettico per area che prova a smentire ogni
+rilievo, un critico di completezza. Sola lettura: il risultato sono rilievi con prova e proposta.
 
-1. Prepara i digest. Gli agenti leggono soltanto, quindi le ricerche le fa questo script:
+1. Prepara i file. Le ricerche le fa questo script, prima del lancio:
    `bash "${CLAUDE_PLUGIN_ROOT}/skills/system-audit/review-prep.sh" <scratchpad>/review <dal AAAA-MM-GG>`.
-   Senza data parte da tre settimane fa. I termini da cercare sono un elenco neutro (percorsi di una
-   sola macchina, credenziali lette a mano, exit code dopo una pipe). Per aggiungere i tuoi (un servizio
-   che non usi più, un vecchio percorso) scrivili, uno per riga, in
+   Senza data parte da tre settimane fa. Scrive i file con le ricerche e `args.json`, gli argomenti del
+   workflow già pronti: la cartella della config, il periodo, i file preparati e le otto aree di
+   `${CLAUDE_PLUGIN_ROOT}/skills/system-audit/aree-config.json`. I termini da cercare sono un elenco neutro (percorsi
+   di una sola macchina, credenziali lette a mano, exit code dopo una pipe). Per aggiungere i tuoi (un
+   servizio che non usi più, un vecchio percorso) scrivili, uno per riga, in
    `~/.claude/arturo/review-termini.local`: il file resta fuori da git.
-2. Copia lo script nello scratchpad (il tool Workflow rifiuta uno `scriptPath` dentro `~/.claude`) e
-   lancialo: `cp "${CLAUDE_PLUGIN_ROOT}/skills/system-audit/review.workflow.js" <scratchpad>/`, poi
-   `Workflow({scriptPath: "<scratchpad>/review.workflow.js", args: {config: "<CONFIG>", scratch: "<scratchpad>/review", dal, oggi}})`.
-   `config` è la cartella nella riga `CONFIG:` del passo 1: lo script non vede l'ambiente. `aree: [...]` restringe la run
-   (le chiavi stanno in testa allo script). Otto aree: 17 agenti, circa un'ora.
-3. Leggi `copertura` prima dei reperti: un'area fallita o non verificata va detta. Presenta i reperti per
-   peso, e separa quelli che toccano guardie e permessi. Prima di applicare una correzione chiedi alla
-   persona. Il lavoro non committato di altre sessioni non entra nei tuoi commit.
+2. Leggi `<scratchpad>/review/args.json` e lancia il workflow per nome, col contenuto del file come `args`
+   (un oggetto, non una stringa): `Workflow({name: "arturo:revisione-aree", args: {...}})`. Con Arturo
+   installato come clone il nome è `revisione-aree`. Per restringere la run togli voci da `aree` prima
+   del lancio. Otto aree: 17 agenti, circa un'ora. Se il nome non c'è (la sessione è aperta da prima
+   dell'aggiornamento), come lanciare il file lo dice `${CLAUDE_PLUGIN_ROOT}/shared/workflow/LEGGIMI.md`, che spiega
+   anche gli altri parametri e la forma dell'uscita.
+3. Leggi `copertura` prima dei rilievi: un'area in `cadute` non è stata letta, una in `non_verificate`
+   non ha avuto lo scettico, e `critico_caduto` dice che nessuno ha cercato cosa manca. Vanno dette.
+   Presenta i rilievi per gravità, coi `confermato` e i `parziale` prima, e separa quelli che toccano
+   guardie e permessi. Prima di applicare una correzione chiedi alla persona. Il lavoro non committato
+   di altre sessioni non entra nei tuoi commit. Per correggere a più agenti i rilievi scelti c'è il
+   workflow `correzione-rilievi`, nello stesso LEGGIMI.
 
 ## Importante
 

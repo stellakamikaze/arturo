@@ -41,7 +41,18 @@ rimetti_stash() {
   esac
 }
 
-for dir in "$ROOT"/*/; do
+# Le cartelle di progetto: accanto nella base, oppure dentro le aree se la persona le ha divise così
+# (hooks/radici.py, #7665). Se Python non risponde resta il primo livello, come prima.
+QUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)"
+elenca_progetti() {
+  python3 "$QUI/../hooks/radici.py" progetti "$ROOT" 2>/dev/null && return 0
+  local d
+  for d in "$ROOT"/*/; do printf '%s\n' "${d%/}"; done
+}
+
+# L'elenco arriva sul descrittore 3: un git che legge l'ingresso (ssh) non se lo mangia.
+while IFS= read -r dir <&3; do
+  dir="${dir%$'\r'}"   # su Windows Python chiude le righe con CR LF: col CR in coda nessuna cartella esisteva
   [ -d "$dir/.git" ] || continue
   name=$(basename "$dir")
   echo ""
@@ -162,7 +173,7 @@ for dir in "$ROOT"/*/; do
     echo "$CONFLICTS" | sed 's/^/    /'
     ERRORS=$((ERRORS + 1))
   fi
-done
+done 3< <(elenca_progetti)
 
 echo ""
 echo "=== Riepilogo === aggiornati: $UPDATED - errori: $ERRORS"

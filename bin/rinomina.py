@@ -50,8 +50,7 @@ def todo_del(vecchio: str, file=None) -> list:
 
 def cartella_progetto(s: str):
     """La cartella della base dei progetti che ha questo slug, o None."""
-    nome = pg.cartelle().get(s)
-    return cx.base_progetti() / nome if nome else None
+    return pg.percorsi_cartelle().get(s)
 
 
 def handoff_nuovi(cartella: Path, vecchio: str, nuovo: str) -> dict:
