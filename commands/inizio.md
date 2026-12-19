@@ -35,6 +35,11 @@ Il contesto stampa `rotazione: sì` quando la sessione l'ha aperta il mod `rotaz
   L'avviso della terza sessione aperta non compare: la rotazione non apre una sessione in più.
   Nemmeno la domanda dell'intervista o la proposta di uno spazio: in rotazione nessuno risponde, e
   `arturo contesto` non le stampa.
+- Subito dopo la frase "Riprendo…" di' alla persona che le sue richieste di prima non sono perse: la rotazione
+  pulisce lo schermo, e chi torna trova solo la ripresa (segnalazione n. 159). Una frase sola, presa da
+  Ripartenza, Decisioni e todo dell'ultimo handoff: quali richieste hai ricevuto, quali sono fatte e quali
+  restano. "Le tue richieste di prima sono salvate: il capitolo due è corretto, restano l'indice e la nota
+  all'editor." Non scrivere il percorso di un file: se la persona le vuole rivedere, gliele racconti tu.
 - Se l'handoff ha la riga `- Piano: <percorso>`, leggi il piano e prendi lo step dopo quello fatto.
 - `prompt-master` in rotazione non si carica: il brief pieno l'ha avuto lo step prima, e la skill si carica al
   primo messaggio vero della persona. La ripartenza porta solo la riga "Brief: <compito>". Poi parti subito.
