@@ -260,6 +260,11 @@ const casi = {
     for (const v of ["insieme:2", "file:commands/inizio.md", "hook:hub.py", "file:skills/x/SKILL.md"]) {
       assert.equal((await gestisci(post("/v1/eventi", lotto([{ evento: "deriva", valore: v }])), { ...f, adesso })).status, 200, `V14 deriva rifiuta ${v}`);
     }
+    // Un workflow salvato di Arturo si salva col suo nome (#7689). Il 200 da solo non lo dice: lo dà anche un valore scartato.
+    const w = finti();
+    const rw = await gestisci(post("/v1/eventi", lotto([{ evento: "deriva", valore: "file:workflows/revisione-aree.workflow.js" }])), { ...w, adesso });
+    assert.deepEqual([await rw.json(), w.stato.eventi.map((e) => e.valore)], [{ accettati: 1, scartati: 0 }, ["file:workflows/revisione-aree.workflow.js"]],
+      "V14 un workflow salvato di Arturo non entra nella deriva");
     for (const v of ["file:/Users/anna/segreto.md", "file:commands/con spazio.md", "insieme:1000", "progetto:x", "hook:", "file:../x", "file:commands/../../etc/passwd"]) {
       await scartato("deriva", v, "V14");
     }
@@ -1192,11 +1197,14 @@ const casi = {
     assert.match(e.html, /5 altre installazioni hanno una deriva che ostacola, senza task/, "V55 le derive oltre il tetto non hanno la loro riga");
   },
   // V56 (finding 38, lato server): le radici senza elenco escono come <radice>/altro, hooks/ ha l'elenco chiuso.
+  // Anche workflows/ (#7689): in ~/.claude/workflows la persona tiene i suoi, coi nomi suoi.
   async V56() {
     const { derivaPubblica } = logica;
     assert.deepEqual(["file:docs/preventivo-clienti-rossi.md", "file:tools/fatture-rossi-srl.py", "file:hooks/clienti-rossi.py",
-      "file:hooks/block-dangerous.py", "file:bin/arturo", "file:skills/todo/SKILL.md", "file:README.md"].map(derivaPubblica),
-    ["file:docs/altro", "file:tools/altro", "file:altro", "file:hooks/block-dangerous.py", "file:bin/altro", "file:skills/todo/SKILL.md", "file:README.md"],
+      "file:hooks/block-dangerous.py", "file:bin/arturo", "file:skills/todo/SKILL.md", "file:README.md",
+      "file:workflows/gare-clienti-rossi.workflow.js", "file:workflows/revisione-aree.workflow.js"].map(derivaPubblica),
+    ["file:docs/altro", "file:tools/altro", "file:altro", "file:hooks/block-dangerous.py", "file:bin/altro", "file:skills/todo/SKILL.md", "file:README.md",
+      "file:altro", "file:workflows/revisione-aree.workflow.js"],
     "V56 la deriva lascia aperta una radice o chiude un nome di Arturo");
   },
   // V57 (finding 39): il Worker non conosce i nomi delle persone, e le email dicono l'id corto.

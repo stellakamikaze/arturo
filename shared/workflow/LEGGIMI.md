@@ -15,7 +15,8 @@ qui sotto. Per un lavoro diverso parti dallo scheletro, nell'ultima sezione.
   il nome è senza prefisso: `revisione-aree`.
 - `args` è un oggetto, non una stringa JSON. Se manca un parametro obbligatorio, se un valore non è fra quelli
   previsti, o se una chiave ha un nome che lo script non conosce, il lancio si ferma prima di spendere agenti e dice
-  quale.
+  quale. Vale anche dentro una voce di `aree`, dentro `agenti` e dentro un gruppo di `gruppi`: `percorso` al posto di
+  `percorsi` ferma il lancio.
 - L'elenco dei nomi si carica all'avvio della sessione: dopo un aggiornamento di Arturo i nomi nuovi ci sono dalla
   sessione dopo. In una sessione aperta prima, o per provare un file modificato, lancia il file con `scriptPath`. La
   cartella la stampa `echo "${ARTURO_CODICE:-$HOME/.claude}/workflows"`.
@@ -45,6 +46,10 @@ nessuna area ha letto.
 | `critico` | `true` (predefinito), `false` | `false` salta il critico di completezza. |
 | `modello` | nome | Solo se serve un modello diverso da quello della sessione. |
 | `agenti` | `{revisore, scettico, critico}` | Il tipo di agente per ruolo, per esempio `arturo:bug-finder`. |
+
+Con `agenti` ogni ruolo prende gli strumenti del suo tipo di agente. Un tipo senza Bash, come
+`arturo:ui-ux-consultant`, cerca coi tool Grep e Glob; uno con Bash, come `arturo:bug-finder`, cerca con grep e find.
+I vincoli lo dicono a tutti e due.
 
 Quanti agenti: con `area` al massimo due per area più il critico. Con `lotti` uno per area, uno ogni 10 rilievi sopra
 la soglia, più il critico. Se il tetto taglia, taglia un poco a ogni area e lo scrive nel registro.

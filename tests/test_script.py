@@ -13,7 +13,9 @@ Z06 bin/monthly-cleanup.sh: --prova non tocca niente, la cartella dei progetti Ã
 Z07 /system-audit: comandi fantasma, plugin non attivi e il banco avvelenato tests/banco-gate.sh.
 Z08 tools/scrapling: niente livello stealth, un blocco consiglia il browser, /setup chiede prima.
 Z09 /system-audit, revisione con piÃ¹ agenti: review-prep.sh regge una config senza git, come col plugin (SK-5):
-    esce 0, scrive i digest e i quattro file della storia dicono SENZA GIT.
+    esce 0, scrive i digest e i quattro file della storia dicono SENZA GIT. Scrive anche args.json, e il workflow
+    salvato revisione-aree lo accetta: otto revisori e il critico, con i file preparati e le regole della config in
+    ogni prompt. La skill lo lancia per nome, senza una copia sua del workflow (#7689).
 
 Sulla base cbd8305 ogni controllo deve fallire con un AssertionError che comincia con il suo codice.
 """
@@ -41,6 +43,15 @@ BASH = shutil.which("bash") or "bash"
 
 def read(path: Path) -> str:
     return path.read_text(encoding="utf-8") if path.is_file() else ""
+
+
+def leggi_json(testo: str) -> dict:
+    # Un JSON rotto o assente vale vuoto: il caso che lo legge resta un AssertionError col suo codice.
+    try:
+        letto = json.loads(testo)
+    except ValueError:
+        return {}
+    return letto if isinstance(letto, dict) else {}
 
 
 def esiste(repo: Path, rel: str, codice: str) -> Path:
@@ -394,8 +405,31 @@ def test_z09(repo: Path) -> None:
         detta = re.search(r"^CONFIG: (.+)$", r.stdout, re.M)
         assert detta and detta.group(1).replace("\\", "/").endswith("/studio"), \
             f"Z09 review-prep.sh non dice la config letta: {r.stdout!r}"
-    flusso = read(repo / "skills" / "system-audit" / "review.workflow.js")
-    assert "A.config" in flusso and "/.claude`" not in flusso, "Z09 il workflow ricava la config dalla HOME e non da review-prep.sh"
+        # Gli argomenti del workflow li scrive review-prep.sh: il motore finto dice se revisione-aree li accetta (#7689).
+        letti = leggi_json(read(out / "args.json"))
+        fisse = leggi_json(read(repo / "skills" / "system-audit" / "aree-config.json"))
+        assert letti.get("radice", "").endswith("/studio") and fisse.get("aree") and letti.get("aree") == fisse["aree"] \
+            and len(fisse["aree"]) == 8, f"Z09 args.json non porta la config letta e le otto aree: {str(letti)[:300]}"
+        assert "2026-11-01" in letti.get("cosa", "") and re.fullmatch(r"\d{4}-\d{2}-\d{2}", letti.get("data", "")), \
+            f"Z09 args.json non dice il periodo: {letti.get('cosa')!r} {letti.get('data')!r}"
+        mancanti = [f for f in letti.get("digest", []) if not Path(f).is_file()]
+        assert len(letti.get("digest", [])) == 8 and not mancanti, f"Z09 args.json cita file preparati che non ci sono: {mancanti}"
+        node = shutil.which("node")
+        assert node, "Z09 node non trovato: il motore finto dei workflow lo usa"
+        scenario = Path(tmp) / "scenario.json"
+        scenario.write_text(json.dumps({"args": letti, "risposte": [{"etichetta": ".", "risposta": {"rilievi": []}}]}), encoding="utf-8")
+        r = lancia([node, str(repo / "tests" / "workflow_finto.mjs"), str(repo / "workflows" / "revisione-aree.workflow.js"), str(scenario)], "Z09")
+        esito = leggi_json(r.stdout)
+        etichette = [c["label"] for c in esito.get("chiamate", [])]
+        assert esito and not esito.get("errore") and "errore_motore" not in esito \
+            and etichette == [f"rev:{a['chiave']}" for a in fisse["aree"]] + ["critico"], \
+            f"Z09 revisione-aree non accetta args.json: {esito.get('errore') or esito.get('errore_motore') or etichette} {r.stderr[-300:]}"
+        senza = [c["label"] for c in esito.get("chiamate", []) if "grep-index.txt" not in c["prompt"] or "non citarne il contenuto" not in c["prompt"]]
+        assert not senza, f"Z09 prompt senza i file preparati o senza le regole della config: {senza}"
+    skill = read(repo / "skills" / "system-audit" / "SKILL.md")
+    assert not (repo / "skills" / "system-audit" / "review.workflow.js").exists() and "review.workflow.js" not in skill \
+        and "arturo:revisione-aree" in skill and "args.json" in skill, \
+        "Z09 la skill lancia ancora una copia sua del workflow, non revisione-aree per nome"
 
 
 TESTS = {"Z01": test_z01, "Z02": test_z02, "Z03": test_z03, "Z04": test_z04,
