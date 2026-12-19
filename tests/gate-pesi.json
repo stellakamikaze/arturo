@@ -207,6 +207,7 @@
  "banco:test_viste_allineate_2026_11_03.py": 0.3,
  "banco:test_web.py": 93.6,
  "banco:test_windows_minori_2026_11_10.py": 2.0,
+ "banco:test_workflow_salvati.py": 1.2,
  "controprova:test-block-dangerous-falsi-positivi.py@ee10fc6": 0.6,
  "controprova:test-web-egress-guard.py@ee10fc6": 0.7,
  "controprova:test_aggiorna_copia.py@0aee68c": 60.0,
@@ -376,6 +377,7 @@
  "controprova:test_viste_allineate_2026_11_03.py@acb4a39": 2.5,
  "controprova:test_web.py@6ef1c0c": 8.4,
  "controprova:test_windows_minori_2026_11_10.py@3f12336": 1.1,
+ "controprova:test_workflow_salvati.py@bf01c97": 0.4,
  "py38:test_aggiorna_firmato.py": 82.7,
  "py38:test_aggiunte.py": 24.1,
  "py38:test_amend_2026_11_03.py": 14.8,
@@ -499,5 +501,6 @@
  "veleno:test_titolo_progetto_2026_11_14.py": 7.0,
  "veleno:test_unisci_2026_11_20.py": 202.4,
  "veleno:test_viste_allineate_2026_11_03.py": 7.2,
- "veleno:test_windows_minori_2026_11_10.py": 45.2
+ "veleno:test_windows_minori_2026_11_10.py": 45.2,
+ "veleno:test_workflow_salvati.py": 1.5
 }

@@ -393,6 +393,8 @@ BANCHI=(
   test_aggiunte.py
   # Il plugin a parte con anatomy e diagram-design (16/12/2026, #7545): GR01-GR10.
   test_grafica.py
+  # I workflow salvati e i loro blocchi comuni, col motore finto tests/workflow_finto.mjs (19/12/2026, #7682): WS01-WS13.
+  test_workflow_salvati.py
   # arturo browser, la mappa dei profili Chrome (11/12/2026, #5692): BR01-BR06.
   test_browser.py
 )
@@ -796,6 +798,8 @@ BASELINE=(
   "test_aggiunte.py 5c714dd"
   # La grafica in un plugin a parte (16/12/2026, #7545): senza bin/plugin_aggiunti.py GR01-GR10 rossi.
   "test_grafica.py 576d0f1"
+  # I workflow salvati (19/12/2026, #7682): senza workflows/ e shared/workflow/ WS01-WS13 rossi. bf01c97, il dev prima.
+  "test_workflow_salvati.py bf01c97"
 )
 
 # I veleni dei banchi che li hanno: una copia del repository rotta nel punto sorvegliato deve far
@@ -950,6 +954,8 @@ VELENI=(
   # Il profilo pulito (4/12/2026): un avvio che esce con errore, un file lasciato nel repository di lavoro, la copia
   # dei settings che manca, la sandbox che non si accende o il README senza il comando che toglie Arturo fanno rosso.
   test_profilo_pulito.py
+  # I workflow salvati (#7682): ogni rottura di comuni.js, dei due workflow o di CARTELLE in impacchetta.py fa rosso il suo caso WS.
+  test_workflow_salvati.py
 )
 
 # Banchi, controprove e veleni girano in parallelo e tutti, anche dopo un rosso: un giro dice ogni rosso

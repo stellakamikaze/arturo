@@ -13,6 +13,25 @@ modo di lavorare.
 
 ---
 
+## 2026-12-19 — Due workflow pronti per rivedere e correggere a più agenti
+
+**Cosa cambia**:
+- Quando chiedi una revisione a più agenti, Claude ha un workflow già pronto, `arturo:revisione-aree`. Tu o Claude
+  scegliete le aree. Ogni area ha un revisore, poi uno scettico prova a smentire ogni rilievo, e un critico cerca cosa
+  manca. Lavora in sola lettura.
+- `arturo:correzione-rilievi` prende quei rilievi e li corregge: un agente per gruppo di file, ognuno in una copia
+  separata del repository. Ogni rilievo esce con un esito: fatto, saltato o bloccato. Se lo chiedi apre le PR, e non le
+  unisce mai.
+- Prima Claude riscriveva lo script a ogni lavoro: in un mese undici volte la revisione e cinque la correzione, ogni
+  volta con regole un po' diverse. Ora i divieti per gli agenti, la forma dei rilievi e le istruzioni dello scettico
+  stanno in un file solo, e un banco controlla che i workflow li usino uguali.
+- I parametri stanno in `shared/workflow/LEGGIMI.md`. Lì accanto c'è anche lo scheletro da cui parte un workflow nuovo.
+
+**Il principio**: un lavoro che torna uguale diventa uno strumento, e le regole si scrivono una volta.
+
+**A chi serve**: a chi fa rivedere a più agenti codice, configurazione o documenti. I due workflow partono solo quando
+chiedi tu un lavoro a più agenti, e compaiono nelle sessioni aperte dopo l'aggiornamento.
+
 ## 2026-12-18 — La procedura guidata si scrive in una cartella permessa
 
 **Cosa cambia**: quando un passo lo puoi fare solo tu su un sito, Arturo prepara una procedura guidata da lanciare nel
