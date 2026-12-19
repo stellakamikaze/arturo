@@ -4,7 +4,7 @@
 WS01 i blocchi comuni dentro i workflow sono uguali a shared/workflow/comuni.js; i vincoli sono quattro, ognuno sotto
      le 15 righe; i workflow stanno al primo livello di workflows/ col nome nel campo meta.
 WS02 revisione-aree legge args anche come stringa; senza radice o aree, con due chiavi uguali, vincoli sbagliati o una
-     chiave sconosciuta si ferma prima di lanciare agenti.
+     chiave sconosciuta, anche dentro una voce di aree o in agenti, si ferma prima di lanciare agenti.
 WS03 revisione-aree, uno scettico per area: i vincoli stanno in ogni prompt, scettico e critico compresi; gli id li dà
      il workflow; un verdetto che manca vale non-verificato, mai smentito; i doppioni si tolgono; l'uscita ha la forma
      arturo-rilievi/1.
@@ -12,7 +12,7 @@ WS04 sotto la soglia un rilievo non va allo scettico e resta non-verificato.
 WS05 il tetto: troppo basso ferma il lancio; a lotti taglia un poco a ogni area, mai un'area intera, e lo dice.
 WS06 un revisore, uno scettico o il critico che cade si vede nella copertura e non ferma gli altri.
 WS07 correzione-rilievi rifiuta un referto di forma diversa, un id sconosciuto o in due gruppi, due gruppi sullo stesso
-     file, una cartella dentro Documenti, una chiave sconosciuta: sempre prima di lanciare agenti.
+     file, una cartella dentro Documenti, una chiave sconosciuta, anche dentro un gruppo: sempre prima di lanciare agenti.
 WS08 i due workflow in fila: ogni rilievo di un gruppo esce con un esito; fatto senza commit e nessun esito diventano
      bloccato; un verdetto smentito non arriva al correttore; il revisore legge solo i fatti; la PR non si unisce.
      Col clone ogni comando porta la sua cartella, le prove hanno il percorso dalla radice della copia, e un revisore
@@ -136,7 +136,11 @@ def ws02(repo: Path) -> None:
                          (dict(BASE, vincoli_in_piu="abc"), "vincoli_in_piu: una lista"), (dict(BASE, digest="/file"), "args.digest: una lista di testi"),
                          (dict(BASE, tetto=0), "args.tetto: un numero intero da 1 in su"),
                          (dict(BASE, massimo_rilievi="x"), "args.massimo_rilievi: un numero intero da 1 in su"),
-                         (dict(BASE, aree=[DUE_AREE[0], {"chiave": "critico", "prompt": "p"}]), "riservata al critico")):
+                         (dict(BASE, aree=[DUE_AREE[0], {"chiave": "critico", "prompt": "p"}]), "riservata al critico"),
+                         (dict(BASE, aree=[DUE_AREE[0], dict(DUE_AREE[1], percorso=["bin"])]),
+                          "args.aree[1]: chiave sconosciuta percorso. Le chiavi sono chiave, prompt, percorsi"),
+                         (dict(BASE, agenti={"revisori": "arturo:bug-finder"}), "args.agenti: chiave sconosciuta revisori"),
+                         (dict(BASE, agenti="arturo:bug-finder"), "args.agenti: un oggetto con revisore, scettico, critico")):
         letto = gira(repo, REVISIONE, args, risposte_area())
         assert atteso in letto["errore"] and not letto["chiamate"], f"WS02 {atteso!r}: {letto['errore']!r}, {len(letto['chiamate'])} agenti"
 
@@ -236,6 +240,7 @@ def ws07(repo: Path) -> None:
         (dict(base, verdetti="confermato"), "args.verdetti"),
         (dict(base, vincoli_in_piu="una riga sola"), "vincoli_in_piu: una lista"),
         (dict(base, gruppi=[gruppi[0], dict(gruppi[1], file=["/r/hooks/a.py"])]), "toccano lo stesso file"),
+        (dict(base, gruppi=[gruppi[0], dict(gruppi[1], percorsi=["bin"])]), "args.gruppi[1]: chiave sconosciuta percorsi. Le chiavi sono chiave, rilievi, file"),
     )
     for args, atteso in casi:
         letto = gira(repo, CORREZIONE, args, [{"etichetta": ".", "risposta": {"correttore": {}}}])
@@ -499,6 +504,11 @@ VELENI = [
     ("WS12", REVISIONE, "const conCritico = senzaDoppioni([...rilievi, ...extra])", "const conCritico = { tenuti: [...rilievi, ...extra], doppioni: [] }"),
     ("WS12", REVISIONE, "const esaminati = rilievi.filter(r => ['smentito', 'gia-chiuso'].includes(r.verdetto))", "const esaminati = []"),
     ("WS12", REVISIONE, "if (doppioni.length) log(`doppioni tolti:", "if (false) log(`doppioni tolti:"),
+    ("WS02", REVISIONE, "  soloChiavi(a, ['chiave', 'prompt', 'percorsi'], `args.aree[${i}]`)\n", ""),
+    ("WS02", REVISIONE, "if (A.agenti !== undefined && A.agenti !== null) soloChiavi(", "if (false) soloChiavi("),
+    ("WS02", REVISIONE, "  if (estranee.length) throw", "  if (false) throw"),
+    ("WS02", REVISIONE, "  if (!voce || typeof voce !== 'object' || Array.isArray(voce)) throw", "  if (false) throw"),
+    ("WS07", CORREZIONE, "  soloChiavi(g, ['chiave', 'rilievi', 'file'], `args.gruppi[${i}]`)\n", ""),
 ]
 COPIATI = (COMUNI, REVISIONE, CORREZIONE, SCHELETRO, MOTORE, IMPACCHETTA)
 

@@ -35,6 +35,13 @@ const leggiArgs = (grezzo, obbligatori, facoltativi) => {
   if (ignote.length) throw new Error(`args: chiave sconosciuta ${ignote.join(', ')}. Le chiavi sono ${ammesse.join(', ')}`)
   return a
 }
+// Lo stesso controllo dentro una voce di args (un'area, un gruppo, i tipi di agente): "percorso" al posto di
+// "percorsi" lasciava il revisore senza i percorsi della sua area, e la run partiva lo stesso (#7689).
+const soloChiavi = (voce, ammesse, nome) => {
+  if (!voce || typeof voce !== 'object' || Array.isArray(voce)) throw new Error(`${nome}: un oggetto con ${ammesse.join(', ')}`)
+  const estranee = Object.keys(voce).filter(k => !ammesse.includes(k))
+  if (estranee.length) throw new Error(`${nome}: chiave sconosciuta ${estranee.join(', ')}. Le chiavi sono ${ammesse.join(', ')}`)
+}
 
 // I vincoli, uno per tipo di lavoro, ognuno sotto le 15 righe. Vanno in testa a OGNI prompt, scettici compresi:
 // il 24/9/2026 il divieto del browser mancava nei prompt dei verificatori, e ne sono partiti quattro.
@@ -176,6 +183,7 @@ A.gruppi.forEach((g, i) => {
   if (!g || !g.chiave || !Array.isArray(g.rilievi) || !g.rilievi.length || !Array.isArray(g.file) || !g.file.length) {
     throw new Error(`args.gruppi[${i}]: servono chiave, rilievi (gli id) e file (i percorsi che il gruppo può toccare)`)
   }
+  soloChiavi(g, ['chiave', 'rilievi', 'file'], `args.gruppi[${i}]`)
   if (!/^[a-z0-9][a-z0-9-]*$/.test(g.chiave)) throw new Error(`gruppo "${g.chiave}": la chiave diventa un ramo e una cartella, solo minuscole, cifre e trattini`)
   g.rilievi.forEach(id => {
     if (!PER_ID.has(id)) throw new Error(`gruppo ${g.chiave}: il rilievo ${id} non è nel referto`)
