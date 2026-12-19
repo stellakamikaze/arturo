@@ -83,7 +83,7 @@ VELENI = {
     "PM04": ("    dati = elenco()\n", '    dati = elenco()\n    (cx.handoff_dir() / "SPIA").write_text("x")\n'),
     "PM05": ('            del voci[v["slug"]]\n', "            pass\n"),
     "PM06": ('avvisi.append("la fonte dei task non ha', 'str("la fonte dei task non ha'),
-    "PM07": ('if p.name[:1] in "._" or not cx.e_cartella(p):', "if not cx.e_cartella(p):"),
+    "PM07": ('if nome[:1] in "._" or any(x[:1] in "._" for x in sopra):', "if False:"),
     "PM08": ('scalari = {"description":', 'scalari = {"description-rotta":'),
     "PM09": ('            voci[c["slug"]] = capo\n', "            pass\n"),
     "PM10": ("    dati = elenco()\n", "    import time\n    time.sleep(4)\n    dati = elenco()\n"),

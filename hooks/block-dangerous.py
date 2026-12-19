@@ -1384,6 +1384,23 @@ def _projects_base():
     return os.path.normpath(os.path.join(_home(), "Documents", "ClaudeCode"))
 
 
+def _contenitori_progetti():
+    """La cartella dei progetti e, se la persona li ha divisi in aree, ogni cartella che tiene progetti senza
+    esserlo (un'area, un progetto con più cartelle): le dice hooks/radici.py dall'elenco della
+    persona (#7665). Se il modulo o l'elenco non si leggono resta la sola base, come prima."""
+    base = _projects_base()
+    fuori = [base]
+    try:
+        qui = os.path.dirname(os.path.realpath(__file__))
+        if qui not in sys.path:
+            sys.path.append(qui)
+        import radici
+        fuori += [os.path.normpath(str(p)) for p in radici.contenitori(base)]
+    except Exception:  # noqa: BLE001 - la guardia non cade per un elenco rotto
+        pass
+    return fuori
+
+
 def _ask(regola, reason):
     print(json.dumps({
         "hookSpecificOutput": {
@@ -1594,12 +1611,11 @@ def _is_protected_tree(p):
     # Git Bash scrive `/c/users/...` (review del 9/11/2026, #5096).
     p = _piega(p)
     h = _piega(os.path.normpath(_home()))
-    base = _piega(_projects_base())
     if any(p == c or p.startswith(c + os.sep) for c in map(_piega, _radici_config())):
         return True
-    if p == base:
-        return True
-    if os.path.dirname(p) == base:
+    # La base, un'area e ogni cartella di progetto: il primo livello sotto la base o sotto un'area (#7665).
+    contenitori = set(map(_piega, _contenitori_progetti()))
+    if p in contenitori or os.path.dirname(p) in contenitori:
         return True
     if p == h or p == os.path.normpath("/"):
         return True
