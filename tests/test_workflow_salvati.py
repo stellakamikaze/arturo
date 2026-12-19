@@ -1,0 +1,355 @@
+#!/usr/bin/env python3
+"""Banco dei workflow salvati e dei loro blocchi comuni (19/12/2026, #7682), col motore finto tests/workflow_finto.mjs.
+
+WS01 i blocchi comuni dentro i workflow sono uguali a shared/workflow/comuni.js; i vincoli sono quattro, ognuno sotto
+     le 15 righe; i workflow stanno al primo livello di workflows/ col nome nel campo meta.
+WS02 revisione-aree legge args anche come stringa; senza radice o aree, con due chiavi uguali o vincoli sbagliati si
+     ferma prima di lanciare agenti.
+WS03 revisione-aree, uno scettico per area: i vincoli stanno in ogni prompt, scettico e critico compresi; gli id li dà
+     il workflow; un verdetto che manca vale non-verificato, mai smentito; i doppioni si tolgono; l'uscita ha la forma
+     arturo-rilievi/1.
+WS04 sotto la soglia un rilievo non va allo scettico e resta non-verificato.
+WS05 il tetto: troppo basso ferma il lancio; a lotti taglia un poco a ogni area, mai un'area intera, e lo dice.
+WS06 un revisore, uno scettico o il critico che cade si vede nella copertura e non ferma gli altri.
+WS07 correzione-rilievi rifiuta un referto di forma diversa, un id sconosciuto o in due gruppi, due gruppi sullo stesso
+     file, una cartella dentro Documenti: sempre prima di lanciare agenti.
+WS08 i due workflow in fila: ogni rilievo di un gruppo esce con un esito; fatto senza commit e nessun esito diventano
+     bloccato; un verdetto smentito non arriva al correttore; il revisore legge solo i fatti; la PR non si unisce.
+WS09 con isolamento worktree ogni correttore ha la sua copia e la chiusura sblocca ed elenca le copie.
+
+--allinea riscrive i blocchi comuni dentro i workflow da shared/workflow/comuni.js.
+--avvelena rompe una regola alla volta su una copia: ogni veleno deve far rosso il suo caso.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from typing import Dict, List, Optional
+
+COMUNI = "shared/workflow/comuni.js"
+REVISIONE = "workflows/revisione-aree.workflow.js"
+CORREZIONE = "workflows/correzione-rilievi.workflow.js"
+SCHELETRO = "shared/workflow/scheletro.workflow.js"
+MOTORE = "tests/workflow_finto.mjs"
+CON_COMUNI = (REVISIONE, CORREZIONE, SCHELETRO)
+APRE, CHIUDE = "// >>> comuni\n", "// <<< comuni\n"
+
+
+def blocco(testo: str) -> str:
+    return testo[testo.index(APRE) + len(APRE):testo.index(CHIUDE)]
+
+
+def allinea(repo: Path) -> int:
+    comuni = (repo / COMUNI).read_text(encoding="utf-8")
+    for f in CON_COMUNI:
+        if (repo / f).is_file():
+            testo = (repo / f).read_text(encoding="utf-8")
+            (repo / f).write_text(testo[:testo.index(APRE) + len(APRE)] + comuni + testo[testo.index(CHIUDE):], encoding="utf-8")
+            print("allineato", f)
+    return 0
+
+
+def motore(repo: Path, *argomenti: str) -> dict:
+    node = shutil.which("node")
+    assert node, "node non trovato: il banco dei workflow lo usa come motore finto"
+    esito = subprocess.run([node, str(repo / MOTORE), *argomenti], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert esito.returncode == 0 and esito.stdout, f"il motore finto non parte: {esito.stderr[-400:]}"
+    letto = json.loads(esito.stdout)
+    assert "errore_motore" not in letto, letto.get("errore_motore")
+    return letto
+
+
+def gira(repo: Path, script: str, args: object, risposte: Optional[List[dict]] = None) -> dict:
+    with tempfile.TemporaryDirectory(prefix="arturo-ws-") as tmp:
+        scenario = Path(tmp) / "scenario.json"
+        scenario.write_text(json.dumps({"args": args, "risposte": risposte or []}), encoding="utf-8")
+        return motore(repo, str(repo / script), str(scenario))
+
+
+def rilievo(gravita: str, file: str, riga: int = 1) -> dict:
+    return {"id": "x", "gravita": gravita, "titolo": f"titolo {file}:{riga}", "prova": {"file": file, "riga": riga, "citazione": "c"},
+            "proposta": "p"}
+
+
+DUE_AREE = [{"chiave": "a", "prompt": "guardie", "percorsi": ["hooks"]}, {"chiave": "b", "prompt": "script"}]
+BASE = {"radice": "/r", "aree": DUE_AREE, "commit": "abc1234", "data": "2026-12-19"}
+REV_A = {"rilievi": [rilievo("alta", "/r/a.py", 1), rilievo("media", "/r/a.py", 2), rilievo("bassa", "/r/a.py", 3)]}
+REV_B = {"rilievi": [rilievo("alta", "/r/a.py", 1), rilievo("media", "/r/b.py", 5)]}   # il primo è un doppione di a-1
+CRITICO = {"rilievi": [rilievo("media", "/r/c.py", 9)]}
+
+
+def risposte_area(scettico_a: object = None, scettico_b: object = None, critico: object = CRITICO) -> List[dict]:
+    return [{"etichetta": "^rev:a$", "risposta": REV_A}, {"etichetta": "^rev:b$", "risposta": REV_B},
+            {"etichetta": "^ver:a$", "risposta": scettico_a or {"scettico": {"per_id": {"a-2": "smentito"}, "salta": ["a-3"]}}},
+            {"etichetta": "^ver:b$", "risposta": scettico_b or {"scettico": {"predefinito": "parziale"}}},
+            {"etichetta": "^critico$", "risposta": critico}]
+
+
+def ws01(repo: Path) -> None:
+    comuni = (repo / COMUNI).read_text(encoding="utf-8")
+    for f in CON_COMUNI:
+        assert blocco((repo / f).read_text(encoding="utf-8")) == comuni, f"WS01 {f}: il blocco comuni non è uguale a {COMUNI} (--allinea)"
+    letti = motore(repo, "--comuni", str(repo / COMUNI))
+    assert letti["nomi"] == ["sola-lettura", "sola-lettura-rete", "ricerca-web", "correzione"], f"WS01 vincoli: {letti['nomi']}"
+    lunghi = {n: r for n, r in letti["righe"].items() if r > 15}
+    assert not lunghi, f"WS01 vincoli oltre le 15 righe: {lunghi}"
+    for nome, atteso in (("sola-lettura", "Niente rete"), ("sola-lettura-rete", "Rete solo per leggere"), ("ricerca-web", "Niente browser"),
+                         ("correzione", "La PR non si unisce")):
+        assert atteso in letti["testo"][nome] and "Non lanciare altri agenti" in letti["testo"][nome], f"WS01 {nome} senza {atteso!r}"
+    assert letti["gravita"] == ["alta", "media", "bassa"] and len(letti["verdetti"]) == 5, "WS01 gravità o verdetti cambiati"
+    salvati = sorted(p.name for p in (repo / "workflows").iterdir())
+    assert salvati == ["correzione-rilievi.workflow.js", "revisione-aree.workflow.js"], f"WS01 workflows/: {salvati}"
+    for f in (REVISIONE, CORREZIONE):
+        nome = gira(repo, f, None)["meta"]["name"]
+        assert nome == Path(f).name[:-len(".workflow.js")], f"WS01 {f}: meta.name è {nome}"
+
+
+def ws02(repo: Path) -> None:
+    oggetto = gira(repo, REVISIONE, BASE, risposte_area())
+    stringa = gira(repo, REVISIONE, json.dumps(BASE), risposte_area())
+    assert not oggetto["errore"] and oggetto["risultato"] == stringa["risultato"], f"WS02 args come stringa: {stringa['errore']}"
+    for args, atteso in ((None, "args richiesto"), ({"aree": DUE_AREE}, "manca radice"), ({"radice": "/r", "aree": []}, "manca aree"),
+                         (dict(BASE, aree=DUE_AREE + [DUE_AREE[0]]), "stessa chiave"), (dict(BASE, vincoli="boh"), "non esiste"),
+                         (dict(BASE, vincoli="correzione"), "sono di correzione-rilievi"), ("{rotto", "non è JSON")):
+        letto = gira(repo, REVISIONE, args, risposte_area())
+        assert atteso in letto["errore"] and not letto["chiamate"], f"WS02 {atteso!r}: {letto['errore']!r}, {len(letto['chiamate'])} agenti"
+
+
+def ws03(repo: Path) -> None:
+    letto = gira(repo, REVISIONE, BASE, risposte_area())
+    assert not letto["errore"], f"WS03 {letto['errore']}"
+    esito, chiamate = letto["risultato"], letto["chiamate"]
+    assert [c["label"] for c in chiamate][:2] == ["rev:a", "rev:b"] and {c["label"] for c in chiamate} == {"rev:a", "rev:b", "ver:a", "ver:b", "critico"}, \
+        f"WS03 agenti: {[c['label'] for c in chiamate]}"
+    regole = motore(repo, "--comuni", str(repo / COMUNI))["testo"]["sola-lettura"]
+    senza = [c["label"] for c in chiamate if regole not in c["prompt"] or not c["schema"]]
+    assert not senza, f"WS03 prompt senza i vincoli o senza schema: {senza}"
+    scettico = next(c for c in chiamate if c["label"] == "ver:a")
+    assert "prova a SMENTIRLO" in scettico["prompt"] and '"id": "a-1"' in scettico["prompt"], "WS03 lo scettico non riceve il suo prompt o gli id"
+    fuori = {c["phase"] for c in chiamate} - {f["title"] for f in letto["meta"]["phases"]}
+    assert not fuori, f"WS03 fasi fuori da meta: {fuori}"
+    per_id = {r["id"]: r for r in esito["rilievi"]}
+    assert esito["forma"] == "arturo-rilievi/1" and esito["commit"] == "abc1234" and esito["vincoli"] == "sola-lettura", f"WS03 testata: {esito}"
+    assert sorted(per_id) == ["a-1", "a-2", "a-3", "b-2", "critico-1"], f"WS03 id: {sorted(per_id)}"
+    assert per_id["a-1"]["verdetto"] == "confermato" and per_id["a-2"]["verdetto"] == "smentito" and per_id["b-2"]["verdetto"] == "parziale", \
+        f"WS03 verdetti: { {k: v['verdetto'] for k, v in per_id.items()} }"
+    assert per_id["a-3"]["verdetto"] == "non-verificato", f"WS03 un verdetto che manca vale {per_id['a-3']['verdetto']}"
+    assert per_id["critico-1"]["verdetto"] == "non-verificato" and per_id["critico-1"]["area"] == "critico", "WS03 il rilievo del critico"
+    assert esito["copertura"]["doppioni"] == [{"id": "b-1", "uguale_a": "a-1"}], f"WS03 doppioni: {esito['copertura']['doppioni']}"
+    assert esito["conteggi"] == {"confermato": 1, "smentito": 1, "non-verificato": 2, "parziale": 1}, f"WS03 conteggi: {esito['conteggi']}"
+    tipi = gira(repo, REVISIONE, dict(BASE, modello="opus", agenti={"revisore": "arturo:bug-finder"}, prove="/p"), risposte_area())["chiamate"]
+    assert all(c["model"] == "opus" for c in tipi) and [c["agentType"] for c in tipi if c["label"].startswith("rev:")] == ["arturo:bug-finder"] * 2 \
+        and all("Fa eccezione la cartella delle prove, /p" in c["prompt"] for c in tipi), "WS03 modello, tipo di agente o cartella delle prove"
+
+
+def ws04(repo: Path) -> None:
+    solo_basse = {"rilievi": [rilievo("bassa", "/r/b.py", 7)]}
+    letto = gira(repo, REVISIONE, dict(BASE, soglia="media", critico=False),
+                 [{"etichetta": "^rev:a$", "risposta": REV_A}, {"etichetta": "^rev:b$", "risposta": solo_basse},
+                  {"etichetta": "^ver:", "risposta": {"scettico": {}}}])
+    assert not letto["errore"], f"WS04 {letto['errore']}"
+    assert [c["label"] for c in letto["chiamate"] if c["label"].startswith("ver:")] == ["ver:a"], "WS04 uno scettico per un'area sotto la soglia"
+    assert '"id": "a-3"' not in next(c for c in letto["chiamate"] if c["label"] == "ver:a")["prompt"], "WS04 un rilievo sotto la soglia va allo scettico"
+    per_id = {r["id"]: r for r in letto["risultato"]["rilievi"]}
+    assert per_id["a-3"]["motivo"] == per_id["b-1"]["motivo"] == "sotto la soglia" and per_id["a-3"]["verdetto"] == "non-verificato" \
+        and letto["risultato"]["copertura"]["sotto_soglia"] == 2 and per_id["a-2"]["verdetto"] == "confermato", f"WS04 {per_id}"
+
+
+def ws05(repo: Path) -> None:
+    stretto = gira(repo, REVISIONE, dict(BASE, tetto=4), risposte_area())
+    assert "tetto 4" in stretto["errore"] and not stretto["chiamate"], f"WS05 tetto per area: {stretto['errore']!r}"
+    tre = [{"chiave": k, "prompt": "p"} for k in ("a", "b", "c")]
+    risposte = [{"etichetta": f"^rev:{k}$", "risposta": {"rilievi": [rilievo("media", f"/r/{k}.py", n) for n in range(12)]}} for k in "abc"]
+    risposte += [{"etichetta": "^ver:", "risposta": {"scettico": {}}}, {"etichetta": "^critico$", "risposta": {"rilievi": []}}]
+    letto = gira(repo, REVISIONE, {"radice": "/r", "aree": tre, "verifica": "lotti", "tetto": 6}, risposte)
+    assert not letto["errore"], f"WS05 {letto['errore']}"
+    lotti = [c for c in letto["chiamate"] if c["label"].startswith("ver:")]
+    assert [c["label"] for c in lotti] == ["ver:lotto-1", "ver:lotto-2"] and all(c["prompt"].count('"id": ') == 10 for c in lotti), \
+        f"WS05 lotti: {[c['label'] for c in lotti]}"
+    verificati = {k: sum(1 for r in letto["risultato"]["rilievi"] if r["area"] == k and r["verdetto"] == "confermato") for k in "abc"}
+    assert min(verificati.values()) >= 6 and sum(verificati.values()) == 20, f"WS05 il tetto taglia un'area intera: {verificati}"
+    assert letto["risultato"]["copertura"]["oltre_il_tetto"] == 16 and any("16 rilievi restano senza scettico" in r for r in letto["registro"]), \
+        f"WS05 il taglio non è detto: {letto['registro']}"
+
+
+def ws06(repo: Path) -> None:
+    letto = gira(repo, REVISIONE, BASE, [{"etichetta": "^rev:a$", "risposta": REV_A}, {"etichetta": "^rev:b$", "risposta": None},
+                                         {"etichetta": "^ver:a$", "risposta": None}, {"etichetta": "^critico$", "risposta": None}])
+    assert not letto["errore"], f"WS06 {letto['errore']}"
+    copertura = letto["risultato"]["copertura"]
+    assert copertura["cadute"] == ["b"] and copertura["non_verificate"] == ["a"] and copertura["critico_caduto"] is True, f"WS06 copertura: {copertura}"
+    assert {r["verdetto"] for r in letto["risultato"]["rilievi"]} == {"non-verificato"} and len(letto["risultato"]["rilievi"]) == 3 \
+        and letto["risultato"]["rilievi"][0]["motivo"] == "lo scettico è caduto", f"WS06 rilievi: {letto['risultato']['rilievi']}"
+    a_lotti = gira(repo, REVISIONE, dict(BASE, verifica="lotti"), [{"etichetta": "^rev:a$", "risposta": REV_A}, {"etichetta": "^rev:b$", "risposta": None},
+                                                                  {"etichetta": "^ver:", "risposta": {"scettico": {}}}, {"etichetta": "^critico$", "risposta": CRITICO}])
+    assert a_lotti["risultato"]["copertura"]["cadute"] == ["b"] and len(a_lotti["risultato"]["rilievi"]) == 4, f"WS06 a lotti: {a_lotti['errore']}"
+
+
+def referto(repo: Path) -> dict:
+    return gira(repo, REVISIONE, BASE, risposte_area())["risultato"]
+
+
+def ws07(repo: Path) -> None:
+    buono = referto(repo)
+    gruppi = [{"chiave": "uno", "rilievi": ["a-1"], "file": ["hooks/a.py"]}, {"chiave": "due", "rilievi": ["b-2"], "file": ["bin"]}]
+    base = {"referto": buono, "gruppi": gruppi, "repo": "/repo", "base": "dev", "cartella": "/tmp/cloni"}
+    casi = (
+        (dict(base, referto={"findings": []}), "referto di forma diversa"),
+        (dict(base, referto=dict(buono, forma="altro/1")), "referto di forma diversa"),
+        (dict(base, gruppi=[dict(gruppi[0], rilievi=["zz-9"])]), "non è nel referto"),
+        (dict(base, gruppi=[gruppi[0], dict(gruppi[1], rilievi=["a-1"])]), "sta in due gruppi"),
+        (dict(base, gruppi=[gruppi[0], dict(gruppi[1], file=["hooks"])]), "toccano lo stesso file"),
+        (dict(base, gruppi=[dict(gruppi[0], chiave="Uno Due")]), "solo minuscole"),
+        (dict(base, cartella="/Users/x/Documents/cloni"), "perde l'accesso"),
+        ({k: v for k, v in base.items() if k != "cartella"}, "args.cartella richiesta"),
+        (dict(base, tetto=1), "tetto 1"),
+        ({k: v for k, v in base.items() if k != "base"}, "manca base"),
+    )
+    for args, atteso in casi:
+        letto = gira(repo, CORREZIONE, args, [{"etichetta": ".", "risposta": {"correttore": {}}}])
+        assert atteso in letto["errore"] and not letto["chiamate"], f"WS07 {atteso!r}: {letto['errore']!r}, {len(letto['chiamate'])} agenti"
+
+
+def ws08(repo: Path) -> None:
+    buono = referto(repo)   # a-1 confermato, a-2 smentito, a-3 non-verificato, b-2 parziale, critico-1 non-verificato
+    buono["rilievi"].append(dict(rilievo("media", "/r/d.py"), id="d-1", area="d", verdetto="confermato", motivo="", proposta_corretta="stretta"))
+    buono["rilievi"].append(dict(rilievo("media", "/r/e.py"), id="e-1", area="e", verdetto="confermato", motivo="", proposta_corretta=""))
+    gruppi = [{"chiave": "uno", "rilievi": ["a-1", "a-2", "d-1", "e-1"], "file": ["hooks"]}, {"chiave": "due", "rilievi": ["b-2"], "file": ["bin/x.py"]}]
+    args = {"referto": buono, "gruppi": gruppi, "repo": "/repo", "base": "dev", "cartella": "/tmp/cloni", "revisore": True, "pr": True,
+            "gate": "bash gate.sh", "banco": "python3 t.py"}
+    risposte = [{"etichetta": "^fix:uno$", "risposta": {"correttore": {"senza_commit": ["d-1"], "salta": ["e-1"], "percorso": "/tmp/cloni/uno"}}},
+                {"etichetta": "^fix:due$", "risposta": None},
+                {"etichetta": "^rev:uno$", "risposta": {"controllo": {"per_id": {"a-1": False}}}}]
+    letto = gira(repo, CORREZIONE, args, risposte)
+    assert not letto["errore"], f"WS08 {letto['errore']}"
+    esito, chiamate = letto["risultato"], {c["label"]: c for c in letto["chiamate"]}
+    assert sorted(chiamate) == ["fix:due", "fix:uno", "rev:uno"], f"WS08 agenti: {sorted(chiamate)}"
+    correttore = chiamate["fix:uno"]["prompt"]
+    regole = motore(repo, "--comuni", str(repo / COMUNI))["testo"]["correzione"]
+    assert regole in correttore and "git clone --reference /repo --dissociate --branch dev" in correttore and "/tmp/cloni/uno" in correttore \
+        and "checkout -b correzione/uno" in correttore and "Non unirla" in correttore and "python3 t.py" in correttore \
+        and "Non lanciare il gate" in correttore and '"proposta": "stretta"' in correttore, "WS08 il prompt del correttore"
+    assert '"id": "a-2"' not in correttore, "WS08 un rilievo smentito arriva al correttore"
+    assert '"id": "a-1"' in chiamate["rev:uno"]["prompt"] and '"id": "d-1"' not in chiamate["rev:uno"]["prompt"], "WS08 il revisore non legge i soli fatti"
+    per_id = {e["id"]: e for e in esito["esiti"]}
+    assert sorted(per_id) == ["a-1", "a-2", "b-2", "d-1", "e-1"] and len(esito["esiti"]) == 5, f"WS08 un esito per rilievo: {sorted(per_id)}"
+    assert per_id["a-1"]["esito"] == "fatto" and per_id["a-1"]["commit"] and per_id["a-1"]["revisore"] == "non-conferma", f"WS08 a-1: {per_id['a-1']}"
+    assert per_id["a-2"]["esito"] == "saltato" and "smentito" in per_id["a-2"]["motivo"], f"WS08 a-2: {per_id['a-2']}"
+    assert per_id["d-1"]["esito"] == "bloccato" and "senza commit" in per_id["d-1"]["motivo"], f"WS08 d-1: {per_id['d-1']}"
+    assert per_id["e-1"]["esito"] == "bloccato" and per_id["e-1"]["motivo"] == "nessun esito dal correttore", f"WS08 e-1: {per_id['e-1']}"
+    assert per_id["b-2"]["esito"] == "bloccato" and per_id["b-2"]["motivo"] == "il correttore è caduto", f"WS08 b-2: {per_id['b-2']}"
+    assert esito["forma"] == "arturo-correzioni/1" and esito["conteggi"] == {"fatto": 1, "saltato": 1, "bloccato": 3} \
+        and esito["fuori_dai_gruppi"] == ["a-3", "critico-1"], f"WS08 testata: {esito['conteggi']} {esito['fuori_dai_gruppi']}"
+    assert esito["gruppi"][0]["da_lanciare"] == ["cd /tmp/cloni/uno && bash gate.sh"] and esito["chiusura"] == {"copie": [], "fatta": True}, \
+        f"WS08 gate nel main o chiusura: {esito['gruppi'][0]} {esito['chiusura']}"
+    senza_pr = gira(repo, CORREZIONE, dict(args, pr=False, revisore=False, gate_dove="agente"), risposte)
+    prompt = next(c for c in senza_pr["chiamate"] if c["label"] == "fix:uno")["prompt"]
+    assert "Non mandare il ramo" in prompt and "gh pr create" not in prompt and "Lancia il gate: bash gate.sh" in prompt \
+        and [c["label"] for c in senza_pr["chiamate"]] == ["fix:uno", "fix:due"] and senza_pr["risultato"]["gruppi"][0]["da_lanciare"] == [], \
+        "WS08 senza PR, senza revisore, col gate all'agente"
+
+
+def ws09(repo: Path) -> None:
+    buono = referto(repo)
+    args = {"referto": buono, "gruppi": [{"chiave": "uno", "rilievi": ["a-1"], "file": ["hooks"]}], "repo": "/repo", "base": "dev", "isolamento": "worktree"}
+    copie = {"copie": [{"percorso": "/repo/.claude/worktrees/x", "ramo": "correzione/uno", "sbloccata": True}]}
+    letto = gira(repo, CORREZIONE, args, [{"etichetta": "^fix:", "risposta": {"correttore": {"ramo": "correzione/uno"}}}, {"etichetta": "^chiusura$", "risposta": copie}])
+    assert not letto["errore"], f"WS09 {letto['errore']}"
+    chiamate = {c["label"]: c for c in letto["chiamate"]}
+    assert chiamate["fix:uno"]["isolation"] == "worktree" and "git clone" not in chiamate["fix:uno"]["prompt"], "WS09 il correttore senza la sua copia di lavoro"
+    assert "worktree unlock" in chiamate["chiusura"]["prompt"] and "correzione/uno" in chiamate["chiusura"]["prompt"] and not chiamate["chiusura"]["isolation"], \
+        "WS09 il prompt della chiusura"
+    assert letto["risultato"]["chiusura"] == dict(copie, fatta=True), f"WS09 chiusura: {letto['risultato']['chiusura']}"
+    caduta = gira(repo, CORREZIONE, args, [{"etichetta": "^fix:", "risposta": {"correttore": {}}}, {"etichetta": "^chiusura$", "risposta": None}])
+    assert caduta["risultato"]["chiusura"] == {"copie": [], "fatta": False} and any("restano bloccate" in r for r in caduta["registro"]), \
+        f"WS09 chiusura caduta: {caduta['risultato']['chiusura']}"
+
+
+CASI = {"WS01": ws01, "WS02": ws02, "WS03": ws03, "WS04": ws04, "WS05": ws05, "WS06": ws06, "WS07": ws07, "WS08": ws08, "WS09": ws09}
+# (caso, file, riga giusta, riga rotta)
+VELENI = [
+    ("WS01", COMUNI, "un agente fermo da 180 secondi viene chiuso", "un agente fermo da 181 secondi viene chiuso"),
+    ("WS02", REVISIONE, "  if (typeof a === 'string') {", "  if (false) {"),
+    ("WS02", REVISIONE, "if (new Set(CHIAVI).size !== CHIAVI.length) throw", "if (false) throw"),
+    ("WS03", REVISIONE, "`${CONTESTO}\\n\\n${REGOLE}\\n\\n${scettico(lotto.map(perScettico))}`", "`${CONTESTO}\\n\\n${scettico(lotto.map(perScettico))}`"),
+    ("WS03", REVISIONE, "verdetto: 'non-verificato', motivo: perche", "verdetto: 'smentito', motivo: perche"),
+    ("WS03", REVISIONE, "if (visti.has(chiave)) doppioni.push", "if (false) doppioni.push"),
+    ("WS04", REVISIONE, "const sopraSoglia = (r) => peso(r.gravita) <= peso(SOGLIA)", "const sopraSoglia = (r) => true"),
+    ("WS05", REVISIONE, "if (MODO === 'area' && QUOTA < A.aree.length) {", "if (false) {"),
+    ("WS05", REVISIONE, "const daVerificare = inFila.slice(0, QUOTA * 10), fuori = inFila.slice(QUOTA * 10)",
+     "inFila.sort((x, y) => CHIAVI.indexOf(x.area) - CHIAVI.indexOf(y.area)); const daVerificare = inFila.slice(0, QUOTA * 10), fuori = inFila.slice(QUOTA * 10)"),
+    ("WS06", REVISIONE, "cadute = CHIAVI.filter((chiave, i) => !esiti[i] || esiti[i].caduta)", "cadute = []"),
+    ("WS07", CORREZIONE, "R.forma !== FORMA_RILIEVI || ", ""),
+    ("WS07", CORREZIONE, "if (a === b || a.startsWith(`${b}/`) || b.startsWith(`${a}/`)) throw", "if (false) throw"),
+    ("WS07", CORREZIONE, "if (DOVE.has(id)) throw", "if (false) throw"),
+    ("WS08", CORREZIONE, "if (e.esito === 'fatto' && !e.commit) return", "if (false) return"),
+    ("WS08", CORREZIONE, "const scelti = tutti.filter(r => DA_CORREGGERE.includes(r.verdetto))", "const scelti = tutti"),
+    ("WS08", CORREZIONE, "const fatti = lavoro.esiti.filter(e => e.esito === 'fatto')", "const fatti = lavoro.esiti"),
+    ("WS09", CORREZIONE, "...(ISOLA === 'worktree' ? { isolation: 'worktree' } : {}) }))", "}))"),
+]
+COPIATI = (COMUNI, REVISIONE, CORREZIONE, SCHELETRO, MOTORE)
+
+
+def prova(repo: Path, solo: Optional[str] = None) -> List[str]:
+    rossi = []
+    for codice, caso in CASI.items():
+        if solo and codice != solo:
+            continue
+        try:
+            caso(repo)
+        except AssertionError as errore:
+            rossi.append(str(errore) if str(errore).startswith(codice) else f"{codice} {errore}")
+        except Exception as errore:  # noqa: BLE001 - un caso che non parte è rosso col suo codice
+            rossi.append(f"{codice} non parte: {type(errore).__name__} {errore}")
+    return rossi
+
+
+def avvelena(repo: Path) -> int:
+    testi: Dict[str, str] = {f: (repo / f).read_text(encoding="utf-8") for f in COPIATI if (repo / f).is_file()}
+    inerti = []
+    for codice, file, giusta, rotta in VELENI:
+        if testi[file].count(giusta) != 1:
+            inerti.append(f"{codice}: la riga {giusta[:60]!r} non c'è più in {file}, aggiorna VELENI")
+            continue
+        with tempfile.TemporaryDirectory(prefix="arturo-ws-veleno-") as tmp:
+            for f, testo in testi.items():
+                (Path(tmp) / f).parent.mkdir(parents=True, exist_ok=True)
+                (Path(tmp) / f).write_text(testo.replace(giusta, rotta) if f == file else testo, encoding="utf-8")
+            rossi = prova(Path(tmp), codice)
+        print(f"VELENO {codice} {giusta[:50]!r} " + ("ROSSO" if rossi else "NON ATTACCA"))
+        if not rossi:
+            inerti.append(f"{codice}: verde con {rotta[:60]!r}")
+    for x in inerti:
+        print("VELENO INERTE", x)
+    return 1 if inerti else 0
+
+
+def main() -> int:
+    for flusso in (sys.stdout, sys.stderr):  # su Windows la pipe è in cp1252
+        if hasattr(flusso, "reconfigure"):
+            flusso.reconfigure(encoding="utf-8", errors="replace")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--repo", default=str(Path(__file__).resolve().parents[1]))
+    parser.add_argument("--baseline-ref")
+    parser.add_argument("--avvelena", action="store_true")
+    parser.add_argument("--allinea", action="store_true")
+    a = parser.parse_args()
+    repo = Path(a.repo).resolve()
+    if a.allinea:
+        return allinea(repo)
+    if a.avvelena:
+        return avvelena(repo)
+    rossi = prova(repo)
+    for r in rossi:
+        print("FAIL", r)
+    print(f"workflow salvati: {len(CASI) - len(rossi)}/{len(CASI)} casi verdi")
+    return 1 if rossi else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
