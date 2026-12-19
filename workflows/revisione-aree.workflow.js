@@ -235,9 +235,12 @@ const taglia = (lista, massimo, area) => {
   return perPeso.slice(0, massimo)
 }
 const numera = (a, letto) => taglia(letto.rilievi, MASSIMO, a.chiave).map((r, i) => ({ ...r, id: `${a.chiave}-${i + 1}`, area: a.chiave }))
+// Uno scettico che getta un errore (il tetto di token finito) vale come uno scettico caduto, e il messaggio va nel
+// registro: senza il catch lo stadio cadeva, e i rilievi del lotto sparivano o l'area passava per non letta.
 const verifica = (lotto, etichetta) => agent(
   `${CONTESTO}\n\n${REGOLE}\n\n${scettico(lotto.map(perScettico))}`,
   con('scettico', { label: `ver:${etichetta}`, phase: 'Verifica', schema: VERDETTI_DI_LOTTO }))
+  .catch(errore => { log(`ATTENZIONE: ver:${etichetta} ha gettato un errore: ${errore.message}`); return null })
 
 phase('Revisione')
 let rilievi = [], cadute = [], nonVerificate = [], doppioni = [], oltreIlTetto = 0
@@ -279,11 +282,12 @@ if (MODO === 'area') {
   const lotti = []
   for (let i = 0; i < daVerificare.length; i += 10) lotti.push(daVerificare.slice(i, i + 10))
   phase('Verifica')
-  const giudicati = await parallel(lotti.map((lotto, i) => () => verifica(lotto, `lotto-${i + 1}`).then(v => {
-    if (!v) nonVerificate.push(`lotto-${i + 1}`)
-    return giudica(lotto, v ? v.verdetti : [], v ? 'lo scettico non ha dato un verdetto' : 'lo scettico è caduto')
-  })))
-  rilievi = [...giudicati.filter(Boolean).flat(), ...giudica(fuori, [], 'oltre il tetto di agenti'), ...sotto]
+  const giudicati = await parallel(lotti.map((lotto, i) => () => verifica(lotto, `lotto-${i + 1}`)
+    .then(v => v && giudica(lotto, v.verdetti, 'lo scettico non ha dato un verdetto'))))
+  // Per indice: un lotto senza esito (lo scettico è caduto, o il suo lavoro ha gettato un errore) tiene i suoi rilievi,
+  // non-verificato, e si conta una volta sola fra i non verificati.
+  const senzaScettico = (lotto, i) => { nonVerificate.push(`lotto-${i + 1}`); return giudica(lotto, [], 'lo scettico è caduto') }
+  rilievi = [...lotti.flatMap((lotto, i) => giudicati[i] || senzaScettico(lotto, i)), ...giudica(fuori, [], 'oltre il tetto di agenti'), ...sotto]
 }
 if (cadute.length) log(`ATTENZIONE: revisore caduto per ${cadute.join(', ')}: quelle aree non sono state lette`)
 if (nonVerificate.length) log(`ATTENZIONE: scettico caduto per ${nonVerificate.join(', ')}: i loro rilievi restano non-verificato`)
@@ -292,12 +296,16 @@ let extra = [], criticoCaduto = false
 if (CRITICO) {
   phase('Sintesi')
   const tenuti = rilievi.filter(r => !['smentito', 'gia-chiuso'].includes(r.verdetto))
-  const letto = await agent(
-    `${CONTESTO}\n\n${REGOLE}\n\nSei il critico di completezza. Aree riviste: ${CHIAVI.join(', ')}${cadute.length ? ` (non lette: ${cadute.join(', ')})` : ''}. Rilievi tenuti:
+  // Il critico che getta un errore vale come un critico caduto: i rilievi già verificati escono lo stesso.
+  let letto = null
+  try {
+    letto = await agent(
+      `${CONTESTO}\n\n${REGOLE}\n\nSei il critico di completezza. Aree riviste: ${CHIAVI.join(', ')}${cadute.length ? ` (non lette: ${cadute.join(', ')})` : ''}. Rilievi tenuti:
 ${JSON.stringify(tenuti.map(r => ({ area: r.area, titolo: r.titolo, file: r.prova.file })), null, 1)}
 
 Cosa manca? Una zona della radice che nessuna area ha letto, un'affermazione senza verifica, una fonte non aperta. Controlla tu e restituisci SOLO rilievi nuovi, al massimo 6, ognuno con la sua prova. Se non manca niente, una lista vuota. Nel campo id scrivi "x".`,
-    con('critico', { label: 'critico', phase: 'Sintesi', schema: RILIEVI }))
+      con('critico', { label: 'critico', phase: 'Sintesi', schema: RILIEVI }))
+  } catch (errore) { log(`ATTENZIONE: il critico ha gettato un errore: ${errore.message}`) }
   criticoCaduto = !letto
   if (criticoCaduto) log('ATTENZIONE: critico caduto: nessuno ha cercato cosa manca')
   extra = giudica(taglia(letto ? letto.rilievi : [], 6, 'critico').map((r, i) => ({ ...r, id: `critico-${i + 1}`, area: 'critico' })), [],

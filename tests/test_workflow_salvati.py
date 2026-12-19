@@ -20,6 +20,8 @@ WS08 i due workflow in fila: ogni rilievo di un gruppo esce con un esito; fatto 
 WS09 con isolamento worktree ogni correttore ha la sua copia, il revisore legge i commit senza -C, e la chiusura
      elenca e sblocca le copie: è fatta solo se ogni ramo corretto ha la sua copia, sbloccata.
 WS10 il pacchetto del plugin porta workflows/ e shared/: senza, i due nomi non arrivano a chi usa Arturo.
+WS11 uno scettico o il critico che getta un errore vale come caduto: i rilievi restano non-verificato, l'area non passa
+     per non letta, la run arriva in fondo e il messaggio dell'errore sta nel registro. Vale anche per lo scheletro.
 
 --allinea riscrive i blocchi comuni dentro i workflow da shared/workflow/comuni.js.
 --avvelena rompe una regola alla volta su una copia: ogni veleno deve far rosso il suo caso.
@@ -325,8 +327,49 @@ def ws10(repo: Path) -> None:
     assert "workflows" in cartelle and "shared" in cartelle, f"WS10 CARTELLE di {IMPACCHETTA} senza workflows o shared: {cartelle}"
 
 
+def ws11(repo: Path) -> None:
+    # Nel motore vero un agente getta un errore quando il tetto di token è finito: qui è la risposta {"getta": "testo"}.
+    getta = {"getta": "tetto di token"}
+    letto = gira(repo, REVISIONE, BASE, [{"etichetta": "^rev:a$", "risposta": REV_A}, {"etichetta": "^rev:b$", "risposta": {"rilievi": [rilievo("media", "/r/b.py", 5)]}},
+                                         {"etichetta": "^ver:a$", "risposta": getta}, {"etichetta": "^ver:b$", "risposta": {"scettico": {}}},
+                                         {"etichetta": "^critico$", "risposta": {"getta": "critico rotto"}}])
+    assert not letto["errore"], f"WS11 il critico che getta un errore ferma la run: {letto['errore']}"
+    copertura, per_id = letto["risultato"]["copertura"], {r["id"]: r for r in letto["risultato"]["rilievi"]}
+    assert copertura["cadute"] == [] and copertura["non_verificate"] == ["a"] and copertura["critico_caduto"] is True, f"WS11 copertura: {copertura}"
+    assert sorted(per_id) == ["a-1", "a-2", "a-3", "b-1"] and per_id["b-1"]["verdetto"] == "confermato" \
+        and all(per_id[i]["verdetto"] == "non-verificato" and per_id[i]["motivo"] == "lo scettico è caduto" for i in ("a-1", "a-2", "a-3")), \
+        f"WS11 lo scettico di un'area che getta un errore: {per_id}"
+    assert any("ver:a ha gettato un errore: tetto di token" in r for r in letto["registro"]) \
+        and any("il critico ha gettato un errore: critico rotto" in r for r in letto["registro"]), f"WS11 l'errore non sta nel registro: {letto['registro']}"
+    # A lotti: 12 rilievi fanno due lotti, e il primo resta senza scettico. Caduto o con un errore, i suoi 10 rilievi restano.
+    sei = {k: {"rilievi": [rilievo("media", f"/r/{k}.py", n) for n in range(6)]} for k in "ab"}
+    for risposta in (getta, None):
+        a_lotti = gira(repo, REVISIONE, dict(BASE, verifica="lotti"), [
+            {"etichetta": "^rev:a$", "risposta": sei["a"]}, {"etichetta": "^rev:b$", "risposta": sei["b"]},
+            {"etichetta": "^ver:lotto-1$", "risposta": risposta}, {"etichetta": "^ver:lotto-2$", "risposta": {"scettico": {}}},
+            {"etichetta": "^critico$", "risposta": {"rilievi": []}}])
+        assert not a_lotti["errore"], f"WS11 a lotti: {a_lotti['errore']}"
+        rilievi = a_lotti["risultato"]["rilievi"]
+        senza = [r for r in rilievi if r["verdetto"] == "non-verificato"]
+        assert len(rilievi) == 12 and len(senza) == 10 and all(r["motivo"] == "lo scettico è caduto" for r in senza) \
+            and sum(1 for r in rilievi if r["verdetto"] == "confermato") == 2, \
+            f"WS11 a lotti, lo scettico di un lotto {'getta un errore' if risposta else 'cade'}: {[(r['id'], r['verdetto']) for r in rilievi]}"
+        assert a_lotti["risultato"]["copertura"]["non_verificate"] == ["lotto-1"], f"WS11 a lotti: {a_lotti['risultato']['copertura']}"
+        assert not risposta or any("ver:lotto-1 ha gettato un errore: tetto di token" in r for r in a_lotti["registro"]), \
+            f"WS11 a lotti, l'errore non sta nel registro: {a_lotti['registro']}"
+    # Lo scheletro è il file che si copia per un workflow nuovo: ha lo stesso stadio di verifica.
+    voci = gira(repo, SCHELETRO, {"radice": "/r", "voci": ["uno", "due"]}, [
+        {"etichetta": "^voce:uno$", "risposta": {"rilievi": [rilievo("media", "/r/u.py")]}}, {"etichetta": "^voce:due$", "risposta": {"rilievi": [rilievo("media", "/r/d.py")]}},
+        {"etichetta": "^ver:uno$", "risposta": getta}, {"etichetta": "^ver:due$", "risposta": {"scettico": {}}}])
+    assert not voci["errore"], f"WS11 lo scheletro: {voci['errore']}"
+    assert voci["risultato"]["copertura"]["cadute"] == [] \
+        and [(r["id"], r["verdetto"]) for r in voci["risultato"]["rilievi"]] == [("v1-1", "non-verificato"), ("v2-1", "confermato")] \
+        and any("ver:uno ha gettato un errore: tetto di token" in r for r in voci["registro"]), \
+        f"WS11 lo scheletro, lo scettico di una voce che getta un errore: {voci['risultato']} {voci['registro']}"
+
+
 CASI = {"WS01": ws01, "WS02": ws02, "WS03": ws03, "WS04": ws04, "WS05": ws05, "WS06": ws06, "WS07": ws07, "WS08": ws08, "WS09": ws09,
-        "WS10": ws10}
+        "WS10": ws10, "WS11": ws11}
 # (caso, file, riga giusta, riga rotta)
 VELENI = [
     ("WS01", COMUNI, "un agente fermo da 180 secondi viene chiuso", "un agente fermo da 181 secondi viene chiuso"),
@@ -359,6 +402,10 @@ VELENI = [
     ("WS08", CORREZIONE, "const fatti = lavoro.esiti.filter(e => e.esito === 'fatto')", "const fatti = lavoro.esiti"),
     ("WS09", CORREZIONE, "...(ISOLA === 'worktree' ? { isolation: 'worktree' } : {}) }))", "}))"),
     ("WS10", IMPACCHETTA, '            "workflows"]\n', '            ]\n'),
+    ("WS11", REVISIONE, "  .catch(errore => { log(`ATTENZIONE: ver:${etichetta} ha gettato un errore: ${errore.message}`); return null })\n", ""),
+    ("WS11", REVISIONE, "lotti.flatMap((lotto, i) => giudicati[i] || senzaScettico(lotto, i))", "giudicati.filter(Boolean).flat()"),
+    ("WS11", REVISIONE, "  } catch (errore) { log(`ATTENZIONE: il critico ha gettato un errore: ${errore.message}`) }", "  } finally {}"),
+    ("WS11", SCHELETRO, "      .catch(errore => { log(`ATTENZIONE: ver:${voce} ha gettato un errore: ${errore.message}`); return null })\n", ""),
 ]
 COPIATI = (COMUNI, REVISIONE, CORREZIONE, SCHELETRO, MOTORE, IMPACCHETTA)
 

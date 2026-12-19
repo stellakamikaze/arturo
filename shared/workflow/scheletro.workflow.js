@@ -138,7 +138,10 @@ const esiti = await pipeline(
   (letto, voce, i) => {
     if (!letto || !letto.rilievi.length) return { voce, caduta: !letto, rilievi: [] }
     const suoi = letto.rilievi.map((r, n) => ({ ...r, id: `v${i + 1}-${n + 1}`, area: voce }))
+    // Uno scettico che getta un errore (il tetto di token finito) vale come uno scettico caduto: senza il catch lo
+    // stadio cade, i rilievi della voce spariscono e la voce passa per non letta.
     return agent(`Radice: ${A.radice}\n\n${REGOLE}\n\n${scettico(suoi)}`, { label: `ver:${voce}`, phase: 'Verifica', schema: VERDETTI_DI_LOTTO })
+      .catch(errore => { log(`ATTENZIONE: ver:${voce} ha gettato un errore: ${errore.message}`); return null })
       .then(v => ({
         voce,
         rilievi: suoi.map(r => {
