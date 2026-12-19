@@ -14,7 +14,7 @@ Arturo è per chi usa già l'IA in chat (ChatGPT, Claude) e non ha mai aperto un
 
 Il primo caso d'uso è il lavoro sui testi e sulle informazioni che hai già nelle cartelle: Claude Code rivede una bozza o riassume le trascrizioni di una riunione leggendole dal file, senza che tu le incolli. Il secondo è costruire piccoli strumenti per un caso preciso senza saper programmare: il codice lo scrive Claude Code, tu descrivi che cosa deve fare.
 
-Il lavoro della conoscenza si divide in sei famiglie di mestieri: la parola (giornalismo, pubblicità, editoria), l'immagine (art direction, fotografia, grafica), l'insegnamento e la ricerca, la produzione e l'organizzazione (eventi, festival, cultura), la consulenza e l'analisi, l'archivio e la cura. Per ognuna Arturo conosce materiali, lavori che tornano e domande da fare: https://arturo.stellakamikaze.org/#passo-1
+Il lavoro della conoscenza si divide in sei famiglie di mestieri: la parola (giornalismo, pubblicità, editoria), l'immagine (art direction, fotografia, grafica), l'insegnamento e la ricerca, la produzione e l'organizzazione (eventi, festival, cultura), la consulenza e l'analisi, l'archivio e la cura. Per ognuna Arturo conosce materiali, lavori che tornano e domande da fare: https://arturo.stellakamikaze.org/#passo-4
 
 ## Di chi è ogni parte
 
@@ -133,31 +133,49 @@ URL: https://arturo.stellakamikaze.org/
 
 # Arturo: Claude Code in italiano, dalla chat ai tuoi file
 
-## Arturo porta l'IA dentro il tuo lavoro. Anche se non hai mai aperto un terminale.
+## All'IA manca la memoria del tuo lavoro. Arturo la costruisce con te.
 
-Arturo è una **briglia per Claude Code**, il programma di Anthropic che lavora sui file del tuo computer. Sono istruzioni pronte, in italiano, che gli dicono cosa può fare da solo e cosa deve chiederti. L'ho fatto per chi scrive, insegna, fotografa, organizza eventi o cura un archivio. È gratuito e open source.
+Claude, ChatGPT e Gemini rispondono già bene. A ogni nuova conversazione, però, il lavoro ricomincia da capo, con i documenti da ritrovare e le decisioni da spiegare di nuovo. Arturo le conserva **in file sul tuo computer** e riparte da lì. È gratuito, in italiano, e lavora dentro Claude Code, il programma di Anthropic che agisce sui tuoi file.
 
 [Installa Arturo](https://arturo.stellakamikaze.org/#installa) [Come funziona](https://arturo.stellakamikaze.org/#racconto)
 
-## Il tuo lavoro sta nelle cartelle. Arturo ci porta l'IA, con delle regole.
+## Come funziona Arturo
 
-### 1. Il mestiere viene prima del codice.
+### 1. Ogni giornata comincia da quella di ieri.
 
-Un pezzo, una lezione, il consuntivo di un festival: in chat con l'IA li prepari già, e puoi continuare. **Arturo conosce sei famiglie di mestieri**, con i loro materiali e i lavori che tornano, e le sue domande partono da lì. Non serve saper programmare.
+A fine giornata, con `/fine`, Arturo annota le decisioni prese, le questioni aperte e il prossimo passo. La mattina dopo, con `/inizio`, le rilegge, e il lavoro riprende dal punto in cui si era fermato.
 
-Le sei famiglie di mestieri
+L'Orsa e Melchior
 
-- Sono la parola, l'immagine, l'insegnamento e la ricerca, la produzione, la consulenza, l'archivio e la cura.
-- Di ognuna Arturo conosce i materiali, i lavori che tornano e le domande da farti.
-- Il tuo mestiere non c'è? [Scrivimelo](https://arturo.stellakamikaze.org/feedback/).
+- L'Orsa tiene le tue personalizzazioni, comprese le skill che crei con `/creaskill`, al riparo dagli aggiornamenti di Arturo.
+- Melchior, la memoria, porta in ogni sessione solo le note utili quel giorno; chiedi "cosa ricordi di me?" per vederle.
+- Se gli chiedi di cambiare nome (`arturo nome`), l'IA si presenta col nome che scegli, e comandi e file restano quelli di Arturo.
 
-Giornalismo, pubblicità, editoria, uffici stampa, traduzione
+```
+/inizio libro
+Ripreso il libro · capitolo 7, la revisione dei dialoghi.
+Una proposta: in tre sessioni mi hai detto di non usare il grassetto nelle email ai clienti. Se la scrivo nel tuo CLAUDE.md, vale sempre e nessun aggiornamento la toglie. Va bene?
+Aspetto la tua risposta.
+```
 
-Il lavoro che torna. Dalla trascrizione al pezzo, e lo stesso formato ogni settimana: una newsletter, una rubrica, un post.
+Sessione di esempio.
 
-### 2. Nel terminale il recinto della chat salta.
+### 2. La memoria appartiene a chi lavora.
 
-In chat l'IA vede solo quello che le incolli o le carichi. Nel terminale, la finestra dove si scrivono i comandi al computer, **ha accesso ai tuoi file**: legge le cartelle, scrive i documenti e costruisce pagine da condividere.
+Documenti, decisioni e appunti sono file sul tuo computer. Si ordinano come si vuole, si passano a un collega e **restano anche quando si cambia servizio**. Quello che Claude legge passa da Anthropic, come in chat.
+
+Di chi sono i dati
+
+- In chat modello, conversazioni, file e memoria stanno tutti in casa dell'azienda che ti vende il servizio.
+- Il contesto (documenti, decisioni, errori già visti, il tuo modo di scrivere) è fatto di file tuoi: lo ordini e lo salvi dove vuoi.
+- Chiedi all'IA di esportare il fascicolo di un progetto (`arturo fascicolo esporta`): lo mette in una cartella da passare a un collega, senza segreti e senza le note su di te.
+- Quello che Claude legge passa da Anthropic, come in chat, ma non arriva a chi mantiene Arturo: a me arrivano solo i dati d'uso e le segnalazioni dei guasti.
+
+Progetti, appunti, note della memoria. File di testo sul tuo computer.
+
+### 3. L'IA lavora dove stanno i documenti.
+
+In chat il materiale va raccolto e incollato, e il risultato riportato a mano. Dentro Claude Code l'IA apre le cartelle, confronta le fonti e scrive in un file. Nell'esempio si accorge che un preventivo per 120 posti non basta a 180 persone.
 
 Perché il terminale
 
@@ -187,87 +205,23 @@ Il dossier è pronto. Un dubbio: il preventivo dice 120 posti, le persone stimat
 
 Esempio con Gmail e Calendar collegati: `/setup` ti aiuta a collegarli.
 
-### 3. Arturo tiene le briglie.
+### 4. Il mestiere viene prima dello strumento.
 
-Dare il computer a un'IA senza regole è una cattiva idea. Arturo gliele dà già scritte: che cosa può fare da sola e che cosa deve chiederti. Prima di cancellare una cartella, mandare un'email o caricare un file su un sito, Claude Code **aspetta il tuo sì**.
+Credo che un buon risultato dipenda prima di tutto **dalla competenza di chi lavora**: chi scrive, fotografa, insegna, organizza un festival o cura un archivio. Per questo Arturo è costruito su sei famiglie di mestieri, con i loro materiali e i lavori che tornano.
 
-Cosa c'è dentro
+Le sei famiglie di mestieri
 
-- Il modello risponde, Claude Code gli apre il tuo computer, Arturo gli mette le briglie: regole, comandi e abitudini in italiano.
-- Le guardie controllano i comandi dell'IA prima che partano: quelli che non si annullano aspettano il tuo sì, quelli dannosi si fermano.
-- `/fine` salva il lavoro e scrive un appunto col prossimo passo; `/inizio` lo rilegge il giorno dopo.
-- Si aggiorna da solo a fine sessione, solo coi rilasci firmati. Se chiedi all'IA gli aggiornamenti manuali (`arturo aggiornamenti manuali`), li confermi uno per uno.
+- Sono la parola, l'immagine, l'insegnamento e la ricerca, la produzione, la consulenza, l'archivio e la cura.
+- Di ognuna Arturo conosce i materiali, i lavori che tornano e le domande da farti.
+- Il tuo mestiere non c'è? [Scrivimelo](https://arturo.stellakamikaze.org/feedback/).
 
-```
-Togli la cartella bozze-vecchie dalla tesi
-Bash  rm -r bozze-vecchie
-Arturo · la guardia chiede a term ricorsivo su una cartella (~/Documents/Tesi/bozze-vecchie). Dal terminale non passa dal cestino: se dentro c'è lavoro tuo, lo perdi. Conferma solo se vuoi davvero cancellarla.
-La cartella resta finché non dici sì.
-```
+Giornalismo, pubblicità, editoria, uffici stampa, traduzione
 
-Sessione di esempio. Il messaggio della guardia è quello che Arturo mostra davvero.
+Il lavoro che torna. Dalla trascrizione al pezzo, e lo stesso formato ogni settimana: una newsletter, una rubrica, un post.
 
-## Quello che costruisci resta tuo.
+### 5. Le abitudini diventano strumenti.
 
-### 4. Il contesto è tuo.
-
-Il modello è di Anthropic, e lo usi in abbonamento. Il contesto, cioè i documenti, le decisioni e la memoria, **è fatto di file sul tuo computer**: li ordini come vuoi, li passi a un collega e non li perdi se cambi servizio. Quello che Claude legge passa da Anthropic, come in chat.
-
-Di chi sono i dati
-
-- In chat modello, conversazioni, file e memoria stanno tutti in casa dell'azienda che ti vende il servizio.
-- Il contesto (documenti, decisioni, errori già visti, il tuo modo di scrivere) è fatto di file tuoi: lo ordini e lo salvi dove vuoi.
-- Chiedi all'IA di esportare il fascicolo di un progetto (`arturo fascicolo esporta`): lo mette in una cartella da passare a un collega, senza segreti e senza le note su di te.
-- Quello che Claude legge passa da Anthropic, come in chat, ma non arriva a chi mantiene Arturo: a me arrivano solo i dati d'uso e le segnalazioni dei guasti.
-
-Progetti, appunti, note della memoria. File di testo sul tuo computer.
-
-### 5. Arturo impara come lavori.
-
-Una parte del tuo lavoro è già scritta nelle vecchie chat. Scarichi le conversazioni da ChatGPT, Claude.ai o Gemini, e Arturo ne ricava un **indice dei lavori**: tiene quelli che approvi e lascia fuori le conversazioni. È una funzione nuova, la sto provando sulle prime esportazioni vere. Poi, per sei settimane, ti fa al massimo una domanda al giorno sul tuo mestiere.
-
-Le tue vecchie chat
-
-- L'esportazione la scarichi tu da ChatGPT, Claude.ai o Gemini: Arturo non entra nel tuo account.
-- La legge uno script sul tuo computer, che maschera password, IBAN, telefoni ed email di altri: all'IA arriva solo l'indice dei lavori.
-- Resta l'indice dei lavori che approvi; se chiedi all'IA di cancellarlo (`arturo storico cancella`), lo toglie.
-- Le domande dell'intervista cambiano col mestiere, e salva in memoria solo le risposte che approvi.
-
-I tuoi lavori · dall'esportazione delle chat
-
-Lavoro | Periodo | Chat |
-
-Newsletter del venerdì
-
-cinema, uscite, interviste
-
-| giu-ott | 31 |
-
-Mostra al museo civico
-
-elenco-opere.xlsx, testi-sala.docx
-
-| mar-set | 18 |
-
-Corso di scrittura, secondo anno
-
-esercizi, letture
-
-| set-nov | 12 |
-
-Preventivi del festival
-
-budget-2026.xlsx
-
-| apr-lug | 9 |
-
-La domanda di oggi. Quale lavoro rifai ogni mese?
-
-Esempio. Il testo delle chat resta nell'esportazione, che puoi cancellare.
-
-### 6. Quello che rifai può diventare un comando.
-
-Se aggiorni lo stesso report ogni settimana, Arturo se ne accorge, ti mostra le date e ti propone di automatizzarlo. Può proporti anche una sintesi, o una pagina interattiva: la lezione con cui gli studenti giocano, il consuntivo dove il cliente sposta le cifre. **Ogni proposta aspetta il tuo sì.**
+Arturo si accorge dei lavori che tornano ogni settimana e propone di automatizzarli, indicando i giorni in cui li ha visti. Una correzione chiesta in tre giornate diverse può diventare una regola. Ogni proposta aspetta un sì, e dopo un no non torna.
 
 Le proposte di Arturo
 
@@ -314,26 +268,72 @@ Budget 11.000 € | fuori di 1.000 € |
 
 Sposta il catering: il totale cambia subito.
 
-### 7. Le correzioni diventano regole.
+### 6. C'è un archivio nelle vecchie conversazioni.
 
-Se correggi l'IA sulla stessa cosa in tre sessioni diverse, Arturo ti propone di farne una regola. Le regole e i comandi tuoi stanno nell'Orsa, la memoria sta in Melchior: sono **strati tuoi, che gli aggiornamenti non toccano**. Per chi non ama il terminale sto provando [Volta](https://volta.stellakamikaze.org), una finestra simile alla chat: è in prova e si installa a parte.
+Una parte del lavoro è già scritta in ChatGPT, Claude.ai o Gemini. Dall'esportazione delle chat Arturo ricava un indice dei lavori, e conserva solo quelli che approvi. È una funzione recente, che sto provando sulle prime esportazioni vere.
 
-L'Orsa e Melchior
+Le tue vecchie chat
 
-- L'Orsa tiene le tue personalizzazioni, comprese le skill che crei con `/creaskill`, al riparo dagli aggiornamenti di Arturo.
-- Melchior, la memoria, porta in ogni sessione solo le note utili quel giorno; chiedi "cosa ricordi di me?" per vederle.
-- Se gli chiedi di cambiare nome (`arturo nome`), l'IA si presenta col nome che scegli, e comandi e file restano quelli di Arturo.
+- L'esportazione la scarichi tu da ChatGPT, Claude.ai o Gemini: Arturo non entra nel tuo account.
+- La legge uno script sul tuo computer, che maschera password, IBAN, telefoni ed email di altri: all'IA arriva solo l'indice dei lavori.
+- Resta l'indice dei lavori che approvi; se chiedi all'IA di cancellarlo (`arturo storico cancella`), lo toglie.
+- Le domande dell'intervista cambiano col mestiere, e salva in memoria solo le risposte che approvi.
+
+I tuoi lavori · dall'esportazione delle chat
+
+Lavoro | Periodo | Chat |
+
+Newsletter del venerdì
+
+cinema, uscite, interviste
+
+| giu-ott | 31 |
+
+Mostra al museo civico
+
+elenco-opere.xlsx, testi-sala.docx
+
+| mar-set | 18 |
+
+Corso di scrittura, secondo anno
+
+esercizi, letture
+
+| set-nov | 12 |
+
+Preventivi del festival
+
+budget-2026.xlsx
+
+| apr-lug | 9 |
+
+La domanda di oggi. Quale lavoro rifai ogni mese?
+
+Esempio. Il testo delle chat resta nell'esportazione, che puoi cancellare.
+
+### 7. Arturo chiede prima di agire.
+
+Affidare il proprio computer a un algoritmo richiede cautela. Prima di cancellare una cartella, mandare un'email o caricare un file su un sito, Arturo si ferma e **chiede conferma**. La lettura finale, prima del sì, spetta a te.
+
+Cosa c'è dentro
+
+- Il modello risponde, Claude Code gli apre il tuo computer, Arturo gli mette le briglie: regole, comandi e abitudini in italiano.
+- Le guardie controllano i comandi dell'IA prima che partano: quelli che non si annullano aspettano il tuo sì, quelli dannosi si fermano.
+- `/fine` salva il lavoro e scrive un appunto col prossimo passo; `/inizio` lo rilegge il giorno dopo.
+- Si aggiorna da solo a fine sessione, solo coi rilasci firmati. Se chiedi all'IA gli aggiornamenti manuali (`arturo aggiornamenti manuali`), li confermi uno per uno.
 
 ```
-/inizio libro
-Ripreso il libro · capitolo 7, la revisione dei dialoghi.
-Una proposta: in tre sessioni mi hai detto di non usare il grassetto nelle email ai clienti. Se la scrivo nel tuo CLAUDE.md, vale sempre e nessun aggiornamento la toglie. Va bene?
-Aspetto la tua risposta.
+Togli la cartella bozze-vecchie dalla tesi
+Bash  rm -r bozze-vecchie
+Arturo · la guardia chiede a term ricorsivo su una cartella (~/Documents/Tesi/bozze-vecchie). Dal terminale non passa dal cestino: se dentro c'è lavoro tuo, lo perdi. Conferma solo se vuoi davvero cancellarla.
+La cartella resta finché non dici sì.
 ```
 
-Sessione di esempio.
+Sessione di esempio. Il messaggio della guardia è quello che Arturo mostra davvero.
 
 ## Si installa in due passi.
+
+Arturo è gratuito, Claude Code richiede un abbonamento Claude a pagamento. Si usa dal terminale, la finestra in cui si scrivono i comandi, e per cominciare non serve conoscerla. Per chi preferisce una finestra simile alla chat c'è [Volta](https://volta.stellakamikaze.org), in prova, che si installa a parte.
 
 -
 
@@ -381,7 +381,7 @@ Se vuoi leggere ogni comando prima di lanciarlo, la strada a mano sta nel README
 
 ## Arturo ha dei limiti.
 
-Può sembrare strano leggerli nella pagina che ti invita a installarlo, ma credo che tu debba conoscerli prima di dargli il tuo computer.
+Lo mantiene una persona sola, i suoi controlli possono sbagliare e Claude Code è un servizio a pagamento di un'azienda privata. Credo che vada detto prima di installarlo.
 
 - **Claude Code è a pagamento.** Serve un abbonamento Claude, e prezzi e limiti li decide Anthropic.
 - **Quello che scrivi passa da Anthropic.** Succede anche in chat, e vale anche per i file che Claude legge, che pure restano nelle tue cartelle. Con Pro e Max scegli tu, nelle impostazioni della privacy di Claude, se Anthropic li usa per addestrare i modelli; con Team ed Enterprise non li usa.

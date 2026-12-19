@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Arturo · Claude Code in italiano per il lavoro della conoscenza</title>
-<meta name="description" content="Arturo porta l'IA dentro il tuo lavoro: è una briglia per Claude Code, in italiano, gratuita e open source, per chi non ha mai aperto un terminale.">
+<meta name="description" content="All'IA manca la memoria del tuo lavoro. Arturo la costruisce con te, sul tuo computer: gratuito, in italiano, dentro Claude Code.">
 <link rel="canonical" href="https://arturo.stellakamikaze.org/">
 <link rel="alternate" hreflang="it" href="https://arturo.stellakamikaze.org/">
 <link rel="alternate" hreflang="en" href="https://arturo.stellakamikaze.org/en/">
@@ -13,7 +13,7 @@
 <meta property="og:site_name" content="Arturo">
 <meta property="og:locale" content="it_IT">
 <meta property="og:title" content="Arturo · Claude Code in italiano per il lavoro della conoscenza">
-<meta property="og:description" content="Arturo porta l'IA dentro il tuo lavoro: è una briglia per Claude Code, in italiano, gratuita e open source, per chi non ha mai aperto un terminale.">
+<meta property="og:description" content="All'IA manca la memoria del tuo lavoro. Arturo la costruisce con te, sul tuo computer: gratuito, in italiano, dentro Claude Code.">
 <meta property="og:url" content="https://arturo.stellakamikaze.org/">
 <meta property="og:image" content="https://arturo.stellakamikaze.org/img/anteprima-github.png">
 <meta property="og:image:width" content="1280">
@@ -21,7 +21,7 @@
 <meta property="og:image:alt" content="Arturo, un harness per il lavoro della conoscenza: la stella sopra il reticolo blu della volta celeste">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Arturo · Claude Code in italiano per il lavoro della conoscenza">
-<meta name="twitter:description" content="Arturo porta l'IA dentro il tuo lavoro: è una briglia per Claude Code, in italiano, gratuita e open source, per chi non ha mai aperto un terminale.">
+<meta name="twitter:description" content="All'IA manca la memoria del tuo lavoro. Arturo la costruisce con te, sul tuo computer: gratuito, in italiano, dentro Claude Code.">
 <meta name="twitter:image" content="https://arturo.stellakamikaze.org/img/anteprima-github.png">
 <script type="application/ld+json">
 {
@@ -278,6 +278,7 @@ code{font-size:.9em;padding:.05em .3em;background:var(--carta-2);color:var(--inc
 .chiusura .dentro{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);column-gap:var(--fra-lati);align-items:end}
 .chiusura .dentro > *{max-width:760px}
 .chiusura h2{font-weight:300;font-size:clamp(2.1rem, 1.3rem + 2.6vw, 3.6rem);line-height:1.02;letter-spacing:-.02em;font-stretch:112%}
+.chiusura__intro{margin:20px 0 0;max-width:60ch}
 .chiusura__via{justify-self:start;display:grid;gap:12px;justify-items:start;margin-top:28px}
 .chiusura__via p{margin:0;color:var(--vuoto-cenere)}
 .chiusura .via{margin-top:28px;max-width:600px;color:var(--grafite)}
@@ -807,8 +808,8 @@ html{scroll-padding-top:64px}
 
     <div class="promessa">
       <div>
-        <h2>Arturo porta l'IA dentro il tuo lavoro. <span>Anche se non hai mai aperto un terminale.</span></h2>
-        <p class="promessa__testo">Arturo è una <strong>briglia per Claude Code</strong>, il programma di Anthropic che lavora sui file del tuo computer. Sono istruzioni pronte, in italiano, che gli dicono cosa può fare da solo e cosa deve chiederti. L'ho fatto per chi scrive, insegna, fotografa, organizza eventi o cura un archivio. È gratuito e open source.</p>
+        <h2>All'IA manca la memoria del tuo lavoro. <span>Arturo la costruisce con te.</span></h2>
+        <p class="promessa__testo">Claude, ChatGPT e Gemini rispondono già bene. A ogni nuova conversazione, però, il lavoro ricomincia da capo, con i documenti da ritrovare e le decisioni da spiegare di nuovo. Arturo le conserva <strong>in file sul tuo computer</strong> e riparte da lì. È gratuito, in italiano, e lavora dentro Claude Code, il programma di Anthropic che agisce sui tuoi file.</p>
         <div class="promessa__azioni">
           <a class="azione azione--grande stretta" href="#installa">Installa Arturo</a>
           <a class="promessa__link" href="#racconto">Come funziona</a>
@@ -821,13 +822,13 @@ html{scroll-padding-top:64px}
 <nav class="indice-passi" aria-label="I passi del racconto">
   <div class="dentro">
     <ol>
-      <li><a href="#passo-1"><b>1</b>Il mestiere</a></li>
-      <li><a href="#passo-2"><b>2</b>Il recinto</a></li>
-      <li><a href="#passo-3"><b>3</b>La briglia</a></li>
-      <li class="indice-passi__blocco"><a href="#passo-4"><b>4</b>Di chi è</a></li>
-      <li><a href="#passo-5"><b>5</b>Impara</a></li>
-      <li><a href="#passo-6"><b>6</b>Propone</a></li>
-      <li><a href="#passo-7"><b>7</b>Le regole</a></li>
+      <li><a href="#passo-1"><b>1</b>Continuità</a></li>
+      <li><a href="#passo-2"><b>2</b>Memoria</a></li>
+      <li><a href="#passo-3"><b>3</b>Documenti</a></li>
+      <li><a href="#passo-4"><b>4</b>Mestieri</a></li>
+      <li><a href="#passo-5"><b>5</b>Abitudini</a></li>
+      <li><a href="#passo-6"><b>6</b>Archivio</a></li>
+      <li><a href="#passo-7"><b>7</b>Decisioni</a></li>
     </ol>
   </div>
 </nav>
@@ -835,36 +836,49 @@ html{scroll-padding-top:64px}
 <main id="principale">
   <section class="racconto" id="racconto" aria-labelledby="t-racconto">
     <div class="dentro">
-      <h2 class="racconto__titolo" id="t-racconto">Il tuo lavoro sta nelle cartelle. <span>Arturo ci porta l'IA, con delle regole.</span></h2>
+      <h2 class="solo-lettori" id="t-racconto">Come funziona Arturo</h2>
 
       <article class="passo" id="passo-1" aria-labelledby="t-passo-1">
         <div class="passo__testo">
-          <h3 id="t-passo-1"><span class="passo__n">1</span>Il mestiere viene prima del codice.</h3>
-          <p>Un pezzo, una lezione, il consuntivo di un festival: in chat con l'IA li prepari già, e puoi continuare. <strong>Arturo conosce sei famiglie di mestieri</strong>, con i loro materiali e i lavori che tornano, e le sue domande partono da lì. Non serve saper programmare.</p>
-          <details class="piu"><summary>Le sei famiglie di mestieri</summary><ul><li>Sono la parola, l'immagine, l'insegnamento e la ricerca, la produzione, la consulenza, l'archivio e la cura.</li><li>Di ognuna Arturo conosce i materiali, i lavori che tornano e le domande da farti.</li><li>Il tuo mestiere non c'è? <a href="feedback/">Scrivimelo</a>.</li></ul></details>
+          <h3 id="t-passo-1"><span class="passo__n">1</span>Ogni giornata comincia da quella di ieri.</h3>
+          <p>A fine giornata, con <code>/fine</code>, Arturo annota le decisioni prese, le questioni aperte e il prossimo passo. La mattina dopo, con <code>/inizio</code>, le rilegge, e il lavoro riprende dal punto in cui si era fermato.</p>
+          <details class="piu"><summary>L'Orsa e Melchior</summary><ul><li>L'Orsa tiene le tue personalizzazioni, comprese le skill che crei con <code>/creaskill</code>, al riparo dagli aggiornamenti di Arturo.</li><li>Melchior, la memoria, porta in ogni sessione solo le note utili quel giorno; chiedi "cosa ricordi di me?" per vederle.</li><li>Se gli chiedi di cambiare nome (<code>arturo nome</code>), l'IA si presenta col nome che scegli, e comandi e file restano quelli di Arturo.</li></ul></details>
         </div>
-        <div class="passo__scena lastra lastra--giallo">
-          <div class="scheda-mestiere" data-scena="mestieri">
-            <div class="scelte" role="group" aria-label="Scegli il tuo mestiere">
-              <button type="button" aria-pressed="true" data-chi="Giornalismo, pubblicità, editoria, uffici stampa, traduzione" data-torna="Dalla trascrizione al pezzo, e lo stesso formato ogni settimana: una newsletter, una rubrica, un post.">La parola</button>
-              <button type="button" aria-pressed="false" data-chi="Art direction, fotografia, grafica, video" data-torna="La cartella dei riferimenti da trasformare in una presentazione per il cliente, prima di ogni shooting.">L'immagine</button>
-              <button type="button" aria-pressed="false" data-chi="Docenti, formatori, ricercatori, divulgatori" data-torna="La lezione da preparare ogni settimana, con i suoi esercizi.">L'insegnamento</button>
-              <button type="button" aria-pressed="false" data-chi="Eventi, festival, cultura, audiovisivo" data-torna="Il consuntivo che mette insieme fogli di calcolo e fatture, e i solleciti ai fornitori.">La produzione</button>
-              <button type="button" aria-pressed="false" data-chi="Consulenza, project management, analisi, amministrazione" data-torna="Le cose da fare dopo ogni riunione, e ogni mese lo stesso report coi dati nuovi.">La consulenza</button>
-              <button type="button" aria-pressed="false" data-chi="Mostre, collezioni, archivi, biblioteche" data-torna="La stessa scheda, nello stesso formato, per centinaia di oggetti.">L'archivio</button>
-            </div>
-            <div class="mestiere" aria-live="polite">
-              <p class="mestiere__chi">Giornalismo, pubblicità, editoria, uffici stampa, traduzione</p>
-              <p class="mestiere__torna"><span>Il lavoro che torna</span>Dalla trascrizione al pezzo, e lo stesso formato ogni settimana: una newsletter, una rubrica, un post.</p>
+        <div class="passo__scena lastra lastra--azzurro">
+          <div class="finestra" data-scena="orsa">
+            <div class="finestra__barra" aria-hidden="true"><span>Claude Code con Arturo · ~/Libro</span></div>
+<pre><span class="t t-tu">/inizio libro</span><span class="t t-cc">Ripreso il libro · capitolo 7, la revisione dei dialoghi.</span><span class="t t-cc">Una proposta: in tre sessioni mi hai detto di non usare il grassetto nelle email ai clienti. Se la scrivo nel tuo CLAUDE.md, vale sempre e nessun aggiornamento la toglie. Va bene?</span><span class="t t-cc esito" data-esito="attesa">Aspetto la tua risposta.</span></pre>
+            <div class="scena-bottoni" role="group" aria-label="Rispondi alla proposta">
+              <button type="button" data-risposta="si">Sì</button>
+              <button type="button" data-risposta="no">No</button>
             </div>
           </div>
+          <p class="lastra__nota">Sessione di esempio.</p>
         </div>
       </article>
 
       <article class="passo" id="passo-2" aria-labelledby="t-passo-2">
         <div class="passo__testo">
-          <h3 id="t-passo-2"><span class="passo__n">2</span>Nel terminale il recinto della chat salta.</h3>
-          <p>In chat l'IA vede solo quello che le incolli o le carichi. Nel terminale, la finestra dove si scrivono i comandi al computer, <strong>ha accesso ai tuoi file</strong>: legge le cartelle, scrive i documenti e costruisce pagine da condividere.</p>
+          <h3 id="t-passo-2"><span class="passo__n">2</span>La memoria appartiene a chi lavora.</h3>
+          <p>Documenti, decisioni e appunti sono file sul tuo computer. Si ordinano come si vuole, si passano a un collega e <strong>restano anche quando si cambia servizio</strong>. Quello che Claude legge passa da Anthropic, come in chat.</p>
+          <details class="piu"><summary>Di chi sono i dati</summary><ul><li>In chat modello, conversazioni, file e memoria stanno tutti in casa dell'azienda che ti vende il servizio.</li><li>Il contesto (documenti, decisioni, errori già visti, il tuo modo di scrivere) è fatto di file tuoi: lo ordini e lo salvi dove vuoi.</li><li>Chiedi all'IA di esportare il fascicolo di un progetto (<code>arturo fascicolo esporta</code>): lo mette in una cartella da passare a un collega, senza segreti e senza le note su di te.</li><li>Quello che Claude legge passa da Anthropic, come in chat, ma non arriva a chi mantiene Arturo: a me arrivano solo i dati d'uso e le segnalazioni dei guasti.</li></ul></details>
+        </div>
+        <div class="passo__scena lastra lastra--azzurro">
+          <div class="pila pila--scena" data-scena="strati">
+            <button type="button" class="pila__strato pila__strato--loro" aria-pressed="false" data-cosa="Claude. Riceve quello che gli serve per rispondere, come in chat."><span class="pila__nome">Il modello</span><span class="pila__chi">di Anthropic</span></button>
+            <button type="button" class="pila__strato pila__strato--loro" aria-pressed="false" data-cosa="Il programma che dà al modello il computer."><span class="pila__nome">Claude Code</span><span class="pila__chi">di Anthropic</span></button>
+            <button type="button" class="pila__strato pila__strato--arturo" aria-pressed="false" data-cosa="Regole, comandi e guardie uguali per tutti. Si aggiorna da solo, solo coi rilasci firmati."><span class="pila__nome">Arturo</span><span class="pila__chi">lo mantengo io</span></button>
+            <button type="button" class="pila__strato pila__strato--tuo" aria-pressed="false" data-cosa="Lo strato delle tue regole: il CLAUDE.md, cioè il file di istruzioni che l'IA rilegge a ogni avvio, i tuoi comandi e come scrivi. Nessun aggiornamento la tocca."><span class="pila__nome">L'Orsa</span><span class="pila__chi">tua</span></button>
+            <button type="button" class="pila__strato pila__strato--tuo" aria-pressed="true" data-cosa="Progetti, appunti, note della memoria. File di testo sul tuo computer."><span class="pila__nome">I tuoi file e la memoria</span><span class="pila__chi">tuoi</span></button>
+            <p class="pila__dettaglio" aria-live="polite">Progetti, appunti, note della memoria. File di testo sul tuo computer.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="passo" id="passo-3" aria-labelledby="t-passo-3">
+        <div class="passo__testo">
+          <h3 id="t-passo-3"><span class="passo__n">3</span>L'IA lavora dove stanno i documenti.</h3>
+          <p>In chat il materiale va raccolto e incollato, e il risultato riportato a mano. Dentro Claude Code l'IA apre le cartelle, confronta le fonti e scrive in un file. Nell'esempio si accorge che un preventivo per 120 posti non basta a 180 persone.</p>
           <details class="piu"><summary>Perché il terminale</summary><ul><li>In chat la raccolta resta a te: apri i file, copi i pezzi, li incolli, riporti la risposta dove serve.</li><li>Nel terminale Claude Code mette a confronto cinque fonti senza che tu ne copi una riga, e scrive il risultato in un file.</li><li>Conta più conoscere il proprio mestiere che saper programmare: lo dice <a href="https://www.anthropic.com/research/claude-code-expertise">una ricerca di Anthropic</a> sulle sessioni di Claude Code.</li></ul></details>
         </div>
         <div class="passo__scena lastra lastra--cielo">
@@ -891,74 +905,34 @@ html{scroll-padding-top:64px}
         </div>
       </article>
 
-      <article class="passo" id="passo-3" aria-labelledby="t-passo-3">
-        <div class="passo__testo">
-          <h3 id="t-passo-3"><span class="passo__n">3</span>Arturo tiene le briglie.</h3>
-          <p>Dare il computer a un'IA senza regole è una cattiva idea. Arturo gliele dà già scritte: che cosa può fare da sola e che cosa deve chiederti. Prima di cancellare una cartella, mandare un'email o caricare un file su un sito, Claude Code <strong>aspetta il tuo sì</strong>.</p>
-          <details class="piu"><summary>Cosa c'è dentro</summary><ul><li>Il modello risponde, Claude Code gli apre il tuo computer, Arturo gli mette le briglie: regole, comandi e abitudini in italiano.</li><li>Le guardie controllano i comandi dell'IA prima che partano: quelli che non si annullano aspettano il tuo sì, quelli dannosi si fermano.</li><li><code>/fine</code> salva il lavoro e scrive un appunto col prossimo passo; <code>/inizio</code> lo rilegge il giorno dopo.</li><li>Si aggiorna da solo a fine sessione, solo coi rilasci firmati. Se chiedi all'IA gli aggiornamenti manuali (<code>arturo aggiornamenti manuali</code>), li confermi uno per uno.</li></ul></details>
-        </div>
-        <div class="passo__scena lastra lastra--verde">
-          <div class="finestra" data-scena="guardia">
-            <div class="finestra__barra" aria-hidden="true"><span>Claude Code con Arturo · ~/Documents/Tesi</span></div>
-<pre><span class="t t-tu">Togli la cartella bozze-vecchie dalla tesi</span><span class="t t-strumento">Bash  rm -r bozze-vecchie</span><span class="t t-guardia"><b>Arturo · la guardia chiede a te</b>rm ricorsivo su una cartella (~/Documents/Tesi/bozze-vecchie). Dal terminale non passa dal cestino: se dentro c'è lavoro tuo, lo perdi. Conferma solo se vuoi davvero cancellarla.</span><span class="t t-cc esito" data-esito="attesa">La cartella resta finché non dici sì.</span></pre>
-            <div class="scena-bottoni" role="group" aria-label="Procedere?">
-              <button type="button" data-risposta="si">Sì, cancella</button>
-              <button type="button" data-risposta="no">No</button>
-            </div>
-          </div>
-          <p class="lastra__nota">Sessione di esempio. Il messaggio della guardia è quello che Arturo mostra davvero.</p>
-        </div>
-      </article>
-
-      <h2 class="racconto__titolo racconto__titolo--blocco" id="t-ambiente">Quello che costruisci <span>resta tuo.</span></h2>
-
       <article class="passo" id="passo-4" aria-labelledby="t-passo-4">
         <div class="passo__testo">
-          <h3 id="t-passo-4"><span class="passo__n">4</span>Il contesto è tuo.</h3>
-          <p>Il modello è di Anthropic, e lo usi in abbonamento. Il contesto, cioè i documenti, le decisioni e la memoria, <strong>è fatto di file sul tuo computer</strong>: li ordini come vuoi, li passi a un collega e non li perdi se cambi servizio. Quello che Claude legge passa da Anthropic, come in chat.</p>
-          <details class="piu"><summary>Di chi sono i dati</summary><ul><li>In chat modello, conversazioni, file e memoria stanno tutti in casa dell'azienda che ti vende il servizio.</li><li>Il contesto (documenti, decisioni, errori già visti, il tuo modo di scrivere) è fatto di file tuoi: lo ordini e lo salvi dove vuoi.</li><li>Chiedi all'IA di esportare il fascicolo di un progetto (<code>arturo fascicolo esporta</code>): lo mette in una cartella da passare a un collega, senza segreti e senza le note su di te.</li><li>Quello che Claude legge passa da Anthropic, come in chat, ma non arriva a chi mantiene Arturo: a me arrivano solo i dati d'uso e le segnalazioni dei guasti.</li></ul></details>
+          <h3 id="t-passo-4"><span class="passo__n">4</span>Il mestiere viene prima dello strumento.</h3>
+          <p>Credo che un buon risultato dipenda prima di tutto <strong>dalla competenza di chi lavora</strong>: chi scrive, fotografa, insegna, organizza un festival o cura un archivio. Per questo Arturo è costruito su sei famiglie di mestieri, con i loro materiali e i lavori che tornano.</p>
+          <details class="piu"><summary>Le sei famiglie di mestieri</summary><ul><li>Sono la parola, l'immagine, l'insegnamento e la ricerca, la produzione, la consulenza, l'archivio e la cura.</li><li>Di ognuna Arturo conosce i materiali, i lavori che tornano e le domande da farti.</li><li>Il tuo mestiere non c'è? <a href="feedback/">Scrivimelo</a>.</li></ul></details>
         </div>
-        <div class="passo__scena lastra lastra--azzurro">
-          <div class="pila pila--scena" data-scena="strati">
-            <button type="button" class="pila__strato pila__strato--loro" aria-pressed="false" data-cosa="Claude. Riceve quello che gli serve per rispondere, come in chat."><span class="pila__nome">Il modello</span><span class="pila__chi">di Anthropic</span></button>
-            <button type="button" class="pila__strato pila__strato--loro" aria-pressed="false" data-cosa="Il programma che dà al modello il computer."><span class="pila__nome">Claude Code</span><span class="pila__chi">di Anthropic</span></button>
-            <button type="button" class="pila__strato pila__strato--arturo" aria-pressed="false" data-cosa="Regole, comandi e guardie uguali per tutti. Si aggiorna da solo, solo coi rilasci firmati."><span class="pila__nome">Arturo</span><span class="pila__chi">lo mantengo io</span></button>
-            <button type="button" class="pila__strato pila__strato--tuo" aria-pressed="false" data-cosa="Lo strato delle tue regole: il CLAUDE.md, cioè il file di istruzioni che l'IA rilegge a ogni avvio, i tuoi comandi e come scrivi. Nessun aggiornamento la tocca."><span class="pila__nome">L'Orsa</span><span class="pila__chi">tua</span></button>
-            <button type="button" class="pila__strato pila__strato--tuo" aria-pressed="true" data-cosa="Progetti, appunti, note della memoria. File di testo sul tuo computer."><span class="pila__nome">I tuoi file e la memoria</span><span class="pila__chi">tuoi</span></button>
-            <p class="pila__dettaglio" aria-live="polite">Progetti, appunti, note della memoria. File di testo sul tuo computer.</p>
+        <div class="passo__scena lastra lastra--giallo">
+          <div class="scheda-mestiere" data-scena="mestieri">
+            <div class="scelte" role="group" aria-label="Scegli il tuo mestiere">
+              <button type="button" aria-pressed="true" data-chi="Giornalismo, pubblicità, editoria, uffici stampa, traduzione" data-torna="Dalla trascrizione al pezzo, e lo stesso formato ogni settimana: una newsletter, una rubrica, un post.">La parola</button>
+              <button type="button" aria-pressed="false" data-chi="Art direction, fotografia, grafica, video" data-torna="La cartella dei riferimenti da trasformare in una presentazione per il cliente, prima di ogni shooting.">L'immagine</button>
+              <button type="button" aria-pressed="false" data-chi="Docenti, formatori, ricercatori, divulgatori" data-torna="La lezione da preparare ogni settimana, con i suoi esercizi.">L'insegnamento</button>
+              <button type="button" aria-pressed="false" data-chi="Eventi, festival, cultura, audiovisivo" data-torna="Il consuntivo che mette insieme fogli di calcolo e fatture, e i solleciti ai fornitori.">La produzione</button>
+              <button type="button" aria-pressed="false" data-chi="Consulenza, project management, analisi, amministrazione" data-torna="Le cose da fare dopo ogni riunione, e ogni mese lo stesso report coi dati nuovi.">La consulenza</button>
+              <button type="button" aria-pressed="false" data-chi="Mostre, collezioni, archivi, biblioteche" data-torna="La stessa scheda, nello stesso formato, per centinaia di oggetti.">L'archivio</button>
+            </div>
+            <div class="mestiere" aria-live="polite">
+              <p class="mestiere__chi">Giornalismo, pubblicità, editoria, uffici stampa, traduzione</p>
+              <p class="mestiere__torna"><span>Il lavoro che torna</span>Dalla trascrizione al pezzo, e lo stesso formato ogni settimana: una newsletter, una rubrica, un post.</p>
+            </div>
           </div>
         </div>
       </article>
 
       <article class="passo" id="passo-5" aria-labelledby="t-passo-5">
         <div class="passo__testo">
-          <h3 id="t-passo-5"><span class="passo__n">5</span>Arturo impara come lavori.</h3>
-          <p>Una parte del tuo lavoro è già scritta nelle vecchie chat. Scarichi le conversazioni da ChatGPT, Claude.ai o Gemini, e Arturo ne ricava un <strong>indice dei lavori</strong>: tiene quelli che approvi e lascia fuori le conversazioni. È una funzione nuova, la sto provando sulle prime esportazioni vere. Poi, per sei settimane, ti fa al massimo una domanda al giorno sul tuo mestiere.</p>
-          <details class="piu"><summary>Le tue vecchie chat</summary><ul><li>L'esportazione la scarichi tu da ChatGPT, Claude.ai o Gemini: Arturo non entra nel tuo account.</li><li>La legge uno script sul tuo computer, che maschera password, IBAN, telefoni ed email di altri: all'IA arriva solo l'indice dei lavori.</li><li>Resta l'indice dei lavori che approvi; se chiedi all'IA di cancellarlo (<code>arturo storico cancella</code>), lo toglie.</li><li>Le domande dell'intervista cambiano col mestiere, e salva in memoria solo le risposte che approvi.</li></ul></details>
-        </div>
-        <div class="passo__scena lastra lastra--cielo">
-          <div class="tabella-mock tabella-mock--larga" data-scena="storico">
-            <p class="foglio__tipo">I tuoi lavori · dall'esportazione delle chat</p>
-            <table>
-              <thead><tr><th scope="col">Lavoro</th><th scope="col">Periodo</th><th scope="col" class="cifra">Chat</th></tr></thead>
-              <tbody>
-                <tr><td>Newsletter del venerdì<small>cinema, uscite, interviste</small></td><td>giu-ott</td><td class="cifra">31</td></tr>
-                <tr><td>Mostra al museo civico<small>elenco-opere.xlsx, testi-sala.docx</small></td><td>mar-set</td><td class="cifra">18</td></tr>
-                <tr><td>Corso di scrittura, secondo anno<small>esercizi, letture</small></td><td>set-nov</td><td class="cifra">12</td></tr>
-                <tr><td>Preventivi del festival<small>budget-2026.xlsx</small></td><td>apr-lug</td><td class="cifra">9</td></tr>
-              </tbody>
-            </table>
-            <p class="domanda-giorno"><span>La domanda di oggi</span>Quale lavoro rifai ogni mese?</p>
-            <button type="button" class="leggi" hidden>Leggi l'esportazione</button>
-          </div>
-          <p class="lastra__nota">Esempio. Il testo delle chat resta nell'esportazione, che puoi cancellare.</p>
-        </div>
-      </article>
-
-      <article class="passo" id="passo-6" aria-labelledby="t-passo-6">
-        <div class="passo__testo">
-          <h3 id="t-passo-6"><span class="passo__n">6</span>Quello che rifai può diventare un comando.</h3>
-          <p>Se aggiorni lo stesso report ogni settimana, Arturo se ne accorge, ti mostra le date e ti propone di automatizzarlo. Può proporti anche una sintesi, o una pagina interattiva: la lezione con cui gli studenti giocano, il consuntivo dove il cliente sposta le cifre. <strong>Ogni proposta aspetta il tuo sì.</strong></p>
+          <h3 id="t-passo-5"><span class="passo__n">5</span>Le abitudini diventano strumenti.</h3>
+          <p>Arturo si accorge dei lavori che tornano ogni settimana e propone di automatizzarli, indicando i giorni in cui li ha visti. Una correzione chiesta in tre giornate diverse può diventare una regola. Ogni proposta aspetta un sì, e dopo un no non torna.</p>
           <details class="piu"><summary>Le proposte di Arturo</summary><ul><li>Arturo nota i lavori che ripeti: un file aggiornato a scadenza fissa, gli stessi campi riscritti, file che cambiano sempre insieme.</li><li>Al massimo una proposta per sessione e due a settimana; con un no non torna.</li><li>Una sintesi o una pagina te la mostra prima, e la salva solo col secondo sì.</li></ul></details>
         </div>
         <div class="passo__scena lastra lastra--giallo">
@@ -1004,22 +978,47 @@ html{scroll-padding-top:64px}
         </div>
       </article>
 
+      <article class="passo" id="passo-6" aria-labelledby="t-passo-6">
+        <div class="passo__testo">
+          <h3 id="t-passo-6"><span class="passo__n">6</span>C'è un archivio nelle vecchie conversazioni.</h3>
+          <p>Una parte del lavoro è già scritta in ChatGPT, Claude.ai o Gemini. Dall'esportazione delle chat Arturo ricava un indice dei lavori, e conserva solo quelli che approvi. È una funzione recente, che sto provando sulle prime esportazioni vere.</p>
+          <details class="piu"><summary>Le tue vecchie chat</summary><ul><li>L'esportazione la scarichi tu da ChatGPT, Claude.ai o Gemini: Arturo non entra nel tuo account.</li><li>La legge uno script sul tuo computer, che maschera password, IBAN, telefoni ed email di altri: all'IA arriva solo l'indice dei lavori.</li><li>Resta l'indice dei lavori che approvi; se chiedi all'IA di cancellarlo (<code>arturo storico cancella</code>), lo toglie.</li><li>Le domande dell'intervista cambiano col mestiere, e salva in memoria solo le risposte che approvi.</li></ul></details>
+        </div>
+        <div class="passo__scena lastra lastra--cielo">
+          <div class="tabella-mock tabella-mock--larga" data-scena="storico">
+            <p class="foglio__tipo">I tuoi lavori · dall'esportazione delle chat</p>
+            <table>
+              <thead><tr><th scope="col">Lavoro</th><th scope="col">Periodo</th><th scope="col" class="cifra">Chat</th></tr></thead>
+              <tbody>
+                <tr><td>Newsletter del venerdì<small>cinema, uscite, interviste</small></td><td>giu-ott</td><td class="cifra">31</td></tr>
+                <tr><td>Mostra al museo civico<small>elenco-opere.xlsx, testi-sala.docx</small></td><td>mar-set</td><td class="cifra">18</td></tr>
+                <tr><td>Corso di scrittura, secondo anno<small>esercizi, letture</small></td><td>set-nov</td><td class="cifra">12</td></tr>
+                <tr><td>Preventivi del festival<small>budget-2026.xlsx</small></td><td>apr-lug</td><td class="cifra">9</td></tr>
+              </tbody>
+            </table>
+            <p class="domanda-giorno"><span>La domanda di oggi</span>Quale lavoro rifai ogni mese?</p>
+            <button type="button" class="leggi" hidden>Leggi l'esportazione</button>
+          </div>
+          <p class="lastra__nota">Esempio. Il testo delle chat resta nell'esportazione, che puoi cancellare.</p>
+        </div>
+      </article>
+
       <article class="passo" id="passo-7" aria-labelledby="t-passo-7">
         <div class="passo__testo">
-          <h3 id="t-passo-7"><span class="passo__n">7</span>Le correzioni diventano regole.</h3>
-          <p>Se correggi l'IA sulla stessa cosa in tre sessioni diverse, Arturo ti propone di farne una regola. Le regole e i comandi tuoi stanno nell'Orsa, la memoria sta in Melchior: sono <strong>strati tuoi, che gli aggiornamenti non toccano</strong>. Per chi non ama il terminale sto provando <a href="https://volta.stellakamikaze.org">Volta</a>, una finestra simile alla chat: è in prova e si installa a parte.</p>
-          <details class="piu"><summary>L'Orsa e Melchior</summary><ul><li>L'Orsa tiene le tue personalizzazioni, comprese le skill che crei con <code>/creaskill</code>, al riparo dagli aggiornamenti di Arturo.</li><li>Melchior, la memoria, porta in ogni sessione solo le note utili quel giorno; chiedi "cosa ricordi di me?" per vederle.</li><li>Se gli chiedi di cambiare nome (<code>arturo nome</code>), l'IA si presenta col nome che scegli, e comandi e file restano quelli di Arturo.</li></ul></details>
+          <h3 id="t-passo-7"><span class="passo__n">7</span>Arturo chiede prima di agire.</h3>
+          <p>Affidare il proprio computer a un algoritmo richiede cautela. Prima di cancellare una cartella, mandare un'email o caricare un file su un sito, Arturo si ferma e <strong>chiede conferma</strong>. La lettura finale, prima del sì, spetta a te.</p>
+          <details class="piu"><summary>Cosa c'è dentro</summary><ul><li>Il modello risponde, Claude Code gli apre il tuo computer, Arturo gli mette le briglie: regole, comandi e abitudini in italiano.</li><li>Le guardie controllano i comandi dell'IA prima che partano: quelli che non si annullano aspettano il tuo sì, quelli dannosi si fermano.</li><li><code>/fine</code> salva il lavoro e scrive un appunto col prossimo passo; <code>/inizio</code> lo rilegge il giorno dopo.</li><li>Si aggiorna da solo a fine sessione, solo coi rilasci firmati. Se chiedi all'IA gli aggiornamenti manuali (<code>arturo aggiornamenti manuali</code>), li confermi uno per uno.</li></ul></details>
         </div>
-        <div class="passo__scena lastra lastra--azzurro">
-          <div class="finestra" data-scena="orsa">
-            <div class="finestra__barra" aria-hidden="true"><span>Claude Code con Arturo · ~/Libro</span></div>
-<pre><span class="t t-tu">/inizio libro</span><span class="t t-cc">Ripreso il libro · capitolo 7, la revisione dei dialoghi.</span><span class="t t-cc">Una proposta: in tre sessioni mi hai detto di non usare il grassetto nelle email ai clienti. Se la scrivo nel tuo CLAUDE.md, vale sempre e nessun aggiornamento la toglie. Va bene?</span><span class="t t-cc esito" data-esito="attesa">Aspetto la tua risposta.</span></pre>
-            <div class="scena-bottoni" role="group" aria-label="Rispondi alla proposta">
-              <button type="button" data-risposta="si">Sì</button>
+        <div class="passo__scena lastra lastra--verde">
+          <div class="finestra" data-scena="guardia">
+            <div class="finestra__barra" aria-hidden="true"><span>Claude Code con Arturo · ~/Documents/Tesi</span></div>
+<pre><span class="t t-tu">Togli la cartella bozze-vecchie dalla tesi</span><span class="t t-strumento">Bash  rm -r bozze-vecchie</span><span class="t t-guardia"><b>Arturo · la guardia chiede a te</b>rm ricorsivo su una cartella (~/Documents/Tesi/bozze-vecchie). Dal terminale non passa dal cestino: se dentro c'è lavoro tuo, lo perdi. Conferma solo se vuoi davvero cancellarla.</span><span class="t t-cc esito" data-esito="attesa">La cartella resta finché non dici sì.</span></pre>
+            <div class="scena-bottoni" role="group" aria-label="Procedere?">
+              <button type="button" data-risposta="si">Sì, cancella</button>
               <button type="button" data-risposta="no">No</button>
             </div>
           </div>
-          <p class="lastra__nota">Sessione di esempio.</p>
+          <p class="lastra__nota">Sessione di esempio. Il messaggio della guardia è quello che Arturo mostra davvero.</p>
         </div>
       </article>
     </div>
@@ -1029,6 +1028,7 @@ html{scroll-padding-top:64px}
     <div class="dentro">
       <div>
         <h2 id="t-chiusura">Si installa in due passi.</h2>
+        <p class="chiusura__intro">Arturo è gratuito, Claude Code richiede un abbonamento Claude a pagamento. Si usa dal terminale, la finestra in cui si scrivono i comandi, e per cominciare non serve conoscerla. Per chi preferisce una finestra simile alla chat c'è <a href="https://volta.stellakamikaze.org">Volta</a>, in prova, che si installa a parte.</p>
         <div class="via">
           <ol>
             <li><span class="via__boa" aria-hidden="true">1</span><div><p><strong>Installa Claude Code</strong>, il programma di Anthropic. Serve un piano a pagamento: basta Pro.</p>
@@ -1061,7 +1061,7 @@ html{scroll-padding-top:64px}
     <div class="dentro">
       <div class="testa testa--pila">
         <h2 id="t-impegni">Arturo ha dei limiti.</h2>
-        <p>Può sembrare strano leggerli nella pagina che ti invita a installarlo, ma credo che tu debba conoscerli prima di dargli il tuo computer.</p>
+        <p>Lo mantiene una persona sola, i suoi controlli possono sbagliare e Claude Code è un servizio a pagamento di un'azienda privata. Credo che vada detto prima di installarlo.</p>
       </div>
       <ul class="limiti">
         <li><strong>Claude Code è a pagamento.</strong> Serve un abbonamento Claude, e prezzi e limiti li decide Anthropic.</li>
