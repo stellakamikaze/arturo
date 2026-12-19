@@ -142,8 +142,28 @@ ${JSON.stringify(rilievi, null, 1)}`
 // }
 const A = leggiArgs(args, ['radice', 'aree'],
   ['cosa', 'commit', 'data', 'vincoli', 'vincoli_in_piu', 'digest', 'prove', 'soglia', 'verifica', 'massimo_rilievi', 'tetto', 'critico', 'modello', 'agenti'])
+// La forma dei valori si controlla qui, prima del primo agente (revisione del 19/12/2026). "percorsi" come stringa
+// faceva cadere il revisore di quell'area a run avviata, come un agente morto. "vincoli_in_piu" come stringa dava
+// una regola per lettera. Un tetto che non è un numero spegneva i due controlli del tetto, e 0 tornava al ripiego.
+const testi = (valore, nome, esempio) => {
+  if (valore === undefined || valore === null) return
+  if (!Array.isArray(valore) || valore.some(x => typeof x !== 'string' || !x.trim())) throw new Error(`${nome}: una lista di testi, per esempio ${esempio}`)
+}
+const intero = (valore, nome, esempio) => {
+  if (valore === undefined || valore === null) return
+  if (!Number.isInteger(valore) || valore < 1) throw new Error(`${nome}: un numero intero da 1 in su, per esempio ${esempio}`)
+}
 if (!Array.isArray(A.aree)) throw new Error('args.aree: una lista di {chiave, prompt, percorsi?}')
-A.aree.forEach((a, i) => { if (!a || !a.chiave || !a.prompt) throw new Error(`args.aree[${i}]: servono chiave e prompt`) })
+A.aree.forEach((a, i) => {
+  if (!a || !a.chiave || !a.prompt) throw new Error(`args.aree[${i}]: servono chiave e prompt`)
+  // Gli id del critico sono critico-1, critico-2: un'area con quella chiave darebbe gli stessi id.
+  if (a.chiave === 'critico') throw new Error(`args.aree[${i}]: la chiave "critico" è riservata al critico di completezza, scegline un'altra`)
+  testi(a.percorsi, `args.aree[${i}].percorsi`, '["hooks", "bin"]')
+})
+testi(A.vincoli_in_piu, 'args.vincoli_in_piu', '["Non aprire la cartella X"]')
+testi(A.digest, 'args.digest', '["/tmp/digest.md"]')
+intero(A.massimo_rilievi, 'args.massimo_rilievi', '12')
+intero(A.tetto, 'args.tetto', '24')
 const CHIAVI = A.aree.map(a => a.chiave)
 if (new Set(CHIAVI).size !== CHIAVI.length) throw new Error('args.aree: due aree hanno la stessa chiave')
 const PRESET = A.vincoli || 'sola-lettura'
