@@ -52,6 +52,7 @@ elenca_progetti() {
 
 # L'elenco arriva sul descrittore 3: un git che legge l'ingresso (ssh) non se lo mangia.
 while IFS= read -r dir <&3; do
+  dir="${dir%$'\r'}"   # su Windows Python chiude le righe con CR LF: col CR in coda nessuna cartella esisteva
   [ -d "$dir/.git" ] || continue
   name=$(basename "$dir")
   echo ""
