@@ -147,6 +147,8 @@ una cartella che c'era già cerca la copia dentro, anche se un comando dopo l'ha
 F56 un giro della rotazione carica solo lo smistatore e shared/fine-rotazione.md, sotto i 14 KB (#7608, 16/12/2026:
 erano 32), e quel testo basta da solo: inventario, commit, todo, tabella, gate, memoria, coda e ruota. Il modello
 dell'handoff che porta passa il gate.
+F57 segnalazione n. 159 (#7661, 19/12/2026): dopo la rotazione lo schermo è pulito e la persona crede perse le
+richieste di prima. /inizio in rotazione dice in una frase quali sono fatte e quali restano, senza percorsi.
 
 Dal 3/11/2026 (#4190) /fine tiene in shared/ i blocchi di un caso solo: il modello dell'handoff
 (shared/fine-handoff.md) e il passo del worktree (shared/fine-worktree.md). F08, F13, F16 e F19 leggono
@@ -2663,6 +2665,15 @@ def test_f55(repo: Path) -> None:
     con_lab(repo, prova)
 
 
+def test_f57(repo: Path) -> None:
+    inizio = read(repo / "commands" / "inizio.md")
+    assert "## Modo rotazione" in inizio, "F57 /inizio non ha il Modo rotazione"
+    rotazione = " ".join(inizio[inizio.index("## Modo rotazione"):].split("\n## ", 1)[0].split())
+    for pezzo in ("le sue richieste di prima non sono perse", "segnalazione n. 159", "Una frase sola",
+                  "quali sono fatte e quali restano", "Non scrivere il percorso di un file"):
+        assert pezzo in rotazione, f"F57 dopo la rotazione /inizio non dice che fine hanno fatto le richieste: manca {pezzo!r}"
+
+
 TESTS = {"F01": test_f01, "F02": test_f02, "F03": test_f03, "F04": test_f04, "F05": test_f05,
          "F06": test_f06, "F07": test_f07, "F08": test_f08, "F09": test_f09, "F10": test_f10,
          "F11": test_f11, "F12": test_f12, "F13": test_f13, "F14": test_f14, "F15": test_f15,
@@ -2674,7 +2685,8 @@ TESTS = {"F01": test_f01, "F02": test_f02, "F03": test_f03, "F04": test_f04, "F0
          "F38": test_f38, "F39": test_f39, "F40": test_f40, "F41": test_f41, "F42": test_f42,
          "F43": test_f43, "F44": test_f44, "F45": test_f45, "F46": test_f46,
          "F47": test_f47, "F48": test_f48, "F49": test_f49, "F50": test_f50, "F51": test_f51,
-         "F52": test_f52, "F53": test_f53, "F54": test_f54, "F55": test_f55, "F56": test_f56}
+         "F52": test_f52, "F53": test_f53, "F54": test_f54, "F55": test_f55, "F56": test_f56,
+         "F57": test_f57}
 
 
 def main() -> int:
