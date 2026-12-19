@@ -31,7 +31,7 @@ nessuna area ha letto.
 | Parametro | Valore | Cosa fa |
 |---|---|---|
 | `radice` | percorso assoluto, obbligatorio | Il repository o la cartella da rivedere. |
-| `aree` | lista di `{chiave, prompt, percorsi?}`, obbligatorio | Una voce per revisore. Le chiavi sono diverse fra loro. `prompt` dice cosa cercare, `percorsi` dove. |
+| `aree` | lista di `{chiave, prompt, percorsi?}`, obbligatorio | Una voce per revisore. Le chiavi sono diverse fra loro, e `critico` è riservata. `prompt` dice cosa cercare, `percorsi` (una lista) dove. |
 | `cosa` | una frase | Cosa si rivede e perché. Va in ogni prompt. |
 | `commit`, `data` | testo | Finiscono nei prompt e nel referto: lo script non sa che giorno è. |
 | `vincoli` | `sola-lettura` (predefinito), `sola-lettura-rete`, `ricerca-web` | Il blocco di divieti in testa a ogni prompt. |
@@ -40,8 +40,8 @@ nessuna area ha letto.
 | `prove` | cartella | L'unica cartella dove gli agenti possono scrivere file di appoggio. |
 | `soglia` | `alta`, `media`, `bassa` (predefinito) | La gravità minima che passa dallo scettico. Sotto la soglia un rilievo resta `non-verificato`. |
 | `verifica` | `area` (predefinito), `lotti` | `area`: uno scettico per area, che parte appena il suo revisore finisce. `lotti`: aspetta tutti i revisori, toglie i doppioni fra le aree e verifica a lotti di 10. |
-| `massimo_rilievi` | numero, 12 | Per area. |
-| `tetto` | numero, 24 | Agenti in tutto: revisori, scettici e critico. Se non basta, il lancio si ferma prima di spendere. |
+| `massimo_rilievi` | numero intero da 1 in su, 12 | Per area. Se un revisore ne scrive di più restano i più gravi. |
+| `tetto` | numero intero da 1 in su, 24 | Agenti in tutto: revisori, scettici e critico. Se non basta, il lancio si ferma prima di spendere. |
 | `critico` | `true` (predefinito), `false` | `false` salta il critico di completezza. |
 | `modello` | nome | Solo se serve un modello diverso da quello della sessione. |
 | `agenti` | `{revisore, scettico, critico}` | Il tipo di agente per ruolo, per esempio `arturo:bug-finder`. |
@@ -71,7 +71,14 @@ L'uscita ha la forma `arturo-rilievi/1`:
   `riga`, `citazione`), `proposta`, `verdetto`, `motivo`, `proposta_corretta`.
 - `conteggi`: quanti rilievi per verdetto.
 - `copertura`: `aree`, `cadute` (aree non lette perché il revisore è caduto), `non_verificate` (lo scettico è caduto),
-  `sotto_soglia`, `oltre_il_tetto`, `doppioni`, `critico_caduto`.
+  `sotto_soglia`, `oltre_il_tetto`, `doppioni`, `tagliati` (i rilievi usciti perché un'area ne ha scritti più del
+  massimo: area, gravità e titolo), `critico_caduto`.
+
+Due rilievi con la stessa prova (stesso file e stessa riga, o stessa pagina) sono uno. Resta quello col verdetto più
+forte, nell'ordine `confermato`, `parziale`, `incerto`, `gia-chiuso`, `smentito`, `non-verificato`; a parità il più
+grave. L'altro sta in `doppioni` con id, area, gravità, titolo e, se uno scettico l'ha provato, verdetto e motivo.
+Uno scettico o il critico che getta un errore vale come caduto: i rilievi restano `non-verificato`, e il registro
+dice l'errore.
 
 Leggi prima `copertura`: un'area in `cadute` non è stata letta, e questo non vuol dire che è pulita.
 

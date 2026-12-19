@@ -393,7 +393,7 @@ BANCHI=(
   test_aggiunte.py
   # Il plugin a parte con anatomy e diagram-design (16/12/2026, #7545): GR01-GR10.
   test_grafica.py
-  # I workflow salvati e i loro blocchi comuni, col motore finto tests/workflow_finto.mjs (19/12/2026, #7682): WS01-WS10.
+  # I workflow salvati e i loro blocchi comuni, col motore finto tests/workflow_finto.mjs (19/12/2026, #7682): WS01-WS13.
   test_workflow_salvati.py
   # arturo browser, la mappa dei profili Chrome (11/12/2026, #5692): BR01-BR06.
   test_browser.py
@@ -798,7 +798,7 @@ BASELINE=(
   "test_aggiunte.py 5c714dd"
   # La grafica in un plugin a parte (16/12/2026, #7545): senza bin/plugin_aggiunti.py GR01-GR10 rossi.
   "test_grafica.py 576d0f1"
-  # I workflow salvati (19/12/2026, #7682): senza workflows/ e shared/workflow/ WS01-WS10 rossi. bf01c97, il dev prima.
+  # I workflow salvati (19/12/2026, #7682): senza workflows/ e shared/workflow/ WS01-WS13 rossi. bf01c97, il dev prima.
   "test_workflow_salvati.py bf01c97"
 )
 

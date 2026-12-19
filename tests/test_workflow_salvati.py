@@ -26,6 +26,9 @@ WS12 fra due doppioni resta il verdetto più forte (confermato, parziale, incert
      poi il più grave, poi il primo; il rilievo tolto resta quasi intero in copertura.doppioni e lo scarto sta nel
      registro; il critico passa dallo stesso controllo e legge i rilievi smentiti e già chiusi, per non riportarli.
 
+WS13 un taglio tiene i rilievi più gravi, non i primi scritti, e dice cosa esce nel registro e in copertura.tagliati;
+     senza taglio l'elenco resta com'è; il critico caduto ha la sua riga nel registro.
+
 --allinea riscrive i blocchi comuni dentro i workflow da shared/workflow/comuni.js.
 --avvelena rompe una regola alla volta su una copia: ogni veleno deve far rosso il suo caso.
 --solo WS05 lancia un caso solo. --baseline-ref è la controprova del gate: sulla base ogni caso è rosso.
@@ -128,7 +131,12 @@ def ws02(repo: Path) -> None:
     for args, atteso in ((None, "args richiesto"), ({"aree": DUE_AREE}, "manca radice"), ({"radice": "/r", "aree": []}, "manca aree"),
                          (dict(BASE, aree=DUE_AREE + [DUE_AREE[0]]), "stessa chiave"), (dict(BASE, vincoli="boh"), "non esiste"),
                          (dict(BASE, vincoli="correzione"), "sono di correzione-rilievi"), ("{rotto", "non è JSON"),
-                         (dict(BASE, critica=False), "chiave sconosciuta critica")):
+                         (dict(BASE, critica=False), "chiave sconosciuta critica"),
+                         (dict(BASE, aree=[dict(DUE_AREE[0], percorsi="hooks"), DUE_AREE[1]]), "args.aree[0].percorsi: una lista di testi"),
+                         (dict(BASE, vincoli_in_piu="abc"), "vincoli_in_piu: una lista"), (dict(BASE, digest="/file"), "args.digest: una lista di testi"),
+                         (dict(BASE, tetto=0), "args.tetto: un numero intero da 1 in su"),
+                         (dict(BASE, massimo_rilievi="x"), "args.massimo_rilievi: un numero intero da 1 in su"),
+                         (dict(BASE, aree=[DUE_AREE[0], {"chiave": "critico", "prompt": "p"}]), "riservata al critico")):
         letto = gira(repo, REVISIONE, args, risposte_area())
         assert atteso in letto["errore"] and not letto["chiamate"], f"WS02 {atteso!r}: {letto['errore']!r}, {len(letto['chiamate'])} agenti"
 
@@ -421,8 +429,26 @@ def ws12(repo: Path) -> None:
         and "titolo /r/a.py:2" not in tenuti and "titolo /r/a.py:1" in tenuti, "WS12 il critico non legge i rilievi smentiti come già esaminati"
 
 
+def ws13(repo: Path) -> None:
+    molti = [rilievo("media", "/r/a.py", n) for n in range(1, 15)]
+    molti[2], molti[12] = rilievo("bassa", "/r/a.py", 3), rilievo("alta", "/r/a.py", 13)
+    risposte = [{"etichetta": "^rev:a$", "risposta": {"rilievi": molti}}, {"etichetta": "^rev:b$", "risposta": {"rilievi": []}},
+                {"etichetta": "^ver:", "risposta": {"scettico": {}}}]
+    letto = gira(repo, REVISIONE, dict(BASE, critico=False), risposte)
+    assert not letto["errore"], f"WS13 {letto['errore']}"
+    esito = letto["risultato"]
+    assert len(esito["rilievi"]) == 12 and esito["rilievi"][0]["id"] == "a-1" and esito["rilievi"][0]["gravita"] == "alta" \
+        and all(r["gravita"] != "bassa" for r in esito["rilievi"]), f"WS13 il taglio tiene i primi scritti: {[r['gravita'] for r in esito['rilievi']]}"
+    tagliati = esito["copertura"]["tagliati"]
+    assert [t["area"] for t in tagliati] == ["a", "a"] and sorted(t["gravita"] for t in tagliati) == ["bassa", "media"] \
+        and any("tenuti i 12 più gravi" in r for r in letto["registro"]), f"WS13 il taglio non è detto: {tagliati} {letto['registro']}"
+    intero = gira(repo, REVISIONE, BASE, risposte_area(critico=None))
+    assert intero["risultato"]["copertura"]["tagliati"] == [] and [r["id"] for r in intero["risultato"]["rilievi"]][:3] == ["a-1", "a-2", "a-3"] \
+        and any("ATTENZIONE: critico caduto" in r for r in intero["registro"]), f"WS13 senza taglio o critico caduto: {intero['registro']}"
+
+
 CASI = {"WS01": ws01, "WS02": ws02, "WS03": ws03, "WS04": ws04, "WS05": ws05, "WS06": ws06, "WS07": ws07, "WS08": ws08, "WS09": ws09,
-        "WS10": ws10, "WS11": ws11, "WS12": ws12}
+        "WS10": ws10, "WS11": ws11, "WS12": ws12, "WS13": ws13}
 # (caso, file, riga giusta, riga rotta)
 VELENI = [
     ("WS01", COMUNI, "un agente fermo da 180 secondi viene chiuso", "un agente fermo da 181 secondi viene chiuso"),
@@ -457,6 +483,12 @@ VELENI = [
     ("WS08", CORREZIONE, "const fatti = lavoro.esiti.filter(e => e.esito === 'fatto')", "const fatti = lavoro.esiti"),
     ("WS09", CORREZIONE, "...(ISOLA === 'worktree' ? { isolation: 'worktree' } : {}) }))", "}))"),
     ("WS10", IMPACCHETTA, '            "workflows"]\n', '            ]\n'),
+    ("WS02", REVISIONE, "  if (!Array.isArray(valore) || valore.some(x => typeof x !== 'string' || !x.trim())) throw", "  if (false) throw"),
+    ("WS02", REVISIONE, "  if (!Number.isInteger(valore) || valore < 1) throw", "  if (false) throw"),
+    ("WS02", REVISIONE, "  if (a.chiave === 'critico') throw", "  if (false) throw"),
+    ("WS13", REVISIONE, "  const perPeso = [...lista].sort((x, y) => peso(x.gravita) - peso(y.gravita))", "  const perPeso = [...lista]"),
+    ("WS13", REVISIONE, "  fuori.forEach(r => tagliati.push({ area, gravita: r.gravita, titolo: r.titolo }))\n", ""),
+    ("WS13", REVISIONE, "  if (criticoCaduto) log('ATTENZIONE: critico caduto: nessuno ha cercato cosa manca')\n", ""),
     ("WS11", REVISIONE, "  .catch(errore => { log(`ATTENZIONE: ver:${etichetta} ha gettato un errore: ${errore.message}`); return null })\n", ""),
     ("WS11", REVISIONE, "lotti.flatMap((lotto, i) => giudicati[i] || senzaScettico(lotto, i))", "giudicati.filter(Boolean).flat()"),
     ("WS11", REVISIONE, "  } catch (errore) { log(`ATTENZIONE: il critico ha gettato un errore: ${errore.message}`) }", "  } finally {}"),
