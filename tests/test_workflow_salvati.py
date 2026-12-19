@@ -117,6 +117,10 @@ def ws01(repo: Path) -> None:
                          ("correzione", "La PR non si unisce")):
         assert atteso in letti["testo"][nome] and "Non lanciare altri agenti" in letti["testo"][nome], f"WS01 {nome} senza {atteso!r}"
     assert letti["gravita"] == ["alta", "media", "bassa"] and len(letti["verdetti"]) == 5, "WS01 gravità o verdetti cambiati"
+    # Un tipo di agente senza Bash ha Grep e Glob, uno con Bash no: la riga sulla ricerca non manda tutti al Bash (#7689).
+    for nome in ("sola-lettura", "sola-lettura-rete", "correzione"):
+        assert "Grep e Glob se li hai" in letti["testo"][nome] and "possono mancare" not in letti["testo"][nome], \
+            f"WS01 {nome}: la riga sulla ricerca manda al Bash anche un agente che non ce l'ha"
     salvati = sorted(p.name for p in (repo / "workflows").iterdir())
     assert salvati == ["correzione-rilievi.workflow.js", "revisione-aree.workflow.js"], f"WS01 workflows/: {salvati}"
     for f in (REVISIONE, CORREZIONE):

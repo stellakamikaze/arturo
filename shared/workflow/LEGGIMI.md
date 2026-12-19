@@ -47,6 +47,10 @@ nessuna area ha letto.
 | `modello` | nome | Solo se serve un modello diverso da quello della sessione. |
 | `agenti` | `{revisore, scettico, critico}` | Il tipo di agente per ruolo, per esempio `arturo:bug-finder`. |
 
+Con `agenti` ogni ruolo prende gli strumenti del suo tipo di agente. Un tipo senza Bash, come
+`arturo:ui-ux-consultant`, cerca coi tool Grep e Glob; uno con Bash, come `arturo:bug-finder`, cerca con grep e find.
+I vincoli lo dicono a tutti e due.
+
 Quanti agenti: con `area` al massimo due per area più il critico. Con `lotti` uno per area, uno ogni 10 rilievi sopra
 la soglia, più il critico. Se il tetto taglia, taglia un poco a ogni area e lo scrive nel registro.
 
