@@ -37,13 +37,13 @@ else
   echo "SENZA GIT: $H non è un repository git, salto log e stato"
 fi
 ls -la "$H" > "$OUT/root-ls.txt"
-(cd "$H" && ls -R skills commands agents hooks bin shared tests tools docs output-styles 2>/dev/null | grep -v '^$') > "$OUT/tree.txt"
+(cd "$H" && ls -R skills commands agents hooks bin shared tests tools docs output-styles workflows 2>/dev/null | grep -v '^$') > "$OUT/tree.txt"
 (cd "$H" && git check-ignore -v $(ls -A) 2>/dev/null) > "$OUT/ignored-root.txt"
 
 # Indice grep: credenziali lette a mano, percorsi fissi di una sola macchina, exit code letti dopo
 # una pipe, timeout che su un Mac senza coreutils non esiste, segnaposti rimasti nel codice.
 TERMINI='cat ~/.claude/data/credentials|/(Users|home)/[A-Za-z0-9._-]+/|C:\\Users\\|PIPESTATUS|(^|[^-])timeout [0-9]|\bTODO\b|\bFIXME\b'
-DOVE=(CLAUDE.md README.md settings.json commands skills agents hooks bin shared tests tools docs output-styles)
+DOVE=(CLAUDE.md README.md settings.json commands skills agents hooks bin shared tests tools docs output-styles workflows)
 cerca() { (cd "$H" && grep -rnIE "$@" "${DOVE[@]}" 2>/dev/null | grep -v '/node_modules/\|/\.venv/\|/__pycache__/' | cut -c1-240); }
 {
   cerca "$TERMINI"

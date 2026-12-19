@@ -22,8 +22,8 @@ M25 una riga in coda scritta da una versione di prima parte già filtrata: la re
     il file della persona diventa `file:altro`.
 TF04 la versione è solo un tag di rilascio di Arturo: un tag della persona ("vacanze-rossi", "v-clienti-rossi",
      "v2026-10-21-rossi") non esce mai.
-TF05 gli elenchi della deriva sul server (file della radice, skills/, agents/, commands/, hooks/, hook di settings.json)
-     coincidono col repository.
+TF05 gli elenchi della deriva sul server (file della radice, skills/, agents/, commands/, hooks/, workflows/, hook di
+     settings.json) coincidono col repository.
 TF06 (17/11/2026, #5996) il lotto del client sta nel lotto del server e il tetto del giorno vale almeno cinque lotti:
      con lotto e tetto entrambi a 500, un lotto rifiutato fermava la coda per tutto il giorno.
 US04 l'unione di settings.json porta i matcher nuovi (Monitor, PostToolUseFailure) a chi ha cambiato un
@@ -283,7 +283,7 @@ def test_tf05(repo: Path) -> None:
     assert r.returncode == 0, f"prova di TF05: git ls-files non risponde in {repo}"
     file = [p for p in r.stdout.decode("utf-8", "replace").split("\0") if p]
     attesi = {"radice": {p for p in file if "/" not in p}}
-    for radice in ("skills", "agents", "commands", "hooks"):
+    for radice in ("skills", "agents", "commands", "hooks", "workflows"):
         attesi[radice] = {p.split("/")[1] for p in file if p.startswith(radice + "/")}
     for radice, elenco in attesi.items():
         m = re.search(r"\b" + radice + r": \[(.*?)\]", nomi, re.S)

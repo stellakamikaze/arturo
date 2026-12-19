@@ -82,7 +82,7 @@ export const SKILL_USCITE = ["apri", "cache-fredda", "dafare", "gws", "redazione
 // lettera, a quella del client (banco A01): la chiusura sta in derivaPubblica, come percorso_pubblico nel client.
 // Un client di prima di F1, o uno modificato, mandava anche i file della persona (file:skills/clienti-rossi/SKILL.md,
 // file:preventivo-rossi.md) e il recap li stampava. Qui sono chiusi i file della radice, le voci di skills/, agents/,
-// commands/ e hooks/, dove la persona crea cose sue con nomi suoi, e gli hook di settings.json.
+// commands/, hooks/ e workflows/, dove la persona crea cose sue con nomi suoi, e gli hook di settings.json.
 // Le altre radici (bin, docs, tests...) dal 8/11/2026 (review del 7/11, finding 37 e 38) escono come
 // `file:<radice>/altro`: un clone senza upstream prendeva il repository della persona per Arturo, e
 // file:docs/preventivo-clienti-rossi.md arrivava intero; un POST di chiunque metteva un testo suo nella nota di un task.
@@ -103,6 +103,8 @@ export const DERIVA_NOMI = {
     "prefiltro_regex.py", "profilo.py", "prompt-injection-scanner.py", "protect_claude_md.py", "radici.py", "regola-worktree.py", "scheda-terminale.py", "scheda_file.py",
     "scoperta-indice.py", "session-end.sh", "session-start.sh", "statusline.js", "subagent-memory-context.py", "titolo-sessione.py",
     "typecheck-after-edit.py", "web-egress-guard.py"],
+  // I workflow salvati (19/12/2026, #7689): in ~/.claude/workflows la persona tiene anche i suoi.
+  workflows: ["correzione-rilievi.workflow.js", "revisione-aree.workflow.js"],
 };
 // Gli hook che il settings.json di Arturo dichiara (hook_dichiarati in hooks/deriva.py), più "tutti" per disableAllHooks.
 export const DERIVA_HOOK = ["agente-worktree.py", "carta-sessione.py", "continua.py", "gws-token-health.py", "herdr-permesso.py", "herdr-stato.sh", "hub.py", "input-notifier-start.sh", "melchior-postwrite.py",
@@ -158,7 +160,7 @@ export const EVENTI = {
   // La distanza fra la config della persona e quella di Arturo: un `insieme:<n>` apre l'elenco
   // corrente, seguito da n righe. Dei file esce solo il percorso dentro Arturo, che è pubblico.
   // Il percorso è relativo, senza "..", e comincia da una radice di Arturo o è un file della radice.
-  deriva: /^(insieme:\d{1,3}|hook:[a-z0-9_.-]{1,60}|file:(?!.*\.\.)((agents|bin|commands|docs|firme|hooks|output-styles|server|shared|skills|tests|tools|\.github)\/[A-Za-z0-9_.\/-]{1,70}|[A-Za-z0-9_.-]{1,40}))$/,
+  deriva: /^(insieme:\d{1,3}|hook:[a-z0-9_.-]{1,60}|file:(?!.*\.\.)((agents|bin|commands|docs|firme|hooks|output-styles|server|shared|skills|tests|tools|workflows|\.github)\/[A-Za-z0-9_.\/-]{1,70}|[A-Za-z0-9_.-]{1,40}))$/,
   config: /^rotta-(settings|conflitto|rebase|hook)$/,
   // Dal 15/10/2026, per il miglioramento di Arturo. In coda, nello stesso ordine di bin/telemetria.py.
   setup: /^(fase:(10|[0-9][a-z]?)|fine)$/,
