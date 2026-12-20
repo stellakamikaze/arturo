@@ -91,9 +91,19 @@ async function invito($: EngineInterface): Promise<Invito> {
   return { tipo, data }
 }
 
+// Una sessione ripresa (claude --resume, o una in background riaccesa) ha già dei messaggi all'avvio. L'evento
+// session.start non lo dice, e classic.SessionStart non si usa (dafare/register.tsx). Nel dubbio è nuova.
+// Senza { last: 1 }: Claude Code 2.1.314, la versione minima, non lo conosce.
+async function ripresa($: EngineInterface): Promise<boolean> {
+  const m = await $.session.messages().catch(() => [])
+  return Array.isArray(m) && m.length > 0
+}
+
 export async function avvio($: EngineInterface, e: Evento<'session.start'>, next: Avanti<'session.start'>) {
   if (await parteSpenta($, 'testata')) return next(e)
   await $.command.register({ name: 'versione', description: 'Versione di Arturo e di Claude Code, deriva della config e aggiornamenti' })
+  // Il blocco sta solo nelle sessioni nuove: in una ripresa finirebbe in mezzo alla conversazione.
+  if (await ripresa($)) return next(e)
   const [t, inv] = await Promise.all([componi($), invito($)])
   await update($, ultima, () => t)
   await update($, disegno, () => blocco(t, inv))
