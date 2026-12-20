@@ -13,6 +13,13 @@ modo di lavorare.
 
 ---
 
+## 2026-12-20 — Il logo di Arturo resta solo nelle sessioni nuove
+
+**Cosa cambia**: quando riprendi una sessione, o quando una sessione in background si riaccende, il blocco col logo e i
+link di Arturo non compare più. Nelle sessioni nuove resta. Versione e aggiornamenti li dice sempre `/versione`.
+
+**A chi serve**: a chi riprende spesso le stesse sessioni, per esempio dentro Volta.
+
 ## 2026-12-19 — La cartella dei progetti si può dividere in aree
 
 **Cosa cambia**:

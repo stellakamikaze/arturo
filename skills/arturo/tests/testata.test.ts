@@ -142,7 +142,7 @@ describe("l'invito alla roadmap", () => {
 
 type Registra = Parameters<Extract<Parameters<typeof test>[1], (...a: never[]) => unknown>>[1]
 
-function finto(on: Registra, file: Record<string, string>, scritti: Record<string, string>, posti: string[], git = true) {
+function finto(on: Registra, file: Record<string, string>, scritti: Record<string, string>, posti: string[], git = true, messaggi: unknown[] = []) {
   // Il mod arturo ha sei parti: qui si prova solo questa (ARTURO_PARTI, hooks/parti.ts).
   on('env.get', { name: 'ARTURO_PARTI' }, () => ({ value: 'testata' }))
   mock.env(on, { HOME: '/casa' })
@@ -173,6 +173,7 @@ function finto(on: Registra, file: Record<string, string>, scritti: Record<strin
     return { value: { id: e.id } } as never
   })
   on('command.register', async (_$, e) => ({ value: { command: e.name } }) as never)
+  on('session.messages', () => ({ value: messaggi }) as never)
   on('session.start', async (_$, e) => ({ cwd: e.cwd }))
 }
 
@@ -214,6 +215,15 @@ test("con l'invito già visto e la stessa roadmap, il link resta senza evidenza"
   const ui = await $.ui.mount(PIAZZATA)
   expect((await ui.find({ type: 'Text', text: /^Roadmap/ }))?.text).toBe('Roadmap')
   await ui.unmount()
+})
+
+test('una sessione ripresa non riceve il blocco né consuma l\'invito', async ($, on) => {
+  const scritti: Record<string, string> = {}
+  const posti: string[] = []
+  finto(on, {}, scritti, posti, true, [{ role: 'user', text: 'ciao', toolUses: [] }])
+  await $.session.start({ cwd: '/progetto', surface: 'terminal', isInteractive: true })
+  expect(posti).toEqual([])
+  expect(Object.keys(scritti)).toEqual([])
 })
 
 describe('credito', () => {
