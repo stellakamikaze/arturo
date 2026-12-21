@@ -174,6 +174,27 @@ Una modifica è pronta per il rilascio quando passano tutte e quattro le cose:
    `--ff-only` è un freno: se `main` non può avanzare in modo lineare, il merge si ferma e
    ti costringe a guardare perché `dev` e `main` hanno divergenze. Mai forzare.
 
+   **Un avviso firmato** (dal 21/12/2026, #7712) serve quando un allarme è falso o quando chi usa Arturo deve fidarsi di
+   un tuo messaggio. Un'email da sola non vale: Arturo non la segue. Scrivi l'avviso in un file JSON:
+
+   ```json
+   {"formato": "arturo-avviso/1", "numero": 1, "data": "2026-12-21", "scade": "2027-02-21",
+    "titolo": "Falso allarme sulla 0.2.43",
+    "testo": "Che cosa è successo e che cosa fare, in frasi complete.",
+    "comandi": ["claude plugin marketplace update arturo", "claude plugin update arturo@arturo --scope user"],
+    "allarme": {"versioni": ["0.2.43"], "motivi": ["non lo sha verificato", "sha non verificato"]}}
+   ```
+
+   `comandi` e `allarme` sono facoltativi. `motivi` riprende il testo dell'allarme: mai una frase che copra anche una firma
+   che non torna. Con la chiave nel file 600 temporaneo, come per un rilascio:
+
+   ```bash
+   python3 bin/avvisi.py firma avviso.json --chiave "$CHIAVE" && git push origin refs/tags/avviso-1
+   ```
+
+   Poi l'email cita il numero: "chiedi ad Arturo di controllare l'avviso 1". Un avviso pubblicato non si riscrive: si
+   corregge con il numero dopo, e quello sbagliato si ritira togliendo il tag da GitHub.
+
    **La pagina del rilascio su GitHub** (dal 4/11/2026): dopo il push del tag, la sezione Releases del
    repository riceve il testo delle voci di `NOVITA.md` uscite con quel tag. Chi arriva su GitHub vede
    cosa è cambiato senza aprire il file:

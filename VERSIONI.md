@@ -4,6 +4,22 @@ Una versione è uno stato consegnato e usabile. Ogni versione ha il suo tag git 
 
 Questo file parte il 30/11/2026 dagli ultimi tag; le versioni prima stanno nei tag e in `NOVITA.md`.
 
+## v0.2.45 · 21/12/2026
+Un messaggio di chi mantiene Arturo si riconosce dalla firma, non dal mittente: `arturo avvisi N` scarica l'avviso citato in un'email e ne controlla la firma. Davanti a un allarme di compromissione, Arturo cerca prima un avviso firmato che lo riguardi.
+Dove: plugin firmato, tag v0.2.45 · grafica ferma alla v0.2.40
+
+## v0.2.44 · 21/12/2026
+Con Arturo installato due volte, per la persona e per una cartella, l'aggiornamento non dà più un falso avviso di "possibile compromissione": controlla la copia che ha aggiornato e porta anche l'altra allo stesso rilascio.
+Dove: plugin firmato, tag v0.2.44 · grafica ferma alla v0.2.40
+
+## v0.2.43 · 20/12/2026
+Il blocco col logo e i link di Arturo compare solo nelle sessioni nuove, non in quelle riprese o riaccese in background.
+Dove: plugin firmato, tag v0.2.43 · grafica ferma alla v0.2.40
+
+## v0.2.42 · 19/12/2026
+Arturo trova i progetti anche dentro le aree, cioè cartelle che li raggruppano, scritte in `data/progetti/cartelle.json`. Due workflow pronti rivedono e correggono a più agenti: `arturo:revisione-aree` e `arturo:correzione-rilievi`. La procedura guidata si scrive in una cartella permessa, e dopo una rotazione /inizio dice che fine hanno fatto le richieste di prima.
+Dove: plugin firmato, tag v0.2.42 · grafica ferma alla v0.2.40
+
 ## v0.2.41 · 18/12/2026
 Dopo un aggiornamento una sessione in background installa la versione nuova, si riavvia da sola e riprende dal passo dopo, su Mac e Linux. Se una regola accettata non basta, /fine lo dice e propone un testo più chiaro o una guardia, cioè un controllo che all'inizio avvisa soltanto; `arturo guardia` le elenca.
 Dove: plugin firmato, tag v0.2.41 · grafica ferma alla v0.2.40
