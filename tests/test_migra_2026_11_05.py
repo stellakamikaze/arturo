@@ -840,9 +840,11 @@ def main() -> int:
     parser.add_argument("--baseline-ref")
     parser.add_argument("--avvelena", action="store_true")
     argomenti = parser.parse_args()
+    # Assoluto: con `--repo .` il link di MG12 puntava a "bin", cioè a se stesso (ELOOP, #7711).
+    repo = Path(argomenti.repo).resolve()
     if argomenti.avvelena:
-        return avvelena(Path(argomenti.repo))
-    rossi = prova(Path(argomenti.repo))
+        return avvelena(repo)
+    rossi = prova(repo)
     if argomenti.baseline_ref:
         codici = sorted({r.split()[0] for r in rossi})
         assert codici == DISCRIMINANTI, f"baseline non discriminante: rossi {codici}, attesi {DISCRIMINANTI}"

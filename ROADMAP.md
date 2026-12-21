@@ -265,6 +265,9 @@ Queste voci aspettano una scelta di chi mantiene Arturo. Il lavoro collegato par
 
 ## Uscito di recente
 
+- 21 dicembre 2026, versione 0.2.44: se hai Arturo installato due volte, l'aggiornamento non fa più scattare un falso avviso di "possibile compromissione".
+- 20 dicembre 2026, versione 0.2.43: il blocco col logo di Arturo compare solo nelle sessioni nuove, non in quelle che riprendi.
+- 19 dicembre 2026, versione 0.2.42: puoi raggruppare le cartelle dei progetti in aree, e Arturo le trova anche lì. Due workflow pronti fanno rivedere e correggere un lavoro a più agenti, quando lo chiedi tu.
 - 18 dicembre 2026, versione 0.2.41: dopo un aggiornamento una sessione in background si riavvia da sola e riprende il lavoro, su Mac e Linux. Se una regola che hai accettato non basta, Arturo se ne accorge e ti propone un testo più chiaro o un controllo.
 - 17 dicembre 2026, versione 0.2.40: `/setup` è in due tempi, con le protezioni e un lavoro su un tuo documento prima delle altre domande. I permessi per chi scrive codice, quelli per chi ha un server suo e le skill per diagrammi e figure diventano aggiunte, che scegli tu.
 - 16 dicembre 2026, versione 0.2.39: Arturo legge solo il pezzo di file che gli serve, cambiare sessione costa meno, e con la sandbox accesa `/aggiorna` funziona e `/fine` non si ferma.
