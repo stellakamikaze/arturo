@@ -13,6 +13,19 @@ modo di lavorare.
 
 ---
 
+## 2026-12-21 — Due installazioni di Arturo non fanno più scattare l'allarme di compromissione
+
+**Cosa cambia**: Arturo può risultare installato due volte, una per te e una per una cartella (di solito la tua cartella
+home). In quel caso l'aggiornamento portava avanti una copia e controllava l'altra, e l'avvio diceva "possibile
+compromissione" su un rilascio buono. Adesso Arturo aggiorna la copia che poi controlla, e porta allo stesso rilascio
+anche l'altra (segnalazione n. 160).
+
+**Il principio**: un allarme di sicurezza deve guardare la cosa che è appena cambiata. Un allarme falso insegna a
+ignorare quello vero.
+
+**Da sapere**: se vedi l'avviso con "Claude Code ha installato 328ad08ad983, non lo sha verificato 9751c9b0a76a", chiudi
+Claude Code, lancia in un terminale `claude plugin update arturo@arturo --scope user`, poi riapri e scrivi `/aggiorna`.
+
 ## 2026-12-20 — Il logo di Arturo resta solo nelle sessioni nuove
 
 **Cosa cambia**: quando riprendi una sessione, o quando una sessione in background si riaccende, il blocco col logo e i
