@@ -396,7 +396,6 @@ BANCHI=(
   # I workflow salvati e i loro blocchi comuni, col motore finto tests/workflow_finto.mjs (19/12/2026, #7682): WS01-WS13.
   test_workflow_salvati.py
   # La cartella dei progetti divisa in aree, hooks/radici.py (19/12/2026, #7665): CP01-CP10.
-  test_avvisi.py
   test_cartelle_progetti.py
   # Gli avvisi firmati di chi mantiene Arturo, bin/avvisi.py (21/12/2026, #7712): AV01-AV12.
   test_avvisi.py
@@ -965,6 +964,8 @@ VELENI=(
   test_profilo_pulito.py
   # I workflow salvati (#7682): ogni rottura di comuni.js, dei due workflow o di CARTELLE in impacchetta.py fa rosso il suo caso WS.
   test_workflow_salvati.py
+  # Gli avvisi firmati (#7712): una regola tolta per volta, AV02-AV12 rossi.
+  test_avvisi.py
 )
 
 # Banchi, controprove e veleni girano in parallelo e tutti, anche dopo un rosso: un giro dice ogni rosso
