@@ -712,6 +712,7 @@ COMANDI = {
     "impostazioni": ("impostazioni","col plugin, le voci di Arturo in settings.json (permessi, barra, stile): stato, applica, adotta, togli"),
     "lascia": ("lascia", "toglie Arturo da questo computer e lascia i tuoi file: --prova (cosa farebbe), --dati-server (anche i dati mandati)"),
     "migra": ("migra", "porta Arturo dal clone in ~/.claude al plugin: --prova (il rapporto), la migrazione, indietro"),
+    "avvisi": ("avvisi", "i messaggi di chi mantiene Arturo, provati dalla firma: un'email che cita l'avviso N si controlla con avvisi N"),
     "aggiornamenti": ("aggiornamenti", "Arturo si aggiorna da solo alla chiusura, solo coi rilasci firmati: stato, controlla, applica, manuali, automatici"),
 }
 

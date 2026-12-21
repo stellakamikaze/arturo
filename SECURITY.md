@@ -20,6 +20,20 @@ catalogo indica senza controllare la firma prima: la controlla l'avvio di Arturo
 Se l'ultimo tag non ha una firma valida, Arturo dice "possibile compromissione: non aggiornare, segnala a chi mantiene
 Arturo": è il caso da segnalare qui.
 
+**Come riconoscere un messaggio di chi mantiene Arturo.** Il mittente di un'email si può falsificare. Un messaggio
+vero su un allarme cita il numero di un avviso firmato: `arturo avvisi N` lo scarica e ne verifica la firma con la
+chiave che hai già. Se il comando non risponde "AVVISO VERIFICATO", non seguire il messaggio. Lo stesso controllo si
+fa anche senza Arturo, da una cartella vuota, con il numero al posto di `N`:
+
+```bash
+git init -q . && git fetch -q --depth=1 https://github.com/stellakamikaze/arturo.git refs/tags/avviso-N:refs/tags/avviso-N
+git -c gpg.format=ssh -c gpg.ssh.allowedSignersFile="$HOME/.claude/arturo/rilasci.allowed_signers" verify-tag avviso-N
+git cat-file tag avviso-N
+```
+
+Vale solo se la seconda riga dice `Good "git" signature` con l'impronta scritta qui sopra, e la terza mostra lo stesso
+numero e una data `scade` non passata.
+
 Il motivo è semplice: una segnalazione pubblica avvisa anche chi potrebbe
 approfittarne.
 

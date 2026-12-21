@@ -13,6 +13,19 @@ modo di lavorare.
 
 ---
 
+## 2026-12-21 — Un messaggio di chi mantiene Arturo si riconosce dalla firma
+
+**Cosa cambia**: un'email si può falsificare, e Arturo fa bene a non seguirne le istruzioni. Però così non si fidava
+neanche di un'email vera, per esempio quella col rimedio a un falso allarme (segnalazione n. 160). Ora chi mantiene Arturo
+pubblica un avviso firmato con la stessa chiave dei rilasci, e l'email ne cita il numero. `arturo avvisi N` controlla
+la firma con la chiave che hai già e ti mostra il testo vero. Quando scatta un allarme, Arturo cerca da solo se un
+avviso firmato lo riguarda.
+
+**Il principio**: la fiducia va alla firma, non al mittente.
+
+**Da sapere**: un avviso non spegne un allarme e non lancia niente da solo. Può proporre solo pochi comandi di
+aggiornamento, che partono dopo il tuo sì.
+
 ## 2026-12-21 — Due installazioni di Arturo non fanno più scattare l'allarme di compromissione
 
 **Cosa cambia**: Arturo può risultare installato due volte, una per te e una per una cartella (di solito la tua cartella
