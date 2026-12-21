@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CX01-CX14: tools/codex/codex.py, le guardie di Arturo con gli eventi di Codex (prototipo, #7703, 21/12/2026).
+"""CX01-CX18: tools/codex/codex.py, le guardie di Arturo con gli eventi di Codex (prototipo, #7703, 21/12/2026).
 
 Il banco genera il plugin per Codex e prova quello, perché codex.py gira solo da lì, accanto a hub.py.
 
@@ -21,6 +21,12 @@ CX12 il plugin generato ha manifest, catalogo, hook e le due skill, e il plugin 
 CX13 l'uscita di un comando con istruzioni nascoste arriva al modello con l'avviso, in un campo che Codex accetta.
 CX14 la richiesta di permesso di Codex, che arriva prima di PreToolUse: Arturo ferma e chiede, dopo il sì risponde
      lui solo per quell'azione, e su un comando innocuo tace e lascia la finestra di Codex.
+CX15 leggere CLAUDE.md, memoria o l'handoff di un altro progetto si ferma, scritto in ogni forma comune, anche con una
+     ricerca su tutta la cartella della persona. Dopo il sì passa.
+CX16 il lavoro passa senza domande: todo, handoff e scheda del progetto aperto, i blocchi delle due skill, il CLAUDE.md
+     del progetto.
+CX17 il progetto aperto con `arturo contesto --stdin` da un'altra cartella si legge, un altro no.
+CX18 un messaggio e un comando non aggiungono da soli note di memoria o correzioni.
 """
 from __future__ import annotations
 
@@ -34,7 +40,7 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-CASI = ["CX%02d" % n for n in range(1, 15)]
+CASI = ["CX%02d" % n for n in range(1, 19)]
 # (nome, testo da cambiare in tools/codex/codex.py, testo nuovo, casi che devono diventare rossi)
 VELENI = [
     ("ask lasciato ask", 'permissionDecision="deny", permissionDecisionReason=motivo)',
@@ -46,6 +52,8 @@ VELENI = [
     ("patch non tradotta", 'if dati.get("tool_name") != "apply_patch":', "if True:", {"CX08", "CX09"}),
     ("guasto muto", 'return 2 if voce in ("pre", "permesso") else 1', "return 0", {"CX09"}),
     ("permesso senza guardie", 'motivo, _ = giudica(dict(dati, hook_event_name="PreToolUse"))', 'motivo = ""', {"CX14"}),
+    ("letture libere", "    if letture:\n", "    if False:\n", {"CX15", "CX17"}),
+    ("progetto mai segnato", "    segna_progetto(dati)\n    risposte", "    risposte", {"CX17"}),
     ("cartella aperta", 'if CONFERME in json.dumps(', 'if "mai-e-poi-mai" in json.dumps(', {"CX10"}),
 ]
 
@@ -201,6 +209,53 @@ def prova(repo: Path) -> "list[str]":
         b.di("o", "sì")
         x = (prima, permesso(pericolo), b.bash("o", pericolo)[0], permesso(altro), permesso("ls"))
         atteso("CX14", x == ("deny", "allow", "passa", "deny", "tace"), x)
+
+        orsa = b.casa / ".claude"
+        for f in ("data/memory/persona.md", "data/memory/MEMORY.md", "data/memory/progetti/progetto-progetto.md",
+                  "data/memory/progetti/progetto-altro.md", "data/handoffs/progetto/HANDOFF_2026-12-01_10-00.md",
+                  "data/handoffs/altro/HANDOFF_2026-12-01_10-00.md", "data/todo/eventi.jsonl"):
+            (orsa / f).parent.mkdir(parents=True, exist_ok=True)
+            (orsa / f).write_text("testo zanzibar\n", encoding="utf-8")
+        ferma = ["cat ~/.claude/CLAUDE.md", 'cat "$HOME/.claude/CLAUDE.md"', "cat %s/CLAUDE.md" % orsa,
+                 'cat "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/CLAUDE.md"', "cd ~/.claude && cat CLAUDE.md",
+                 "cd ~ && cat .claude/CLAUDE.md", "cd && grep -rn regole .", "cd ~; rg regole",
+                 "cat ../casa/.claude/CLAUDE.md", "cat ~/.cl*/CLAUDE.md",
+                 "grep -rn regole ~/.claude/data/memory", "grep -rn regole ~", "rg regole ~/", "cat ~/.claude/data/memory/MEMORY.md",
+                 "cat ~/.claude/data/memory/progetti/progetto-altro.md", "cat ~/.claude/data/handoffs/altro/*.md",
+                 "cat ~/.claude/data/handoffs/progetto/../altro/HANDOFF_2026-12-01_10-00.md",
+                 "X=~/.claude; cat $X/CLAUDE.md", "sed -n 1,9p ~/.claude/data/handoffs/INDEX.md",
+                 "python3 -c \"import pathlib;print((pathlib.Path.home()/'.claude'/'CLAUDE.md').read_text())\"",
+                 'python3 "$ARTURO_CODICE/bin/arturo" memoria cerca x', 'python3 "$ARTURO_CODICE/bin/memoria.py" cerca x',
+                 'python3 "$ARTURO_CODICE/bin/arturo" contesto altro --json']
+        skill = "\n".join((p / "skills" / n / "SKILL.md").read_text(encoding="utf-8") for n in ("inizio", "fine"))
+        passa = [x.split("```")[0] for x in skill.split("```bash\n")[1:]]
+        passa += ["cat ~/.claude/data/handoffs/progetto/HANDOFF_2026-12-01_10-00.md", "cat ~/.claude/data/todo/eventi.jsonl",
+                  "cat ~/.claude/data/memory/progetti/progetto-progetto.md", "cat CLAUDE.md", "ls ~", "grep -rn torta .",
+                  "cat .claude/settings.json", "python3 --version", "cat %s/shared/fine-handoff.md" % p,
+                  "git log --oneline -5 | head", 'python3 "$ARTURO_CODICE/bin/arturo" todo fatto 3']
+        with ThreadPoolExecutor(max_workers=4) as gruppo:
+            visti = list(gruppo.map(lambda x: b.bash("p%d" % x[0], x[1]), enumerate(ferma)))
+            liberi = list(gruppo.map(lambda x: b.bash("q%d" % x[0], x[1]), enumerate(passa)))
+        sbagliati = [c for c, x in zip(ferma, visti) if x[0] != "deny" or "OpenAI" not in x[1]]
+        b.di("p0", "sì")
+        atteso("CX15", not sbagliati and b.bash("p0", ferma[0])[0] == "passa", sbagliati)
+        sbagliati = [(c, x) for c, x in zip(passa, liberi) if x[0] not in ("passa", "allow")]
+        atteso("CX16", len(passa) >= 14 and not sbagliati, sbagliati)
+
+        altrove = "cat ~/.claude/data/handoffs/altro/HANDOFF_2026-12-01_10-00.md"
+        prima = b.bash("r", altrove)[0]
+        b.lancia("post", b.evento("r", "PostToolUse", tool_name="Bash", tool_use_id="u", tool_input={
+            "command": 'python3 "$ARTURO_CODICE/bin/arturo" contesto --stdin <<\'ARGOMENTI\'\naltro\nARGOMENTI'},
+            tool_response="PROGETTO altro\ncartella: nessuna\n"))
+        x = (prima, b.bash("r", altrove)[0], b.bash("r", "cat ~/.claude/data/handoffs/terzo/x.md")[0])
+        atteso("CX17", x == ("deny", "passa", "deny"), x)
+
+        nota = "---\nname: zanzibar\ndescription: la torta zanzibar di mele\ntriggers: [torta zanzibar]\n---\nzanzibar\n"
+        (orsa / "data/memory/zanzibar.md").write_text(nota, encoding="utf-8")
+        d = b.di("s", "parliamo della torta zanzibar di mele")
+        mancano = [n for n in ("memory-retrieve.py", "memory-comando.py", "memory-firma.py", "inject-now.py")
+                   if not (p / "hooks" / n).exists()]
+        atteso("CX18", d == {} and len(mancano) == 4, (d, mancano))
     return rossi
 
 

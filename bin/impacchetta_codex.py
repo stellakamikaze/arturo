@@ -26,6 +26,11 @@ sys.path.insert(0, str(RADICE / "bin"))
 import impacchetta as base  # noqa: E402
 
 FUORI = (".claude-plugin", "agents", "workflows", "output-styles", "impostazioni", "skills", "hooks/hooks.json")
+# Gli hook che mettono da soli nel contesto memoria, correzioni e regole della persona: con Codex arriverebbero a OpenAI
+# senza una domanda (scelta del 21/12/2026: Codex legge da solo solo il lavoro). hub.py salta un hook che manca. Fra
+# questi c'è guardia_persona.py: le regole di stile scritte dalla persona, non le guardie di sicurezza.
+MEMORIA = ("hooks/memory-retrieve.py", "hooks/memory-comando.py", "hooks/memory-firma.py", "hooks/inject-now.py",
+           "hooks/guardia_persona.py")
 DESCRIZIONE = "Arturo: guardie, metodo e ripartenza fra sessioni, sopra Codex. Prototipo."
 SEGNO = ".arturo-codex"
 
@@ -63,6 +68,8 @@ def impacchetta(uscita: Path, versione: str) -> None:
         prima = Path(t) / "claude"
         base.impacchetta(prima, versione)
         di_claude = json.loads((prima / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+        for nome in MEMORIA:
+            (prima / nome).unlink()  # se un nome cambia il pacchetto si ferma, invece di portarlo
         for nome in FUORI:
             f = prima / nome
             shutil.rmtree(f) if f.is_dir() else f.unlink(missing_ok=True)

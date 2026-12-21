@@ -23,6 +23,12 @@ messaggio che la persona scrive: il modello non lo può dare da solo. Regole:
   passa quindi dalle stesse guardie: ferma e chiede in chat, e dopo il sì risponde lei a Codex, così il sì è uno
   solo. Se le guardie non hanno niente da dire Arturo tace, e la finestra di Codex compare;
 - un'azione che nomina la cartella delle conferme è sempre bloccata.
+Cosa legge Codex (scelta del 21/12/2026). Quello che Codex legge arriva a OpenAI. Della cartella ~/.claude legge da solo
+il lavoro: todo, handoff e scheda del progetto aperto. Tutto il resto (CLAUDE.md, memoria, handoff di altri progetti)
+vuole il sì della persona, con la stessa conferma qui sopra. Il progetto aperto è quello della cartella, o quello che
+`arturo contesto --stdin` ha appena trovato. Gli hook che aggiungono memoria da soli non entrano nel plugin
+(bin/impacchetta_codex.py, MEMORIA). La regola legge il testo del comando: un percorso costruito apposta a pezzi le
+sfugge, quindi vale contro la distrazione, non contro un modello che vuole aggirarla.
 Un guasto qui dentro blocca (codice 2): mai un via libera implicito.
 
 Limiti noti: Codex non passa dagli hook per la ricerca web, e un comando già avviato che riceve altro testo
@@ -30,6 +36,7 @@ Limiti noti: Codex non passa dagli hook per la ricerca web, e un comando già av
 """
 from __future__ import annotations
 
+import glob
 import hashlib
 import json
 import os
@@ -219,6 +226,130 @@ def leggi_risposta(dati: dict) -> str:
     return "ARTURO: l'azione in attesa non è confermata. Non rilanciarla." if fresca(attesa) else ""
 
 
+# --- Cosa legge Codex ----------------------------------------------------------------------------------------
+
+SCRIPT_LIBERI = {"handoff-nome.py", "handoff-gate.sh", "identita-git.sh"}
+SCRIPT = re.compile(r"/bin/(arturo\b(?!-)|[\w.-]+)[ \t]*([^;|&\n]*)")
+RICORSIVO = re.compile(r"\b[ef]?grep\s+(?:-\S+\s+)*-(?:-recursive|\w*[rR])|\brg\b|\bfind\b.*(?:-exec|xargs)|"
+                       r"\b(?:tar|zip|rsync|ditto|cp)\b", re.S)
+CONTESTO = re.compile(r"/bin/arturo\s+contesto\s+--stdin\b")
+SLUG_DA_ARTURO = re.compile(r"SLUG=\$\(python3 \S*/bin/arturo contesto --slug")
+
+
+def file_progetti(dati: dict) -> Path:
+    f = file_conferme(dati)
+    return f.with_name(f.stem + "-progetti.json")
+
+
+def progetti_aperti(dati: dict) -> set:
+    try:
+        aperti = set(json.loads(file_progetti(dati).read_text(encoding="utf-8")))
+    except (OSError, ValueError, TypeError):
+        aperti = set()
+    try:
+        r = subprocess.run([sys.executable, str(RADICE / "bin" / "arturo"), "contesto", "--slug"], cwd=dati.get("cwd") or None,
+                           capture_output=True, timeout=10)
+        slug = r.stdout.decode("utf-8", "replace").strip()
+        if r.returncode == 0 and re.fullmatch(r"[a-z0-9-]+", slug):
+            aperti.add(slug)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    return aperti
+
+
+def segna_progetto(dati: dict) -> None:
+    """Dopo `arturo contesto --stdin` il progetto trovato è aperto per questa sessione."""
+    comando = str((dati.get("tool_input") or {}).get("command") or "")
+    if dati.get("tool_name") != "Bash" or not CONTESTO.search(re.sub(r"[\"'\\]", "", comando)):
+        return
+    risposta = dati.get("tool_response")
+    testo = risposta if isinstance(risposta, str) else "\n".join(testi(risposta))
+    m = re.search(r"^PROGETTO ([a-z0-9-]+)\s*$", testo, re.M)
+    if m:
+        f = file_progetti(dati)
+        try:
+            prima = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            prima = []
+        scrivi_atomico(f, json.dumps(sorted(set(prima) | {m.group(1)})))
+
+
+def testi(valore) -> list:
+    if isinstance(valore, str):
+        return [valore]
+    if isinstance(valore, dict):
+        valore = list(valore.values())
+    return [t for v in valore for t in testi(v)] if isinstance(valore, list) else []
+
+
+def dentro(percorso: str, cartella: str) -> bool:
+    # Il disco del Mac non distingue le maiuscole: ~/.CLAUDE è ~/.claude.
+    p, c = percorso.lower(), cartella.lower().rstrip("/")
+    return p == c or p.startswith(c + "/")
+
+
+def letture_da_chiedere(dati: dict) -> list:
+    """Che cosa, fra ciò che l'azione nomina, sta in ~/.claude e non è il lavoro del progetto aperto."""
+    if dati.get("tool_name") == "apply_patch":  # scrive: la guardano le guardie sui file
+        return []
+    casa = os.environ.get("HOME") or os.path.expanduser("~")
+    cwd = os.path.realpath(str(dati.get("cwd") or os.getcwd()))
+    orsa = os.path.realpath(str(radice_orsa()))
+    orse = {orsa, os.path.realpath(os.path.join(casa, ".claude"))}
+    aperti: list = []
+
+    def libero(p: str) -> bool:
+        for o in orse:
+            if not dentro(p, o):
+                continue
+            rel = p[len(o):].strip("/").lower()
+            if dentro(rel, "data/todo"):
+                return True
+            if not aperti:
+                aperti.append(progetti_aperti(dati))
+            return any(dentro(rel, "data/handoffs/" + s) or rel == "data/memory/progetti/progetto-%s.md" % s
+                       for s in aperti[0])
+        return True
+
+    trovati = [] if libero(cwd) else [cwd]
+    for testo in testi(dati.get("tool_input")):
+        piano = re.sub(r"[\"'\\]", "", testo.replace("\\\n", " "))
+        ricorsivo = dati.get("tool_name") == "Bash" and RICORSIVO.search(piano)
+        slug_vero = SLUG_DA_ARTURO.search(piano)
+        piano = re.sub(r"\$\{CLAUDE_CONFIG_DIR(?::-[^}]*)?\}|\$CLAUDE_CONFIG_DIR\b", lambda _: orsa, piano)
+        piano = re.sub(r"\$\{HOME\}|\$HOME\b", lambda _: casa, piano)
+        piano = re.sub(r"\$\{ARTURO_CODICE\}|\$ARTURO_CODICE\b", lambda _: str(RADICE), piano)
+        for m in SCRIPT.finditer(piano):
+            if not dentro(piano[:m.start()].split()[-1] if piano[:m.start()].split() else "", str(RADICE)):
+                continue
+            nome, resto = m.group(1), m.group(2).split()
+            lecito = nome in SCRIPT_LIBERI or nome == "arturo" and resto and (
+                resto[0] == "todo" or resto[0] == "contesto" and not {"--json", "--anteprima", "--avvio"} & set(resto))
+            if not lecito:
+                trovati.append("bin/%s %s" % (nome, resto[0] if resto else ""))
+        # Un percorso relativo vale dalla cartella della sessione e da ogni cartella in cui il comando entra.
+        basi = [cwd]
+        for m in re.finditer(r"(?:^|[\s;&|(])(?:cd|pushd)(?:[ \t]+([^\s;&|)]+))?", piano):
+            basi.append(os.path.realpath(os.path.join(basi[-1], os.path.expanduser(m.group(1) or "~"))))
+        trovati += [x for x in basi if ricorsivo and any(dentro(o, x) for o in orse)]
+        for parola in re.findall(r"[^\s;|&<>()=,`]+", piano):
+            if "/" not in parola and not parola.startswith(("~", ".")) and not re.search(r"[*?\[]", parola):
+                continue
+            if "$" in parola:
+                if slug_vero and re.search(r"/data/handoffs/\$\{?SLUG\}?(/|$)", parola):
+                    continue
+                if ".claude" not in parola.lower() and not any(dentro(parola, o) for o in orse):
+                    continue
+            interi = [os.path.join(x, os.path.expanduser(parola)) for x in basi]
+            for p in [y for x in interi for y in (glob.glob(x)[:200] if re.search(r"[*?\[]", x) else []) or [x]]:
+                vero = os.path.realpath(p)
+                # "/.claude/...": il resto di un percorso composto in uno script, come Path.home() / ".claude".
+                if not libero(vero) or vero.lower().startswith("/.claude") or (
+                        ricorsivo and any(dentro(o, vero) for o in orse)):
+                    trovati.append(p)
+    return list(dict.fromkeys(trovati))
+
+
 # --- Le voci -------------------------------------------------------------------------------------------------
 
 def specifico(evento: str, **campi) -> dict:
@@ -235,6 +366,10 @@ def giudica(dati: dict) -> "tuple[str, str]":
     contesto = "\n\n".join(r["contesto"] for r in risposte if r.get("contesto"))
     if negati:
         return "Arturo ha bloccato questa azione: " + "\n".join(negati), contesto
+    letture = letture_da_chiedere(dati)
+    if letture:
+        chiesti.append("questa azione può leggere istruzioni personali, memoria o altri progetti (%s). Quello che Codex "
+                       "legge arriva a OpenAI." % ", ".join(letture[:5]))
     return (chiedi(dati, "\n".join(dict.fromkeys(chiesti))) if chiesti else ""), contesto
 
 
@@ -259,6 +394,7 @@ def permesso(dati: dict) -> dict:
 
 
 def post(dati: dict) -> dict:
+    segna_progetto(dati)
     risposte = hub_tutti("post", dati)
     fuori: dict = {}
     contesto = "\n\n".join(r["contesto"] for r in risposte if r.get("contesto"))
