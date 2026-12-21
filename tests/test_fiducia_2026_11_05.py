@@ -989,7 +989,7 @@ VELENI = [
      "        motivo, compromesso = \"\", False\n        _ = (lavoro, tag, "),
     ("FD07", "bin/aggiornamenti.py", '.stdout.strip() != sha:\n', '.stdout.strip() == "":\n'),
     ("FD08", "bin/aggiornamenti.py", "    if numero(tag) < numero(", "    if False and numero(tag) < numero("),
-    ("FD09", "bin/aggiornamenti.py", 'aggiorna = _claude("update", NOME_PLUGIN)', 'aggiorna = _claude("list")'),
+    ("FD09", "bin/aggiornamenti.py", 'aggiorna = _claude("update", NOME_PLUGIN, *ambito)', 'aggiorna = _claude("list")'),
     ("FD10", "bin/aggiornamenti.py", 'URL_AMMESSO.fullmatch(str(sorgente.get("url")))', 'isinstance(sorgente.get("url"), str)'),
     ("FD11", "bin/aggiornamenti.py", "    estranea = voce_estranea(voce)\n    if estranea:", "    estranea = ''\n    if estranea:"),
     ("FD12", "bin/aggiornamenti.py", '    if dopo.get("gitCommitSha") != sha:\n', "    if False:\n"),
