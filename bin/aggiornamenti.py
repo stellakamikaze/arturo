@@ -1556,6 +1556,7 @@ def cmd_plugin(solo_verifica: bool = False) -> int:
         if riga:
             print(riga)
         if not solo_verifica:
+            _allinea_copie(orsa, sha)
             allinea_aggiunti(orsa)
         return 0
     if rc != 0:
@@ -1571,10 +1572,25 @@ def cmd_plugin(solo_verifica: bool = False) -> int:
         return 0
     prima = installato(orsa)
     _rinnova_lucchetto()
-    aggiorna = _claude("update", NOME_PLUGIN)
+    # Con due installazioni (utente e progetto) `claude plugin update` senza --scope aggiorna quella di progetto, e il
+    # controllo leggeva quella dell'utente ferma: "possibile compromissione" su un rilascio buono (segnalazione n. 160).
+    ambito = ("--scope", str(prima["scope"])) if prima.get("scope") else ()
+    aggiorna = _claude("update", NOME_PLUGIN, *ambito)
     if aggiorna.returncode != 0:
         return _update_fallito(orsa, prima, tag, sha, (aggiorna.stderr or aggiorna.stdout).strip()[:200])
     return _controlla_installata(orsa, prima, tag, sha)
+
+
+def _allinea_copie(orsa: Path, sha: str) -> None:
+    """Le altre installazioni di Arturo (per un progetto, di solito la cartella home) vanno allo stesso rilascio appena
+    verificato: ferme a quello di prima, partirebbero loro in quella cartella (segnalazione n. 160)."""
+    voci = (leggi(orsa / "plugins" / "installed_plugins.json").get("plugins") or {}).get(NOME_PLUGIN) or []
+    mia = installato(orsa).get("scope")
+    for ambito in sorted({str(v["scope"]) for v in voci if isinstance(v, dict) and v.get("scope") not in (None, mia)
+                          and v.get("gitCommitSha") != sha}):
+        if _claude("update", NOME_PLUGIN, "--scope", ambito).returncode != 0:
+            print(f"L'altra installazione di Arturo ({ambito}) è rimasta alla versione di prima: da un terminale, "
+                  f"claude plugin update {NOME_PLUGIN} --scope {ambito}")
 
 
 def _update_fallito(orsa: Path, prima: dict, tag: str, sha: str, errore: str) -> int:
@@ -1635,6 +1651,7 @@ def _controlla_installata(orsa: Path, prima: dict, tag: str, sha: str, rimessa: 
         print(f"APPLICATO: {tag}. Riavvia Claude Code per usarlo.")
     if impostazioni:
         print(impostazioni)
+    _allinea_copie(orsa, sha)
     allinea_aggiunti(orsa)
     return 0
 
