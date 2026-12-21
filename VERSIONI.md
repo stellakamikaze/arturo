@@ -4,6 +4,10 @@ Una versione è uno stato consegnato e usabile. Ogni versione ha il suo tag git 
 
 Questo file parte il 30/11/2026 dagli ultimi tag; le versioni prima stanno nei tag e in `NOVITA.md`.
 
+## v0.2.45 · 21/12/2026
+Un messaggio di chi mantiene Arturo si riconosce dalla firma, non dal mittente: `arturo avvisi N` scarica l'avviso citato in un'email e ne controlla la firma. Davanti a un allarme di compromissione, Arturo cerca prima un avviso firmato che lo riguardi.
+Dove: plugin firmato, tag v0.2.45 · grafica ferma alla v0.2.40
+
 ## v0.2.44 · 21/12/2026
 Con Arturo installato due volte, per la persona e per una cartella, l'aggiornamento non dà più un falso avviso di "possibile compromissione": controlla la copia che ha aggiornato e porta anche l'altra allo stesso rilascio.
 Dove: plugin firmato, tag v0.2.44 · grafica ferma alla v0.2.40
