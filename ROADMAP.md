@@ -265,6 +265,7 @@ Queste voci aspettano una scelta di chi mantiene Arturo. Il lavoro collegato par
 
 ## Uscito di recente
 
+- 21 dicembre 2026, versione 0.2.45: un'email di chi mantiene Arturo si può controllare. Cita il numero di un avviso firmato, e Arturo ne verifica la firma prima di seguirlo.
 - 21 dicembre 2026, versione 0.2.44: se hai Arturo installato due volte, l'aggiornamento non fa più scattare un falso avviso di "possibile compromissione".
 - 20 dicembre 2026, versione 0.2.43: il blocco col logo di Arturo compare solo nelle sessioni nuove, non in quelle che riprendi.
 - 19 dicembre 2026, versione 0.2.42: puoi raggruppare le cartelle dei progetti in aree, e Arturo le trova anche lì. Due workflow pronti fanno rivedere e correggere un lavoro a più agenti, quando lo chiedi tu.

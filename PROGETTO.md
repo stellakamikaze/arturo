@@ -138,7 +138,7 @@ Con: Orsa
 Fonte: `docs/fonte-task.md`
 
 ## Stato
-in costruzione · versione in uso: v0.2.44 · dove: plugin firmato su GitHub, sito arturo.stellakamikaze.org · blocca: niente · aggiornato il 21/12/2026
+in costruzione · versione in uso: v0.2.45 · dove: plugin firmato su GitHub, sito arturo.stellakamikaze.org · blocca: niente · aggiornato il 21/12/2026
 
 ## Tappe
 - versione 0.3: Arturo diventa un plugin separato dalle modifiche della persona, con le correzioni della revisione di novembre
