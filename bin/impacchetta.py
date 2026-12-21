@@ -303,6 +303,9 @@ def impacchetta(uscita: Path, versione: str) -> None:
             shutil.copytree(RADICE / c, uscita / c, ignore=IGNORA, symlinks=True)
     for s in SKILL_GRAFICA:
         shutil.rmtree(uscita / "skills" / s, ignore_errors=True)
+    # Il prototipo per Codex (#7703) esce solo con bin/impacchetta_codex.py.
+    shutil.rmtree(uscita / "tools" / "codex", ignore_errors=True)
+    (uscita / "bin" / "impacchetta_codex.py").unlink(missing_ok=True)
     for f in FILE:
         if (RADICE / f).is_file():
             (uscita / f).parent.mkdir(parents=True, exist_ok=True)
