@@ -704,6 +704,7 @@ COMANDI = {
     "fascicolo": ("fascicolo", "il contesto di un progetto in una cartella di file di testo, per un collega o un'altra IA: esporta, importa (con le guardie sui testi altrui)"),
     "riporto": ("riporti", "i rami che /fine ha chiuso da dentro un worktree e che /inizio riporta: segna RAMO, elenco"),
     "avvio": ("avvio", "tutto l'avvio di /inizio in una chiamata: sync, contesto, pull, altre sessioni, ultimo handoff, istruzioni del caso"),
+    "chiusura": ("chiusura", "/fine in due chiamate: prepara (file, git, todo, proposte, istruzioni del caso) e chiudi HANDOFF (gate, avvisi, salvataggio)"),
     "contesto": ("contesto", "il contesto di un progetto in una chiamata: git, handoff, todo, scadenze (/inizio)"),
     "apertura": ("apertura", "le letture di contorno dell'avvio insieme: todo di generale, git log, pannello"),
     "ripartenza": ("ripartenza", "la ripartenza di /inizio come dati, per la checklist di Volta: scrivi (JSON su stdin)"),

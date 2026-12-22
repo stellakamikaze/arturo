@@ -1,7 +1,7 @@
 # La coda di /fine: i passi, le uscite e i casi
 
-`/fine` legge questo file nella FASE 9 quando la coda (`bin/fine-coda.py`) esce con un codice diverso da 0 o
-non è chiara, se stampa `SKILL TUE NON SALVATE`, `FILE TUOI NON SALVATI` o `SEGRETO`, o se la persona ha
+`arturo chiusura chiudi` stampa questo file quando la coda (`bin/fine-coda.py`) esce con un codice diverso da 0 o
+se stampa `SKILL TUE NON SALVATE`, `FILE TUOI NON SALVATI` o `SEGRETO`, o se la persona ha
 `~/.claude/personale/fine-coda.py` (le sue aggiunte). Dal 5/12/2026 le uscite stanno qui e non in
 `commands/fine.md`, per tenere il comando sotto i 20 KB.
 
@@ -34,10 +34,10 @@ Rilancia quel comando fuori dal sandbox e dillo nella chiusura.
 
 1. Si ferma se `~/.claude` è a metà di un rebase o se `hooks/controlla-config.py` la trova rotta: una
    config rotta committata arriverebbe su tutte le macchine.
-2. Ripete il gate della FASE 5. Senza handoff della sessione salta gate, retention e indice e fa solo il
+2. Ripete il gate dell'handoff. Senza handoff della sessione salta gate, retention e indice e fa solo il
    sync della config. In rotazione (`--leggero` o `--rotazione`) si ferma anche se l'handoff chiede alla
    persona `/clear` e `/inizio`: in rotazione li fa il tool `ruota`. Con `ARTURO_ROTAZIONE=0` tace.
-3. Sposta nel cestino i file del dry-run della FASE 6 e rigenera l'indice.
+3. Sposta nel cestino gli handoff che `arturo chiusura prepara` ha mostrato in uscita e rigenera l'indice.
 4. Aggiunge al commit i file di Arturo e gli handoff. CLAUDE.md, `personale/`, todo e memoria entrano
    solo se il remote della config risulta privato a `gh`. Mai lucchetti, log delle letture della
    memoria, copie `.bak-*` e indice della memoria. Verso un remote non privato, nelle cartelle di Arturo

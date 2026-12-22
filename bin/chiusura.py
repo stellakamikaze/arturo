@@ -1,0 +1,439 @@
+#!/usr/bin/env python3
+"""arturo chiusura: /fine in due chiamate, una che prepara e una che chiude (#7750, 22/12/2026).
+
+Prima /fine faceva lanciare una ventina di comandi, e ogni comando rilegge tutto il contesto della conversazione.
+Qui girano i passi che non chiedono giudizio. Il giudizio (destino dei file, commit, todo, handoff, memoria) sta fra
+le due chiamate, in shared/fine-completo.md o in shared/fine-rotazione.md, che la prima chiamata stampa.
+
+Uso:
+  arturo chiusura prepara [PROGETTO] [--rotazione] [--full] [--filone NOME]
+  arturo chiusura chiudi HANDOFF [--leggero | --rotazione] [--avvisati] [-- argomenti per personale/fine-coda.py]
+  arturo chiusura chiudi --vuota        niente handoff: solo il sync della config (uscita breve)
+
+prepara, nell'ordine:
+  1. bin/prova.py --elimina: una sessione di prova finisce qui;
+  2. progetto, cartella, git, identità, marcatori di conflitto, commit dopo l'ultimo handoff;
+  3. insieme: inventario dei file, validate del codice non salvato, todo aperti, correzioni della sessione e, nel fine
+     completo, modifiche a mano, proposte e igiene della memoria;
+  4. il file dell'handoff: il nome prenotato, il salvataggio automatico assorbito, in rotazione quello di oggi;
+  5. gli handoff che usciranno, in sola lettura;
+  6. ISTRUZIONI PER QUESTA CHIUSURA: il testo del fine completo o leggero, e i soli file dei casi di oggi.
+Con --rotazione il fine è leggero, salvo una volta al giorno dalle 18, quando diventa completo.
+
+chiudi, nell'ordine: la tabella "## Task Pendenti" dai todo aperti, se l'handoff non ce l'ha; il gate; gli avvisi alle
+altre sessioni; bin/fine-coda.py; nel fine completo le note da annunciare e la domanda della settimana.
+
+Exit di prepara: 0 pronto · 3 uso sbagliato. Exit di chiudi: quelli di bin/fine-coda.py (0 fatto, 1 gate rosso, 5 uso
+sbagliato...) · 2 handoff assente o archivio dei todo illeggibile · 10 ci sono sessioni da avvisare, niente è partito.
+Solo libreria standard, Python 3.8 o successivo. Banco: tests/test_chiusura.py.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+import re
+import shutil
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+QUI = Path(os.path.realpath(__file__)).parent
+sys.path.insert(0, str(QUI))
+import contesto as cx  # noqa: E402
+import handoff_profilo as hp  # noqa: E402
+import todo_store as ts  # noqa: E402
+from avvio import arturo, dentro, git, lancia  # noqa: E402
+from radici import scrivi_atomico  # noqa: E402 - contesto.py mette hooks/ nel percorso
+
+SHARED = QUI.parent / "shared"
+TETTO = 28500  # oltre 30.000 caratteri Claude Code mette l'uscita in un file, e leggerla costa un giro in più
+SEGNO_COMPLETO = ".ultimo-fine-completo"  # lo scrive bin/fine-coda.py
+SALVATO_AUTO = "- Salvato: in automatico"  # la marca di bin/salva-automatico.py
+ORA_COMPLETO = 18
+MAX_VOCI = 40  # righe per elenco
+CODICE = {".py", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".sh", ".swift", ".cs", ".go", ".rs", ".java", ".rb",
+          ".php", ".vue", ".svelte", ".astro", ".css", ".scss", ".html", ".sql"}
+LIMITE_VALIDATE = 240
+VALIDATE = {0: "VERDE", 1: "ROSSO", 2: "INCONCLUSIVO, non vale come verde", 124: "non finito in tempo, non vale come verde"}
+CHI = {"io": "Claude", "decidi": "Decidi tu"}
+# Le righe della coda che hanno una spiegazione in shared/fine-coda-casi.md anche con uscita 0.
+SEGNI_CODA = ("SKILL TUE NON SALVATE", "FILE TUOI NON SALVATI", "SEGRETO")
+
+
+def stampa(righe: list) -> None:
+    print("\n".join(righe).rstrip() + "\n", flush=True)
+
+
+def python(nome: str, *argomenti: str, **altro) -> tuple:
+    return lancia([sys.executable, str(QUI / nome), *argomenti], **altro)
+
+
+def testo_di(nome: str) -> str:
+    """Un file di shared/, coi percorsi del codice scritti per intero: Read non conosce $ARTURO_CODICE."""
+    try:
+        testo = (SHARED / nome).read_text(encoding="utf-8")
+    except OSError:
+        return ""
+    return testo.replace("$ARTURO_CODICE", QUI.parent.as_posix()).strip()
+
+
+def accorcia(righe: list, massimo: int = MAX_VOCI) -> list:
+    return righe if len(righe) <= massimo else [*righe[:massimo], f"  … e altri {len(righe) - massimo}"]
+
+
+# --- prepara: il progetto --------------------------------------------------------------------------
+
+def comune(cartella: Path) -> str:
+    """La cartella .git che tutti i worktree di un repository hanno in comune, o ""."""
+    codice, testo = git(cartella, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    return os.path.realpath(testo) if codice == 0 else ""
+
+
+def modificati(lavoro: Path) -> list:
+    """I percorsi di git status, uno per file: quelli tolti restano fuori."""
+    codice, testo = git(lavoro, "-c", "core.quotePath=false", "status", "--porcelain", "-uall")
+    voci = [r for r in testo.splitlines() if len(r) > 3] if codice == 0 else []
+    return [r[3:].split(" -> ")[-1].strip('"') for r in voci if "D" not in r[:2]]
+
+
+def con_conflitti(lavoro: Path, file: list) -> list:
+    """I file coi marcatori <<<<<<< e >>>>>>> insieme: una riga di soli ======= è anche un titolo Markdown."""
+    fuori = []
+    for nome in file:
+        f = lavoro / nome
+        try:
+            testo = f.read_text(encoding="utf-8") if f.stat().st_size < 2_000_000 else ""
+        except (OSError, ValueError):
+            continue
+        if re.search(r"(?m)^<<<<<<< ", testo) and re.search(r"(?m)^>>>>>>> ", testo):
+            fuori.append(nome)
+    return fuori
+
+
+def stato_git(lavoro: Path, dal: str) -> tuple:
+    """(righe, file modificati, commit dopo l'ultimo handoff, True se è un worktree)."""
+    if git(lavoro, "rev-parse", "--git-dir")[0] != 0:
+        return ["GIT", "  nessun repository: se la cartella ha file da salvare, crealo (FASE 2)"], [], [], False
+    ramo = git(lavoro, "branch", "--show-current")[1] or "nessun ramo"
+    cartelle = git(lavoro, "rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir")[1].splitlines()
+    worktree = len(cartelle) == 2 and cartelle[0] != cartelle[1]
+    codice, storia = git(lavoro, "log", "--format=%h %s", *([f"--since={dal}"] if dal else ["-20"]))
+    commit = storia.splitlines() if codice == 0 else []
+    stato = git(lavoro, "-c", "core.quotePath=false", "status", "--short")[1].splitlines()
+    file = modificati(lavoro)
+    righe = ["GIT", f"  ramo: {ramo}{' (worktree)' if worktree else ''}",
+             f"  commit {'dopo l’ultimo handoff' if dal else 'recenti'}: {len(commit) or 'nessuno'}",
+             *accorcia([f"    {c}" for c in commit], 12),
+             "  da salvare: " + ("niente" if not stato else ""), *accorcia([f"    {r}" for r in stato])]
+    if file:
+        codice, detto = lancia([shutil.which("bash") or "bash", (QUI / "identita-git.sh").as_posix(), "."], cwd=lavoro)
+        righe += [f"  {r}" for r in detto.splitlines()]
+        rotti = con_conflitti(lavoro, file)
+        if rotti:
+            righe.append(f"  MARCATORI DI CONFLITTO in {', '.join(rotti)}: risolvi prima del commit")
+    return righe, file, commit, worktree
+
+
+def validate(lavoro: Path, file: list) -> list:
+    """Il validate del codice non ancora salvato. Con soli testi non parte."""
+    if not any(Path(f).suffix.lower() in CODICE for f in file):
+        return []
+    codice, testo = lancia([shutil.which("bash") or "bash", (QUI / "validation-gate-lang.sh").as_posix(), "--mode", "quick",
+                            "--dir", str(lavoro)], cwd=lavoro, limite=LIMITE_VALIDATE)
+    righe = testo.splitlines()
+    coda = righe[-25:] if codice == 1 else [r for r in righe if "[WARN]" in r][:8]
+    return ["", f"VALIDATE DEL CODICE: {VALIDATE.get(codice, f'uscita {codice}, non vale come verde')}", *[f"  {r}" for r in coda]]
+
+
+def inventario() -> tuple:
+    """(righe, True se la sessione non ha prodotto niente)."""
+    codice, testo = python("inventario-sessione.py", "--json", limite=150)
+    try:
+        inv = json.loads(testo[testo.index("{"):]) if codice == 0 else None
+    except ValueError:
+        inv = None
+    if inv is None:
+        return ["", f"INVENTARIO non riuscito (rc={codice}): ricostruisci l'elenco dei file dalla conversazione e dillo nella "
+                "chiusura", f"  {testo[-200:]}"], False
+    casa = str(Path.home())
+
+    def corto(p: str) -> str:
+        return "~" + p[len(casa):] if p.startswith(casa + os.sep) else p
+    voci = [f"  {f['destino']} · {corto(f['path'])} · {'SI PERDE AL RIAVVIO · ' if f['volatile'] else ''}{f['motivo']}"
+            for f in inv["file"]]
+    voci += [f"  {o['destino']} · online: {o['tipo']} {o['id'] or ''} · {o['motivo']}" for o in inv["online"]]
+    spariti = [f"  {corto(s['path'])} ({s['nota']})" for s in inv["spariti"]]
+    righe = ["", f"INVENTARIO: {len(voci)} voci, col destino proposto", *accorcia(voci)]
+    righe += [f"SPARITI: {len(spariti)}", *accorcia(spariti, 8)] if spariti else []
+    if inv.get("skill"):
+        righe.append(f"SKILL IN USO: {inv['skill']} (uno script riusabile va nella sua cartella)")
+    return righe, not voci
+
+
+def proposte(lavoro: Path | None, completo: bool) -> tuple:
+    """(righe, file dei casi) di igiene, correzioni che tornano e Scoperta. Il fine leggero salva solo le modifiche a
+    mano dall'impronta di /inizio, che la Scoperta legge dopo."""
+    righe, casi = [], []
+    arturo("scoperta", "confronta", cwd=lavoro)
+    if not completo:
+        return righe, casi
+    codice, testo = arturo("memoria", "igiene", "--se-dovuta", cwd=lavoro)
+    if codice == 0:
+        righe += ["", testo]
+    codice, testo = arturo("correzione", "ripetute", cwd=lavoro)
+    if codice == 0:
+        righe += ["", "CORREZIONI CHE TORNANO", testo]
+        casi.append("fine-correzioni.md")
+    else:
+        codice, testo = arturo("scoperta", "proponi", cwd=lavoro)
+        if codice == 0:
+            righe += ["", testo]
+            casi.append("fine-scoperta.md")
+    return righe, casi
+
+
+# --- prepara: l'handoff ----------------------------------------------------------------------------
+
+def file_handoff(cartella: Path, slug: str, rotazione: bool, filone: str) -> tuple:
+    """(percorso, righe): il file dove questa sessione scrive il suo handoff."""
+    cartella.mkdir(parents=True, exist_ok=True)
+    if rotazione:
+        detto = python("fine-assorbi.py", "--rotazione", "--slug", slug, "--filone", filone, "--cartella", str(cartella))[1]
+        if detto.startswith("RISCRIVI: "):
+            f = Path(detto.splitlines()[0][len("RISCRIVI: "):])
+            return f, [f"HANDOFF: {f}", "  è la rotazione di oggi di questo filone: leggilo con Read, tieni decisioni e vicoli "
+                       "ciechi che valgono ancora, aggiorna la riga Sessione e riscrivilo"]
+    codice, nome = python("handoff-nome.py", "--prenota", str(cartella))
+    f = cartella / (nome if codice == 0 and nome.startswith("HANDOFF_") else f"HANDOFF_{dt.datetime.now():%Y-%m-%d_%H-%M}.md")
+    if f.exists():
+        return f, [f"HANDOFF: {f}", "  c'è già ed è di questa sessione: leggilo con Read, poi riscrivilo"]
+    righe = [f"HANDOFF: {f}"]
+    ultimo = max(cartella.glob("HANDOFF_*.md"), key=lambda p: p.name, default=None)
+    if ultimo and SALVATO_AUTO in ultimo.read_text(encoding="utf-8", errors="replace").splitlines():
+        detto = python("fine-assorbi.py", "--handoff", str(ultimo), "--slug", slug, "--verso", str(f))[1]
+        righe.append(f"  {detto}")
+        righe.append("  è il salvataggio automatico di una sessione chiusa senza /fine: leggilo e porta nell'handoff richieste, "
+                     "ultima risposta e lavoro aperto che valgono ancora"
+                     + ("" if detto.startswith("ASSORBITO") else ". Quel file resta com'è"))
+    return f, righe
+
+
+def intestazione(slug: str, cartella: Path | None, lavoro: Path | None, rotazione: bool) -> list:
+    ramo = f"Branch: {git(lavoro, 'branch', '--show-current')[1] or 'nessuno'}" if lavoro else "Cartella: nessuna"
+    righe = ["INTESTAZIONE (copiala sotto ## Progetto)", f"- Nome: {slug} / {ramo} / Status: in progress|completato|bloccato",
+             f"- Sessione: {os.environ.get('CLAUDE_CODE_SESSION_ID', '')}"]
+    return righe + ([f"- Rotazione: {dt.date.today().isoformat()}"] if rotazione else [])
+
+
+def in_uscita(slug: str, nuovo: Path) -> tuple:
+    """(righe, True se qualcosa esce). Il conto si fa come se il nuovo handoff ci fosse già: la coda sposta solo ciò
+    che questo elenco ha mostrato, e senza il -1 lo store ne terrebbe sempre uno in più."""
+    codice, testo = python("handoff-retention.py", slug, *([] if nuovo.exists() else ["--keep", "4"]))
+    return (["", "HANDOFF IN USCITA", testo], True) if codice == 0 and "=== IN USCITA" in testo else ([], False)
+
+
+# --- prepara ---------------------------------------------------------------------------------------
+
+def istruzioni(principale: str, casi: list, spazio: int) -> list:
+    """Il testo del fine e, finché c'è posto, i file dei casi di oggi. Uno che non ci sta si dà col percorso."""
+    righe = ["ISTRUZIONI PER QUESTA CHIUSURA", "", principale]
+    spazio -= len(principale)
+    for nome in dict.fromkeys(casi):
+        testo = testo_di(nome)
+        if testo and len(testo) < spazio:
+            righe += ["", testo]
+            spazio -= len(testo)
+        else:
+            righe += ["", f"Leggi anche {(SHARED / nome).as_posix()}"]
+    return righe
+
+
+def prepara(argv: list) -> int:
+    nome, filone, resto = "", "", list(argv)
+    if "--filone" in resto:
+        i = resto.index("--filone")
+        filone = resto[i + 1] if i + 1 < len(resto) else ""
+        del resto[i:i + 2]
+    vuole_rotazione, full = "--rotazione" in resto, "--full" in resto
+    liberi = [a for a in resto if a not in ("--rotazione", "--full")]
+    if any(a.startswith("-") for a in liberi) or len(liberi) > 1:
+        print("uso: arturo chiusura prepara [PROGETTO] [--rotazione] [--full] [--filone NOME]", file=sys.stderr)
+        return 3
+    nome = liberi[0] if liberi else ""
+
+    codice, testo = python("prova.py", "--elimina")
+    if codice == 0:
+        stampa([testo, "", "ISTRUZIONI PER QUESTA CHIUSURA", "È una sessione di prova: niente fasi, chiudi con la riga qui sopra."])
+        return 0
+
+    slug, cartella, _, contenitore = cx.identifica(nome)
+    qui = Path.cwd()
+    if contenitore or (cartella and cartella.resolve() == Path.home().resolve()):
+        slug, cartella = "", None
+    lavoro = cartella
+    if cartella and (not nome or dentro(str(qui), cartella) or comune(qui) == comune(cartella) != ""):
+        lavoro = Path(git(qui, "rev-parse", "--show-toplevel")[1]) if comune(qui) else cartella  # da un worktree resta il worktree
+    hdir = cx.cartella_handoff(slug) if slug else None
+    precedenti = cx.handoff_di(slug) if slug else []
+    completo = not vuole_rotazione
+    if vuole_rotazione and dt.datetime.now().hour >= ORA_COMPLETO:
+        segno = hdir / SEGNO_COMPLETO if hdir else None
+        completo = not (segno and segno.is_file() and segno.read_text(encoding="utf-8").strip() == dt.date.today().isoformat())
+
+    casi, scritti = [], []
+
+    def esce(righe: list) -> None:
+        scritti.append(sum(len(r) + 1 for r in righe))
+        stampa(righe)
+
+    righe = [f"PROGETTO {slug or 'nessuno'}", f"cartella: {lavoro or 'nessuna'}"]
+    if nome and slug and not cx.esiste(slug):
+        righe.append(f'NOME NUOVO: "{slug}" non era ancora un progetto. Se è un refuso rilancia col nome giusto')
+    file, commit, worktree = [], [], False
+    if lavoro:
+        altre, file, commit, worktree = stato_git(lavoro, f"{precedenti[0][1]} {precedenti[0][2]}" if precedenti else "")
+        righe += altre
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        inv = pool.submit(inventario)
+        val = pool.submit(validate, lavoro, file) if lavoro else None
+        todo = pool.submit(arturo, "todo", "--progetto", slug, cwd=lavoro) if slug else None
+        corr = pool.submit(arturo, "correzione", "elenco")
+        prop = pool.submit(proposte, lavoro, completo)
+        fatto, vuoto = inv.result()
+        righe += [*fatto, *(val.result() if val else [])]
+        if todo:
+            righe += ["", "TODO APERTI DEL PROGETTO", todo.result()[1] or "  nessuno"]
+        if "Nessuna correzione" not in corr.result()[1]:
+            righe += ["", "CORREZIONI DELLA SESSIONE", corr.result()[1]]
+        altre, dei_casi = prop.result()
+    esce(righe)
+
+    if vuoto and not file and (not lavoro or not commit):
+        esce(["SESSIONE VUOTA? L'inventario è vuoto e non c'è niente da salvare. Se la sessione non ha todo nuovi né punti "
+              "pendenti, e non ha aperto un lavoro che riprende nei giorni dopo, fai solo questo: lancia",
+              f'  python3 "{(QUI / "arturo").as_posix()}" chiusura chiudi --vuota',
+              'e chiudi con "Non c\'era niente da salvare". Altrimenti segui le istruzioni.'])
+
+    comando = f'python3 "{(QUI / "arturo").as_posix()}" chiusura chiudi'
+    opzione = "" if not vuole_rotazione else " --rotazione" if completo else " --leggero"
+    if slug:
+        f, righe = file_handoff(hdir, hdir.name, vuole_rotazione, filone)
+        righe += intestazione(slug, cartella, lavoro, vuole_rotazione)
+        if not hp.vero(hp.carica()["archivio"]) or ts.comando_fonte():
+            righe.append("TASK PENDENTI: i todo stanno in una fonte tua, la sezione ## Task Pendenti la scrivi tu")
+        righe.append(f'PER CHIUDERE: {comando} "{f}"{opzione}')
+        if completo:
+            uscite, qualcosa = in_uscita(hdir.name, f)
+            righe += uscite
+            casi += ["fine-retention.md"] if qualcosa else []
+        esce(righe)
+    else:
+        casi.append("fine-senza-progetto.md")
+    casi += ["fine-worktree.md"] if worktree else []
+    casi += dei_casi + (["fine-opzionali.md"] if full else [])
+    if altre:
+        esce(altre)
+
+    if completo:
+        principale = testo_di("fine-completo.md")
+        if vuole_rotazione:
+            principale += "\n\n## La rotazione" + testo_di("fine-rotazione.md").partition("\n## La rotazione")[2]
+    else:
+        principale = testo_di("fine-rotazione.md")
+    stampa(istruzioni(principale, casi, TETTO - sum(scritti)))
+    return 0
+
+
+# --- chiudi ----------------------------------------------------------------------------------------
+
+def cella(testo: str) -> str:
+    return " ".join(testo.split()).replace("|", "\\|")
+
+
+def con_i_todo(testo: str, slug: str) -> str:
+    """L'handoff con la tabella dei todo aperti del progetto. Quella che Claude ha scritto da sé resta."""
+    if re.search(r"(?mi)^##?[ \t]*task[ \t]+pendenti", testo):
+        return testo
+    todo = [t for t in ts.carica()[0].values() if cx.slug(t["progetto"]) == cx.slug(slug) and t["stato"] in ts.APERTI]
+    righe = ["## Task Pendenti"]
+    if todo:
+        righe += ["", "| ID | Progetto | Priorità | Task | Status | Descrizione | Chi |", "|----|----------|----------|------|--------|-------------|-----|"]
+        for t in sorted(todo, key=lambda t: t["id"]):
+            nota = t["note"][-1]["testo"] if t["note"] else t["motivo"] or t["perche"] or "Nessuna nota: basta il titolo"
+            chi = CHI.get(t["chi"]) or f"Tu: {cella(t['perche']) or 'come dice il titolo'}"
+            righe.append(f"| #{t['id']} | {cella(t['progetto'])} | {t['priorita']} | {cella(t['titolo'])} | {t['stato']} | {cella(nota)} | {chi} |")
+    else:
+        righe.append("Nessun task pendente.")
+    blocco = "\n".join(righe) + "\n\n"
+    m = re.search(r"(?m)^## (?:In sospeso|Note in attesa del sì|Idee)", testo)
+    return testo[:m.start()] + blocco + testo[m.start():] if m else testo.rstrip() + "\n\n" + blocco
+
+
+def spiegazione(perche: str) -> list:
+    return ["", f"ISTRUZIONI: {perche}", testo_di("fine-coda-casi.md")]
+
+
+def chiudi(argv: list) -> int:
+    suoi = argv[argv.index("--"):] if "--" in argv else []
+    propri = argv[:argv.index("--")] if "--" in argv else list(argv)
+    opzioni = {a for a in propri if a.startswith("--")}
+    liberi = [a for a in propri if not a.startswith("--")]
+    vuota = "--vuota" in opzioni
+    if opzioni - {"--vuota", "--leggero", "--rotazione", "--avvisati"} or len(liberi) != (0 if vuota else 1):
+        print("uso: arturo chiusura chiudi HANDOFF [--leggero | --rotazione] [--avvisati] | --vuota", file=sys.stderr)
+        return 5
+    completo = not vuota and not opzioni & {"--leggero", "--rotazione"}
+    coda = []
+    if not vuota:
+        f = Path(liberi[0]).expanduser()
+        if not f.is_file():
+            print(f"chiusura: l'handoff non c'è: {f}. Scrivilo con Write, poi rilancia.", file=sys.stderr)
+            return 2
+        testo = f.read_text(encoding="utf-8", errors="replace")
+        if hp.vero(hp.carica()["archivio"]) and not ts.comando_fonte():
+            m = re.search(r"(?m)^- Nome:[ \t]*([^/\n]+)", testo)
+            nuovo = con_i_todo(testo, m.group(1).strip() if m else f.parent.name)
+            if nuovo != testo:
+                scrivi_atomico(f, nuovo)
+        codice, detto = lancia([shutil.which("bash") or "bash", (QUI / "handoff-gate.sh").as_posix(), str(f)])
+        if codice != 0:
+            stampa([detto, "", "ISTRUZIONI: correggi solo le righe nominate, nell'handoff e nell'archivio dei todo, poi rilancia "
+                    f"questo comando. Le regole della tabella stanno in {(SHARED / 'fine-handoff.md').as_posix()}. Niente è stato salvato."])
+            return codice
+        coda = ["--handoff", str(f), *sorted(opzioni & {"--leggero", "--rotazione"})]
+    if "--avvisati" not in opzioni:
+        codice, detto = python("fine-coda.py", "--avvisi", limite=180)
+        if codice == 0:
+            stampa([detto, "", "ISTRUZIONI: per ogni riga AVVISA manda un SendMessage a quella sessione, col nome di ListAgents e i "
+                    "file della riga (#6275). Poi rilancia questo comando con --avvisati. Niente è stato salvato."])
+            return 10
+    codice, detto = python("fine-coda.py", *coda, *suoi, limite=590)
+    stampa([detto, f"rc della coda: {codice}"])
+    if codice != 0 or any(s in detto for s in SEGNI_CODA):
+        stampa(spiegazione("cerca qui sotto l'uscita o la riga della coda, sistema e rilancia questo comando."))
+    if completo and codice in (0, 3, 9):
+        fatto, detto = arturo("memoria", "ricordate", "--annuncia")
+        if fatto == 0:
+            stampa(["DA METTERE NELLA CHIUSURA, com'è, prima della riga finale:", detto])
+        fatto, detto = arturo("segnala", "chiedi")
+        if fatto == 0:
+            stampa(["DOMANDA DELLA SETTIMANA, in fondo alla chiusura: \"In questi giorni Arturo ti ha fatto perdere tempo, o c'è una "
+                    "cosa che vorresti facesse?\" Se racconta, segui /segnala. Se non la vuole più: arturo segnala basta"])
+    return codice
+
+
+def main(argv: list) -> int:
+    if argv and argv[0] == "prepara":
+        return prepara(argv[1:])
+    if argv and argv[0] == "chiudi":
+        return chiudi(argv[1:])
+    print(__doc__)
+    return 0 if argv and argv[0] in ("-h", "--help", "aiuto", "help") else 3
+
+
+if __name__ == "__main__":
+    for flusso in (sys.stdin, sys.stdout, sys.stderr):  # su Windows la pipe è in cp1252
+        if hasattr(flusso, "reconfigure"):
+            flusso.reconfigure(encoding="utf-8", errors="replace")
+    raise SystemExit(main(sys.argv[1:]))

@@ -173,7 +173,7 @@ function controlla(riga,    n, c, id, num, chi, cat) {
       if (chi !~ ("^(" chire ")$"))
         rosso("riga " NR ": Chi \"" chi "\" non è fra i valori di handoff-gate.local")
     } else {
-      # Le forme per la persona (/fine FASE 4) valgono la categoria che nominano.
+      # Le forme per la persona (/fine) valgono la categoria che nominano.
       cat = chi
       if (chi == "Claude") cat = "io"
       else if (chi == "Decidi tu") cat = "decidi"

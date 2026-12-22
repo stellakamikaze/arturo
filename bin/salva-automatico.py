@@ -5,7 +5,7 @@ Lo lancia hooks/session-end.sh alla chiusura, in background e senza modello, col
 (session_id, transcript_path, cwd, reason). Se la sessione non ha fatto /fine, legge il transcript e scrive
 in ~/.claude/data/handoffs/<slug>/ un handoff col nome solito (HANDOFF_<AAAA-MM-GG>_<HH-MM>.md) e la riga
 "- Salvato: in automatico". Il nome solito serve: /inizio, la retention e l'indice lo contano come un handoff
-normale, e il primo /fine vero lo riscrive al posto suo (commands/fine.md, FASE 4).
+normale, e il primo /fine vero lo riscrive al posto suo (bin/chiusura.py).
 
 Cosa entra: le ultime richieste della persona, l'ultima risposta di Arturo (testa e coda), i file scritti (come
 inventario-sessione.py), il lavoro aperto della sessione (TodoWrite, TaskCreate e TaskUpdate), branch e ultimo
@@ -431,7 +431,7 @@ def componi(s: str, cartella: Path | None, sid: str, quando: dt.datetime, richie
         out += ["## Lavoro aperto nella sessione"] + [f"- {a}" for a in aperti]
     if correzioni:
         out += ["## Correzioni",
-                "Dette dalla persona nella sessione. Il prossimo /fine (FASE 8) decide dove vanno: nella skill "
+                "Dette dalla persona nella sessione. Il prossimo /fine (FASE 4) decide dove vanno: nella skill "
                 "fra parentesi quadre, nel CLAUDE.md o in memoria."] + [f"{n}. {c}" for n, c in enumerate(correzioni, 1)]
     out += ["## Task Pendenti",
             "Nessun task pendente nuovo: il salvataggio automatico non crea todo. I todo aperti restano "

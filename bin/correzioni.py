@@ -27,7 +27,7 @@ che gli hook ricevono come session_id. Un file per sessione in ~/.claude/data/co
 dopo 14 giorni. Sta in data/ perché il sandbox dei comandi lascia scrivere solo lì (segnalazione n. 88).
 Fino al 18/11/2026 stava in cache/correzioni/: quei file hanno più di 14 giorni, e scrivi() toglie anche
 loro (revisione del 4/12/2026). /clear apre una sessione nuova e parte senza correzioni. Una correzione che vale
-sempre va nel CLAUDE.md o in memoria con /fine (FASE 8). Solo libreria standard, Python 3.8 o
+sempre va nel CLAUDE.md o in memoria con /fine (FASE 4). Solo libreria standard, Python 3.8 o
 successivo.
 """
 from __future__ import annotations
@@ -212,7 +212,7 @@ def main(argv: list) -> int:
         if altre >= RIPETUTA:
             print(f"RIPETUTA: la stessa correzione è già venuta in {altre} altre sessioni degli ultimi {GIORNI} "
                   "giorni. Proponi alla persona di renderla una regola fissa: nelle sue istruzioni personali, in "
-                  "memoria o nella skill che la riguarda. La scrive il prossimo /fine (FASE 8), dopo il suo sì.")
+                  "memoria o nella skill che la riguarda. La scrive il prossimo /fine (FASE 4), dopo il suo sì.")
         return 0
     if verbo == "togli":
         try:

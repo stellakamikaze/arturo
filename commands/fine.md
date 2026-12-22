@@ -8,31 +8,23 @@ ruolo: chiudere la sessione o un compito con commit, handoff e todo
 
 # Fine sessione
 
-Argomenti e note della persona: **$ARGUMENTS**. Con `--full`, o quando la loro condizione è vera, applica
-anche gli opzionali in fondo. `salva` dà il sì alle note rimaste in `## Note in attesa del sì` di handoff
-vecchi, tranne il `CLAUDE.md` personale: le note nuove si salvano già da sole (FASE 8).
+Argomenti e note della persona: **$ARGUMENTS**. `salva` dà il sì alle note rimaste in `## Note in attesa del sì` di
+handoff vecchi, tranne il `CLAUDE.md` personale. Il `/fine` scritto dalla persona è sempre completo e non ruota.
 
-Tre regole per tutte le fasi:
 - **Dentro /fine non si sviluppa.** Un gap, un fix o un test rosso diventa un todo con un numero.
 - **/fine si può rilanciare senza danni.** L'handoff si riscrive, un todo che c'è non si ricrea, un commit vuoto non parte.
 - **Un destino incerto non ferma la chiusura.** Il file resta dov'è e l'handoff dice dove sta.
+- **Sessione già chiusa.** Se dopo l'ultimo /fine riuscito non è arrivato nessun messaggio, chiudi con "Sessione già chiusa
+  alle HH:MM, niente di nuovo da salvare". `--forza` fa ripartire le fasi.
 
-**Sessione già chiusa.** Se dopo l'ultimo /fine riuscito di questa sessione non è arrivato nessun messaggio,
-non rifare le fasi: chiudi con "Sessione già chiusa alle HH:MM, niente di nuovo da salvare". `--forza` fa
-ripartire le fasi.
+## FASE 0: La chiamata che prepara
 
-## Modo rotazione (`--rotazione`)
+```bash
+python3 ~/.claude/bin/arturo chiusura prepara; echo "rc=$?"
+```
 
-Segui `~/.claude/shared/fine-rotazione.md`. Senza `--rotazione` non leggerlo.
-Il `/fine` scritto dalla persona è sempre completo e non ruota.
+Aggiungi `--rotazione` o `--full` se stanno negli argomenti, `--filone "<nome>"` in rotazione se il progetto ha più filoni,
+e il nome del progetto se la sessione ha lavorato in un'altra cartella. Dai al tool `timeout: 600000`.
 
-## FASE 0 · Sessione di prova
-
-Prima di tutto lancia `python3 ~/.claude/bin/prova.py --elimina; echo "rc=$?"`. Con `rc=0` la sessione è
-di prova (nome dato con `--name` o `/rename`): salta tutte le fasi e chiudi con la riga che stampa. Con `rc=1` o `rc=2` prosegui.
-
-## Le fasi
-
-Leggi per intero un solo file e seguilo:
-- senza `--rotazione`: `~/.claude/shared/fine-completo.md`;
-- con `--rotazione`: `~/.claude/shared/fine-rotazione.md`, che dice quando serve il completo.
+Fa insieme inventario dei file, git, validate, todo, nome dell'handoff, proposte. Non rilanciare quei passi. L'uscita finisce
+con `ISTRUZIONI PER QUESTA CHIUSURA`: sono parte di questo comando, seguile fino in fondo.

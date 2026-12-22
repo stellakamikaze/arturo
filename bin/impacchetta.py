@@ -74,7 +74,7 @@ RELATIVO = re.compile(r"(?<![\w/~$}.-])`(?:shared|docs)/[\w.-]")
 METODO = 'bash "${CLAUDE_PLUGIN_ROOT}/hooks/metodo.sh"'
 MATCHER_METODO = "startup|clear|compact"
 # I comandi che lancia anche Claude, come nel clone: /fine --rotazione dopo l'avviso del contesto (commands/fine.md),
-# /segnala da /fine FASE 10, /diagnosi da /inizio FASE 6, /creaskill dal metodo, dall'intervista e da /setup
+# /segnala da /fine FASE 4, /diagnosi da /inizio FASE 6, /creaskill dal metodo, dall'intervista e da /setup
 # FASE 10 (21/11/2026, #6277), /voce dallo spazio voce, da humanizer e da /setup FASE 10
 # (27/11/2026, #6815). Gli altri li lancia solo la persona (review del 7/11/2026, finding 74: con
 # disable-model-invocation il giro della rotazione col plugin non partiva).
