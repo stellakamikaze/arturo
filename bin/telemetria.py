@@ -231,7 +231,7 @@ TAG_RILASCIO = ("v[0-9]*.[0-9]*.[0-9]*", "v[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9]
 
 AIUTO = f"""arturo telemetria: gli eventi d'uso che Arturo manda a chi lo mantiene, per migliorarsi.
 
-  stato          accesa o spenta, e perché
+  stato          accesa o spenta, e perché (con --json solo se gli eventi partono: lo legge Volta)
   mostra         l'id di questa installazione e gli eventi in coda, così come partono
   spegni         la spegne e svuota la coda (anche il no alla domanda di /setup)
   accendi        la riaccende (anche il sì alla domanda di /setup)
@@ -452,6 +452,18 @@ def _setup_di_prima():
     righe = r.stdout.split()
     nata = righe[-1][len("HEAD@{"):-1] if righe and righe[-1].startswith("HEAD@{") else ""
     return DA_CLONE if nata and nata < NATA_CON_IL_SEGNO else None
+
+
+def manda_davvero() -> bool:
+    """Vero se gli eventi di questa installazione partono: accesa, fuori dal modo log e con un sì della persona. È la
+    risposta di `stato --json`, che Volta legge a ogni giorno d'uso (#7503): non scrive niente, a differenza di risposta_setup()."""
+    stato = leggi_stato()
+    if perche_spenta(stato) or modo_log() or _dedotta_a_torto(stato):
+        return False
+    risposta = stato.get("risposta")
+    if isinstance(risposta, str) and risposta:
+        return not senza_si(risposta)
+    return "spenta" in stato  # un accendi di prima del 18/11/2026: la riga "risposta" non c'era
 
 
 def _dedotta_a_torto(stato: dict) -> bool:
@@ -1796,6 +1808,9 @@ def main(argv: list) -> int:
     if comando == "segnalazioni" and not resto:
         print(f"Segnalazioni partite: {invia_segnalazioni_in_attesa()}.")
         controlla_risposte()
+        return 0
+    if comando == "stato" and resto == ["--json"]:
+        print(json.dumps({"accesa": manda_davvero()}))
         return 0
     if comando == "stato" and not resto:
         spenta = perche_spenta()

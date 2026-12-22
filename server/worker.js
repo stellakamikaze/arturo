@@ -20,9 +20,11 @@ function posta(env) {
 // l'IP di chi chiama, che il Worker non salva. Senza binding lascia passare; senza LIMITE_SITO i download usano LIMITE_MODULI.
 function limite(env) {
   return async (tipo, request) => {
-    const binding = tipo === "eventi" ? env.LIMITE_EVENTI : tipo === "sito" ? (env.LIMITE_SITO || env.LIMITE_MODULI) : env.LIMITE_MODULI;
+    const binding = tipo === "eventi" || tipo === "volta" ? env.LIMITE_EVENTI : tipo === "sito" ? (env.LIMITE_SITO || env.LIMITE_MODULI) : env.LIMITE_MODULI;
     if (!binding) return true;
-    const { success } = await binding.limit({ key: request.headers.get("cf-connecting-ip") || "senza-ip" });
+    // Volta usa il binding degli eventi con una chiave sua: non consuma il limite di Arturo sulla stessa rete (#7503).
+    const ip = request.headers.get("cf-connecting-ip") || "senza-ip";
+    const { success } = await binding.limit({ key: tipo === "volta" ? `volta:${ip}` : ip });
     return success;
   };
 }

@@ -13,6 +13,18 @@ modo di lavorare.
 
 ---
 
+## 2026-12-23 — I riquadri di Arturo si leggono meglio
+
+**Cosa cambia**: il pannello `/dafare` e il riquadro delle domande hanno righe più corte, anche in una finestra larga, e uno
+spazio vuoto fra una voce e l'altra. `/dafare` segue i colori del tuo terminale, chiaro o scuro: prima aveva sempre il fondo
+bianco, e in un terminale scuro i tasti da premere quasi non si vedevano. Nel pannello delle domande la frase che ti chiede
+qualcosa sta da sola, in grassetto.
+
+**Il principio**: un testo che chiede una risposta deve potersi leggere senza fatica.
+
+**Da sapere**: non devi fare niente. Se avevi scelto i colori del pannello in `aspetto.json`, restano i tuoi. Senza un fondo
+scelto da te, il pannello prende quello del terminale.
+
 ## 2026-12-22 — Aprire e chiudere una sessione costa circa la metà
 
 **Cosa cambia**: `/inizio` e `/fine` fanno le stesse cose di prima con meno passaggi. Prima Claude lanciava una ventina di

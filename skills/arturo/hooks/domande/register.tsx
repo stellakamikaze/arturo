@@ -3,7 +3,7 @@ import type { EngineInterface, Register, RenderInput } from 'claude-code'
 
 import { cli } from '../dafare/register'
 import { type Avanti, type Evento, parteSpenta } from '../parti'
-import { AIUTO, invito, leggiDomande, risposta } from './domande'
+import { AIUTO, invito, LARGHEZZA, leggiDomande, paragrafi, risposta } from './domande'
 
 // Il riquadro sopra il prompt per chi non ha risposto a tutte le domande di Arturo (22/12/2026, #7749). Tre scelte:
 // rispondi, più tardi, non mostrarlo più. La risposta si dà in un pannello, una domanda per volta, col testo intero
@@ -14,6 +14,8 @@ const PANE = 'domande'
 const vista = atom({ plugin: 'arturo', key: 'domande' } as const, null)
 const passo = atom({ plugin: 'arturo', key: 'domandePasso' } as const, 'domanda')
 const esito = atom({ plugin: 'arturo', key: 'domandeEsito' } as const, '')
+// Col pannello aperto il riquadro ripeteva sotto le stesse domande e rubava righe: sparisce finché non si chiude.
+const aperto = atom({ plugin: 'arturo', key: 'domandeAperto' } as const, false)
 // Quello che la persona sta scrivendo nei due campi. Non è in $.state: ogni lettera ridisegnerebbe il pannello.
 const bozza = { nome: '', email: '' }
 
@@ -29,7 +31,8 @@ async function apri($: EngineInterface): Promise<void> {
   await carica($)
   if (((await read($, vista))?.domande.length ?? 0) === 0) return
   try {
-    await $.ui.open({ id: PANE, title: 'Le domande di Arturo', focus: true, closeOnEscape: true, holdToasts: true, rows: 24 })
+    await $.ui.open({ id: PANE, title: 'Le domande di Arturo', focus: true, closeOnEscape: true, holdToasts: true, rows: 30 })
+    await update($, aperto, () => true)
   } catch {
     // Senza una superficie (claude -p) il pannello non si apre.
   }
@@ -100,19 +103,32 @@ export async function fineSessione($: EngineInterface, e: Evento<'session.end'>,
 export async function riquadro($: EngineInterface, e: RenderInput<'AbovePrompt'>) {
   if (await parteSpenta($, 'domande')) return null
   const v = await read($, vista)
-  if (e.props.hasSurvey || !v?.mostra) return null
+  if (e.props.hasSurvey || !v?.mostra || (await read($, aperto))) return null
   const { Box, Text, Button } = $.ui.resolve(e)
+  // Una fascia bassa taglia il fondo: lì restano le domande e i pulsanti.
+  const basso = e.props.maxRows < 12
   const scegli = async (scelta: 'dopo' | 'mai') => $.ui.toast(await rimanda($, scelta))
   return (
-    <Box flexDirection="column" borderStyle="round" paddingX={1}>
-      <Text bold>{invito(v.domande.length)}</Text>
-      <Text dimColor wrap="wrap">{v.domande.map(d => d.titolo).join(' · ')}</Text>
-      <Box gap={2} flexWrap="wrap">
+    <Box flexDirection="column" gap={basso ? 0 : 1} borderStyle="round" paddingX={2} width={Math.min(LARGHEZZA + 6, e.props.bodyColumns)}>
+      <Box flexDirection="column">
+        <Text bold wrap="wrap">{invito(v.domande.length)}</Text>
+        <Text dimColor wrap="wrap">{v.domande.map(d => d.titolo).join(' · ')}</Text>
+      </Box>
+      <Box columnGap={2} flexWrap="wrap">
         <Button key="rispondi" hotkey="r" variant="primary" label="rispondi" onPress={() => apri($)} />
         <Button key="dopo" hotkey="t" label="più tardi" onPress={() => scegli('dopo')} />
         <Button key="mai" hotkey="n" label="non mostrarlo più" onPress={() => scegli('mai')} />
       </Box>
-      {e.surface === 'terminal' ? <Text dimColor wrap="wrap">{AIUTO}</Text> : null}
+      {e.surface === 'terminal' && !basso ? (
+        <Box flexDirection="column">
+          {AIUTO.map(([comando, cosa]) => (
+            <Box gap={1}>
+              <Box width={14}><Text>{comando}</Text></Box>
+              <Text dimColor wrap="wrap">{cosa}</Text>
+            </Box>
+          ))}
+        </Box>
+      ) : null}
     </Box>
   )
 }
@@ -133,6 +149,13 @@ export const register: Register = on => {
     return { text: v.domande.length === 0 ? 'Nessuna domanda aspetta una risposta.' : `${invito(v.domande.length)} Rispondi nel pannello. Esc lo chiude, e non vale come risposta.` }
   })
 
+  // Esc, il pulsante di chiusura e chiudi() passano tutti di qui.
+  on('ui.close', { id: PANE }, async ($, e, next) => {
+    const r = await next(e)
+    await update($, aperto, () => false)
+    return r
+  })
+
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e, next) => {
     if (await parteSpenta($, 'domande')) return next(e)
     const { Box, Text, Button, Input } = $.ui.resolve(e)
@@ -147,12 +170,12 @@ export const register: Register = on => {
       return rispondi($, d.id, true, { ...bozza })
     }
     return (
-      <Box flexDirection="column" gap={1} paddingX={1}>
+      <Box flexDirection="column" gap={1} paddingX={1} paddingY={1} width={Math.min(LARGHEZZA + 2, e.props.bodyColumns)}>
         <Box flexDirection="column">
           <Text bold wrap="wrap">{d.titolo}</Text>
           {resto > 0 ? <Text dimColor>{resto === 1 ? 'Dopo questa ce n\'è un\'altra.' : `Dopo questa ce ne sono altre ${resto}.`}</Text> : null}
         </Box>
-        <Text wrap="wrap">{d.testo}</Text>
+        {paragrafi(d.testo).map(x => <Text bold={x.chiede} wrap="wrap">{x.testo}</Text>)}
         {scrive ? (
           <Box flexDirection="column">
             <Input key="nome" label="Nome, se vuoi" autoFocus value={bozza.nome} submitLabel="manda"

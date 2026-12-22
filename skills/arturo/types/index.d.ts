@@ -163,6 +163,7 @@ declare module 'claude-code' {
       domande: Domande | null
       domandePasso: 'domanda' | 'email'
       domandeEsito: string
+      domandeAperto: boolean
       // testata
       ultima: Testata | null
       blocco: Blocco | null

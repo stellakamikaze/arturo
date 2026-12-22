@@ -12,7 +12,9 @@
 //                          della persona nell'header x-arturo-codice. POST /v1/iscritti/togli la cancella
 //   POST /v1/persona        il nome e l'email che la persona lega alla sua installazione (22/12/2026, #7749), dopo un sì
 //                          suo. POST /v1/persona/togli li cancella, e lo fa anche /v1/dimentica
+//   POST /v1/volta          un giorno d'uso di Volta (22/12/2026, #7503), con un id suo, dopo un sì suo. Tabella a parte
 // Cosa dà, solo a chi ha il token (secret RIEPILOGO_TOKEN):
+//   GET  /v1/volta/uso     quante installazioni usano Volta, e quante senza Arturo: solo conteggi, mai un id
 //   GET  /v1/riepilogo     il riepilogo della settimana in JSON, con "Dove migliorare Arturo"
 //   GET  /v1/segnalazioni  le ultime 50 segnalazioni, senza testo; /v1/segnalazioni/<n> una intera (27/10/2026)
 //   GET  /v1/uso           chi usa Arturo, quanto e come: una riga per installazione, ultimi 30 giorni (2/11/2026),
@@ -26,7 +28,7 @@
 //   POST /v1/contributi/<n>/seguito  un'aggiunta alla segnalazione (le informazioni che chi la mantiene ha chiesto)
 //   POST /v1/contributi/<n>/ritira   titolo, testo, pacchetto e seguiti cancellati, resta il numero
 // La cancellazione (20/11/2026, #4793): la persona cancella da sola i suoi dati dal server, con l'id della sua installazione.
-//   POST /v1/dimentica      eventi, segnalazioni collegate e contatori di quell'id cancellati; il campanello dice i
+//   POST /v1/dimentica      eventi, segnalazioni collegate, contatori e giorni di Volta di quell'id cancellati; il campanello dice i
 //                           numeri delle segnalazioni, perché chi mantiene Arturo tolga a mano le copie su Telegram e Gmail
 // Un codice sbagliato e un numero inesistente danno lo stesso 404: il numero da solo non dice se esiste.
 // L'IP non viene mai salvato. Gli eventi hanno il solo giorno, mai l'ora. Il tetto delle segnalazioni per IP conta su
@@ -244,6 +246,11 @@ export const LIMITI = {
   // Il nome legato all'installazione (22/12/2026, #7749): gli stessi tetti degli iscritti, per lo stesso motivo.
   personePerIp: 10,
   personePerGiorno: 200,
+  // Volta (22/12/2026, #7503): contatori suoi, così non consuma i tetti di Arturo. Una riga per giorno e installazione.
+  voltaNuovePerGiorno: 50,
+  voltaTotaliPerGiorno: 5000,
+  // Un sistema o una funzione con meno installazioni di così non esce per nome: con pochi tester indicherebbe una persona.
+  voltaGruppoMinimo: 5,
   // Due tetti separati (16/10/2026): le segnalazioni, che chiunque può mandare, non consumano le
   // email delle config rotte.
   emailRottePerGiorno: 20,
@@ -450,6 +457,81 @@ export function validaPersona(dati) {
   if (!contatto) return { motivo: "email o nome non validi" };
   if (!Number.isInteger(dati.consenso) || dati.consenso < CONSENSO_PERSONA || dati.consenso > 99) return { motivo: "consenso mancante" };
   return { persona: { ...contatto, installazione: dati.installazione, consenso: dati.consenso } };
+}
+
+// Un giorno d'uso di Volta (22/12/2026, #7503). Ogni campo viene da un elenco chiuso o è un numero di versione: niente nomi
+// di progetti, macchine o schede, niente testi, mai l'ora. Gli stessi elenchi stanno nel mod di Volta
+// (arturo/mods/arturo/volta_telemetria.py). `arturo` dice se sullo stesso computer c'è Arturo e se manda i suoi dati: serve a
+// non contare due volte chi usa tutti e due, senza unire i due id.
+export const CONSENSO_VOLTA = 1;
+export const VOLTA_ARTURO = ["no", "manda", "tace", "non-so"];
+export const VOLTA_GESTI = ["0", "1-5", "6-20", "21+"];
+export const VOLTA_FUNZIONI = ["checklist", "coda", "compito", "guida", "note", "progetti", "sessione", "settimana", "skill", "sposta",
+  "suggerimenti", "unisci"];
+const VOLTA_APP = /^(\d{1,3}\.\d{1,3}\.\d{1,4}(\.\d{1,6})?|sconosciuta)$/;
+export function validaVolta(dati, giornoServer) {
+  if (!dati || typeof dati !== "object" || Array.isArray(dati)) return { motivo: "corpo mancante" };
+  const { installazione, giorno, consenso, app, mod, sistema, arturo, gesti, funzioni } = dati;
+  if (typeof installazione !== "string" || !ID.test(installazione)) return { motivo: "installazione non valida" };
+  if (!Number.isInteger(consenso) || consenso < CONSENSO_VOLTA || consenso > 99) return { motivo: "consenso mancante" };
+  // Un giorno storto o futuro non diventa quello del server, come per Arturo: riscriverebbe la riga di un altro giorno.
+  if (typeof giorno !== "string" || !GIORNO.test(giorno) || Number.isNaN(Date.parse(giorno)) || giorno > giornoServer) return { motivo: "giorno non valido" };
+  if (typeof app !== "string" || !VOLTA_APP.test(app)) return { motivo: "app non valida" };
+  if (!Number.isInteger(mod) || mod < 0 || mod > 99999) return { motivo: "mod non valido" };
+  if (!SISTEMI.includes(sistema)) return { motivo: "sistema non valido" };
+  if (!VOLTA_ARTURO.includes(arturo)) return { motivo: "arturo non valido" };
+  if (!VOLTA_GESTI.includes(gesti)) return { motivo: "gesti non validi" };
+  if (!Array.isArray(funzioni) || funzioni.length > 50) return { motivo: "funzioni non valide" };
+  // Una funzione fuori elenco si scarta e si conta: un mod più nuovo del server non perde il giorno.
+  const buone = VOLTA_FUNZIONI.filter((f) => funzioni.includes(f));
+  return { riga: { installazione, giorno, consenso, app, mod, sistema, arturo, gesti, funzioni: buone.join(",") },
+    scartate: funzioni.filter((f) => !VOLTA_FUNZIONI.includes(f)).length, vecchio: giorno < giornoMeno(giornoServer, LIMITI.giorniIndietro) };
+}
+
+// I numeri di Volta per la pagina privata (#7503). `nate`: { installazione, prima, ricevuti } di tutte; `righe`: i giorni degli
+// ultimi 58, dal più vecchio. Solo conteggi e mai un incrocio, come sistema per versione: con pochi tester indicherebbe una
+// persona. Restano fuori le installazioni viste in un giorno solo, perché chiunque può mandare un id nuovo, e quelle di chi
+// mantiene Volta. Contano le installazioni che hanno detto sì, non le persone.
+export function contaVolta({ nate, righe, al, interne = [] }) {
+  const interna = (x) => interne.includes(x.installazione.slice(0, 8));
+  const viste = nate.filter((x) => x.ricevuti >= LIMITI.giorniGuardie);
+  const fuori = viste.filter((x) => !interna(x));
+  const giorni = new Map(fuori.map((x) => [x.installazione, []]));
+  for (const r of righe) giorni.get(r.installazione)?.push(r);
+  const dal28 = giornoMeno(al, 28);
+  const recenti = [...giorni.values()].map((g) => g.filter((r) => r.giorno > dal28)).filter((g) => g.length);
+  const ultime = recenti.map((g) => g[g.length - 1]);
+  // La quarta settimana dopo la nascita: i giorni da 21 a 27. Conta chi l'ha già finita ed è nato negli ultimi due mesi.
+  const idonee = fuori.filter((x) => x.prima <= dal28 && x.prima > giornoMeno(al, 58));
+  const vive = idonee.filter((x) => giorni.get(x.installazione).some((r) => r.giorno >= giornoMeno(x.prima, -21) && r.giorno <= giornoMeno(x.prima, -27)));
+  const numeri = (app) => app.split(".").map(Number);
+  const piuNuova = (a, b) => {
+    const [x, y] = [numeri(a), numeri(b)];
+    for (let i = 0; i < 4; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0);
+    return 0;
+  };
+  const app = ultime.map((r) => r.app).filter((v) => v !== "sconosciuta").sort(piuNuova).pop() || "";
+  const mod = Math.max(0, ...ultime.map((r) => r.mod));
+  const conta = (valori) => {
+    const n = new Map();
+    for (const v of valori) n.set(v, (n.get(v) || 0) + 1);
+    return [...n].map(([valore, quante]) => ({ valore, n: quante })).sort((a, b) => b.n - a.n || (a.valore < b.valore ? -1 : 1));
+  };
+  const grande = (x) => x.n >= LIMITI.voltaGruppoMinimo;
+  const sistemi = conta(ultime.map((r) => r.sistema));
+  const altri = sistemi.filter((x) => !grande(x) || x.valore === "altro").reduce((s, x) => s + x.n, 0);
+  const funzioni = conta(recenti.flatMap((g) => [...new Set(g.flatMap((r) => r.funzioni.split(",").filter(Boolean)))]));
+  return {
+    attive7: recenti.filter((g) => g[g.length - 1].giorno > giornoMeno(al, 7)).length,
+    attive28: recenti.length,
+    quartaSettimana: { vive: vive.length, su: idonee.length },
+    ultima: { app, conApp: ultime.filter((r) => r.app === app).length, mod, conMod: ultime.filter((r) => r.mod === mod).length },
+    // "no" è chi usa Volta senza Arturo. "non-so" resta a parte: un Arturo troppo vecchio per dire se manda i suoi dati.
+    arturo: Object.fromEntries(VOLTA_ARTURO.map((v) => [v, ultime.filter((r) => r.arturo === v).length])),
+    sistemi: [...sistemi.filter((x) => grande(x) && x.valore !== "altro"), ...(altri ? [{ valore: "altro", n: altri }] : [])],
+    funzioni: funzioni.filter(grande), funzioniPoche: funzioni.filter((x) => !grande(x)).length,
+    unGiornoSolo: nate.length - viste.length, interne: viste.length - fuori.length,
+  };
 }
 
 export function validaSegnalazione(dati) {
@@ -1156,6 +1238,15 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
       .map((x) => (persone.has(x.installazione) ? { ...x, persona: persone.get(x.installazione) } : x));
     return risposta(200, { dal, al, installazioni, tagliate: Math.max(await archivio.quante(al) - installazioni.length, 0) });
   }
+  // Volta, per la stessa pagina privata (22/12/2026, #7503): solo conteggi. Il totale senza doppioni con Arturo è una stima:
+  // le attive di /v1/uso più `no` e `tace` di qui. Chi ha `manda` ma nel periodo usa solo Volta resta fuori.
+  if (request.method === "GET" && url.pathname === "/v1/volta/uso") {
+    const dato = (request.headers.get("authorization") || "").replace(/^Bearer /, "");
+    if (!stessoToken(dato, token)) return risposta(401, { errore: "token mancante o sbagliato" });
+    const chiesto = url.searchParams.get("al") || "";
+    const al = GIORNO.test(chiesto) ? chiesto : oggi(adesso);
+    return risposta(200, { al, ...contaVolta(await archivio.usoVolta(al)) });
+  }
   // Le segnalazioni, per la pagina privata di chi mantiene Arturo (27/10/2026): l'elenco senza testo, oppure una
   // segnalazione intera. Stesso token del riepilogo: senza, le email restavano l'unica traccia, e il testo si
   // leggeva solo con wrangler.
@@ -1323,6 +1414,28 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     return risposta(200, { accettati: righe.length, scartati });
   }
 
+  // Un giorno d'uso di Volta (22/12/2026, #7503). Rotta e tabella sue: fra gli eventi, chi ha solo Volta sembrerebbe
+  // un'installazione di Arturo ferma a una versione vecchia. Nessun avviso e nessuna email: i dati restano in D1.
+  if (url.pathname === "/v1/volta") {
+    if (!await limite("volta", request)) return risposta(429, { errore: "troppe richieste" });
+    const { dati, errore } = await leggiJson(request, 2048);
+    if (errore) return errore;
+    const { riga, scartate, vecchio, motivo } = validaVolta(dati, giorno);
+    if (motivo) return risposta(400, { errore: motivo });
+    // Un giorno troppo vecchio riceve 200, così il mod lo toglie dalla coda invece di riprovare per sempre.
+    if (vecchio) {
+      await archivio.incrementa(giorno, "volta-vecchi");
+      return risposta(200, { accettato: false, scartate });
+    }
+    if (await archivio.voltaNuova(riga.installazione) && await archivio.incrementa(giorno, "volta-nuove") > LIMITI.voltaNuovePerGiorno) {
+      return risposta(429, { errore: "troppe installazioni nuove oggi" });
+    }
+    if (await archivio.incrementa(giorno, "volta") > LIMITI.voltaTotaliPerGiorno) return risposta(429, { errore: "server pieno per oggi" });
+    if (scartate) await archivio.incrementa(giorno, "volta-scartate", scartate);
+    await archivio.scriviVolta(riga, giorno);
+    return risposta(200, { accettato: true, scartate });
+  }
+
   // La persona dice chi è, o ritira quello che ha detto (22/12/2026, #7749). Basta l'id, come per gli eventi e per
   // /v1/dimentica: lo conoscono solo lei e chi mantiene Arturo. Un secondo invio aggiorna la riga. La risposta al ritiro è
   // la stessa anche per un id mai visto. Nessuna email e nessun avviso: nome ed email si leggono solo col token, in /v1/uso.
@@ -1357,9 +1470,10 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     const installazione = dati && typeof dati.installazione === "string" ? dati.installazione : "";
     if (!ID.test(installazione)) return risposta(400, { errore: "installazione non valida" });
     // I numeri arrivano di sicuro con l'email del mattino dopo (copieCancellate): il campanello può essere spento o oltre il tetto.
-    const { eventi, segnalazioni } = await archivio.dimentica(installazione, giorno);
+    // Volta usa la stessa rotta col suo id (#7503). Per lei niente campanello: i suoi giorni non escono mai dal server.
+    const { eventi, segnalazioni, volta = 0 } = await archivio.dimentica(installazione, giorno);
     if (eventi || segnalazioni.length) await campanello(avviso, avvisoDimentica(installazione, eventi, segnalazioni), archivio, giorno);
-    return risposta(200, { eventi, segnalazioni: segnalazioni.length });
+    return risposta(200, { eventi, segnalazioni: segnalazioni.length, volta });
   }
 
   if (url.pathname === "/v1/segnalazioni") {

@@ -9,6 +9,7 @@ Questa pagina dice quali dati manda Arturo a chi lo mantiene, chi li tiene, per 
 - **Il tuo nome e la tua email** partono solo se li hai dati tu: insieme a una segnalazione, per ricevere gli aggiornamenti di Arturo per email, oppure per dire a chi mantiene Arturo che questa installazione è tua. Sono tre sì separati.
 - **Gli eventi d'uso non sono anonimi**, perché ogni installazione ha un numero casuale (id) che resta lo stesso. Sul server restano 12 mesi.
 - **Li controlli tu**: `arturo telemetria mostra` fa vedere cosa parte, `arturo telemetria spegni` ferma gli eventi, `arturo telemetria dimentica` cancella dal server gli eventi già arrivati e le segnalazioni collegate al tuo id. Puoi chiederlo a Claude con parole tue.
+- **Volta**, la finestra di Arturo, ha dati d'uso suoi e una domanda sua: senza il tuo sì non registra e non manda niente. Il sì che hai dato ad Arturo non vale per Volta, e viceversa. Tutto sta in [Volta](#volta).
 
 Il resto della pagina spiega ogni voce, e racconta anche cosa Arturo legge sul tuo computer senza mandarlo a chi lo mantiene.
 
@@ -29,6 +30,7 @@ Ogni dato ha la sua base giuridica (art. 6, par. 1 del GDPR):
 | Contatto di chi segnala | Il tuo consenso (lett. a): il nome e l'email li dai tu | Ritiri il consenso con `arturo contatto togli` |
 | Email per gli aggiornamenti | Il tuo consenso (lett. a), separato da quello per le segnalazioni: un sì a una cosa non vale per l'altra | Ritiri il consenso con `arturo contatto aggiornamenti no`, col link in fondo a ogni email o rispondendo |
 | Nome legato all'installazione | Il tuo consenso (lett. a), separato dagli altri due: un sì alle segnalazioni o agli aggiornamenti non vale qui | Ritiri il consenso con `arturo persona no`, o spegnendo la telemetria |
+| Dati d'uso di Volta | Il tuo consenso (lett. a), separato da quello per gli eventi d'uso di Arturo: Volta te lo chiede in una finestra sua, e finché non rispondi vale il no | Ritiri il consenso con "Spegni e cancella i dati", in Volta, alla voce "Dati d'uso" di Impostazioni |
 | Feedback dal sito | Il tuo consenso (lett. a): il messaggio lo mandi tu | Lo fai cancellare quando vuoi, scrivendo all'indirizzo qui sopra |
 | Commenti della roadmap | Il tuo consenso (lett. a): il commento lo scrivi tu | Lo fai cancellare quando vuoi, scrivendo all'indirizzo qui sopra |
 
@@ -52,6 +54,7 @@ Per questo i dati non sono anonimi, e questa pagina li tratta come dati personal
 | Contatto di chi segnala (dal 10/11/2026) | Il nome e l'email che dai tu, una volta, con `arturo contatto` o quando `/setup` o `/segnala` te lo chiedono. Servono agli sviluppatori di Arturo per contattarti quando mandi una segnalazione: per chiederti un dettaglio o dirti che il problema è risolto. Li vedono solo loro, nello sportello protetto dal loro accesso. Non passano dalla pulizia del testo, perché li hai scritti tu per questo. Non partono mai con la telemetria né con una issue pubblica, e per una sola segnalazione li togli con `--senza-contatto` | Con ogni segnalazione del canale `arturo`, anche quelle che partono da sole | 12 mesi con la segnalazione; subito via se la ritiri |
 | Email per gli aggiornamenti (dal 14/12/2026) | L'email e, se vuoi, il nome di chi ha detto sì agli aggiornamenti di Arturo, il giorno, la versione del testo che hai letto e l'hash di un codice. Il codice lo crea il tuo computer, resta lì e serve a toglierti. L'elenco non contiene l'id dell'installazione, quindi da solo non si collega ai tuoi eventi d'uso. Se dai la stessa email anche come nome legato all'installazione, chi mantiene Arturo può capire che sei la stessa persona. Chi ha dato l'email per le segnalazioni non viene iscritto: riceve la domanda a parte | Quando dici sì ad Arturo, o con `arturo contatto aggiornamenti si`. Vale anche con la telemetria spenta. Se il server non risponde, alla sessione dopo | Sul server di Arturo finché ti togli: col comando la riga si cancella subito, insieme alle iscrizioni fatte con la stessa email da altri tuoi computer. In Ghost e in Mailgun, che mandano le email, qualcosa resta più a lungo: [Come partono gli aggiornamenti per email](#come-partono-gli-aggiornamenti-per-email) |
 | Nome legato all'installazione (dalla versione 0.2.47) | L'email e, se vuoi, il nome, accanto all'id di questa installazione, con il giorno e la versione del testo che hai letto. Servono a scriverti se Arturo smette di aggiornarsi o si rompe sul tuo computer. Collegano il tuo nome a tutti gli eventi d'uso di questa installazione, anche a quelli già arrivati. Li legge solo chi mantiene Arturo, nella sua pagina privata: non vanno nelle email di riepilogo, su Telegram o nell'elenco dei task. Senza eventi d'uso non servono, quindi la domanda arriva solo se la telemetria è accesa | Quando rispondi sì alla domanda del riquadro, o con `arturo persona si`. Se il server non risponde, alla sessione dopo | Finché li togli con `arturo persona no`, spegni la telemetria o lanci `arturo telemetria dimentica`: in ognuno dei tre casi il server li cancella. Se smetti di usare Arturo se ne vanno insieme all'ultimo evento della tua installazione, dopo 12 mesi |
+| Dati d'uso di Volta | Un riassunto per ogni giorno in cui usi Volta, con un id casuale diverso da quello di Arturo: [voce per voce](#volta) | Solo dopo il tuo sì, al massimo uno per ogni giorno finito | 12 mesi |
 | Pacchetto tecnico di una segnalazione (dal 4/11/2026) | Le caselle accese: in una segnalazione che parte da sola quelle di default, in modo manuale quelle che lasci accese nell'anteprima. Sono versioni di Arturo, Claude Code, sistema e Python, esito dei controlli delle guardie all'avvio, nomi dei guasti della config; spente di default, file e hook di Arturo cambiati e il messaggio d'errore intero. Dal 13/12/2026 un messaggio d'errore intero non parte mai da solo: Arturo te lo mostra e aspetta il tuo sì. Passa dalla stessa pulizia del testo | Solo col canale `arturo`, insieme alla segnalazione | 90 giorni, poi si svuota |
 | Feedback dal sito | Tipo, testo, email solo se la scrivi tu | Dal modulo del sito | 12 mesi |
 | Commenti della roadmap (dal 3/11/2026) | L'email con cui entri, il nome che ti mostra agli altri, la voce commentata, il testo e l'ora. Gli altri invitati vedono nome e testo, mai l'email | Solo se scrivi un commento su `/sviluppo/roadmap/`, dopo l'accesso con l'invito. L'accesso passa da Cloudflare Access, che vede la tua email | Finché la pagina esiste. Un commento che togli sparisce dalla pagina ma resta nel registro del server: se vuoi cancellarlo davvero, chiedilo |
@@ -185,9 +188,46 @@ Con `arturo dichiarazione`, o chiedendola a Claude, prepari la pagina che dice a
 - **Cosa esce.** Niente da solo. La pagina la mandi tu, e non contiene percorsi, prompt né comandi.
 - **Cosa esce in telemetria.** Il solo nome `dichiarazione` della skill, alla chiusura della sessione.
 
+## Volta
+
+Volta è la finestra di Arturo. Si può usare anche senza Arturo, e per questo ha dati d'uso suoi. Servono a sapere quante persone usano Volta, quante lo fanno senza Arturo e quali parti usano.
+
+**La domanda.** Volta te la fa una volta sola, con un avviso che apre una finestra. Lì leggi l'elenco dei dati e scegli "Sì, mandali" o "No". Se non rispondi vale il no. Se dici no, Volta funziona allo stesso modo. Cambi idea quando vuoi da Impostazioni, alla voce "Dati d'uso".
+
+**Cosa parte.** Dopo il tuo sì, Volta manda un riassunto per ogni giorno finito in cui l'hai usata. Un giorno conta se fai un gesto in Volta, oppure se la sua finestra è in primo piano e hai toccato la tastiera o il mouse da meno di 5 minuti. Il riassunto contiene:
+
+| Dato | Cosa dice |
+|---|---|
+| Id di Volta | Un numero casuale, creato dopo il tuo sì. È diverso da quello di Arturo, e il server non unisce i due |
+| Giorno | Il giorno, mai l'ora |
+| Risposta | La versione del testo a cui hai detto sì |
+| Versioni | La versione dell'app e quella del mod, cioè la parte di Volta che si aggiorna da sola |
+| Sistema | macOS, Windows, Linux o altro |
+| Arturo | Se su questo computer c'è Arturo e se manda i suoi dati d'uso: `no`, `manda`, `tace` o `non-so`. Serve a non contare due volte chi usa tutti e due |
+| Gesti | Quanti gesti hai fatto in Volta quel giorno, in fasce: nessuno, da 1 a 5, da 6 a 20, oltre 20 |
+| Parti usate | Quali parti hai usato, da un elenco di dodici: `checklist`, `coda`, `compito`, `guida`, `note`, `progetti`, `sessione`, `settimana`, `skill`, `sposta`, `suggerimenti`, `unisci` |
+
+Non escono mai i testi, i nomi di progetti, sessioni, file o computer, e i percorsi.
+
+**Chi può risalire a te.** L'id di Volta resta lo stesso finché non spegni. Chi mantiene Volta può sapere quale persona c'è dietro se la conosce. Per questo anche questi dati sono personali.
+
+**Chi li riceve e per quanto.** Li riceve solo Cloudflare, che ospita il server. Restano 12 mesi. Chi mantiene Volta legge i conteggi in una sua pagina privata: quante installazioni sono attive, su quali sistemi e con quali parti. Un sistema o una parte con meno di 5 installazioni non esce per nome.
+
+**Cosa resta sul tuo computer.** La risposta, l'id, i giorni non ancora partiti e l'ultimo riassunto partito stanno in `~/.config/herdr-app/volta-telemetria.json`, leggibile solo da te. Se non hai mai detto sì, il file contiene al massimo la tua risposta, il suo giorno e quello in cui la domanda è comparsa: l'id non esiste.
+
+**Cosa puoi fare.**
+
+- **Vedere cosa parte.** "Fammi vedere cosa parte", nella stessa finestra, mostra il testo esatto di ogni riassunto, compreso l'id. Funziona anche prima di rispondere: in quel caso mostra un esempio.
+- **Spegnere e cancellare.** "Spegni e cancella i dati" ferma l'invio e cancella dal server tutti i giorni già arrivati. Se il server non risponde, Volta conserva l'id e riprova ogni ora, mentre è aperta, finché la cancellazione riesce. Un altro sì, dopo, crea un id nuovo.
+- **Prima di disinstallare Volta.** Premi "Spegni e cancella i dati": senza l'id nessuno può più trovare i tuoi giorni sul server, e restano lì fino alla scadenza dei 12 mesi.
+- **Spegnere con una variabile.** Con `VOLTA_TELEMETRIA=0` o `DO_NOT_TRACK=1` Volta non registra e non manda niente, anche dopo un sì. Un'app aperta dal Dock non legge le variabili del terminale: lì vale la risposta che hai dato.
+- **Per tutto il resto.** Accesso, rettifica, limitazione e reclamo valgono come in [I tuoi diritti](#i-tuoi-diritti): scrivi a federico@stellakamikaze.org con l'id che ti mostra Volta.
+
+`arturo telemetria spegni` e `arturo telemetria dimentica` riguardano Arturo e non toccano Volta.
+
 ## Chi li riceve
 
-- **Cloudflare** ospita il server e il database (Workers e D1). È il solo posto dove stanno gli eventi e i testi.
+- **Cloudflare** ospita il server e il database (Workers e D1). È il solo posto dove stanno gli eventi e i testi. I dati d'uso di Volta li riceve solo Cloudflare: di Volta non parte nessun messaggio su Telegram e nessuna email.
 - **Telegram** riceve questi messaggi per chi mantiene Arturo:
   - il campanello di una segnalazione: numero, tipo, le prime 8 cifre dell'id, la versione di Arturo, il sistema e il link alla pagina privata che la mostra a chi mantiene Arturo;
   - il campanello di un'aggiunta o di un ritiro di una segnalazione: il solo numero;
@@ -259,4 +299,5 @@ Il codice è pubblico, con licenza MIT:
 
 - `bin/telemetria.py`: cosa si registra sul tuo computer, gli elenchi chiusi e l'invio;
 - `hooks/deriva.py` e `bin/aggiorna-applica.sh`: i file di Arturo cambiati o in conflitto;
-- `server/`: cosa accetta il server, cosa salva e quando cancella.
+- `server/`: cosa accetta il server, cosa salva e quando cancella;
+- `arturo/mods/arturo/volta_telemetria.py`, nel [repository di Volta](https://github.com/stellakamikaze/volta): cosa registra e cosa manda Volta.

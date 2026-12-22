@@ -1,6 +1,6 @@
 # Il server di Arturo
 
-Un Worker Cloudflare con un database D1. Riceve cinque cose e solo quelle:
+Un Worker Cloudflare con un database D1. Riceve queste cose e solo queste:
 
 - `POST /v1/eventi`: un lotto di eventi d'uso con un id di installazione casuale, dall'elenco chiuso in
   `logica.js` (`sessione`, `comando`, `guardia`, `aggiorna`, `segnalazione`, `deriva`, `config`, `setup`,
@@ -79,6 +79,19 @@ Un Worker Cloudflare con un database D1. Riceve cinque cose e solo quelle:
   invio la aggiorna. `POST /v1/persona/togli` con l'id la cancella, e lo fa anche `POST /v1/dimentica`; la pulizia la toglie con l'ultimo evento
   dell'installazione. Al giorno 10 per rete e 200 in tutto. Nome ed email si leggono solo col token, in `GET /v1/uso` (campo `persona`): il recap, le
   email e Telegram non li portano (casi V78, V79, QN1).
+- `POST /v1/volta` (22/12/2026, #7503): un giorno d'uso di Volta, la finestra che sta in un altro repository, con un id suo e dopo un sì suo
+  (`consenso`, da 1). Porta `installazione`, `giorno`, `app` e `mod` (le due versioni), `sistema`, `arturo` (se sullo stesso computer
+  c'è Arturo e se manda i suoi dati: `no`, `manda`, `tace`, `non-so`), `gesti` in fasce (`0`, `1-5`, `6-20`, `21+`) e `funzioni`, nomi
+  dell'elenco chiuso `VOLTA_FUNZIONI`. Un campo fuori elenco dà `400`; una funzione che il server non conosce si scarta e si conta. Un
+  giorno di oltre 60 giorni fa riceve `200 {accettato: false}`, così il mod lo toglie dalla coda. La tabella è `volta_giorni`, con una
+  riga per installazione e giorno: un reinvio la riscrive. Gli eventi di Arturo stanno altrove, perché lì chi ha solo Volta sembrerebbe
+  un'installazione di Arturo rimasta indietro. I tetti del giorno (50 installazioni nuove, 5000 righe) e il limite al minuto sono suoi.
+  Nessuna email e nessun avviso. `POST /v1/dimentica` con l'id di Volta cancella i suoi giorni, la risposta li conta in `volta`, e la pulizia
+  li toglie dopo 12 mesi (casi V80, V81, QW1).
+  Col token, `GET /v1/volta/uso` dà i soli conteggi: attive a 7 e a 28 giorni, vive alla quarta settimana, sull'ultima versione, con e senza
+  Arturo, sistemi e funzioni. Mai un id e mai un incrocio, e un sistema o una funzione con meno di 5 installazioni non esce per nome. Le
+  installazioni viste in un giorno solo e quelle di `INSTALLAZIONI_INTERNE` restano fuori e si contano a parte (caso QW2). Sono installazioni
+  che hanno detto sì, non persone. In pubblico niente finché le attive a 28 giorni sono meno di 10.
 
 E dà tre cose, a chi ha il token. La prima: `GET /v1/segnalazioni`, le ultime 50 segnalazioni senza testo, e
 `GET /v1/segnalazioni/<n>`, una segnalazione intera (27/10/2026): le legge la pagina privata di chi mantiene
@@ -114,7 +127,7 @@ feedback e le segnalazioni di 12 mesi fa si cancellano ogni mattina, e così i p
 | `versioni.js` | La tabella che traduce i rilasci a data (12/10-3/11/2026) nel loro numero. |
 | `archivio.js` | Le query su D1, compresa "Dove migliorare Arturo". |
 | `worker.js` | Collega `logica.js` e `archivio.js` a D1 (`env.DB`), all'invio email (`env.POSTA`) e a Telegram. |
-| `schema.sql` | Le sei tabelle: `eventi`, `segnalazioni`, `contatori`, `feedback`, `iscritti`, `persone`. |
+| `schema.sql` | Le sette tabelle: `eventi`, `segnalazioni`, `contatori`, `feedback`, `iscritti`, `persone`, `volta_giorni`. |
 | `migrazioni/` | Le modifiche allo schema di un archivio già in uso, una per file con la data. Dal 23/11/2026 le applica `wrangler d1 migrations apply`. |
 | `segna-migrazioni.sql` | Segna come fatte tutte le migrazioni, per un D1 nuovo creato con `schema.sql`. Ogni migrazione nuova entra anche qui (caso QM2). |
 | `versione.sh` | La versione del codice del server: lo sha dell'ultimo commit che tocca i `.js`, `schema.sql` o `migrazioni/`. Il deploy la passa come `VERSIONE_SERVER`. |

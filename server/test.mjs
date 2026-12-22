@@ -56,6 +56,10 @@ function finti(riepilogo = null) {
       stato.persone = (stato.persone || []).filter((x) => x.installazione !== p.installazione).concat({ ...p, giorno });
     },
     async togliPersona(inst) { stato.persone = (stato.persone || []).filter((x) => x.installazione !== inst); },
+    async voltaNuova(inst) { return !(stato.volta || []).some((x) => x.installazione === inst); },
+    async scriviVolta(r, ricevuto) {
+      stato.volta = (stato.volta || []).filter((x) => x.installazione !== r.installazione || x.giorno !== r.giorno).concat({ ...r, ricevuto });
+    },
     async persone() { return (stato.persone || []).map(({ consenso: _, ...x }) => x); },
     async uso() { return stato.uso || []; },
     async quante() { return (stato.uso || []).length; },
@@ -1374,6 +1378,53 @@ const casi = {
     f.stato.conteggi["2026-10-13 persone"] = LIMITI.personePerGiorno;
     assert.equal((await gestisci(da("192.0.2.2", 901), opz)).status, 429, "V79 nessun tetto per giorno");
   },
+  // Volta (22/12/2026, #7503): un giorno valido si salva nella sua tabella, lo stesso giorno due volte resta una riga, e
+  // niente finisce fra gli eventi di Arturo o suona. Un campo fuori elenco ferma il lotto, una funzione ignota si scarta.
+  async V80() {
+    const f = finti();
+    const opz = { ...f, adesso, token: "t".repeat(40) };
+    const buono = { installazione: "5e6f7a8b-volta-1", giorno: "2026-10-12", consenso: 1, app: "0.1.20.1824", mod: 100, sistema: "Darwin",
+      arturo: "no", gesti: "6-20", funzioni: ["sessione", "coda"] };
+    const cattivi = [null, [], { ...buono, installazione: "x" }, { ...buono, consenso: undefined }, { ...buono, consenso: 0 },
+      { ...buono, giorno: "2026-10-14" }, { ...buono, giorno: "2026-13-45" }, { ...buono, giorno: undefined }, { ...buono, app: "cliente-rossi" },
+      { ...buono, mod: "100" }, { ...buono, mod: -1 }, { ...buono, sistema: "MacBook di Rossi" }, { ...buono, arturo: "forse" },
+      { ...buono, gesti: "7" }, { ...buono, funzioni: "sessione" }];
+    for (const corpo of cattivi) {
+      assert.equal((await gestisci(post("/v1/volta", corpo), opz)).status, 400, `V80 un giorno storto è accettato: ${JSON.stringify(corpo)}`);
+    }
+    assert.ok(!f.stato.volta, "V80 un giorno rifiutato ha scritto qualcosa");
+    for (let i = 0; i < 2; i++) {
+      const r = await gestisci(post("/v1/volta", { ...buono, funzioni: [...buono.funzioni, "progetto-rossi"], macchina: "mac-di-rossi" }), opz);
+      assert.deepEqual([r.status, await r.json()], [200, { accettato: true, scartate: 1 }], "V80 un giorno valido è rifiutato");
+    }
+    assert.deepEqual(f.stato.volta, [{ ...buono, funzioni: "coda,sessione", ricevuto: "2026-10-13" }], "V80 la riga salvata non è quella attesa");
+    assert.ok(!JSON.stringify(f.stato).includes("rossi"), "V80 un nome fuori elenco resta sul server");
+    assert.equal(f.stato.eventi.length + f.stato.email.length + f.stato.avvisi.length, 0, "V80 Volta tocca gli eventi di Arturo o suona");
+    const vecchio = await gestisci(post("/v1/volta", { ...buono, giorno: "2026-08-01" }), opz);
+    assert.deepEqual([vecchio.status, await vecchio.json()], [200, { accettato: false, scartate: 0 }], "V80 un giorno vecchio resta nella coda del mod");
+    assert.equal(f.stato.volta.length, 1, "V80 un giorno vecchio si salva");
+    assert.equal((await gestisci(new Request("https://arturo.example/v1/volta/uso"), opz)).status, 401, "V80 i numeri di Volta si leggono senza token");
+  },
+  // I tetti di Volta sono suoi: pieni, non fermano Arturo, e quelli di Arturo pieni non fermano Volta.
+  async V81() {
+    const f = finti();
+    const chiesti = [];
+    const opz = { ...f, adesso, limite: async (tipo) => { chiesti.push(tipo); return true; } };
+    const giorno = (n) => ({ installazione: `aaaaaaaa-${n}`, giorno: "2026-10-12", consenso: 1, app: "sconosciuta", mod: 0, sistema: "Windows",
+      arturo: "non-so", gesti: "0", funzioni: [] });
+    const evento = { installazione: "bbbbbbbb-1", versione: "v0.2.47", sistema: "Darwin", eventi: [{ giorno: "2026-10-13", evento: "sessione" }] };
+    f.stato.conteggi["2026-10-13 installazioni-nuove"] = LIMITI.installazioniNuovePerGiorno;
+    f.stato.conteggi["2026-10-13 eventi"] = LIMITI.eventiTotaliPerGiorno;
+    for (let i = 0; i < LIMITI.voltaNuovePerGiorno; i++) assert.equal((await gestisci(post("/v1/volta", giorno(i)), opz)).status, 200, "V81 i tetti di Arturo fermano Volta");
+    assert.equal((await gestisci(post("/v1/volta", giorno(900)), opz)).status, 429, "V81 nessun tetto alle installazioni nuove");
+    assert.equal((await gestisci(post("/v1/volta", giorno(0)), opz)).status, 200, "V81 il tetto delle nuove ferma chi c'era già");
+    f.stato.conteggi["2026-10-13 volta"] = LIMITI.voltaTotaliPerGiorno;
+    assert.equal((await gestisci(post("/v1/volta", giorno(0)), opz)).status, 429, "V81 nessun tetto totale");
+    assert.deepEqual([...new Set(chiesti)], ["volta"], "V81 Volta usa il limite al minuto di Arturo");
+    f.stato.conteggi["2026-10-13 installazioni-nuove"] = 0;
+    f.stato.conteggi["2026-10-13 eventi"] = 0;
+    assert.equal((await gestisci(post("/v1/eventi", evento), opz)).status, 200, "V81 Volta piena ferma Arturo");
+  },
   async V62() {
     const f = finti();
     const s = { tipo: "problema", titolo: "t", testo: "x", versione: "v0.2.9", sistema: "Darwin" };
@@ -1433,7 +1484,7 @@ const casi = {
     assert.equal((await gestisci(post("/v1/dimentica", { installazione: "../x" }), { ...f, adesso })).status, 400, "V66 un id rotto passa");
     const r = await gestisci(post("/v1/dimentica", { installazione: io }), { ...f, adesso });
     assert.equal(r.status, 200, "V66 la cancellazione non risponde 200");
-    assert.deepEqual(await r.json(), { eventi: 1, segnalazioni: 1 }, "V66 la cancellazione non conta eventi e segnalazioni");
+    assert.deepEqual(await r.json(), { eventi: 1, segnalazioni: 1, volta: 0 }, "V66 la cancellazione non conta eventi e segnalazioni");
     assert.ok(!f.stato.eventi.some((e) => e.installazione === io), "V66 restano eventi dell'id dimenticato");
     assert.equal(f.stato.eventi.filter((e) => e.installazione === altro).length, 1, "V66 la cancellazione tocca un'altra installazione");
     assert.doesNotMatch(JSON.stringify(f.stato.segnalazioni), /Testo mio/, "V66 resta la segnalazione dell'id dimenticato");
@@ -1445,7 +1496,7 @@ const casi = {
     assert.doesNotMatch(campanello, /aaaa-bbbb|riservato/, `V66 il campanello porta l'id intero o il testo: ${campanello}`);
     const mai = await gestisci(post("/v1/dimentica", { installazione: "00000000-mai-visto" }), { ...f, adesso });
     assert.equal(mai.status, 200, "V66 un id mai visto ha un'altra risposta");
-    assert.deepEqual(await mai.json(), { eventi: 0, segnalazioni: 0 }, "V66 un id mai visto conta qualcosa");
+    assert.deepEqual(await mai.json(), { eventi: 0, segnalazioni: 0, volta: 0 }, "V66 un id mai visto conta qualcosa");
     assert.equal(f.stato.avvisi.length, avvisiPrima + 1, "V66 un id mai visto suona il campanello");
     const lento = await gestisci(post("/v1/dimentica", { installazione: io }), { ...f, adesso, limite: async () => false });
     assert.equal(lento.status, 429, "V66 la cancellazione salta il limite per IP");

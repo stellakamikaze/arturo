@@ -1,7 +1,12 @@
 // Le domande di Arturo rimaste senza risposta: la lettura di `arturo domande --json` e le frasi del riquadro. Senza $.
 import type { Domande } from '../../types'
 
-export const AIUTO = 'Scrivi /domande per rispondere, /domande dopo per rivederlo fra una settimana, /domande mai per toglierlo per sempre.'
+// Comando e cosa fa, una riga ciascuno: in fila su una riga sola non si trovava quello giusto.
+export const AIUTO: [string, string][] = [
+  ['/domande', 'per rispondere'],
+  ['/domande dopo', 'per rivederlo fra una settimana'],
+  ['/domande mai', 'per toglierlo per sempre'],
+]
 
 // Un JSON che non torna, o di una versione che questo mod non conosce, vale "niente da chiedere".
 export function leggiDomande(testo: string): Domande | null {
@@ -19,6 +24,22 @@ export function leggiDomande(testo: string): Domande | null {
   } catch {
     return null
   }
+}
+
+// Una riga più lunga non si segue con l'occhio: in un terminale da 180 colonne il testo era un muro (#7503, 23/12/2026).
+export const LARGHEZZA = 84
+const PARAGRAFO = 190
+
+// Il testo di una domanda diviso in paragrafi brevi, con le stesse parole: la frase che chiede sta da sola.
+export function paragrafi(testo: string): { testo: string; chiede: boolean }[] {
+  const fuori: { testo: string; chiede: boolean }[] = []
+  for (const frase of testo.trim().split(/(?<=[.?!])\s+(?=[A-ZÀ-Ý])/)) {
+    const chiede = frase.endsWith('?')
+    const ultimo = fuori[fuori.length - 1]
+    if (ultimo && !chiede && !ultimo.chiede && ultimo.testo.length + frase.length < PARAGRAFO) ultimo.testo += ` ${frase}`
+    else fuori.push({ testo: frase, chiede })
+  }
+  return fuori
 }
 
 export function invito(quante: number): string {
