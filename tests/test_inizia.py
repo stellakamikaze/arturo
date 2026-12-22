@@ -320,7 +320,10 @@ def caso_frase_in_vista(repo):
     via = m.group(0)
     assert frase_copiabile(via, "c-frase") == FRASE, "manca la frase da copiare nei due passi"
     assert not re.search(r"<[^>]+\shidden[\s>=]", via), "il blocco dei due passi è nascosto"
-    for riga in ("curl -fsSL https://claude.ai/install.sh | bash", "irm https://claude.ai/install.ps1 | iex"):
+    # Sul Mac la riga aggiunge ~/.local/bin al PATH (22/12/2026, #7546): l'installatore lo segnala e non lo fa, e su un
+    # Mac nuovo `claude` nella stessa finestra dava "command not found".
+    for riga in ("curl -fsSL https://claude.ai/install.sh | bash &amp;&amp; echo 'export PATH=\"$HOME/.local/bin:$PATH\"'"
+                 " &gt;&gt; ~/.zshrc &amp;&amp; source ~/.zshrc", "irm https://claude.ai/install.ps1 | iex"):
         assert f">{riga}</pre>" in via, f"i due passi non dicono come si installa Claude Code: {riga}"
     for comando in ("/exit", "claude", "/setup"):
         assert f"<code>{comando}</code>" in via, f"i due passi non dicono {comando}"
