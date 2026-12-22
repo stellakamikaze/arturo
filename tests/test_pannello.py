@@ -567,7 +567,7 @@ def test_u11(repo: Path) -> None:
     controllo_del_mod(skill, "skills/todo/SKILL.md")
     inizio = read(repo / "commands" / "inizio.md")
     # Dal 22/12/2026 (#7750) la riga su /dafare sta fra i casi, e arturo avvio la stampa solo col mod caricato
-    # (AV05 di test_avvio_unico_2026_12_22.py). In /inizio non c'è: lì varrebbe a ogni avvio.
+    # (AV05 di test_avvio.py). In /inizio non c'è: lì varrebbe a ogni avvio.
     assert "/dafare" in sezione_inizio(repo, "Il pannello"), "U11 /inizio non nomina /dafare"
     assert "/dafare" not in inizio, "U11 /inizio propone /dafare senza condizione"
     avvio = read(repo / "bin" / "avvio.py") if (repo / "bin" / "avvio.py").exists() else ""

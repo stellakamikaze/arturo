@@ -1284,7 +1284,7 @@ def test_f23(repo: Path) -> None:
 def test_f24(repo: Path) -> None:
     """Avviso alla terza sessione aperta, con la quota vista dalla barra (proposta n. 54, #4771, 4/11/2026)."""
     # Dal 22/12/2026 (#7750) il conto delle sessioni e la frase li fa arturo avvio: li prova AV04 di
-    # test_avvio_unico_2026_12_22.py. Qui restano la riga della quota e il silenzio in rotazione.
+    # test_avvio.py. Qui restano la riga della quota e il silenzio in rotazione.
     serve(repo, "bin/avvio.py", "F24")
     rotazione = sezione_inizio(repo, "Modo rotazione")
     assert "terza sessione" in rotazione, "F24 il modo rotazione non dice che l'avviso della terza sessione tace"

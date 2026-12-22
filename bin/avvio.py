@@ -23,7 +23,7 @@ Una fonte lenta o assente diventa una riga, mai un blocco. Sopra TETTO caratteri
 file, e leggerla costa un giro in più: handoff e CLAUDE.md lunghi diventano il loro percorso.
 
 Exit: 0 pronto · 1 config rotta · 2 progetto non trovato · 3 nome non valido o uso sbagliato.
-Solo libreria standard, Python 3.8 o successivo. Banco: tests/test_avvio_unico_2026_12_22.py.
+Solo libreria standard, Python 3.8 o successivo. Banco: tests/test_avvio.py.
 """
 from __future__ import annotations
 
