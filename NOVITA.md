@@ -13,6 +13,16 @@ modo di lavorare.
 
 ---
 
+## 2026-12-22 — /setup chiede un sì solo per i programmi che mancano
+
+**Cosa cambia**: se al computer mancano dei programmi, `/setup` li elenca tutti in un messaggio, con a cosa serve ognuno, e
+un sì vale per tutto l'elenco. Prima di chiederti la cartella dei lavori ti spiega a cosa serve. Sul Mac ti avvisa della
+finestra che chiede l'accesso a Documenti, e alla fine ti dice quando chiudere e riaprire Claude Code.
+
+**Il principio**: chi comincia deve capire a cosa dice sì, e dirlo una volta sola.
+
+**Da sapere**: se hai già fatto `/setup`, per te non cambia niente.
+
 ## 2026-12-22 — La privacy dice da dove partono gli aggiornamenti per email
 
 **Cosa cambia**: se hai detto sì agli aggiornamenti per email, il tuo indirizzo passa da Ghost, sul server di chi mantiene

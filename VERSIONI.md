@@ -4,6 +4,10 @@ Una versione è uno stato consegnato e usabile. Ogni versione ha il suo tag git 
 
 Questo file parte il 30/11/2026 dagli ultimi tag; le versioni prima stanno nei tag e in `NOVITA.md`.
 
+## v0.2.46 · 22/12/2026
+I dati d'uso partono solo con un sì scritto: chi non ne ha uno riceve la domanda al massimo due volte, e fino alla risposta non parte nessun evento. Due dati nuovi, dopo un sì: i giorni di uso e il tipo di computer. La privacy dice che gli aggiornamenti per email passano da Ghost e Mailgun. /setup chiede un sì solo per i programmi che mancano.
+Dove: plugin firmato, tag v0.2.46 · grafica ferma alla v0.2.40
+
 ## v0.2.45 · 21/12/2026
 Un messaggio di chi mantiene Arturo si riconosce dalla firma, non dal mittente: `arturo avvisi N` scarica l'avviso citato in un'email e ne controlla la firma. Davanti a un allarme di compromissione, Arturo cerca prima un avviso firmato che lo riguardi.
 Dove: plugin firmato, tag v0.2.45 · grafica ferma alla v0.2.40
