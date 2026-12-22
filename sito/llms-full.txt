@@ -764,6 +764,7 @@ Queste voci aspettano una scelta di chi mantiene Arturo. Il lavoro collegato par
 
 ## Uscito di recente. Le ultime versioni, raccontate in Novità.
 
+- 22 dicembre 2026, versione 0.2.47: se una domanda di Arturo è rimasta senza risposta, un riquadro te lo ricorda, e lo togli per sempre quando vuoi. Se dici chi sei, chi mantiene Arturo può scriverti quando qualcosa si rompe. `/inizio` parla senza parole da programmatore.
 - 22 dicembre 2026, versione 0.2.46: i dati d'uso partono solo con un tuo sì scritto, e se ne aggiungono due, i giorni in cui usi Arturo e il tipo di computer. `/setup` chiede un sì solo per i programmi che mancano.
 - 21 dicembre 2026, versione 0.2.45: un'email di chi mantiene Arturo si può controllare. Cita il numero di un avviso firmato, e Arturo ne verifica la firma prima di seguirlo.
 - 21 dicembre 2026, versione 0.2.44: se hai Arturo installato due volte, l'aggiornamento non fa più scattare un falso avviso di "possibile compromissione".
@@ -913,9 +914,9 @@ Questa parte vale solo quando hai installato Arturo. Nessun evento parte senza u
 - **La memoria:** se è accesa, quante note contiene, quante Arturo ne propone e quante Claude ne apre, sempre in fasce. Mai il nome o il testo di una nota.
 - **Le guardie**, cioè i controlli di Arturo che fermano un comando rischioso o ti chiedono conferma prima: quando una guardia scatta esce il nome della regola, preso da un elenco fisso (per esempio `rm-cartella` o `rsync-locale`), mai il comando, il file o l'indirizzo. Se Arturo ferma una password o una chiave d'accesso prima che finisca nel codice salvato, esce solo il tipo di chiave (`segreto-cloud`) e non il servizio a cui appartiene. Se ferma un invio, esce solo il canale (`email` o `chat`) e non il servizio né il destinatario. Se quel controllo sulle chiavi non riesce a partire, esce la causa in una parola, per esempio "tempo scaduto".
 
-Con gli eventi parte un codice casuale creato da Arturo, l'id, sempre lo stesso per la tua installazione. Chi mantiene Arturo non sa a chi appartiene, ma può saperlo se glielo dici tu: per questo non sono dati anonimi. Partono anche la versione di Arturo, la sua forma (plugin o copia del repository), il sistema operativo e la data dell'evento, senza l'ora.
+Con gli eventi parte un codice casuale creato da Arturo, l'id, sempre lo stesso per la tua installazione. Chi mantiene Arturo non sa a chi appartiene, ma può saperlo se glielo dici tu, per esempio rispondendo alla domanda ["chi sei"](https://arturo.stellakamikaze.org/privacy/#nome): per questo non sono dati anonimi. Partono anche la versione di Arturo, la sua forma (plugin o copia del repository), il sistema operativo e la data dell'evento, senza l'ora.
 
-Non escono mai: i tuoi prompt, le risposte di Claude, il contenuto dei tuoi file, i percorsi del tuo computer. Il tuo nome e la tua email escono solo se li dai tu, per le segnalazioni o per ricevere gli aggiornamenti, come dicono le due voci qui sotto.
+Non escono mai: i tuoi prompt, le risposte di Claude, il contenuto dei tuoi file, i percorsi del tuo computer. Il tuo nome e la tua email escono solo se li dai tu: per le segnalazioni, per ricevere gli aggiornamenti o per dire che questa installazione è tua. Lo spiegano le tre voci qui sotto.
 
 Il server tiene gli eventi 12 mesi e non salva l'indirizzo IP. Chi mantiene Arturo li legge ogni mattina e ogni lunedì per decidere cosa correggere.
 
@@ -924,13 +925,13 @@ La base giuridica è il tuo consenso (art. 6, par. 1, lett. a GDPR): Arturo te l
 **Se usavi già Arturo**, la domanda ti arriva alla prima sessione dopo l'aggiornamento alla versione 0.2.46, perché i giorni di uso e il tipo di computer sono dati nuovi:
 
 - **Se avevi già detto sì** ai dati di prima, arriva una volta sola. Con un no, o senza risposta, i due dati nuovi non escono e gli altri continuano a partire.
-- **Se non avevi una risposta scritta**, perché avevi fatto `/setup` prima del 19 novembre 2026, arriva al massimo due volte, la seconda dopo almeno 7 giorni. Fino alla tua risposta non parte più nessun evento, e con un no gli eventi in attesa si cancellano. Quelli partiti prima della domanda si basavano sul legittimo interesse (lett. f) di chi mantiene Arturo a migliorare uno strumento che usi: ti opponi spegnendo la telemetria, e `arturo telemetria dimentica` li cancella dal server.
+- **Se non avevi una risposta scritta**, perché avevi fatto `/setup` prima del 19 novembre 2026, arriva al massimo due volte, la seconda dopo almeno 7 giorni. Fino alla tua risposta non parte più nessun evento, e con un no gli eventi in attesa si cancellano. Dalla versione 0.2.47 la domanda resta anche nel [riquadro](https://arturo.stellakamikaze.org/privacy/#riquadro). Quelli partiti prima della domanda si basavano sul legittimo interesse (lett. f) di chi mantiene Arturo a migliorare uno strumento che usi: ti opponi spegnendo la telemetria, e `arturo telemetria dimentica` li cancella dal server.
 
 I comandi di questa pagina li lancia Claude, se glielo chiedi con parole tue ("spegni la telemetria"):
 
 - `arturo telemetria mostra` ti fa vedere l'id e gli eventi in coda, così come partono.
 - `arturo telemetria spegni`, oppure la variabile `DO_NOT_TRACK=1`, spegne la telemetria e svuota la coda.
-- `arturo telemetria dimentica` cancella subito dal server i tuoi eventi e le segnalazioni collegate al tuo id. Poi Arturo riparte con un id nuovo. Funziona anche con la telemetria spenta.
+- `arturo telemetria dimentica` cancella subito dal server i tuoi eventi, le segnalazioni collegate al tuo id e il nome legato all'installazione, se l'hai dato. Poi Arturo riparte con un id nuovo. Funziona anche con la telemetria spenta.
 
 Il dettaglio completo, con quello che Arturo legge sul tuo computer senza mandarlo a nessuno, sta nella [pagina privacy del repository](https://github.com/stellakamikaze/arturo/blob/main/docs/privacy.md).
 
@@ -953,18 +954,38 @@ Il testo lo scrive Claude e racconta il guasto di Arturo, senza nomi di persone 
 
 La base giuridica delle segnalazioni che partono da sole è il legittimo interesse (art. 6, par. 1, lett. f GDPR) di chi mantiene Arturo a sapere dei guasti per correggerli: per questo il testo passa dalla pulizia, sai subito cosa è partito e puoi opporti con `arturo segnalazioni manuali`. Per il nome e l'email la base è il tuo consenso (lett. a): li dai tu, e lo ritiri con `arturo contatto togli`.
 
+## Il nome legato all'installazione
+
+Dalla versione 0.2.47 puoi dire chi sei, solo se vuoi.
+
+Se rispondi sì alla domanda "chi sei", la tua email e, se lo dai, il nome restano sul server di Arturo accanto all'id di questa installazione, con il giorno e la versione del testo che hai letto. Servono a scriverti se Arturo smette di aggiornarsi o si rompe sul tuo computer.
+
+- **Che cosa cambia:** chi mantiene Arturo vede che i dati d'uso di questa installazione sono tuoi, anche quelli già arrivati.
+- **Chi li legge:** solo chi mantiene Arturo, in una pagina privata protetta da accesso. Non vanno nelle email di riepilogo, su Telegram o nell'elenco dei task.
+- **Quando arriva la domanda:** solo se la telemetria è accesa, perché senza eventi d'uso nome ed email non servono.
+- **Per toglierli** c'è `arturo persona no`. Il server li cancella anche quando spegni la telemetria, con `arturo telemetria dimentica` e con `arturo contatto togli`. La pagina privata ne tiene una copia che si rinnova una volta al giorno: spariscono anche da lì entro il giorno dopo.
+- **Quanto restano:** finché non li togli. Se smetti di usare Arturo se ne vanno insieme all'ultimo evento della tua installazione, dopo 12 mesi.
+
+La base giuridica è il tuo consenso (art. 6, par. 1, lett. a GDPR), separato dagli altri due: un sì alle segnalazioni o agli aggiornamenti non vale qui.
+
+### Il riquadro con le domande
+
+Dalla versione 0.2.47, se una domanda di Arturo è rimasta senza risposta, un riquadro sopra la riga dove scrivi te lo ricorda. Le domande sono al massimo quattro: i dati d'uso, il contatto per le segnalazioni, gli aggiornamenti per email e chi sei. Ognuna ha il suo sì e il suo no.
+
+Puoi rispondere, rimandare di 7 giorni o togliere il riquadro per sempre. Se lo chiudi, lo rimandi o lo togli, nessun dato in più parte: il silenzio non vale come un sì.
+
 ## Gli aggiornamenti per email
 
 Li ricevi solo se dici sì, e smetti di riceverli quando vuoi col link in fondo a ogni email.
 
-Arturo ti chiede se vuoi sapere per email cosa cambia. Se dici sì, il tuo indirizzo e, se lo dai, il nome vanno in un elenco sul server di Arturo, senza l'id della tua installazione. Da lì passano a **Ghost**, il programma con cui Federico pubblica stellakamikaze.org dal suo server. Quando parte un'email la consegna **Mailgun**, un servizio di invio, dalla sua regione europea.
+Arturo ti chiede se vuoi sapere per email cosa cambia. Se dici sì, il tuo indirizzo e, se lo dai, il nome vanno in un elenco sul server di Arturo, senza l'id della tua installazione. Se dai la stessa email anche alla domanda ["chi sei"](https://arturo.stellakamikaze.org/privacy/#nome), chi mantiene Arturo può capire che sei la stessa persona. Da lì passano a **Ghost**, il programma con cui Federico pubblica stellakamikaze.org dal suo server. Quando parte un'email la consegna **Mailgun**, un servizio di invio, dalla sua regione europea.
 
 - **Ghost e Mailgun registrano** se ogni email è arrivata, è stata respinta o è stata segnalata come spam. Se premi un pulsante di parere in fondo all'email, Ghost salva anche la risposta.
 - **Aperture e clic non si contano:** Ghost non registra se apri un'email né quali link apri.
 - **Per toglierti** usa il link in fondo a un'email, oppure `arturo contatto aggiornamenti no`. Una volta a settimana, di solito la domenica, il server di Arturo e Ghost confrontano i loro elenchi. Col link smetti subito di ricevere le email, e il server di Arturo cancella il tuo indirizzo a quel confronto. Col comando il server di Arturo ti cancella subito e Ghost ti toglie al confronto: fino ad allora può arrivarti ancora un'email.
 - **Quanto resta:** nel registro degli invii di Ghost restano il tuo indirizzo, il nome e l'esito di ogni email ricevuta, finché non chiedi di cancellarli. Mailgun dichiara di tenere il testo delle email fino a 7 giorni e i dati di consegna per 30. Se il tuo indirizzo respinge un'email, o se la segnali come spam, Mailgun mette l'indirizzo in un elenco di blocco, perché non riceva altro. Ci resta finché chi mantiene Arturo non lo toglie.
 
-La base giuridica è il tuo consenso (art. 6, par. 1, lett. a GDPR), separato da quello per le segnalazioni. Il dettaglio sta nella [pagina privacy del repository](https://github.com/stellakamikaze/arturo/blob/main/docs/privacy.md#come-partono-gli-aggiornamenti-per-email).
+La base giuridica è il tuo consenso (art. 6, par. 1, lett. a GDPR), separato dagli altri. Il dettaglio sta nella [pagina privacy del repository](https://github.com/stellakamikaze/arturo/blob/main/docs/privacy.md#come-partono-gli-aggiornamenti-per-email).
 
 ## Le copie fuori dal database
 
@@ -992,7 +1013,7 @@ Che cosa arriva su Gmail e su Telegram lo dice la voce [Le copie fuori dal datab
 
 Per vedere o far cancellare i tuoi dati, scrivi a Federico.
 
-Arturo è un progetto di Federico Nejrotti, che è il titolare del trattamento dei dati di questa pagina. Hai il diritto di vedere i tuoi dati, di farli correggere o cancellare, di chiederne la limitazione e di opporti al loro uso. Per sapere cosa c'è su di te, o per far cancellare un messaggio, il nome e l'email che hai dato per le segnalazioni o per gli aggiornamenti, gli eventi della tua installazione o una delle copie fuori dal database, scrivi a [federico@stellakamikaze.org](mailto:federico@stellakamikaze.org). Per gli eventi di Arturo serve l'id che ti mostra `arturo telemetria mostra`, per una segnalazione il suo numero.
+Arturo è un progetto di Federico Nejrotti, che è il titolare del trattamento dei dati di questa pagina. Hai il diritto di vedere i tuoi dati, di farli correggere o cancellare, di chiederne la limitazione e di opporti al loro uso. Per sapere cosa c'è su di te, o per far cancellare un messaggio, il nome e l'email che hai dato per le segnalazioni, per gli aggiornamenti o per la tua installazione, gli eventi della tua installazione o una delle copie fuori dal database, scrivi a [federico@stellakamikaze.org](mailto:federico@stellakamikaze.org). Per gli eventi di Arturo serve l'id che ti mostra `arturo telemetria mostra`, per una segnalazione il suo numero.
 
 Se la risposta non ti basta, puoi rivolgerti al Garante per la protezione dei dati personali ([garanteprivacy.it](https://www.garanteprivacy.it/)).
 
