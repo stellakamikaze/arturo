@@ -33,9 +33,10 @@ export function interneValide(elenco) {
 // Si usa in una query raggruppata per installazione e giorno. La rotazione lancia /inizio da sola, e nella sessione che
 // apre il suo messaggio conta come un turno: /inizio e i turni "1" contano solo oltre il numero delle rotazioni. Così il
 // conto vale anche per gli eventi già arrivati e per le versioni che non mandano `inizio`. Sessioni, versione di Claude
-// Code, banchi, deriva e aggiornamenti non dicono niente su chi c'era. Una sessione lunga manda i turni solo alla chiusura.
+// Code, banchi, deriva e aggiornamenti non dicono niente su chi c'era. Una sessione lunga manda i turni solo alla chiusura:
+// per questo c'è `attiva`, al primo messaggio del giorno. Le altre regole restano per le versioni che non lo mandano.
 const ROTAZIONI = "SUM(evento = 'inizio' AND valore = 'rotazione')";
-const PERSONA = `(SUM(evento = 'setup' OR (evento = 'comando' AND valore <> 'inizio') OR (evento = 'turni' AND valore <> '1')
+const PERSONA = `(SUM(evento IN ('setup', 'attiva') OR (evento = 'comando' AND valore <> 'inizio') OR (evento = 'turni' AND valore <> '1')
     OR (evento = 'inizio' AND valore = 'persona')) > 0
   OR SUM(evento = 'comando' AND valore = 'inizio') > ${ROTAZIONI} OR SUM(evento = 'turni' AND valore = '1') > ${ROTAZIONI})`;
 
@@ -254,7 +255,12 @@ export function archivio(db, { interne = [] } = {}) {
          AND giorno <= ? GROUP BY installazione)`, al)).map((x) => [x.installazione, x.valore]));
       const esiti = await ultimi("evento = 'aggiorna'");
       const forme = await ultimi("evento = 'sessione' AND valore <> ''");
-      return fuori.map((x) => ({ ...x, esito: esiti.get(x.installazione) || "", forma: forme.get(x.installazione) || "" }));
+      const limite = new Date(Date.parse(`${al}T12:00:00Z`) - LIMITI.fermaAutomaticoGiorni * 86400000).toISOString().slice(0, 10);
+      // Una macchina di chi mantiene Arturo resta fra le ferme, ma il suo task non dice di scrivere a qualcuno (#7382).
+      const mie = new Set(interneValide(interne));
+      return fuori.map((x) => ({ ...x, esito: esiti.get(x.installazione) || "", forma: forme.get(x.installazione) || "",
+        ...(mie.has(String(x.installazione).slice(0, 8)) ? { interna: true } : {}) }))
+        .filter((x) => x.esito !== "automatico" || x.dal <= limite);
     },
     // Le installazioni sbloccate (revisione del 22/11/2026, A7): avvisate come indietro negli ultimi 30 giorni (il contatore
     // indietro:<id> di avvisiIndietro), attive negli ultimi LIMITI.fermaGiorni giorni e non più indietro. Il loro task di

@@ -107,7 +107,7 @@ def dal_ramo(repo: Path, percorso: str):
 
 def test_cp02(repo: Path) -> None:
     setup = (repo / "commands" / "setup.md").read_text(encoding="utf-8")
-    assert "#a-mano-esteso" in setup and voci(setup) is None, \
+    assert "arturo#a-mano" in setup and voci(setup) is None, \
         "CP02 commands/setup.md ha una sua copia del blocco a mano invece del rimando alla guida"
     readme = (repo / "README.md").read_text(encoding="utf-8")
     assert voci(readme) is None and not BLOCCO.search(readme), \

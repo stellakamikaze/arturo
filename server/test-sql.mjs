@@ -228,6 +228,30 @@ const casi = {
     assert.ok(testo.includes("clone, ultimo esito bloccato-modifiche"), `Q23 il riepilogo non dice perché è ferma: ${testo}`);
   },
   // Installazione nuova: vera solo finché dall'id non è arrivato niente (l'avviso Telegram parte una volta).
+  // Chi si aggiorna da solo e apre ogni 3 giorni è indietro di poco e non è fermo (22/12/2026, #6849): niente avviso. Dopo
+  // fermaAutomaticoGiorni senza installare, sì.
+  async Q27() {
+    const righe = [
+      ["2026-12-17", "anna0000", "sessione", "plugin", "v0.2.40"], ["2026-12-18", "anna0000", "sessione", "plugin", "v0.2.41"],
+      ["2026-12-18", "bice0000", "sessione", "plugin", "v0.2.41"], ["2026-12-19", "bice0000", "sessione", "plugin", "v0.2.41"],
+      ["2026-12-16", "sola0000", "aggiorna", "automatico", "v0.2.32"],
+      ["2026-12-18", "sola0000", "sessione", "plugin", "v0.2.40"], ["2026-12-21", "sola0000", "sessione", "plugin", "v0.2.40"],
+    ];
+    assert.deepEqual(await (await con(righe)).indietro("2026-12-21"), [], "Q27 chi si aggiorna da solo risulta fermo");
+    const dopo = await con([...righe, ["2027-01-02", "sola0000", "sessione", "plugin", "v0.2.40"]]);
+    assert.deepEqual((await dopo.indietro("2027-01-02")).map((x) => x.installazione), ["sola0000"], "Q27 un fermo vero dopo un automatico non si vede");
+  },
+  // Una macchina di chi mantiene Arturo (INSTALLAZIONI_INTERNE) resta fra le ferme, ed è segnata (22/12/2026, #7382).
+  async Q28() {
+    const a = archivio(d1(), { interne: ["faaa0000"] });
+    for (const [giorno, installazione, versione] of [["2026-12-12", "anna0000", "v0.2.33"], ["2026-12-13", "anna0000", "v0.2.33"],
+      ["2026-12-12", "bice0000", "v0.2.33"], ["2026-12-13", "bice0000", "v0.2.33"], ["2026-12-10", "faaa0000", "v0.2.32"],
+      ["2026-12-11", "faaa0000", "v0.2.32"], ["2026-12-10", "altr0000", "v0.2.32"], ["2026-12-11", "altr0000", "v0.2.32"]])
+      await a.scriviEventi([{ giorno, installazione, versione, sistema: "Darwin", evento: "sessione", valore: "plugin" }], `${giorno}T10:00:00Z`);
+    const fuori = await a.indietro("2026-12-21", 30);
+    assert.deepEqual(fuori.map((x) => [x.installazione, x.interna === true]).sort(), [["altr0000", false], ["faaa0000", true]],
+      "Q28 una macchina interna ferma non è segnata, o lo è una esterna");
+  },
   async Q06() {
     const a = await con([["2026-10-12", "aaaaaaaa", "sessione"]]);
     assert.equal(await a.installazioneNuova("aaaaaaaa"), false, "Q06 un'installazione già vista risulta nuova");
@@ -827,6 +851,22 @@ const casi = {
     assert.deepEqual((await solo.riepilogo("2026-10-06", AL)).comandi, [], "QU3 un comando a zero resta nell'elenco");
     const g = await a.giorno("2026-10-08");
     assert.deepEqual([g.uso.length, g.media.installazioni], [0, 0], "QU3 il recap del giorno conta la rotazione come uso");
+  },
+  // `attiva` fa un giorno della persona anche senza turni, cioè con la sessione ancora aperta, e non conta due volte con
+  // gli altri segni. `macchina` non dice niente su chi c'era (#7503).
+  async QU6() {
+    const io = "aaaaaaaa-1";
+    const a = await con([
+      ["2026-10-08", io, "sessione"], ["2026-10-08", io, "attiva", "terminale"],
+      ["2026-10-09", io, "attiva", "volta"],  // la stessa sessione, il giorno dopo
+      ["2026-10-10", io, "sessione"], ["2026-10-10", io, "macchina", "so:mac-27"], ["2026-10-10", io, "macchina", "chip:arm64"],
+      ["2026-10-11", io, "comando", "inizio"], ["2026-10-11", io, "inizio", "rotazione"], ["2026-10-11", io, "turni", "1"],  // solo la rotazione
+      ["2026-10-12", io, "attiva", "altro"], ["2026-10-12", io, "comando", "fine"], ["2026-10-12", io, "turni", "2-5"],
+    ]);
+    const uso = (await a.uso("2026-10-06", AL))[0];
+    assert.deepEqual(uso.perGiorno.map((g) => [g.giorno.slice(8), g.persona]),
+      [["08", true], ["09", true], ["10", false], ["11", false], ["12", true]], "QU6 attiva non fa un giorno della persona, o lo fa macchina");
+    assert.equal(uso.giorniAttivi, 3, "QU6 un giorno con attiva e turni conta due volte, o non conta");
   },
   // Il tetto di 200 righe di uso(): prima le installazioni viste in più giorni, e la rotta dice quante ne taglia.
   async QU4() {

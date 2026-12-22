@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SR01-SR18: /setup conosce la persona prima di proporle qualcosa (1/11/2026).
+"""SR01-SR19: /setup conosce la persona prima di proporle qualcosa (1/11/2026).
 
 Arturo si installa incollando un link in Claude Code, e /setup sostituisce le domande con un ritratto:
 le conversazioni passate (FASE 2b) e le cartelle di lavoro (FASE 2c), ognuna col suo sì. Il testo lungo
@@ -36,6 +36,8 @@ SR17 (5/12/2026) la parte della FASE 6 sui server sta in shared/setup-host.md: /
 SR18 (16/12/2026, #7546) /setup in due tempi: il primo ha le fasi 0, 1, 2, 4, 7d, 8d, 3, 9 e 10 in quest'ordine, e chiede
      il documento prima di proporre il secondo; il blocco della FASE 9 scrive "da proporre" solo la prima volta, e chi
      aveva già finito /setup non riceve niente.
+SR19 (22/12/2026, #7546) i difetti minori del primo tempo: un sì solo per programmi e PATH, la finestra del Mac su
+     Documenti, la cartella spiegata prima di PROJECTS_BASE, /exit per la sandbox, niente ancora morta del sito.
 
 Con --avvelena ogni controllo riceve una copia di commands/ e shared/ rotta nel punto che sorveglia,
 e deve fallire col suo codice e il motivo atteso.
@@ -288,11 +290,27 @@ def test_sr18(repo: Path) -> None:
         assert segno == ("" if finito else "da proporre"), f"SR18 segno del secondo tempo sbagliato (già finito: {finito}): {segno!r}"
 
 
+def test_sr19(repo: Path) -> None:
+    setup = read(repo / "commands" / "setup.md")
+    uno, tre = piatto(fase(setup, "1")), piatto(fase(setup, "3"))
+    assert "dopo un sì solo" in uno and "nello stesso sì" in uno and "con un sì solo per tutto (FASE 1)" in setup, \
+        "SR19 la FASE 1 chiede più di un sì per i programmi e il PATH"
+    assert "clicca **Consenti**" in tre, "SR19 la FASE 3 non prepara alla finestra del Mac su Documenti"
+    corpo = tre.split("Un messaggio solo", 1)[-1]
+    assert "Mi serve una cartella" in corpo and corpo.index("Mi serve una cartella") < corpo.index("PROJECTS_BASE"), \
+        "SR19 la FASE 3 nomina PROJECTS_BASE prima di dire a cosa serve la cartella"
+    riepilogo = setup.split("## Riepilogo finale", 1)[-1]
+    assert "Scrivi `/exit`, poi `claude`" in riepilogo, "SR19 il riepilogo non dice di riaprire Claude Code per la sandbox"
+    assert "/installa/#" not in setup, "SR19 /setup rimanda ancora alla pagina /installa/, che oggi porta alla home"
+    assert "https://github.com/stellakamikaze/arturo#a-mano" in setup and "\n### A mano\n" in read(repo / "README.md"), \
+        "SR19 /setup non porta alla sezione A mano del README"
+
+
 TESTS: Dict[str, Callable[[Path], None]] = {
     "SR01": test_sr01, "SR02": test_sr02, "SR03": test_sr03, "SR04": test_sr04, "SR05": test_sr05,
     "SR06": test_sr06, "SR07": test_sr07, "SR08": test_sr08, "SR09": test_sr09, "SR10": test_sr10,
     "SR11": test_sr11, "SR12": test_sr12, "SR13": test_sr13, "SR14": test_sr14, "SR15": test_sr15,
-    "SR16": test_sr16, "SR17": test_sr17, "SR18": test_sr18,
+    "SR16": test_sr16, "SR17": test_sr17, "SR18": test_sr18, "SR19": test_sr19,
 }
 
 # I veleni: (codice, [(file, testo da cambiare, testo nuovo)], motivo atteso nel rosso).
@@ -333,6 +351,7 @@ VELENI = (
      "api-fidate.local"),
     ("SR18", [("commands/setup.md", '[ -f "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/data/setup-fatto" ] || { mkdir', "{ mkdir")],
      "già finito: True"),
+    ("SR19", [("commands/setup.md", "clicca **Consenti**", "vai avanti")], "finestra del Mac"),
 )
 
 

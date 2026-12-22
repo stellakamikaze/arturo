@@ -22,6 +22,20 @@ La pagina dice anche cosa registrano, quanto resta e come ti togli.
 **Da sapere**: aperture e clic non si contano. Il dettaglio sta in `docs/privacy.md`, "Come partono gli aggiornamenti per
 email".
 
+## 2026-12-22 — I dati d'uso partono solo con un sì scritto, e se ne aggiungono due
+
+**Cosa cambia**: Arturo può mandare a chi lo mantiene due dati in più: in quali giorni scrivi a Claude (da un terminale, da
+Volta o da altro) e che computer usi, cioè il sistema e il tipo di chip. Partono solo dopo un tuo sì. Se avevi già detto sì
+ai dati d'uso, la domanda arriva una volta, e con un no restano quelli di prima. Se avevi fatto `/setup` prima del 19/11/2026
+e un tuo sì scritto non c'è, da questa versione non parte più niente finché non rispondi: la domanda arriva al massimo due
+volte, a distanza di almeno 7 giorni.
+
+**Il principio**: il silenzio non è un sì. Prima Arturo ricavava la risposta da altri segni, per esempio dal fatto che
+`/setup` era finito.
+
+**Da sapere**: mai quello che scrivi, i tuoi file o il nome del computer. L'elenco completo sta in `docs/privacy.md`. Per
+spegnere tutto chiedi a Claude "spegni la telemetria di Arturo".
+
 ## 2026-12-21 — Un messaggio di chi mantiene Arturo si riconosce dalla firma
 
 **Cosa cambia**: un'email si può falsificare, e Arturo fa bene a non seguirne le istruzioni. Però così non si fidava

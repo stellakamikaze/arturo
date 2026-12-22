@@ -202,7 +202,8 @@ const casi = {
     const corpo = m.split("\r\n\r\n")[1].replace(/\r\n/g, "");
     assert.equal(Buffer.from(corpo, "base64").toString("utf8"), "àèì", "V08 il corpo non torna uguale");
     assert.deepEqual(Object.keys(EVENTI), ["sessione", "comando", "guardia", "aggiorna", "segnalazione", "deriva", "config",
-      "setup", "chiede", "confermata", "errore", "claude", "durata", "turni", "skill", "banchi", "memoria", "richiamo", "salvataggio", "inizio", "giudicata"], "V08 l'elenco degli eventi");
+      "setup", "chiede", "confermata", "errore", "claude", "durata", "turni", "skill", "banchi", "memoria", "richiamo", "salvataggio", "inizio", "giudicata",
+      "attiva", "macchina"], "V08 l'elenco degli eventi");
   },
   async V10() {
     const f = finti();
@@ -1179,6 +1180,14 @@ const casi = {
     assert.match(e.html, /E altre 2\./, "V54 le guardie oltre le prime dieci non vanno in una riga");
     assert.doesNotMatch(e.html, /g10\.py/, "V54 la tabella delle guardie supera le dieci righe");
     assert.deepEqual(e.task.map((t) => t.fp), ["auto:arturo:indietro:9c0d1e2f"], "V54 il task di chi è rimasto indietro");
+    assert.ok(e.task[0].chi === "invio a terzi" && /scrivere alla persona/.test(e.task[0].note) && !/non manda dati/.test(e.task[0].note),
+      `V54 il task di una persona ferma: ${JSON.stringify(e.task[0])}`);
+    // Una macchina di chi mantiene Arturo, muta da prima del rilascio che le manca (#7382): niente messaggio a nessuno.
+    const m = finti({ ...VUOTO, migliorare: { indietro: [{ installazione: "9c0d1e2f-cccc", rilascio: "v0.2.1", ultima: "2026-10-04", nuovo: "v0.2.3",
+      dal: "2026-10-05", interna: true }], confermeGuardie: [], ritenzione: { nuove: 0, soglie: [] } } });
+    await settimanale({ ...m, adesso: lunedi });
+    const t = m.stato.email[0].task[0];
+    assert.ok(t.chi === "Claude" && /non manda dati/.test(t.note) && !/scrivere alla persona/.test(t.note), `V54 il task di una macchina interna muta: ${JSON.stringify(t)}`);
   },
   // Review del 7/11/2026, lotto L3 (#4973). V55 (finding 37): la deriva fa un task solo per un'installazione vista in più
   // giorni, al massimo dieci per email, e la nota dice solo nomi degli elenchi chiusi, mai un percorso del client.
@@ -1403,6 +1412,20 @@ const casi = {
     const r = validaLotto({ ...base, eventi: [...buoni, ...cattivi].map(([evento, valore]) => ({ giorno: "2026-11-15", evento, valore })) }, "2026-11-15");
     assert.deepEqual(r.righe.map((x) => [x.evento, x.valore]), buoni, "V64 i valori buoni della memoria non passano tutti");
     assert.equal(r.scartati, cattivi.length, "V64 un valore fuori fascia della memoria passa");
+  },
+  // Il giorno attivo e il tipo di macchina (13/12/2026, #7503): solo i valori dell'elenco. La RAM, il modello, il nome del
+  // computer e la versione intera del sistema non si salvano, nemmeno se un client modificato li manda.
+  async V77() {
+    const base = { installazione: "abcdefgh-1234", versione: "v0.2.36", sistema: "Darwin" };
+    const buoni = [["attiva", "terminale"], ["attiva", "volta"], ["attiva", "altro"], ["macchina", "so:mac-15"], ["macchina", "so:mac-27"],
+      ["macchina", "so:win-11"], ["macchina", "so:linux"], ["macchina", "so:altro"], ["macchina", "chip:arm64"], ["macchina", "chip:x64"],
+      ["macchina", "chip:altro"]];
+    const cattivi = [["attiva", ""], ["attiva", "Terminale"], ["attiva", "vscode"], ["macchina", ""], ["macchina", "so:"],
+      ["macchina", "so:mac-27.0.1"], ["macchina", "so:mac-grande"], ["macchina", "so:linux-6.8"], ["macchina", "chip:M4"],
+      ["macchina", "ram:<=8"], ["macchina", "nome:computer-rossi"], ["macchina", "so:mac-15 chip:arm64"]];
+    const r = validaLotto({ ...base, eventi: [...buoni, ...cattivi].map(([evento, valore]) => ({ giorno: "2026-12-13", evento, valore })) }, "2026-12-13");
+    assert.deepEqual(r.righe.map((x) => [x.evento, x.valore]), buoni, "V77 un valore buono di attiva o macchina non passa, o ne passa uno di troppo");
+    assert.equal(r.scartati, cattivi.length, "V77 un valore fuori elenco di attiva o macchina passa");
   },
   // GET / dice la versione del server (revisione del 22/11/2026, A4): lo sha di server/versione.sh, che il deploy passa come
   // VERSIONE_SERVER. Senza, o con un valore che non è uno sha, dice "sconosciuta": la firma del rilascio allora si ferma.

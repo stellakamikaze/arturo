@@ -183,6 +183,12 @@ export const EVENTI = {
   // Dal 23/11/2026 (revisione del 22/11, A6): una conferma chiesta da una guardia a cui ha detto sì il giudice dei permessi,
   // non la persona. Prima contava come `confermata`, e una guardia sembrava chiedere a vuoto.
   giudicata: GUARDIA_E_REGOLA,
+  // Dal 13/12/2026 (#7503). Il server li accetta prima del client, perché un evento che non conosce lo scarta e il dato si
+  // perde. `attiva`: un giorno in cui la persona ha scritto almeno un messaggio, e da dove. `macchina`: una riga per
+  // chiave, il sistema con la sua versione maggiore e il chip. Niente RAM, modello o nome del computer: con poche
+  // installazioni, insieme indicano una persona. Il client non li manda finché la persona non ha detto sì alla privacy nuova.
+  attiva: /^(terminale|volta|altro)$/,
+  macchina: /^(so:(mac-\d{2}|win-\d{2}|linux|altro)|chip:(arm64|x64|altro))$/,
 };
 // Le soglie della ritenzione: installazioni ancora vive dopo 7, 30 e 60 giorni dalla prima volta.
 // Sessanta giorni è il criterio di successo di Arturo (uso vivo dopo due mesi).
@@ -261,6 +267,9 @@ export const LIMITI = {
   // Il riepilogo del lunedì guarda più indietro (#5640, 1/12/2026): un'installazione ferma che non lavora da più di
   // `fermaGiorni` giorni usciva dal riepilogo, e il ciclo del lunedì non la segnalava proprio quando serviva.
   fermaSettimanaGiorni: 30,
+  // Chi si aggiorna da solo ma apre Claude Code ogni 3-4 giorni resta sempre un rilascio indietro: il nuovo arriva alla
+  // chiusura, e si vede alla sessione dopo (22/12/2026, #6849). Se l'ultimo esito è "automatico" conta solo oltre tanti giorni.
+  fermaAutomaticoGiorni: 14,
   avvisoIndietroOgni: 7,
   avvisiIndietroPerGiorno: 5,
 };
