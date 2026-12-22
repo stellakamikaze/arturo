@@ -202,7 +202,8 @@ const casi = {
     const corpo = m.split("\r\n\r\n")[1].replace(/\r\n/g, "");
     assert.equal(Buffer.from(corpo, "base64").toString("utf8"), "àèì", "V08 il corpo non torna uguale");
     assert.deepEqual(Object.keys(EVENTI), ["sessione", "comando", "guardia", "aggiorna", "segnalazione", "deriva", "config",
-      "setup", "chiede", "confermata", "errore", "claude", "durata", "turni", "skill", "banchi", "memoria", "richiamo", "salvataggio", "inizio", "giudicata"], "V08 l'elenco degli eventi");
+      "setup", "chiede", "confermata", "errore", "claude", "durata", "turni", "skill", "banchi", "memoria", "richiamo", "salvataggio", "inizio", "giudicata",
+      "attiva", "macchina"], "V08 l'elenco degli eventi");
   },
   async V10() {
     const f = finti();
@@ -1411,6 +1412,20 @@ const casi = {
     const r = validaLotto({ ...base, eventi: [...buoni, ...cattivi].map(([evento, valore]) => ({ giorno: "2026-11-15", evento, valore })) }, "2026-11-15");
     assert.deepEqual(r.righe.map((x) => [x.evento, x.valore]), buoni, "V64 i valori buoni della memoria non passano tutti");
     assert.equal(r.scartati, cattivi.length, "V64 un valore fuori fascia della memoria passa");
+  },
+  // Il giorno attivo e il tipo di macchina (13/12/2026, #7503): solo i valori dell'elenco. La RAM, il modello, il nome del
+  // computer e la versione intera del sistema non si salvano, nemmeno se un client modificato li manda.
+  async V77() {
+    const base = { installazione: "abcdefgh-1234", versione: "v0.2.36", sistema: "Darwin" };
+    const buoni = [["attiva", "terminale"], ["attiva", "volta"], ["attiva", "altro"], ["macchina", "so:mac-15"], ["macchina", "so:mac-27"],
+      ["macchina", "so:win-11"], ["macchina", "so:linux"], ["macchina", "so:altro"], ["macchina", "chip:arm64"], ["macchina", "chip:x64"],
+      ["macchina", "chip:altro"]];
+    const cattivi = [["attiva", ""], ["attiva", "Terminale"], ["attiva", "vscode"], ["macchina", ""], ["macchina", "so:"],
+      ["macchina", "so:mac-27.0.1"], ["macchina", "so:mac-grande"], ["macchina", "so:linux-6.8"], ["macchina", "chip:M4"],
+      ["macchina", "ram:<=8"], ["macchina", "nome:computer-rossi"], ["macchina", "so:mac-15 chip:arm64"]];
+    const r = validaLotto({ ...base, eventi: [...buoni, ...cattivi].map(([evento, valore]) => ({ giorno: "2026-12-13", evento, valore })) }, "2026-12-13");
+    assert.deepEqual(r.righe.map((x) => [x.evento, x.valore]), buoni, "V77 un valore buono di attiva o macchina non passa, o ne passa uno di troppo");
+    assert.equal(r.scartati, cattivi.length, "V77 un valore fuori elenco di attiva o macchina passa");
   },
   // GET / dice la versione del server (revisione del 22/11/2026, A4): lo sha di server/versione.sh, che il deploy passa come
   // VERSIONE_SERVER. Senza, o con un valore che non è uno sha, dice "sconosciuta": la firma del rilascio allora si ferma.
