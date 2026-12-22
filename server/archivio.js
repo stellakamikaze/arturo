@@ -1,6 +1,6 @@
 // L'archivio del server di Arturo: le query su D1. Separato da worker.js, che importa cloudflare:email,
 // così test-sql.mjs prova le query vere su SQLite con node, senza Cloudflare.
-import { LIMITI, ritenzione, calcolaIndietro, sconosciute, derivaPubblica, tempoPrimoFine } from "./logica.js";
+import { LIMITI, ritenzione, calcolaIndietro, sconosciute, derivaPubblica, tempoPrimoFine, giornoMeno } from "./logica.js";
 
 // v2026-10-15: da qui /setup manda i suoi eventi alla telemetria.
 const SETUP_DAL = "2026-10-15";
@@ -51,6 +51,9 @@ function senzaRotazioni(comandi, rotazioni) {
 const RICHIAMO_ROTTO = "versione NOT IN ('v0.2.32', 'v0.2.33')";
 
 const TETTO_USO = 200;
+
+// Il lunedì della settimana di un giorno AAAA-MM-GG.
+const lunediDi = (giorno) => giornoMeno(giorno, (new Date(`${giorno}T12:00:00Z`).getUTCDay() + 6) % 7);
 
 export function archivio(db, { interne = [] } = {}) {
   const fuori = interneValide(interne);
@@ -393,7 +396,10 @@ export function archivio(db, { interne = [] } = {}) {
     // I nomi non stanno qui: li aggiunge la pagina privata dell'admin, che li tiene fuori dal repo pubblico.
     // Dal 12/12/2026 (#7503) `giorniAttivi` conta i giorni della persona (PERSONA), e il tetto prende prima le
     // installazioni viste in più giorni: duecento id inventati toglievano dall'elenco quelle vere.
-    async uso(dal, al) {
+    // Dal 22/12/2026 (#7503) `dove` conta i giorni per posto da cui la persona scrive (`attiva`), `macchina` è l'ultimo
+    // sistema e l'ultimo chip dichiarati. Con `settimane: N` ogni riga porta i giorni della persona nelle ultime N settimane,
+    // dal lunedì, senza quelle vuote. Lo chiede solo la rotta: il recap chiama uso() due volte e non le mostra.
+    async uso(dal, al, { settimane = 0 } = {}) {
       const tutte = async (sql, ...v) => (await db.prepare(sql).bind(...v).all()).results;
       const finestra = "giorno > ? AND giorno <= ?";
       // SQLite: con MAX(rowid) le colonne nude vengono dalla stessa riga, cioè l'ultima ricevuta.
@@ -401,12 +407,16 @@ export function archivio(db, { interne = [] } = {}) {
         `SELECT installazione, MIN(giorno) AS prima, MAX(giorno) AS ultima, versione, sistema, MAX(rowid) AS r
          FROM eventi WHERE giorno <= ? GROUP BY installazione
          ORDER BY COUNT(DISTINCT ricevuto_giorno) >= ${Number(LIMITI.giorniGuardie)} DESC, ultima DESC LIMIT ${TETTO_USO}`, al);
-      const giorni = await tutte(
+      // Una lettura sola per la finestra e per le settimane: due rileggerebbero gli stessi giorni.
+      const primoLunedi = settimane ? giornoMeno(lunediDi(al), 7 * (settimane - 1)) : null;
+      const daQui = primoLunedi && primoLunedi <= dal ? giornoMeno(primoLunedi, 1) : dal;
+      const letti = await tutte(
         `SELECT installazione, giorno, SUM(evento = 'sessione') AS sessioni, ${PERSONA} AS persona FROM eventi WHERE ${finestra}
-         GROUP BY installazione, giorno ORDER BY giorno`, dal, al);
+         GROUP BY installazione, giorno ORDER BY giorno`, daQui, al);
+      const giorni = letti.filter((g) => g.giorno > dal);
       const valori = await tutte(
         `SELECT installazione, evento, valore, COUNT(*) AS n FROM eventi
-         WHERE evento IN ('comando', 'aggiorna', 'durata', 'turni', 'skill') AND ${finestra}
+         WHERE evento IN ('comando', 'aggiorna', 'durata', 'turni', 'skill', 'attiva') AND ${finestra}
          GROUP BY installazione, evento, valore ORDER BY n DESC`, dal, al);
       const rotazioni = await tutte(`SELECT installazione, COUNT(*) AS n FROM eventi
          WHERE evento = 'inizio' AND valore = 'rotazione' AND ${finestra} GROUP BY installazione`, dal, al);
@@ -417,6 +427,14 @@ export function archivio(db, { interne = [] } = {}) {
         `SELECT installazione, evento, valore FROM eventi WHERE rowid IN (SELECT MAX(rowid) FROM eventi
            WHERE evento IN ('sessione', 'memoria') AND valore <> '' AND giorno <= ? GROUP BY installazione, evento)`, al)) {
         (ultimi[x.installazione] ||= {})[x.evento] = x.valore;
+      }
+      // L'ultimo valore per chiave: `so:mac-27` e `chip:arm64` arrivano in due righe.
+      const macchine = {};
+      for (const x of await tutte(
+        `SELECT installazione, valore FROM eventi WHERE rowid IN (SELECT MAX(rowid) FROM eventi
+           WHERE evento = 'macchina' AND giorno <= ? GROUP BY installazione, substr(valore, 1, instr(valore, ':')))`, al)) {
+        const [chiave, valore] = x.valore.split(":");
+        (macchine[x.installazione] ||= {})[chiave] = valore;
       }
       const setup = new Set((await tutte(
         "SELECT DISTINCT installazione FROM eventi WHERE evento = 'setup' AND valore = 'fine' AND giorno <= ?", al))
@@ -429,6 +447,12 @@ export function archivio(db, { interne = [] } = {}) {
         const miei = giorni.filter((g) => g.installazione === installazione);
         const conta = (evento) => valori.filter((v) => v.installazione === installazione && v.evento === evento)
           .map(({ valore, n }) => ({ valore, n }));
+        const perSettimana = new Map();
+        for (const g of settimane ? letti : []) {
+          if (g.installazione !== installazione || !g.persona || g.giorno < primoLunedi) continue;
+          const lunedi = lunediDi(g.giorno);
+          perSettimana.set(lunedi, (perSettimana.get(lunedi) || 0) + 1);
+        }
         return {
           installazione, prima, ultima, versione, sistema,
           // Se è una macchina di chi mantiene Arturo, per la pagina privata (13/12/2026, #7503): l'elenco vive solo qui.
@@ -443,6 +467,8 @@ export function archivio(db, { interne = [] } = {}) {
           setupFinito: setup.has(installazione),
           segnalazioni: segnalazioni.get(installazione) || 0,
           forma: (ultimi[installazione] || {}).sessione || "", memoria: (ultimi[installazione] || {}).memoria || "",
+          dove: conta("attiva"), macchina: macchine[installazione] || {},
+          ...(settimane ? { settimane: [...perSettimana].map(([settimana, n]) => ({ settimana, giorni: n })) } : {}),
         };
       });
     },

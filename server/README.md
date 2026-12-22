@@ -89,7 +89,8 @@ spostare quei numeri. **Una guardia non si allenta sulla sola base della telemet
 routine che propone correzioni lo tratta come un indizio da verificare, mai come la prova. La terza: `GET /v1/uso`
 (2/11/2026), chi usa Arturo, quanto e come: una riga per installazione vista, con prima e ultima giornata,
 giorni attivi e sessioni nella finestra (di default gli ultimi 30 giorni, oppure `dal` e `al`), sessioni per
-giorno, comandi contati, esiti degli aggiornamenti, versione e sistema dell'ultimo evento, `/setup` finito e
+giorno, comandi contati, esiti degli aggiornamenti, giorni attivi per settimana nelle ultime 26 (`settimane`), da dove scrive
+la persona (`dove`), sistema e chip dichiarati (`macchina`), versione e sistema dell'ultimo evento, `/setup` finito e
 segnalazioni. La legge la pagina privata dell'admin, che sola conosce i nomi delle persone. L'email del lunedì
 ne porta la sezione "Chi lo usa", con il solo id corto.
 
