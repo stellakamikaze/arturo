@@ -255,7 +255,10 @@ export function archivio(db, { interne = [] } = {}) {
       const esiti = await ultimi("evento = 'aggiorna'");
       const forme = await ultimi("evento = 'sessione' AND valore <> ''");
       const limite = new Date(Date.parse(`${al}T12:00:00Z`) - LIMITI.fermaAutomaticoGiorni * 86400000).toISOString().slice(0, 10);
-      return fuori.map((x) => ({ ...x, esito: esiti.get(x.installazione) || "", forma: forme.get(x.installazione) || "" }))
+      // Una macchina di chi mantiene Arturo resta fra le ferme, ma il suo task non dice di scrivere a qualcuno (#7382).
+      const mie = new Set(interneValide(interne));
+      return fuori.map((x) => ({ ...x, esito: esiti.get(x.installazione) || "", forma: forme.get(x.installazione) || "",
+        ...(mie.has(String(x.installazione).slice(0, 8)) ? { interna: true } : {}) }))
         .filter((x) => x.esito !== "automatico" || x.dal <= limite);
     },
     // Le installazioni sbloccate (revisione del 22/11/2026, A7): avvisate come indietro negli ultimi 30 giorni (il contatore
