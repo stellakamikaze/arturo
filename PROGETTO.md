@@ -64,7 +64,7 @@ Con: Chi usa, Claude Code, GitHub, Prodotto
 Fonte: `README.md` (Installazione, Con Claude Code)
 
 ### Prima configurazione
-Cosa: `/setup` configura Arturo con la persona, una domanda per volta: permessi, regole di blocco, barra in basso, e Herdr col suo sì.
+Cosa: `/setup` configura Arturo con la persona in due tempi: prima cosa esce dal computer, permessi, cartella dei lavori e un primo documento; poi, se vuole, ritratto, `CLAUDE.md` e aggiunte.
 Con: Chi usa, Claude in sessione, Orsa, Herdr
 Fonte: `commands/setup.md`, `README.md`, `docs/volta.md`
 

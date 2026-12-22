@@ -35,7 +35,7 @@ Il primo caso d'uso è il lavoro con le parole e le informazioni: scrivere e rev
 
 A chi lo usa Arturo fa tre promesse:
 
-1. **Si configura con te, senza codice**: lo installi incollando una frase in Claude Code, e `/setup` lo configura con te, una domanda per volta. Le regole di sicurezza ci sono dal primo minuto, quindi prima di un gesto che non si annulla, come cancellare una cartella o mandare un'email, Claude ti chiede un sì.
+1. **Si configura con te, senza codice**: lo installi incollando una frase in Claude Code, e `/setup` lo configura con te: poche domande, poi un primo lavoro su un tuo documento. Le regole di sicurezza ci sono dal primo minuto, quindi prima di un gesto che non si annulla, come cancellare una cartella o mandare un'email, Claude ti chiede un sì.
 2. **Ricorda i progetti fra una sessione e l'altra**: `/fine` chiude la sessione con un riepilogo e le cose da fare, e la mattina dopo `/inizio` riparte da lì, dallo stato vero dei file. Così un lavoro che dura settimane non si perde fra una conversazione e l'altra.
 3. **Ti propone cosa automatizzare**: oggi `/guidami` nota le richieste che tornano uguali da una sessione all'altra e te le propone come cose da delegare. Con la Scoperta Arturo legge anche come cambiano i file su cui lavori, e quando trova un lavoro che ripeti, a fine sessione ti mostra le date e le modifiche, insieme a una bozza da leggere ([La Scoperta](docs/riferimento.md#la-scoperta-arturo-scoperta)). La skill nasce solo dopo il tuo sì, e puoi sempre annullarla.
 
@@ -145,7 +145,7 @@ seguito dal resto del comando, per esempio `telemetria spegni`. La stessa riga v
 
 Dopo l'installazione chiudi Claude Code con `/exit` e riaprilo con `claude`. Poi:
 
-1. Scrivi **`/setup`**. Ti fa una domanda per volta: controlla i programmi, aggiunge permessi e regole di blocco col tuo sì, e ti propone un file con le tue istruzioni. Si fa una volta sola.
+1. Scrivi **`/setup`**. Ti chiede cosa può uscire dal computer, i permessi da dare a Claude e la cartella dei lavori, e controlla i programmi. Poi lavorate subito su un tuo documento. Dopo, se vuoi, ti fa qualche altra domanda e scrive con te un file con le tue istruzioni: puoi farlo anche più avanti, con `/setup secondo tempo`.
 2. Da quel momento apri ogni giornata di lavoro con **`/inizio`**, seguito dal nome del progetto. Claude ti dice dove eri rimasto.
 3. Quando smetti, scrivi **`/fine`**. Claude salva un riepilogo e le cose da fare.
 
