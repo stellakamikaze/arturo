@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""M01-M20, M26-M37: la telemetria di Arturo (bin/telemetria.py) e il canale diretto di /segnala.
+"""M01-M20, M26-M38: la telemetria di Arturo (bin/telemetria.py) e il canale diretto di /segnala.
 
 Ogni caso gira con una HOME finta e un server HTTP finto su 127.0.0.1 (ARTURO_TELEMETRIA_URL):
 niente parte mai verso il server vero. Sulla base db96709, prima della telemetria, ogni controllo
@@ -901,7 +901,7 @@ def test_m34(repo: Path) -> None:
     # Con la promessa accettata: un evento al giorno, al primo messaggio scritto dalla persona.
     def nuovo(**env) -> Lab:
         lab = Lab(repo, **{"CLAUDE_CODE_ENTRYPOINT": "cli", **env})
-        for chiave in ("HC_TERMINAL_ID", "CLAUDE_JOB_DIR", "VOLTA"):
+        for chiave in ("HC_TERMINAL_ID", "CLAUDE_JOB_DIR", "HERDR_APP_HOME"):
             if chiave not in env:
                 lab.env.pop(chiave, None)
         _scrivi_stato(lab, **SI, promessa_accettata=14)
@@ -916,9 +916,64 @@ def test_m34(repo: Path) -> None:
     assert _messaggio(lab, "/fine") == ["terminale"] * 2, f"M34 il giorno dopo non conta: {lab.coda()}"
     assert _messaggio(nuovo(CLAUDE_CODE_ENTRYPOINT="sdk-cli"), "ciao") == [], "M34 un claude -p vale come la persona"
     assert _messaggio(nuovo(ARTURO_TELEMETRIA="0"), "ciao") == [], "M34 a telemetria spenta attiva nasce lo stesso"
-    for env, atteso in (({"HC_TERMINAL_ID": "t1"}, "altro"), ({"HC_TERMINAL_ID": "t1", "VOLTA": "1"}, "volta"),
-                        ({"CLAUDE_CODE_ENTRYPOINT": "claude-vscode"}, "altro")):
+    for env, atteso in (({"HC_TERMINAL_ID": "t1"}, "altro"), ({"CLAUDE_CODE_ENTRYPOINT": "claude-vscode"}, "altro")):
         assert _messaggio(nuovo(**env), "ciao") == [atteso], f"M34 con {env} non dice {atteso}"
+    lab = nuovo(HC_TERMINAL_ID="t1")
+    _metti_volta(lab)
+    assert _messaggio(lab, "ciao") == ["volta"], f"M34 una scheda di Volta non dice volta: {lab.coda()}"
+
+
+def _metti_volta(lab: Lab) -> None:
+    mod = lab.home / ".config" / "herdr-app" / "mods" / "arturo"
+    mod.mkdir(parents=True)
+    (mod / "volta_sonda.py").write_text("", encoding="utf-8")
+
+
+def test_m38(repo: Path) -> None:
+    # #7503: una sessione in background non ha i segni di Volta nel suo ambiente. Li ha il processo `claude attach` che la
+    # tiene aperta, letto con un ps finto: la prima chiamata elenca i processi, la seconda dà l'ambiente di quelli trovati.
+    if os.name == "nt":
+        return  # lì ps non c'è, e il valore resta altro
+    casi = (  # il nome, l'aggancio, il suo ambiente, Volta su questo computer, il valore atteso
+        ("una scheda di Volta", "claude attach ab12cd34", "PATH=/bin HC_TERMINAL_ID=t1", True, "volta"),
+        ("la Volta di un altro computer", "claude attach ab12cd34", "PATH=/bin VOLTA_DA=portatile", False, "volta"),
+        ("Herdr senza Volta", "claude attach ab12cd34", "PATH=/bin HC_TERMINAL_ID=t1", False, "altro"),
+        ("un terminale, con Volta installata", "/usr/local/bin/claude attach ab12cd34", "PATH=/bin", True, "terminale"),
+        ("un ambiente che non si legge", "claude attach ab12cd34", "", True, "altro"),
+        ("l'aggancio di un'altra sessione", "claude attach ab12cd3499", "PATH=/bin HC_TERMINAL_ID=t1", True, "altro"),
+        ("nessun aggancio", "vim appunti.txt", "PATH=/bin HC_TERMINAL_ID=t1", True, "altro"),
+    )
+    def nuovo(aggancio: str, ambiente: str, volta: bool, **stato) -> tuple:
+        lab = Lab(repo, CLAUDE_CODE_ENTRYPOINT="cli", CLAUDE_JOB_DIR="/x/jobs/ab12cd34")
+        for chiave in ("HC_TERMINAL_ID", "HERDR_APP_HOME"):
+            lab.env.pop(chiave, None)
+        _scrivi_stato(lab, **{**SI, "promessa_accettata": 14, **stato})
+        if volta:
+            _metti_volta(lab)
+        finti, chiamate = lab.dir / "finti", lab.dir / "chiamate"
+        finti.mkdir()
+        ps = finti / "ps"
+        ps.write_text(f"""#!/bin/sh
+echo "$*" >> '{chiamate}'
+case "$1" in
+  eww) echo '{aggancio} {ambiente}' ;;
+  *) echo '  1 /sbin/launchd'; echo ' 77 {aggancio}' ;;
+esac
+""", encoding="utf-8")
+        ps.chmod(0o755)
+        lab.env["PATH"] = f"{finti}{os.pathsep}{lab.env['PATH']}"
+        return lab, chiamate
+    for nome, aggancio, ambiente, volta, atteso in casi:
+        lab, chiamate = nuovo(aggancio, ambiente, volta)
+        assert _messaggio(lab, "ciao") == [atteso], f"M38 {nome} non dice {atteso}: {lab.coda()}"
+        assert chiamate.exists(), f"M38 {nome}: il ps finto non è stato chiamato"
+        assert "portatile" not in json.dumps(lab.coda()) + json.dumps(lab.stato()), f"M38 {nome}: esce il nome del computer"
+    # Senza un sì, o a telemetria spenta, i processi non si guardano.
+    for stato in ({"promessa_accettata": 13}, {"spenta": True}):
+        lab, chiamate = nuovo(*casi[0][1:4], **stato)
+        assert _messaggio(lab, "ciao") == [], f"M38 attiva nasce con {stato}"
+        lanci = chiamate.read_text(encoding="utf-8") if chiamate.exists() else ""
+        assert "command=" not in lanci, f"M38 con {stato} Arturo guarda i processi lo stesso: {lanci}"
 
 
 def test_m35(repo: Path) -> None:
@@ -985,7 +1040,8 @@ TESTS = {"M01": test_m01, "M02": test_m02, "M03": test_m03, "M04": test_m04, "M0
          "M11": test_m11, "M12": test_m12, "M13": test_m13, "M14": test_m14, "M15": test_m15,
          "M16": test_m16, "M17": test_m17, "M18": test_m18, "M19": test_m19, "M20": test_m20,
          "M26": test_m26, "M27": test_m27, "M28": test_m28, "M29": test_m29, "M30": test_m30,
-         "M31": test_m31, "M32": test_m32, "M33": test_m33, "M34": test_m34, "M35": test_m35, "M36": test_m36, "M37": test_m37}
+         "M31": test_m31, "M32": test_m32, "M33": test_m33, "M34": test_m34, "M35": test_m35, "M36": test_m36, "M37": test_m37,
+         "M38": test_m38}
 
 
 def main() -> int:

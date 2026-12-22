@@ -98,7 +98,7 @@ Arturo li registra sul tuo computer mentre lavori e li manda al massimo ogni sei
 | `salvataggio` | Hai chiuso una sessione senza `/fine`, e l'ha salvata Arturo | 15/11/2026 |
 | `inizio` | Se `/inizio` l'hai scritto tu o l'ha lanciato Arturo per passare al passo dopo di un lavoro lungo (la rotazione) | 15/11/2026 |
 | `giudicata` | Come `confermata`, quando il sì l'ha detto un programma che hai acceso tu per rispondere alle conferme al posto tuo (il giudice dei permessi) | 23/11/2026 |
-| `attiva` | Un giorno in cui hai scritto almeno un messaggio a Claude, e da dove: un terminale, Volta (la finestra di Arturo) o altro | da quando dici sì a questo dato |
+| `attiva` | Un giorno in cui hai scritto almeno un messaggio a Claude, e da dove: un terminale, Volta (la finestra di Arturo) o altro. Per saperlo Arturo guarda, sul tuo computer, quale programma tiene aperta la sessione: esce solo una di queste tre parole | da quando dici sì a questo dato |
 | `macchina` | Il sistema, col solo numero principale della versione (per esempio `mac-27` o `win-11`), e il tipo di chip. Mai il modello, la quantità di memoria o il nome del computer | da quando dici sì a questo dato |
 
 Per contare durata, messaggi, skill e note Arturo legge sul tuo computer la cronologia della sessione che chiudi, e ne escono solo le voci della tabella.
