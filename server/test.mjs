@@ -1179,6 +1179,14 @@ const casi = {
     assert.match(e.html, /E altre 2\./, "V54 le guardie oltre le prime dieci non vanno in una riga");
     assert.doesNotMatch(e.html, /g10\.py/, "V54 la tabella delle guardie supera le dieci righe");
     assert.deepEqual(e.task.map((t) => t.fp), ["auto:arturo:indietro:9c0d1e2f"], "V54 il task di chi è rimasto indietro");
+    assert.ok(e.task[0].chi === "invio a terzi" && /scrivere alla persona/.test(e.task[0].note) && !/non manda dati/.test(e.task[0].note),
+      `V54 il task di una persona ferma: ${JSON.stringify(e.task[0])}`);
+    // Una macchina di chi mantiene Arturo, muta da prima del rilascio che le manca (#7382): niente messaggio a nessuno.
+    const m = finti({ ...VUOTO, migliorare: { indietro: [{ installazione: "9c0d1e2f-cccc", rilascio: "v0.2.1", ultima: "2026-10-04", nuovo: "v0.2.3",
+      dal: "2026-10-05", interna: true }], confermeGuardie: [], ritenzione: { nuove: 0, soglie: [] } } });
+    await settimanale({ ...m, adesso: lunedi });
+    const t = m.stato.email[0].task[0];
+    assert.ok(t.chi === "Claude" && /non manda dati/.test(t.note) && !/scrivere alla persona/.test(t.note), `V54 il task di una macchina interna muta: ${JSON.stringify(t)}`);
   },
   // Review del 7/11/2026, lotto L3 (#4973). V55 (finding 37): la deriva fa un task solo per un'installazione vista in più
   // giorni, al massimo dieci per email, e la nota dice solo nomi degli elenchi chiusi, mai un percorso del client.
