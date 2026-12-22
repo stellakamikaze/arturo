@@ -1033,7 +1033,7 @@ html{scroll-padding-top:64px}
           <ol>
             <li><span class="via__boa" aria-hidden="true">1</span><div><p><strong>Installa Claude Code</strong>, il programma di Anthropic. Serve un piano a pagamento: basta Pro.</p>
               <details class="piu"><summary>Come si fa, su Mac o su Windows</summary><ul>
-                <li><strong>Mac:</strong> premi Cmd + Spazio, scrivi Terminale e premi Invio. Incolla questa riga e premi Invio:<div class="comando comando--riga"><pre id="c-cc-mac">curl -fsSL https://claude.ai/install.sh | bash</pre><button type="button" data-copia="c-cc-mac">Copia</button></div></li>
+                <li><strong>Mac:</strong> premi Cmd + Spazio, scrivi Terminale e premi Invio. Incolla questa riga e premi Invio:<div class="comando comando--riga"><pre id="c-cc-mac">curl -fsSL https://claude.ai/install.sh | bash &amp;&amp; echo 'export PATH="$HOME/.local/bin:$PATH"' &gt;&gt; ~/.zshrc &amp;&amp; source ~/.zshrc</pre><button type="button" data-copia="c-cc-mac">Copia</button></div></li>
                 <li><strong>Windows:</strong> premi il tasto Windows, scrivi PowerShell e premi Invio. Incolla col tasto destro del mouse e premi Invio:<div class="comando comando--riga"><pre id="c-cc-win">irm https://claude.ai/install.ps1 | iex</pre><button type="button" data-copia="c-cc-win">Copia</button></div></li>
                 <li>L'installazione scarica circa 270 MB e per qualche minuto non scrive niente: aspetta. Poi scrivi <code>claude</code> nella stessa finestra e accedi al tuo account Anthropic.</li>
               </ul></details></div></li>
@@ -1042,7 +1042,7 @@ html{scroll-padding-top:64px}
           <p class="via__poi">Claude fa il resto e ti chiede conferma a ogni passo. Su Windows può installare anche Git e Python, e chiederti di riaprire la finestra. Poi esci con <code>/exit</code>, riapri con <code>claude</code> e scrivi <code>/setup</code>.</p>
           <p class="via__so"><code>/setup</code> comincia da tre domande: cosa può uscire dal computer, i permessi da dare a Claude, la cartella dei lavori. Poi lavori subito su un tuo documento. Quando hai finito, se vuoi, Claude guarda le tue conversazioni e le tue cartelle e scrive con te il tuo CLAUDE.md, il file di istruzioni che legge all'inizio di ogni sessione. I dati d'uso partono solo se dici sì.</p>
           <details class="piu"><summary>Se qualcosa non torna</summary><ul>
-            <li><code>command not found</code>: chiudi il terminale, aprine uno nuovo e scrivi di nuovo <code>claude</code>.</li>
+            <li><code>command not found</code>, o su Windows <code>is not recognized</code>: su Mac scrivi <code>~/.local/bin/claude</code>, su Windows incolla <code>&amp; "$env:USERPROFILE\.local\bin\claude.exe"</code>.</li>
             <li>L'accesso rifiuta il piano gratuito: Claude Code chiede un piano a pagamento.</li>
             <li>Claude non conosce <code>/setup</code>: Arturo non si è installato. Incolla di nuovo la frase e leggi cosa scrive lo script.</li>
             <li>Claude scrive che lo script non è uguale alla copia su GitHub: fermati e <a href="feedback/">scrivimelo</a>.</li>
