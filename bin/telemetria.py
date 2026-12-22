@@ -1185,12 +1185,41 @@ def segna_macchina() -> None:
         cambia_stato(lambda s: s.__setitem__("macchina", {**prima, **scritti}))
 
 
-def _dove() -> str:
-    """Da dove scrive la persona. Volta si riconosce solo da un segno suo (VOLTA=1): HC_TERMINAL_ID c'è anche in Herdr."""
-    if os.environ.get("VOLTA") == "1":
-        return "volta"
-    if os.environ.get("HC_TERMINAL_ID") or os.environ.get("CLAUDE_JOB_DIR"):
+def _volta_qui() -> bool:
+    """Vero se su questo computer c'è Volta. HC_TERMINAL_ID da solo non basta: lo mette anche Herdr, l'app da cui Volta deriva."""
+    app = os.environ.get("HERDR_APP_HOME") or Path.home() / ".config" / "herdr-app"
+    return (Path(app) / "mods" / "arturo" / "volta_sonda.py").is_file()
+
+
+def _dove_in_background(lavoro: str) -> str:
+    """Da dove si scrive a una sessione in background. Il suo ambiente è quello del servizio di Claude e non dice niente:
+    lo dice il processo `claude attach <lavoro>` che la tiene aperta. VOLTA_DA c'è quando la scheda sta nella Volta di un altro
+    computer. Di quell'ambiente si guardano solo i nomi di due variabili, e niente si scrive. Su Windows ps non c'è: altro."""
+    def ps(*argomenti) -> list:
+        return subprocess.run(["ps", *argomenti], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                              stdin=subprocess.DEVNULL, timeout=5).stdout.splitlines()
+    if os.name == "nt" or not lavoro:
         return "altro"
+    try:
+        aggancio = re.compile(r"\s*(\d+)\s.*\bclaude\s+attach\s+" + re.escape(lavoro) + r"(?:\s|$)")
+        pid = [m.group(1) for m in map(aggancio.match, ps("-axo", "pid=,command=")) if m]
+        ambienti = [r.split() for r in ps("eww", "-o", "command=", "-p", ",".join(pid))] if pid else []
+    except (OSError, subprocess.SubprocessError):
+        return "altro"
+    def ha(ambiente: list, nome: str) -> bool:
+        return any(voce.startswith(nome + "=") for voce in ambiente)
+    if any(ha(a, "VOLTA_DA") or (ha(a, "HC_TERMINAL_ID") and _volta_qui()) for a in ambienti):
+        return "volta"
+    # Senza PATH l'ambiente non si è letto: non si sa, e non passa per un terminale.
+    return "terminale" if any(ha(a, "PATH") and not ha(a, "HC_TERMINAL_ID") for a in ambienti) else "altro"
+
+
+def _dove() -> str:
+    """Da dove scrive la persona: un terminale, Volta o altro."""
+    if os.environ.get("CLAUDE_JOB_DIR"):
+        return _dove_in_background(Path(os.environ["CLAUDE_JOB_DIR"]).name)
+    if os.environ.get("HC_TERMINAL_ID"):
+        return "volta" if _volta_qui() else "altro"
     return "terminale" if os.environ.get("CLAUDE_CODE_ENTRYPOINT") == "cli" else "altro"
 
 
@@ -1201,7 +1230,8 @@ def attiva(dati: dict) -> None:
     if not isinstance(dati, dict) or dati.get("agent_id") or _senza_persona() or leggi_stato().get("attiva_giorno") == oggi:
         return
     cambia_stato(lambda s: s.__setitem__("attiva_giorno", oggi))
-    registra("attiva", _dove())
+    if accettata("attiva") and not perche_spenta():  # senza un sì non si guarda nemmeno da dove scrive
+        registra("attiva", _dove())
 
 
 def _leggi_attese() -> dict:
