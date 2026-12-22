@@ -607,7 +607,7 @@ EOF
   echo "Arturo installato."
   echo "Il tuo accesso, le tue conversazioni, CLAUDE.md e i tuoi plugin restano come sono. In settings.json Claude Code accende solo il plugin. Permessi, regole di blocco e barra in basso li aggiunge /setup, col tuo sì."
   echo
-  echo "Arturo manda a chi lo mantiene dati d'uso da un elenco chiuso, mai le tue richieste o i tuoi file."
+  echo "Arturo manda a chi lo mantiene dati d'uso solo se dici sì quando /setup te lo chiede. Vengono da un elenco chiuso: mai le tue richieste o i tuoi file."
   echo "Per vedere cosa parte, chiedi a Claude: \"mostrami la telemetria di Arturo\". Per spegnerla: \"spegni la telemetria di Arturo\"."
   echo
   local finestra="questa finestra del terminale" nuova="un terminale nuovo"
