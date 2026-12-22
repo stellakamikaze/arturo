@@ -175,7 +175,7 @@ PROMESSA = 14
 # Il consenso vale per la promessa che la persona ha letto (13/12/2026, #7503): un evento qui sotto si registra solo se lei
 # ha detto sì (`accendi`) a una promessa almeno di quel numero. Chi aveva detto sì prima continua con gli eventi di prima,
 # e chi non risponde alla domanda nuova pure. La domanda la fa avvio() una volta (DOMANDA_NUOVA), e /setup nella FASE 0.
-# Chi non ha un sì scritto, perché la risposta è dedotta dai segni di /setup, si ferma (Federico, 22/12/2026, scelta B): gli
+# Chi non ha un sì scritto, perché la risposta è dedotta dai segni di /setup, si ferma (22/12/2026, scelta B): gli
 # eventi restano in coda, e la domanda (DOMANDA_SENZA_SI) esce due volte, a DI_NUOVO_DOPO giorni l'una dall'altra, poi basta.
 DALLA_PROMESSA = {"attiva": 14, "macchina": 14}
 DOMANDA_NUOVA = ("Da questa versione Arturo può mandare a chi lo mantiene due dati in più. Il primo è in quali giorni scrivi a Claude, e se lo fai "
