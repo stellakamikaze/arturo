@@ -26,7 +26,7 @@ export function leggiDomande(testo: string): Domande | null {
   }
 }
 
-// Una riga più lunga non si segue con l'occhio: in un terminale da 180 colonne il testo era un muro (Federico, 23/12/2026).
+// Una riga più lunga non si segue con l'occhio: in un terminale da 180 colonne il testo era un muro (#7503, 23/12/2026).
 export const LARGHEZZA = 84
 const PARAGRAFO = 190
 

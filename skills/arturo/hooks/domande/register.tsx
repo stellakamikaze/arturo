@@ -114,7 +114,7 @@ export async function riquadro($: EngineInterface, e: RenderInput<'AbovePrompt'>
         <Text bold wrap="wrap">{invito(v.domande.length)}</Text>
         <Text dimColor wrap="wrap">{v.domande.map(d => d.titolo).join(' · ')}</Text>
       </Box>
-      <Box gap={2} flexWrap="wrap">
+      <Box columnGap={2} flexWrap="wrap">
         <Button key="rispondi" hotkey="r" variant="primary" label="rispondi" onPress={() => apri($)} />
         <Button key="dopo" hotkey="t" label="più tardi" onPress={() => scegli('dopo')} />
         <Button key="mai" hotkey="n" label="non mostrarlo più" onPress={() => scegli('mai')} />
