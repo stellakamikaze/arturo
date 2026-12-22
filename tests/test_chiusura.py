@@ -341,6 +341,9 @@ def test_ch12(lab: Lab) -> None:
     lab.scrivi(oggi, qui)
     out = note()
     assert "- titolo: Il libro si chiama MAREA" in out and manca in out and anche not in out, f"CH12 le note non escono: {out!r}"
+    assert "creala con --cosa" in out, f"CH12 senza scheda /inizio dalla home non sa dov'è il progetto: {out!r}"
+    assert lab.arturo("memoria", "scheda", "libro", "--cosa", "Un romanzo", "--cartella", str(lab.libro)).returncode == 0, "CH12 preparazione"
+    assert "creala" not in note(), "CH12 con la scheda già fatta chiede di crearla"
     lab.scrivi(oggi, HANDOFF.replace(SID, "99999999-2222-3333-4444-555555555555"))
     out = note()
     assert anche in out and manca not in out, f"CH12 sull'altro computer i fatti si perdono: {out!r}"

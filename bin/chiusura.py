@@ -218,7 +218,7 @@ def altro_computer(precedenti: list) -> bool:
     return False
 
 
-def gia_annotato(lavoro: Path, precedenti: list) -> list:
+def gia_annotato(lavoro: Path, slug: str, precedenti: list) -> list:
     """Le note che Claude Code ha già scritto da solo: nella prova del 22/12/2026 /fine le riscriveva nella scheda quattro
     volte su quattro. Con la memoria automatica spenta non esce niente, e la scheda resta l'unica memoria del progetto. In
     una cartella scelta dalla persona ci sono le note di tutti i progetti: valgono quelle dell'ultimo giorno."""
@@ -238,7 +238,9 @@ def gia_annotato(lavoro: Path, precedenti: list) -> list:
         regola = ("Il progetto si apre anche da un altro computer, dove queste note non arrivano: nella scheda metti anche i loro "
                   "fatti che valgono ancora.")
     else:
-        regola = ("Nella scheda metti solo ciò che qui manca; se non manca niente e la scheda c'è già, non lanciarla."
+        regola = ("Nella scheda metti solo ciò che qui manca. "
+                  + ("Se non manca niente, non toccarla." if cx.scheda_progetto(slug) else
+                     "Non c'è ancora: creala con --cosa e --cartella, anche se non manca niente.")
                   + ("" if scelta else " Un fatto che vale per ogni progetto vuole comunque la sua nota: queste si leggono solo qui."))
     altre = [f"  … e altre {len(note) - MAX_NOTE} in {dove}"] if len(note) > MAX_NOTE else []
     return ["", "NOTE DI CLAUDE CODE, già salvate", *voci, *altre, f"  {regola}"]
@@ -369,7 +371,7 @@ def prepara(argv: list) -> int:
             righe += ["", "CORREZIONI DELLA SESSIONE", testo]
         altre, dei_casi = prop.result()
     if lavoro and slug:
-        righe += gia_annotato(lavoro, precedenti)
+        righe += gia_annotato(lavoro, slug, precedenti)
     esce(righe)
 
     if vuoto and not file and (not lavoro or not commit):
