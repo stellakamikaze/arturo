@@ -17,6 +17,9 @@ CH09 con centinaia di todo e di file l'uscita resta sotto 30.000 caratteri, oltr
      caso che non ci sta si dà col percorso.
 CH10 il testo che entra nel contesto a ogni /fine pesa meno di 9.000 byte, in rotazione meno di 10.000.
 CH11 una sessione di prova finisce alla prima chiamata, senza fasi e senza handoff.
+CH12 le note che Claude Code ha già scritto sul progetto escono col nome e la descrizione, e la scheda prende solo ciò che
+     manca. Con un handoff recente di un altro computer, dove quelle note non arrivano, la scheda prende anche i loro fatti.
+     A memoria automatica spenta non escono. Con autoMemoryDirectory escono solo quelle dell'ultimo giorno.
 
 L'uscita breve, i conflitti, la retention, il salvataggio automatico e la seconda config li provano F22, F25, F41, F42, F45,
 F48 e F49 di test_fine_inizio.py. Sulla base a16bf087 (il dev prima) il comando non c'è: ogni caso è rosso.
@@ -322,8 +325,38 @@ def test_ch11(lab: Lab) -> None:
         f"CH11 una sessione di prova fa tutte le fasi: {out[:600]}"
 
 
+def test_ch12(lab: Lab) -> None:
+    dove = lab.cl / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(lab.libro.resolve())) / "memory"
+    lab.scrivi(dove / "MEMORY.md", "- INDICE\n")
+    lab.scrivi(dove / "titolo.md", "---\nname: titolo\ndescription: Il libro si chiama MAREA\nmetadata:\n  type: project\n---\n\nTESTO-DELLA-NOTA\n")
+    manca, anche = "metti solo ciò che qui manca", "metti anche i loro fatti"
+
+    def note() -> str:
+        out = lab.chiusura("CH12", 0, "prepara")
+        assert "INDICE" not in out and "TESTO-DELLA-NOTA" not in out, "CH12 l'indice e il testo sono già in contesto"
+        return out.partition("NOTE DI CLAUDE CODE, già salvate")[2].partition("HANDOFF: ")[0]
+    qui = HANDOFF.replace(SID, "11111111-2222-3333-4444-555555555555")
+    lab.scrivi(lab.cl / "projects" / "-libro" / "11111111-2222-3333-4444-555555555555.jsonl", "{}\n")
+    oggi = lab.hdir / f"HANDOFF_{dt.date.today()}_00-01.md"
+    lab.scrivi(oggi, qui)
+    out = note()
+    assert "- titolo: Il libro si chiama MAREA" in out and manca in out and anche not in out, f"CH12 le note non escono: {out!r}"
+    lab.scrivi(oggi, HANDOFF.replace(SID, "99999999-2222-3333-4444-555555555555"))
+    out = note()
+    assert anche in out and manca not in out, f"CH12 sull'altro computer i fatti si perdono: {out!r}"
+    impostazioni = lab.libro / ".claude" / "settings.local.json"
+    lab.scrivi(impostazioni, '{"autoMemoryEnabled": false}')
+    assert not note(), "CH12 a memoria automatica spenta la scheda resta senza i fatti"
+    mia = lab.home / "note-mie"
+    lab.scrivi(mia / "fresca.md", "---\nname: fresca\ndescription: NOTA-DI-OGGI\n---\nx\n")
+    os.utime(lab.scrivi(mia / "vecchia.md", "---\nname: vecchia\ndescription: NOTA-VECCHIA\n---\nx\n"), (1, 1))
+    lab.scrivi(impostazioni, json.dumps({"autoMemoryDirectory": "~/note-mie"}))
+    out = note()
+    assert "NOTA-DI-OGGI" in out and "NOTA-VECCHIA" not in out and "MAREA" not in out and manca in out, f"CH12 cartella scelta: {out!r}"
+
+
 CASI = {"CH01": test_ch01, "CH02": test_ch02, "CH03": test_ch03, "CH04": test_ch04, "CH05": test_ch05, "CH06": test_ch06,
-        "CH07": test_ch07, "CH08": test_ch08, "CH09": test_ch09, "CH10": test_ch10, "CH11": test_ch11}
+        "CH07": test_ch07, "CH08": test_ch08, "CH09": test_ch09, "CH10": test_ch10, "CH11": test_ch11, "CH12": test_ch12}
 VELENI = (
     ("CH01", "bin/chiusura.py", "*(val.result() if val else [])", "*[]"),
     ("CH02", "bin/chiusura.py", 'casi += ["fine-worktree.md"] if worktree else []', 'casi += ["fine-worktree.md"]'),
@@ -336,6 +369,7 @@ VELENI = (
     ("CH09", "bin/chiusura.py", "corte = accorcia(righe)", "corte = righe"),
     ("CH10", "shared/fine-completo.md", "## Chiusura", "caso raro\n" * 600 + "## Chiusura"),
     ("CH11", "bin/chiusura.py", 'python("prova.py", "--elimina")\n    if codice == 0:', 'python("prova.py", "--elimina")\n    if codice == 99:'),
+    ("CH12", "bin/chiusura.py", "if not scelta and altro_computer(precedenti):", "if False:"),
 )
 
 

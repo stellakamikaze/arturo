@@ -15,9 +15,10 @@ prepara, nell'ordine:
   2. progetto, cartella, git, identità, marcatori di conflitto, commit dopo l'ultimo handoff;
   3. insieme: inventario dei file, validate del codice non salvato, todo aperti, correzioni della sessione e, nel fine
      completo, modifiche a mano, proposte e igiene della memoria;
-  4. il file dell'handoff: il nome prenotato, il salvataggio automatico assorbito, in rotazione quello di oggi;
-  5. gli handoff che usciranno, in sola lettura;
-  6. ISTRUZIONI PER QUESTA CHIUSURA: il testo del fine completo o leggero, e i soli file dei casi di oggi.
+  4. le note che Claude Code ha già scritto da solo sul progetto: i loro fatti non si riscrivono nella scheda;
+  5. il file dell'handoff: il nome prenotato, il salvataggio automatico assorbito, in rotazione quello di oggi;
+  6. gli handoff che usciranno, in sola lettura;
+  7. ISTRUZIONI PER QUESTA CHIUSURA: il testo del fine completo o leggero, e i soli file dei casi di oggi.
 Con --rotazione il fine è leggero, salvo una volta al giorno dalle 18, quando diventa completo.
 
 chiudi, nell'ordine: la tabella "## Task Pendenti" dai todo aperti, se l'handoff non ce l'ha; il gate; gli avvisi alle
@@ -43,8 +44,8 @@ sys.path.insert(0, str(QUI))
 import contesto as cx  # noqa: E402
 import handoff_profilo as hp  # noqa: E402
 import todo_store as ts  # noqa: E402
-from avvio import arturo, dentro, git, lancia  # noqa: E402
-from radici import scrivi_atomico  # noqa: E402 - contesto.py mette hooks/ nel percorso
+from avvio import arturo, dentro, git, lancia, memoria_nativa, note_native  # noqa: E402
+from radici import radice_orsa, scrivi_atomico  # noqa: E402 - contesto.py mette hooks/ nel percorso
 
 SHARED = QUI.parent / "shared"
 TETTO = 28500  # oltre 30.000 caratteri Claude Code mette l'uscita in un file, e leggerla costa un giro in più
@@ -52,6 +53,8 @@ SEGNO_COMPLETO = ".ultimo-fine-completo"  # lo scrive bin/fine-coda.py
 SALVATO_AUTO = "- Salvato: in automatico"  # la marca di bin/salva-automatico.py
 ORA_COMPLETO = 18
 MAX_VOCI = 40  # righe per elenco
+MAX_NOTE = 12
+GIORNI_ALTROVE = 14  # Claude Code tiene le trascrizioni 30 giorni: più indietro, una che manca non prova niente
 CODICE = {".py", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".sh", ".swift", ".cs", ".go", ".rs", ".java", ".rb",
           ".php", ".vue", ".svelte", ".astro", ".css", ".scss", ".html", ".sql"}
 LIMITE_VALIDATE = 240
@@ -200,6 +203,47 @@ def proposte(lavoro: Path | None, completo: bool) -> tuple:
     return righe, casi
 
 
+# --- prepara: le note di Claude Code ---------------------------------------------------------------
+
+def altro_computer(precedenti: list) -> bool:
+    """True se un handoff recente del progetto viene da una sessione che qui non ha lasciato la trascrizione: è di un altro
+    computer. Le note di Claude Code stanno in projects/, che non viaggia; la scheda sì."""
+    dal = (dt.date.today() - dt.timedelta(days=GIORNI_ALTROVE)).isoformat()
+    for _nome, data, _ora, f in precedenti:
+        if data < dal:
+            break
+        m = re.search(r"(?m)^- Sessione:[ \t]*([0-9a-fA-F-]{36})[ \t]*$", f.read_text(encoding="utf-8", errors="replace"))
+        if m and not any((radice_orsa() / "projects").glob(f"*/{m.group(1)}.jsonl")):
+            return True
+    return False
+
+
+def gia_annotato(lavoro: Path, precedenti: list) -> list:
+    """Le note che Claude Code ha già scritto da solo: nella prova del 22/12/2026 /fine le riscriveva nella scheda quattro
+    volte su quattro. Con la memoria automatica spenta non esce niente, e la scheda resta l'unica memoria del progetto. In
+    una cartella scelta dalla persona ci sono le note di tutti i progetti: valgono quelle dell'ultimo giorno."""
+    dove, scelta = memoria_nativa(lavoro)
+    note = note_native(dove) if dove else []
+    if scelta:
+        ieri = dt.datetime.now().timestamp() - 86400
+        note = [f for f in note if f.stat().st_mtime >= ieri]
+    if not note:
+        return []
+    mm = cx.memoria()
+    voci = []
+    for f in note[:MAX_NOTE]:
+        campi = mm.frontmatter(f.read_text(encoding="utf-8", errors="replace"))[0] if mm else None
+        voci.append(f"  - {f.stem}: {' '.join(str(mm.campo(campi, 'description') or '').split())[:160]}" if mm else f"  - {f.stem}")
+    if not scelta and altro_computer(precedenti):
+        regola = ("Il progetto si apre anche da un altro computer, dove queste note non arrivano: nella scheda metti anche i loro "
+                  "fatti che valgono ancora.")
+    else:
+        regola = ("Nella scheda metti solo ciò che qui manca; se non manca niente e la scheda c'è già, non lanciarla."
+                  + ("" if scelta else " Un fatto che vale per ogni progetto vuole comunque la sua nota: queste si leggono solo qui."))
+    altre = [f"  … e altre {len(note) - MAX_NOTE} in {dove}"] if len(note) > MAX_NOTE else []
+    return ["", "NOTE DI CLAUDE CODE, già salvate", *voci, *altre, f"  {regola}"]
+
+
 # --- prepara: l'handoff ----------------------------------------------------------------------------
 
 def file_handoff(cartella: Path, slug: str, rotazione: bool, filone: str) -> tuple:
@@ -324,6 +368,8 @@ def prepara(argv: list) -> int:
         if codice == 0 and "Nessuna correzione" not in testo:
             righe += ["", "CORREZIONI DELLA SESSIONE", testo]
         altre, dei_casi = prop.result()
+    if lavoro and slug:
+        righe += gia_annotato(lavoro, precedenti)
     esce(righe)
 
     if vuoto and not file and (not lavoro or not commit):

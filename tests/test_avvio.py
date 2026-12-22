@@ -15,6 +15,9 @@ AV07 con un handoff enorme l'uscita resta sotto 30.000 caratteri, oltre cui Clau
 AV08 commands/inizio.md pesa meno di 9 KB: è il testo che entra nel contesto a ogni avvio.
 AV09 gli appunti che Claude Code tiene da solo sul progetto escono senza intestazione.
 AV10 il lunedì escono le decisioni in attesa, negli altri giorni e in rotazione no.
+AV11 quegli appunti si trovano anche da una sottocartella e da un worktree: Claude Code li tiene nella cartella del
+     repository principale. A memoria automatica spenta non escono, e nemmeno da una cartella scelta con
+     autoMemoryDirectory, che ha le note di tutti i progetti.
 
 Sulla base a16bf087 (il dev prima) il comando non c'è: ogni caso è rosso. --avvelena rompe una copia per caso.
 Su Windows AV04 e AV05 saltano: il claude finto è uno script senza estensione, e lì il PATH non lo trova.
@@ -262,8 +265,36 @@ def test_av10(lab: Lab) -> None:
         "AV10 in rotazione nessuno risponde alle decisioni"
 
 
+def test_av11(lab: Lab) -> None:
+    note = lab.cl / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(lab.libro.resolve())) / "memory"
+    lab.scrivi(note / "titolo.md", "Il titolo resta NOTA-NATIVA.\n")
+    (lab.libro / "parti").mkdir()
+    lab.git(lab.libro, "worktree", "add", "-q", "-b", "copia", str(lab.home / "copia"))
+    mia = lab.scrivi(lab.home / "note mie" / "altro.md", "NOTA-DI-TUTTI\n").parent
+
+    def dove(cartella: Path, **ambiente: str) -> str:
+        r = subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import avvio; from pathlib import Path; "
+                        "print(*avvio.memoria_nativa(Path(sys.argv[2])), *avvio.appunti(Path(sys.argv[2])))",
+                        str(lab.cl / "bin"), str(cartella)], capture_output=True, text=True, encoding="utf-8",
+                           env=lab.env(PYTHONIOENCODING="utf-8", **ambiente), timeout=60)
+        assert r.returncode == 0, f"AV11 memoria_nativa si rompe: {r.stderr[-400:]}"
+        return r.stdout
+    for cartella in (lab.libro / "parti", lab.home / "copia"):
+        assert "NOTA-NATIVA" in dove(cartella), f"AV11 da {cartella} gli appunti non si trovano: {dove(cartella)}"
+    locale = lab.libro / ".claude" / "settings.local.json"
+    lab.scrivi(locale, '{"autoMemoryEnabled": false}')
+    assert dove(lab.libro).startswith("None False"), "AV11 con autoMemoryEnabled false gli appunti escono lo stesso"
+    assert "NOTA-NATIVA" in dove(lab.libro, CLAUDE_CODE_DISABLE_AUTO_MEMORY="0"), "AV11 la variabile a 0 non vince sulle impostazioni"
+    lab.scrivi(locale, json.dumps({"autoMemoryDirectory": "~/note mie"}))
+    out = dove(lab.libro)
+    assert out.startswith(f"{mia} True") and "NOTA" not in out, f"AV11 autoMemoryDirectory: {out}"
+    locale.unlink()
+    assert dove(lab.libro, CLAUDE_CODE_DISABLE_AUTO_MEMORY="1").startswith("None"), "AV11 con la variabile a 1 gli appunti escono"
+
+
 CASI = {"AV01": test_av01, "AV02": test_av02, "AV03": test_av03, "AV04": test_av04, "AV05": test_av05, "AV06": test_av06,
-        "AV07": test_av07, "AV08": test_av08, "AV09": test_av09, "AV10": test_av10}
+        "AV07": test_av07, "AV08": test_av08, "AV09": test_av09, "AV10": test_av10,
+        "AV11": test_av11}
 SENZA_WINDOWS = ("AV04", "AV05")
 VELENI = (
     ("AV01", "bin/avvio.py", "or dentro(str(partenza), cartella) or", "or"),
@@ -276,6 +307,7 @@ VELENI = (
     ("AV08", "commands/inizio.md", "## FASE 3", "caso raro\n" * 600 + "## FASE 3"),
     ("AV09", "bin/avvio.py", 'if f.name != "MEMORY.md"', "if f.name"),
     ("AV10", "bin/avvio.py", "ts.oggi().weekday() == 0 and not rotazione", "not rotazione"),
+    ("AV11", "bin/avvio.py", "if codice == 0 and len(righe) == 2:", "if False:"),
 )
 
 

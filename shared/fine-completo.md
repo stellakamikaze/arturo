@@ -69,11 +69,12 @@ Prossimo passo: <una azione col gesto che serve: "mi dici quale account uso">
 
 ## FASE 4 · Memoria
 
-Cosa di questa sessione serve fra tre mesi e può ripresentarsi? Anche le CORREZIONI DELLA SESSIONE passano da qui: finiscono
-con la sessione. Una chiamata per voce, senza heredoc, e nel testo niente `"`, `$` o apici rovesciati.
-- **Vale per questo progetto**: la scheda, che `/inizio` rilegge ovunque. Senza chiedere, solo i fatti nuovi: `python3
-  ~/.claude/bin/arturo memoria scheda <slug> --cosa "<cos'è, solo la prima volta>" --cartella "<cartella>" --decisione "<scelta
-  chiusa>" --errore "NON fare X: causa Y"`. Una trappola va anche nel suo `CLAUDE.md`, se c'è, prima del commit.
+Cosa di questa sessione serve fra tre mesi e può ripresentarsi? Anche le CORREZIONI DELLA SESSIONE passano da qui.
+Una chiamata per voce, senza heredoc, e nel testo niente `"`, `$` o apici rovesciati.
+- **Vale per questo progetto**: la scheda, che `/inizio` rilegge ovunque. Senza chiedere, solo i fatti che
+  le NOTE DI CLAUDE CODE non hanno: `python3 ~/.claude/bin/arturo memoria scheda <slug> --cosa "<cos'è, solo la prima volta>"
+  --cartella "<cartella>" --decisione "<scelta chiusa>" --errore "NON fare X: causa Y"`. Una trappola va anche nel suo
+  `CLAUDE.md`, se c'è, prima del commit.
 - **Vale per ogni progetto**: una nota. Prima `arturo memoria cerca "parole"`: se c'è, aggiorna quella. Poi `python3
   ~/.claude/bin/arturo memoria nota --tipo user|feedback|project|reference --nome <nome-coi-trattini> --descrizione "<una riga>"
   --testo "<il fatto, con **Why:** e **How to apply:** se è un feedback>"`. La salvi senza chiedere.

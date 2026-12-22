@@ -237,14 +237,53 @@ def claude_md(cartella: Path, partenza: Path) -> tuple:
     return f, f.read_text(encoding="utf-8", errors="replace")
 
 
+def impostazione(cartella: Path, chiave: str):
+    """Il valore di una chiave nei settings.json, dal file che vince: locale, progetto, persona. None se manca."""
+    for f in (cartella / ".claude" / "settings.local.json", cartella / ".claude" / "settings.json", radice_orsa() / "settings.json"):
+        try:
+            valore = json.loads(f.read_text(encoding="utf-8-sig")).get(chiave)
+        except (OSError, ValueError, AttributeError):
+            continue
+        if valore is not None:
+            return valore
+    return None
+
+
+def memoria_nativa(cartella: Path) -> tuple:
+    """(cartella, True se l'ha scelta la persona) dove Claude Code scrive da solo le note di questo progetto; (None,
+    False) con la memoria automatica spenta. Provato il 22/12/2026 con la 2.1.354: sottocartelle e worktree usano la
+    cartella del repository principale, la variabile vince sulle impostazioni, e autoMemoryDirectory porta lì le note di
+    tutti i progetti."""
+    spenta = os.environ.get("CLAUDE_CODE_DISABLE_AUTO_MEMORY", "").strip().lower()
+    if spenta in ("1", "true", "yes", "on") or (
+            spenta not in ("0", "false", "no", "off") and impostazione(cartella, "autoMemoryEnabled") is False):
+        return None, False
+    scelta = impostazione(cartella, "autoMemoryDirectory")
+    if isinstance(scelta, str) and scelta.strip():
+        return Path(scelta.strip()).expanduser(), True
+    nome = os.environ.get("CLAUDE_CODE_PROJECT_DIR_NAME", "").strip() if os.environ.get("CLAUDE_CONFIG_DIR") else ""
+    if not nome:
+        radice = cartella.resolve()
+        codice, testo = git(cartella, "rev-parse", "--path-format=absolute", "--git-common-dir", "--show-toplevel")
+        righe = testo.splitlines()
+        if codice == 0 and len(righe) == 2:  # il .git di un submodule sta dentro quello del padre: lì vale la sua cima
+            radice = Path(os.path.realpath(Path(righe[0]).parent if Path(righe[0]).name == ".git" else righe[1]))
+        nome = re.sub(r"[^A-Za-z0-9]", "-", str(radice))
+    return radice_orsa() / "projects" / nome / "memory", False
+
+
+def note_native(dove: Path) -> list:
+    """Le note di quella cartella, dalla più recente, senza l'indice."""
+    return sorted((f for f in dove.glob("*.md") if f.name != "MEMORY.md"), key=lambda f: f.stat().st_mtime, reverse=True)
+
+
 def appunti(cartella: Path) -> list:
-    """Le note che Claude Code scrive da solo sul progetto (<config>/projects/<cartella>/memory). In contesto c'è solo il
-    loro indice, e nella prova del 22/12/2026 metà delle sessioni le apriva una per una. Con autoMemoryDirectory la
-    cartella non c'è, e non esce niente."""
-    dove = radice_orsa() / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(cartella.resolve())) / "memory"
-    note = sorted((f for f in dove.glob("*.md") if f.name != "MEMORY.md"), key=lambda f: f.stat().st_mtime, reverse=True)
+    """Le note che Claude Code scrive da solo sul progetto. In contesto c'è solo il loro indice, e nella prova del
+    22/12/2026 metà delle sessioni le apriva una per una. Con autoMemoryDirectory la cartella tiene le note di tutti i
+    progetti, e non esce niente."""
+    dove, scelta = memoria_nativa(cartella)
     righe, spazio = [], MAX_APPUNTI
-    for f in note:
+    for f in note_native(dove) if dove and not scelta else []:
         testo = f.read_text(encoding="utf-8", errors="replace")
         testo = re.sub(r"\A---\n.*?\n---\n", "", testo, flags=re.S).strip()
         if len(testo) > spazio:

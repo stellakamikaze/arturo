@@ -26,7 +26,9 @@ cosa resta da fare.
 **Da sapere**: non devi cambiare niente. Le istruzioni per i casi rari (un'altra sessione aperta, una cartella che non è
 ancora un progetto) arrivano a Claude solo quando capitano. L'avviso sulle sessioni aperte vede quelle di questo computer. Se in
 una cartella nuova avevi detto "ricordami di…", `/fine` ora vede anche quei todo e può metterli sotto il
-progetto.
+progetto. Le decisioni che Claude Code ha già annotato da solo sul progetto non vengono più riscritte nella scheda,
+salvo quando lavori allo stesso progetto da due computer: quelle note restano sul computer dove nascono, la scheda ti
+segue.
 
 ## 2026-12-22 — Un riquadro per le domande rimaste senza risposta
 
