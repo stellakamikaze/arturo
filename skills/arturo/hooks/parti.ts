@@ -4,7 +4,7 @@
 // le tre cose che le parti condividono: l'interruttore per parte, la riga di stato e la radice del codice.
 import type { EngineInterface, EventName, Hook } from 'claude-code'
 
-export const PARTI = ['apri', 'cache-fredda', 'dafare', 'redazione-segreti', 'rotazione', 'testata'] as const
+export const PARTI = ['apri', 'cache-fredda', 'dafare', 'domande', 'redazione-segreti', 'rotazione', 'testata'] as const
 export type Parte = (typeof PARTI)[number]
 
 // ~/.claude/arturo/parti.json, {"spente": ["dafare"]}: una parte spenta non scatta. Senza file sono tutte

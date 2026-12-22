@@ -353,11 +353,11 @@ La persona guarda la lista e sceglie da dove partire. La ripartenza è markdown 
 blocco di codice, niente riquadri. Un buon risultato:
 
 ---
-**Il libro** · branch main · ultimo handoff 14/10 alle 18:40
+**Il libro** · ultima chiusura il 14/10 alle 18:40
 
 **Da allora.** Il 14/10 il capitolo tre è stato riscritto e mancano solo le note dell'editor. Oggi
-sono arrivati 3 commit dall'altro computer, e nessun handoff li racconta. Il todo dell'indice è già
-fatto da uno di quei commit: l'ho chiuso.
+sono arrivate 3 modifiche dall'altro computer, e nessun riepilogo le racconta. L'indice è già fatto
+in una di quelle: l'ho chiuso.
 
 **Capitolo tre**
 1. Mandare la bozza all'editor · #5 · Preparo io, poi tu: invio a terzi
@@ -383,6 +383,9 @@ Perché è fatta così:
 - **Prima le avvertenze.** Se la FASE 1 o la FASE 4 stampa righe "Attenzione:", riportale in cima,
   una riga ciascuna, con parole tue: "#1 adesso è #2, dopo il merge con l'altro computer". Un'altra
   sessione sullo stesso progetto (FASE 1) sta lì accanto.
+- **Parole di chi legge.** Chi usa Arturo spesso non programma: nella ripartenza "commit" diventa "modifica
+  salvata", "handoff" diventa "riepilogo", e branch, repository e remoto non compaiono. Li nomini solo se il
+  progetto è di codice, o se la persona deve decidere qualcosa su quelli: allora spieghi la parola in mezza riga.
 - **Da allora** (2-4 frasi) unisce la Ripartenza degli handoff e cosa è cambiato dopo: i commit
   arrivati, i todo chiusi (anche quelli chiusi ora dal confronto col git log), le scadenze arrivate,
   un handoff di un'altra macchina. Chiude con la considerazione che ne segue.

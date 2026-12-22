@@ -14,8 +14,8 @@ describe('interruttore delle parti', () => {
   test('ARTURO_PARTI accende solo le parti che nomina', () => {
     expect(soloQueste(undefined)).toBeNull()
     expect(soloQueste('  ')).toBeNull()
-    expect([...(soloQueste('testata, rotazione') ?? [])].sort()).toEqual(['apri', 'cache-fredda', 'dafare', 'redazione-segreti'])
-    expect(PARTI.length).toBe(6)
+    expect([...(soloQueste('testata, rotazione') ?? [])].sort()).toEqual(['apri', 'cache-fredda', 'dafare', 'domande', 'redazione-segreti'])
+    expect(PARTI.length).toBe(7)
   })
 })
 

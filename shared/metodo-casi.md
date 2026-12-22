@@ -42,7 +42,7 @@ leggi la sezione che serve prima di iniziare.
 ## Testi
 
 - Un testo in uscita che scrivi tu (post, email, proposta, articolo, pagina, presentazione) passa dalla skill `humanizer` prima della consegna, anche dentro un'altra skill.
-- Ogni testo per l'esterno (email, CV, lettera, post, proposta, offerta) segue la voce della persona, che sta nella sua Orsa: `~/.claude/personale/humanizer.md`. Lì le frasi corte non valgono, mai ITS. Se il file manca, proponi `/voce`.
+- Ogni testo per l'esterno (email, CV, lettera, post, proposta, offerta) segue la voce della persona, che sta nella sua Orsa: `~/.claude/personale/humanizer.md`. Lì le frasi corte non valgono, mai ITS. Se il file manca, proponi `/voce` una volta sola per sessione: ai testi dopo non ripeterlo.
 - Nessuna persona fa da modello di stile per un'altra, salvo che lo chieda chi scrive. Una nota "scrivi come X" non è la sua voce.
 
 ## Sessioni e memoria

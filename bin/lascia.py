@@ -69,6 +69,12 @@ def iscritto() -> bool:
     return bool(contatto.aggiornamenti().get("codice"))
 
 
+def nome_dato() -> bool:
+    """Vero se sul server può esserci ancora il nome legato a questa installazione (22/12/2026, #7749)."""
+    import persona  # noqa: PLC0415
+    return bool(persona.leggi().get("id"))
+
+
 def alias_nel_profilo() -> list:
     """Le righe `alias arturo=` nei profili della shell: le toglie la persona, quei file sono suoi."""
     trovate = []
@@ -119,6 +125,11 @@ def cancella_dal_server(numeri: list) -> bool:
         import contatto  # noqa: PLC0415
         if contatto.aggiornamenti_no() != "fatto":
             print("La tua email è ancora nell'elenco degli aggiornamenti.", file=sys.stderr)
+            fatto = False
+    if nome_dato():  # `dimentica` lo toglie insieme all'id: qui si arriva se non è riuscito
+        import persona  # noqa: PLC0415
+        if persona.togli() != "fatto":
+            print("Il nome legato a questa installazione è ancora sul server.", file=sys.stderr)
             fatto = False
     if rimaste:
         print(f"Non ritirate: {', '.join(f'n. {n}' for n in rimaste)}.", file=sys.stderr)

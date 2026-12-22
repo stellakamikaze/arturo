@@ -6,7 +6,7 @@ persona corregge un testo riscritto.
 Il file `personale/humanizer.md` è della persona: lo scrivi solo dopo il suo sì, e un aggiornamento
 di Arturo non lo tocca mai.
 
-- **Se manca**, proponi `/voce` in una riga: costruisce la sua voce con qualche testo suo, una prova e
+- **Se manca**, proponi `/voce` in una riga, una volta sola per sessione: costruisce la sua voce con qualche testo suo, una prova e
   il suo sì (`${CLAUDE_PLUGIN_ROOT}/skills/voce/SKILL.md`). Col sì lancia `/voce`, poi torna al testo. Se vuole andare
   avanti senza, scrivi il testo e dille che segue le regole generali di questa skill, non la sua voce.
   Il file lo compone `/voce` col modello `voce-modello.md`, con le quattro parti.
