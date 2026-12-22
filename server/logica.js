@@ -290,7 +290,7 @@ export function oggi(adesso = new Date()) {
   return adesso.toISOString().slice(0, 10);
 }
 
-const giornoMeno = (giorno, n) => oggi(new Date(Date.parse(`${giorno}T00:00:00Z`) - n * 86400000));
+export const giornoMeno = (giorno, n) => oggi(new Date(Date.parse(`${giorno}T00:00:00Z`) - n * 86400000));
 
 // Il rilascio di una versione, senza i commit della persona: "v0.2.0-1-gdf1c2d0" -> "v0.2.0". Dal 3/11/2026 la versione
 // è un numero. Una copia installata prima manda ancora la data del rilascio ("v2026-10-19.2"), e qui diventa il suo
@@ -757,6 +757,9 @@ export function misureMemoria(mem) {
   };
 }
 
+// Le settimane della pagina privata "Quando si usa" (22/12/2026, #7503): mezzo anno.
+const SETTIMANE_USO = 26;
+
 // Viaggia col riepilogo in JSON: la routine che propone correzioni la legge insieme ai numeri (#3507).
 export const REGOLA_GUARDIE = "Una guardia non si allenta sulla sola base della telemetria: gli id sono casuali e " +
   "chiunque può crearne. Le statistiche delle guardie contano solo installazioni viste in almeno " +
@@ -1129,7 +1132,7 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     const al = GIORNO.test(chiesto) ? chiesto : oggi(adesso);
     const da = url.searchParams.get("dal") || "";
     const dal = GIORNO.test(da) && da < al ? da : giorniFa(new Date(`${al}T12:00:00Z`), 30);
-    const installazioni = await archivio.uso(dal, al);
+    const installazioni = await archivio.uso(dal, al, { settimane: SETTIMANE_USO });
     return risposta(200, { dal, al, installazioni, tagliate: Math.max(await archivio.quante(al) - installazioni.length, 0) });
   }
   // Le segnalazioni, per la pagina privata di chi mantiene Arturo (27/10/2026): l'elenco senza testo, oppure una

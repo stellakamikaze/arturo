@@ -868,6 +868,31 @@ const casi = {
       [["08", true], ["09", true], ["10", false], ["11", false], ["12", true]], "QU6 attiva non fa un giorno della persona, o lo fa macchina");
     assert.equal(uso.giorniAttivi, 3, "QU6 un giorno con attiva e turni conta due volte, o non conta");
   },
+  // Le settimane, il posto da cui si scrive e la macchina, per la pagina privata (22/12/2026, #7503).
+  async QU7() {
+    const a = await con([
+      ["2026-04-19", "aaaaaaaa-1", "comando", "fine"], ["2026-04-20", "aaaaaaaa-1", "comando", "fine"],
+      ["2026-09-28", "aaaaaaaa-1", "attiva", "terminale"], ["2026-10-04", "aaaaaaaa-1", "attiva", "volta"],
+      ["2026-10-05", "aaaaaaaa-1", "sessione", ""], ["2026-10-09", "aaaaaaaa-1", "attiva", "volta"],
+      ["2026-10-12", "aaaaaaaa-1", "attiva", "volta"], ["2026-10-12", "aaaaaaaa-1", "attiva", "terminale"],
+      ["2026-10-08", "aaaaaaaa-1", "macchina", "so:mac-26"], ["2026-10-08", "aaaaaaaa-1", "macchina", "chip:arm64"],
+      ["2026-10-12", "aaaaaaaa-1", "macchina", "so:mac-27"], ["2026-10-12", "bbbbbbbb-2", "sessione", ""],
+    ]);
+    const token = "t".repeat(40);
+    const json = await (await gestisci(new Request("https://arturo.example/v1/uso?dal=2026-10-06&al=2026-10-12", { headers: { authorization: "Bearer " + token } }),
+      { archivio: a, posta: async () => {}, adesso: new Date("2026-10-13T10:00:00Z"), token })).json();
+    const di = Object.fromEntries(json.installazioni.map((x) => [x.installazione, x]));
+    const io = di["aaaaaaaa-1"], altra = di["bbbbbbbb-2"];
+    // 26 settimane dal lunedì 20/4: il 19/4 resta fuori. Il 5/10 ha solo una sessione, e non è un giorno della persona.
+    assert.deepEqual(io.settimane, [{ settimana: "2026-04-20", giorni: 1 }, { settimana: "2026-09-28", giorni: 2 },
+      { settimana: "2026-10-05", giorni: 1 }, { settimana: "2026-10-12", giorni: 1 }], "QU7 i giorni per settimana");
+    assert.deepEqual([io.giorniAttivi, io.perGiorno.map((g) => g.giorno)], [2, ["2026-10-08", "2026-10-09", "2026-10-12"]],
+      "QU7 le settimane allargano la finestra dei giorni");
+    assert.deepEqual(io.dove, [{ valore: "volta", n: 2 }, { valore: "terminale", n: 1 }], "QU7 da dove scrive, nella finestra");
+    assert.deepEqual(io.macchina, { so: "mac-27", chip: "arm64" }, "QU7 l'ultima macchina per chiave");
+    assert.deepEqual([altra.settimane, altra.dove, altra.macchina], [[], [], {}], "QU7 chi non manda i dati nuovi");
+    assert.equal("settimane" in (await a.uso("2026-10-06", AL))[0], false, "QU7 il recap calcola le settimane che non mostra");
+  },
   // Il tetto di 200 righe di uso(): prima le installazioni viste in più giorni, e la rotta dice quante ne taglia.
   async QU4() {
     const a = await con([["2026-10-01", "vera-0001", "sessione"], ["2026-10-02", "vera-0001", "comando", "fine"]]);
