@@ -191,7 +191,7 @@ def avvelena(repo: Path) -> int:
         copia = Path(tempfile.mkdtemp(prefix="arturo-veleno-ripartenza."))
         b = None
         try:
-            for cartella in ("bin", "hooks", "commands"):
+            for cartella in ("bin", "hooks", "commands", "shared"):
                 shutil.copytree(repo / cartella, copia / cartella)
             for file, vecchio, nuovo in modifiche:
                 bersaglio = copia / file
