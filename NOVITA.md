@@ -13,6 +13,39 @@ modo di lavorare.
 
 ---
 
+## 2026-12-22 — /setup chiede un sì solo per i programmi che mancano
+
+**Cosa cambia**: se al computer mancano dei programmi, `/setup` li elenca tutti in un messaggio, con a cosa serve ognuno, e
+un sì vale per tutto l'elenco. Prima di chiederti la cartella dei lavori ti spiega a cosa serve. Sul Mac ti avvisa della
+finestra che chiede l'accesso a Documenti, e alla fine ti dice quando chiudere e riaprire Claude Code.
+
+**Il principio**: chi comincia deve capire a cosa dice sì, e dirlo una volta sola.
+
+**Da sapere**: se hai già fatto `/setup`, per te non cambia niente.
+
+## 2026-12-22 — La privacy dice da dove partono gli aggiornamenti per email
+
+**Cosa cambia**: se hai detto sì agli aggiornamenti per email, il tuo indirizzo passa da Ghost, sul server di chi mantiene
+Arturo, e da Mailgun, che consegna le email dalla sua regione europea. Prima la privacy parlava di una casella Gmail.
+La pagina dice anche cosa registrano, quanto resta e come ti togli.
+
+**Da sapere**: aperture e clic non si contano. Il dettaglio sta in `docs/privacy.md`, "Come partono gli aggiornamenti per
+email".
+
+## 2026-12-22 — I dati d'uso partono solo con un sì scritto, e se ne aggiungono due
+
+**Cosa cambia**: Arturo può mandare a chi lo mantiene due dati in più: in quali giorni scrivi a Claude (da un terminale, da
+Volta o da altro) e che computer usi, cioè il sistema e il tipo di chip. Partono solo dopo un tuo sì. Se avevi già detto sì
+ai dati d'uso, la domanda arriva una volta, e con un no restano quelli di prima. Se avevi fatto `/setup` prima del 19/11/2026
+e un tuo sì scritto non c'è, da questa versione non parte più niente finché non rispondi: la domanda arriva al massimo due
+volte, a distanza di almeno 7 giorni.
+
+**Il principio**: il silenzio non è un sì. Prima Arturo ricavava la risposta da altri segni, per esempio dal fatto che
+`/setup` era finito.
+
+**Da sapere**: mai quello che scrivi, i tuoi file o il nome del computer. L'elenco completo sta in `docs/privacy.md`. Per
+spegnere tutto chiedi a Claude "spegni la telemetria di Arturo".
+
 ## 2026-12-21 — Un messaggio di chi mantiene Arturo si riconosce dalla firma
 
 **Cosa cambia**: un'email si può falsificare, e Arturo fa bene a non seguirne le istruzioni. Però così non si fidava

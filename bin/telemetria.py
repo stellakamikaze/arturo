@@ -112,6 +112,11 @@ EVENTI = {
     # Dal 23/11/2026 (revisione del 22/11, A6): una conferma di una guardia a cui ha detto sì il giudice dei permessi della
     # persona, non lei. Il giudice lascia un segno (`giudicata`, qui sotto) e `esito` registra questo al posto di confermata.
     "giudicata": re.compile(r"^[a-z0-9_.-]{1,60}$"),
+    # Dal 13/12/2026 (#7503), solo con la promessa 14 accettata (DALLA_PROMESSA). attiva: un giorno in cui la persona ha
+    # scritto almeno un messaggio, e da dove. macchina: il sistema con la versione maggiore e il chip, una riga per chiave,
+    # quando cambiano. Mai la RAM, il modello, il nome del computer o la versione intera del sistema.
+    "attiva": re.compile(r"^(terminale|volta|altro)$"),
+    "macchina": re.compile(r"^(so:(mac-\d{2}|win-\d{2}|linux|altro)|chip:(arm64|x64|altro))$"),
 }
 # Le guardie di Arturo che parlano alla telemetria: quelle che hooks/dispatcher.py lancia con run_guard,
 # più web-egress-guard.py e protect_claude_md.py, che chiamano chiede da sole. Un nome fuori elenco non
@@ -165,7 +170,23 @@ CAUSE = {
 # Sempre 12, non ancora uscita: anche exfil-guard, comms-guard e data-guard dicono la regola che chiede; di un invio
 # solo la famiglia del canale (21/11/2026, #5762).
 # 13: esce `giudicata`, una conferma a cui ha detto sì il giudice dei permessi e non la persona (23/11/2026, A6, #6420).
-PROMESSA = 13
+# 14: escono `attiva` e `macchina`, solo dopo un sì nuovo (DALLA_PROMESSA). L'avviso diventa una domanda (13/12/2026, #7503).
+PROMESSA = 14
+# Il consenso vale per la promessa che la persona ha letto (13/12/2026, #7503): un evento qui sotto si registra solo se lei
+# ha detto sì (`accendi`) a una promessa almeno di quel numero. Chi aveva detto sì prima continua con gli eventi di prima,
+# e chi non risponde alla domanda nuova pure. La domanda la fa avvio() una volta (DOMANDA_NUOVA), e /setup nella FASE 0.
+# Chi non ha un sì scritto, perché la risposta è dedotta dai segni di /setup, si ferma (22/12/2026, scelta B): gli
+# eventi restano in coda, e la domanda (DOMANDA_SENZA_SI) esce due volte, a DI_NUOVO_DOPO giorni l'una dall'altra, poi basta.
+DALLA_PROMESSA = {"attiva": 14, "macchina": 14}
+DOMANDA_NUOVA = ("Da questa versione Arturo può mandare a chi lo mantiene due dati in più. Il primo è in quali giorni scrivi a Claude, e se lo fai "
+                 "da un terminale o da Volta, la finestra di Arturo. Il secondo è che computer usi, cioè il sistema, col solo numero principale della "
+                 "versione (per esempio macOS 27), e il tipo di chip. Servono a sapere quante persone usano Arturo davvero e su quali computer va "
+                 "provato. Non esce quello che scrivi, e nemmeno il modello o il nome del computer. Non sono dati anonimi: chi mantiene Arturo può "
+                 "sapere che sei tu, se ti conosce. L'elenco completo e le istruzioni per cancellarli stanno nella pagina sulla privacy di Arturo "
+                 "(https://github.com/stellakamikaze/arturo/blob/main/docs/privacy.md). Li può mandare? ")
+DOMANDA_SENZA_SI = DOMANDA_NUOVA + "Se dici no, o non rispondi, Arturo non manda più dati d'uso e funziona lo stesso."
+DOMANDA_NUOVA += "Se dici no, Arturo continua a mandare solo i dati di prima, e se vuoi spengo anche quelli."
+DI_NUOVO_DOPO = 7
 # I comandi di Arturo, gli unici di cui parte il nome. Un comando scritto dalla persona in
 # ~/.claude/commands/ ha un nome suo: esce come `altro`, che conta l'uso senza dire il nome (24/10/2026).
 # Il banco M10 controlla che l'elenco coincida con commands/ del repository.
@@ -190,6 +211,7 @@ SPENTI = {"0", "no", "off", "false", "spenta"}
 LOG = "log"
 LOTTI_TENUTI = 10
 ASPETTA = "non parte niente finché la persona non risponde alla domanda di /setup (FASE 0)"
+ASPETTA_SI = "non parte niente finché la persona non dice sì (arturo telemetria accendi) o no (arturo telemetria spegni)"
 # I tag dei rilasci di Arturo: v0.2.0, v0.2.1 dal 3/11/2026. Prima erano date (v2026-10-19, v2026-10-19.2), e il
 # server le traduce nel loro numero. La stessa forma di rilascio() in server/logica.js.
 RILASCIO = re.compile(r"v\d{1,4}\.\d{1,4}\.\d{1,6}|v\d{4}-\d{2}-\d{2}(\.\d+)?")
@@ -221,6 +243,8 @@ meno di 5 minuti, fino a 30, fino a 2 ore, oltre; 1, da 2 a 5, da 6 a 20, oltre 
 Della memoria, una volta al giorno, se è accesa e quante note ricorda, in fasce; per ogni sessione
 quante note propone e quante Claude ne apre, in fasce; e se una sessione chiusa senza /fine è stata
 salvata da sola. Di /inizio, se l'hai scritto tu o l'ha lanciato la rotazione. Mai i nomi delle note.
+Solo dopo un sì nuovo, i giorni in cui scrivi a Claude (da terminale, da Volta o da altro) e il tipo di
+computer: versione maggiore del sistema e chip, mai il modello, la RAM o il nome.
 Mai prompt, file tuoi, percorsi del tuo computer, nomi, risposte o testi.
 L'id è casuale, ma chi mantiene Arturo può sapere chi c'è dietro se ti conosce: non sono dati
 anonimi. Cosa si tiene, per quanto e i tuoi diritti: docs/privacy.md.
@@ -347,6 +371,15 @@ def copia_fuori_config() -> bool:
     return not any(parti[i:i + 2] == ("plugins", "cache") for i in range(len(parti) - 1))
 
 
+def accettata(evento: str, stato: dict | None = None) -> bool:
+    """Vero se la persona ha detto sì a una promessa che comprende questo evento. Un numero che manca o storto vale zero."""
+    serve = DALLA_PROMESSA.get(evento, 0)
+    if not serve:
+        return True
+    detto = (stato if stato is not None else leggi_stato()).get("promessa_accettata")
+    return isinstance(detto, int) and not isinstance(detto, bool) and detto >= serve
+
+
 def perche_spenta(stato: dict | None = None):
     """None se è accesa, altrimenti il motivo."""
     if os.environ.get("ARTURO_TELEMETRIA", "").strip().lower() in SPENTI:
@@ -414,9 +447,40 @@ def _dedotta_a_torto(stato: dict) -> bool:
     return not any(orsa.parent.glob(f"{orsa.name}-arturo-clone-*/migra.json"))  # COPIA in bin/migra.py
 
 
+SCELTA_DI_PRIMA = "accendi o spegni di prima"
+
+
+def senza_si(risposta) -> bool:
+    """Vero se la risposta è dedotta dai segni di /setup e non l'ha data la persona (scelta B, 22/12/2026). Un accendi o uno
+    spegni di prima del 18/11/2026 è una scelta della persona, anche se la riga dice "dedotta"."""
+    return isinstance(risposta, str) and " dedotta da " in risposta and not risposta.endswith(SCELTA_DI_PRIMA)
+
+
 def risposta_setup(stato: dict | None = None):
-    """La risposta alla domanda di /setup sulla telemetria, come "<giorno> <da dove>", o None se manca.
-    Senza risposta la coda non parte. `accendi` e `spegni` la scrivono; un `spenta` di prima conta come risposta."""
+    """La risposta che la persona ha dato davvero, come "<giorno> <da dove>", o None. Senza, la coda non parte."""
+    risposta = _risposta_segnata(stato)
+    return None if senza_si(risposta) else risposta
+
+
+def aspetta() -> str:
+    """Perché la coda è ferma, da dire dopo un risposta_setup() vuoto."""
+    return ASPETTA_SI if senza_si(leggi_stato().get("risposta")) else ASPETTA
+
+
+def _da_richiedere(stato: dict) -> bool:
+    """La domanda a chi non ha un sì scritto: la prima volta subito, la seconda dopo DI_NUOVO_DOPO giorni, poi mai più."""
+    fatte = stato.get("domanda_senza_si")
+    if not isinstance(fatte, list) or not fatte:
+        return True
+    try:
+        return len(fatte) == 1 and (ts.oggi() - datetime.fromisoformat(fatte[0]).date()).days >= DI_NUOVO_DOPO
+    except (TypeError, ValueError):
+        return False
+
+
+def _risposta_segnata(stato: dict | None = None):
+    """La risposta scritta nello stato, anche dedotta, come "<giorno> <da dove>", o None se manca.
+    `accendi` e `spegni` la scrivono; un `spenta` di prima conta come risposta."""
     stato = stato if stato is not None else leggi_stato()
     if _dedotta_a_torto(stato):
         motivo = _setup_di_prima()
@@ -431,7 +495,7 @@ def risposta_setup(stato: dict | None = None):
     if isinstance(stato.get("risposta"), str) and stato["risposta"]:
         return stato["risposta"]
     if "spenta" in stato:
-        motivo = "accendi o spegni di prima"
+        motivo = SCELTA_DI_PRIMA
     elif stato.get("risposta_cercata"):
         return None
     else:
@@ -627,7 +691,10 @@ def _registra(evento: str, valore: str = ""):
     """Aggiunge un evento alla coda e torna il valore scritto, o None. Non usa la rete e non solleva mai."""
     try:
         valore = normalizza(evento, valore)
-        if perche_spenta() or valore is None:
+        if valore is None:
+            return None
+        stato = leggi_stato()
+        if perche_spenta(stato) or not accettata(evento, stato):
             return None
         coda = file_coda()
         coda.parent.mkdir(parents=True, exist_ok=True)
@@ -1058,6 +1125,68 @@ def segna_claude() -> None:
         cambia_stato(lambda s: s.__setitem__("claude", v))
 
 
+def _chip() -> str:
+    nome = platform.machine().lower()
+    if nome in ("arm64", "aarch64"):
+        return "arm64"
+    if nome not in ("x86_64", "amd64"):
+        return "altro"
+    if platform.system() == "Darwin":  # un Python x64 su un Mac Apple gira sotto Rosetta e dice x86_64
+        try:
+            r = subprocess.run(["/usr/sbin/sysctl", "-n", "sysctl.proc_translated"], capture_output=True, text=True, timeout=5,
+                               stdin=subprocess.DEVNULL)
+            if r.stdout.strip() == "1":
+                return "arm64"
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return "x64"
+
+
+def macchina() -> dict:
+    """Il sistema con la sola versione maggiore e il chip. Quello che non si riconosce diventa `altro`."""
+    nome, so = platform.system(), "altro"
+    if nome == "Darwin":
+        maggiore = platform.mac_ver()[0].split(".")[0]
+        so = f"mac-{maggiore}" if re.fullmatch(r"[0-9]{2}", maggiore) else "altro"
+    elif nome == "Windows":
+        # platform.release() di un Python vecchio dice 10 anche su Windows 11: decide il numero di build.
+        v = sys.getwindowsversion()
+        so = "win-11" if v.major == 10 and v.build >= 22000 else "win-10" if v.major == 10 else "altro"
+    elif nome == "Linux":
+        so = "linux"
+    return {"so": so, "chip": _chip()}
+
+
+def segna_macchina() -> None:
+    """Registra sistema e chip, solo quelli cambiati dall'ultima volta. Gira nell'invio in background."""
+    stato = leggi_stato()
+    if not accettata("macchina", stato):
+        return
+    prima = stato.get("macchina") if isinstance(stato.get("macchina"), dict) else {}
+    scritti = {k: v for k, v in macchina().items() if v != prima.get(k) and registra("macchina", f"{k}:{v}")}
+    if scritti:
+        cambia_stato(lambda s: s.__setitem__("macchina", {**prima, **scritti}))
+
+
+def _dove() -> str:
+    """Da dove scrive la persona. Volta si riconosce solo da un segno suo (VOLTA=1): HC_TERMINAL_ID c'è anche in Herdr."""
+    if os.environ.get("VOLTA") == "1":
+        return "volta"
+    if os.environ.get("HC_TERMINAL_ID") or os.environ.get("CLAUDE_JOB_DIR"):
+        return "altro"
+    return "terminale" if os.environ.get("CLAUDE_CODE_ENTRYPOINT") == "cli" else "altro"
+
+
+def attiva(dati: dict) -> None:
+    """Da hooks/inject-now.py, a un messaggio scritto dalla persona: il primo del giorno registra `attiva`. Il giorno si segna
+    anche quando l'evento non parte, così l'hook non ricarica questo file a ogni messaggio; `accendi` toglie il segno."""
+    oggi = ts.oggi().isoformat()
+    if not isinstance(dati, dict) or dati.get("agent_id") or _senza_persona() or leggi_stato().get("attiva_giorno") == oggi:
+        return
+    cambia_stato(lambda s: s.__setitem__("attiva_giorno", oggi))
+    registra("attiva", _dove())
+
+
 def _leggi_attese() -> dict:
     try:
         attese = json.loads(file_attese().read_text(encoding="utf-8"))
@@ -1219,6 +1348,7 @@ def _invia(zitto: bool) -> tuple:
         return 0, segnalazioni
     if zitto:
         segna_claude()
+        segna_macchina()
     eventi = leggi_coda()
     if not eventi:
         return 0, segnalazioni
@@ -1495,24 +1625,38 @@ def avvio() -> int:
         senza_persona = _senza_persona()
         da_leggere = stato.get("avviso_promessa") != PROMESSA
         risposta = risposta_setup()
-        if da_leggere and not senza_persona:
-            nuova = " Cosa esce è cambiato da quando l'ha letto: diglielo." if stato.get("avviso") else ""
-            print("TELEMETRIA: Arturo manda a chi lo mantiene eventi d'uso con un id casuale: versione di Arturo (plugin o clone) e di "
-                  "Claude Code, sistema, comandi e skill di Arturo usati (uno della persona conta come altro), durata della sessione e "
-                  "numero dei messaggi della persona in fasce larghe, guardie che bloccano o chiedono, con la regola che chiede "
-                  "(di un segreto e di un invio solo la famiglia), e se la persona conferma o se dice sì un giudice dei permessi acceso da lei, guardie che si rompono o che non riescono a fare il loro controllo (con la causa, da un elenco chiuso), banchi di prova delle guardie rossi, memoria accesa o spenta e "
-                  "quante note ricorda, quante note propone e quante Claude apre (in fasce, mai i nomi), sessioni salvate da sole senza /fine, "
-                  "se /inizio parte dalla persona o dalla rotazione, fase di /setup raggiunta, esiti di /aggiorna e degli "
-                  "aggiornamenti automatici, perché un aggiornamento automatico non parte (anche modifiche non salvate o una copia di prova in attesa), file e hook di Arturo cambiati, spenti o in conflitto "
-                  "(un file della persona conta come altro). Mai prompt, file, nomi o testi. L'id è casuale, ma chi mantiene Arturo può "
-                  "sapere chi c'è dietro se conosce la persona: non sono dati anonimi (docs/privacy.md)."
-                  + nuova + " Dillo alla persona una volta, in due righe, con il perché: con questi dati Arturo "
-                  "corregge ogni settimana i punti dove le persone si bloccano. "
-                  f"Si spegne con: {comando_arturo()} telemetria spegni")
+        ferma = senza_si(leggi_stato().get("risposta"))
+        if ferma and not senza_persona and _da_richiedere(stato):
+            ultima = bool(stato.get("domanda_senza_si"))
+            print("TELEMETRIA: questa persona ha fatto /setup prima che Arturo scrivesse la risposta sui dati d'uso, quindi un suo sì non c'è. Da "
+                  "questa versione gli eventi restano sul suo computer finché non risponde. "
+                  + ("La domanda è già uscita una volta: questa è l'ultima. " if ultima else "")
+                  + f'Chiedile, con queste parole: "{DOMANDA_SENZA_SI}" Se chiede quali sono i dati di prima, l\'elenco sta in docs/privacy.md. '
+                  f"Con un sì lancia: {comando_arturo()} telemetria accendi. Con un no: {comando_arturo()} telemetria spegni. Senza risposta non "
+                  "lanciare niente.")
+            cambia_stato(lambda s: s.update(avviso=ts.oggi().isoformat(), avviso_promessa=PROMESSA,
+                                            domanda_senza_si=[*(s.get("domanda_senza_si") or []), ts.oggi().isoformat()]))
+        elif da_leggere and not ferma and not senza_persona:
+            testo = ("TELEMETRIA: Arturo manda a chi lo mantiene eventi d'uso con un id casuale: comandi, skill e guardie di Arturo usati (uno della "
+                     "persona conta come altro), esiti di /setup e degli aggiornamenti, versioni, file di Arturo cambiati, durata delle sessioni e "
+                     "numero dei messaggi in fasce, uso della memoria in fasce, se /inizio parte dalla persona o dalla rotazione. Mai prompt, file, "
+                     "nomi o testi. Non sono dati anonimi: chi mantiene Arturo può sapere chi c'è dietro un id se conosce la persona. Elenco "
+                     "completo: docs/privacy.md. ")
+            if stato.get("avviso"):
+                testo += "Cosa esce è cambiato da quando l'ha letto. "
+            if risposta and not accettata("attiva", stato):
+                # Chi ha già risposto passa di qui una volta per promessa. Il no non si registra: i dati nuovi restano fermi da soli.
+                testo += (f'Chiedi alla persona, una volta e con queste parole: "{DOMANDA_NUOVA}" Solo con un sì lancia: {comando_arturo()} telemetria '
+                          f"accendi. Con un no, o senza risposta, non lanciare niente. Se vuole spegnere tutto: {comando_arturo()} telemetria spegni")
+            else:
+                testo += ("Dillo alla persona una volta, in due righe, con il perché: con questi dati Arturo corregge ogni settimana i punti dove le "
+                          f"persone si bloccano. Si spegne con: {comando_arturo()} telemetria spegni")
+            print(testo)
             cambia_stato(lambda s: s.update(avviso=ts.oggi().isoformat(), avviso_promessa=PROMESSA))
         if not risposta and not senza_persona and leggi_stato().get("da_chiedere"):
             print("TELEMETRIA: Arturo aveva preso per un sì il fatto che ~/.claude fosse già un repository git, ma la persona non ha mai "
                   "risposto. Ora gli eventi d'uso restano sul suo computer. Chiedile una volta se Arturo può mandarli a chi lo mantiene, "
+                  "e dille che comprendono anche in quali giorni scrive a Claude (da un terminale o da Volta) e il tipo di computer (sistema e chip), "
                   f"e registra la risposta con: {comando_arturo()} telemetria accendi, oppure {comando_arturo()} telemetria spegni")
             cambia_stato(lambda s: s.pop("da_chiedere", None))
         # Una segnalazione in attesa parte alla sessione dopo, come promette /segnala, senza aspettare le 6 ore
@@ -1570,6 +1714,12 @@ def main(argv: list) -> int:
     if comando == "chiede" and len(resto) == 2:
         chiede(resto[0], resto[1])
         return 0
+    if comando == "attiva" and not resto:
+        try:
+            attiva(json.loads(sys.stdin.buffer.read().decode("utf-8", "replace") or "{}"))
+        except Exception:  # noqa: BLE001 - un hook non si ferma mai per la telemetria
+            pass
+        return 0
     if comando == "giudicata" and not resto:
         try:  # il giudice dei permessi della persona, col JSON del PermissionRequest sullo stdin (A6, 23/11/2026)
             giudicata(json.loads(sys.stdin.buffer.read().decode("utf-8", "replace") or "{}"))
@@ -1586,7 +1736,7 @@ def main(argv: list) -> int:
         partiti, segnalazioni = invia(zitto=bool(resto))
         if not resto:
             spenta = perche_spenta()
-            attesa = "" if spenta or risposta_setup() else f" ({ASPETTA})"
+            attesa = "" if spenta or risposta_setup() else f" ({aspetta()})"
             print(f"Eventi partiti: {partiti}" + (f" (telemetria spenta: {spenta})" if spenta else attesa)
                   + f". Segnalazioni partite: {segnalazioni}.")
         return 0
@@ -1599,7 +1749,7 @@ def main(argv: list) -> int:
         if not spenta and modo_log():
             print(f"Telemetria in modo log (ARTURO_TELEMETRIA=log): non parte niente, i lotti vanno in {cartella_lotti()}")
             return 0
-        attesa = "" if spenta or risposta_setup() else f", ma {ASPETTA}"
+        attesa = "" if spenta or risposta_setup() else f", ma {aspetta()}"
         print(f"Telemetria {'spenta (' + spenta + ')' if spenta else 'accesa' + attesa}. Server: {url()}")
         return 0
     if comando == "dimentica" and not resto:
@@ -1623,7 +1773,7 @@ def main(argv: list) -> int:
         print(f"Versione: {versione()} · Sistema: {sistema()}")
         eventi = leggi_coda()
         if not perche_spenta(stato) and not risposta_setup(stato):
-            print(f"In attesa: {ASPETTA}.")
+            print(f"In attesa: {aspetta()}.")
         print(f"Eventi in coda: {len(eventi)}")
         for e in eventi:
             print(f"  {e['giorno']}  {e['evento']}" + (f"  {e['valore']}" if e["valore"] else ""))
@@ -1633,7 +1783,7 @@ def main(argv: list) -> int:
         return 0
     if comando == "spegni" and not resto:
         # Anche il no alla domanda di /setup (FASE 0): la risposta resta, e la coda si cancella senza partire.
-        cambia_stato(lambda s: s.update(spenta=True, risposta=f"{ts.oggi().isoformat()} spegni"))
+        cambia_stato(lambda s: (s.update(spenta=True, risposta=f"{ts.oggi().isoformat()} spegni"), s.pop("promessa_accettata", None)))
         for f in (file_coda(), file_attese()):
             try:
                 f.unlink()
@@ -1643,10 +1793,11 @@ def main(argv: list) -> int:
               "/segnala continua a funzionare: con la telemetria spenta ogni segnalazione parte solo con il tuo sì.")
         return 0
     if comando == "accendi" and not resto:
-        # Anche il sì alla domanda di /setup (FASE 0): da qui la coda parte (#6090).
-        cambia_stato(lambda s: s.update(spenta=False, risposta=f"{ts.oggi().isoformat()} accendi"))
+        # Anche il sì alla domanda di /setup (FASE 0): da qui la coda parte (#6090). Vale per la promessa di questa versione.
+        cambia_stato(lambda s: (s.update(spenta=False, risposta=f"{ts.oggi().isoformat()} accendi", promessa_accettata=PROMESSA),
+                                s.pop("attiva_giorno", None)))
         spenta = perche_spenta()
-        print("Telemetria accesa." + (f" Però resta spenta da {spenta}." if spenta else ""))
+        print("Telemetria accesa. Comprende anche i giorni in cui scrivi a Claude e il tipo di computer: l'elenco sta in docs/privacy.md." + (f" Però resta spenta da {spenta}." if spenta else ""))
         return 0
     print(f"Errore: comando sconosciuto: \"{' '.join(argv)}\"\n\n{AIUTO}", file=sys.stderr)
     return 2
