@@ -15,6 +15,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
+import { riquadro } from '../domande/register'
 import { type Avanti, type Evento, parteSpenta, radiceCodice } from '../parti'
 import type { Annullabile, Esito, Parola, Progetto, Schermata, TodoVoce, Vista } from '../../types'
 import { titolo, VERBI } from './verbi.mjs'
@@ -111,7 +112,7 @@ async function python($: EngineInterface): Promise<string[] | null> {
   return null
 }
 
-async function cli($: EngineInterface, argomenti: string[], comando = 'todo'): Promise<Risposta> {
+export async function cli($: EngineInterface, argomenti: string[], comando = 'todo'): Promise<Risposta> {
   const py = await python($)
   if (!py) return { ok: false, testo: 'Non trovo Python: scrivi a Claude "lancia /setup".' }
   try {
@@ -788,7 +789,10 @@ export const register: Register = on => {
 
   // La barra conta le cose da fare di tutti i progetti, e dice quando la fonte non risponde: la
   // vista resta quella dell'ultima lettura buona.
+  // Il riquadro delle domande (hooks/domande) passa davanti: la fascia è una per mod.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    const domande = await riquadro($, e)
+    if (domande !== null) return domande
     if (await parteSpenta($, 'dafare')) return next(e)
     const v = await read($, vista)
     const lista = aperti(v)

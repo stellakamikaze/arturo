@@ -146,6 +146,7 @@ export function archivio(db, { interne = [] } = {}) {
           SELECT ?, 'copie:' || id, 1 FROM segnalazioni WHERE installazione = ?`).bind(giorno, installazione),
         db.prepare("DELETE FROM eventi WHERE installazione = ?").bind(installazione),
         db.prepare("DELETE FROM segnalazioni WHERE installazione = ?").bind(installazione),
+        db.prepare("DELETE FROM persone WHERE installazione = ?").bind(installazione),
         db.prepare("DELETE FROM contatori WHERE instr(chiave, ':') > 0 AND substr(chiave, instr(chiave, ':') + 1) = ?").bind(installazione),
       ]);
       return { eventi: n ? n.n : 0, segnalazioni: (s.results || []).map((r) => r.id) };
@@ -568,7 +569,7 @@ export function archivio(db, { interne = [] } = {}) {
     },
     // Le impronte dei tetti per IP, delle segnalazioni (5/12/2026) e degli iscritti (14/12/2026): valgono un giorno, poi se ne vanno.
     async dimenticaMittenti(oggi) {
-      await db.prepare("DELETE FROM contatori WHERE (chiave LIKE 'segnala-ip:%' OR chiave LIKE 'iscrivi-ip:%') AND giorno < ?").bind(oggi).run();
+      await db.prepare("DELETE FROM contatori WHERE (chiave LIKE 'segnala-ip:%' OR chiave LIKE 'iscrivi-ip:%' OR chiave LIKE 'persona-ip:%') AND giorno < ?").bind(oggi).run();
     },
     // Gli iscritti agli aggiornamenti (14/12/2026, #7547). Restano finché si tolgono: la pulizia dei 12 mesi non li tocca.
     async salvaIscritto(i, giorno) {
@@ -589,6 +590,19 @@ export function archivio(db, { interne = [] } = {}) {
       return (await db.prepare(
         "SELECT giorno, consenso, nome, email FROM iscritti WHERE id IN (SELECT MAX(id) FROM iscritti GROUP BY lower(email)) ORDER BY id").all()).results || [];
     },
+    // Il nome legato all'installazione (22/12/2026, #7749): una riga per id, l'ultima risposta vale.
+    async salvaPersona(p, giorno) {
+      await db.prepare(
+        `INSERT INTO persone (installazione, giorno, consenso, nome, email) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (installazione) DO UPDATE SET giorno = excluded.giorno, consenso = excluded.consenso, nome = excluded.nome, email = excluded.email`)
+        .bind(p.installazione, giorno, p.consenso, p.nome, p.email).run();
+    },
+    async togliPersona(installazione) {
+      await db.prepare("DELETE FROM persone WHERE installazione = ?").bind(installazione).run();
+    },
+    async persone() {
+      return (await db.prepare("SELECT installazione, giorno, nome, email FROM persone").all()).results || [];
+    },
     // Cancella fino al giorno `fino` compreso: quello che compie 12 mesi oggi se ne va oggi (#7544, T11).
     async pulisci(fino) {
       filtri = null;
@@ -599,6 +613,9 @@ export function archivio(db, { interne = [] } = {}) {
         // se ne vanno con l'ultimo evento della loro installazione, cioè dopo gli stessi 12 mesi (#3507).
         db.prepare(`DELETE FROM contatori WHERE giorno = 'sempre' AND NOT EXISTS
           (SELECT 1 FROM eventi WHERE eventi.installazione = substr(contatori.chiave, instr(contatori.chiave, ':') + 1))`),
+        // Il nome legato all'installazione serve finché ci sono i suoi eventi: se ne va con l'ultimo (22/12/2026, #7749).
+        db.prepare(`DELETE FROM persone WHERE giorno <= ? AND NOT EXISTS
+          (SELECT 1 FROM eventi WHERE eventi.installazione = persone.installazione)`).bind(fino),
         // Il feedback del sito può avere un'email: si cancella con gli eventi, dopo 12 mesi.
         db.prepare("DELETE FROM feedback WHERE substr(ricevuto, 1, 10) <= ?").bind(fino),
         // Le segnalazioni hanno testo libero e a volte l'id dell'installazione: dal 24/10/2026 se ne vanno anche

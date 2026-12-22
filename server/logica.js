@@ -10,10 +10,13 @@
 //   POST /v1/sito          un download dal sito (/api/sito): il comando copiato o il repository aperto
 //   POST /v1/iscritti       un'email per gli aggiornamenti di Arturo (14/12/2026, #7547), col codice creato dal computer
 //                          della persona nell'header x-arturo-codice. POST /v1/iscritti/togli la cancella
+//   POST /v1/persona        il nome e l'email che la persona lega alla sua installazione (22/12/2026, #7749), dopo un sì
+//                          suo. POST /v1/persona/togli li cancella, e lo fa anche /v1/dimentica
 // Cosa dà, solo a chi ha il token (secret RIEPILOGO_TOKEN):
 //   GET  /v1/riepilogo     il riepilogo della settimana in JSON, con "Dove migliorare Arturo"
 //   GET  /v1/segnalazioni  le ultime 50 segnalazioni, senza testo; /v1/segnalazioni/<n> una intera (27/10/2026)
-//   GET  /v1/uso           chi usa Arturo, quanto e come: una riga per installazione, ultimi 30 giorni (2/11/2026)
+//   GET  /v1/uso           chi usa Arturo, quanto e come: una riga per installazione, ultimi 30 giorni (2/11/2026),
+//                          con nome ed email di chi li ha legati alla sua (22/12/2026). Il recap e le email non li portano
 //   GET  /v1/iscritti      gli indirizzi da avvisare, uno per email; POST /v1/iscritti/togli toglie quello nel corpo
 //   POST /v1/contributi/<n> lo stato e la risposta di una segnalazione, scritti da chi mantiene Arturo (4/11/2026)
 // Lo sportello (4/11/2026, #3925): chi segnala riceve col numero un codice, che il server tiene solo come hash.
@@ -238,6 +241,9 @@ export const LIMITI = {
   // uno per giorno. Togliersi non ha un tetto del giorno: resta il solo limite al minuto.
   iscrittiPerIp: 10,
   iscrittiPerGiorno: 200,
+  // Il nome legato all'installazione (22/12/2026, #7749): gli stessi tetti degli iscritti, per lo stesso motivo.
+  personePerIp: 10,
+  personePerGiorno: 200,
   // Due tetti separati (16/10/2026): le segnalazioni, che chiunque può mandare, non consumano le
   // email delle config rotte.
   emailRottePerGiorno: 20,
@@ -432,6 +438,18 @@ export function validaIscritto(dati) {
   if (!contatto) return { motivo: "email o nome non validi" };
   if (!Number.isInteger(dati.consenso) || dati.consenso < CONSENSO_AGGIORNAMENTI || dati.consenso > 99) return { motivo: "consenso mancante" };
   return { iscritto: { ...contatto, consenso: dati.consenso } };
+}
+
+// Il nome legato all'installazione (22/12/2026, #7749): il solo dato che unisce un indirizzo agli eventi d'uso. Il consenso
+// parte da 3: quello delle segnalazioni (1) e quello degli aggiornamenti (2) qui non valgono.
+export const CONSENSO_PERSONA = 3;
+export function validaPersona(dati) {
+  if (!dati || typeof dati !== "object" || Array.isArray(dati)) return { motivo: "corpo mancante" };
+  if (typeof dati.installazione !== "string" || !ID.test(dati.installazione)) return { motivo: "installazione non valida" };
+  const { contatto } = validaContatto(dati);
+  if (!contatto) return { motivo: "email o nome non validi" };
+  if (!Number.isInteger(dati.consenso) || dati.consenso < CONSENSO_PERSONA || dati.consenso > 99) return { motivo: "consenso mancante" };
+  return { persona: { ...contatto, installazione: dati.installazione, consenso: dati.consenso } };
 }
 
 export function validaSegnalazione(dati) {
@@ -1132,7 +1150,10 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     const al = GIORNO.test(chiesto) ? chiesto : oggi(adesso);
     const da = url.searchParams.get("dal") || "";
     const dal = GIORNO.test(da) && da < al ? da : giorniFa(new Date(`${al}T12:00:00Z`), 30);
-    const installazioni = await archivio.uso(dal, al, { settimane: SETTIMANE_USO });
+    // I nomi si aggiungono qui e non in archivio.uso, che serve anche al recap e all'email del lunedì (22/12/2026, #7749).
+    const persone = new Map((await archivio.persone()).map(({ installazione, ...p }) => [installazione, p]));
+    const installazioni = (await archivio.uso(dal, al, { settimane: SETTIMANE_USO }))
+      .map((x) => (persone.has(x.installazione) ? { ...x, persona: persone.get(x.installazione) } : x));
     return risposta(200, { dal, al, installazioni, tagliate: Math.max(await archivio.quante(al) - installazioni.length, 0) });
   }
   // Le segnalazioni, per la pagina privata di chi mantiene Arturo (27/10/2026): l'elenco senza testo, oppure una
@@ -1300,6 +1321,30 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
       await telegram(avvisoSetupFinito(finito));
     }
     return risposta(200, { accettati: righe.length, scartati });
+  }
+
+  // La persona dice chi è, o ritira quello che ha detto (22/12/2026, #7749). Basta l'id, come per gli eventi e per
+  // /v1/dimentica: lo conoscono solo lei e chi mantiene Arturo. Un secondo invio aggiorna la riga. La risposta al ritiro è
+  // la stessa anche per un id mai visto. Nessuna email e nessun avviso: nome ed email si leggono solo col token, in /v1/uso.
+  if (url.pathname === "/v1/persona" || url.pathname === "/v1/persona/togli") {
+    if (!await limite("moduli", request)) return risposta(429, { errore: "troppe richieste" });
+    const { dati, errore } = await leggiJson(request, 2048);
+    if (errore) return errore;
+    if (url.pathname.endsWith("/togli")) {
+      const id = dati && typeof dati.installazione === "string" ? dati.installazione : "";
+      if (!ID.test(id)) return risposta(400, { errore: "installazione non valida" });
+      await archivio.togliPersona(id);
+      return risposta(200, { collegata: false });
+    }
+    const { persona, motivo } = validaPersona(dati);
+    if (motivo) return risposta(400, { errore: motivo });
+    const impronta = await improntaMittente(request.headers.get("cf-connecting-ip"), giorno, token || "");
+    if (await archivio.incrementa(giorno, `persona-ip:${impronta}`) > LIMITI.personePerIp) {
+      return risposta(429, { errore: "troppe richieste da questa rete oggi" });
+    }
+    if (await archivio.incrementa(giorno, "persone") > LIMITI.personePerGiorno) return risposta(429, { errore: "troppe richieste oggi" });
+    await archivio.salvaPersona(persona, giorno);
+    return risposta(200, { collegata: true });
   }
 
   // La persona cancella i suoi dati (20/11/2026, #4793): prima scriveva all'indirizzo della privacy e aspettava chi

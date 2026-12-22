@@ -237,6 +237,8 @@ BANCHI=(
   test_sportello_2026_11_04.py
   # Il contatto di chi segnala (10/11/2026): arturo contatto, prepara e invia, domanda una volta.
   test_contatto_2026_11_10.py
+  # Il riquadro delle domande e il nome legato all'installazione (22/12/2026, #7749): DO01-DO10.
+  test_domande.py
   # Le segnalazioni partono da sole (11/11/2026): manda, interruttore, tetto, avviso una volta.
   test_segnala_auto_2026_11_11.py
   # Gli script si leggono col bash 3.2 del Mac (10/11/2026, segnalazione n. 68).
@@ -449,7 +451,7 @@ IN_FILA=(
 
 # Il minimo dichiarato è Python 3.8: la CLI e la pagina girano anche con quello. I banchi
 # lanciano la CLI con l'interprete che li esegue (sys.executable).
-PY38_BANCHI=(test_autoaggiorna.py test_aggiorna_firmato.py test_review_struttura.py test_todo.py test_web.py test_segnala.py test_telemetria.py test_deriva.py test_deriva_allineata.py test_personale.py test_memoria.py test_fine_inizio.py test_script.py test_guardie_unite.py test_heredoc.py test_heredoc_confini.py test_diagnosi.py test_hook_utf8.py test_scheda.py test_schede_mac_2026_10_29.py test_ritratto_2026_11_01.py test_setup_ritratto_2026_11_01.py test_telemetria_fase2_2026_11_03.py test_amend_2026_11_03.py test_sportello_2026_11_04.py test_contatto_2026_11_10.py test_bash32_2026_11_10.py test_progetti_memoria_2026_11_11.py test_rinomina_2026_11_19.py test_unisci_2026_11_20.py test_elimina_nuovo_2026_11_22.py test_injection_scanner.py test_scheda_file.py test_carta_sessione.py test_continua.py test_storico_2026_11_15.py test_intervista_2026_11_15.py test_fascicolo_2026_11_15.py test_spazi_2026_11_16.py test_correzioni_ripetute.py test_scoperta_forme_2026_11_16.py test_ripartenza_2026_11_17.py test_telemetria_log_dimentica_2026_11_20.py test_fine_gia_chiusa.py test_fine_avvisi.py test_note_finestra.py test_browser.py test_permessi.py test_aggiunte.py test_orsa.py test_guardia_persona.py test_cartelle_progetti.py test_avvisi.py)
+PY38_BANCHI=(test_autoaggiorna.py test_aggiorna_firmato.py test_review_struttura.py test_todo.py test_web.py test_segnala.py test_domande.py test_telemetria.py test_deriva.py test_deriva_allineata.py test_personale.py test_memoria.py test_fine_inizio.py test_script.py test_guardie_unite.py test_heredoc.py test_heredoc_confini.py test_diagnosi.py test_hook_utf8.py test_scheda.py test_schede_mac_2026_10_29.py test_ritratto_2026_11_01.py test_setup_ritratto_2026_11_01.py test_telemetria_fase2_2026_11_03.py test_amend_2026_11_03.py test_sportello_2026_11_04.py test_contatto_2026_11_10.py test_bash32_2026_11_10.py test_progetti_memoria_2026_11_11.py test_rinomina_2026_11_19.py test_unisci_2026_11_20.py test_elimina_nuovo_2026_11_22.py test_injection_scanner.py test_scheda_file.py test_carta_sessione.py test_continua.py test_storico_2026_11_15.py test_intervista_2026_11_15.py test_fascicolo_2026_11_15.py test_spazi_2026_11_16.py test_correzioni_ripetute.py test_scoperta_forme_2026_11_16.py test_ripartenza_2026_11_17.py test_telemetria_log_dimentica_2026_11_20.py test_fine_gia_chiusa.py test_fine_avvisi.py test_note_finestra.py test_browser.py test_permessi.py test_aggiunte.py test_orsa.py test_guardia_persona.py test_cartelle_progetti.py test_avvisi.py)
 if [[ -z "$PY38" && -n "$RILASCIO" ]]; then
   # Un rilascio prova il minimo dichiarato: senza 3.8 i suoi banchi salterebbero in silenzio (review del
   # 7/11/2026, finding 91).
@@ -661,6 +663,8 @@ BASELINE=(
   "test_sportello_2026_11_04.py fa14218"
   # Il contatto di chi segnala (10/11/2026): arturo contatto non c'è. 3954f1d, il dev prima.
   "test_contatto_2026_11_10.py 3954f1d"
+  # Il riquadro delle domande (22/12/2026, #7749): arturo domande e arturo persona non ci sono. 278a5f3f, il dev prima.
+  "test_domande.py 278a5f3f"
   # Le segnalazioni automatiche (11/11/2026): manda e l'interruttore non ci sono. 8709365, il dev prima.
   "test_segnala_auto_2026_11_11.py 8709365"
   # Il heredoc dentro <(...) di audit.sh (10/11/2026, n. 68): a7c5162, il dev prima.
@@ -904,6 +908,8 @@ VELENI=(
   test_prova_2026_11_17.py
   # Il contatto (10/11/2026): senza il contatto nel corpo, nell'impronta o nell'avvio, CT03, CT05 e CT07 sono rossi.
   test_contatto_2026_11_10.py
+  # Il riquadro delle domande (22/12/2026, #7749): senza la scelta, il ritiro o la ripresa il caso DO è rosso.
+  test_domande.py
   # Le segnalazioni automatiche (11/11/2026): ogni filtro tolto da manda fa rosso il suo caso SA.
   test_segnala_auto_2026_11_11.py
   # #6260: ogni categoria tolta dalla pulizia di /segnala, o la risposta senza segni, fa rosso il suo caso S14-S17.

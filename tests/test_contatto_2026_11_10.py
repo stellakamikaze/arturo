@@ -437,7 +437,7 @@ VELENI = [
     ("CT11", "bin/contatto.py", 'for k in ("aggiornamenti", "avvisato_aggiornamenti") if k in dati', "for k in ()"),
     ("CT12", "bin/contatto.py", "            _sincronizza_in_background()\n", "            pass\n"),
     ("CT13", "bin/contatto.py", '            voce.update(codice=prima["codice"], server="da-togliere")', "            pass"),
-    ("CT14", "bin/contatto.py", "    return aggiornamenti_no()\n\n\ndef rifiuta", '    return "fatto"\n\n\ndef rifiuta'),
+    ("CT14", "bin/contatto.py", "    esito = aggiornamenti_no()\n    return nome", '    esito = "fatto"\n    return nome'),
     ("CT15", "bin/contatto.py", "    if telemetria.modo_log():", "    if False:"),
     ("CT16", "bin/lascia.py", '        if contatto.aggiornamenti_no() != "fatto":', "        if False:"),
 ]

@@ -74,6 +74,11 @@ Un Worker Cloudflare con un database D1. Riceve cinque cose e solo quelle:
   non ha l'id dell'installazione e non scade (casi V75, V76, QT6).
   Con il token, `GET /v1/iscritti` dà l'elenco, una riga per email, e `POST /v1/iscritti/togli` con `{"email": "…"}`
   toglie chi lo chiede rispondendo a un'email.
+- `POST /v1/persona` (22/12/2026, #7749): nome facoltativo ed email che la persona lega alla sua installazione, con l'id e `consenso` (da 3: i
+  consensi 1 e 2 sono delle segnalazioni e degli aggiornamenti). È la sola tabella che unisce un indirizzo agli eventi d'uso. Una riga per id: un secondo
+  invio la aggiorna. `POST /v1/persona/togli` con l'id la cancella, e lo fa anche `POST /v1/dimentica`; la pulizia la toglie con l'ultimo evento
+  dell'installazione. Al giorno 10 per rete e 200 in tutto. Nome ed email si leggono solo col token, in `GET /v1/uso` (campo `persona`): il recap, le
+  email e Telegram non li portano (casi V78, V79, QN1).
 
 E dà tre cose, a chi ha il token. La prima: `GET /v1/segnalazioni`, le ultime 50 segnalazioni senza testo, e
 `GET /v1/segnalazioni/<n>`, una segnalazione intera (27/10/2026): le legge la pagina privata di chi mantiene
@@ -109,7 +114,7 @@ feedback e le segnalazioni di 12 mesi fa si cancellano ogni mattina, e così i p
 | `versioni.js` | La tabella che traduce i rilasci a data (12/10-3/11/2026) nel loro numero. |
 | `archivio.js` | Le query su D1, compresa "Dove migliorare Arturo". |
 | `worker.js` | Collega `logica.js` e `archivio.js` a D1 (`env.DB`), all'invio email (`env.POSTA`) e a Telegram. |
-| `schema.sql` | Le cinque tabelle: `eventi`, `segnalazioni`, `contatori`, `feedback`, `iscritti`. |
+| `schema.sql` | Le sei tabelle: `eventi`, `segnalazioni`, `contatori`, `feedback`, `iscritti`, `persone`. |
 | `migrazioni/` | Le modifiche allo schema di un archivio già in uso, una per file con la data. Dal 23/11/2026 le applica `wrangler d1 migrations apply`. |
 | `segna-migrazioni.sql` | Segna come fatte tutte le migrazioni, per un D1 nuovo creato con `schema.sql`. Ogni migrazione nuova entra anche qui (caso QM2). |
 | `versione.sh` | La versione del codice del server: lo sha dell'ultimo commit che tocca i `.js`, `schema.sql` o `migrazioni/`. Il deploy la passa come `VERSIONE_SERVER`. |

@@ -13,6 +13,20 @@ modo di lavorare.
 
 ---
 
+## 2026-12-22 — Un riquadro per le domande rimaste senza risposta
+
+**Cosa cambia**: se non hai risposto a una domanda di Arturo, un riquadro sopra la riga dove scrivi te lo ricorda. Ha tre
+scelte: rispondi, più tardi (torna dopo 7 giorni) e non mostrarlo più (sparisce per sempre). Le domande sono al massimo
+quattro, ognuna col suo sì: i dati d'uso, il contatto per le segnalazioni, gli aggiornamenti per email e una nuova, "chi
+sei". Con un sì a "chi sei" il tuo nome e la tua email restano collegati a questa installazione, così chi mantiene Arturo
+può scriverti se Arturo smette di aggiornarsi o si rompe.
+
+**Il principio**: il silenzio non è un sì. Se rimandi il riquadro o lo togli, nessun dato in più parte.
+
+**Da sapere**: con un sì a "chi sei" chi mantiene Arturo vede che i dati d'uso di questa installazione sono tuoi. Lo togli
+quando vuoi: chiedi a Claude "togli il mio nome da Arturo", oppure `arturo persona no`. Il riquadro si apre anche con
+`/domande`. Il dettaglio sta in `docs/privacy.md`, "Il riquadro con le domande".
+
 ## 2026-12-22 — Arturo riparte senza parole da programmatore
 
 **Cosa cambia**: quando riapri un lavoro con `/inizio`, Arturo non parla più di branch, commit e handoff. Dice cosa hai
