@@ -37,6 +37,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from inizio_testo import testo_inizio  # noqa: E402
 
 OGGI = "2026-11-15"
 RISPOSTA = "Lavoro per due redazioni online e per un'agenzia di Torino."
@@ -211,7 +213,7 @@ def test_iv10(b: Banco) -> None:
     r = b.lancia("intervista", "stato", script="arturo")
     assert r.returncode == 0 and "intervista:" in r.stdout, f"IV10 arturo intervista non arriva: {r.stderr[-200:]}"
     # Dal 27/11/2026 la FASE 6 di /inizio sta in shared/inizio-risposta.md (segnalazione 109).
-    inizio = (b.repo / "commands" / "inizio.md").read_text(encoding="utf-8") + ((b.repo / "shared" / "inizio-risposta.md").read_text(encoding="utf-8") if (b.repo / "shared" / "inizio-risposta.md").exists() else "")
+    inizio = testo_inizio(b.repo) + ((b.repo / "shared" / "inizio-risposta.md").read_text(encoding="utf-8") if (b.repo / "shared" / "inizio-risposta.md").exists() else "")
     assert "`INTERVISTA`" in inizio and "arturo intervista risposta <id>" in inizio, \
         "IV10 /inizio non racconta l'intervista"
     privacy = (b.repo / "docs" / "privacy.md").read_text(encoding="utf-8")
@@ -245,7 +247,7 @@ def test_iv12(b: Banco) -> None:
     grezzo = (b.claude / "data" / "intervista" / "stato.json").read_text(encoding="utf-8")
     assert "riepilogo" not in grezzo, f"IV12 lo stato tiene il testo della risposta: {grezzo[:200]}"
     assert b.lancia("skill", "forse").returncode == 3, "IV12 skill accetta un valore che non è sì o no"
-    inizio = (b.repo / "commands" / "inizio.md").read_text(encoding="utf-8") + ((b.repo / "shared" / "inizio-risposta.md").read_text(encoding="utf-8") if (b.repo / "shared" / "inizio-risposta.md").exists() else "")
+    inizio = testo_inizio(b.repo) + ((b.repo / "shared" / "inizio-risposta.md").read_text(encoding="utf-8") if (b.repo / "shared" / "inizio-risposta.md").exists() else "")
     assert "stampa la riga `SKILL`" in inizio and "arturo intervista skill no" in inizio \
         and "commands/creaskill.md" in inizio, "IV12 /inizio non dice cosa fare della riga SKILL"
 

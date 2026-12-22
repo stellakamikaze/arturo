@@ -33,7 +33,10 @@ import os
 import shutil
 import subprocess
 import tempfile
+import sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from inizio_testo import blocco_sync  # noqa: E402
 from typing import Callable, Dict
 
 from leggi_testi import testo_aggiorna  # noqa: E402
@@ -191,7 +194,7 @@ def test_c04(repo: Path) -> None:
         lab.git(lab.utente, "commit", "-q", "-am", "chore: session sync")
         prima = lab.head()
         log = spia(lab)
-        uscita = lab.lancia(blocco(read(repo / "commands" / "inizio.md"), "## FASE 0", "C04"))
+        uscita = lab.lancia(blocco_sync(repo))
         visti = read(log) if log.exists() else ""
         assert not visti, f"C04 con {lab.shell} il sync ha messo i marcatori in settings.json in uso dopo: {visti.strip()!r}"
         assert lab.head() == prima and lab.config_integra(), f"C04 con {lab.shell} la copia e' cambiata: {uscita[-300:]!r}"
@@ -224,7 +227,7 @@ def sync_in_conflitto(lab: Lab, repo: Path, codice: str) -> Path:
     lab.pubblica(altro, {"settings.json": con_deny(LORO)}, "chore: session sync")
     (lab.utente / "settings.json").write_text(con_deny(TUO)(read(lab.utente / "settings.json")), encoding="utf-8")
     lab.git(lab.utente, "commit", "-q", "-am", "chore: session sync")
-    uscita = lab.lancia(blocco(read(repo / "commands" / "inizio.md"), "## FASE 0", codice))
+    uscita = lab.lancia(blocco_sync(repo))
     stato = lab.utente / ".git" / "arturo-aggiorna-copia"
     assert "CONFLITTO" in uscita and stato.exists(), f"{codice} prova: il sync non lascia una copia in attesa: {uscita[-300:]!r}"
     return stato
@@ -256,7 +259,7 @@ def test_c06(repo: Path) -> None:
         stato = sync_in_conflitto(lab, repo, "C06")
         copia = Path(read(stato).split()[0])
         shutil.rmtree(copia.parent)
-        uscita = lab.lancia(blocco(read(repo / "commands" / "inizio.md"), "## FASE 0", "C06"))
+        uscita = lab.lancia(blocco_sync(repo))
         assert "copia di prova" in uscita and "aspetta di essere conclusa" not in uscita, \
             f"C06 con {lab.shell} una copia sparita ferma ancora il sync: {uscita[-400:]!r}"
         assert "CONFLITTO" in uscita, f"C06 con {lab.shell} il sync non riparte: {uscita[-400:]!r}"
@@ -277,7 +280,7 @@ def test_c10(repo: Path) -> None:
             # stampa il percorso come lo scrive git, con le barre dritte (#5125).
             scritta = read(stato).split(" " + lab.head())[0]
             copia = Path(scritta)
-            uscita = lab.lancia(blocco(read(repo / "commands" / "inizio.md"), "## FASE 0", "C10"))
+            uscita = lab.lancia(blocco_sync(repo))
             assert altra.exists() and lab.utente.is_dir(), \
                 f"C10 con {shell} il sync dopo ha cancellato la cartella sopra la HOME con lo spazio"
             assert copia.is_dir() and stato.exists(), f"C10 con {shell} il sync dopo ha tolto la copia in attesa: {uscita[-300:]!r}"

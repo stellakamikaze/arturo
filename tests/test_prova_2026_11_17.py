@@ -5,8 +5,8 @@ PV01 un transcript con custom-title prova-… (dopo un altro nome) è di prova: 
 PV02 un nome qualunque, o nessun nome, non è di prova: rc 1; senza id di sessione rc 2;
 PV03 --elimina su una prova in background lancia claude rm del suo lavoro, staccato, dopo l'attesa;
 PV04 --elimina su una prova interattiva non lancia niente, e su una sessione vera non elimina niente;
-PV05 /fine apre con la FASE 0 che lancia prova.py --elimina, e il metodo dice di nascere con --name prova-;
-     FASE 0 e metodo dicono che conta solo il nome dato con --name o /rename (#6343);
+PV05 la prima chiamata di /fine comincia da prova.py --elimina, e il metodo dice di nascere con --name prova-;
+     il metodo dice che conta solo il nome dato con --name o /rename (#6343);
 PV06 prova- solo nel nome che Claude Code inventa (agent-name, e name di claude agents) non è di prova: rc 1,
      e --elimina non lancia niente (#6321: /fine eliminava una sessione vera senza handoff).
 PV07 (25/11/2026, #6683) --elimina aspetta claude mentre npm lo reinstalla: fuori dal PATH, il comando manca e
@@ -123,12 +123,14 @@ def prova(repo: Path, solo: str = "") -> list:
             fine = testo_fine(repo)
             casi = repo / "shared" / "metodo-casi.md"
             metodo = casi.read_text(encoding="utf-8") if casi.is_file() else ""
-            fase0 = fine.split("## FASE 0", 1)[1].split("## FASE 1", 1)[0] if "## FASE 0" in fine else ""
-            if "## FASE 0" not in fine or "~/.claude/bin/prova.py --elimina" not in fase0 \
-                    or fine.index("## FASE 0") > fine.index("## FASE 1") or "--name prova-" not in metodo \
-                    or "prova.py --segna" not in metodo or "/rename" not in fase0 or "/rename" not in metodo:
-                rossi.append(f"PV05 testi: FASE 0 {bool(fase0)}, prova.py {'prova.py --elimina' in fase0}, "
-                             f"metodo {'--name prova-' in metodo}, /rename {'/rename' in fase0}/{'/rename' in metodo}")
+            # Dal 22/12/2026 (#7750) la FASE 0 è una chiamata sola, e prova.py è il primo passo di bin/chiusura.py.
+            chiusura = repo / "bin" / "chiusura.py"
+            prepara = chiusura.read_text(encoding="utf-8").partition("def prepara(")[2] if chiusura.is_file() else ""
+            primo = prepara.partition("python(")[2].partition(")")[0] == '"prova.py", "--elimina"'
+            if "arturo chiusura prepara" not in fine or not primo or "niente fasi" not in prepara or "--name prova-" not in metodo \
+                    or "prova.py --segna" not in metodo or "/rename" not in metodo:
+                rossi.append(f"PV05 testi: chiusura {bool(prepara)}, prova.py per primo {primo}, "
+                             f"metodo {'--name prova-' in metodo}, /rename {'/rename' in metodo}")
         if not solo or solo == "PV06":
             prima = rm.read_text(encoding="utf-8") if rm.is_file() else ""
             rc, out = lancia("--session", "66666666-ffff", "--elimina")
@@ -174,7 +176,7 @@ VELENI = [
     ("PV02", "bin/prova.py", 'MARCATO = re.compile(r"^\\s*prova-", re.I)', 'MARCATO = re.compile(r"^\\s*", re.I)'),
     ("PV03", "bin/prova.py", '        elif elimina_dopo(programma_claude(), lavoro):', '        elif False:'),
     ("PV04", "bin/prova.py", "    if not e_prova(nome):\n", "    if False:\n"),
-    ("PV05", "commands/fine.md", "`python3 ~/.claude/bin/prova.py --elimina; echo \"rc=$?\"`", "`true`"),
+    ("PV05", "bin/chiusura.py", 'python("prova.py", "--elimina")', 'python("prova.py")'),
     ("PV06", "bin/prova.py", "    nome = nome_da_transcript(file)\n",
      '    nome = str(voce_agents(sid).get("name") or "") or nome_da_transcript(file)\n'),
     ("PV08", "bin/prova.py", "    if not segnata(sid):\n", "    if False:\n"),

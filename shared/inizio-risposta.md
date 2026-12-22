@@ -1,6 +1,6 @@
 # /inizio · la risposta della persona
 
-`/inizio` legge questo file nella FASE 6, quando la persona risponde alla ripartenza. Ogni voce è un caso:
+`/inizio` legge questo file quando la persona risponde alla ripartenza. Ogni voce è un caso:
 segui quello della sua risposta.
 
 - **Correzioni.** "8 a te", "7 scarta" o "5 fatto" vanno subito nell'archivio, e riporti la riga di conferma:

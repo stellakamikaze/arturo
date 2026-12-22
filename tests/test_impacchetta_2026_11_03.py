@@ -89,6 +89,7 @@ import tempfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fine_testo import testo_fine  # noqa: E402
+from inizio_testo import testo_inizio  # noqa: E402
 from rossi_veleno import fino_al_rosso  # noqa: E402
 
 CASI = ["IP01", "IP02", "IP03", "IP04", "IP05", "IP06", "IP07", "IP08", "IP09", "IP10", "IP11", "IP12", "IP13", "IP14", "IP15",
@@ -192,7 +193,9 @@ def casi(repo: Path, tmp: Path, pacchetto: Path, solo: str | None, rossi: list) 
 
         fine = "".join((pacchetto / x).read_text(encoding="utf-8") for x in ("skills/fine/SKILL.md", "shared/fine-completo.md",
                                                                            "shared/fine-rotazione.md"))
-        if "${CLAUDE_CONFIG_DIR:-~/.claude}/data/handoffs/" not in fine or "~/.claude/bin/" in fine or "${CLAUDE_PLUGIN_ROOT}/bin/" not in fine:
+        # Dal 22/12/2026 (#7750) il percorso dell'handoff lo dà bin/chiusura.py, con la cartella della config attiva.
+        dove = (pacchetto / "bin" / "chiusura.py").read_text(encoding="utf-8")
+        if "hdir = cx.cartella_handoff(slug)" not in dove or "/data/handoffs/" in fine.replace("~/.claude/data/handoffs/", "") or "~/.claude/bin/" in fine or "${CLAUDE_PLUGIN_ROOT}/bin/" not in fine:
             rossi.append("IP05 /fine nel pacchetto: dati della persona spostati o codice ancora in ~/.claude/bin")
 
         orsa = tmp / "orsa"
@@ -246,7 +249,7 @@ def casi(repo: Path, tmp: Path, pacchetto: Path, solo: str | None, rossi: list) 
         casa_env = {**os.environ, "HOME": str(home), "USERPROFILE": str(home), "ARTURO_TELEMETRIA": "0",
                     "ARTURO_CODICE": visto, "ARTURO_CLAUDE": str(finto_claude(tmp)), "GIT_TERMINAL_PROMPT": "0"}
         uscite = []
-        for nome, titolo in (("inizio", "## FASE 0: Sync Config"), ("novita", "## Passo 0")):
+        for nome, titolo in (("inizio", "## FASE 0: L'avvio in una chiamata"), ("novita", "## Passo 0")):
             # Claude Code sostituisce ${CLAUDE_PLUGIN_ROOT} quando carica la skill: qui lo fa il banco.
             blocco = blocco_bash(pacchetto / "skills" / nome / "SKILL.md", titolo).replace("${CLAUDE_PLUGIN_ROOT}", visto)
             r = esegui([BASH, "-c", blocco], cwd=progetto, env=casa_env)
@@ -298,7 +301,7 @@ def casi(repo: Path, tmp: Path, pacchetto: Path, solo: str | None, rossi: list) 
         commit = esegui(["git", "-C", str(repo_prog), "-c", "user.useConfigOnly=true", "commit", "-q",
                          "--allow-empty", "-m", "x"], env=git_env)
         autore = esegui(["git", "-C", str(repo_prog), "log", "-1", "--format=%an <%ae>"], env=git_env).stdout.strip()
-        testi = [(pacchetto / s).read_text(encoding="utf-8") for s in ("skills/inizio/SKILL.md", "shared/fine-completo.md")]
+        testi = [(pacchetto / s).read_text(encoding="utf-8") for s in ("shared/inizio-casi.md", "shared/fine-completo.md")]
         # arturo migra toglie .git da ~/.claude: l'identità di un /setup di prima passa nel file prima.
         clone = tmp / "clone-orsa"
         esegui(["git", "init", "-q", str(clone)], env=git_env)
@@ -332,7 +335,7 @@ def casi(repo: Path, tmp: Path, pacchetto: Path, solo: str | None, rossi: list) 
         esegui(["git", "-C", str(repo_auto), "config", "user.useConfigOnly", "true"], env=env_auto)
         rifiutata = esegui(identita + [str(repo_auto)], env=env_auto)
         avviso_fine = "Se lo script stampa `AVVISO`" in testo_fine(repo)
-        avviso_inizio = "Se lo script stampa `AVVISO`" in (repo / "commands" / "inizio.md").read_text(encoding="utf-8")
+        avviso_inizio = "Se lo script stampa `AVVISO`" in testo_inizio(repo)
         if automatica.returncode != 0 or "AVVISO" not in automatica.stdout \
                 or rifiutata.returncode != 1 or "MANCA" not in rifiutata.stdout or not avviso_fine or not avviso_inizio:
             rossi.append(f"IP21 identità automatica di Git: rc {automatica.returncode} {automatica.stdout.strip()[:80]!r}, "
@@ -838,7 +841,7 @@ VELENI = [
     ("IP21", "bin/identita-git.sh", 'NOME="$(leggi name)"; INDIRIZZO="$(leggi email)"',
      'NOME="$(leggi name)"; EMAIL="$(leggi email)"; INDIRIZZO="$EMAIL"'),
     ("IP21", "shared/fine-completo.md", "Se lo script stampa `AVVISO`", "Se lo script stampa qualcosa"),
-    ("IP21", "commands/inizio.md", "Se lo script stampa `AVVISO`", "Se lo script stampa qualcosa"),
+    ("IP21", "shared/inizio-casi.md", "Se lo script stampa `AVVISO`", "Se lo script stampa qualcosa"),
     ("IP19", "output-styles/conciso.md", "vale la regola di `~/.claude/shared/metodo.md` (Autonomia), senza copie qui.",
      "cerca un'altra via (`~/.claude/shared/metodo.md` (Autonomia)). L'eccezione è il classificatore della modalità auto."),
     ("IP19", "shared/metodo.md", "L'eccezione è il classificatore della modalità auto, quando ferma un passo che la persona ha già approvato: lì non cercare un'altra via, prepara un solo comando da lanciare con `!`.", ""),

@@ -33,7 +33,7 @@ non chiede alla persona /clear e /inizio (#5878): una riga "Prossimo passo:" con
 Ordine dei passi:
   1. stop se ~/.claude è a metà di un rebase, o se hooks/controlla-config.py la trova rotta;
   2. gate (bin/handoff-gate.sh): rosso = niente commit; in rotazione anche il passo dopo che chiede /clear;
-  3. retention con --applica: escono solo i file dell'elenco del dry-run della FASE 6 (non con --leggero);
+  3. retention con --applica: escono solo i file dell'elenco del dry-run di arturo chiusura prepara (non con --leggero);
      senza --leggero, il segno del fine completo nella cartella dell'handoff;
   4. indice (bin/index-rigenera.py --scrivi);
   5. aggancio personale "dopo-index";
@@ -53,7 +53,7 @@ Ordine dei passi:
      .ultimo-fine-completo) si risolve da solo: l'indice si rigenera, il segno tiene la data più recente.
      Ogni altro conflitto lascia ~/.claude com'era e i commit in locale.
 
---avvisi: l'anteprima della FASE 9, prima della coda (#6275, segnalazione n. 94). Il passo 6 gira su una copia
+--avvisi: l'anteprima di arturo chiusura chiudi, prima della coda (#6275, segnalazione n. 94). Il passo 6 gira su una copia
 dell'indice e dà i file fuori da data/ che il commit di sync prenderebbe; poi legge le altre sessioni vive di
 questa macchina (sessions/<pid>.json) e le loro trascrizioni. Stampa una riga "AVVISA <nome> (sessione <id>):
 <file>" per ogni sessione che ha scritto o nominato uno di quei file. Exit 0 con almeno una riga, exit 3 con
@@ -581,7 +581,7 @@ def retention(slug):
         n = len(re.findall(r"(?m)^NEL CESTINO ", out))
         resta = len(re.findall(r"(?m)^RESTA ", out))
         if "AVVISO: nessun elenco" in out:
-            return ("retention NON applicata: manca il dry-run della FASE 6"
+            return ("retention NON applicata: manca il dry-run di arturo chiusura prepara"
                     + (f", {resta} file oltre il keep restano" if resta else ""))
         return ("retention ok" + (f" ({n} nel cestino)" if n else "")
                 + (f", {resta} restano: fuori dal dry-run" if resta else ""))
@@ -858,7 +858,7 @@ def toccati(sessione, file):
 
 
 def avvisi():
-    """--avvisi: a chi mandare l'avviso della FASE 9 prima della coda. Exit 0 con una riga AVVISA per sessione;
+    """--avvisi: a chi mandare l'avviso di /fine prima della coda. Exit 0 con una riga AVVISA per sessione;
     exit 3 con una riga sola quando non c'è nessuno da avvisare."""
     file = da_salvare_fuori_data()
     if file is None:
@@ -974,7 +974,7 @@ def coda(a, ap, suoi):
             esiti.append("rotazione: il passo dopo non chiede /clear")
 
         # 3. retention: esce solo l'elenco del dry-run che /fine ha già letto. Il fine leggero della
-        # rotazione non fa il triage della FASE 6: la retention aspetta il fine completo.
+        # rotazione non fa il triage degli handoff in uscita: la retention aspetta il fine completo.
         if a.leggero:
             esiti.append("retention: al fine completo")
         else:

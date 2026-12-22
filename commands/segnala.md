@@ -151,7 +151,7 @@ Due problemi diversi nello stesso comando non lo sono.
 python3 ~/.claude/bin/arturo segnala manda --tipo TIPO --titolo "TITOLO" --file BOZZA [--errore FILE]
 ```
 
-- Aggiungi `--origine` quando la segnalazione nasce altrove: `fine` dalla FASE 10 di `/fine`, `avvio` da una
+- Aggiungi `--origine` quando la segnalazione nasce altrove: `fine` dalla FASE 4 di `/fine`, `avvio` da una
   riga dell'avvio (banchi rossi) o da un fatto che hai visto tu nella sessione. Senza, vale `segnala`.
   Dice a chi mantiene Arturo da dove arrivano le segnalazioni.
 - `manda` pulisce la bozza come `prepara`, aggiunge il pacchetto tecnico con le caselle di default (ambiente,

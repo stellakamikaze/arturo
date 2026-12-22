@@ -277,8 +277,8 @@ def prova(b: Banco) -> list:
 
     # FP12
     fine = testo_fine(b.radice)
-    nove = fine.split("## FASE 9", 1)[-1].split("```bash", 1)[0]
-    uno = fine.split("inventario-sessione.py; echo", 1)[-1][:300]
+    nove = fine.partition("## FASE 5 · La chiamata che chiude")[2].partition("\n## ")[0]
+    uno = fine.partition("arturo chiusura prepara; echo")[2].partition("\n## ")[0]   # dal 22/12/2026 (#7750) l'inventario è lì
     if "600000" not in nove or "600000" not in uno:
         rossi.append("FP12 /fine non chiede il timeout lungo per la coda o per l'inventario")
     return rossi

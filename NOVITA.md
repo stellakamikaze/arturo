@@ -13,6 +13,23 @@ modo di lavorare.
 
 ---
 
+## 2026-12-22 — Aprire e chiudere una sessione costa circa la metà
+
+**Cosa cambia**: `/inizio` e `/fine` fanno le stesse cose di prima con meno passaggi. Prima Claude lanciava una ventina di
+comandi, uno dopo l'altro, e a ogni comando rileggeva tutta la conversazione. Ora `/inizio` ne lancia uno e `/fine` due. In
+una prova di due giornate di lavoro l'apertura costa circa la metà e la chiusura circa il 40% in meno, con gli stessi
+risultati.
+
+**Il principio**: ciò che non chiede un giudizio lo fa uno script. Claude decide che cosa salvare, che cosa ricordare e che
+cosa resta da fare.
+
+**Da sapere**: non devi cambiare niente. Le istruzioni per i casi rari (un'altra sessione aperta, una cartella che non è
+ancora un progetto) arrivano a Claude solo quando capitano. L'avviso sulle sessioni aperte vede quelle di questo computer. Se in
+una cartella nuova avevi detto "ricordami di…", `/fine` ora vede anche quei todo e può metterli sotto il
+progetto. Le decisioni che Claude Code ha già annotato da solo sul progetto non vengono più riscritte nella scheda,
+salvo quando lavori allo stesso progetto da due computer: quelle note restano sul computer dove nascono, la scheda ti
+segue.
+
 ## 2026-12-22 — Un riquadro per le domande rimaste senza risposta
 
 **Cosa cambia**: se non hai risposto a una domanda di Arturo, un riquadro sopra la riga dove scrivi te lo ricorda. Ha tre

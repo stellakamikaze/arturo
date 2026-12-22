@@ -64,7 +64,7 @@ GIORNI_AVVIO = 7  # segnalazione n. 70: l'avvio senza /inizio nomina un handoff 
 MAX_STATUS = 15
 MAX_COMMIT = 15
 MAX_RIPARTENZA = 700
-MAX_CARATTERI = 28000
+MAX_CARATTERI = 28000  # arturo avvio lo abbassa con ARTURO_CONTESTO_TETTO: accanto stampa handoff e istruzioni
 PAROLE_COMPITO = 4  # da quante parole un testo senza progetto è un compito e non un nome
 SALVATO_AUTO = "- Salvato: in automatico"  # la marca di bin/salva-automatico.py
 MAX_RISPOSTA = 920  # la testa e la coda dell'ultima risposta che salva-automatico.py tiene
@@ -972,7 +972,7 @@ def contesto_json(nome: str) -> dict:
     chiave_base = re.sub(r"[^A-Za-z0-9]", "-", str(base))
     scheda = pm.scheda_di(s) if s else None
     elenco = handoff_di(s)
-    # quello che /inizio stampa nella FASE 1: lo stesso comando, in testo
+    # quello che /inizio stampa all'avvio: lo stesso comando, in testo
     try:
         r = subprocess.run([sys.executable, str(Path(__file__).resolve()), "--anteprima", s], capture_output=True, text=True,
                            encoding="utf-8", errors="replace", timeout=60, cwd=str(base) if base.is_dir() else None)
@@ -1189,7 +1189,7 @@ def main(argv: list) -> int:
         righe.append(f"in attesa: {attesa}")
     if not rotazione and (Path.home() / ".config" / "herdr-app").is_dir():
         # La checklist della ripartenza la legge solo Volta: senza la sua cartella /inizio non la scrive (A9).
-        righe.append("VOLTA: sì, passa la ripartenza alla checklist con arturo ripartenza scrivi")
+        righe.append("VOLTA: sì, questo computer ha la checklist della ripartenza")
     quota = riga_quota()
     if quota:
         righe.append(quota)
@@ -1226,11 +1226,13 @@ def main(argv: list) -> int:
         righe += ["", "AVVISI"] + [f"  Attenzione: {a}" for a in avvisi]
     righe += sezione_filoni(s, ir, rotazione)
     testo = "\n".join(righe)
-    if len(testo) > MAX_CARATTERI:
+    tetto = os.environ.get("ARTURO_CONTESTO_TETTO", "")
+    tetto = min(int(tetto), MAX_CARATTERI) if tetto.isdigit() else MAX_CARATTERI
+    if len(testo) > tetto:
         # Un'uscita lunga finisce troncata dal tool e /inizio perde la coda (todo, avvisi): meglio tagliare
         # qui e dirlo.
-        testo = testo[:MAX_CARATTERI].rsplit("\n", 1)[0] + (
-            f"\nTAGLIATO: il contesto supera {MAX_CARATTERI} caratteri. Riduci i giorni con --giorni.")
+        testo = testo[:tetto].rsplit("\n", 1)[0] + (
+            f"\nTAGLIATO: il contesto supera {tetto} caratteri. Riduci i giorni con --giorni; i todo interi: arturo todo.")
     print(testo)
     return 0
 

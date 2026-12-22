@@ -12,7 +12,7 @@ RP03 schema rotto: niente filoni, voce senza testo o numero doppio danno exit 2 
 RP04 senza sessione esce 0 e non scrive; ARTURO_RIPARTENZA=0 spegne; un sottocomando sbagliato dà 2.
 RP05 una ripartenza di più di due giorni si cancella alla scrittura dopo; una recente di un'altra sessione resta.
 RP06 la cartella segue CLAUDE_CONFIG_DIR, come la sonda di Volta.
-RP07 /inizio: il modello JSON della FASE 5 passa lo schema del comando, e la FASE 6 dice come leggere
+RP07 /inizio: il modello JSON della checklist passa lo schema del comando, e la FASE 6 dice come leggere
      ogni parte del messaggio della checklist.
 RP08 senza la cartella di Volta (~/.config/herdr-app) esce 0 e non scrive, e /inizio passa la checklist
      solo se la FASE 1 stampa la riga VOLTA (22/11/2026, rilievo A9).
@@ -32,6 +32,8 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from inizio_testo import testo_inizio  # noqa: E402
 
 SID = "0f3c2b1a-1111-2222-3333-444455556666"
 BUONO = {
@@ -138,7 +140,7 @@ def test_rp06(b: Banco) -> None:
 
 
 def test_rp07(b: Banco) -> None:
-    testo = (b.repo / "commands" / "inizio.md").read_text(encoding="utf-8")
+    testo = testo_inizio(b.repo)
     m = re.search(r"python3 ~/\.claude/bin/arturo ripartenza scrivi <<'RIPARTENZA'\n(.*?)\n\s*RIPARTENZA\n", testo, re.S)
     assert m, "RP07 /inizio non lancia il comando arturo ripartenza scrivi"
     r = b.lancia(m.group(1))
@@ -156,8 +158,9 @@ def test_rp08(b: Banco) -> None:
     cartella = b.claude / "cache" / "ripartenza"
     assert r.returncode == 0 and not (cartella.exists() and any(cartella.iterdir())), \
         f"RP08 senza Volta ha scritto la checklist: exit {r.returncode}"
-    testo = (b.repo / "commands" / "inizio.md").read_text(encoding="utf-8")
-    assert "[solo se la FASE 1 stampa `VOLTA`]" in testo, "RP08 /inizio passa la checklist anche senza Volta"
+    # Dal 22/12/2026 (#7750) la sezione della checklist la stampa arturo avvio, solo con la riga VOLTA del contesto.
+    assert "ripartenza scrivi" not in (b.repo / "commands" / "inizio.md").read_text(encoding="utf-8"), "RP08 /inizio passa la checklist anche senza Volta"
+    assert 'if riga("VOLTA")' in (b.repo / "bin" / "avvio.py").read_text(encoding="utf-8"), "RP08 l'avvio non guarda se Volta c'è"
     contesto = (b.repo / "bin" / "contesto.py").read_text(encoding="utf-8")
     assert '"VOLTA: ' in contesto, "RP08 il contesto non stampa la riga VOLTA"
 
@@ -174,7 +177,7 @@ VELENI = (
     ("RP05", [("bin/ripartenza.py", "if adesso - f.stat().st_mtime > VECCHIA:", "if False:")], "vecchia"),
     ("RP06", [("bin/ripartenza.py", 'return radice_orsa() / "cache" / "ripartenza"',
                'return Path.home() / ".claude" / "cache" / "ripartenza"')], "CLAUDE_CONFIG_DIR"),
-    ("RP07", [("commands/inizio.md", "python3 ~/.claude/bin/arturo ripartenza scrivi <<'RIPARTENZA'",
+    ("RP07", [("shared/inizio-casi.md", "python3 ~/.claude/bin/arturo ripartenza scrivi <<'RIPARTENZA'",
                "python3 ~/.claude/scripts/ripartenza-scrivi.py <<'RIPARTENZA'")], "non lancia"),
     ("RP08", [("bin/ripartenza.py", "    if not volta_presente():\n", "    if False:\n")], "senza Volta"),
 )
@@ -188,7 +191,7 @@ def avvelena(repo: Path) -> int:
         copia = Path(tempfile.mkdtemp(prefix="arturo-veleno-ripartenza."))
         b = None
         try:
-            for cartella in ("bin", "hooks", "commands"):
+            for cartella in ("bin", "hooks", "commands", "shared"):
                 shutil.copytree(repo / cartella, copia / cartella)
             for file, vecchio, nuovo in modifiche:
                 bersaglio = copia / file

@@ -9,7 +9,7 @@ scrittura, e il pannello li passa negli argv e negli inversi. X04 un evento con 
 crea (orologio indietro) resta suo. X05 l'Annulla della pagina risponde 409 se il todo e' cambiato
 nel frattempo. X06 /aggiorna mostra guardie e permessi interi e l'elenco completo del codice che
 gira da solo, mod compresi, senza taglio. X07 un todo preso in ~/.claude e' "generale", e la
-FASE 1 di /inizio mostra i todo del progetto e la FASE 4 quelli di "generale", senza una variabile di un altro blocco. X08
+avvio di /inizio mostra i todo del progetto e quelli di "generale", senza una variabile di un altro blocco. X08
 fuori da git /fine legge lo stesso progetto di "ricordami di…". X09 il blocco todo di /fine regge
 una HOME con uno spazio e non usa variabili fra le chiamate. X10 /inizio non butta gli avvisi.
 X11 il perche' di un todo tu lo dice la persona.
@@ -47,7 +47,8 @@ from unittest import mock
 
 from leggi_testi import testo_aggiorna  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fine_testo import testo_fine  # noqa: E402
+from fine_testo import blocco_prepara, testo_fine  # noqa: E402
+from inizio_testo import sezione_inizio  # noqa: E402
 
 # Su Windows "bash" per nome è quello di WSL: si prende il bash del PATH (Git Bash).
 BASH = shutil.which("bash") or "bash"
@@ -129,9 +130,10 @@ class Casa:
         """La CLI dove la cercano i comandi: ~/.claude/bin."""
         shutil.copytree(str(self.repo / "bin"), str(self.home / ".claude" / "bin"),
                         ignore=shutil.ignore_patterns("__pycache__"))
-        (self.home / ".claude" / "hooks").mkdir(exist_ok=True)
-        if (self.repo / "hooks" / "radici.py").exists():  # strati F1: una base vecchia non ce l'ha
-            shutil.copy2(str(self.repo / "hooks" / "radici.py"), str(self.home / ".claude" / "hooks" / "radici.py"))
+        for parte in ("hooks", "shared"):
+            if (self.repo / parte).is_dir():
+                shutil.copytree(str(self.repo / parte), str(self.home / ".claude" / parte), dirs_exist_ok=True,
+                                ignore=shutil.ignore_patterns("__pycache__"))
 
     def scrivi_righe(self, eventi: list) -> None:
         self.registro.parent.mkdir(parents=True, exist_ok=True)
@@ -167,11 +169,11 @@ def blocco(testo: str, dopo: str, codice: str) -> str:
     return m.group(1)
 
 
-def righe_todo(testo: str) -> str:
-    """Le sole righe che leggono i todo con la CLI, per lanciarle senza il resto del blocco. Dal 22/11/2026
-    (#6368) la FASE 4 di /inizio li legge con `arturo apertura`, che lancia insieme le letture."""
-    return "\n".join(r for r in testo.splitlines()
-                     if "arturo" in r and (" todo" in r or " apertura" in r) and not r.lstrip().startswith("#"))
+def avvio_di_inizio(repo: Path, codice: str) -> str:
+    """Il blocco della FASE 0 di /inizio senza argomenti, come lo lancia Claude."""
+    testo = blocco("## FASE 0\n" + sezione_inizio(repo, "FASE 0"), "## FASE 0", codice)
+    assert "bin/arturo avvio --stdin" in testo, f"{codice} la FASE 0 di /inizio non lancia arturo avvio"
+    return testo.replace("$ARGUMENTS", "")
 
 
 # --- X01 ----------------------------------------------------------------------------------------
@@ -397,18 +399,11 @@ def test_x07(repo: Path) -> None:
         assert "(generale)" in r.stdout, f'X07 un todo preso dentro ~/.claude non è "generale": {r.stdout.strip()}'
         c.todo("aggiungi", "Scrivere il capitolo tre", cwd=libro, codice="X07")
         c.todo("aggiungi", "Lavoro di un altro progetto", cwd=altro, codice="X07")
-        inizio = read(repo / "commands" / "inizio.md")
-        fase4 = inizio[inizio.index("## FASE 4"):inizio.index("## FASE 5")]
-        codice = blocco(fase4, "## FASE 4", "X07")
-        assert "$SLUG" not in codice, "X07 la FASE 4 usa $SLUG, che nasce in un altro blocco"
-        r = c.bash(righe_todo(codice), libro, "X07")
-        # Dal 12/12/2026 (#7503) i todo del progetto li stampa solo la FASE 1, con `arturo contesto`.
-        fase1 = inizio[:inizio.index("## FASE 4")]
-        assert "bin/arturo contesto --stdin" in fase1, "X07 la FASE 1 di /inizio non lancia arturo contesto"
-        prima = c.arturo("contesto", cwd=libro, codice="X07")
-        assert "Scrivere il capitolo tre" in prima.stdout, f"X07 /inizio non mostra i todo del progetto: {prima.stdout}"
-        assert "Lavoro di un altro progetto" not in prima.stdout, \
-            f"X07 la FASE 1 mostra i todo di un altro progetto: {prima.stdout}"
+        # Dal 22/12/2026 (#7750) l'avvio è un blocco solo: arturo avvio stampa i todo del progetto e di "generale".
+        codice = avvio_di_inizio(repo, "X07")
+        assert "$SLUG" not in codice, "X07 l'avvio usa $SLUG, che nasce in un altro blocco"
+        r = c.bash(codice, libro, "X07")
+        assert "Scrivere il capitolo tre" in r.stdout, f"X07 /inizio non mostra i todo del progetto: {r.stdout}"
         assert "Chiamare il commercialista" in r.stdout, f'X07 /inizio libro non mostra i todo di "generale": {r.stdout}'
         assert "Lavoro di un altro progetto" not in r.stdout, f"X07 /inizio mostra i todo di ogni progetto: {r.stdout}"
     con_casa(repo, prova)
@@ -417,7 +412,8 @@ def test_x07(repo: Path) -> None:
 # --- X08 e X09 ----------------------------------------------------------------------------------
 
 def blocco_fine(repo: Path, codice: str) -> str:
-    return blocco(testo_fine(repo), "**Todo.**", codice)
+    """Dal 22/12/2026 (#7750) i todo aperti li stampa la prima chiamata di /fine."""
+    return blocco_prepara(repo, codice)
 
 
 def fuori_da_git(repo: Path, codice: str, nome: str) -> None:
@@ -426,7 +422,7 @@ def fuori_da_git(repo: Path, codice: str, nome: str) -> None:
         lavoro = c.home / "Documents" / "Lavoro"
         lavoro.mkdir(parents=True)
         c.todo("aggiungi", "Chiamare la tipografia", "--chi", "tu", cwd=lavoro, codice=codice)
-        r = c.bash(righe_todo(blocco_fine(repo, codice)), lavoro, codice)
+        r = c.bash(blocco_fine(repo, codice), lavoro, codice)
         assert "Chiamare la tipografia" in r.stdout, \
             f'{codice} /fine non vede il todo di "ricordami di…" nella stessa cartella: {r.stdout!r} {r.stderr[-300:]!r}'
         assert "can't open file" not in r.stderr and "command not found" not in r.stderr, f"{codice} {r.stderr[-300:]}"
@@ -446,12 +442,9 @@ def test_x09(repo: Path) -> None:
 # --- X10 ----------------------------------------------------------------------------------------
 
 def test_x10(repo: Path) -> None:
-    inizio = read(repo / "commands" / "inizio.md")
-    fase4 = inizio[inizio.index("## FASE 4"):inizio.index("## FASE 5")]
-    righe = righe_todo(blocco(fase4, "## FASE 4", "X10"))
+    righe = avvio_di_inizio(repo, "X10")
     assert "2>/dev/null" not in righe, "X10 /inizio butta gli avvisi dei todo con 2>/dev/null"
-    fase5 = inizio[inizio.index("## FASE 5"):inizio.index("## FASE 6")]
-    assert "Attenzione" in fase5, 'X10 la FASE 5 non dice di riportare gli avvisi "Attenzione"'
+    assert "Attenzione" in sezione_inizio(repo, "FASE 2"), 'X10 la FASE 2 non dice di riportare gli avvisi "Attenzione"'
 
     def prova(c: Casa) -> None:
         c.installa()
@@ -463,8 +456,8 @@ def test_x10(repo: Path) -> None:
         libro = c.home / "libro"
         libro.mkdir()
         subprocess.run(["git", "init", "-q"], cwd=str(libro), env=c.env(), check=True, capture_output=True)
-        r = c.bash("{\n" + righe + "\n} 2>&1", libro, "X10")
-        assert "Attenzione" in r.stdout and "ora è #2" in r.stdout, f"X10 la FASE 4 butta gli avvisi: {r.stdout!r}"
+        r = c.bash(righe, libro, "X10")
+        assert "Attenzione" in r.stdout and "ora è #2" in r.stdout, f"X10 l'avvio butta gli avvisi: {r.stdout!r}"
     con_casa(repo, prova)
 
 

@@ -1,7 +1,6 @@
 # /fine: la Scoperta da proporre
 
-`/fine` legge questo file nella FASE 8 solo quando `arturo scoperta proponi` esce con 0. Dal 5/12/2026 sta
-qui e non in `commands/fine.md`, per tenere il comando sotto i 20 KB.
+`arturo chiusura prepara` stampa questo file solo quando `arturo scoperta proponi` esce con 0.
 
 Il blocco `SCOPERTA` va nella Chiusura, dopo la Memoria: la frase, le prove e la bozza come le stampa, poi
 "scrivimi **scoperta sì** e la costruiamo, **scoperta no** e non torna più".

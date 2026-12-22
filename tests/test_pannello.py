@@ -59,6 +59,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import igiene  # noqa: E402
 
 from leggi_testi import testo_aggiorna, testo_readme, testo_setup  # noqa: E402
+from inizio_testo import sezione_inizio  # noqa: E402
 
 
 def read(path: Path) -> str:
@@ -565,18 +566,12 @@ def test_u11(repo: Path) -> None:
         "U11 la skill todo cerca /dafare fra i comandi che vede: il modello non vede i comandi di un mod"
     controllo_del_mod(skill, "skills/todo/SKILL.md")
     inizio = read(repo / "commands" / "inizio.md")
-    # 20/10/2026: /inizio presenta la ripartenza per filone come la config dell'autore: il cruscotto
-    # con la sezione "## Todo" è diventato la FASE 5.
-    todo = sezione(inizio, "## FASE 5: La ripartenza")
-    assert "/dafare" in todo, "U11 /inizio non nomina /dafare"
-    for riga in [r for r in todo.splitlines() if "/dafare" in r]:
-        prima = todo.splitlines()[todo.splitlines().index(riga) - 1]
-        assert "[solo se" in riga or "[solo se" in prima, f"U11 /inizio propone /dafare senza condizione: {riga!r}"
-    # Dal 22/11/2026 (#6368) la FASE 4 lancia le sue letture insieme con arturo apertura: il controllo del
-    # pannello sta in bin/apertura.py e si prova sulle stesse liste finte.
-    fase4 = sezione(inizio, "## FASE 4: Carica i Todo con Cross-Reference")
-    assert "python3 ~/.claude/bin/arturo apertura" in fase4 and "mod caricato" in fase4, \
-        "U11 /inizio FASE 4 non lancia arturo apertura o non dice quando il pannello c'è"
+    # Dal 22/12/2026 (#7750) la riga su /dafare sta fra i casi, e arturo avvio la stampa solo col mod caricato
+    # (AV05 di test_avvio.py). In /inizio non c'è: lì varrebbe a ogni avvio.
+    assert "/dafare" in sezione_inizio(repo, "Il pannello"), "U11 /inizio non nomina /dafare"
+    assert "/dafare" not in inizio, "U11 /inizio propone /dafare senza condizione"
+    avvio = read(repo / "bin" / "avvio.py") if (repo / "bin" / "avvio.py").exists() else ""
+    assert "apertura.pannello" in avvio and '== "mod caricato"' in avvio, "U11 l'avvio non controlla se il pannello c'è"
     sys.path.insert(0, str(repo / "bin"))
     try:
         apertura = importlib.import_module("apertura")

@@ -1,6 +1,6 @@
 # /fine in un worktree
 
-`/fine` legge questo file nella FASE 3 se la sessione lavora in un worktree: `/inizio` lo apre quando
+`arturo chiusura prepara` stampa questo file se la sessione lavora in un worktree: `/inizio` lo apre quando
 un'altra sessione lavora sullo stesso progetto, e una sessione in background ci entra da sola. Il resto
 di `/fine` gira poi dal tree principale, oppure dal worktree se la sessione non può uscirne.
 
@@ -10,14 +10,14 @@ dentro, e il merge parte solo dopo l'uscita, nella cartella corrente.
 
 Una sessione in background ha un limite in più. Dopo l'uscita dal worktree Claude Code rifiuta ogni Edit e
 Write nel tree principale ("This background session hasn't isolated its changes yet", segnalazione
-n. 139). Per questo, in background, le righe nuove del `CLAUDE.md` del progetto (FASE 7) si scrivono
+n. 139). Per questo, in background, le righe nuove del `CLAUDE.md` del progetto (FASE 4) si scrivono
 prima di uscire, nel worktree, ed entrano nel commit del passo 1. Fuori, i file si copiano con `cp` dal
 Bash (passo 7), mai con Edit o Write.
 
 ## Riportare il lavoro
 
-1. Il commit della FASE 3 va sul branch del worktree. In una sessione in background contiene anche le
-   righe del `CLAUDE.md` della FASE 7.
+1. Il commit della FASE 2 va sul branch del worktree. In una sessione in background contiene anche le
+   righe del `CLAUDE.md` della FASE 4.
 2. Guarda i file ignorati con `git status --short --ignored` (righe `!!`). I file di lavoro fuori da
    git, come una cartella `lavoro/`, esistono solo lì.
 3. Segna il ramo come chiuso, da dentro il worktree: `python3 ~/.claude/bin/arturo riporto segna <branch>`.

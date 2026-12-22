@@ -71,7 +71,7 @@ def percorso_elenco(slug, esplicito=None):
 
 def cartelle_sandbox():
     """Cartelle temporanee della sandbox di Claude Code ($TMPDIR = /tmp/claude-<uid>), viste da fuori.
-    Il dry-run della FASE 6 gira nella sandbox, la coda di /fine fuori: senza questa ricerca --applica
+    Il dry-run di arturo chiusura prepara gira nella sandbox, la coda di /fine fuori: senza questa ricerca --applica
     non trova l'elenco (segnalazione n. 135, 8/12/2026)."""
     uid = getattr(os, "getuid", lambda: None)()
     if uid is None:

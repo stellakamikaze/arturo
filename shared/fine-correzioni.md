@@ -1,6 +1,6 @@
 # /fine: la correzione che torna con altre parole
 
-`/fine` legge questo file nella FASE 8 solo quando `arturo correzione ripetute` esce con 0. L'elenco ha una
+`arturo chiusura prepara` stampa questo file solo quando `arturo correzione ripetute` esce con 0. L'elenco ha una
 riga per correzione: sigla, data, sessione, testo. La persona non ripete una frase, ripete un'idea: il
 confronto delle parole non la vede, tu sì.
 
@@ -19,7 +19,8 @@ confronto delle parole non la vede, tu sì.
    nella Chiusura dopo la Memoria, così come lo stampa. Con exit 3 o 4 non c'è proposta, e non lo dici. Con exit 2
    una sigla è sbagliata: correggila e rilancia.
 
-Senza un gruppo di 3 sessioni non proporre niente e non dirlo: un gruppo forzato costa la fiducia.
+Senza un gruppo di 3 sessioni non proporre niente e non dirlo: un gruppo forzato costa la fiducia. Lancia allora `python3
+~/.claude/bin/arturo scoperta proponi`: con exit 0 leggi `~/.claude/shared/fine-scoperta.md`, con exit 3 taci.
 
 - **Al sì** scrivi la regola dove dice la riga `Dove va:`, in una riga. Se lì c'è già una regola simile, cambia
   quella e mostra prima e dopo. Poi lancia `python3 ~/.claude/bin/arturo correzione risposta <ID> si`.

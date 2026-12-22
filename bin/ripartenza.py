@@ -4,7 +4,7 @@
 /inizio stampa la ripartenza nel terminale e poi passa lo stesso elenco a questo comando su stdin. Il comando
 lo scrive in <config>/cache/ripartenza/<sessione>.json; la sonda di Volta (volta_sonda.py) lo legge e la vista
 Checklist lo mostra, con una casella e una nota per riga. La scelta della persona torna alla sessione come
-messaggio ("Lavora su 2 5. Note: 7: ..."), e /inizio lo legge nella FASE 6. Senza Volta il file non lo legge
+messaggio ("Lavora su 2 5. Note: 7: ..."), e /inizio lo legge con shared/inizio-risposta.md. Senza Volta il file non lo legge
 nessuno e si cancella da solo dopo due giorni: è l'età oltre cui Volta lo ignora.
 
 Ingresso (stdin, JSON):
