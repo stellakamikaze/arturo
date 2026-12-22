@@ -193,6 +193,9 @@ DOMANDA_INTERA = ("Arturo può mandare a chi lo mantiene alcuni dati d'uso, con 
                   "anonimi: chi mantiene Arturo può sapere che sei tu, se ti conosce. L'elenco completo e le istruzioni per cancellarli stanno "
                   "nella pagina sulla privacy di Arturo (https://github.com/stellakamikaze/arturo/blob/main/docs/privacy.md). Li può mandare? Se dici "
                   "no, Arturo funziona lo stesso.")
+# Le stesse parole nel riquadro, dove nessuno ascolta un "spegni anche quelli".
+DOMANDA_RIQUADRO = DOMANDA_NUOVA + ("Se dici no, Arturo continua a mandare solo i dati di prima. Per fermare anche quelli chiedi a Claude di spegnere la "
+                                    "telemetria di Arturo.")
 DOMANDA_NUOVA += "Se dici no, Arturo continua a mandare solo i dati di prima, e se vuoi spengo anche quelli."
 DI_NUOVO_DOPO = 7
 # I comandi di Arturo, gli unici di cui parte il nome. Un comando scritto dalla persona in

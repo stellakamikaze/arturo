@@ -73,7 +73,7 @@ def testo_dati() -> str:
         return telemetria.DOMANDA_SENZA_SI
     if telemetria.risposta_setup(stato) is None:
         return telemetria.DOMANDA_INTERA
-    return "" if telemetria.accettata("attiva", stato) or telemetria.nuovi_rifiutati(stato) else telemetria.DOMANDA_NUOVA
+    return "" if telemetria.accettata("attiva", stato) or telemetria.nuovi_rifiutati(stato) else telemetria.DOMANDA_RIQUADRO
 
 
 def aperte() -> list:

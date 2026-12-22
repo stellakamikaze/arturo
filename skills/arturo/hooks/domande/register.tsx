@@ -148,16 +148,16 @@ export const register: Register = on => {
     }
     return (
       <Box flexDirection="column" gap={1} paddingX={1}>
-        <Box gap={1}>
-          <Text bold>{d.titolo}</Text>
-          {resto > 0 ? <Text dimColor>{resto === 1 ? 'poi ce n\'è un\'altra' : `poi ce ne sono altre ${resto}`}</Text> : null}
+        <Box flexDirection="column">
+          <Text bold wrap="wrap">{d.titolo}</Text>
+          {resto > 0 ? <Text dimColor>{resto === 1 ? 'Dopo questa ce n\'è un\'altra.' : `Dopo questa ce ne sono altre ${resto}.`}</Text> : null}
         </Box>
         <Text wrap="wrap">{d.testo}</Text>
         {scrive ? (
           <Box flexDirection="column">
-            <Input key="nome" label="Nome, se vuoi: " autoFocus value={bozza.nome} submitLabel="manda"
+            <Input key="nome" label="Nome, se vuoi" autoFocus value={bozza.nome} submitLabel="manda"
               onInput={x => { bozza.nome = x }} onSubmit={x => { bozza.nome = x; void manda() }} />
-            <Input key="email" label="Email: " value={bozza.email} submitLabel="manda"
+            <Input key="email" label="Email" value={bozza.email} submitLabel="manda"
               onInput={x => { bozza.email = x }} onSubmit={x => { bozza.email = x; void manda() }} />
           </Box>
         ) : null}
