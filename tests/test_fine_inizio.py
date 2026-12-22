@@ -177,6 +177,7 @@ import igiene  # noqa: E402  i nomi della config dell'autore, solo come impronte
 
 from leggi_testi import testo_aggiorna, testo_readme  # noqa: E402
 from fine_testo import testo_fine  # noqa: E402
+from inizio_testo import sezione_inizio, testo_inizio  # noqa: E402
 
 # Su Windows "bash" per nome è quello di WSL: si prende il bash del PATH (Git Bash).
 BASH = shutil.which("bash") or "bash"
@@ -982,23 +983,20 @@ def test_f09(repo: Path) -> None:
 
 def test_f10(repo: Path) -> None:
     inizio = read(repo / "commands" / "inizio.md")
-    fase0 = inizio[inizio.index("## FASE 0"):inizio.index("## FASE 1")]
-    assert "--tutti" in fase0 and "bin/sync-progetti.sh" in fase0, "F10 /inizio --tutti non aggiorna i progetti"
-    fase1 = inizio[inizio.index("## FASE 1"):inizio.index("## FASE 2")]
+    # Dal 22/12/2026 (#7750) l'avvio è una chiamata sola, arturo avvio: sync, --tutti, contesto, pull e il resto.
+    fase0 = sezione_inizio(repo, "FASE 0")
     # Dal 30/10/2026 gli argomenti passano su stdin (#4291): "$ARGUMENTS" nella riga di comando eseguiva un $(...)
     # scritto nel compito.
-    assert "arturo contesto --stdin <<'ARGOMENTI'" in fase1, "F10 /inizio non prende il contesto in una chiamata, su stdin"
+    assert "arturo avvio --stdin <<'ARGOMENTI'" in fase0, "F10 /inizio non fa l'avvio in una chiamata, su stdin"
     # Un altro comando sulla riga dell'heredoc ("<<'ARGOMENTI'; echo") lo rifiuta la guardia del worktree (#6505).
-    assert any(r.rstrip().endswith("<<'ARGOMENTI'") for r in fase1.splitlines() if "arturo contesto --stdin" in r), \
+    assert any(r.rstrip().endswith("<<'ARGOMENTI'") for r in fase0.splitlines() if "arturo avvio --stdin" in r), \
         "F10 la riga dell'heredoc di /inizio ha un altro comando dopo: nel worktree la guardia la rifiuta"
     assert "[--tutti]" in inizio.split("---", 2)[1], "F10 l'aiuto di /inizio non mostra --tutti"
-    codice = blocchi(fase1)[0]
+    codice = blocchi(fase0)[0]
 
     def prova(lab: Lab) -> None:
-        shutil.copytree(str(repo / "bin"), str(lab.home / ".claude" / "bin"))
-        (lab.home / ".claude" / "hooks").mkdir(exist_ok=True)
-        if (repo / "hooks" / "radici.py").exists():  # strati F1: una base vecchia non ce l'ha
-            shutil.copy2(str(repo / "hooks" / "radici.py"), str(lab.home / ".claude" / "hooks" / "radici.py"))
+        for parte in ("bin", "hooks", "shared"):
+            shutil.copytree(str(repo / parte), str(lab.home / ".claude" / parte), dirs_exist_ok=True)
         progetto = lab.progetti / "libro"
         progetto.mkdir()
         lab.git(progetto, "init", "-q")
@@ -1006,7 +1004,9 @@ def test_f10(repo: Path) -> None:
         # Claude Code sostituisce $ARGUMENTS nel testo del comando prima che il modello lo legga.
         r = lab.run([BASH, "-c", codice.replace("$ARGUMENTS", "libro --tutti")], cwd=lab.home)
         assert "PROGETTO libro" in r.stdout and "#1 Rileggere il capitolo" in r.stdout and r.returncode == 0, \
-            f"F10 il blocco della FASE 1 non stampa il contesto: {r.stdout} {r.stderr}"
+            f"F10 il blocco della FASE 0 non stampa il contesto: {r.stdout} {r.stderr}"
+        assert "TUTTI I PROGETTI" in r.stdout and "=== Progetti in" in r.stdout, \
+            f"F10 /inizio --tutti non aggiorna i progetti: {r.stdout}"
         trappola = lab.home / "ESEGUITO"
         compito = f'libro -- prova "virgolette" $(touch {trappola.as_posix()}) `touch {trappola.as_posix()}` # fine'
         r = lab.run([BASH, "-c", codice.replace("$ARGUMENTS", compito)], cwd=lab.home)
@@ -1019,11 +1019,11 @@ def test_f13(repo: Path) -> None:
     fine = testo_fine(repo)
     inizio = read(repo / "commands" / "inizio.md")
     passo = "**Sessione in un worktree**"
-    assert all(t in fine for t in ("## FASE 4", passo)) and all(t in inizio for t in ("## FASE 4", "## FASE 5")), \
+    assert all(t in fine for t in ("## FASE 4", passo)) and all(t in inizio for t in ("## FASE 0", "## FASE 1")), \
         "F13 /fine o /inizio non hanno le fasi che girano dentro un worktree"
     passo = passo_worktree(repo, fine, "F13")
     dentro = (blocchi(fine[:fine.index("## FASE 4")]) + blocchi(passo)
-              + blocchi(inizio[inizio.index("## FASE 4"):inizio.index("## FASE 5")]))
+              + blocchi(inizio))
     rifiutati = [b.strip().splitlines()[0] for b in dentro if '"$HOME' in b or "$(" in b]
     assert dentro and not rifiutati, f"F13 blocchi che in un worktree la guardia di Claude Code rifiuta: {rifiutati}"
     assert "ExitWorktree" in passo and passo.index("ExitWorktree") < passo.index("merge --ff-only"), \
@@ -1036,7 +1036,7 @@ def test_f14(repo: Path) -> None:
     for nome in ("diagnosi", "segnala", "aggiorna", "novita", "setup", "creaskill", "inizio"):  # gli ultimi due dal 23/10 (#3826)
         if not (repo / "commands" / f"{nome}.md").exists():
             continue  # una base vecchia può non avere ancora il comando (/creaskill nasce il 16/10)
-        for b in blocchi(read(repo / "commands" / f"{nome}.md")):
+        for b in blocchi(testo_inizio(repo) if nome == "inizio" else read(repo / "commands" / f"{nome}.md")):
             if b.startswith('B="$HOME/.claude-backup'):
                 continue  # l'installazione gira nel Terminale, ed è uguale a README e landing (LT06)
             rifiutati += [f"{nome}: {r.strip()}" for r in b.splitlines()
@@ -1049,16 +1049,14 @@ def test_f16(repo: Path) -> None:
     prima di `git worktree remove`, che li cancella senza avviso; /inizio dice che cicli e variabili
     vanno in uno script, perché la guardia di Claude Code li rifiuta."""
     fine = testo_fine(repo)
-    inizio = read(repo / "commands" / "inizio.md")
     passo = "**Sessione in un worktree**"
     assert passo in fine and "## FASE 4" in fine, "F16 /fine non ha il passo del worktree"
     passo = passo_worktree(repo, fine, "F16")
     comando = re.search(r"`(git status --short --ignored)`", passo)
     assert comando and "worktree remove" in passo and passo.index(comando.group(1)) < passo.index("worktree remove"), \
         "F16 /fine rimuove il worktree senza aver guardato i file ignorati, che la rimozione cancella"
-    voce = "**Worktree, solo se c'è quella sessione.**"
-    assert voce in inizio, "F16 /inizio non ha la voce del worktree"
-    voce = inizio[inizio.index(voce):].split("\n\n")[0]
+    voce = sezione_inizio(repo, "Altra sessione sul progetto")
+    assert "**Worktree.**" in voce, "F16 /inizio non ha la voce del worktree"
     assert "script" in voce and "cicli" in voce, \
         "F16 /inizio non dice che nel worktree cicli e variabili vanno in uno script"
 
@@ -1174,11 +1172,10 @@ def test_f19(repo: Path) -> None:
         piu = [c for c in lab.git(progetto, "cherry", "HEAD", "il-libro-20261027-0935").splitlines() if c.startswith("+")]
         assert not piu, f"F19 git cherry segna commit mancanti su un ramo riportato con cherry-pick: {piu}"
     con_lab(repo, prova)
-    inizio = read(repo / "commands" / "inizio.md")
     fine = testo_fine(repo)
     if "**Sessione in un worktree**" in fine and "## FASE 4" in fine:
         fine = passo_worktree(repo, fine, "F19")  # dal 3/11/2026 il controllo sta in shared/fine-worktree.md
-    assert "**Rami non riportati.**" in inizio and "--abort" in inizio, "F19 /inizio non dice cosa fare di un ramo non riportato"
+    assert "--abort" in sezione_inizio(repo, "Rami non riportati"), "F19 /inizio non dice cosa fare di un ramo non riportato"
     assert "merge --no-edit" in fine, "F19 /fine non prova il merge quando il fast-forward non basta"
     assert re.search(r"cherry (HEAD|<branch principale>)\s+<branch>", fine) and "righe con `+`" in fine, \
         "F19 /fine controlla il ramo con branch --no-merged e non con git cherry, come arturo contesto"
@@ -1187,7 +1184,7 @@ def test_f19(repo: Path) -> None:
 def test_f20(repo: Path) -> None:
     """Il blocco di /inizio che crea un progetto nuovo espande la tilde di PROJECTS_BASE (segnalazione n. 19,
     27/10/2026): con PROJECTS_BASE="~/Progetti" nasceva una cartella chiamata ~ dentro quella corrente."""
-    inizio = read(repo / "commands" / "inizio.md")
+    inizio = testo_inizio(repo)
     blocchi = [b for b in re.findall(r"```bash\n(.*?)```", inizio, re.DOTALL) if 'mkdir -p "$BASE/$NOME"' in b]
     assert blocchi, "F20 /inizio non ha il blocco che crea un progetto nuovo"
     blocco = blocchi[0]
@@ -1237,7 +1234,7 @@ def test_f22(repo: Path) -> None:
 
 def test_f23(repo: Path) -> None:
     """I todo di Claude fermi da più di 3 giorni tornano in vista (proposta n. 52, #4769, 4/11/2026)."""
-    inizio = read(repo / "commands" / "inizio.md")
+    inizio = testo_inizio(repo)
     for sezione in ("## Con un compito", "## Modo rotazione"):
         assert sezione in inizio, f"F23 /inizio non ha la sezione {sezione!r}"
         corpo = inizio[inizio.index(sezione):].split("\n## ", 1)[0]
@@ -1286,12 +1283,10 @@ def test_f23(repo: Path) -> None:
 
 def test_f24(repo: Path) -> None:
     """Avviso alla terza sessione aperta, con la quota vista dalla barra (proposta n. 54, #4771, 4/11/2026)."""
-    inizio = read(repo / "commands" / "inizio.md")
-    assert "**Terza sessione aperta.**" in inizio, "F24 /inizio non ha la regola della terza sessione aperta"
-    regola = inizio[inizio.index("**Terza sessione aperta.**"):].split("\n- **", 1)[0]
-    for atteso in ("ListAgents", "offline", "2 o più", "quota:", "In rotazione"):
-        assert atteso in regola, f"F24 la regola della terza sessione non dice {atteso!r}: {regola}"
-    rotazione = inizio[inizio.index("## Modo rotazione"):].split("\n## ", 1)[0]
+    # Dal 22/12/2026 (#7750) il conto delle sessioni e la frase li fa arturo avvio: li prova AV04 di
+    # test_avvio_unico_2026_12_22.py. Qui restano la riga della quota e il silenzio in rotazione.
+    serve(repo, "bin/avvio.py", "F24")
+    rotazione = sezione_inizio(repo, "Modo rotazione")
     assert "terza sessione" in rotazione, "F24 il modo rotazione non dice che l'avviso della terza sessione tace"
     import datetime as dt
     adesso = dt.datetime.now().timestamp()
@@ -1430,7 +1425,7 @@ def test_f28(repo: Path) -> None:
         assert pezzo in fase7, f"F28 la FASE 7 di /fine non nomina {pezzo!r}"
     assert "non ha ancora la scheda" in modo_rotazione(repo, fine, "F28"), \
         "F28 il fine leggero salta la FASE 7 anche quando il progetto non ha la scheda"
-    inizio = read(repo / "commands" / "inizio.md")
+    inizio = testo_inizio(repo)
     assert "SCHEDA DEL PROGETTO" in inizio, "F28 /inizio non dice di leggere la scheda del progetto"
     serve(repo, "bin/memoria.py", "F28")
 
@@ -1574,7 +1569,7 @@ def test_f30(repo: Path) -> None:
     """Il riporto differito (#4007, 19/11/2026): una sessione che non può uscire dal worktree segna il
     ramo da dentro, e /inizio lo riporta dal tree principale."""
     fine = testo_fine(repo)
-    inizio = read(repo / "commands" / "inizio.md")
+    inizio = testo_inizio(repo)
     assert "**Sessione in un worktree**" in fine and "## FASE 4" in fine, "F30 /fine non ha il passo del worktree"
     passo = passo_worktree(repo, fine, "F30")
     assert "## Riporto differito" in passo, "F30 /fine non dice cosa fare se la sessione non può uscire dal worktree"
@@ -2074,7 +2069,7 @@ def test_f42(repo: Path) -> None:
 
 def test_f43(repo: Path) -> None:
     """Rotazione: niente prompt-master in /inizio, description di /fine giusta (rilievi n. 19 e 20)."""
-    inizio = " ".join(read(repo / "commands" / "inizio.md").split())
+    inizio = " ".join(testo_inizio(repo).split())
     assert "## Modo rotazione" in inizio, "F43 /inizio non ha il Modo rotazione"
     rotazione = inizio[inizio.index("## Modo rotazione"):].split(" ## ", 1)[0]
     assert "`prompt-master` in rotazione non si carica" in rotazione, \
@@ -2503,9 +2498,9 @@ def test_f52(repo: Path) -> None:
 
 def test_f53(repo: Path) -> None:
     """/inizio cerca la prova che un todo sia già fatto, e chiude solo con una prova certa (#7533)."""
-    inizio = read(repo / "commands" / "inizio.md")
+    inizio = sezione_inizio(repo, "FASE 1")
     assert "**È già fatto?**" in inizio, "F53 /inizio presenta i todo senza cercare se sono già fatti"
-    punto = inizio[inizio.index("**È già fatto?**"):inizio.index("## FASE 5")]
+    punto = inizio[inizio.index("**È già fatto?**"):]
     punto = " ".join(punto[:punto.index("\n2. ")].split())
     certa, _, resto = punto.partition("**Prova parziale**")
     parziale, _, manca = resto.partition("**Fonte che manca**")
@@ -2666,7 +2661,7 @@ def test_f55(repo: Path) -> None:
 
 
 def test_f57(repo: Path) -> None:
-    inizio = read(repo / "commands" / "inizio.md")
+    inizio = testo_inizio(repo)
     assert "## Modo rotazione" in inizio, "F57 /inizio non ha il Modo rotazione"
     rotazione = " ".join(inizio[inizio.index("## Modo rotazione"):].split("\n## ", 1)[0].split())
     for pezzo in ("le sue richieste di prima non sono perse", "segnalazione n. 159", "Una frase sola",

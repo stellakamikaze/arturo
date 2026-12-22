@@ -370,6 +370,8 @@ BANCHI=(
   test_parallelo_2026_11_22.py
   # Le letture della FASE 4 di /inizio partono insieme con arturo apertura (22/11/2026, #6368).
   test_apertura_2026_11_22.py
+  # Tutto l'avvio di /inizio in una chiamata, con le istruzioni dei soli casi di oggi (22/12/2026, #7750).
+  test_avvio_unico_2026_12_22.py
   # I bug medi A4-A10 della revisione del 20/11 (22/11/2026, #6250): lucchetto della coda, salvataggio dopo un
   # /fine a metà, sblocchi fuori dai progetti, a capo Windows, /arturo:fine, pulizia plugin, cause del pull.
   test_revisione_medi_2026_11_22.py
@@ -747,6 +749,8 @@ BASELINE=(
   "test_parallelo_2026_11_22.py 300567c radice"
   # Senza arturo apertura le letture della FASE 4 vanno in fila (22/11/2026, #6368). 2120b4d, il dev prima.
   "test_apertura_2026_11_22.py 2120b4d radice"
+  # Senza arturo avvio /inizio lancia un comando per fase (22/12/2026, #7750). a16bf087, il dev prima.
+  "test_avvio_unico_2026_12_22.py a16bf087 radice"
   # Le guardie che ripartono da ogni curl, gws o find (22/11/2026, #6363). d631aa5, il dev prima.
   "test_guardie_lineari_2026_11_22.py d631aa5"
   # L'avvio annullato al timeout su Windows e il fetch che muore con lui (22/11/2026, #6370). e57fe9f, il dev prima.
@@ -957,6 +961,8 @@ VELENI=(
   test_monitor_giorno_2026_11_20.py
   # La ripartenza (17/11/2026, #5910): ogni rottura di ripartenza.py o del passo di /inizio fa rosso il suo caso RP.
   test_ripartenza_2026_11_17.py
+  # L'avvio in una chiamata (#7750): ogni rottura di avvio.py o un /inizio sopra i 9 KB fa rosso il suo caso AV.
+  test_avvio_unico_2026_12_22.py
   # Lo sportello (#4793): un modo log che manda, una cartella che non si pota, un id che resta dopo dimentica.
   test_telemetria_log_dimentica_2026_11_20.py
   # Il /fine su una sessione già chiusa (#6274): ogni rottura di fine-gia-chiusa.py o di inject-now.sh fa rosso il suo caso FG.

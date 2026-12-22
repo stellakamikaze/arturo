@@ -1,0 +1,355 @@
+#!/usr/bin/env python3
+"""arturo avvio: tutto l'avvio di /inizio in una chiamata (#7750, 22/12/2026).
+
+AV01 un comando solo stampa sync, contesto, sessioni, git log, file recenti, todo di "generale" e l'ultimo handoff per
+     intero; il CLAUDE.md del progetto esce solo se la sessione è nata altrove, con la riga ENTRA.
+AV02 le ISTRUZIONI portano solo i casi di oggi: niente a un avvio semplice, il compito o la rotazione quando servono.
+     Ogni caso nominato in bin/avvio.py ha la sua sezione in shared/inizio-casi.md, e viceversa.
+AV03 config rotta esce 1 prima del contesto, progetto non trovato 2, nome non valido 3, ognuno con la sua sezione.
+AV04 con due sessioni aperte c'è la frase sul limite delle 5 ore, muta in rotazione; una sessione ferma e remota non
+     conta. Una sessione nella cartella del progetto ferma il pull e porta la sezione del worktree. Senza elenco: ListAgents.
+AV05 /dafare e la checklist di Volta escono solo col mod caricato e con la cartella di Volta.
+AV06 il pull porta le modifiche arrivate; con due storie diverse non tocca niente e lo dice.
+AV07 con un handoff enorme l'uscita resta sotto 30.000 caratteri, oltre cui Claude Code la mette in un file, e dice da
+     quale riga continuare. La tabella dei task esce solo se una riga non ha l'ID.
+AV08 commands/inizio.md pesa meno di 9 KB: è il testo che entra nel contesto a ogni avvio.
+AV09 gli appunti che Claude Code tiene da solo sul progetto escono senza intestazione.
+AV10 il lunedì escono le decisioni in attesa, negli altri giorni e in rotazione no.
+
+Sulla base a16bf087 (il dev prima) il comando non c'è: ogni caso è rosso. --avvelena rompe una copia per caso.
+Su Windows AV04 e AV05 saltano: il claude finto è uno script senza estensione, e lì il PATH non lo trova.
+"""
+from __future__ import annotations
+
+import argparse
+import io
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from salti_windows import dichiara  # noqa: E402
+
+PARTI = ["bin", "hooks", "shared", "commands"]
+MARTEDI, LUNEDI = "2026-12-22", "2026-12-21"
+HANDOFF = ("# Session Handoff\n## Progetto\n- Nome: libro\n\n## Ripartenza\nIl capitolo tre aspetta.\n\n## Decisioni\n"
+           "1. DECISIONE-CHIUSA\n\n## Task Pendenti\n| Task | Chi |\n|---|---|\n| #1 RIGA-TABELLA | io |\n\n## In sospeso\nCODA\n")
+
+
+class Lab:
+    def __init__(self, codice: Path):
+        self.tmp = Path(tempfile.mkdtemp(prefix="arturo-avvio-"))
+        self.home = self.tmp / "home"
+        self.cl = self.home / ".claude"
+        self.cl.mkdir(parents=True)
+        for parte in PARTI:
+            shutil.copytree(codice / parte, self.cl / parte, ignore=shutil.ignore_patterns("__pycache__", "*.local"))
+        self.finti = self.tmp / "finti"
+        self.finti.mkdir()
+        self.claude([], [])
+        self.libro = self.progetto("libro")
+        self.scrivi(self.libro / "CLAUDE.md", "# Libro\nREGOLA-DEL-LIBRO\n")
+        self.salva(self.libro, "COMMIT-DEL-LIBRO")
+        self.handoff(HANDOFF)
+        self.arturo("todo", "aggiungi", "Rileggere il capitolo", "--progetto", "libro", "--chi", "io")
+        self.arturo("todo", "aggiungi", "Rinnovare il dominio", "--progetto", "generale", "--chi", "tu")
+
+    def scrivi(self, f: Path, testo: str) -> Path:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(testo, encoding="utf-8")
+        return f
+
+    def handoff(self, testo: str) -> Path:
+        return self.scrivi(self.cl / "data" / "handoffs" / "libro" / "HANDOFF_2026-12-20_10-00.md", testo)
+
+    def claude(self, sessioni: list | None, plugin: list) -> None:
+        """Il claude finto: `agents --json` e `plugin list --json`. Con sessioni None non risponde."""
+        f = self.finti / "claude"
+        f.write_text(f"#!{sys.executable}\nimport sys\nif sys.argv[1] == 'agents':\n"
+                     + ("    sys.exit(1)\n" if sessioni is None else f"    print({json.dumps(json.dumps(sessioni))})\n")
+                     + f"else:\n    print({json.dumps(json.dumps(plugin))})\n", encoding="utf-8")
+        f.chmod(0o755)
+
+    def env(self, **altro: str) -> dict:
+        e = {k: v for k, v in os.environ.items() if not k.startswith(("ARTURO_", "CLAUDE", "GIT_")) and k != "PROJECTS_BASE"}
+        e.update(HOME=str(self.home), USERPROFILE=str(self.home), ARTURO_TELEMETRIA="0", PYTHONDONTWRITEBYTECODE="1",
+                 ARTURO_OGGI=MARTEDI, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
+                 PATH=f"{self.finti}{os.pathsep}{os.environ.get('PATH', '')}")
+        e.update(altro)
+        return e
+
+    def arturo(self, *argomenti: str, cwd: Path | None = None, entrata: str = "", **altro: str) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, "-B", str(self.cl / "bin" / "arturo"), *argomenti], cwd=str(cwd or self.home),
+                              input=entrata, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                              env=self.env(**altro), timeout=120)
+
+    def avvio(self, argomenti: str, cwd: Path | None = None, atteso: int = 0, codice: str = "", **altro: str) -> str:
+        r = self.arturo("avvio", "--stdin", cwd=cwd or self.libro, entrata=argomenti + "\n", **altro)
+        assert r.returncode == atteso, f"{codice} exit {r.returncode}, atteso {atteso}: {r.stdout[-300:]} {r.stderr[-300:]}"
+        return r.stdout
+
+    def git(self, cartella: Path, *argomenti: str) -> str:
+        r = subprocess.run(["git", "-C", str(cartella), "-c", "user.name=Prova", "-c", "user.email=prova@example.invalid",
+                            *argomenti], capture_output=True, text=True, encoding="utf-8", env=self.env(), timeout=60)
+        assert r.returncode == 0, f"preparazione: git {argomenti}: {r.stderr}"
+        return r.stdout.strip()
+
+    def progetto(self, nome: str) -> Path:
+        p = self.home / "Documents" / "ClaudeCode" / nome
+        p.mkdir(parents=True)
+        self.git(p, "init", "-q", "-b", "main")
+        return p
+
+    def salva(self, cartella: Path, messaggio: str) -> None:
+        self.git(cartella, "add", "-A")
+        self.git(cartella, "commit", "-q", "--allow-empty", "-m", messaggio)
+
+    def online(self) -> Path:
+        """Una copia online del libro, e l'altro computer che ci scrive."""
+        self.git(self.tmp, "clone", "-q", "--bare", str(self.libro), str(self.tmp / "online.git"))
+        self.git(self.libro, "remote", "add", "origin", str(self.tmp / "online.git"))
+        self.git(self.libro, "fetch", "-q", "origin")
+        self.git(self.libro, "branch", "-q", "--set-upstream-to=origin/main", "main")
+        altro = self.tmp / "altro"
+        self.git(self.tmp, "clone", "-q", str(self.tmp / "online.git"), str(altro))
+        self.salva(altro, "DALL-ALTRO-COMPUTER")
+        self.git(altro, "push", "-q", "origin", "main")
+        return altro
+
+
+def in_ordine(testo: str, pezzi: list) -> list:
+    """I pezzi che mancano o che non stanno in quest'ordine."""
+    fuori, da = [], 0
+    for p in pezzi:
+        posto = testo.find(p, da)
+        fuori += [p] if posto < 0 else []
+        da = max(da, posto)
+    return fuori
+
+
+def test_av01(lab: Lab) -> None:
+    out = lab.avvio("libro", codice="AV01")
+    fuori = in_ordine(out, ["SYNC DELLA CONFIG", "PROGETTO libro", "#1 Rileggere il capitolo", "SESSIONI:", "GIT LOG",
+                            "COMMIT-DEL-LIBRO", "FILE TOCCATI PER ULTIMI", "CLAUDE.md", "TODO DI GENERALE",
+                            "Rinnovare il dominio", "per intero)", "DECISIONE-CHIUSA", "CODA"])
+    assert not fuori, f"AV01 l'uscita non ha in ordine {fuori}: {out}"
+    assert "REGOLA-DEL-LIBRO" not in out and "ENTRA:" not in out, "AV01 la sessione è già nel progetto: niente CLAUDE.md né cd"
+    out = lab.avvio("libro", cwd=lab.home, codice="AV01")
+    assert "REGOLA-DEL-LIBRO" in out and f'ENTRA: cd "{lab.libro.resolve()}"' in out and "### Entrare nella cartella" in out, \
+        f"AV01 da un'altra cartella mancano il CLAUDE.md o il cd: {out}"
+
+
+def test_av02(lab: Lab) -> None:
+    out = lab.avvio("libro", codice="AV02")
+    assert "ISTRUZIONI PER QUESTO AVVIO" not in out, f"AV02 un avvio semplice porta istruzioni che non servono: {out[-600:]}"
+    for argomenti, atteso, vietato in (("libro -- scrivere i test", "Con un compito", "Modo rotazione"),
+                                       ("libro -- --rotazione scrivere i test", "Modo rotazione", "Con un compito")):
+        out = lab.avvio(argomenti, codice="AV02")
+        assert f"### {atteso}\n" in out and f"### {vietato}\n" not in out, f"AV02 {argomenti!r} non porta solo {atteso!r}: {out[-600:]}"
+        assert "$ARTURO_CODICE" not in out, "AV02 le istruzioni hanno un percorso che Read non sa aprire"
+    sorgente = (lab.cl / "bin" / "avvio.py").read_text(encoding="utf-8")
+    titoli = set(re.findall(r"(?m)^## (.+)$", (lab.cl / "shared" / "inizio-casi.md").read_text(encoding="utf-8")))
+    orfani = {t for t in titoli if f'"{t}"' not in sorgente}
+    assert titoli and not orfani, f"AV02 sezioni che nessun avvio stampa: {sorted(orfani)}"
+    usati = set(re.findall(r'casi\.append\("([^"]+)"\)|casi \+= \["([^"]+)"\]|istruzioni\(\["([^"]+)"\]\)', sorgente))
+    usati = {x for terna in usati for x in terna if x} | set(re.findall(r', "([A-Z][^"]+)"\)', sorgente.split("SEGNI_SYNC", 1)[1].split("def ", 1)[0]))
+    assert len(usati) > 12 and usati <= titoli, f"AV02 casi senza sezione in shared/inizio-casi.md: {sorted(usati - titoli)}"
+
+
+def test_av03(lab: Lab) -> None:
+    out = lab.avvio("boh", atteso=2, codice="AV03")
+    assert "NON TROVATO" in out and "### Progetto non trovato" in out, f"AV03 progetto non trovato: {out}"
+    out = lab.avvio("libro --boh", atteso=3, codice="AV03")
+    assert "### Nome non valido" in out, f"AV03 nome non valido: {out}"
+    lab.scrivi(lab.cl / "bin" / "sync-config.sh", "echo 'CONFIG ROTTA: settings.json non si legge'\nexit 1\n")
+    out = lab.avvio("libro", atteso=1, codice="AV03")
+    assert "### Config rotta" in out and "PROGETTO libro" not in out, f"AV03 con la config rotta l'avvio va avanti: {out}"
+
+
+def test_av04(lab: Lab) -> None:
+    altrove = str(lab.home)
+    lab.online()
+    due = [{"sessionId": "aaaaaaaa-1", "name": "sito", "cwd": altrove, "kind": "background", "status": "busy"},
+           {"sessionId": "bbbbbbbb-2", "name": "bando", "cwd": altrove, "kind": "interactive", "status": "idle"},
+           {"sessionId": "cccccccc-3", "name": "ferma", "cwd": altrove, "kind": "background", "status": "idle"},
+           {"sessionId": "io-io-io-io", "name": "questa", "cwd": altrove, "kind": "interactive", "status": "busy"}]
+    lab.claude(due, [])
+    out = lab.avvio("libro", codice="AV04", CLAUDE_CODE_SESSION_ID="io-io-io-io")
+    assert "Ci sono già 2 sessioni aperte (sito, bando)" in out, f"AV04 il conto delle sessioni aperte: {out[-700:]}"
+    assert "SESSIONI: nessun'altra" in out and "DALL-ALTRO-COMPUTER" in out, f"AV04 senza altre sessioni il pull non parte: {out}"
+    out = lab.avvio("libro -- --rotazione i test", codice="AV04", CLAUDE_CODE_SESSION_ID="io-io-io-io")
+    assert "sessioni aperte" not in out, "AV04 in rotazione l'avviso delle sessioni aperte non tace"
+    lab.salva(lab.tmp / "altro", "SECONDO-INVIO")
+    lab.git(lab.tmp / "altro", "push", "-q", "origin", "main")
+    # Una sessione nata altrove, che col suo ultimo /inizio lavora al libro.
+    lab.scrivi(lab.cl / "projects" / "x" / "aaaaaaaa-1.jsonl",
+               '{"content": "<command-name>/arturo:inizio</command-name>\\n<command-args>libro -- le note</command-args>"}\n')
+    prima = lab.git(lab.libro, "rev-parse", "HEAD")
+    out = lab.avvio("libro", codice="AV04", CLAUDE_CODE_SESSION_ID="io-io-io-io")
+    assert "sito (busy, cartella principale)" in out and "### Altra sessione sul progetto" in out, \
+        f"AV04 l'altra sessione sul progetto non si vede: {out[-900:]}"
+    assert lab.git(lab.libro, "rev-parse", "HEAD") == prima and "solo git fetch" in out, \
+        "AV04 il pull cambia i file sotto il lavoro di un'altra sessione"
+    lab.claude(None, [])
+    assert "lancia ListAgents" in lab.avvio("libro", codice="AV04"), "AV04 senza l'elenco delle sessioni l'avvio tace"
+
+
+def test_av05(lab: Lab) -> None:
+    assert "/dafare" not in lab.avvio("libro", codice="AV05"), "AV05 propone /dafare senza il mod"
+    lab.claude([], [{"id": "arturo@arturo", "enabled": True}])
+    out = lab.avvio("libro", codice="AV05")
+    assert "### Il pannello" in out and "ripartenza scrivi" not in out, f"AV05 col mod caricato: {out[-500:]}"
+    (lab.home / ".config" / "herdr-app").mkdir(parents=True)
+    out = lab.avvio("libro", codice="AV05")
+    assert "### Checklist di Volta" in out and "ripartenza scrivi" in out, f"AV05 con Volta manca la checklist: {out[-500:]}"
+    out = lab.avvio("libro -- scrivere i test", codice="AV05")
+    assert "ripartenza scrivi" not in out and "/dafare" not in out, "AV05 con un compito non c'è una lista da mandare a Volta"
+
+
+def test_av06(lab: Lab) -> None:
+    lab.online()
+    out = lab.avvio("libro", codice="AV06")
+    assert "arrivati 1 commit" in out and "DALL-ALTRO-COMPUTER" in out, f"AV06 le modifiche arrivate non si vedono: {out}"
+    lab.salva(lab.tmp / "altro", "TERZO")
+    lab.git(lab.tmp / "altro", "push", "-q", "origin", "main")
+    lab.salva(lab.libro, "QUI")
+    prima = lab.git(lab.libro, "rev-parse", "HEAD")
+    out = lab.avvio("libro", codice="AV06")
+    assert "storie diverse" in out and "Non ho toccato niente" in out, f"AV06 due storie diverse: {out}"
+    assert lab.git(lab.libro, "rev-parse", "HEAD") == prima, "AV06 il pull con due storie diverse ha cambiato il ramo"
+
+
+def test_av07(lab: Lab) -> None:
+    out = lab.avvio("libro", codice="AV07")
+    assert "RIGA-TABELLA" not in out and "1 righe, tutte già fra i todo" in out, f"AV07 la tabella dei task esce due volte: {out[-500:]}"
+    lab.handoff(HANDOFF.replace("| #1 RIGA-TABELLA", "| RIGA-TABELLA"))
+    assert "RIGA-TABELLA" in lab.avvio("libro", codice="AV07"), "AV07 una riga senza ID non arriva a /inizio"
+    f = lab.handoff(HANDOFF + "una riga lunga di materiale\n" * 3000)
+    out = lab.avvio("libro -- --rotazione i test", cwd=lab.home, codice="AV07")
+    assert len(out) < 30000, f"AV07 l'uscita è di {len(out)} caratteri: Claude Code la mette in un file"
+    m = re.search(rf"\(continua: leggi {re.escape(str(f))} dalla riga (\d+)\)", out)
+    assert m and "DECISIONE-CHIUSA" in out and "### Modo rotazione" in out, f"AV07 l'handoff lungo non dice come continuare: {out[-500:]}"
+
+
+def test_av08(lab: Lab) -> None:
+    peso = len((lab.cl / "commands" / "inizio.md").read_bytes())
+    assert peso < 9000, f"AV08 commands/inizio.md pesa {peso} byte: un caso raro va in shared/inizio-casi.md"
+    assert (lab.cl / "bin" / "avvio.py").is_file(), "AV08 manca arturo avvio"
+
+
+def test_av09(lab: Lab) -> None:
+    dove = lab.cl / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(lab.libro.resolve())) / "memory"
+    lab.scrivi(dove / "MEMORY.md", "- INDICE\n")
+    lab.scrivi(dove / "titolo.md", "---\nname: titolo\ndescription: INTESTAZIONE\n---\n\nIl titolo resta NOTA-NATIVA.\n")
+    out = lab.avvio("libro", codice="AV09")
+    assert "- titolo: Il titolo resta NOTA-NATIVA." in out, f"AV09 gli appunti di Claude Code non escono: {out[-500:]}"
+    assert "INTESTAZIONE" not in out and "INDICE" not in out, "AV09 escono anche l'indice o le intestazioni, che sono già in contesto"
+
+
+def test_av10(lab: Lab) -> None:
+    lab.arturo("todo", "aggiungi", "Scegliere il titolo", "--progetto", "libro", "--chi", "decidi", "--scadenza", "2026-12-10",
+               ARTURO_OGGI="2026-12-01").check_returncode()
+    out = lab.avvio("libro", codice="AV10", ARTURO_OGGI=LUNEDI)
+    assert "DECISIONI DEL LUNEDÌ" in out and "### Il lunedì" in out, f"AV10 il lunedì le decisioni non escono: {out}"
+    assert "LUNEDÌ" not in lab.avvio("libro", codice="AV10"), "AV10 le decisioni escono anche di martedì"
+    assert "LUNEDÌ" not in lab.avvio("libro -- --rotazione i test", codice="AV10", ARTURO_OGGI=LUNEDI), \
+        "AV10 in rotazione nessuno risponde alle decisioni"
+
+
+CASI = {"AV01": test_av01, "AV02": test_av02, "AV03": test_av03, "AV04": test_av04, "AV05": test_av05, "AV06": test_av06,
+        "AV07": test_av07, "AV08": test_av08, "AV09": test_av09, "AV10": test_av10}
+SENZA_WINDOWS = ("AV04", "AV05")
+VELENI = (
+    ("AV01", "bin/avvio.py", "or dentro(str(partenza), cartella) or", "or"),
+    ("AV02", "bin/avvio.py", '        elif riga("compito"):\n            casi.append', "        else:\n            casi.append"),
+    ("AV03", "bin/avvio.py", "        if codice == 1:\n", "        if codice == 99:\n"),
+    ("AV04", "bin/avvio.py", 'or v.get("kind") == "interactive"', 'or v.get("kind")'),
+    ("AV05", "bin/avvio.py", 'if riga("VOLTA") and', "if"),
+    ("AV06", "bin/avvio.py", '"pull", "--ff-only", "--quiet"', '"pull", "--no-rebase", "--no-edit", "--quiet"'),
+    ("AV07", "bin/avvio.py", "senza_task_noti(f.read_text", "str(f.read_text"),
+    ("AV08", "commands/inizio.md", "## FASE 3", "caso raro\n" * 600 + "## FASE 3"),
+    ("AV09", "bin/avvio.py", 'if f.name != "MEMORY.md"', "if f.name"),
+    ("AV10", "bin/avvio.py", "ts.oggi().weekday() == 0 and not rotazione", "not rotazione"),
+)
+
+
+def prova(codice: str, repo: Path) -> str:
+    """"" se il caso è verde, altrimenti il motivo."""
+    if os.name == "nt" and codice in SENZA_WINDOWS:
+        dichiara(codice, "il claude finto è uno script senza estensione")
+        return ""
+    lab = Lab(repo)
+    try:
+        CASI[codice](lab)
+        return ""
+    except AssertionError as e:
+        return str(e) or f"{codice} rosso"
+    finally:
+        shutil.rmtree(lab.tmp, ignore_errors=True)
+
+
+def tutti(lavori: list) -> list:
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        return list(pool.map(lambda x: prova(*x), lavori))
+
+
+def avvelena(repo: Path) -> int:
+    assert [v[0] for v in VELENI] == list(CASI), "ogni caso ha il suo veleno"
+    with tempfile.TemporaryDirectory(prefix="arturo-veleno-avvio-") as tmp:
+        lavori = []
+        for codice, file, vecchio, nuovo in VELENI:
+            copia = Path(tmp) / codice
+            for parte in PARTI:
+                shutil.copytree(repo / parte, copia / parte, ignore=shutil.ignore_patterns("__pycache__", "*.local"))
+            testo = (copia / file).read_text(encoding="utf-8")
+            assert testo.count(vecchio) == 1, f"veleno {codice}: il punto da rompere non c'è più in {file}"
+            (copia / file).write_text(testo.replace(vecchio, nuovo), encoding="utf-8")
+            if not (os.name == "nt" and codice in SENZA_WINDOWS):
+                lavori.append((codice, copia))
+        esiti = tutti(lavori)
+    inerti = [c for (c, _), e in zip(lavori, esiti) if not e.startswith(c)]
+    for (c, _), e in zip(lavori, esiti):
+        print(f"VELENO {c} ROSSO: {e[:120]!r}")
+    assert not inerti, f"veleni che non attaccano: {inerti}"
+    print(f"VELENI_ROSSI={','.join(c for c, _ in lavori)} veleni={len(lavori)}")
+    return 0
+
+
+def main() -> int:
+    for flusso in (sys.stdout, sys.stderr):  # su Windows la pipe è in cp1252
+        if hasattr(flusso, "reconfigure"):
+            flusso.reconfigure(encoding="utf-8", errors="replace")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--repo", type=Path, default=Path(__file__).resolve().parents[1])
+    parser.add_argument("--baseline-ref")
+    parser.add_argument("--avvelena", action="store_true")
+    args = parser.parse_args()
+    repo = args.repo.resolve()
+    if args.avvelena:
+        return avvelena(repo)
+    if args.baseline_ref:
+        with tempfile.TemporaryDirectory(prefix="arturo-base-avvio-") as tmp:
+            dati = subprocess.run(["git", "-C", str(repo), "archive", args.baseline_ref, *PARTI], capture_output=True, check=True).stdout
+            with tarfile.open(fileobj=io.BytesIO(dati)) as archivio:
+                archivio.extractall(tmp, **({"filter": "data"} if hasattr(tarfile, "data_filter") else {}))
+            esiti = tutti([(c, Path(tmp)) for c in CASI])
+        attesi = [c for c in CASI if not (os.name == "nt" and c in SENZA_WINDOWS)]
+        rossi = [c for c, e in zip(CASI, esiti) if e.startswith(c)]
+        assert rossi == attesi, f"baseline non discriminante: rossi {rossi}, attesi {attesi}"
+        print(f"BASELINE_DISCRIMINANTE={','.join(rossi)}")
+        return 0
+    rossi = [e for e in tutti([(c, repo) for c in CASI]) if e]
+    for e in rossi:
+        print("ROSSO", e)
+    print(f"avvio di /inizio in una chiamata: {len(CASI) - len(rossi)}/{len(CASI)} casi verdi")
+    return 1 if rossi else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

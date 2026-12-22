@@ -367,10 +367,9 @@ def test_t10(repo: Path) -> None:
 def test_t11(repo: Path) -> None:
     fine = testo_fine(repo)
     inizio = read(repo / "commands" / "inizio.md")
-    fase4 = inizio[inizio.index("## FASE 4"):inizio.index("## FASE 5")]
     assert "arturo todo aggiungi" in fine or "$TODO aggiungi" in fine, "T11 /fine non scrive i todo"
-    assert "bin/arturo" in fine and "bin/arturo" in fase4, "T11 /fine e /inizio non usano la CLI"
-    assert "TaskCreate" not in fase4.replace("Non creare task di sessione (`TaskCreate`)", ""), \
+    assert "bin/arturo" in fine and "bin/arturo" in inizio, "T11 /fine e /inizio non usano la CLI"
+    assert "TaskCreate" not in inizio.replace("Non creare task di sessione (`TaskCreate`)", ""), \
         "T11 /inizio ricrea i task con TaskCreate invece di leggere l'archivio"
     skill = read(repo / "skills" / "todo" / "SKILL.md")
     assert "ricordami" in skill and "python3 ~/.claude/bin/arturo todo" in skill, "T11 skill todo"
@@ -1007,7 +1006,7 @@ def test_t32(repo: Path) -> None:
     esterna = [sys.executable, "-c", "raise SystemExit(9)"]
     with mock.patch.object(cli.ts, "comando_fonte", lambda file=None: esterna), redirect_stdout(io.StringIO()):
         assert cli.todo(["scadi"]) == 0, "T32 scadi inoltrato alla fonte esterna"
-    assert "arturo todo scadi" in read(repo / "commands" / "inizio.md"), "T32 /inizio non lancia scadi"
+    assert 'arturo("todo", "scadi")' in read(repo / "bin" / "avvio.py"), "T32 l'avvio di /inizio non lancia scadi"
 
 
 def test_t33(repo: Path) -> None:

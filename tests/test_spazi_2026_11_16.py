@@ -41,6 +41,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from inizio_testo import testo_inizio  # noqa: E402
 
 OGGI = dt.date.today()
 CORREZIONE = "Non usare il grassetto nelle email ai clienti, mai."
@@ -263,7 +265,7 @@ def test_sp11(b: Banco) -> None:
     r = b.lancia("nome", script="arturo")
     assert r.returncode == 0 and "nome: Arturo" in r.stdout, f"SP11 arturo nome non arriva: {r.stderr[-200:]}"
     # Dal 27/11/2026 la FASE 6 di /inizio sta in shared/inizio-risposta.md (segnalazione 109).
-    inizio = (b.repo / "commands" / "inizio.md").read_text(encoding="utf-8") + ((b.repo / "shared" / "inizio-risposta.md").read_text(encoding="utf-8") if (b.repo / "shared" / "inizio-risposta.md").exists() else "")
+    inizio = testo_inizio(b.repo) + ((b.repo / "shared" / "inizio-risposta.md").read_text(encoding="utf-8") if (b.repo / "shared" / "inizio-risposta.md").exists() else "")
     assert "`SPAZIO`" in inizio and "arturo spazi si <spazio>" in inizio and "arturo nome" in inizio, \
         "SP11 /inizio non racconta la proposta e il nome"
 

@@ -401,7 +401,8 @@ def sc10(lab: Lab) -> str:
         return "settings.json non registra scoperta-indice.py su Edit e Write, in background"
     if '"scoperta": ("scoperta"' not in (lab.cl / "bin" / "arturo").read_text(encoding="utf-8"):
         return "bin/arturo non ha il comando scoperta"
-    if "arturo scoperta impronta" not in (lab.cl / "commands" / "inizio.md").read_text(encoding="utf-8"):
+    avvio = lab.cl / "bin" / "avvio.py"  # dal 22/12/2026 (#7750) l'impronta la prende l'avvio di /inizio
+    if not avvio.exists() or 'arturo("scoperta", "impronta"' not in avvio.read_text(encoding="utf-8"):
         return "/inizio non prende l'impronta"
     fine = testo_fine(lab.cl)
     if "Lancia sempre `python3 ~/.claude/bin/arturo scoperta confronta`" not in fine \

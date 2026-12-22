@@ -29,6 +29,7 @@ import time
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fine_testo import testo_fine  # noqa: E402
+from inizio_testo import testo_inizio  # noqa: E402
 
 MARCATORE = "arturo-zsh-come-bash"
 
@@ -78,7 +79,7 @@ def test_sz02(repo: Path) -> None:
 
 
 def test_sz03(repo: Path) -> None:
-    inizio = " ".join(read(repo / "commands" / "inizio.md").split())
+    inizio = " ".join(testo_inizio(repo).split())
     voce = inizio[inizio.find("**Worktree"):][:1600]
     for pezzo in ('worktree.baseRef: "head"', "git rev-parse HEAD", "git worktree add -b", "ExitWorktree", "`path`"):
         assert pezzo in voce, f"SZ03 la voce del worktree di /inizio non dice {pezzo!r}"

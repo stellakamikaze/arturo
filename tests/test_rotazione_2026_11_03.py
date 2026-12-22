@@ -25,7 +25,7 @@ RT08 context-monitor.js tace nei subagenti (review del 7/11/2026, finding 48): c
      debounce; la sessione principale subito dopo lo riceve.
 RT09 una domanda alla persona rimasta aperta dopo ruota (segnalazione n. 65, 10/11/2026): con
      "-- --rotazione <compito> --in-attesa <domanda>" arturo contesto stampa il compito senza la domanda e la
-     riga "in attesa: <domanda>", e il Modo rotazione di commands/inizio.md dice di non partire con quella riga.
+     riga "in attesa: <domanda>", e il Modo rotazione di shared/inizio-casi.md dice di non partire con quella riga.
 
 RT10 `arturo rotazione 40` (bin/rotazione.py, 23/11/2026) scrive la soglia della persona: context-monitor.js avvisa
      al 45% usato, che col default non avvisa, e `arturo rotazione` dice il 40%.
@@ -82,11 +82,13 @@ import tarfile
 import tempfile
 from datetime import date
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from inizio_testo import testo_inizio  # noqa: E402
 
 CASI = ["RT01", "RT02", "RT03", "RT04", "RT05", "RT06", "RT07", "RT08", "RT09", "RT10", "RT11", "RT12", "RT13", "RT14", "RT15", "RT16", "RT17", "RT18", "RT19", "RT20", "RT21", "RT22", "RT23"]
 DISCRIMINANTI = ["RT01", "RT02", "RT03", "RT05", "RT07", "RT08", "RT09", "RT10", "RT11", "RT12", "RT13", "RT14", "RT15", "RT16", "RT17", "RT18", "RT19", "RT20", "RT21", "RT22", "RT23"]
 PERCORSI = ["bin", "hooks/radici.py", "hooks/melchior_match.py", "hooks/controlla-config.py", ".gitignore", "hooks/session-start.sh",
-            "commands/fine.md", "commands/inizio.md", "hooks/context-monitor.js", "hooks/context-monitor.py",
+            "commands/fine.md", "commands/inizio.md", "shared/inizio-casi.md", "hooks/context-monitor.js", "hooks/context-monitor.py",
             # dal 21/11/2026 (#6249) la coda carica la guardia dei segreti, e senza si ferma
             "hooks/commit-secret-gate.py", "hooks/heredoc.py", "hooks/forma_comando.py",
             "skills/arturo/hooks/parti.ts", "skills/arturo/hooks/rotazione/register.ts",
@@ -131,7 +133,7 @@ VELENI = [
      'avviso_soglia = _numero(os.environ.get("CLAUDE_CTX_WARN")) or soglia_persona() or 35'),
     (["RT08"], "hooks/context-monitor.py", '    if data.get("agent_id"):', '    if False:'),
     (["RT09"], "bin/contesto.py", "separa_attesa(compito) if rotazione else", "separa_attesa(compito) if False else"),
-    (["RT09"], "commands/inizio.md", "Con la riga `in attesa: <domanda>` non parti", "Con la riga `in attesa: <domanda>` parti"),
+    (["RT09"], "shared/inizio-casi.md", "Con la riga `in attesa: <domanda>` non parti", "Con la riga `in attesa: <domanda>` parti"),
     (["RT10"], "hooks/context-monitor.py", " or soglia_persona() or 20", " or 20"),
     (["RT11"], "bin/rotazione.py", "            file_soglia().unlink()\n", "            pass\n"),
     (["RT12"], "bin/rotazione.py", "    return n if MINIMO <= n <= MASSIMO else None", "    return n"),
@@ -148,8 +150,8 @@ VELENI = [
      "Anche se resta solo una domanda alla persona ruota: alla persona"),
     (["RT17"], "shared/fine-rotazione.md", "**Con la sola domanda alla persona la sessione resta.**",
      "**Una domanda alla persona viaggia con la rotazione.**"),
-    (["RT21"], "commands/inizio.md", "[ -e .gitignore ] || printf", "printf"),
-    (["RT21"], "commands/inizio.md", "git init -q -b main &&", "git init -q -b main"),
+    (["RT21"], "shared/inizio-casi.md", "[ -e .gitignore ] || printf", "printf"),
+    (["RT21"], "shared/inizio-casi.md", "git init -q -b main &&", "git init -q -b main"),
     (["RT17"], "shared/fine-rotazione.md", "Un messaggio della persona nel turno non ferma la rotazione.",
      "La persona ha scritto durante il turno: niente rotazione."),
     (["RT17"], "hooks/context-monitor.py", '"/inizio alla persona. Solo se il tool manca: ")', '"/inizio alla persona. Altrimenti: ")'),
@@ -394,8 +396,7 @@ def rt09(lab: Lab):
     righe = r.stdout.splitlines()
     if r.returncode != 0 or "compito: scrivere i test" not in righe or "in attesa: Rifaccio la copertina?" not in righe:
         return f"rc={r.returncode} {r.stdout[:300]!r} {r.stderr[-160:]!r}"
-    inizio = lab.cl / "commands" / "inizio.md"
-    testo = inizio.read_text(encoding="utf-8") if inizio.exists() else ""
+    testo = testo_inizio(lab.cl)
     if "Con la riga `in attesa: <domanda>` non parti" not in " ".join(testo.split()):
         return "commands/inizio.md non dice di fermarsi sulla riga in attesa"
 
@@ -582,7 +583,7 @@ def rt17(lab: Lab):
             mancano.append(f"shared/fine-rotazione.md: manca {pezzo!r}")
     if "ha scritto durante il turno" in niente or "resta solo una domanda" not in niente:
         mancano.append(f"shared/fine-rotazione.md: i casi senza rotazione non tornano {niente[:160]!r}")
-    inizio = " ".join((lab.cl / "commands" / "inizio.md").read_text(encoding="utf-8").split())
+    inizio = " ".join(testo_inizio(lab.cl).split())
     if "la sessione resta aperta e ruota dopo la risposta" not in inizio:
         mancano.append("commands/inizio.md: con la sola domanda la sessione non resta aperta")
     comando = comando_monitor(lab)
@@ -604,7 +605,7 @@ def rt17(lab: Lab):
 
 
 def rt21(lab: Lab):
-    testo = (lab.cl / "commands" / "inizio.md").read_text(encoding="utf-8")
+    testo = testo_inizio(lab.cl)
     blocco = next((b for b in re.findall(r"```bash\n(.*?)```", testo, re.S) if 'NOME="nome-del-progetto"' in b), "")
     if not blocco:
         return "commands/inizio.md non ha il blocco del progetto nuovo"
