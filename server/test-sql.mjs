@@ -828,6 +828,22 @@ const casi = {
     const g = await a.giorno("2026-10-08");
     assert.deepEqual([g.uso.length, g.media.installazioni], [0, 0], "QU3 il recap del giorno conta la rotazione come uso");
   },
+  // `attiva` fa un giorno della persona anche senza turni, cioè con la sessione ancora aperta, e non conta due volte con
+  // gli altri segni. `macchina` non dice niente su chi c'era (#7503).
+  async QU6() {
+    const io = "aaaaaaaa-1";
+    const a = await con([
+      ["2026-10-08", io, "sessione"], ["2026-10-08", io, "attiva", "terminale"],
+      ["2026-10-09", io, "attiva", "volta"],  // la stessa sessione, il giorno dopo
+      ["2026-10-10", io, "sessione"], ["2026-10-10", io, "macchina", "so:mac-27"], ["2026-10-10", io, "macchina", "chip:arm64"],
+      ["2026-10-11", io, "comando", "inizio"], ["2026-10-11", io, "inizio", "rotazione"], ["2026-10-11", io, "turni", "1"],  // solo la rotazione
+      ["2026-10-12", io, "attiva", "altro"], ["2026-10-12", io, "comando", "fine"], ["2026-10-12", io, "turni", "2-5"],
+    ]);
+    const uso = (await a.uso("2026-10-06", AL))[0];
+    assert.deepEqual(uso.perGiorno.map((g) => [g.giorno.slice(8), g.persona]),
+      [["08", true], ["09", true], ["10", false], ["11", false], ["12", true]], "QU6 attiva non fa un giorno della persona, o lo fa macchina");
+    assert.equal(uso.giorniAttivi, 3, "QU6 un giorno con attiva e turni conta due volte, o non conta");
+  },
   // Il tetto di 200 righe di uso(): prima le installazioni viste in più giorni, e la rotta dice quante ne taglia.
   async QU4() {
     const a = await con([["2026-10-01", "vera-0001", "sessione"], ["2026-10-02", "vera-0001", "comando", "fine"]]);

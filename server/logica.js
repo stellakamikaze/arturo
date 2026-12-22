@@ -183,6 +183,12 @@ export const EVENTI = {
   // Dal 23/11/2026 (revisione del 22/11, A6): una conferma chiesta da una guardia a cui ha detto sì il giudice dei permessi,
   // non la persona. Prima contava come `confermata`, e una guardia sembrava chiedere a vuoto.
   giudicata: GUARDIA_E_REGOLA,
+  // Dal 13/12/2026 (#7503). Il server li accetta prima del client, perché un evento che non conosce lo scarta e il dato si
+  // perde. `attiva`: un giorno in cui la persona ha scritto almeno un messaggio, e da dove. `macchina`: una riga per
+  // chiave, il sistema con la sua versione maggiore e il chip. Niente RAM, modello o nome del computer: con poche
+  // installazioni, insieme indicano una persona. Il client non li manda finché la persona non ha detto sì alla privacy nuova.
+  attiva: /^(terminale|volta|altro)$/,
+  macchina: /^(so:(mac-\d{2}|win-\d{2}|linux|altro)|chip:(arm64|x64|altro))$/,
 };
 // Le soglie della ritenzione: installazioni ancora vive dopo 7, 30 e 60 giorni dalla prima volta.
 // Sessanta giorni è il criterio di successo di Arturo (uso vivo dopo due mesi).

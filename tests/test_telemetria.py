@@ -281,6 +281,9 @@ def test_m08(repo: Path) -> None:
 
 # Gli eventi che il client non manda più e il server accetta ancora, per non rifiutare i lotti dei
 # client non aggiornati. In coda all'elenco del server; si tolgono da qui e da logica.js insieme.
+# Gli eventi che il server accetta già e il client non manda ancora (#7503): prima va in linea il server, poi esce il
+# client, perché un server che non li conosce li scarta. Passano in EVENTI di bin/telemetria.py e nel README insieme.
+EVENTI_NUOVI: list = ["attiva", "macchina"]
 EVENTI_VECCHI: list = []  # tappa tolta anche dal server il 18/11/2026 (#3435)
 
 
@@ -289,8 +292,8 @@ def test_m09(repo: Path) -> None:
     js = re.search(r"export const EVENTI = \{(.*?)\n\};", read(repo / "server" / "logica.js"), re.S)
     nomi_py = re.findall(r'"([a-z]+)": re\.compile', py.group(1))
     nomi_js = re.findall(r"^\s+([a-z]+):", js.group(1), re.M)
-    assert nomi_js == nomi_py + EVENTI_VECCHI, \
-        f"M09 il server non è il client più gli eventi vecchi dichiarati: {nomi_py} + {EVENTI_VECCHI} != {nomi_js}"
+    assert nomi_js == nomi_py + EVENTI_NUOVI + EVENTI_VECCHI, \
+        f"M09 il server non è il client più gli eventi nuovi e vecchi dichiarati: {nomi_py} + {EVENTI_NUOVI} + {EVENTI_VECCHI} != {nomi_js}"
     impegno = next(r for r in read(repo / "README.md").splitlines() if r.startswith("3. **Telemetria accesa di default"))
     for nome in nomi_py:
         assert f"`{nome}`" in impegno, f"M09 l'Impegno 3 del README non nomina {nome}"
