@@ -189,8 +189,8 @@ DOMANDA_SENZA_SI = DOMANDA_NUOVA + "Se dici no, o non rispondi, Arturo non manda
 DOMANDA_INTERA = ("Arturo può mandare a chi lo mantiene alcuni dati d'uso, con un numero casuale al posto del tuo nome. Dicono quali comandi, skill "
                   "e guardie di Arturo usi, quali suoi file hai cambiato, se gli aggiornamenti vanno a buon fine, in quali giorni scrivi a Claude, "
                   "e se lo fai da un terminale o da Volta, la finestra di Arturo. Dicono anche quanto durano le sessioni, quanti messaggi scrivi e quante note ha la memoria, "
-                  "sempre in fasce, e che computer usi: il sistema e il tipo di chip. Mai i tuoi testi, i tuoi file o il tuo nome. Non sono dati "
-                  "anonimi: chi mantiene Arturo può sapere che sei tu, se ti conosce. L'elenco completo e le istruzioni per cancellarli stanno "
+                  "sempre in fasce, e che computer usi: il sistema e il tipo di chip. Mai i tuoi testi, i tuoi file o il tuo nome. "
+                  "Non sono dati anonimi: chi mantiene Arturo può sapere che sei tu, se ti conosce. L'elenco completo e le istruzioni per cancellarli stanno "
                   "nella pagina sulla privacy di Arturo (https://github.com/stellakamikaze/arturo/blob/main/docs/privacy.md). Li può mandare? Se dici "
                   "no, Arturo funziona lo stesso.")
 # Le stesse parole nel riquadro, dove nessuno ascolta un "spegni anche quelli".

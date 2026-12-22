@@ -27,6 +27,16 @@ può scriverti se Arturo smette di aggiornarsi o si rompe.
 quando vuoi: chiedi a Claude "togli il mio nome da Arturo", oppure `arturo persona no`. Il riquadro si apre anche con
 `/domande`. Il dettaglio sta in `docs/privacy.md`, "Il riquadro con le domande".
 
+## 2026-12-22 — Arturo riparte senza parole da programmatore
+
+**Cosa cambia**: quando riapri un lavoro con `/inizio`, Arturo non parla più di branch, commit e handoff. Dice cosa hai
+salvato, quando hai chiuso l'ultima volta e cosa manca. Le parole tecniche restano nei progetti di codice. E se non hai
+ancora costruito la tua voce, `/voce` te lo propone una volta per sessione, non a ogni testo.
+
+**Il principio**: chi scrive, cura una mostra o organizza un festival deve capire la ripartenza alla prima lettura.
+
+**Da sapere**: non devi fare niente.
+
 ## 2026-12-22 — /setup chiede un sì solo per i programmi che mancano
 
 **Cosa cambia**: se al computer mancano dei programmi, `/setup` li elenca tutti in un messaggio, con a cosa serve ognuno, e
