@@ -175,14 +175,18 @@ PROMESSA = 14
 # Il consenso vale per la promessa che la persona ha letto (13/12/2026, #7503): un evento qui sotto si registra solo se lei
 # ha detto sì (`accendi`) a una promessa almeno di quel numero. Chi aveva detto sì prima continua con gli eventi di prima,
 # e chi non risponde alla domanda nuova pure. La domanda la fa avvio() una volta (DOMANDA_NUOVA), e /setup nella FASE 0.
+# Chi non ha un sì scritto, perché la risposta è dedotta dai segni di /setup, si ferma (Federico, 22/12/2026, scelta B): gli
+# eventi restano in coda, e la domanda (DOMANDA_SENZA_SI) esce due volte, a DI_NUOVO_DOPO giorni l'una dall'altra, poi basta.
 DALLA_PROMESSA = {"attiva": 14, "macchina": 14}
 DOMANDA_NUOVA = ("Da questa versione Arturo può mandare a chi lo mantiene due dati in più. Il primo è in quali giorni scrivi a Claude, e se lo fai "
                  "da un terminale o da Volta, la finestra di Arturo. Il secondo è che computer usi, cioè il sistema, col solo numero principale della "
                  "versione (per esempio macOS 27), e il tipo di chip. Servono a sapere quante persone usano Arturo davvero e su quali computer va "
                  "provato. Non esce quello che scrivi, e nemmeno il modello o il nome del computer. Non sono dati anonimi: chi mantiene Arturo può "
                  "sapere che sei tu, se ti conosce. L'elenco completo e le istruzioni per cancellarli stanno nella pagina sulla privacy di Arturo "
-                 "(https://github.com/stellakamikaze/arturo/blob/main/docs/privacy.md). Li può mandare? Se dici no, Arturo continua a mandare solo i "
-                 "dati di prima, e se vuoi spengo anche quelli.")
+                 "(https://github.com/stellakamikaze/arturo/blob/main/docs/privacy.md). Li può mandare? ")
+DOMANDA_SENZA_SI = DOMANDA_NUOVA + "Se dici no, o non rispondi, Arturo non manda più dati d'uso e funziona lo stesso."
+DOMANDA_NUOVA += "Se dici no, Arturo continua a mandare solo i dati di prima, e se vuoi spengo anche quelli."
+DI_NUOVO_DOPO = 7
 # I comandi di Arturo, gli unici di cui parte il nome. Un comando scritto dalla persona in
 # ~/.claude/commands/ ha un nome suo: esce come `altro`, che conta l'uso senza dire il nome (24/10/2026).
 # Il banco M10 controlla che l'elenco coincida con commands/ del repository.
@@ -207,6 +211,7 @@ SPENTI = {"0", "no", "off", "false", "spenta"}
 LOG = "log"
 LOTTI_TENUTI = 10
 ASPETTA = "non parte niente finché la persona non risponde alla domanda di /setup (FASE 0)"
+ASPETTA_SI = "non parte niente finché la persona non dice sì (arturo telemetria accendi) o no (arturo telemetria spegni)"
 # I tag dei rilasci di Arturo: v0.2.0, v0.2.1 dal 3/11/2026. Prima erano date (v2026-10-19, v2026-10-19.2), e il
 # server le traduce nel loro numero. La stessa forma di rilascio() in server/logica.js.
 RILASCIO = re.compile(r"v\d{1,4}\.\d{1,4}\.\d{1,6}|v\d{4}-\d{2}-\d{2}(\.\d+)?")
@@ -442,9 +447,40 @@ def _dedotta_a_torto(stato: dict) -> bool:
     return not any(orsa.parent.glob(f"{orsa.name}-arturo-clone-*/migra.json"))  # COPIA in bin/migra.py
 
 
+SCELTA_DI_PRIMA = "accendi o spegni di prima"
+
+
+def senza_si(risposta) -> bool:
+    """Vero se la risposta è dedotta dai segni di /setup e non l'ha data la persona (scelta B, 22/12/2026). Un accendi o uno
+    spegni di prima del 18/11/2026 è una scelta della persona, anche se la riga dice "dedotta"."""
+    return isinstance(risposta, str) and " dedotta da " in risposta and not risposta.endswith(SCELTA_DI_PRIMA)
+
+
 def risposta_setup(stato: dict | None = None):
-    """La risposta alla domanda di /setup sulla telemetria, come "<giorno> <da dove>", o None se manca.
-    Senza risposta la coda non parte. `accendi` e `spegni` la scrivono; un `spenta` di prima conta come risposta."""
+    """La risposta che la persona ha dato davvero, come "<giorno> <da dove>", o None. Senza, la coda non parte."""
+    risposta = _risposta_segnata(stato)
+    return None if senza_si(risposta) else risposta
+
+
+def aspetta() -> str:
+    """Perché la coda è ferma, da dire dopo un risposta_setup() vuoto."""
+    return ASPETTA_SI if senza_si(leggi_stato().get("risposta")) else ASPETTA
+
+
+def _da_richiedere(stato: dict) -> bool:
+    """La domanda a chi non ha un sì scritto: la prima volta subito, la seconda dopo DI_NUOVO_DOPO giorni, poi mai più."""
+    fatte = stato.get("domanda_senza_si")
+    if not isinstance(fatte, list) or not fatte:
+        return True
+    try:
+        return len(fatte) == 1 and (ts.oggi() - datetime.fromisoformat(fatte[0]).date()).days >= DI_NUOVO_DOPO
+    except (TypeError, ValueError):
+        return False
+
+
+def _risposta_segnata(stato: dict | None = None):
+    """La risposta scritta nello stato, anche dedotta, come "<giorno> <da dove>", o None se manca.
+    `accendi` e `spegni` la scrivono; un `spenta` di prima conta come risposta."""
     stato = stato if stato is not None else leggi_stato()
     if _dedotta_a_torto(stato):
         motivo = _setup_di_prima()
@@ -459,7 +495,7 @@ def risposta_setup(stato: dict | None = None):
     if isinstance(stato.get("risposta"), str) and stato["risposta"]:
         return stato["risposta"]
     if "spenta" in stato:
-        motivo = "accendi o spegni di prima"
+        motivo = SCELTA_DI_PRIMA
     elif stato.get("risposta_cercata"):
         return None
     else:
@@ -1589,7 +1625,18 @@ def avvio() -> int:
         senza_persona = _senza_persona()
         da_leggere = stato.get("avviso_promessa") != PROMESSA
         risposta = risposta_setup()
-        if da_leggere and not senza_persona:
+        ferma = senza_si(leggi_stato().get("risposta"))
+        if ferma and not senza_persona and _da_richiedere(stato):
+            ultima = bool(stato.get("domanda_senza_si"))
+            print("TELEMETRIA: questa persona ha fatto /setup prima che Arturo scrivesse la risposta sui dati d'uso, quindi un suo sì non c'è. Da "
+                  "questa versione gli eventi restano sul suo computer finché non risponde. "
+                  + ("La domanda è già uscita una volta: questa è l'ultima. " if ultima else "")
+                  + f'Chiedile, con queste parole: "{DOMANDA_SENZA_SI}" Se chiede quali sono i dati di prima, l\'elenco sta in docs/privacy.md. '
+                  f"Con un sì lancia: {comando_arturo()} telemetria accendi. Con un no: {comando_arturo()} telemetria spegni. Senza risposta non "
+                  "lanciare niente.")
+            cambia_stato(lambda s: s.update(avviso=ts.oggi().isoformat(), avviso_promessa=PROMESSA,
+                                            domanda_senza_si=[*(s.get("domanda_senza_si") or []), ts.oggi().isoformat()]))
+        elif da_leggere and not ferma and not senza_persona:
             testo = ("TELEMETRIA: Arturo manda a chi lo mantiene eventi d'uso con un id casuale: comandi, skill e guardie di Arturo usati (uno della "
                      "persona conta come altro), esiti di /setup e degli aggiornamenti, versioni, file di Arturo cambiati, durata delle sessioni e "
                      "numero dei messaggi in fasce, uso della memoria in fasce, se /inizio parte dalla persona o dalla rotazione. Mai prompt, file, "
@@ -1689,7 +1736,7 @@ def main(argv: list) -> int:
         partiti, segnalazioni = invia(zitto=bool(resto))
         if not resto:
             spenta = perche_spenta()
-            attesa = "" if spenta or risposta_setup() else f" ({ASPETTA})"
+            attesa = "" if spenta or risposta_setup() else f" ({aspetta()})"
             print(f"Eventi partiti: {partiti}" + (f" (telemetria spenta: {spenta})" if spenta else attesa)
                   + f". Segnalazioni partite: {segnalazioni}.")
         return 0
@@ -1702,7 +1749,7 @@ def main(argv: list) -> int:
         if not spenta and modo_log():
             print(f"Telemetria in modo log (ARTURO_TELEMETRIA=log): non parte niente, i lotti vanno in {cartella_lotti()}")
             return 0
-        attesa = "" if spenta or risposta_setup() else f", ma {ASPETTA}"
+        attesa = "" if spenta or risposta_setup() else f", ma {aspetta()}"
         print(f"Telemetria {'spenta (' + spenta + ')' if spenta else 'accesa' + attesa}. Server: {url()}")
         return 0
     if comando == "dimentica" and not resto:
@@ -1726,7 +1773,7 @@ def main(argv: list) -> int:
         print(f"Versione: {versione()} · Sistema: {sistema()}")
         eventi = leggi_coda()
         if not perche_spenta(stato) and not risposta_setup(stato):
-            print(f"In attesa: {ASPETTA}.")
+            print(f"In attesa: {aspetta()}.")
         print(f"Eventi in coda: {len(eventi)}")
         for e in eventi:
             print(f"  {e['giorno']}  {e['evento']}" + (f"  {e['valore']}" if e["valore"] else ""))

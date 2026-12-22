@@ -24,7 +24,7 @@ Ogni dato ha la sua base giuridica (art. 6, par. 1 del GDPR):
 | Dato | Base giuridica | Come la fermi |
 |---|---|---|
 | Eventi d'uso | Il tuo consenso (lett. a): `/setup` te lo chiede, e fino alla tua risposta gli eventi restano in coda sul tuo computer. Col no la telemetria si spegne e la coda si cancella (dal 19/11/2026) | Ritiri il consenso quando vuoi con `arturo telemetria spegni` |
-| Eventi d'uso di un'installazione che aveva già fatto `/setup` prima del 19/11/2026 | Il legittimo interesse (lett. f) di chi mantiene Arturo a migliorare uno strumento che usi: gli eventi partivano già prima della domanda. Se dici sì alla domanda sui dati nuovi, da lì vale il tuo consenso | Ti opponi quando vuoi con `arturo telemetria spegni` |
+| Eventi d'uso di un'installazione che aveva già fatto `/setup` prima del 19/11/2026 | Il tuo consenso (lett. a). Chi aveva fatto `/setup` prima del 19/11/2026 e non aveva una risposta scritta riceve la domanda. Fino alla risposta gli eventi restano sul suo computer. Quelli partiti prima della domanda si basavano sul legittimo interesse (lett. f) di chi mantiene Arturo a migliorare uno strumento che usi | Ritiri il consenso, e ti opponi per gli eventi già partiti, con `arturo telemetria spegni`; `arturo telemetria dimentica` li cancella dal server |
 | Segnalazioni che partono da sole, col pacchetto tecnico | Il legittimo interesse (lett. f) di chi mantiene Arturo a sapere dei guasti per correggerli. Per questo il testo passa dalla pulizia e Claude ti dice subito cosa è partito | Ti opponi con `arturo segnalazioni manuali`: da allora ogni segnalazione parte solo col tuo sì |
 | Contatto di chi segnala | Il tuo consenso (lett. a): il nome e l'email li dai tu | Ritiri il consenso con `arturo contatto togli` |
 | Email per gli aggiornamenti | Il tuo consenso (lett. a), separato da quello per le segnalazioni: un sì a una cosa non vale per l'altra | Ritiri il consenso con `arturo contatto aggiornamenti no`, o rispondendo a una di quelle email |
@@ -102,7 +102,7 @@ Per contare durata, messaggi, skill e note Arturo legge sul tuo computer la cron
 
 **I due dati nuovi.** `attiva` e `macchina` servono a sapere quante persone usano Arturo davvero e su quali computer va provato.
 Prima i giorni di uso si ricavavano dai messaggi contati alla chiusura, e una sessione lasciata aperta per giorni ne contava uno solo.
-Per chi installa Arturo adesso, la domanda di `/setup` comprende già questi due dati. A chi lo usava già con la telemetria accesa, la domanda arriva una volta, alla prima sessione dopo l'aggiornamento. Con un no, o senza risposta, Arturo non registra i due dati nuovi e continua a mandare quelli di prima.
+Per chi installa Arturo adesso, la domanda di `/setup` comprende già questi due dati. A chi lo usava già con la telemetria accesa, la domanda arriva alla prima sessione dopo l'aggiornamento. Chi aveva già detto sì la riceve una volta: con un no, o senza risposta, Arturo non registra i due dati nuovi e continua a mandare quelli di prima. Chi non aveva una risposta scritta la riceve al massimo due volte, la seconda dopo almeno 7 giorni: fino alla risposta gli eventi restano sul suo computer, e con un no si cancellano.
 
 ## Il ritratto di /setup
 

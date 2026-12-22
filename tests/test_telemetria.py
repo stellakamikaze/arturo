@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""M01-M20, M26-M36: la telemetria di Arturo (bin/telemetria.py) e il canale diretto di /segnala.
+"""M01-M20, M26-M37: la telemetria di Arturo (bin/telemetria.py) e il canale diretto di /segnala.
 
 Ogni caso gira con una HOME finta e un server HTTP finto su 127.0.0.1 (ARTURO_TELEMETRIA_URL):
 niente parte mai verso il server vero. Sulla base db96709, prima della telemetria, ogni controllo
@@ -13,8 +13,8 @@ non ferma quella dopo; un lotto di eventi rifiutato esce dalla coda.
 
 M29 (18/11/2026, #6090): prima della risposta alla domanda della FASE 0 di /setup non parte niente. Gli eventi
 restano in coda, il sì (accendi) li manda, il no (spegni) li cancella; le segnalazioni in attesa partono come prima.
-Le installazioni di prima (setup finito o a metà, una scelta di accendi o spegni, un clone nato prima del 16/10)
-continuano a mandare, e si riconoscono una volta sola.
+Le installazioni di prima si riconoscono una volta sola. Dal 22/12/2026 continua a mandare solo chi aveva scelto con
+accendi: dagli altri segni (setup finito o a metà, un clone nato prima del 16/10) un sì non si deduce più (M37).
 
 M31 (12/12/2026, #7503): col plugin un ~/.claude già sotto git è il repository della persona, non il clone di Arturo: la
 sua età non vale come risposta. Una risposta dedotta così si toglie una volta e la domanda torna; resta a chi è passato
@@ -757,8 +757,8 @@ def test_m29(repo: Path) -> None:
     no.arturo("telemetria", "spegni")
     no.arturo("telemetria", "invia")
     assert no.coda() == [] and _eventi_partiti(srv) == [], f"M29 dopo il no qualcosa parte o resta: {no.coda()} {srv.richieste}"
-    # Le installazioni di prima, che hanno già avuto la domanda, continuano a mandare: setup finito, setup a metà,
-    # una scelta di accendi o spegni, un clone nato prima del 16/10/2026, quando il segno di setup non c'era.
+    # Le installazioni di prima: chi aveva scelto con accendi continua a mandare. Setup finito, setup a metà e un clone nato
+    # prima del 16/10/2026 non sono un sì scritto: dal 22/12/2026 la coda aspetta la risposta (M37).
     for nome, prepara in (
             ("data/setup-fatto", lambda lab: ((lab.home / ".claude" / "data").mkdir(),
                                               (lab.home / ".claude" / "data" / "setup-fatto").write_text("2026-11-02\n"))),
@@ -773,8 +773,13 @@ def test_m29(repo: Path) -> None:
         prepara(vecchia)
         vecchia.arturo("telemetria", "avvio")  # dice cosa esce (M32)
         vecchia.arturo("telemetria", "avvio")
-        assert ("sessione", "clone") in _aspetta_eventi(srv, 30), \
-            f"M29 un'installazione di prima ({nome}) smette di mandare: {_eventi_partiti(srv)} {vecchia.stato()}"
+        if nome == "accendi di prima":
+            assert ("sessione", "clone") in _aspetta_eventi(srv, 30), \
+                f"M29 un'installazione di prima ({nome}) smette di mandare: {_eventi_partiti(srv)} {vecchia.stato()}"
+        else:
+            vecchia.arturo("telemetria", "invia")
+            assert "dedotta da" in vecchia.stato().get("risposta", "") and _eventi_partiti(srv) == [] and vecchia.coda(), \
+                f"M29 un'installazione di prima ({nome}) manda senza un sì scritto: {_eventi_partiti(srv)} {vecchia.stato()}"
     # Il riconoscimento vale una volta sola: il reflog di un clone nuovo che scade non lo fa diventare di prima.
     srv.richieste.clear()
     recente = Lab(repo, srv, risposta=False)
@@ -945,12 +950,42 @@ def test_m36(repo: Path) -> None:
     assert avvii(**letto) == [False, False], "M36 la domanda esce prima di quella di /setup"
 
 
+def test_m37(repo: Path) -> None:
+    # Scelta B (Federico, 22/12/2026): una risposta dedotta dai segni di /setup non vale come sì. Gli eventi restano in coda,
+    # la domanda esce due volte a 7 giorni di distanza, poi mai più. Un accendi di prima del 18/11 resta un sì.
+    srv = Server()
+    letto = {"avviso": "2026-12-01", "avviso_promessa": 13, "risposta_cercata": True}
+    lab = Lab(repo, srv, CLAUDE_CODE_ENTRYPOINT="cli")
+    _scrivi_stato(lab, risposta="2026-11-20 dedotta da data/setup-fatto", **letto)
+    chiede = lambda: "Li può mandare?" in lab.arturo("telemetria", "avvio").stdout  # noqa: E731
+    uscita = lab.arturo("telemetria", "avvio").stdout
+    assert "Se dici no, o non rispondi, Arturo non manda più dati d'uso" in uscita and "solo i dati di prima, e se vuoi" not in uscita, \
+        f"M37 a chi non ha un sì scritto arriva un'altra domanda: {uscita!r}"
+    assert not chiede(), "M37 la domanda torna subito"
+    lab.arturo("telemetria", "invia")
+    assert _aspetta_eventi(srv, 3) == [] and lab.coda(), f"M37 gli eventi partono senza un sì: {srv.richieste}"
+    assert "telemetria accendi" in lab.arturo("telemetria", "stato").stdout, "M37 stato non dice perché la coda è ferma"
+    _scrivi_stato(lab, **{**lab.stato(), "domanda_senza_si": ["2026-01-01"]})
+    assert chiede() and not chiede(), "M37 dopo 7 giorni la domanda non torna, o torna più di una volta"
+    _scrivi_stato(lab, **{**lab.stato(), "domanda_senza_si": ["2026-01-01", "2026-01-08"]})
+    assert not chiede(), "M37 la domanda esce una terza volta"
+    lab.arturo("telemetria", "accendi")
+    lab.arturo("telemetria", "invia")
+    assert _aspetta_eventi(srv, 30), "M37 dopo il sì la coda non parte"
+    srv.richieste.clear()
+    scelto = Lab(repo, srv, CLAUDE_CODE_ENTRYPOINT="cli")
+    _scrivi_stato(scelto, spenta=False, avviso="2026-10-20", avviso_promessa=13)
+    assert "continua a mandare solo i dati di prima" in scelto.arturo("telemetria", "avvio").stdout, "M37 un accendi di prima non vale come sì"
+    scelto.arturo("telemetria", "invia")
+    assert _aspetta_eventi(srv, 30), "M37 chi aveva scelto accendi si ferma"
+
+
 TESTS = {"M01": test_m01, "M02": test_m02, "M03": test_m03, "M04": test_m04, "M05": test_m05,
          "M06": test_m06, "M07": test_m07, "M08": test_m08, "M09": test_m09, "M10": test_m10,
          "M11": test_m11, "M12": test_m12, "M13": test_m13, "M14": test_m14, "M15": test_m15,
          "M16": test_m16, "M17": test_m17, "M18": test_m18, "M19": test_m19, "M20": test_m20,
          "M26": test_m26, "M27": test_m27, "M28": test_m28, "M29": test_m29, "M30": test_m30,
-         "M31": test_m31, "M32": test_m32, "M33": test_m33, "M34": test_m34, "M35": test_m35, "M36": test_m36}
+         "M31": test_m31, "M32": test_m32, "M33": test_m33, "M34": test_m34, "M35": test_m35, "M36": test_m36, "M37": test_m37}
 
 
 def main() -> int:
