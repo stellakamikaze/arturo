@@ -327,7 +327,7 @@ che la copia dell'utente conosceva, e se la nuova non discende dalla vecchia si 
 
 ## Misurare l'uso
 
-Arturo manda una telemetria accesa di default (README, Impegni), che serve a migliorarlo. Il server è in
+Arturo manda eventi d'uso dopo la risposta a `/setup` (README, Impegni), che servono a migliorarlo. Il server è in
 `server/`: un Worker Cloudflare su `arturo-dati.stellakamikaze.org` con un database D1 `arturo`.
 
 - **Dove migliorare Arturo.** Il riepilogo del lunedì si apre con questa sezione, sugli ultimi 30
@@ -435,7 +435,7 @@ gh issue list --repo stellakamikaze/arturo --state all
 ```
 
 Un cambio dell'elenco degli eventi tocca tre posti che il banco M09 confronta: `bin/telemetria.py`,
-`server/logica.js` e l'Impegno 3 del README. Gli eventi però sono raccontati anche in
+`server/logica.js` e la tabella "Gli eventi d'uso, uno per uno" di `docs/privacy.md`. Gli eventi però sono raccontati anche in
 `server/README.md`, nell'avviso di `bin/telemetria.py`, nella FASE 0 di
 `commands/setup.md` e nella landing: prima del rilascio, `git grep -n` sul nome di un evento. Il server va pubblicato **prima** del client: un
 evento o un valore che il server non conosce si scarta e si conta in `scartati` (dal 24/10/2026; prima
@@ -451,7 +451,7 @@ TS01 (`tests/test_telemetria_fase2_2026_11_03.py`) confronta con `skills/`: fuor
 Fino al deploy il server salva quel nome come `file:altro` o `hook:altro`. Per lo stesso motivo un evento tolto dal client resta accettato dal server ancora qualche
 settimana, per i client non aggiornati: sta in coda all'elenco di `server/logica.js` e in
 `EVENTI_VECCHI` di `tests/test_telemetria.py`, e da lì si toglie insieme (oggi: `tappa`, tolta il
-16/10/2026). Se cambia cosa esce, alza anche `PROMESSA` in `bin/telemetria.py`: l'avviso torna una volta.
+16/10/2026). Se esce un evento nuovo, alza anche `PROMESSA` in `bin/telemetria.py`, metti l'evento in `DALLA_PROMESSA` e riscrivi `DOMANDA_NUOVA`: la domanda torna una volta, e l'evento nasce solo dopo il sì.
 
 ## Se lo sviluppo si ferma
 
