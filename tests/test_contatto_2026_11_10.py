@@ -418,7 +418,10 @@ def test_ct17(repo: Path) -> None:
     for nome in ("commands/setup.md", "docs/privacy.md", "README.md"):
         assert "contatto aggiornamenti no" in (repo / nome).read_text(encoding="utf-8"), f"CT17 {nome} non dice come togliersi"
     privacy = (repo / "docs" / "privacy.md").read_text(encoding="utf-8")
-    assert "| Email per gli aggiornamenti |" in privacy and "copia nascosta" in privacy, "CT17 la privacy tace sull'elenco"
+    assert "| Email per gli aggiornamenti |" in privacy, "CT17 la privacy tace sull'elenco"
+    # newsletter.py di arturo-admin porta un iscritto nuovo in Ghost solo se la privacy di main nomina tutti e due
+    assert "Ghost" in privacy and "Mailgun" in privacy, "CT17 la privacy non dice chi manda gli aggiornamenti"
+    assert "copia nascosta" not in privacy, "CT17 la privacy dice ancora che gli aggiornamenti partono da Gmail"
     locale = re.search(r"^CONSENSO_AGGIORNAMENTI = (\d+)", (repo / "bin" / "contatto.py").read_text(encoding="utf-8")
                        if (repo / "bin" / "contatto.py").exists() else "", re.M)
     remoto = re.search(r"CONSENSO_AGGIORNAMENTI = (\d+)", (repo / "server" / "logica.js").read_text(encoding="utf-8"))

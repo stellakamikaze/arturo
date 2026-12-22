@@ -13,6 +13,15 @@ modo di lavorare.
 
 ---
 
+## 2026-12-22 — La privacy dice da dove partono gli aggiornamenti per email
+
+**Cosa cambia**: se hai detto sì agli aggiornamenti per email, il tuo indirizzo passa da Ghost, sul server di chi mantiene
+Arturo, e da Mailgun, che consegna le email dalla sua regione europea. Prima la privacy parlava di una casella Gmail.
+La pagina dice anche cosa registrano, quanto resta e come ti togli.
+
+**Da sapere**: aperture e clic non si contano. Il dettaglio sta in `docs/privacy.md`, "Come partono gli aggiornamenti per
+email".
+
 ## 2026-12-21 — Un messaggio di chi mantiene Arturo si riconosce dalla firma
 
 **Cosa cambia**: un'email si può falsificare, e Arturo fa bene a non seguirne le istruzioni. Però così non si fidava
