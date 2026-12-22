@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""M01-M20, M26-M38: la telemetria di Arturo (bin/telemetria.py) e il canale diretto di /segnala.
+"""M01-M20, M26-M39: la telemetria di Arturo (bin/telemetria.py) e il canale diretto di /segnala.
 
 Ogni caso gira con una HOME finta e un server HTTP finto su 127.0.0.1 (ARTURO_TELEMETRIA_URL):
 niente parte mai verso il server vero. Sulla base db96709, prima della telemetria, ogni controllo
@@ -24,6 +24,8 @@ M32 (12/12/2026, #7503): l'avvio che dice cosa esce non manda gli eventi, quello
 (claude -p, SDK) non stampa l'avviso, non lo consuma e, finché nessuno l'ha letto, non manda.
 
 M30 (revisione del 22/11/2026, A6): il sì del giudice dei permessi su una conferma di una guardia diventa `giudicata`.
+
+M39 (22/12/2026, #7503): `stato --json` dice a Volta se gli eventi partono, in sola lettura.
 
 M26 e M27 (review del 7/11/2026, finding 43 e 47): un invio alla volta, senza eventi doppi né persi; lo sportello parte
 dalla segnalazione più nuova, si ferma al 429 e salta per qualche giorno quelle che il server non ha più.
@@ -1037,13 +1039,44 @@ def test_m37(repo: Path) -> None:
     assert _aspetta_eventi(srv, 30), "M37 chi aveva scelto accendi si ferma"
 
 
+def test_m39(repo: Path) -> None:
+    # `stato --json` (#7503) dice a Volta se gli eventi partono davvero, e non scrive niente: lo stato resta com'era.
+    clone = "2026-11-20 dedotta da clone nato prima del 16/10/2026"
+    casi = [("un sì", SI, {}, True),
+            ("un no", {"spenta": True, "risposta": "2026-11-20 spegni"}, {}, False),
+            ("nessuna risposta", {}, {}, False),
+            ("un sì dedotto dal setup", {"risposta": "2026-11-20 dedotta da data/setup-fatto"}, {}, False),
+            ("un sì dedotto dal clone", {"risposta": clone}, {}, False),
+            ("un accendi di prima del 18/11", {"spenta": False}, {}, True),
+            ("lo stesso, già segnato", {"spenta": False, "risposta": "2026-11-20 dedotta da accendi o spegni di prima"}, {}, True),
+            ("ARTURO_TELEMETRIA=0", SI, {"ARTURO_TELEMETRIA": "0"}, False),
+            ("DO_NOT_TRACK", SI, {"DO_NOT_TRACK": "1"}, False),
+            ("il modo log", SI, {"ARTURO_TELEMETRIA": "log"}, False)]
+    for nome, stato, env, atteso in casi:
+        lab = Lab(repo, risposta=False, **env)
+        if stato:
+            _scrivi_stato(lab, **stato)
+        prima = {str(f): f.read_bytes() for f in (lab.home / ".claude" / "session-env").rglob("*") if f.is_file()}
+        r = lab.arturo("telemetria", "stato", "--json")
+        assert r.returncode == 0 and json.loads(r.stdout) == {"accesa": atteso}, f"M39 {nome}: {r.stdout!r} {r.stderr[-200:]}"
+        dopo = {str(f): f.read_bytes() for f in (lab.home / ".claude" / "session-env").rglob("*") if f.is_file()}
+        assert prima == dopo, f"M39 {nome}: lo stato è cambiato"
+        # Il testo per le persone passa da risposta_setup(), che scrive: i due devono dire la stessa cosa.
+        testo = lab.arturo("telemetria", "stato").stdout
+        assert testo.startswith("Telemetria accesa. ") is atteso, f"M39 {nome}: il testo dice altro: {testo!r}"
+    plugin = Lab(repo, risposta=False)
+    _scrivi_stato(plugin, risposta=clone)
+    assert json.loads(_plugin(repo, plugin, "stato", "--json").stdout) == {"accesa": False}, "M39 dal plugin vale la risposta del clone"
+    assert plugin.stato() == {"risposta": clone}, f"M39 dal plugin lo stato è cambiato: {plugin.stato()}"
+
+
 TESTS = {"M01": test_m01, "M02": test_m02, "M03": test_m03, "M04": test_m04, "M05": test_m05,
          "M06": test_m06, "M07": test_m07, "M08": test_m08, "M09": test_m09, "M10": test_m10,
          "M11": test_m11, "M12": test_m12, "M13": test_m13, "M14": test_m14, "M15": test_m15,
          "M16": test_m16, "M17": test_m17, "M18": test_m18, "M19": test_m19, "M20": test_m20,
          "M26": test_m26, "M27": test_m27, "M28": test_m28, "M29": test_m29, "M30": test_m30,
          "M31": test_m31, "M32": test_m32, "M33": test_m33, "M34": test_m34, "M35": test_m35, "M36": test_m36, "M37": test_m37,
-         "M38": test_m38}
+         "M38": test_m38, "M39": test_m39}
 
 
 def main() -> int:
