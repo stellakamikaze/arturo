@@ -361,7 +361,7 @@ def test_u06(repo: Path) -> None:
     assert "radiceCodice($.plugin.root) + CLI_REL" in modulo, "U06 il percorso della CLI non parte da $.plugin.root"
     parti = read(m / "hooks" / "parti.ts")
     assert r"skills[\\/]arturo$/" in parti and "`${pulita}/../..`" in parti, "U06 radiceCodice non sale da skills/arturo"
-    # Dal 3/11/2026 il mod ha sei parti: i test delle altre parti hanno percorsi finti di altri sistemi
+    # Dal 3/11/2026 il mod ha più parti: i test delle altre parti hanno percorsi finti di altri sistemi
     # (/home/…, C:\\Users\\…) per mestiere, e restano fuori. Il codice di tutte le parti resta dentro.
     file = [p for p in m.rglob("*") if p.is_file() and not any(g in p.relative_to(m).as_posix() for g in GENERATI)
             and not (p.parent.name == "tests" and p.name != "dafare.test.tsx")]

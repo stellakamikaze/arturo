@@ -755,6 +755,35 @@ const casi = {
     vecchia.db.exec(readFileSync(new URL("./migrazioni/2026-12-14-iscritti.sql", import.meta.url), "utf8"));
     assert.equal(colonne(vecchia), colonne(d1()), "QM3 la migrazione e schema.sql non danno la stessa tabella iscritti");
   },
+  // Il nome legato all'installazione (22/12/2026, #7749): migrazione e schema uguali; una riga per id; se ne va col ritiro,
+  // con `dimentica` e con l'ultimo evento, mai prima; nel riepilogo che va per email non c'è.
+  async QN1() {
+    const colonne = (x) => x.db.prepare("SELECT sql FROM sqlite_master WHERE name = 'persone'").get().sql;
+    const vecchia = d1("SELECT 1");
+    vecchia.db.exec(readFileSync(new URL("./migrazioni/2026-12-22-persone.sql", import.meta.url), "utf8"));
+    const base = d1();
+    assert.equal(colonne(vecchia), colonne(base), "QN1 la migrazione e schema.sql non danno la stessa tabella persone");
+    const a = archivio(base);
+    const persona = (installazione, email) => ({ installazione, email, nome: "Persona Prova", consenso: 3 });
+    const chi = async () => (await a.persone()).map((x) => x.email).sort();
+    await a.salvaPersona(persona("aaaaaaaa-1", "vecchia@example.com"), "2026-10-01");
+    await a.salvaPersona(persona("aaaaaaaa-1", "uno@example.com"), "2026-10-02");
+    await a.salvaPersona(persona("bbbbbbbb-2", "due@example.com"), "2026-10-02");
+    await a.salvaPersona(persona("cccccccc-3", "tre@example.com"), "2026-10-02");
+    assert.deepEqual(await chi(), ["due@example.com", "tre@example.com", "uno@example.com"], "QN1 un secondo invio non aggiorna la riga");
+    await a.scriviEventi([{ giorno: "2026-10-12", installazione: "aaaaaaaa-1", versione: "v0.2.47", sistema: "Darwin", evento: "sessione", valore: "" },
+      { giorno: "2026-10-12", installazione: "bbbbbbbb-2", versione: "v0.2.47", sistema: "Darwin", evento: "sessione", valore: "" }], "2026-10-12T10:00:00Z");
+    assert.ok(!JSON.stringify(await a.riepilogo("2026-10-06", "2026-10-13", { settimana: true })).includes("example.com"), "QN1 il riepilogo porta un'email");
+    await a.pulisci("2026-10-05");
+    assert.deepEqual(await chi(), ["due@example.com", "uno@example.com"], "QN1 la pulizia toglie chi ha eventi, o lascia chi non ne ha più");
+    await a.dimentica("aaaaaaaa-1", "2026-10-13");
+    assert.deepEqual(await chi(), ["due@example.com"], "QN1 dimentica lascia il nome");
+    await a.togliPersona("bbbbbbbb-2");
+    assert.deepEqual(await chi(), [], "QN1 il ritiro lascia il nome");
+    await a.incrementa("2026-10-12", "persona-ip:abc");
+    await a.dimenticaMittenti("2026-10-13");
+    assert.equal((await base.prepare("SELECT COUNT(*) AS n FROM contatori WHERE chiave LIKE 'persona-ip:%'").first()).n, 0, "QN1 l'impronta della rete resta oltre il giorno");
+  },
   // Gli iscritti agli aggiornamenti (14/12/2026, #7547): stesso codice, riga aggiornata; due computer, una riga in elenco;
   // chi si toglie sparisce da tutti e due; la pulizia e `dimentica` non li toccano.
   async QT6() {

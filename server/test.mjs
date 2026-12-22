@@ -52,6 +52,13 @@ function finti(riepilogo = null) {
       return prima - stato.iscritti.length;
     },
     async iscritti() { return (stato.iscritti || []).map(({ codice_hash: _, ...x }) => x); },
+    async salvaPersona(p, giorno) {
+      stato.persone = (stato.persone || []).filter((x) => x.installazione !== p.installazione).concat({ ...p, giorno });
+    },
+    async togliPersona(inst) { stato.persone = (stato.persone || []).filter((x) => x.installazione !== inst); },
+    async persone() { return (stato.persone || []).map(({ consenso: _, ...x }) => x); },
+    async uso() { return stato.uso || []; },
+    async quante() { return (stato.uso || []).length; },
     async salvaFeedback(f) { stato.feedback.push(f); return stato.feedback.length; },
     async riepilogo(dal, al, opzioni = {}) {
       stato.finestre.push([dal, al]);
@@ -1325,6 +1332,47 @@ const casi = {
     assert.ok(!JSON.stringify(elenco).includes("codice"), "V76 l'elenco porta il codice");
     const tolti = await gestisci(con("/v1/iscritti/togli", token, { email: "p1@example.com" }), opz);
     assert.deepEqual(await tolti.json(), { tolti: 1 }, "V76 chi mantiene Arturo non può togliere un indirizzo");
+  },
+  // Il nome legato all'installazione (22/12/2026, #7749): il consenso è suo (da 3), una riga per id, niente suona. Il ritiro
+  // risponde uguale per un id mai visto. I nomi escono solo da /v1/uso, col token.
+  async V78() {
+    const f = finti();
+    const token = "t".repeat(40);
+    const opz = { ...f, adesso, token };
+    const id = "1b2c3d4e-aaaa-bbbb";
+    const buono = { installazione: id, nome: " Persona Prova ", email: "prova@example.com", consenso: 3 };
+    for (const corpo of [{ ...buono, consenso: 2 }, { ...buono, consenso: undefined }, { ...buono, email: "" }, { ...buono, installazione: "x" },
+      { ...buono, installazione: undefined }, null]) {
+      assert.equal((await gestisci(post("/v1/persona", corpo), opz)).status, 400, `V78 un nome storto è accettato: ${JSON.stringify(corpo)}`);
+    }
+    assert.ok(!f.stato.persone, "V78 un nome rifiutato ha scritto qualcosa");
+    for (let i = 0; i < 2; i++) {
+      const r = await gestisci(post("/v1/persona", buono), opz);
+      assert.deepEqual([r.status, await r.json()], [200, { collegata: true }], "V78 un nome valido è rifiutato");
+    }
+    assert.deepEqual(f.stato.persone, [{ installazione: id, nome: "Persona Prova", email: "prova@example.com", consenso: 3, giorno: "2026-10-13" }],
+      "V78 la riga salvata non è quella attesa");
+    assert.equal(f.stato.email.length + f.stato.avvisi.length, 0, "V78 il nome fa partire un'email o un avviso");
+    f.stato.uso = [{ installazione: id }, { installazione: "9f9f9f9f-cccc" }];
+    const leggi = (t) => gestisci(new Request("https://arturo.example/v1/uso", { headers: t ? { authorization: `Bearer ${t}` } : {} }), opz);
+    assert.equal((await leggi("")).status, 401, "V78 i nomi si leggono senza token");
+    assert.deepEqual((await (await leggi(token)).json()).installazioni,
+      [{ installazione: id, persona: { nome: "Persona Prova", email: "prova@example.com", giorno: "2026-10-13" } }, { installazione: "9f9f9f9f-cccc" }],
+      "V78 /v1/uso non porta il nome solo a chi l'ha dato");
+    const ignoto = await gestisci(post("/v1/persona/togli", { installazione: "ffffffff-0000" }), opz);
+    const vero = await gestisci(post("/v1/persona/togli", { installazione: id }), opz);
+    assert.deepEqual([ignoto.status, await ignoto.json()], [vero.status, await vero.json()], "V78 il ritiro dice se il nome c'era");
+    assert.equal(f.stato.persone.length, 0, "V78 il ritiro non cancella");
+  },
+  async V79() {
+    const f = finti();
+    const opz = { ...f, adesso, token: "t".repeat(40) };
+    const da = (ip, n) => new Request("https://arturo.example/v1/persona", { method: "POST", headers: { "cf-connecting-ip": ip },
+      body: JSON.stringify({ installazione: `aaaaaaaa-${n}`, email: `p${n}@example.com`, consenso: 3 }) });
+    for (let i = 0; i < LIMITI.personePerIp; i++) assert.equal((await gestisci(da("192.0.2.1", i), opz)).status, 200, "V79 rifiutata sotto il tetto");
+    assert.equal((await gestisci(da("192.0.2.1", 900), opz)).status, 429, "V79 nessun tetto per rete");
+    f.stato.conteggi["2026-10-13 persone"] = LIMITI.personePerGiorno;
+    assert.equal((await gestisci(da("192.0.2.2", 901), opz)).status, 429, "V79 nessun tetto per giorno");
   },
   async V62() {
     const f = finti();

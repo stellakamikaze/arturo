@@ -185,6 +185,14 @@ DOMANDA_NUOVA = ("Da questa versione Arturo può mandare a chi lo mantiene due d
                  "sapere che sei tu, se ti conosce. L'elenco completo e le istruzioni per cancellarli stanno nella pagina sulla privacy di Arturo "
                  "(https://github.com/stellakamikaze/arturo/blob/main/docs/privacy.md). Li può mandare? ")
 DOMANDA_SENZA_SI = DOMANDA_NUOVA + "Se dici no, o non rispondi, Arturo non manda più dati d'uso e funziona lo stesso."
+# Per chi ha fatto /setup lasciando questa domanda senza risposta: la fa il riquadro (bin/domande.py, 22/12/2026, #7749).
+DOMANDA_INTERA = ("Arturo può mandare a chi lo mantiene alcuni dati d'uso, con un numero casuale al posto del tuo nome. Dicono quali comandi, skill "
+                  "e guardie di Arturo usi, quali suoi file hai cambiato, se gli aggiornamenti vanno a buon fine, in quali giorni scrivi a Claude, "
+                  "e se lo fai da un terminale o da Volta, la finestra di Arturo. Dicono anche quanto durano le sessioni, quanti messaggi scrivi e quante note ha la memoria, "
+                  "sempre in fasce, e che computer usi: il sistema e il tipo di chip. Mai i tuoi testi, i tuoi file o il tuo nome. Non sono dati "
+                  "anonimi: chi mantiene Arturo può sapere che sei tu, se ti conosce. L'elenco completo e le istruzioni per cancellarli stanno "
+                  "nella pagina sulla privacy di Arturo (https://github.com/stellakamikaze/arturo/blob/main/docs/privacy.md). Li può mandare? Se dici "
+                  "no, Arturo funziona lo stesso.")
 DOMANDA_NUOVA += "Se dici no, Arturo continua a mandare solo i dati di prima, e se vuoi spengo anche quelli."
 DI_NUOVO_DOPO = 7
 # I comandi di Arturo, gli unici di cui parte il nome. Un comando scritto dalla persona in
@@ -224,6 +232,7 @@ AIUTO = f"""arturo telemetria: gli eventi d'uso che Arturo manda a chi lo mantie
   mostra         l'id di questa installazione e gli eventi in coda, così come partono
   spegni         la spegne e svuota la coda (anche il no alla domanda di /setup)
   accendi        la riaccende (anche il sì alla domanda di /setup)
+  nuovi-no       il no ai soli dati aggiunti dopo il tuo sì: gli altri continuano a partire
   invia          manda adesso la coda e le segnalazioni in attesa
   segnalazioni   manda adesso solo le segnalazioni in attesa
   dimentica      cancella dal server i tuoi eventi e le tue segnalazioni, poi riparte con un id nuovo
@@ -378,6 +387,11 @@ def accettata(evento: str, stato: dict | None = None) -> bool:
         return True
     detto = (stato if stato is not None else leggi_stato()).get("promessa_accettata")
     return isinstance(detto, int) and not isinstance(detto, bool) and detto >= serve
+
+
+def nuovi_rifiutati(stato: dict | None = None) -> bool:
+    """Vero se la persona ha detto no ai soli dati aggiunti con questa promessa (`arturo telemetria nuovi-no`, 22/12/2026)."""
+    return (stato if stato is not None else leggi_stato()).get("nuovi_no") == PROMESSA
 
 
 def perche_spenta(stato: dict | None = None):
@@ -1398,6 +1412,8 @@ def dimentica() -> tuple:
                 f.unlink()
             except OSError:
                 pass
+        import persona  # noqa: PLC0415 - persona importa questo modulo. Il server ha cancellato anche nome ed email
+        persona.dimenticata()
     return status, r
 
 
@@ -1607,11 +1623,15 @@ def avvio() -> int:
             print(sportello)
         # Il contatto (10/11/2026): la domanda una volta per installazione, anche a telemetria spenta, perché il
         # contatto parte solo con le segnalazioni. Telemetria non legge il contatto: solo se la domanda ha risposta.
+        mai = False  # la persona ha tolto il riquadro delle domande per sempre (22/12/2026, #7749)
         try:
             import contatto as _contatto
+            mai = _contatto.mai_piu()
             domanda = _contatto.riga_avvio()
             if domanda:
                 print(domanda)
+            import persona as _persona
+            _persona.riprendi()
         except Exception:  # noqa: BLE001 - l'avvio non si ferma per la domanda del contatto
             pass
         stato = leggi_stato()
@@ -1626,7 +1646,7 @@ def avvio() -> int:
         da_leggere = stato.get("avviso_promessa") != PROMESSA
         risposta = risposta_setup()
         ferma = senza_si(leggi_stato().get("risposta"))
-        if ferma and not senza_persona and _da_richiedere(stato):
+        if ferma and not senza_persona and not mai and _da_richiedere(stato):
             ultima = bool(stato.get("domanda_senza_si"))
             print("TELEMETRIA: questa persona ha fatto /setup prima che Arturo scrivesse la risposta sui dati d'uso, quindi un suo sì non c'è. Da "
                   "questa versione gli eventi restano sul suo computer finché non risponde. "
@@ -1644,10 +1664,10 @@ def avvio() -> int:
                      "completo: docs/privacy.md. ")
             if stato.get("avviso"):
                 testo += "Cosa esce è cambiato da quando l'ha letto. "
-            if risposta and not accettata("attiva", stato):
-                # Chi ha già risposto passa di qui una volta per promessa. Il no non si registra: i dati nuovi restano fermi da soli.
+            if risposta and not mai and not accettata("attiva", stato) and not nuovi_rifiutati(stato):
+                # Chi ha già risposto passa di qui una volta per promessa. Il no si registra: il riquadro non rifà la domanda.
                 testo += (f'Chiedi alla persona, una volta e con queste parole: "{DOMANDA_NUOVA}" Solo con un sì lancia: {comando_arturo()} telemetria '
-                          f"accendi. Con un no, o senza risposta, non lanciare niente. Se vuole spegnere tutto: {comando_arturo()} telemetria spegni")
+                          f"accendi. Con un no: {comando_arturo()} telemetria nuovi-no. Senza risposta non lanciare niente. Se vuole spegnere tutto: {comando_arturo()} telemetria spegni")
             else:
                 testo += ("Dillo alla persona una volta, in due righe, con il perché: con questi dati Arturo corregge ogni settimana i punti dove le "
                           f"persone si bloccano. Si spegne con: {comando_arturo()} telemetria spegni")
@@ -1789,13 +1809,22 @@ def main(argv: list) -> int:
                 f.unlink()
             except OSError:
                 pass
+        try:
+            import persona  # noqa: PLC0415
+            persona.togli_se_dato()  # il nome serve solo accanto agli eventi (22/12/2026, #7749)
+        except Exception:  # noqa: BLE001 - lo spegnimento vale anche se questo non riesce
+            pass
         print("Telemetria spenta, coda svuotata. Per riaccenderla: arturo telemetria accendi\n"
               "/segnala continua a funzionare: con la telemetria spenta ogni segnalazione parte solo con il tuo sì.")
+        return 0
+    if comando == "nuovi-no" and not resto:
+        cambia_stato(lambda s: s.__setitem__("nuovi_no", PROMESSA))
+        print("Va bene: i due dati nuovi non partono, e la domanda non torna. Gli altri dati d'uso restano come prima.")
         return 0
     if comando == "accendi" and not resto:
         # Anche il sì alla domanda di /setup (FASE 0): da qui la coda parte (#6090). Vale per la promessa di questa versione.
         cambia_stato(lambda s: (s.update(spenta=False, risposta=f"{ts.oggi().isoformat()} accendi", promessa_accettata=PROMESSA),
-                                s.pop("attiva_giorno", None)))
+                                s.pop("attiva_giorno", None), s.pop("nuovi_no", None)))
         spenta = perche_spenta()
         print("Telemetria accesa. Comprende anche i giorni in cui scrivi a Claude e il tipo di computer: l'elenco sta in docs/privacy.md." + (f" Però resta spenta da {spenta}." if spenta else ""))
         return 0

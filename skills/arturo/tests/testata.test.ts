@@ -143,7 +143,7 @@ describe("l'invito alla roadmap", () => {
 type Registra = Parameters<Extract<Parameters<typeof test>[1], (...a: never[]) => unknown>>[1]
 
 function finto(on: Registra, file: Record<string, string>, scritti: Record<string, string>, posti: string[], git = true, messaggi: unknown[] = []) {
-  // Il mod arturo ha sei parti: qui si prova solo questa (ARTURO_PARTI, hooks/parti.ts).
+  // Il mod arturo ha più parti: qui si prova solo questa (ARTURO_PARTI, hooks/parti.ts).
   on('env.get', { name: 'ARTURO_PARTI' }, () => ({ value: 'testata' }))
   mock.env(on, { HOME: '/casa' })
   // Su Windows i percorsi arrivano con la barra rovesciata e il disco: lettura e scrittura si

@@ -18,7 +18,8 @@ segnalazioni: la reinstallazione riporta data/ intera.
 
     arturo contatto                                  il contatto salvato, o che non c'è
     arturo contatto imposta --email E [--nome N]     lo salva (l'email è obbligatoria, il nome no)
-    arturo contatto togli                            lo cancella da questo computer, e ti toglie dagli aggiornamenti
+    arturo contatto togli                            lo cancella da questo computer, e ti toglie dagli aggiornamenti e
+                                                     dal nome legato all'installazione (arturo persona)
     arturo contatto no                               niente contatto per le segnalazioni: la domanda non torna
     arturo contatto testo                            il testo della domanda, da far leggere alla persona
     arturo contatto chiesto                          esce 0 se la domanda ha già una risposta, 3 se no
@@ -136,14 +137,43 @@ def imposta(nome: str, email: str) -> str:
 
 def togli() -> str:
     """Nome ed email se ne vanno dal file, e la persona esce anche dagli aggiornamenti: l'esito di aggiornamenti_no.
-    Restano le sole date del no, così le domande non tornano."""
+    Restano le sole date del no, così le domande non tornano. Dal 22/12/2026 (#7749) se ne va anche il nome legato
+    all'installazione, se c'era: di quello conta l'esito quando gli aggiornamenti sono a posto."""
+    import persona  # noqa: PLC0415 - persona importa questo modulo
     rifiuta()
-    return aggiornamenti_no()
+    nome = persona.togli() if persona.leggi().get("id") else "fatto"
+    esito = aggiornamenti_no()
+    return nome if esito == "fatto" else esito
 
 
 def rifiuta() -> None:
     nuovi = {"rifiutato": ts.oggi().isoformat(), "consenso": CONSENSO}
     _cambia(lambda dati: _con_aggiornamenti(dati, nuovi))
+
+
+# --- il riquadro delle domande (22/12/2026, #7749): la scelta sta qui perché la legge anche riga_avvio ---
+
+def file_domande() -> Path:
+    return radice_orsa() / "data" / "domande.json"
+
+
+def scelta_domande() -> dict:
+    """{"dopo": giorno} o {"mai": giorno}, come li scrive `arturo domande`. {} se il file manca o è rotto."""
+    try:
+        dati = json.loads(file_domande().read_text(encoding="utf-8"))
+    except (OSError, ValueError, UnicodeDecodeError):
+        return {}
+    return dati if isinstance(dati, dict) else {}
+
+
+def segna_scelta(dati: dict) -> None:
+    with ts.Lucchetto(file_domande()):
+        ts.scrivi_json_atomico(file_domande(), dati)
+
+
+def mai_piu() -> bool:
+    """La persona ha tolto il riquadro per sempre: non le si rifanno le stesse domande nemmeno all'avvio."""
+    return isinstance(scelta_domande().get("mai"), str)
 
 
 # --- gli aggiornamenti per email (14/12/2026, #7547) ------------------------------------------------
@@ -260,6 +290,8 @@ def riga_avvio() -> str:
         except OSError:
             pass
     righe, segni = [], {}
+    if mai_piu():
+        return ""
     if not chiesto() and not isinstance(dati.get("avvisato"), str):
         righe.append(riga_domanda())
         segni["avvisato"] = ts.oggi().isoformat()
@@ -299,7 +331,7 @@ def stato_aggiornamenti() -> str:
 NON_TOLTO = "Il server non ha accettato la cancellazione: scrivi all'indirizzo che trovi in testa a https://github.com/stellakamikaze/arturo/blob/main/docs/privacy.md e ti tolgono a mano."
 
 
-def _opzioni(resto: list):
+def _opzioni(resto: list, aiuto: str = ""):
     """{"--nome", "--email"} da una riga di comando, o None dopo aver detto cosa non va."""
     opz, i = {}, 0
     while i < len(resto):
@@ -312,7 +344,7 @@ def _opzioni(resto: list):
             opz[chiave] = resto[i + 1]
             i += 2
         else:
-            print(f"Errore: opzione sconosciuta o senza valore: \"{chiave}\"\n\n{AIUTO}", file=sys.stderr)
+            print(f"Errore: opzione sconosciuta o senza valore: \"{chiave}\"\n\n{aiuto or AIUTO}", file=sys.stderr)
             return None
     return opz
 
@@ -378,6 +410,9 @@ def main(argv: list) -> int:
         esito = togli()
         print("Contatto tolto da questo computer. Le segnalazioni già partite lo tengono sul server: "
               "si cancella col ritiro della segnalazione (arturo segnala ritira N).\n" + stato_aggiornamenti())
+        import persona  # noqa: PLC0415
+        if persona.leggi():
+            print(persona.descrizione())
         return 1 if esito == "rifiutato" else 0
     if comando == "no" and not resto:
         rifiuta()

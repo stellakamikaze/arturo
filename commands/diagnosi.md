@@ -109,7 +109,7 @@ settings decidono se Claude Code carica i mod da `~/.claude/skills`:
   l'elenco non contiene `{"source": "skills-dir"}`;
 - `{"source": "skills-dir"}` dentro `blockedMarketplaces` li spegne tutti.
 
-Il mod è uno solo, con sei parti: spento il mod, la persona perde il pannello **e la redazione dei
+Il mod è uno solo, con sette parti: spento il mod, la persona perde il pannello **e la redazione dei
 segreti**, e Claude torna a leggere in chiaro un token stampato da un comando. Se va spento qualcosa,
 si spegne la sola parte in `~/.claude/arturo/parti.json`, per esempio `{"spente": ["dafare"]}`, e vale
 dalla sessione dopo. Se il pannello manca e il mod è caricato, guarda se `dafare` sta in quel file.

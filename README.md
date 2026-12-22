@@ -186,6 +186,7 @@ Con Arturo installato, dal tuo computer escono sei cose. Tutto il resto resta su
 | Le segnalazioni: un testo che Claude scrive quando qualcosa di Arturo si inceppa, senza nomi né contenuti del tuo lavoro. Claude ti dice subito cosa è partito e come ritirarlo | chi mantiene Arturo | chiedi a Claude "manda le segnalazioni solo dopo il mio sì" (`arturo segnalazioni manuali`) |
 | Il controllo degli aggiornamenti: una richiesta a GitHub, senza dati tuoi | GitHub | `arturo aggiornamenti manuali` ferma l'installazione automatica; il controllo resta |
 | Il tuo nome e la tua email, solo se li dai in `/setup`. Partono con le segnalazioni | chi mantiene Arturo | `arturo contatto` li mostra e li toglie |
+| Il tuo nome e la tua email accanto all'id di questa installazione, solo se dici sì alla domanda "chi sei". Servono a scriverti se Arturo smette di aggiornarsi | chi mantiene Arturo | `arturo persona no` li toglie, anche dal server |
 | La tua email, solo se dici sì agli aggiornamenti di Arturo per email. È un sì a parte da quello per le segnalazioni | chi mantiene Arturo | `arturo contatto aggiornamenti no` la toglie anche dal server |
 
 Per vedere gli eventi che partono, chiedi a Claude "mostrami la telemetria di Arturo" (`arturo telemetria mostra`). L'elenco completo degli eventi, chi tiene i dati, per quanto tempo e come farli cancellare stanno in [`docs/privacy.md`](docs/privacy.md). Le condizioni che non dipendono da Arturo stanno in [Cosa non è neutro](#cosa-non-è-neutro).

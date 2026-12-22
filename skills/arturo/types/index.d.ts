@@ -1,5 +1,5 @@
-// I tipi delle parti del mod arturo che tengono valori in $.state: cache-fredda, dafare, testata.
-// Un mod solo ha un solo contratto: le chiavi delle tre parti stanno sotto 'arturo' e non si ripetono.
+// I tipi delle parti del mod arturo che tengono valori in $.state: cache-fredda, dafare, domande, testata.
+// Un mod solo ha un solo contratto: le chiavi delle quattro parti stanno sotto 'arturo' e non si ripetono.
 
 // --- cache-fredda ---
 // Cache del prompt della sessione principale: ultimo contatto col modello, token da riscrivere, durata.
@@ -86,6 +86,11 @@ export type Annullabile = { argv: string[]; descrizione: string; id: number }
 // L'ultima risposta a un tasto: una riga sotto il titolo del pannello.
 export type Esito = { testo: string; ok: boolean }
 
+// --- domande ---
+// `arturo domande --json` (vista in bin/domande.py): le domande senza risposta, e l'email già data per un'altra cosa.
+export type Domanda = { id: string; titolo: string; testo: string; email: boolean }
+export type Domande = { mostra: boolean; email: string; nome: string; domande: Domanda[] }
+
 // --- testata ---
 // La deriva come la scrive hooks/deriva.py in ~/.claude/cache/deriva.json a ogni avvio.
 export type Deriva = {
@@ -154,6 +159,10 @@ declare module 'claude-code' {
       annullabili: Annullabile[]
       python: string[] | null
       barraNascosta: boolean
+      // domande
+      domande: Domande | null
+      domandePasso: 'domanda' | 'email'
+      domandeEsito: string
       // testata
       ultima: Testata | null
       blocco: Blocco | null
