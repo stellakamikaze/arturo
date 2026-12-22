@@ -64,6 +64,8 @@ class Lab:
         self.finti = self.tmp / "finti"
         self.scrivi(self.finti / "gh", "#!/bin/sh\necho PRIVATE\n").chmod(0o755)
         self.scrivi(self.finti / "claude", "#!/bin/sh\necho '[]'\n").chmod(0o755)
+        # Il validate vuole un controllo che ci sia ovunque: sui computer di GitHub ruff e pytest non sono installati.
+        self.scrivi(self.finti / "ruff", "#!/bin/sh\n[ \"$1\" = --version ] && exit 0\necho 'conta.py: errore di sintassi'\nexit 1\n").chmod(0o755)
         self.sessioni = self.tmp / "cc" / "sessions"
         self.sessioni.mkdir(parents=True)
         self.libro = self.home / "Documents" / "ClaudeCode" / "libro"
