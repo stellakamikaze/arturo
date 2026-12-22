@@ -141,15 +141,17 @@ export function archivio(db, { interne = [] } = {}) {
       filtri = null;
       const n = await db.prepare("SELECT COUNT(*) AS n FROM eventi WHERE installazione = ?").bind(installazione).first();
       const s = await db.prepare("SELECT id FROM segnalazioni WHERE installazione = ? ORDER BY id").bind(installazione).all();
+      const v = await db.prepare("SELECT COUNT(*) AS n FROM volta_giorni WHERE installazione = ?").bind(installazione).first();
       await db.batch([
         db.prepare(`INSERT OR IGNORE INTO contatori (giorno, chiave, n)
           SELECT ?, 'copie:' || id, 1 FROM segnalazioni WHERE installazione = ?`).bind(giorno, installazione),
         db.prepare("DELETE FROM eventi WHERE installazione = ?").bind(installazione),
         db.prepare("DELETE FROM segnalazioni WHERE installazione = ?").bind(installazione),
         db.prepare("DELETE FROM persone WHERE installazione = ?").bind(installazione),
+        db.prepare("DELETE FROM volta_giorni WHERE installazione = ?").bind(installazione),
         db.prepare("DELETE FROM contatori WHERE instr(chiave, ':') > 0 AND substr(chiave, instr(chiave, ':') + 1) = ?").bind(installazione),
       ]);
-      return { eventi: n ? n.n : 0, segnalazioni: (s.results || []).map((r) => r.id) };
+      return { eventi: n ? n.n : 0, segnalazioni: (s.results || []).map((r) => r.id), volta: v ? v.n : 0 };
     },
     // Le segnalazioni cancellate con dimentica() di cui chi mantiene Arturo non ha ancora ricevuto i numeri (#7544, T08).
     async copieDaTogliere() {
@@ -603,11 +605,35 @@ export function archivio(db, { interne = [] } = {}) {
     async persone() {
       return (await db.prepare("SELECT installazione, giorno, nome, email FROM persone").all()).results || [];
     },
+    // Volta (22/12/2026, #7503): una tabella sua, che nessuna query di Arturo legge.
+    async voltaNuova(installazione) {
+      return !(await db.prepare("SELECT 1 AS x FROM volta_giorni WHERE installazione = ? LIMIT 1").bind(installazione).first());
+    },
+    // Lo stesso giorno due volte riscrive la riga. Resta il primo giorno di arrivo: un reinvio non fa sembrare un id visto in più giorni.
+    async scriviVolta(r, ricevuto) {
+      await db.prepare(
+        `INSERT INTO volta_giorni (installazione, giorno, ricevuto_giorno, consenso, app, mod, sistema, arturo, gesti, funzioni)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (installazione, giorno) DO UPDATE SET consenso = excluded.consenso, app = excluded.app,
+         mod = excluded.mod, sistema = excluded.sistema, arturo = excluded.arturo, gesti = excluded.gesti, funzioni = excluded.funzioni`)
+        .bind(r.installazione, r.giorno, ricevuto, r.consenso, r.app, r.mod, r.sistema, r.arturo, r.gesti, r.funzioni).run();
+    },
+    // Quello che serve a contaVolta() di logica.js: la nascita di ogni installazione e i giorni degli ultimi 58.
+    async usoVolta(al) {
+      const tutte = async (sql, ...v) => (await db.prepare(sql).bind(...v).all()).results || [];
+      return {
+        al, interne: fuori,
+        nate: await tutte(`SELECT installazione, MIN(giorno) AS prima, COUNT(DISTINCT ricevuto_giorno) AS ricevuti
+          FROM volta_giorni WHERE giorno <= ? GROUP BY installazione`, al),
+        righe: await tutte(`SELECT installazione, giorno, app, mod, sistema, arturo, funzioni FROM volta_giorni
+          WHERE giorno > ? AND giorno <= ? ORDER BY giorno`, giornoMeno(al, 58), al),
+      };
+    },
     // Cancella fino al giorno `fino` compreso: quello che compie 12 mesi oggi se ne va oggi (#7544, T11).
     async pulisci(fino) {
       filtri = null;
       await db.batch([
         db.prepare("DELETE FROM eventi WHERE giorno <= ?").bind(fino),
+        db.prepare("DELETE FROM volta_giorni WHERE giorno <= ?").bind(fino),
         db.prepare("DELETE FROM contatori WHERE giorno <= ?").bind(fino),
         // Le chiavi "una volta per installazione" (giorno 'sempre', come setup-fine:<id>) non hanno una data:
         // se ne vanno con l'ultimo evento della loro installazione, cioè dopo gli stessi 12 mesi (#3507).
