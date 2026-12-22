@@ -255,7 +255,9 @@ export function archivio(db, { interne = [] } = {}) {
          AND giorno <= ? GROUP BY installazione)`, al)).map((x) => [x.installazione, x.valore]));
       const esiti = await ultimi("evento = 'aggiorna'");
       const forme = await ultimi("evento = 'sessione' AND valore <> ''");
-      return fuori.map((x) => ({ ...x, esito: esiti.get(x.installazione) || "", forma: forme.get(x.installazione) || "" }));
+      const limite = new Date(Date.parse(`${al}T12:00:00Z`) - LIMITI.fermaAutomaticoGiorni * 86400000).toISOString().slice(0, 10);
+      return fuori.map((x) => ({ ...x, esito: esiti.get(x.installazione) || "", forma: forme.get(x.installazione) || "" }))
+        .filter((x) => x.esito !== "automatico" || x.dal <= limite);
     },
     // Le installazioni sbloccate (revisione del 22/11/2026, A7): avvisate come indietro negli ultimi 30 giorni (il contatore
     // indietro:<id> di avvisiIndietro), attive negli ultimi LIMITI.fermaGiorni giorni e non più indietro. Il loro task di

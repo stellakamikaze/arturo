@@ -267,6 +267,9 @@ export const LIMITI = {
   // Il riepilogo del lunedì guarda più indietro (#5640, 1/12/2026): un'installazione ferma che non lavora da più di
   // `fermaGiorni` giorni usciva dal riepilogo, e il ciclo del lunedì non la segnalava proprio quando serviva.
   fermaSettimanaGiorni: 30,
+  // Chi si aggiorna da solo ma apre Claude Code ogni 3-4 giorni resta sempre un rilascio indietro: il nuovo arriva alla
+  // chiusura, e si vede alla sessione dopo (22/12/2026, #6849). Se l'ultimo esito è "automatico" conta solo oltre tanti giorni.
+  fermaAutomaticoGiorni: 14,
   avvisoIndietroOgni: 7,
   avvisiIndietroPerGiorno: 5,
 };
