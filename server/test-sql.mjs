@@ -228,6 +228,19 @@ const casi = {
     assert.ok(testo.includes("clone, ultimo esito bloccato-modifiche"), `Q23 il riepilogo non dice perché è ferma: ${testo}`);
   },
   // Installazione nuova: vera solo finché dall'id non è arrivato niente (l'avviso Telegram parte una volta).
+  // Chi si aggiorna da solo e apre ogni 3 giorni è indietro di poco e non è fermo (22/12/2026, #6849): niente avviso. Dopo
+  // fermaAutomaticoGiorni senza installare, sì.
+  async Q27() {
+    const righe = [
+      ["2026-12-17", "anna0000", "sessione", "plugin", "v0.2.40"], ["2026-12-18", "anna0000", "sessione", "plugin", "v0.2.41"],
+      ["2026-12-18", "bice0000", "sessione", "plugin", "v0.2.41"], ["2026-12-19", "bice0000", "sessione", "plugin", "v0.2.41"],
+      ["2026-12-16", "sola0000", "aggiorna", "automatico", "v0.2.32"],
+      ["2026-12-18", "sola0000", "sessione", "plugin", "v0.2.40"], ["2026-12-21", "sola0000", "sessione", "plugin", "v0.2.40"],
+    ];
+    assert.deepEqual(await (await con(righe)).indietro("2026-12-21"), [], "Q27 chi si aggiorna da solo risulta fermo");
+    const dopo = await con([...righe, ["2027-01-02", "sola0000", "sessione", "plugin", "v0.2.40"]]);
+    assert.deepEqual((await dopo.indietro("2027-01-02")).map((x) => x.installazione), ["sola0000"], "Q27 un fermo vero dopo un automatico non si vede");
+  },
   async Q06() {
     const a = await con([["2026-10-12", "aaaaaaaa", "sessione"]]);
     assert.equal(await a.installazioneNuova("aaaaaaaa"), false, "Q06 un'installazione già vista risulta nuova");
