@@ -241,6 +241,17 @@ const casi = {
     const dopo = await con([...righe, ["2027-01-02", "sola0000", "sessione", "plugin", "v0.2.40"]]);
     assert.deepEqual((await dopo.indietro("2027-01-02")).map((x) => x.installazione), ["sola0000"], "Q27 un fermo vero dopo un automatico non si vede");
   },
+  // Una macchina di chi mantiene Arturo (INSTALLAZIONI_INTERNE) resta fra le ferme, ed è segnata (22/12/2026, #7382).
+  async Q28() {
+    const a = archivio(d1(), { interne: ["faaa0000"] });
+    for (const [giorno, installazione, versione] of [["2026-12-12", "anna0000", "v0.2.33"], ["2026-12-13", "anna0000", "v0.2.33"],
+      ["2026-12-12", "bice0000", "v0.2.33"], ["2026-12-13", "bice0000", "v0.2.33"], ["2026-12-10", "faaa0000", "v0.2.32"],
+      ["2026-12-11", "faaa0000", "v0.2.32"], ["2026-12-10", "altr0000", "v0.2.32"], ["2026-12-11", "altr0000", "v0.2.32"]])
+      await a.scriviEventi([{ giorno, installazione, versione, sistema: "Darwin", evento: "sessione", valore: "plugin" }], `${giorno}T10:00:00Z`);
+    const fuori = await a.indietro("2026-12-21", 30);
+    assert.deepEqual(fuori.map((x) => [x.installazione, x.interna === true]).sort(), [["altr0000", false], ["faaa0000", true]],
+      "Q28 una macchina interna ferma non è segnata, o lo è una esterna");
+  },
   async Q06() {
     const a = await con([["2026-10-12", "aaaaaaaa", "sessione"]]);
     assert.equal(await a.installazioneNuova("aaaaaaaa"), false, "Q06 un'installazione già vista risulta nuova");

@@ -58,10 +58,14 @@ function daFare({ indietro = [], banchi = [], deriva = [], config = [] }, giorno
   const righe = [];
   for (const x of indietro) {
     const giorni = giorno && x.dal ? Math.max(0, Math.round((Date.parse(`${giorno}T12:00:00Z`) - Date.parse(`${x.dal}T12:00:00Z`)) / 86400000)) : null;
+    // L'ultimo evento è di prima del rilascio che le manca: la macchina tace, e che sia ferma non si sa (22/12/2026, #7382).
+    const muta = Boolean(x.ultima && x.dal && x.ultima < x.dal);
     righe.push({ testo: `L'installazione di ${idCorto(x.installazione)} è ferma alla ${x.rilascio} dal ${breve(x.dal)}: serve un /aggiorna a mano per la ${x.nuovo}.`,
       task: task(chiaveIndietro(x.installazione), `Sbloccare l'aggiornamento di ${idCorto(x.installazione)}`,
-        { chi: "invio a terzi", note: `Ferma alla ${x.rilascio} dal ${x.dal}${giorni === null ? "" : ` (${giorni} giorni)`}, c'è la ${x.nuovo}, `
-          + `attiva il ${x.ultima}. Il primo passo è scrivere alla persona di lanciare /aggiorna a mano.` }) });
+        { chi: x.interna ? "Claude" : "invio a terzi", note: `Ferma alla ${x.rilascio} dal ${x.dal}${giorni === null ? "" : ` (${giorni} giorni)`}, c'è la ${x.nuovo}, `
+          + `attiva il ${x.ultima}. ${muta ? "Da allora non manda dati: può essersi aggiornata lo stesso. " : ""}${x.interna
+            ? "È una macchina di chi mantiene Arturo: il primo passo è leggere lì la versione installata e telemetria.py stato."
+            : "Il primo passo è scrivere alla persona di lanciare /aggiorna a mano."}` }) });
   }
   for (const x of banchi) {
     righe.push({ testo: `Il banco ${x.valore} è rosso su ${idCorto(x.installazione)} (${x.versione}), dal ${breve(x.dal)}.`,
