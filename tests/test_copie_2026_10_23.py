@@ -212,7 +212,12 @@ def test_cp05(repo: Path) -> None:
     bash = shutil.which("bash")  # su Windows "bash" nudo è quello di WSL
     righe = [(f.name, m.group(0)) for f in [*sorted((repo / "commands").glob("*.md")), *sorted((repo / "shared").glob("*.md"))]
              for m in TR_SED.finditer(f.read_text(encoding="utf-8"))]
-    assert len(righe) >= 3, f"CP05 trovate solo {len(righe)} righe tr | sed nei comandi: l'estrazione si è rotta"
+    # Dal 22/12/2026 (#7750) /fine non ha più le sue due copie: lo slug lo prende da contesto.py, in bin/chiusura.py. Resta
+    # la riga per un progetto nuovo, in shared/inizio-casi.md.
+    chiusura = repo / "bin" / "chiusura.py"
+    testo = chiusura.read_text(encoding="utf-8") if chiusura.is_file() else ""
+    assert "cx.identifica(nome)" in testo and not COPIA_SLUG.search(testo), "CP05 bin/chiusura.py ricalcola lo slug da solo"
+    assert "inizio-casi.md" in {f for f, _ in righe}, f"CP05 trovate solo {len(righe)} righe tr | sed nei comandi: l'estrazione si è rotta"
     for file, riga in righe:
         dati = [subprocess.run([bash, "-c", f"printf '%s' \"$1\" | {riga}", "_", n], capture_output=True, text=True,
                                encoding="utf-8", env={**os.environ, "LC_ALL": "C"}, timeout=30).stdout.strip()
