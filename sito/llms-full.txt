@@ -907,7 +907,7 @@ Questa parte vale solo quando hai installato Arturo. Niente parte prima che `/se
 
 Con gli eventi parte un codice casuale creato da Arturo, l'id, sempre lo stesso per la tua installazione. Chi mantiene Arturo non sa a chi appartiene, ma può saperlo se glielo dici tu: per questo non sono dati anonimi. Partono anche la versione di Arturo, la sua forma (plugin o copia del repository), il sistema operativo e la data dell'evento, senza l'ora.
 
-Non escono mai: i tuoi prompt, le risposte di Claude, il contenuto dei tuoi file, i percorsi del tuo computer. Il tuo nome e la tua email escono solo se li dai tu per le segnalazioni, come dice la voce qui sotto.
+Non escono mai: i tuoi prompt, le risposte di Claude, il contenuto dei tuoi file, i percorsi del tuo computer. Il tuo nome e la tua email escono solo se li dai tu, per le segnalazioni o per ricevere gli aggiornamenti, come dicono le due voci qui sotto.
 
 Il server tiene gli eventi 12 mesi e non salva l'indirizzo IP. Chi mantiene Arturo li legge ogni mattina e ogni lunedì per decidere cosa correggere.
 
@@ -940,6 +940,19 @@ Il testo lo scrive Claude e racconta il guasto di Arturo, senza nomi di persone 
 
 La base giuridica delle segnalazioni che partono da sole è il legittimo interesse (art. 6, par. 1, lett. f GDPR) di chi mantiene Arturo a sapere dei guasti per correggerli: per questo il testo passa dalla pulizia, sai subito cosa è partito e puoi opporti con `arturo segnalazioni manuali`. Per il nome e l'email la base è il tuo consenso (lett. a): li dai tu, e lo ritiri con `arturo contatto togli`.
 
+## Gli aggiornamenti per email
+
+Li ricevi solo se dici sì, e smetti di riceverli quando vuoi col link in fondo a ogni email.
+
+Arturo ti chiede se vuoi sapere per email cosa cambia. Se dici sì, il tuo indirizzo e, se lo dai, il nome vanno in un elenco sul server di Arturo, senza l'id della tua installazione. Da lì passano a **Ghost**, il programma con cui Federico pubblica stellakamikaze.org dal suo server. Quando parte un'email la consegna **Mailgun**, un servizio di invio, dalla sua regione europea.
+
+- **Ghost e Mailgun registrano** se ogni email è arrivata, è stata respinta o è stata segnalata come spam. Se premi un pulsante di parere in fondo all'email, Ghost salva anche la risposta.
+- **Aperture e clic non si contano:** Ghost non registra se apri un'email né quali link apri.
+- **Per toglierti** usa il link in fondo a un'email, oppure `arturo contatto aggiornamenti no`. Una volta a settimana, di solito la domenica, il server di Arturo e Ghost confrontano i loro elenchi. Col link smetti subito di ricevere le email, e il server di Arturo cancella il tuo indirizzo a quel confronto. Col comando il server di Arturo ti cancella subito e Ghost ti toglie al confronto: fino ad allora può arrivarti ancora un'email.
+- **Quanto resta:** nel registro degli invii di Ghost restano il tuo indirizzo, il nome e l'esito di ogni email ricevuta, finché non chiedi di cancellarli. Mailgun dichiara di tenere il testo delle email fino a 7 giorni e i dati di consegna per 30. Se il tuo indirizzo respinge un'email, o se la segnali come spam, Mailgun mette l'indirizzo in un elenco di blocco, perché non riceva altro. Ci resta finché chi mantiene Arturo non lo toglie.
+
+La base giuridica è il tuo consenso (art. 6, par. 1, lett. a GDPR), separato da quello per le segnalazioni. Il dettaglio sta nella [pagina privacy del repository](https://github.com/stellakamikaze/arturo/blob/main/docs/privacy.md#come-partono-gli-aggiornamenti-per-email).
+
 ## Le copie fuori dal database
 
 Gli avvisi che arrivano a Federico restano su Telegram, in Gmail e nel suo elenco dei task.
@@ -952,11 +965,12 @@ Siccome stanno fuori dal database, non le raggiungono né la cancellazione autom
 
 ## Gli altri servizi
 
-Quattro società trattano una parte dei dati, anche fuori dall'Unione Europea.
+Cinque società trattano una parte dei dati, anche fuori dall'Unione Europea.
 
 - **GitHub** ospita il codice di Arturo. Quando apri il repository o scarichi Arturo, parli con GitHub.
 - **Cloudflare** consegna le pagine del sito e ospita il server e il database di Arturo. È una società degli Stati Uniti e aderisce al Data Privacy Framework fra Unione Europea e Stati Uniti, che la Commissione europea considera una garanzia adeguata.
 - **Google** riceve in Gmail le email di avviso per Federico. Anche Google aderisce al Data Privacy Framework.
+- **Mailgun** consegna gli [aggiornamenti per email](https://arturo.stellakamikaze.org/privacy/#aggiornamenti). Fa parte del gruppo svedese Sinch. Dichiara di trattare e conservare nella regione europea i messaggi, i registri di consegna e gli elenchi di blocco. Del gruppo fa parte anche una società degli Stati Uniti, Mailgun Technologies, che dichiara di aderire al Data Privacy Framework.
 - **Telegram** riceve i messaggi di avviso per Federico. Telegram Messenger Inc. ha sede fuori dallo Spazio economico europeo, in un paese senza una decisione di adeguatezza. Dichiara di conservare nei Paesi Bassi i dati di chi si è registrato dall'Europa e di passarli alle altre società del gruppo con le clausole contrattuali standard della Commissione europea.
 
 Che cosa arriva su Gmail e su Telegram lo dice la voce [Le copie fuori dal database](https://arturo.stellakamikaze.org/privacy/#copie): mai il testo di un messaggio, la tua email o l'id completo.
@@ -965,11 +979,11 @@ Che cosa arriva su Gmail e su Telegram lo dice la voce [Le copie fuori dal datab
 
 Per vedere o far cancellare i tuoi dati, scrivi a Federico.
 
-Arturo è un progetto di Federico Nejrotti, che è il titolare del trattamento dei dati di questa pagina. Hai il diritto di vedere i tuoi dati, di farli correggere o cancellare, di chiederne la limitazione e di opporti al loro uso. Per sapere cosa c'è su di te, o per far cancellare un messaggio, il nome e l'email che hai dato per le segnalazioni, gli eventi della tua installazione o una delle copie fuori dal database, scrivi a [federico@stellakamikaze.org](mailto:federico@stellakamikaze.org). Per gli eventi di Arturo serve l'id che ti mostra `arturo telemetria mostra`, per una segnalazione il suo numero.
+Arturo è un progetto di Federico Nejrotti, che è il titolare del trattamento dei dati di questa pagina. Hai il diritto di vedere i tuoi dati, di farli correggere o cancellare, di chiederne la limitazione e di opporti al loro uso. Per sapere cosa c'è su di te, o per far cancellare un messaggio, il nome e l'email che hai dato per le segnalazioni o per gli aggiornamenti, gli eventi della tua installazione o una delle copie fuori dal database, scrivi a [federico@stellakamikaze.org](mailto:federico@stellakamikaze.org). Per gli eventi di Arturo serve l'id che ti mostra `arturo telemetria mostra`, per una segnalazione il suo numero.
 
 Se la risposta non ti basta, puoi rivolgerti al Garante per la protezione dei dati personali ([garanteprivacy.it](https://www.garanteprivacy.it/)).
 
-Pagina aggiornata il 21 novembre 2026. Se cambia cosa esce, cambia anche questa pagina, e Arturo te lo dice alla prima sessione.
+Pagina aggiornata il 22 dicembre 2026. Se cambia cosa esce, cambia anche questa pagina, e Arturo te lo dice alla prima sessione.
 
 ---
 
@@ -979,27 +993,35 @@ URL: https://arturo.stellakamikaze.org/en/
 
 [Skip to content](https://arturo.stellakamikaze.org/en/#contenuto)
 
-# Arturo, a Claude Code harness in Italian
+# AI lacks the memory of your work. Arturo builds it with you.
 
-Arturo brings AI inside your work. It is a harness for Claude Code, made for people who already use AI in chat and have never opened a terminal. It is free and open source, and it speaks Italian.
+Claude, ChatGPT and Gemini already answer well. With every new conversation, though, the work starts over: documents to find again, decisions to explain again. Arturo keeps them in files on your computer and picks up from there. It is free and open source, it speaks Italian, and it works inside Claude Code, Anthropic's program that acts on the files on your computer.
 
-## What it is
+## How Arturo works
 
-Claude Code is Anthropic's AI that works on the files on your computer: it reads and writes documents, runs commands and picks up the work where you left it ([official documentation](https://code.claude.com/docs/en/overview)). Handing your computer to an AI without rules is a bad idea. Arturo is the harness: the rules, commands and automations that guide Claude Code while it works. The [README](https://github.com/stellakamikaze/arturo) counts 23 guards and automations, 11 slash commands, 8 subagents and 7 skills. The guards stop Claude before actions that cannot be undone, such as deleting a folder, sending a message or committing a password, and ask you first.
+**Each day starts from the day before.** At the end of the day, with `/fine`, Arturo writes down the decisions taken, the open questions and the next step. The morning after, with `/inizio`, it reads them again, and the work resumes where it stopped.
 
-## Who it is for
+**The memory belongs to the person doing the work.** Documents, decisions and notes are files on your computer. You order them as you like, hand them to a colleague, and keep them when you change service. What Claude reads goes through Anthropic, as it does in chat.
 
-Your craft comes before the code. I'm a writer, not a programmer, and I moved from the chat window to the terminal for two reasons. In a chat I did the collecting: I opened the files, copied the parts I needed, pasted them in and carried the answer back into a document. Claude Code works inside my folders, so it fetches notes, transcripts and spreadsheets on its own, compares them and writes the result to a file. The other reason is continuity. When I close a session, Arturo leaves a summary with what's left to do, and the next morning the work picks up from there.
+**The AI works where the documents are.** In a chat you collect the material, paste it in and carry the result back by hand. Inside Claude Code the AI opens the folders, compares the sources and writes to a file ([official documentation](https://code.claude.com/docs/en/overview)).
 
-Anthropic saw the same use grow across Claude Code sessions. Between October 2025 and April 2026, writing and data analysis roughly doubled, from about 10% to 20% of sessions, and people outside software reached verified success in about 26% of their sessions, against 30% for software occupations. The gap is four points, and according to the study knowing your field matters more than knowing how to code. The [study](https://www.anthropic.com/research/claude-code-expertise) concludes that what happens on Claude Code may be a preview of where knowledge work is headed. Two people who don't work for Anthropic reach a similar conclusion. Simon Willison, an independent programmer who has written about these tools for years, wrote that Claude Code [is poorly named](https://simonwillison.net/2025/Oct/16/claude-skills/), because it is a tool for general computer automation and not only for writing code. Ethan Mollick, who studies AI at work at Wharton, points to [the same reason](https://www.oneusefulthing.org/p/claude-code-and-what-comes-next) I found: Claude Code is powerful because it works on your computer and your files, and it is useful to knowledge workers of all types, even though it is built for programmers. That is why I built Arturo, which sets Claude Code up for people who don't code.
+**The craft comes before the tool.** I believe a good result depends first on the competence of the person working: someone who writes, photographs, teaches, runs a festival or keeps an archive. Arturo is built on six families of trades: writing (journalism, advertising, publishing), images (art direction, photography, design), teaching and research, production (events, festivals, culture), consulting and analysis, archives and curation.
+
+**Habits become tools.** Arturo notices the jobs that come back every week and proposes to automate them, naming the days it saw them. A correction asked for on three different days can become a rule. Every proposal waits for a yes, and after a no it does not come back. Your own rules and skills live in a separate layer, the Orsa, that updates never touch.
+
+**There is an archive in your old conversations.** Part of the work is already written in ChatGPT, Claude.ai or Gemini. From the export of your chats Arturo builds an index of your jobs, and keeps only the ones you approve. It is a recent feature, and I am trying it on the first real exports.
+
+**Arturo asks before it acts.** Handing your computer to an algorithm calls for caution. Before deleting a folder, sending an email or uploading a file to a site, Arturo stops and asks for confirmation. The final reading, before the yes, is yours.
+
+Arturo is for people who already use ChatGPT or Claude in chat, mostly for writing, research and keeping documents in order, and want the AI to work inside their folders without having to learn the terminal. It speaks Italian: its commands, guard messages, setup and documentation are in Italian, and staying in Italian is one of the project's commitments. This is its only page in English.
+
+## What the evidence says
+
+I'm a writer, not a programmer. Anthropic saw the same kind of use grow across Claude Code sessions. Between October 2025 and April 2026, writing and data analysis roughly doubled, from about 10% to 20% of sessions, and people outside software reached verified success in about 26% of their sessions, against 30% for software occupations. The gap is four points, and according to the study knowing your field matters more than knowing how to code. The [study](https://www.anthropic.com/research/claude-code-expertise) concludes that what happens on Claude Code may be a preview of where knowledge work is headed. Two people who don't work for Anthropic reach a similar conclusion. Simon Willison, an independent programmer who has written about these tools for years, wrote that Claude Code [is poorly named](https://simonwillison.net/2025/Oct/16/claude-skills/), because it is a tool for general computer automation and not only for writing code. Ethan Mollick, who studies AI at work at Wharton, points to [the same reason](https://www.oneusefulthing.org/p/claude-code-and-what-comes-next) I found: Claude Code is powerful because it works on your computer and your files, and it is useful to knowledge workers of all types, even though it is built for programmers. That is why I built Arturo, which sets Claude Code up for people who don't code.
 
 Independent evidence also shows where AI gets things wrong. In a 2023 [experiment](https://www.oneusefulthing.org/p/centaurs-and-cyborgs-on-the-jagged) by Harvard and Boston Consulting Group with 758 consultants, those using GPT-4 on tasks within the AI's reach finished 12.2% more of them, 25.1% faster and at 40% higher quality; on a task built to fall outside it, those using AI got the right answer 60 to 70% of the time, against 84% for those working without it. A Microsoft Research [study](https://www.microsoft.com/en-us/research/publication/the-impact-of-generative-ai-on-critical-thinking-self-reported-reductions-in-cognitive-effort-and-confidence-effects-from-a-survey-of-knowledge-workers/) of 319 knowledge workers found that knowledge workers with higher confidence in AI report using less critical thinking. And Willison warns that an agent that reads your private data, meets text written by others and can communicate externally [can be used to steal it](https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/), because that text can carry instructions the agent follows as if they came from you.
 
 Arturo answers these risks in two different ways. Against data theft it has rules that ask for a yes before any step that can't be undone, such as deleting a folder or sending a message; the same check for web pages that carry data out is still being built. Against a wrong answer accepted on trust no rule is enough: the person doing the work checks the result, which is why knowing your field matters, as Anthropic's study also says.
-
-Arturo is for people who already use ChatGPT or Claude in chat, mostly for writing, research and keeping documents in order, and want the AI to work inside their folders without having to learn the terminal. It speaks Italian: its commands, guard messages, setup and documentation are in Italian, and staying in Italian is one of the project's commitments. This is its only page in English.
-
-Arturo maps knowledge work into six families: writing (journalism, advertising, publishing), images (art direction, photography, design), teaching and research, production (events, festivals, culture), consulting and analysis, archives and curation. Your own rules and skills live in a separate layer, the Orsa, that updates never touch. It also builds a work index from the chats you export from ChatGPT, Claude.ai or Gemini, asks a short daily question in the first weeks, and makes proposals that can be a summary document or a local web page shaped on your trade.
 
 ## How to install
 
@@ -1011,7 +1033,9 @@ Installa Arturo: https://arturo.stellakamikaze.org/inizia/
 
 Claude reads the linked page, downloads Arturo's install script, compares it with the copy on GitHub and runs it after you say yes. Then type `/exit`, `claude` and `/setup`. The [full install section](https://arturo.stellakamikaze.org/#installa) is in Italian, and the code is on [GitHub](https://github.com/stellakamikaze/arturo).
 
-Before you start: Claude Code is a paid service, and what you write goes through Anthropic's servers. Arturo sends usage events from a closed list to its maintainer, on by default and never your texts or files; `python3 ~/.claude/bin/arturo telemetria spegni` turns them off. Arturo is maintained by one person, Federico Nejrotti.
+Before you start: Claude Code is a paid service, and what you write goes through Anthropic's servers. Arturo sends usage events from a closed list to its maintainer only after you say yes when `/setup` asks, and never your texts or files; `python3 ~/.claude/bin/arturo telemetria spegni` turns them off.
+
+Arturo has limits. It is maintained by one person, Federico Nejrotti, its checks can be wrong, and Claude Code is a paid service run by a private company. I think this should be said before you install it.
 
 ## Questions.
 
