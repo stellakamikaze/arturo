@@ -24,7 +24,7 @@ Arturo è un harness per Claude Code: guardie di sicurezza, sessioni che si apro
 
 ## Positioning
 
-Estratto da una configurazione usata ogni giorno in produzione, igienizzato. Bene comune prima, contatti come effetto (decisione del 16/9/2026). Dice apertamente cosa non è neutro: Claude Code è un servizio a pagamento di un'azienda privata, ogni aggiornamento è codice di altri che gira sul tuo computer, e Arturo manda dati d'uso a chi lo mantiene, accesi di default.
+Estratto da una configurazione usata ogni giorno in produzione, igienizzato. Bene comune prima, contatti come effetto (decisione del 16/9/2026). Dice apertamente cosa non è neutro: Claude Code è un servizio a pagamento di un'azienda privata, ogni aggiornamento è codice di altri che gira sul tuo computer, e Arturo manda dati d'uso a chi lo mantiene, se dici sì.
 
 ## Operating Context
 
@@ -33,8 +33,8 @@ Terminale e Claude Code. Installazione ufficiale (dal 1/11/2026): la persona ins
 ## Capabilities and Constraints
 
 - 23 guardie e automazioni, 11 comandi, 8 agenti, 7 skill (README di dev al 4/11/2026: vanno riletti dal README prima di citarli). Lo strato delle organizzazioni, il percorso a tappe, `/progetto`, `/discovery` e `/write-plan` sono usciti il 16/10/2026: lo strato torna più avanti, rifatto.
-- Impegni del README: repository pubblico e MIT, aggiornamenti automatici solo con rilasci firmati e spegnibili (`arturo aggiornamenti manuali`), telemetria minima accesa di default con il perché, Arturo in italiano, stop dichiarato.
-- La telemetria è centrale nel racconto: Arturo impara da come lo usi. Accesa di default, si spegne con `arturo telemetria spegni`, `ARTURO_TELEMETRIA=0` o `DO_NOT_TRACK=1`. Escono solo eventi da un elenco chiuso con un id di installazione casuale e stabile (sulla pagina non si scrive che i dati sono senza nome: l'id resta lo stesso nel tempo), mai testi, file o nomi. La pagina dice cosa esce, cosa no, come si spegne e come i dati diventano correzioni.
+- Impegni del README: repository pubblico e MIT, aggiornamenti automatici solo con rilasci firmati e spegnibili (`arturo aggiornamenti manuali`), telemetria minima solo dopo un sì scritto, con il perché, Arturo in italiano, stop dichiarato.
+- La telemetria è centrale nel racconto: Arturo impara da come lo usi. Parte solo dopo un sì scritto (Federico, 22/12/2026), si spegne con `arturo telemetria spegni`, `ARTURO_TELEMETRIA=0` o `DO_NOT_TRACK=1`. Escono solo eventi da un elenco chiuso con un id di installazione casuale e stabile (sulla pagina non si scrive che i dati sono senza nome: l'id resta lo stesso nel tempo), mai testi, file o nomi. La pagina dice cosa esce, cosa no, come si spegne e come i dati diventano correzioni.
 - Firma solo "Progetto di Federico Nejrotti" (decisione del 15/10/2026). Nessuna cifra, nessun prezzo. L'affiancamento a pagamento non compare finché la sua forma non è decisa.
 - La pagina conta le visite con Plausible, ospitato da chi mantiene Arturo e servito dal dominio della landing (decisione di Federico, 15/10/2026: "implementa Plausible"). Niente cookie, niente tracker di terzi, nessun font da server esterni, e il piede lo dice. La telemetria riguarda Arturo sul computer di chi lo usa, non il sito.
 - La home porta gli articoli sull'IA di stellakamikaze.org e l'iscrizione alla sua newsletter (decisione di Federico, 15/10/2026). Il modulo di Ghost è copiato in `sito/vendor/`, non caricato da un CDN.

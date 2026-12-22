@@ -52,13 +52,13 @@ Il racconto per intero, in sette passi: https://arturo.stellakamikaze.org/#racco
 - Claude Code è un servizio a pagamento di Anthropic, un'azienda privata. Arturo è gratuito, Claude Code no.
 - Quello che scrivi passa dai server di Anthropic. Le guardie fermano segreti e credenziali, ma la conversazione esce dal tuo computer.
 - Un aggiornamento di Arturo è codice scritto da altri, e gira sul tuo computer.
-- Arturo manda eventi d'uso a chi lo mantiene, con la telemetria accesa di default; niente parte prima della risposta alla domanda di /setup.
+- Arturo manda eventi d'uso a chi lo mantiene solo dopo un sì scritto alla domanda di /setup; il silenzio non vale come un sì.
 
 ## Impegni
 
 1. Il repository resta pubblico e con licenza MIT. Non diventa privato e non viene cancellato.
 2. Arturo si aggiorna da solo alla chiusura della sessione, e installa solo i rilasci firmati con la chiave di chi lo mantiene. Gli aggiornamenti automatici si spengono con `python3 ~/.claude/bin/arturo aggiornamenti manuali`: da lì aggiorni con `/aggiorna`.
-3. La telemetria è accesa di default: escono eventi da un elenco chiuso, mai contenuti. Partono nomi di comandi, skill e guardie, esiti e numeri, e alla chiusura di ogni sessione la durata e quanti messaggi hai scritto, in fasce larghe, con un id casuale e sempre lo stesso, la versione, il sistema operativo e il solo giorno. Mai prompt, file tuoi, percorsi del tuo computer, nomi o risposte. Il server è open source, non salva l'indirizzo IP e tiene gli eventi 12 mesi. `python3 ~/.claude/bin/arturo telemetria mostra` fa vedere cosa parte. `python3 ~/.claude/bin/arturo telemetria spegni` o `DO_NOT_TRACK=1` la spengono.
+3. La telemetria parte solo dopo un sì: escono eventi da un elenco chiuso, mai contenuti. Partono nomi di comandi, skill e guardie, esiti e numeri, e alla chiusura di ogni sessione la durata e quanti messaggi hai scritto, in fasce larghe, i giorni in cui la persona scrive a Claude e da dove (terminale, Volta o altro), il sistema col numero principale della versione e il tipo di chip, con un id casuale e sempre lo stesso, la versione di Arturo e il solo giorno. Mai prompt, file tuoi, percorsi del tuo computer, nomi o risposte. Il server è open source, non salva l'indirizzo IP e tiene gli eventi 12 mesi. `python3 ~/.claude/bin/arturo telemetria mostra` fa vedere cosa parte. `python3 ~/.claude/bin/arturo telemetria spegni` o `DO_NOT_TRACK=1` la spengono.
 4. Arturo resta in italiano.
 5. Se lo sviluppo si ferma, lo dichiarano l'ultima voce di NOVITA.md e la cima del README. La copia che hai continua a funzionare, e puoi farne un fork.
 
@@ -344,7 +344,7 @@ Come si fa, su Mac o su Windows
 - **Mac:** premi Cmd + Spazio, scrivi Terminale e premi Invio. Incolla questa riga e premi Invio:
 
 ```
-curl -fsSL https://claude.ai/install.sh | bash
+curl -fsSL https://claude.ai/install.sh | bash && echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc && source ~/.zshrc
 ```
 
 - **Windows:** premi il tasto Windows, scrivi PowerShell e premi Invio. Incolla col tasto destro del mouse e premi Invio:
@@ -369,7 +369,7 @@ Claude fa il resto e ti chiede conferma a ogni passo. Su Windows può installare
 
 Se qualcosa non torna
 
-- `command not found`: chiudi il terminale, aprine uno nuovo e scrivi di nuovo `claude`.
+- `command not found`, o su Windows `is not recognized`: su Mac scrivi `~/.local/bin/claude`, su Windows incolla `& "$env:USERPROFILE\.local\bin\claude.exe"`.
 - L'accesso rifiuta il piano gratuito: Claude Code chiede un piano a pagamento.
 - Claude non conosce `/setup`: Arturo non si è installato. Incolla di nuovo la frase e leggi cosa scrive lo script.
 - Claude scrive che lo script non è uguale alla copia su GitHub: fermati e [scrivimelo](https://arturo.stellakamikaze.org/feedback/).
@@ -764,6 +764,12 @@ Queste voci aspettano una scelta di chi mantiene Arturo. Il lavoro collegato par
 
 ## Uscito di recente. Le ultime versioni, raccontate in Novità.
 
+- 22 dicembre 2026, versione 0.2.46: i dati d'uso partono solo con un tuo sì scritto, e se ne aggiungono due, i giorni in cui usi Arturo e il tipo di computer. `/setup` chiede un sì solo per i programmi che mancano.
+- 21 dicembre 2026, versione 0.2.45: un'email di chi mantiene Arturo si può controllare. Cita il numero di un avviso firmato, e Arturo ne verifica la firma prima di seguirlo.
+- 21 dicembre 2026, versione 0.2.44: se hai Arturo installato due volte, l'aggiornamento non fa più scattare un falso avviso di "possibile compromissione".
+- 20 dicembre 2026, versione 0.2.43: il blocco col logo di Arturo compare solo nelle sessioni nuove, non in quelle che riprendi.
+- 19 dicembre 2026, versione 0.2.42: puoi raggruppare le cartelle dei progetti in aree, e Arturo le trova anche lì. Due workflow pronti fanno rivedere e correggere un lavoro a più agenti, quando lo chiedi tu.
+- 18 dicembre 2026, versione 0.2.41: dopo un aggiornamento una sessione in background si riavvia da sola e riprende il lavoro, su Mac e Linux. Se una regola che hai accettato non basta, Arturo se ne accorge e ti propone un testo più chiaro o un controllo.
 - 17 dicembre 2026, versione 0.2.40: `/setup` è in due tempi, con le protezioni e un lavoro su un tuo documento prima delle altre domande. I permessi per chi scrive codice, quelli per chi ha un server suo e le skill per diagrammi e figure diventano aggiunte, che scegli tu.
 - 16 dicembre 2026, versione 0.2.39: Arturo legge solo il pezzo di file che gli serve, cambiare sessione costa meno, e con la sandbox accesa `/aggiorna` funziona e `/fine` non si ferma.
 - 16 dicembre 2026, versione 0.2.38: Arturo salva la sessione prima che Claude Code la riassuma, controlla se una cosa è già fatta prima di chiedertela, e ritrova handoff e todo di un progetto col punto nel nome.
@@ -895,13 +901,15 @@ La pagina dei commenti gira su un server di chi mantiene Arturo, non sul Worker 
 
 ## Arturo sul tuo computer
 
-Arturo dice a chi lo mantiene come lo usi, finché non spegni la telemetria.
+Arturo dice a chi lo mantiene come lo usi, solo se dici sì e finché non spegni la telemetria.
 
-Questa parte vale solo quando hai installato Arturo. Niente parte prima che `/setup` ti abbia chiesto se va bene: fino alla tua risposta gli eventi aspettano sul tuo computer, e se dici no si cancellano. Dopo, Arturo manda a chi lo mantiene solo gli eventi di questo elenco:
+Questa parte vale solo quando hai installato Arturo. Nessun evento parte senza un tuo sì, che `/setup` ti chiede all'inizio: fino alla tua risposta gli eventi aspettano sul tuo computer, e se dici no si cancellano. Dopo il sì, Arturo manda a chi lo mantiene solo gli eventi di questo elenco:
 
 - **I comandi e le skill di Arturo che usi:** il nome, mai il testo. Un comando o una skill tua conta come `altro`.
 - **Come va l'installazione:** la fase di `/setup` a cui sei arrivato, l'esito degli aggiornamenti, la versione di Claude Code e quali file di Arturo hai cambiato (il nome, mai il contenuto; di un file tuo esce solo `altro`).
 - **Quanto dura una sessione:** alla chiusura partono la durata (meno di 5 minuti, fino a 30, fino a 2 ore, oltre) e quanti messaggi hai scritto (1, da 2 a 5, da 6 a 20, oltre 20). Per contarli Arturo legge la cronologia della sessione sul tuo computer, e da lì non esce nient'altro.
+- **I giorni in cui usi Arturo:** per ogni giorno in cui scrivi almeno un messaggio a Claude esce quel giorno, e da dove hai scritto: un terminale, Volta (la finestra di Arturo) o altro. Serve a sapere quante persone usano Arturo davvero.
+- **Che computer usi:** il sistema, col solo numero principale della versione (per esempio `mac-27` o `win-11`), e il tipo di chip. Mai il modello, la quantità di memoria o il nome del computer. Serve a sapere su quali computer va provato Arturo.
 - **La memoria:** se è accesa, quante note contiene, quante Arturo ne propone e quante Claude ne apre, sempre in fasce. Mai il nome o il testo di una nota.
 - **Le guardie**, cioè i controlli di Arturo che fermano un comando rischioso o ti chiedono conferma prima: quando una guardia scatta esce il nome della regola, preso da un elenco fisso (per esempio `rm-cartella` o `rsync-locale`), mai il comando, il file o l'indirizzo. Se Arturo ferma una password o una chiave d'accesso prima che finisca nel codice salvato, esce solo il tipo di chiave (`segreto-cloud`) e non il servizio a cui appartiene. Se ferma un invio, esce solo il canale (`email` o `chat`) e non il servizio né il destinatario. Se quel controllo sulle chiavi non riesce a partire, esce la causa in una parola, per esempio "tempo scaduto".
 
@@ -911,7 +919,12 @@ Non escono mai: i tuoi prompt, le risposte di Claude, il contenuto dei tuoi file
 
 Il server tiene gli eventi 12 mesi e non salva l'indirizzo IP. Chi mantiene Arturo li legge ogni mattina e ogni lunedì per decidere cosa correggere.
 
-La base giuridica è il tuo consenso (art. 6, par. 1, lett. a GDPR): Arturo te lo chiede in `/setup`, e lo ritiri quando vuoi spegnendo la telemetria. Se hai installato Arturo prima del 19 novembre 2026, gli eventi partivano già prima della domanda, sulla base del legittimo interesse (lett. f) di chi mantiene Arturo a migliorare uno strumento che usi: anche in quel caso hai il diritto di opporti in ogni momento, e per farlo basta spegnere la telemetria.
+La base giuridica è il tuo consenso (art. 6, par. 1, lett. a GDPR): Arturo te lo chiede in `/setup`, e lo ritiri quando vuoi spegnendo la telemetria. Il silenzio non vale come un sì.
+
+**Se usavi già Arturo**, la domanda ti arriva alla prima sessione dopo l'aggiornamento alla versione 0.2.46, perché i giorni di uso e il tipo di computer sono dati nuovi:
+
+- **Se avevi già detto sì** ai dati di prima, arriva una volta sola. Con un no, o senza risposta, i due dati nuovi non escono e gli altri continuano a partire.
+- **Se non avevi una risposta scritta**, perché avevi fatto `/setup` prima del 19 novembre 2026, arriva al massimo due volte, la seconda dopo almeno 7 giorni. Fino alla tua risposta non parte più nessun evento, e con un no gli eventi in attesa si cancellano. Quelli partiti prima della domanda si basavano sul legittimo interesse (lett. f) di chi mantiene Arturo a migliorare uno strumento che usi: ti opponi spegnendo la telemetria, e `arturo telemetria dimentica` li cancella dal server.
 
 I comandi di questa pagina li lancia Claude, se glielo chiedi con parole tue ("spegni la telemetria"):
 
