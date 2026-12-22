@@ -229,12 +229,15 @@ def gia_annotato(lavoro: Path, slug: str, precedenti: list) -> list:
         note = [f for f in note if f.stat().st_mtime >= ieri]
     if not note:
         return []
+    # ~/.claude si salva in git e arriva sugli altri computer, tranne projects/. Di una cartella scelta altrove non si sa: vale
+    # come una che non viaggia, perché un fatto scritto due volte costa meno di uno perso (#7760).
+    viaggia = scelta and dentro(str(dove), radice_orsa()) and not dentro(str(dove), radice_orsa() / "projects")
     mm = cx.memoria()
     voci = []
     for f in note[:MAX_NOTE]:
         campi = mm.frontmatter(f.read_text(encoding="utf-8", errors="replace"))[0] if mm else None
         voci.append(f"  - {f.stem}: {' '.join(str(mm.campo(campi, 'description') or '').split())[:160]}" if mm else f"  - {f.stem}")
-    if not scelta and altro_computer(precedenti):
+    if not viaggia and altro_computer(precedenti):
         regola = ("Il progetto si apre anche da un altro computer, dove queste note non arrivano: nella scheda metti anche i loro "
                   "fatti che valgono ancora.")
     else:

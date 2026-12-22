@@ -356,8 +356,17 @@ def test_ch12(lab: Lab) -> None:
     lab.scrivi(mia / "fresca.md", "---\nname: fresca\ndescription: NOTA-DI-OGGI\n---\nx\n")
     os.utime(lab.scrivi(mia / "vecchia.md", "---\nname: vecchia\ndescription: NOTA-VECCHIA\n---\nx\n"), (1, 1))
     lab.scrivi(impostazioni, json.dumps({"autoMemoryDirectory": "~/note-mie"}))
+    lab.scrivi(mia / "index.md", "---\nname: index\ndescription: INDICE-A-MANO\n---\nx\n")
+    lab.scrivi(mia / "errori" / "sotto.md", "---\nname: sotto\ndescription: NOTA-IN-SOTTOCARTELLA\n---\nx\n")
+    lab.scrivi(mia / "progetti" / "progetto-libro.md", "---\nname: progetto-libro\ndescription: SCHEDA-DEL-LIBRO\n---\nx\n")
     out = note()
-    assert "NOTA-DI-OGGI" in out and "NOTA-VECCHIA" not in out and "MAREA" not in out and manca in out, f"CH12 cartella scelta: {out!r}"
+    assert "NOTA-DI-OGGI" in out and "NOTA-VECCHIA" not in out and "MAREA" not in out, f"CH12 cartella scelta: {out!r}"
+    assert "NOTA-IN-SOTTOCARTELLA" in out and "INDICE-A-MANO" not in out and "SCHEDA-DEL-LIBRO" not in out, f"CH12 sottocartelle: {out!r}"
+    assert anche in out and manca not in out, f"CH12 una cartella fuori da ~/.claude non viaggia: {out!r}"
+    lab.scrivi(lab.cl / "note-mie" / "fresca.md", "---\nname: fresca\ndescription: NOTA-DI-OGGI\n---\nx\n")
+    lab.scrivi(impostazioni, json.dumps({"autoMemoryDirectory": "~/.claude/note-mie"}))
+    out = note()
+    assert "NOTA-DI-OGGI" in out and manca in out and anche not in out, f"CH12 dentro ~/.claude le note viaggiano: {out!r}"
 
 
 CASI = {"CH01": test_ch01, "CH02": test_ch02, "CH03": test_ch03, "CH04": test_ch04, "CH05": test_ch05, "CH06": test_ch06,
@@ -374,7 +383,7 @@ VELENI = (
     ("CH09", "bin/chiusura.py", "corte = accorcia(righe)", "corte = righe"),
     ("CH10", "shared/fine-completo.md", "## Chiusura", "caso raro\n" * 600 + "## Chiusura"),
     ("CH11", "bin/chiusura.py", 'python("prova.py", "--elimina")\n    if codice == 0:', 'python("prova.py", "--elimina")\n    if codice == 99:'),
-    ("CH12", "bin/chiusura.py", "if not scelta and altro_computer(precedenti):", "if False:"),
+    ("CH12", "bin/chiusura.py", "if not viaggia and altro_computer(precedenti):", "if False:"),
 )
 
 

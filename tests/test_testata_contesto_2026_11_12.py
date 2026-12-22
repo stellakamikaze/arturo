@@ -105,7 +105,7 @@ class Lab:
 
 def prepara(lab: Lab) -> None:
     (lab.cl / "CLAUDE.md").write_text("# Globale\nUna riga.\n", encoding="utf-8")
-    chiave = "".join(c if c.isalnum() else "-" for c in str(lab.base))
+    chiave = "".join(c if c.isalnum() else "-" for c in str(lab.base.resolve()))
     m = lab.cl / "projects" / chiave / "memory"
     m.mkdir(parents=True)
     (m / "MEMORY.md").write_text("# Indice\n- [[progetto-herdr-arturo]]\n", encoding="utf-8")
@@ -218,6 +218,13 @@ def prova(repo: Path) -> dict:
                 esiti["TC01"] = f"titolo del progetto: {d['progetto']}"
             else:
                 esiti["TC01"] = None
+        # l'indice segue la cartella delle note scelta dalla persona (#7760)
+        (lab.cl / "settings.json").write_text('{"autoMemoryDirectory": "~/.claude/data/memory"}', encoding="utf-8")
+        d, r = lab.contesto("herdr-arturo", "--json")
+        dove = next((str(f["percorso"]) for f in (d or {}).get("fonti", []) if f["id"] == "indice"), "")
+        if Path(dove) != lab.mem / "MEMORY.md":
+            esiti["TC01"] = esiti["TC01"] or f"l'indice ignora autoMemoryDirectory: {dove}"
+        (lab.cl / "settings.json").unlink()
         d, r = lab.contesto("volta-celeste", "--json")
         esiti["TC02"] = None if d and d["progetto"]["slug"] == "herdr-arturo" and any(f["id"] == "scheda" and f["presente"] for f in d["fonti"]) \
             else f"l'alias volta-celeste non porta a herdr-arturo: {d and d['progetto']}"

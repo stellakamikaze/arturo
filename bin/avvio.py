@@ -273,8 +273,11 @@ def memoria_nativa(cartella: Path) -> tuple:
 
 
 def note_native(dove: Path) -> list:
-    """Le note di quella cartella, dalla più recente, senza l'indice."""
-    return sorted((f for f in dove.glob("*.md") if f.name != "MEMORY.md"), key=lambda f: f.stat().st_mtime, reverse=True)
+    """Le note di quella cartella e delle sottocartelle, dalla più recente, senza gli indici e senza le schede dei progetti:
+    in una cartella scelta dalla persona le note stanno divise per tipo, e guardando solo la cima uscivano gli indici (#7760)."""
+    from melchior_match import elenco_note
+    note = [(quando, p) for _radice, p, _chiave, quando, _peso in elenco_note([dove]) if not p.name.startswith("progetto-")]
+    return [p for _quando, p in sorted(note, key=lambda n: n[0], reverse=True)]
 
 
 def appunti(cartella: Path) -> list:

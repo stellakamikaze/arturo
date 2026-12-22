@@ -969,7 +969,8 @@ def contesto_json(nome: str) -> dict:
     tutte = pm.schede() if s else {}
     radice = radice_orsa()
     base = base_progetti()
-    chiave_base = re.sub(r"[^A-Za-z0-9]", "-", str(base))
+    from avvio import memoria_nativa  # qui e non in cima: avvio.py importa questo file
+    note = memoria_nativa(base)[0]  # None con la memoria automatica spenta: Claude non legge l'indice
     scheda = pm.scheda_di(s) if s else None
     elenco = handoff_di(s)
     # quello che /inizio stampa all'avvio: lo stesso comando, in testo
@@ -982,7 +983,7 @@ def contesto_json(nome: str) -> dict:
     fonti = [
         fonte("globale", "Istruzioni di tutte le sessioni", "Il tuo CLAUDE.md: Claude lo legge all'avvio di ogni sessione.", radice / "CLAUDE.md"),
         fonte("indice", "Indice della memoria", "MEMORY.md: l'elenco delle note che Claude ha sempre davanti.",
-              radice / "projects" / chiave_base / "memory" / "MEMORY.md"),
+              note / "MEMORY.md" if note else None),
         fonte("progetto", "Istruzioni del progetto", "Il CLAUDE.md nella cartella del progetto.", (cartella / "CLAUDE.md") if cartella else None),
         fonte("scheda", "Scheda del progetto", "La nota progetto-" + (s or "…") + ".md: cos'è, dove sta, le decisioni.", scheda),
         fonte("inizio", "Quadro di /inizio", "Quello che stampa arturo contesto: git, ripartenza, todo per chi agisce, scadenze.", None, inizio),
