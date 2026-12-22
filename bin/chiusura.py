@@ -82,6 +82,13 @@ def accorcia(righe: list, massimo: int = MAX_VOCI) -> list:
     return righe if len(righe) <= massimo else [*righe[:massimo], f"  … e altri {len(righe) - massimo}"]
 
 
+def elenco_todo(testo: str, slug: str) -> list:
+    """I primi todo: con centinaia di todo l'uscita intera supererebbe il tetto di Claude Code."""
+    righe = testo.splitlines() or ["  nessuno"]
+    corte = accorcia(righe)
+    return corte if corte is righe else [*corte, f"  elenco intero: arturo todo --progetto {slug}"]
+
+
 # --- prepara: il progetto --------------------------------------------------------------------------
 
 def comune(cartella: Path) -> str:
@@ -298,14 +305,24 @@ def prepara(argv: list) -> int:
         inv = pool.submit(inventario)
         val = pool.submit(validate, lavoro, file) if lavoro else None
         todo = pool.submit(arturo, "todo", "--progetto", slug, cwd=lavoro) if slug else None
+        corrente = pool.submit(arturo, "todo", "progetto") if slug else None
         corr = pool.submit(arturo, "correzione", "elenco")
         prop = pool.submit(proposte, lavoro, completo)
         fatto, vuoto = inv.result()
         righe += [*fatto, *(val.result() if val else [])]
         if todo:
-            righe += ["", "TODO APERTI DEL PROGETTO", todo.result()[1] or "  nessuno"]
-        if "Nessuna correzione" not in corr.result()[1]:
-            righe += ["", "CORREZIONI DELLA SESSIONE", corr.result()[1]]
+            righe += ["", "TODO APERTI DEL PROGETTO", *elenco_todo(todo.result()[1], slug)]
+            qui_va = corrente.result()[1].strip()
+            if cx.slug(qui_va) != cx.slug(slug):
+                # Una cartella che non è ancora un progetto: "ricordami di…" ha messo il todo in "generale" (X08).
+                if not nome:
+                    righe += ["", f'TODO DI "{qui_va}", dove finiscono quelli presi in questa cartella',
+                              *elenco_todo(arturo("todo", "--progetto", qui_va)[1], qui_va)]
+                righe.append(f'Da questa cartella un todo nuovo va in "{qui_va}": aggiungi --progetto {slug}. '
+                             f"Uno già preso si sposta con: arturo todo modifica ID --progetto {slug}")
+        codice, testo = corr.result()
+        if codice == 0 and "Nessuna correzione" not in testo:
+            righe += ["", "CORREZIONI DELLA SESSIONE", testo]
         altre, dei_casi = prop.result()
     esce(righe)
 

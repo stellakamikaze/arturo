@@ -47,7 +47,7 @@ from unittest import mock
 
 from leggi_testi import testo_aggiorna  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fine_testo import testo_fine  # noqa: E402
+from fine_testo import blocco_prepara, testo_fine  # noqa: E402
 from inizio_testo import sezione_inizio  # noqa: E402
 
 # Su Windows "bash" per nome è quello di WSL: si prende il bash del PATH (Git Bash).
@@ -174,12 +174,6 @@ def avvio_di_inizio(repo: Path, codice: str) -> str:
     testo = blocco("## FASE 0\n" + sezione_inizio(repo, "FASE 0"), "## FASE 0", codice)
     assert "bin/arturo avvio --stdin" in testo, f"{codice} la FASE 0 di /inizio non lancia arturo avvio"
     return testo.replace("$ARGUMENTS", "")
-
-
-def righe_todo(testo: str) -> str:
-    """Le sole righe che leggono i todo con la CLI, per lanciarle senza il resto del blocco."""
-    return "\n".join(r for r in testo.splitlines()
-                     if "arturo" in r and " todo" in r and not r.lstrip().startswith("#"))
 
 
 # --- X01 ----------------------------------------------------------------------------------------
@@ -418,7 +412,8 @@ def test_x07(repo: Path) -> None:
 # --- X08 e X09 ----------------------------------------------------------------------------------
 
 def blocco_fine(repo: Path, codice: str) -> str:
-    return blocco(testo_fine(repo), "**Todo.**", codice)
+    """Dal 22/12/2026 (#7750) i todo aperti li stampa la prima chiamata di /fine."""
+    return blocco_prepara(repo, codice)
 
 
 def fuori_da_git(repo: Path, codice: str, nome: str) -> None:
@@ -427,7 +422,7 @@ def fuori_da_git(repo: Path, codice: str, nome: str) -> None:
         lavoro = c.home / "Documents" / "Lavoro"
         lavoro.mkdir(parents=True)
         c.todo("aggiungi", "Chiamare la tipografia", "--chi", "tu", cwd=lavoro, codice=codice)
-        r = c.bash(righe_todo(blocco_fine(repo, codice)), lavoro, codice)
+        r = c.bash(blocco_fine(repo, codice), lavoro, codice)
         assert "Chiamare la tipografia" in r.stdout, \
             f'{codice} /fine non vede il todo di "ricordami di…" nella stessa cartella: {r.stdout!r} {r.stderr[-300:]!r}'
         assert "can't open file" not in r.stderr and "command not found" not in r.stderr, f"{codice} {r.stderr[-300:]}"

@@ -1,7 +1,6 @@
 # /fine completo
 
-Commit, todo, memoria e handoff partono in un messaggio solo, coi tool in parallelo: un comando per volta costa un giro
-ciascuno.
+Commit, todo, memoria e handoff partono in un messaggio solo, coi tool in parallelo.
 
 ## FASE 1 · Destino di ogni file
 
@@ -91,8 +90,8 @@ una segnalazione sola: `/segnala` dal Passo 1, con `manda` e `--origine fine`.
 ## FASE 5 · La chiamata che chiude
 
 Lancia il comando della riga `PER CHIUDERE`, con `; echo "rc=$?"` e `timeout: 600000`. Col sandbox acceso lancialo fuori
-(`dangerouslyDisableSandbox`): fa commit e push di `~/.claude`. Fa tabella, gate, avvisi alle altre sessioni, uscita degli
-handoff vecchi, indice, commit e push. Se si ferma, l'uscita dice cosa fare: correggi solo quello e rilancialo.
+(`dangerouslyDisableSandbox`): fa tabella, gate, avvisi, indice, commit e push di `~/.claude`. Se si ferma, l'uscita dice cosa
+fare: correggi solo quello e rilancialo.
 
 ## Chiusura
 

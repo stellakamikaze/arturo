@@ -88,7 +88,7 @@ from pathlib import Path
 
 from leggi_testi import testo_aggiorna  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fine_testo import testo_fine  # noqa: E402
+from fine_testo import testo_caso, testo_fine  # noqa: E402
 
 BASH = shutil.which("bash") or "bash"
 NODE = shutil.which("node") or "node"
@@ -913,8 +913,8 @@ def test_aa38(repo: Path) -> None:
             "AA38 con gli aggiornamenti a mano riapri ferma la rotazione"
     con_lab(repo, "AA38", prova)
     fine = testo_fine(repo)
-    if "shared/fine-rotazione.md" in fine:   # dal 4/12/2026 il Modo rotazione sta lì (rilievo n. 56)
-        fine += read(repo / "shared" / "fine-rotazione.md")
+    if (repo / "bin" / "chiusura.py").is_file():   # dal 22/12/2026 (#7750) il fine leggero lo stampa bin/chiusura.py
+        fine += testo_caso(repo, "fine-rotazione.md", "AA38")
     assert "aggiornamenti riapri" in fine, "AA38 /fine --rotazione non chiede riapri prima di ruotare"
 
 

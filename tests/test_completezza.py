@@ -46,10 +46,9 @@ def test_k4(repo: Path) -> None:
 
 def test_k5(repo: Path) -> None:
     fine = testo_fine(repo)
-    # 20/10/2026: la chiusura di /fine non è più una tabella; dal 13/12/2026 è in frasi complete (#7521).
-    tabella = next((row for row in fine.splitlines() if row.startswith("| Config sync")), "")
-    chiusura = fine.split("## Chiusura", 1)[1] if "## Chiusura" in fine else ""
-    assert "non riuscito" in tabella or "push non riuscito" in chiusura, \
+    # 13/12/2026: la chiusura è in frasi complete (#7521). Dal 22/12/2026 (#7750) l'esempio dice l'effetto, non "push".
+    chiusura = " ".join(fine.partition("## Chiusura")[2].split())
+    assert "Un passo saltato o fallito si dice sempre" in chiusura and "La copia online non è riuscita" in chiusura, \
         "K5 la chiusura di /fine non prevede il push rimasto indietro"
 
 

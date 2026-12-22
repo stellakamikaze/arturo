@@ -71,7 +71,7 @@ VELENI = [
     (["SC09"], "bin/scoperta.py", '    tenute = [r for r in _righe(file_manuali) if r.get("sessione") != sessione]',
      "    tenute = list(_righe(file_manuali))"),
     (["SC09"], "bin/scoperta.py", "    pulisci_impronte()\n", ""),
-    (["SC10"], "shared/fine-completo.md", "Fuori dal Modo rotazione lancia poi", "Lancia poi"),
+    (["SC10"], "bin/chiusura.py", "    if not completo:\n        return", "    if False:\n        return"),
     (["SC11"], "bin/scoperta.py", 'toccati_da_claude(sessione, _ora(dati.get("ora")))', "toccati_da_claude(sessione)"),
     (["SC11"], "bin/scoperta.py", "            if ora is not None and ora >= da:", "            if ora is not None:"),
     (["SC13"], "bin/scoperta.py", "Path(vere.get(percorso, percorso))", "Path(percorso)"),
@@ -404,9 +404,11 @@ def sc10(lab: Lab) -> str:
     avvio = lab.cl / "bin" / "avvio.py"  # dal 22/12/2026 (#7750) l'impronta la prende l'avvio di /inizio
     if not avvio.exists() or 'arturo("scoperta", "impronta"' not in avvio.read_text(encoding="utf-8"):
         return "/inizio non prende l'impronta"
-    fine = testo_fine(lab.cl)
-    if "Lancia sempre `python3 ~/.claude/bin/arturo scoperta confronta`" not in fine \
-            or "Fuori dal Modo rotazione lancia poi" not in fine:
+    # Dal 22/12/2026 (#7750) li lancia bin/chiusura.py: il confronto sempre, la proposta dopo l'uscita del fine leggero.
+    chiusura = lab.cl / "bin" / "chiusura.py"
+    fine = chiusura.read_text(encoding="utf-8") if chiusura.exists() else ""
+    passi = [fine.find(p) for p in ('arturo("scoperta", "confronta"', "if not completo:\n        return", 'arturo("scoperta", "proponi"')]
+    if -1 in passi or passi != sorted(passi):
         return "/fine non confronta sempre o propone anche in rotazione"
     return ""
 

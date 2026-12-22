@@ -35,7 +35,7 @@ from pathlib import Path
 from salti_windows import dichiara
 from test_sportello_2026_11_04 import Lab as LabSportello
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fine_testo import testo_fine  # noqa: E402
+from fine_testo import sorgente_chiusura, testo_fine  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from leggi_testi import testo_setup  # noqa: E402
@@ -202,7 +202,9 @@ def test_s07(repo: Path) -> None:
 
 def test_s08(repo: Path) -> None:
     fine = testo_fine(repo)
-    assert "arturo segnala chiedi" in fine, "S08 /fine non chiede la domanda della settimana"
+    # Dal 22/12/2026 (#7750) la domanda la stampa la chiamata che chiude, solo nel fine completo.
+    chiude = sorgente_chiusura(repo, "S08").partition("if completo and codice in")[2]
+    assert 'arturo("segnala", "chiedi")' in chiude and "DOMANDA DELLA SETTIMANA" in chiude, "S08 /fine non chiede la domanda della settimana"
     # 13/12/2026 (#7521): la chiusura di /fine è in frasi complete, e nomina la segnalazione partita.
     chiusura = fine.split("## Chiusura", 1)[1] if "## Chiusura" in fine else ""
     assert "| Segnalazione" in fine or "segnalazione partita" in chiusura, "S08 la chiusura di /fine non dice la segnalazione"

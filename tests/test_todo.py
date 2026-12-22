@@ -63,7 +63,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from leggi_testi import testo_readme  # noqa: E402
-from fine_testo import testo_fine  # noqa: E402
+from fine_testo import blocco_sync, testo_fine  # noqa: E402
 
 BASH = shutil.which("bash") or "bash"
 OGGI = "2026-10-03"  # un sabato
@@ -341,11 +341,7 @@ def _sync(repo: Path, base: Path, visibilita: str, lucchetto: bool = False) -> s
     # Arturo esce solo verso un remote privato
     with open(cfg / "commands" / "fine.md", "a", encoding="utf-8") as f:
         f.write("\nmodifica\n")
-    testo = testo_fine(repo)
-    # 20/10/2026: /fine numera le fasi come la config dell'autore, il Config Sync è la FASE 9.
-    assert "## FASE 9 · Config Sync" in testo, "T10 manca la FASE 9 · Config Sync di /fine"
-    inizio = testo.index("## FASE 9 · Config Sync")
-    script = re.findall(r"```bash\n(.*?)```", testo[inizio:], re.S)[0]
+    script = blocco_sync(repo, "T10")  # dal 22/12/2026 (#7750) arturo chiusura chiudi
     r = subprocess.run([BASH, "-c", script], cwd=str(home), env=env, capture_output=True, text=True, timeout=120)
     assert r.returncode == 0, f"T10 sync {visibilita}: {r.stderr}"
     return git("show", "--name-only", "--format=", "HEAD")

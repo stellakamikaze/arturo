@@ -372,6 +372,8 @@ BANCHI=(
   test_apertura_2026_11_22.py
   # Tutto l'avvio di /inizio in una chiamata, con le istruzioni dei soli casi di oggi (22/12/2026, #7750).
   test_avvio.py
+  # /fine in due chiamate, una che prepara e una che chiude (22/12/2026, #7750).
+  test_chiusura.py
   # I bug medi A4-A10 della revisione del 20/11 (22/11/2026, #6250): lucchetto della coda, salvataggio dopo un
   # /fine a metà, sblocchi fuori dai progetti, a capo Windows, /arturo:fine, pulizia plugin, cause del pull.
   test_revisione_medi_2026_11_22.py
@@ -751,6 +753,8 @@ BASELINE=(
   "test_apertura_2026_11_22.py 2120b4d radice"
   # Senza arturo avvio /inizio lancia un comando per fase (22/12/2026, #7750). a16bf087, il dev prima.
   "test_avvio.py a16bf087 radice"
+  # Senza arturo chiusura /fine lancia una ventina di comandi (22/12/2026, #7750). a16bf087, il dev prima.
+  "test_chiusura.py a16bf087 radice"
   # Le guardie che ripartono da ogni curl, gws o find (22/11/2026, #6363). d631aa5, il dev prima.
   "test_guardie_lineari_2026_11_22.py d631aa5"
   # L'avvio annullato al timeout su Windows e il fetch che muore con lui (22/11/2026, #6370). e57fe9f, il dev prima.
@@ -963,6 +967,8 @@ VELENI=(
   test_ripartenza_2026_11_17.py
   # L'avvio in una chiamata (#7750): ogni rottura di avvio.py o un /inizio sopra i 9 KB fa rosso il suo caso AV.
   test_avvio.py
+  # La chiusura in due chiamate (#7750): ogni rottura di chiusura.py o un /fine sopra i 9.000 byte fa rosso il suo caso CH.
+  test_chiusura.py
   # Lo sportello (#4793): un modo log che manda, una cartella che non si pota, un id che resta dopo dimentica.
   test_telemetria_log_dimentica_2026_11_20.py
   # Il /fine su una sessione già chiusa (#6274): ogni rottura di fine-gia-chiusa.py o di inject-now.sh fa rosso il suo caso FG.

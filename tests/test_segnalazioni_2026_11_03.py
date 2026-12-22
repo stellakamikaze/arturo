@@ -28,7 +28,7 @@ import tempfile
 import time
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fine_testo import testo_fine  # noqa: E402
+from fine_testo import sezione_fine, testo_fine  # noqa: E402
 from inizio_testo import testo_inizio  # noqa: E402
 
 MARCATORE = "arturo-zsh-come-bash"
@@ -103,7 +103,7 @@ def test_sz04(repo: Path) -> None:
     assert (plugin.get("sandbox") or {}).get("filesystem", {}).get("allowWrite") == scrive, \
         "SZ04 il frammento del plugin perde la voce del sandbox"
     fine = " ".join(testo_fine(repo).split())
-    assert "dangerouslyDisableSandbox" in fine[fine.find("## FASE 9"):][:1500], \
+    assert "dangerouslyDisableSandbox" in fine and "dangerouslyDisableSandbox" in sezione_fine(repo, "FASE 5"), \
         "SZ04 /fine non dice che la coda gira fuori dal sandbox"
 
 

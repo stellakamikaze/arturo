@@ -8,7 +8,7 @@ ruolo: chiudere la sessione o un compito con commit, handoff e todo
 
 # Fine sessione
 
-Argomenti e note della persona: **$ARGUMENTS**. `salva` dà il sì alle note rimaste in `## Note in attesa del sì` di
+Argomenti: **$ARGUMENTS**. `salva` dà il sì alle note rimaste in `## Note in attesa del sì` di
 handoff vecchi, tranne il `CLAUDE.md` personale. Il `/fine` scritto dalla persona è sempre completo e non ruota.
 
 - **Dentro /fine non si sviluppa.** Un gap, un fix o un test rosso diventa un todo con un numero.
@@ -27,4 +27,5 @@ Aggiungi `--rotazione` o `--full` se stanno negli argomenti, `--filone "<nome>"`
 e il nome del progetto se la sessione ha lavorato in un'altra cartella. Dai al tool `timeout: 600000`.
 
 Fa insieme inventario dei file, git, validate, todo, nome dell'handoff, proposte. Non rilanciare quei passi. L'uscita finisce
-con `ISTRUZIONI PER QUESTA CHIUSURA`: sono parte di questo comando, seguile fino in fondo.
+con `ISTRUZIONI PER QUESTA CHIUSURA`: sono parte di questo comando, seguile fino in fondo. Se la shell torna alla cartella di
+partenza ("Shell cwd was reset"), apri ogni blocco con `cd "<cartella del progetto>" &&`.

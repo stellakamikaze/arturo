@@ -193,7 +193,9 @@ def casi(repo: Path, tmp: Path, pacchetto: Path, solo: str | None, rossi: list) 
 
         fine = "".join((pacchetto / x).read_text(encoding="utf-8") for x in ("skills/fine/SKILL.md", "shared/fine-completo.md",
                                                                            "shared/fine-rotazione.md"))
-        if "${CLAUDE_CONFIG_DIR:-~/.claude}/data/handoffs/" not in fine or "~/.claude/bin/" in fine or "${CLAUDE_PLUGIN_ROOT}/bin/" not in fine:
+        # Dal 22/12/2026 (#7750) il percorso dell'handoff lo dà bin/chiusura.py, con la cartella della config attiva.
+        dove = (pacchetto / "bin" / "chiusura.py").read_text(encoding="utf-8")
+        if "hdir = cx.cartella_handoff(slug)" not in dove or "/data/handoffs/" in fine.replace("~/.claude/data/handoffs/", "") or "~/.claude/bin/" in fine or "${CLAUDE_PLUGIN_ROOT}/bin/" not in fine:
             rossi.append("IP05 /fine nel pacchetto: dati della persona spostati o codice ancora in ~/.claude/bin")
 
         orsa = tmp / "orsa"
