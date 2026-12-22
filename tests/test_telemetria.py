@@ -932,8 +932,6 @@ def _metti_volta(lab: Lab) -> None:
 def test_m38(repo: Path) -> None:
     # #7503: una sessione in background non ha i segni di Volta nel suo ambiente. Li ha il processo `claude attach` che la
     # tiene aperta, letto con un ps finto: la prima chiamata elenca i processi, la seconda dà l'ambiente di quelli trovati.
-    if os.name == "nt":
-        return  # lì ps non c'è, e il valore resta altro
     casi = (  # il nome, l'aggancio, il suo ambiente, Volta su questo computer, il valore atteso
         ("una scheda di Volta", "claude attach ab12cd34", "PATH=/bin HC_TERMINAL_ID=t1", True, "volta"),
         ("la Volta di un altro computer", "claude attach ab12cd34", "PATH=/bin VOLTA_DA=portatile", False, "volta"),
@@ -963,6 +961,10 @@ esac
         ps.chmod(0o755)
         lab.env["PATH"] = f"{finti}{os.pathsep}{lab.env['PATH']}"
         return lab, chiamate
+    if os.name == "nt":  # lì ps non c'è: anche una scheda di Volta resta altro
+        lab, _ = nuovo(*casi[0][1:4])
+        assert _messaggio(lab, "ciao") == ["altro"], f"M38 su Windows una sessione in background non dice altro: {lab.coda()}"
+        return
     for nome, aggancio, ambiente, volta, atteso in casi:
         lab, chiamate = nuovo(aggancio, ambiente, volta)
         assert _messaggio(lab, "ciao") == [atteso], f"M38 {nome} non dice {atteso}: {lab.coda()}"
