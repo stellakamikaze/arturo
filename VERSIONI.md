@@ -4,6 +4,10 @@ Una versione è uno stato consegnato e usabile. Ogni versione ha il suo tag git 
 
 Questo file parte il 30/11/2026 dagli ultimi tag; le versioni prima stanno nei tag e in `NOVITA.md`.
 
+## v0.2.47 · 22/12/2026
+Un riquadro sopra la riga dove si scrive ricorda le domande di Arturo rimaste senza risposta: si risponde, si rimanda di 7 giorni o si toglie per sempre. Una domanda nuova, "chi sei", lega nome ed email all'installazione, solo con un sì. Alla ripartenza /inizio non usa più parole da programmatore, e /voce si propone una volta per sessione.
+Dove: plugin firmato, tag v0.2.47 · grafica ferma alla v0.2.40
+
 ## v0.2.46 · 22/12/2026
 I dati d'uso partono solo con un sì scritto: chi non ne ha uno riceve la domanda al massimo due volte, e fino alla risposta non parte nessun evento. Due dati nuovi, dopo un sì: i giorni di uso e il tipo di computer. La privacy dice che gli aggiornamenti per email passano da Ghost e Mailgun. /setup chiede un sì solo per i programmi che mancano.
 Dove: plugin firmato, tag v0.2.46 · grafica ferma alla v0.2.40
