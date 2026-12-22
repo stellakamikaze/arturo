@@ -1407,7 +1407,7 @@ const casi = {
   },
   // Il giorno attivo e il tipo di macchina (13/12/2026, #7503): solo i valori dell'elenco. La RAM, il modello, il nome del
   // computer e la versione intera del sistema non si salvano, nemmeno se un client modificato li manda.
-  async V71() {
+  async V77() {
     const base = { installazione: "abcdefgh-1234", versione: "v0.2.36", sistema: "Darwin" };
     const buoni = [["attiva", "terminale"], ["attiva", "volta"], ["attiva", "altro"], ["macchina", "so:mac-15"], ["macchina", "so:mac-27"],
       ["macchina", "so:win-11"], ["macchina", "so:linux"], ["macchina", "so:altro"], ["macchina", "chip:arm64"], ["macchina", "chip:x64"],
@@ -1416,8 +1416,8 @@ const casi = {
       ["macchina", "so:mac-27.0.1"], ["macchina", "so:mac-grande"], ["macchina", "so:linux-6.8"], ["macchina", "chip:M4"],
       ["macchina", "ram:<=8"], ["macchina", "nome:computer-rossi"], ["macchina", "so:mac-15 chip:arm64"]];
     const r = validaLotto({ ...base, eventi: [...buoni, ...cattivi].map(([evento, valore]) => ({ giorno: "2026-12-13", evento, valore })) }, "2026-12-13");
-    assert.deepEqual(r.righe.map((x) => [x.evento, x.valore]), buoni, "V71 un valore buono di attiva o macchina non passa, o ne passa uno di troppo");
-    assert.equal(r.scartati, cattivi.length, "V71 un valore fuori elenco di attiva o macchina passa");
+    assert.deepEqual(r.righe.map((x) => [x.evento, x.valore]), buoni, "V77 un valore buono di attiva o macchina non passa, o ne passa uno di troppo");
+    assert.equal(r.scartati, cattivi.length, "V77 un valore fuori elenco di attiva o macchina passa");
   },
   // GET / dice la versione del server (revisione del 22/11/2026, A4): lo sha di server/versione.sh, che il deploy passa come
   // VERSIONE_SERVER. Senza, o con un valore che non è uno sha, dice "sconosciuta": la firma del rilascio allora si ferma.
