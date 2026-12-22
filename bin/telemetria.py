@@ -112,6 +112,11 @@ EVENTI = {
     # Dal 23/11/2026 (revisione del 22/11, A6): una conferma di una guardia a cui ha detto sì il giudice dei permessi della
     # persona, non lei. Il giudice lascia un segno (`giudicata`, qui sotto) e `esito` registra questo al posto di confermata.
     "giudicata": re.compile(r"^[a-z0-9_.-]{1,60}$"),
+    # Dal 13/12/2026 (#7503), solo con la promessa 14 accettata (DALLA_PROMESSA). attiva: un giorno in cui la persona ha
+    # scritto almeno un messaggio, e da dove. macchina: il sistema con la versione maggiore e il chip, una riga per chiave,
+    # quando cambiano. Mai la RAM, il modello, il nome del computer o la versione intera del sistema.
+    "attiva": re.compile(r"^(terminale|volta|altro)$"),
+    "macchina": re.compile(r"^(so:(mac-\d{2}|win-\d{2}|linux|altro)|chip:(arm64|x64|altro))$"),
 }
 # Le guardie di Arturo che parlano alla telemetria: quelle che hooks/dispatcher.py lancia con run_guard,
 # più web-egress-guard.py e protect_claude_md.py, che chiamano chiede da sole. Un nome fuori elenco non
@@ -166,6 +171,11 @@ CAUSE = {
 # solo la famiglia del canale (21/11/2026, #5762).
 # 13: esce `giudicata`, una conferma a cui ha detto sì il giudice dei permessi e non la persona (23/11/2026, A6, #6420).
 PROMESSA = 13
+# Il consenso vale per la promessa che la persona ha letto (13/12/2026, #7503): un evento qui sotto si registra solo se lei
+# ha detto sì (`accendi`) a una promessa almeno di quel numero. Chi aveva detto sì prima continua con gli eventi di prima,
+# e chi non risponde alla domanda nuova pure. Finché PROMESSA resta 13 nessuno può accettare la 14, e questi eventi non
+# nascono su nessun computer: la 14 esce insieme ai testi nuovi di docs/privacy.md, del README e dell'avviso.
+DALLA_PROMESSA = {"attiva": 14, "macchina": 14}
 # I comandi di Arturo, gli unici di cui parte il nome. Un comando scritto dalla persona in
 # ~/.claude/commands/ ha un nome suo: esce come `altro`, che conta l'uso senza dire il nome (24/10/2026).
 # Il banco M10 controlla che l'elenco coincida con commands/ del repository.
@@ -345,6 +355,15 @@ def copia_fuori_config() -> bool:
         return True
     parti = vero.parts
     return not any(parti[i:i + 2] == ("plugins", "cache") for i in range(len(parti) - 1))
+
+
+def accettata(evento: str, stato: dict | None = None) -> bool:
+    """Vero se la persona ha detto sì a una promessa che comprende questo evento. Un numero che manca o storto vale zero."""
+    serve = DALLA_PROMESSA.get(evento, 0)
+    if not serve:
+        return True
+    detto = (stato if stato is not None else leggi_stato()).get("promessa_accettata")
+    return isinstance(detto, int) and not isinstance(detto, bool) and detto >= serve
 
 
 def perche_spenta(stato: dict | None = None):
@@ -627,7 +646,10 @@ def _registra(evento: str, valore: str = ""):
     """Aggiunge un evento alla coda e torna il valore scritto, o None. Non usa la rete e non solleva mai."""
     try:
         valore = normalizza(evento, valore)
-        if perche_spenta() or valore is None:
+        if valore is None:
+            return None
+        stato = leggi_stato()
+        if perche_spenta(stato) or not accettata(evento, stato):
             return None
         coda = file_coda()
         coda.parent.mkdir(parents=True, exist_ok=True)
@@ -1058,6 +1080,68 @@ def segna_claude() -> None:
         cambia_stato(lambda s: s.__setitem__("claude", v))
 
 
+def _chip() -> str:
+    nome = platform.machine().lower()
+    if nome in ("arm64", "aarch64"):
+        return "arm64"
+    if nome not in ("x86_64", "amd64"):
+        return "altro"
+    if platform.system() == "Darwin":  # un Python x64 su un Mac Apple gira sotto Rosetta e dice x86_64
+        try:
+            r = subprocess.run(["/usr/sbin/sysctl", "-n", "sysctl.proc_translated"], capture_output=True, text=True, timeout=5,
+                               stdin=subprocess.DEVNULL)
+            if r.stdout.strip() == "1":
+                return "arm64"
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return "x64"
+
+
+def macchina() -> dict:
+    """Il sistema con la sola versione maggiore e il chip. Quello che non si riconosce diventa `altro`."""
+    nome, so = platform.system(), "altro"
+    if nome == "Darwin":
+        maggiore = platform.mac_ver()[0].split(".")[0]
+        so = f"mac-{maggiore}" if re.fullmatch(r"[0-9]{2}", maggiore) else "altro"
+    elif nome == "Windows":
+        # platform.release() di un Python vecchio dice 10 anche su Windows 11: decide il numero di build.
+        v = sys.getwindowsversion()
+        so = "win-11" if v.major == 10 and v.build >= 22000 else "win-10" if v.major == 10 else "altro"
+    elif nome == "Linux":
+        so = "linux"
+    return {"so": so, "chip": _chip()}
+
+
+def segna_macchina() -> None:
+    """Registra sistema e chip, solo quelli cambiati dall'ultima volta. Gira nell'invio in background."""
+    stato = leggi_stato()
+    if not accettata("macchina", stato):
+        return
+    prima = stato.get("macchina") if isinstance(stato.get("macchina"), dict) else {}
+    scritti = {k: v for k, v in macchina().items() if v != prima.get(k) and registra("macchina", f"{k}:{v}")}
+    if scritti:
+        cambia_stato(lambda s: s.__setitem__("macchina", {**prima, **scritti}))
+
+
+def _dove() -> str:
+    """Da dove scrive la persona. Volta si riconosce solo da un segno suo (VOLTA=1): HC_TERMINAL_ID c'è anche in Herdr."""
+    if os.environ.get("VOLTA") == "1":
+        return "volta"
+    if os.environ.get("HC_TERMINAL_ID") or os.environ.get("CLAUDE_JOB_DIR"):
+        return "altro"
+    return "terminale" if os.environ.get("CLAUDE_CODE_ENTRYPOINT") == "cli" else "altro"
+
+
+def attiva(dati: dict) -> None:
+    """Da hooks/inject-now.py, a un messaggio scritto dalla persona: il primo del giorno registra `attiva`. Il giorno si segna
+    anche quando l'evento non parte, così l'hook non ricarica questo file a ogni messaggio; `accendi` toglie il segno."""
+    oggi = ts.oggi().isoformat()
+    if not isinstance(dati, dict) or dati.get("agent_id") or _senza_persona() or leggi_stato().get("attiva_giorno") == oggi:
+        return
+    cambia_stato(lambda s: s.__setitem__("attiva_giorno", oggi))
+    registra("attiva", _dove())
+
+
 def _leggi_attese() -> dict:
     try:
         attese = json.loads(file_attese().read_text(encoding="utf-8"))
@@ -1219,6 +1303,7 @@ def _invia(zitto: bool) -> tuple:
         return 0, segnalazioni
     if zitto:
         segna_claude()
+        segna_macchina()
     eventi = leggi_coda()
     if not eventi:
         return 0, segnalazioni
@@ -1570,6 +1655,12 @@ def main(argv: list) -> int:
     if comando == "chiede" and len(resto) == 2:
         chiede(resto[0], resto[1])
         return 0
+    if comando == "attiva" and not resto:
+        try:
+            attiva(json.loads(sys.stdin.buffer.read().decode("utf-8", "replace") or "{}"))
+        except Exception:  # noqa: BLE001 - un hook non si ferma mai per la telemetria
+            pass
+        return 0
     if comando == "giudicata" and not resto:
         try:  # il giudice dei permessi della persona, col JSON del PermissionRequest sullo stdin (A6, 23/11/2026)
             giudicata(json.loads(sys.stdin.buffer.read().decode("utf-8", "replace") or "{}"))
@@ -1633,7 +1724,7 @@ def main(argv: list) -> int:
         return 0
     if comando == "spegni" and not resto:
         # Anche il no alla domanda di /setup (FASE 0): la risposta resta, e la coda si cancella senza partire.
-        cambia_stato(lambda s: s.update(spenta=True, risposta=f"{ts.oggi().isoformat()} spegni"))
+        cambia_stato(lambda s: (s.update(spenta=True, risposta=f"{ts.oggi().isoformat()} spegni"), s.pop("promessa_accettata", None)))
         for f in (file_coda(), file_attese()):
             try:
                 f.unlink()
@@ -1643,8 +1734,9 @@ def main(argv: list) -> int:
               "/segnala continua a funzionare: con la telemetria spenta ogni segnalazione parte solo con il tuo sì.")
         return 0
     if comando == "accendi" and not resto:
-        # Anche il sì alla domanda di /setup (FASE 0): da qui la coda parte (#6090).
-        cambia_stato(lambda s: s.update(spenta=False, risposta=f"{ts.oggi().isoformat()} accendi"))
+        # Anche il sì alla domanda di /setup (FASE 0): da qui la coda parte (#6090). Vale per la promessa di questa versione.
+        cambia_stato(lambda s: (s.update(spenta=False, risposta=f"{ts.oggi().isoformat()} accendi", promessa_accettata=PROMESSA),
+                                s.pop("attiva_giorno", None)))
         spenta = perche_spenta()
         print("Telemetria accesa." + (f" Però resta spenta da {spenta}." if spenta else ""))
         return 0

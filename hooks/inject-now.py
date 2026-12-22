@@ -26,6 +26,7 @@ if QUI not in sys.path:
     sys.path.insert(0, QUI)
 import nel_processo  # noqa: E402
 import fine_turno  # noqa: E402  la regex BUSTA, comune con memory-retrieve.py e hub.py
+import radici  # noqa: E402
 
 # Il codice sta accanto a questo file (docs/strati.md).
 A = os.path.dirname(QUI)
@@ -112,6 +113,15 @@ def script(relativo, argomenti, entrata, uscita=True, errori=False):
     return 1 if scaduto else codice
 
 
+def giorno_da_segnare():
+    """Vero al primo messaggio del giorno. Legge solo il file di stato: telemetria.py si carica una volta al giorno."""
+    try:
+        with open(os.path.join(str(radici.radice_orsa()), "session-env", "telemetria.json"), encoding="utf-8") as f:
+            return json.load(f).get("attiva_giorno") != time.strftime("%Y-%m-%d")
+    except Exception:  # senza stato non c'è nemmeno un sì
+        return False
+
+
 def ultracode():
     """Avviso prima di un ultracode (Computer Club N.3, 28/10/2026). Un ultracode lancia molti agenti: il 27/10
     uno ha usato circa il 5% della finestra di 5 ore in pochi minuti, e chi lo lanciava non lo sapeva. La quota la
@@ -159,6 +169,11 @@ def main():
 
     if re.search("ultracode", grezzo, re.IGNORECASE):
         ultracode()
+
+    # --- Telemetria: un giorno in cui la persona ha scritto (#7503) -------------------
+    # La rotazione lancia /inizio da sola: non è un messaggio della persona. Le buste sono già uscite sopra.
+    if not re.search(RE_ROTAZIONE, grezzo) and giorno_da_segnare():
+        script("bin/telemetria.py", ["attiva"], entrata, uscita=False)
 
     # --- Telemetria: quale comando di Arturo viene usato -----------------------------
     # Solo il nome di un comando che esiste, mai il testo del prompt. Un comando della persona esce come `altro`
