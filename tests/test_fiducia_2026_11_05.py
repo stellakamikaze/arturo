@@ -83,7 +83,11 @@ FD31 entryDeclarations con hook o server MCP su uno sha firmato: compromesso, a 
 FD32 nella copia: un .pyc accanto agli script, una cartella collegata, .mcp.json, commands/ e monitors/ escono nella riga
      DERIVA; .git nella cache non spegne il controllo. I segni di Claude Code e del sistema tacciono, e un nome scritto
      per Claude non esce;
-FD33 gpg.ssh.program della persona non decide chi verifica la firma.
+FD33 gpg.ssh.program della persona non decide chi verifica la firma;
+FD34 il catalogo di stellakamikaze/arturo ha il commit firmato con la chiave dei rilasci (#7774). Senza firma, con la chiave di
+     un altro, con una firma PGP, doppia o storta, o dietro un tag col nome del ramo: non arriva a Claude Code e lo stato è
+     compromesso, anche da /aggiorna, dalla chiusura e da arturo migra. Firmato passa. Un fork senza firma passa, e un computer che
+     non sa verificare non dà l'allarme. Il file cambiato fra i due scarichi torna quello firmato.
 
 Sulla base 809868a (il dev prima di F3) sono tutti rossi: fiducia.py, il MANIFEST e `plugin` non ci
 sono. Su a442b38 (prima del lotto L4) è rosso FD14. Su 78dc1a2 è rosso FD20. Con --avvelena una copia del repository rotta in un punto alla volta deve far fallire il caso
@@ -106,7 +110,7 @@ from salti_windows import SaltoWindows, dichiara, link  # noqa: E402
 
 CASI = ["FD01", "FD02", "FD03", "FD04", "FD05", "FD06", "FD07", "FD08", "FD09", "FD10", "FD11", "FD12", "FD13",
         "FD14", "FD15", "FD16", "FD17", "FD18", "FD19", "FD20", "FD21", "FD22", "FD23", "FD24", "FD25", "FD26",
-        "FD27", "FD28", "FD29", "FD30", "FD31", "FD32", "FD33"]
+        "FD27", "FD28", "FD29", "FD30", "FD31", "FD32", "FD33", "FD34"]
 CLI = ["FD06", "FD07", "FD08", "FD09", "FD21"]  # i casi con la CLI vera di Claude Code
 DISCRIMINANTI = list(CASI)
 CLAUDE = shutil.which("claude")
@@ -978,11 +982,37 @@ class Catalogo:
         f.write_text(json.dumps({"arturo": {"installLocation": str(self.r.catalogo), "source": {
             "source": "git", "url": f"file://{dove.as_posix()}", "ref": "catalogo"}}}), encoding="utf-8")
 
-    def pubblica(self, dati) -> None:
+    def registra_ufficiale(self) -> None:
+        """L'indirizzo vero di Arturo, che git porta sul repository locale."""
+        f = self.r.orsa / "plugins" / "known_marketplaces.json"
+        f.write_text(json.dumps({"arturo": {"installLocation": str(self.r.catalogo), "source": {
+            "source": "github", "repo": "stellakamikaze/arturo", "ref": "catalogo"}}}), encoding="utf-8")
+        self.env.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0=f"url.file://{self.origine.as_posix()}.insteadOf",
+                        GIT_CONFIG_VALUE_0="https://github.com/stellakamikaze/arturo.git")
+
+    def commit(self) -> str:
+        return git(self.origine, "cat-file", "commit", "HEAD").stdout
+
+    def rifirma(self, firme: list) -> None:
+        """L'ultimo commit con queste firme nell'intestazione, scritte a mano."""
+        testa, corpo = self.commit().split("\n\n", 1)
+        righe, dentro = [], False
+        for riga in testa.splitlines():
+            dentro = riga.startswith("gpgsig") or (dentro and riga.startswith(" "))
+            if not dentro:
+                righe.append(riga)
+        righe += ["gpgsig " + f.replace("\n", "\n ") for f in firme]
+        f = self.origine.parent / "commit.txt"
+        f.write_bytes(("\n".join(righe) + "\n\n" + corpo).encode("utf-8"))
+        sha = git(self.origine, "hash-object", "-t", "commit", "-w", "--literally", str(f)).stdout.strip()
+        git(self.origine, "update-ref", "refs/heads/catalogo", sha)
+
+    def pubblica(self, dati, chiave: Path | None = None) -> None:
         testo = dati if isinstance(dati, str) else json.dumps(dati)
         (self.origine / ".claude-plugin" / "marketplace.json").write_text(testo, encoding="utf-8")
         git(self.origine, "add", "-A")
-        git(self.origine, "commit", "-qm", "catalogo", "--allow-empty")
+        firma = ("-c", "gpg.format=ssh", "-c", f"user.signingkey={chiave}") if chiave else ()
+        git(self.origine, *firma, "commit", "-qm", "catalogo", "--allow-empty", *(("-S",) if chiave else ()))
         self.env["FINTO_ARRIVA"] = testo
 
     def lancia(self, *argomenti, **env):
@@ -1200,7 +1230,7 @@ def prova(repo: Path, solo: str | None = None) -> list:
                           if solo in (None, c)]
         for codice, fn in (("FD23", caso_fd23), ("FD24", caso_fd24), ("FD25", caso_fd25), ("FD26", caso_fd26),
                            ("FD27", caso_fd27), ("FD28", caso_fd28), ("FD30", caso_fd30), ("FD31", caso_fd31),
-                           ("FD32", caso_fd32), ("FD33", caso_fd33)):
+                           ("FD32", caso_fd32), ("FD33", caso_fd33), ("FD34", caso_fd34)):
             if solo in (None, codice):
                 try:
                     rossi += fn(repo, tmp, chiavi)
@@ -1216,6 +1246,97 @@ def prova(repo: Path, solo: str | None = None) -> list:
 
 
 # (caso, file, testo giusto, testo rotto): ogni veleno toglie la riga che il caso sorveglia.
+def caso_fd34(repo: Path, tmp: Path, chiavi: dict) -> list:
+    rossi = []
+    c = Catalogo(repo, tmp, chiavi, "fd34")
+    c.registra_ufficiale()
+    privata, altra = chiavi["rilasci"][0], chiavi["altra"][0]
+
+    def giro(nome: str, male: bool, **env) -> None:
+        _, uscita, stato, scaricato = c.lancia("controlla", "--subito", **env)
+        if scaricato == male or bool(stato.get("compromesso")) != male:
+            rossi.append(f"FD34 {nome}: arrivato a Claude Code {scaricato}, stato {stato}, {uscita[-160:]!r}")
+
+    c.pubblica(c.sano, privata)
+    giro("firmato", False)
+    buono = c.commit()
+    # Il ramo cambia fra i due scarichi: torna il file firmato, senza allarme.
+    giro("cambiato fra i due scarichi", False, FINTO_ARRIVA=json.dumps(dict(c.sano, description="x")))
+    if json.loads(c.locale.read_text(encoding="utf-8")) != c.sano:
+        rossi.append("FD34 cambiato fra i due scarichi: resta il file senza firma controllata")
+    c.pubblica(c.sano)
+    giro("senza firma", True)
+    rc, uscita, _, scaricato = c.lancia("plugin")
+    if rc != 3 or scaricato or "POSSIBILE COMPROMISSIONE" not in uscita or "commit senza firma" not in uscita:
+        rossi.append(f"FD34 /aggiorna: rc {rc}, arrivato {scaricato}, {uscita[-160:]!r}")
+    (c.r.orsa / "session-env" / "aggiornamento.json").unlink()
+    _, uscita, stato, scaricato = c.lancia("applica", ARTURO_AGGIORNAMENTI="")
+    if scaricato or not stato.get("compromesso"):
+        rossi.append(f"FD34 chiusura: arrivato {scaricato}, stato {stato}, {uscita[-160:]!r}")
+    # arturo migra legge lo stesso catalogo prima di aggiungerlo.
+    codice = ("import sys; sys.path[:0] = [sys.argv[1]]; import aggiornamenti as a; from pathlib import Path; "
+              "print(a.catalogo_in_arrivo({'source': 'github', 'repo': 'stellakamikaze/arturo', 'ref': 'catalogo'}, Path(sys.argv[2])))")
+    p = esegui([sys.executable, "-c", codice, c.copia / "bin", c.r.orsa], env=c.env)
+    if "commit senza firma" not in p.stdout:
+        rossi.append(f"FD34 dal nome del repository: {(p.stdout + p.stderr).strip()[-200:]!r}")
+    c.pubblica(c.sano, altra)
+    giro("con la chiave di un altro", True)
+    firma = "\n".join(r[7:] if r.startswith("gpgsig ") else r[1:] for r in buono.split("\n\n", 1)[0].splitlines()
+                      if r.startswith(("gpgsig ", " ")))
+    storta = firma.splitlines()
+    storta[1:-1] = ["QUJD"]
+    pgp = "-----BEGIN PGP SIGNATURE-----\n\nQUJD\n-----END PGP SIGNATURE-----"
+    # Il gpg della persona dice che la firma PGP è buona: non decide lui.
+    gpg = {}
+    if os.name != "nt":
+        finto = tmp / "fd34" / "gpg"
+        finto.write_text("#!/bin/sh\necho '[GNUPG:] NEWSIG'\necho '[GNUPG:] GOODSIG 0123456789ABCDEF x'\necho '[GNUPG:] TRUST_ULTIMATE 0 pgp'\n",
+                         encoding="utf-8")
+        finto.chmod(0o755)
+        gpg = {"GIT_CONFIG_COUNT": "2", "GIT_CONFIG_KEY_1": "gpg.program", "GIT_CONFIG_VALUE_1": str(finto)}
+    for nome, firme in (("firma PGP", [pgp]), ("firma storta", ["\n".join(storta)]), ("firma doppia", [firma, firma])):
+        c.pubblica(c.sano)
+        c.rifirma(firme)
+        giro(nome, True, **gpg)
+    # Un tag col nome del ramo vince nel fetch: dietro c'è un commit con una firma storta.
+    c.rifirma(["\n".join(storta)])
+    git(c.origine, "tag", "-a", "-m", "x", "catalogo", "refs/heads/catalogo")
+    giro("tag col nome del ramo", True)
+    git(c.origine, "tag", "-d", "catalogo")
+    c.pubblica(c.sano, privata)
+    # Un computer che non sa verificare: niente allarme, decide il tag. ssh-keygen finto, senza -Y o senza utente.
+    for nome, errore in (("vecchio", "ssh-keygen: illegal option -- Y\nusage: ssh-keygen"), ("senza utente", "No user exists for uid 501")):
+        if os.name == "nt":
+            break
+        finto = tmp / "fd34" / nome / "ssh-keygen"
+        finto.parent.mkdir()
+        finto.write_text(f"#!/bin/sh\necho '{errore}' >&2\nexit 1\n", encoding="utf-8")
+        finto.chmod(0o755)
+        giro(f"computer {nome}", False, PATH=f"{finto.parent}{os.pathsep}{c.env.get('PATH', '')}")
+    giro("di nuovo firmato", False)
+    # Un fork pubblica il suo catalogo, anche senza firma.
+    c.registra(c.origine)
+    c.pubblica(c.sano)
+    giro("un fork senza firma", False)
+    sys.path.insert(0, str(repo / "bin"))
+    try:
+        import importlib
+        sys.modules.pop("aggiornamenti", None)
+        ufficiale = importlib.import_module("aggiornamenti").CATALOGO_UFFICIALE
+    finally:
+        sys.path.pop(0)
+        sys.modules.pop("aggiornamenti", None)
+    for url in ("https://github.com/stellakamikaze/arturo.git", "https://github.com/Stellakamikaze/Arturo", "git@github.com:stellakamikaze/arturo.git",
+                "ssh://git@github.com/stellakamikaze/arturo.git", "https://x@github.com/stellakamikaze/arturo/"):
+        if not ufficiale.fullmatch(url):
+            rossi.append(f"FD34 {url} non passa per il repository di Arturo")
+    for url in ("https://github.com/stellakamikaze/arturo-mio.git", "https://github.com/altri/arturo.git",
+                "https://esempio.org/github.com/stellakamikaze/arturo"):
+        if ufficiale.fullmatch(url):
+            rossi.append(f"FD34 {url} passa per il repository di Arturo")
+    return rossi
+
+
 VELENI = [
     ("FD01", "bin/impacchetta.py", "quando ogni file è al suo posto.\n    fiducia.scrivi_manifest(uscita)\n",
      "quando ogni file è al suo posto.\n"),
@@ -1231,13 +1352,21 @@ VELENI = [
     ("FD09", "bin/aggiornamenti.py", 'aggiorna = _claude("update", NOME_PLUGIN, *ambito)', 'aggiorna = _claude("list")'),
     ("FD10", "bin/aggiornamenti.py", 'URL_AMMESSO.fullmatch(str(sorgente.get("url")))', 'isinstance(sorgente.get("url"), str)'),
     ("FD11", "bin/aggiornamenti.py", "    estranea = catalogo_estraneo(catalogo) if catalogo else \"\"\n", '    estranea = ""\n'),
-    ("FD30", "bin/aggiornamenti.py", "    motivo = catalogo_estraneo(atteso) if atteso else \"\"\n", '    motivo = ""\n'),
+    ("FD30", "bin/aggiornamenti.py", "    motivo = motivo or (catalogo_estraneo(atteso) if atteso else \"\")\n", ''),
     ("FD30", "bin/aggiornamenti.py", "            scrivi(file_catalogo(orsa), atteso)\n", "            pass\n"),
     ("FD31", "bin/aggiornamenti.py", "    motivo = dichiarazioni_estranee(installato(orsa))\n", '    motivo = ""\n'),
     ("FD31", "bin/aggiornamenti.py", "    motivo = dichiarazioni_estranee(dopo)\n", '    motivo = ""\n'),
     ("FD32", "hooks/fiducia.py", "or nella_cache(cartella))", "or False)"),
     ("FD32", "hooks/fiducia.py", "            if _collegata(sotto):", "            if False:"),
-    ("FD33", "bin/aggiornamenti.py", '"-c", "gpg.ssh.program=ssh-keygen",', ""),
+    ("FD33", "bin/aggiornamenti.py",
+     '"-c", "gpg.ssh.program=ssh-keygen",\n                  "-c", f"gpg.ssh.allowedSignersFile={firme}", "verify-tag"',
+     '"-c", f"gpg.ssh.allowedSignersFile={firme}", "verify-tag"'),
+    ("FD34", "bin/aggiornamenti.py", "            if compromesso:\n                return {}, \"\", motivo\n", ""),
+    ("FD34", "bin/aggiornamenti.py", "    if not trovate:\n", "    if False:\n"),
+    ("FD34", "bin/aggiornamenti.py", "    if len(trovate) != 1 or ", "    if False and "),
+    ("FD34", "bin/aggiornamenti.py", ' or not sa_verificare(r, firme):', ':'),
+    ("FD34", "bin/aggiornamenti.py", "(motivo or (esito.returncode == 0 and locale != atteso))", "motivo"),
+    ("FD34", "bin/aggiornamenti.py", "CATALOGO_UFFICIALE.fullmatch(url)", "True"),
     ("FD12", "bin/aggiornamenti.py", '    if dopo.get("gitCommitSha") != sha:\n', "    if False:\n"),
     ("FD13", "bin/aggiornamenti.py", '    if controllo["firma"] != "ok":\n        compromesso = controllo["firma"]',
      '    if False:\n        compromesso = controllo["firma"]'),

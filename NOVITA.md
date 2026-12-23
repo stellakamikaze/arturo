@@ -28,7 +28,8 @@ passavano senza domanda:
 - **Pagine web.** Claude non le apre più sempre senza controllo: un indirizzo può portare fuori una parte dei tuoi testi. Nella
   modalità automatica decide il suo controllo, nelle altre vedrai la domanda.
 
-Altre due cose succedono da sole. Aprire un progetto ricevuto da altri non fa più partire i programmi scritti nella sua
+Altre tre cose succedono da sole. Arturo controlla la firma anche sull'elenco da cui Claude Code prende la versione da
+installare: se non è di chi lo mantiene, Claude Code non lo riceve. Aprire un progetto ricevuto da altri non fa più partire i programmi scritti nella sua
 configurazione di git. E se un file che Claude legge contiene una frase scritta per dargli ordini, Claude riceve un avviso.
 
 **Il principio**: una protezione vale se per toglierla serve il tuo sì.
