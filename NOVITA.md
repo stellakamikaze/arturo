@@ -13,6 +13,27 @@ modo di lavorare.
 
 ---
 
+## 2026-12-23 — Una revisione di sicurezza di tutto Arturo
+
+**Cosa cambia**: abbiamo riletto Arturo cercando i punti in cui un file, una pagina o un progetto di qualcun altro potevano
+fargli fare qualcosa che non volevi. Ecco le differenze che puoi notare:
+
+- **Aggiornamenti.** Arturo controlla per intero l'elenco delle versioni prima di darlo a Claude Code. Se ci trova qualcosa di
+  estraneo si ferma, tiene la versione che hai e te lo dice.
+- **Progetti ricevuti da altri.** Un progetto scaricato non fa più partire programmi suoi quando Claude modifica un file, e i
+  suoi testi arrivano a Claude segnati come materiale da leggere, mai come un tuo sì.
+- **Password e chiavi.** Il controllo che ferma le password prima di `/fine` legge ogni file, anche quelli con un accento nel
+  nome. `/segnala` riconosce più forme di password, di telefoni e di codici bancari. Se ne toglie una, ti mostra il testo e
+  aspetta il tuo sì.
+- **Conferme.** Claude chiede prima di aprire una issue o pubblicare un rilascio su GitHub, di svuotare un calendario o di
+  cancellare email per sempre.
+
+**Il principio**: ciò che arriva da fuori si legge, non si obbedisce.
+
+**Da sapere**: non devi fare niente. Se programmi, il controllo dei tipi parte solo nei progetti di cui hai detto a Claude Code
+che ti fidi: per accenderlo apri Claude Code una volta in quella cartella e accetta la domanda. Se `/inizio` dice "Pull
+saltato", il progetto ha un programma suo che partirebbe da solo: scaricalo tu con `git pull`, se lo riconosci.
+
 ## 2026-12-23 — Il passo dopo dice anche quando è finito
 
 **Cosa cambia**: quando la conversazione è piena, Claude salva e riparte da solo dal passo dopo. Ora quel passo porta con sé
