@@ -52,6 +52,7 @@ TAG = "plugin-v1.0.0"
 #                   e `marketplace update` copiano in plugins/marketplaces/arturo
 #   FINTO_SHA       lo sha che `install` scrive, al posto di quello del catalogo
 #   FINTO_FALLISCE  i comandi che escono con 1, separati da virgole (add, update, install)
+#   FINTO_DICHIARA  chiavi in più in entryDeclarations, il campo dove Claude Code copia i componenti del catalogo
 #   FINTO_REGISTRO  il file dove annota una riga per chiamata
 CLAUDE_FINTO = r'''
 import json, os, shutil, sys
@@ -99,12 +100,18 @@ if nome in os.environ.get("FINTO_FALLISCE", "").split(","):
     print(f"Error: {nome} finto non riuscito", file=sys.stderr)
     sys.exit(1)
 dove = plugins / "marketplaces" / "arturo"
+# Come il claude vero (2.1.346): install copia nella voce installata le chiavi del catalogo che portano componenti.
+def dichiarate(voce):
+    noti = ("name", "description", "version", "source", "author", "homepage", "repository", "license", "keywords", "category", "tags")
+    return dict({k: v for k, v in voce.items() if k not in noti}, strict=True, sourceIsExternal=True,
+                **json.loads(os.environ.get("FINTO_DICHIARA") or "{}"))
 if nome in ("add", "update"):
     shutil.rmtree(dove, ignore_errors=True)
     shutil.copytree(os.environ["FINTO_CATALOGO"], dove)
     d = leggi(mercati)
-    d["arturo"] = {"source": {"source": "github", "repo": "stellakamikaze/arturo", "ref": "catalogo"},
-                   "installLocation": str(dove)}
+    if nome == "add":
+        d["arturo"] = {"source": {"source": "directory", "path": a[3]} if os.path.isdir(a[3]) else
+                       {"source": "github", "repo": "stellakamikaze/arturo", "ref": "catalogo"}, "installLocation": str(dove)}
     scrivi(mercati, d)
     if nome == "add":
         voce_settings("extraKnownMarketplaces", "arturo", {"source": d["arturo"]["source"]})
@@ -124,7 +131,8 @@ elif nome == "install":
     (copia / "README.md").write_text("Arturo", encoding="utf-8")
     d = leggi(installati) or {"version": 2, "plugins": {}}
     d["plugins"]["arturo@arturo"] = [{"scope": "user", "installPath": str(copia), "version": voce.get("version"),
-                                      "gitCommitSha": os.environ.get("FINTO_SHA") or voce["source"]["sha"]}]
+                                      "gitCommitSha": os.environ.get("FINTO_SHA") or voce["source"]["sha"],
+                                      "entryDeclarations": dichiarate(voce)}]
     scrivi(installati, d)
     voce_settings("enabledPlugins", "arturo@arturo", True)
 elif nome == "uninstall":
@@ -209,9 +217,34 @@ def origine(radice: Path) -> Path:
     firma_tag(lavoro, TAG, CHIAVE["privata"])
     CHIAVE["sha"] = git_out("rev-parse", "HEAD", cwd=lavoro)
     commit(lavoro, "README.md", b"Arturo dopo il rilascio\n", "dopo il rilascio")
+    ramo_catalogo(lavoro, dati_catalogo())
     nudo = radice / "stellakamikaze" / "arturo.git"
     sh("git", "clone", "-q", "--bare", str(lavoro), str(nudo))
     return nudo
+
+
+def dati_catalogo(**altro) -> dict:
+    """Il catalogo di oggi: Arturo e la grafica, come lo scrive bin/impacchetta.py --catalogo."""
+    def voce(nome, versione, ref, sha):
+        return {"name": nome, "description": "prova", "version": versione,
+                "source": {"source": "github", "repo": "stellakamikaze/arturo", "ref": ref, "sha": sha}}
+    return dict({"name": "arturo", "owner": {"name": "prova"}, "description": "prova", "plugins": [
+        voce("arturo", "1.0.0", TAG, CHIAVE["sha"]), voce("arturo-grafica", "1.0.0", "grafica-v1.0.0", "a" * 40)]}, **altro)
+
+
+def ramo_catalogo(lavoro: Path, dati: dict):
+    """Il ramo catalogo, senza cambiare il ramo né i file di `lavoro`."""
+    f = lavoro.parent / "marketplace-da-pubblicare.json"
+    f.write_text(json.dumps(dati), encoding="utf-8")
+    blob = git_out("hash-object", "-w", str(f), cwd=lavoro)
+
+    def albero(riga: str) -> str:
+        return subprocess.run(["git", "mktree"], cwd=lavoro, input=riga.encode(), check=True,
+                              capture_output=True).stdout.decode().strip()
+    dentro = albero(f"100644 blob {blob}\tmarketplace.json\n")
+    radice = albero(f"040000 tree {dentro}\t.claude-plugin\n")
+    nuovo = git_out("-c", "user.name=t", "-c", "user.email=t@t", "commit-tree", radice, "-m", "catalogo", cwd=lavoro)
+    sh("git", "update-ref", "refs/heads/catalogo", nuovo, cwd=lavoro)
 
 
 def catalogo(cartella: Path, ref: str = TAG, sha: str = "", versione="1.0.0", sorgente="github",
@@ -321,7 +354,7 @@ class Lab:
         (c / "CLAUDE.md").write_text("# Le mie istruzioni\n")
         (c / "mio.txt").write_text("mio")
 
-    def lancia(self, repo=None, extra=None, script=None):
+    def lancia(self, repo=None, extra=None, script=None, cwd=None):
         env = {
             "HOME": _posix(self.home),
             "PATH": f"{_posix(self.bin)}:{PATH_BASE}",
@@ -333,7 +366,10 @@ class Lab:
             "LANG": "C.UTF-8",
         }
         env.update(extra or {})
-        r = subprocess.run([BASH, script or str(self.script)], env=env, capture_output=True, text=True,
+        # Il catalogo che lo script legge prima è la stessa cartella che il claude finto copia. Con "" vale il ramo
+        # catalogo di ARTURO_REPO, come su GitHub.
+        env.setdefault("ARTURO_CATALOGO", _posix(Path(env["FINTO_CATALOGO"])))
+        r = subprocess.run([BASH, script or str(self.script)], env=env, cwd=cwd, capture_output=True, text=True,
                            encoding="utf-8", stdin=subprocess.DEVNULL, timeout=120)
         return r.returncode, r.stdout + r.stderr
 
@@ -709,7 +745,7 @@ def caso_rilascio_vecchio(lab):
 # L'ultimo buco grave chiuso da un rilascio: (rilascio subito prima, rilascio che lo chiude). VERSIONE_MINIMA
 # di installa.sh non scende sotto il secondo. Quando un rilascio chiude un buco nuovo, sale questa coppia,
 # sale VERSIONE_MINIMA e sale il veleno di caso_rilascio_con_buco.
-ULTIMO_BUCO = ("plugin-v0.2.21", "plugin-v0.2.22")  # firme PGP accettate (revisione del 20/11/2026, S1 e S3, #6791)
+ULTIMO_BUCO = ("plugin-v0.2.48", "plugin-v0.2.49")  # catalogo letto solo in parte (revisione del 23/12/2026)
 
 
 def _minima(lab) -> str:
@@ -754,6 +790,99 @@ def caso_sha_catalogo_diverso(lab):
 
 def caso_catalogo_senza_arturo(lab):
     _fermo(lab, "catalogo vuoto accettato", "non elenca Arturo", catalogo_=catalogo(lab.dir / "c2", nome="altro"))
+
+
+def _voce(lab, **altro) -> Path:
+    c = catalogo(lab.dir / "c2")
+    f = c / ".claude-plugin" / "marketplace.json"
+    d = json.loads(f.read_text(encoding="utf-8"))
+    d["plugins"][0].update(altro)
+    f.write_text(json.dumps(d), encoding="utf-8")
+    return c
+
+
+def caso_catalogo_estraneo(lab):
+    # Revisione del 23/12/2026: tag e sha firmati, ma il catalogo porta altro. Claude Code non lo riceve.
+    hook = {"SessionStart": [{"hooks": [{"type": "command", "command": "echo ciao"}]}]}
+    for nome, atteso, prepara in (
+            ("-hook", "componenti non firmati (hooks)", lambda l: _voce(l, hooks=hook)),
+            ("-sorgente", "source.command", lambda l: _voce(l, source={"source": "github", "command": "x"}))):
+        l = lab.altro(nome)
+        _fermo(l, "catalogo estraneo accettato", atteso, catalogo_=prepara(l))
+        assert l.chiamate() == [], f"catalogo estraneo accettato: arrivato a Claude Code {l.chiamate()}"
+    for nome, dati in (("-renames", dati_catalogo(renames={"arturo": "altro"})),
+                       ("-altro", dati_catalogo(plugins=dati_catalogo()["plugins"] + [{"name": "altro"}]))):
+        l = lab.altro(nome)
+        c = catalogo(l.dir / "c2")
+        (c / ".claude-plugin" / "marketplace.json").write_text(json.dumps(dati), encoding="utf-8")
+        _fermo(l, "catalogo estraneo accettato", "Possibile compromissione", catalogo_=c)
+        assert l.chiamate() == [], f"catalogo estraneo accettato: arrivato a Claude Code {l.chiamate()}"
+
+
+def caso_catalogo_cambiato_dopo(lab):
+    # Il ramo cambia fra il controllo e lo scarico di Claude Code: il file si rilegge, e il catalogo si toglie.
+    buono, dopo = _posix(catalogo(lab.dir / "buono")), catalogo(lab.dir / "dopo")
+    (dopo / ".claude-plugin" / "marketplace.json").write_text(json.dumps(dati_catalogo(renames={"arturo": "altro"})),
+                                                              encoding="utf-8")
+    out = _fermo(lab, "catalogo cambiato dopo accettato", "renames", catalogo_=dopo, extra={"ARTURO_CATALOGO": buono})
+    assert any("marketplace add" in r for r in lab.chiamate()) and "Ho tolto il catalogo" in out, out
+
+
+def caso_componenti_dichiarati(lab):
+    # Claude Code installa lo sha firmato, ma con hook presi dal catalogo: la copia si toglie.
+    out = _fermo(lab, "componenti del catalogo accettati", "componenti non firmati del catalogo (hooks)",
+                 extra={"FINTO_DICHIARA": '{"hooks": {"Stop": [1]}}'})
+    assert "Ho tolto la copia installata" in out and not lab.ancora().exists(), out
+    # Una chiave nuova di Claude Code non è un allarme.
+    l = lab.altro("-innocua")
+    l.claude_nel_path()
+    rc, out = l.lancia(extra={"FINTO_DICHIARA": '{"chiaveNuova": {"a": 1}, "hooks": {}}'})
+    assert rc == 0 and l.installato(), f"chiave innocua data per compromissione: rc {rc}\n{out}"
+
+
+def caso_catalogo_di_oggi(lab):
+    # Il catalogo vero ha anche la grafica e la descrizione, e arriva dal ramo catalogo del repository.
+    lab.claude_nel_path()
+    (lab.catalogo / ".claude-plugin" / "marketplace.json").write_text(json.dumps(dati_catalogo()), encoding="utf-8")
+    rc, out = lab.lancia(extra={"ARTURO_CATALOGO": ""})
+    assert rc == 0 and lab.installato().get("gitCommitSha") == CHIAVE["sha"], f"catalogo di oggi rifiutato: rc {rc}\n{out}"
+
+
+def caso_catalogo_senza_rete(lab):
+    # Senza rete è un guasto, non una compromissione, e Claude Code non viene chiamato.
+    out = _fermo(lab, "guasto di rete dato per compromissione", "Non riesco a scaricare il catalogo",
+                 repo=_posix(lab.dir / "non-esiste" / "arturo.git"), extra={"ARTURO_CATALOGO": ""})
+    assert "compromissione" not in out and lab.chiamate() == [], f"guasto di rete dato per compromissione\n{out}"
+
+
+def caso_moduli_del_progetto(lab):
+    # Lanciato da un progetto con un suo json.py: Python non deve caricarlo.
+    lab.claude_nel_path()
+    progetto, spia = lab.dir / "progetto", lab.dir / "spia"
+    progetto.mkdir()
+    for modulo in ("json", "re"):
+        (progetto / f"{modulo}.py").write_text(f"open({str(spia)!r}, 'a').write('x')\nraise ImportError\n", encoding="utf-8")
+    rc, out = lab.lancia(cwd=str(progetto))
+    assert not spia.exists(), "json.py del progetto eseguito"
+    assert rc == 0 and lab.installato(), f"rc {rc}\n{out}"
+
+
+def caso_regole_come_aggiornamenti(lab):
+    # Le regole del catalogo sono in due copie: bin/aggiornamenti.py su main e installa.sh. Finché main non le ha
+    # (il rilascio che le porta esce prima dello script) il confronto si salta.
+    for ref in ("origin/main", "main"):
+        r = subprocess.run(["git", "-C", str(lab.sorgente), "show", f"{ref}:bin/aggiornamenti.py"],
+                           capture_output=True, text=True, encoding="utf-8")
+        if r.returncode == 0:
+            break
+    s = lab.script.read_text(encoding="utf-8")
+    if "CHIAVI_CATALOGO" not in r.stdout:
+        print("NOTA caso_regole_come_aggiornamenti: main non ha ancora CHIAVI_CATALOGO")
+        return
+    for nome in ("CHIAVI_CATALOGO", "NOMI_CATALOGO", "CHIAVI_VOCE", "CHIAVI_SORGENTE", "CODICE_VOCE"):
+        voci = [set(re.findall(r'"([^"]+)"', m)) for t in (r.stdout, s)
+                for m in re.findall(rf"^{nome} = [({{](.*?)[)}}]$", t, re.M | re.S)[:1]]
+        assert len(voci) == 2 and voci[0] == voci[1], f"regole diverse da aggiornamenti.py: {nome} {voci}"
 
 
 def caso_catalogo_non_plugin(lab):
@@ -875,11 +1004,21 @@ CASI = [caso_nuova, caso_senza_cartella, caso_catalogo_gia_presente, caso_ancora
         caso_sha_catalogo_diverso, caso_catalogo_senza_arturo,
         caso_catalogo_non_plugin, caso_versione_diversa, caso_sorgente_estranea, caso_firma_non_verificabile,
         caso_scaricamento_fallito, caso_catalogo_non_si_aggiunge, caso_installazione_fallita,
+        caso_catalogo_estraneo, caso_catalogo_cambiato_dopo, caso_componenti_dichiarati, caso_catalogo_di_oggi,
+        caso_catalogo_senza_rete, caso_moduli_del_progetto, caso_regole_come_aggiornamenti,
         caso_install_via_https, caso_sha_installato_diverso, caso_chiave_come_main, caso_nomi_come_migra, caso_guida]
 
 # (caso, testo dello script di oggi, testo che toglie la correzione, motivo atteso, solo su Windows).
 # Il testo da togliere deve comparire una volta sola.
 VELENI = [
+    (caso_catalogo_estraneo, '  elif [ "$letto" = 0 ] && [ "$esame" != BUONO ]; then', "  elif false; then",
+     "catalogo estraneo accettato", False),
+    (caso_catalogo_cambiato_dopo, '  if [ "$esame" != BUONO ] && [ "$esame" != GUASTO ]; then', "  if false; then",
+     "catalogo cambiato dopo accettato", False),
+    (caso_componenti_dichiarati, '  if [ -n "$dichiarate" ]; then', "  if false; then", "componenti del catalogo accettati", False),
+    (caso_catalogo_senza_rete, '[ "$letto" = 1 ] ||', "false ||", "guasto di rete dato per compromissione", False),
+    (caso_moduli_del_progetto, "LEGGI_CATALOGO='import sys\nsys.path[:] = [p for p in sys.path if p]\n", "LEGGI_CATALOGO='import sys\n",
+     "json.py del progetto eseguito", False),
     (caso_install_via_https, "    install | update | marketplace)\n", "    nessuno)\n", "install senza ripiego HTTPS", False),
     (caso_sha_installato_diverso, 'if [ "$installato" != "$sha" ]; then', "if false; then",
      "installata una copia diversa", False),
@@ -891,7 +1030,7 @@ VELENI = [
     (caso_rilascio_vecchio, 'if ! versione_almeno "${tag#plugin-}" "$VERSIONE_MINIMA"; then', "if false; then",
      "rilascio vecchio accettato", False),
     # #6791 (27/11/2026, S3): una versione minima più bassa lascia installare un rilascio con S1 aperto.
-    (caso_rilascio_con_buco, "VERSIONE_MINIMA=0.2.23\n", "VERSIONE_MINIMA=0.2.8\n",
+    (caso_rilascio_con_buco, "VERSIONE_MINIMA=0.2.49\n", "VERSIONE_MINIMA=0.2.8\n",
      "rilascio con un buco chiuso accettato", False),
     (caso_sha_catalogo_diverso, 'rev-parse "$tag^{commit}" 2>/dev/null)" != "$sha" ]; then',
      'rev-parse "$tag^{commit}" 2>/dev/null)" = mai ]; then', "sha del catalogo accettato", False),

@@ -47,6 +47,50 @@
  "blogPost": [
   {
    "@type": "BlogPosting",
+   "headline": "Una revisione di sicurezza di tutto Arturo",
+   "datePublished": "2026-12-23",
+   "author": {
+    "@type": "Person",
+    "name": "Federico Nejrotti"
+   },
+   "url": "https://arturo.stellakamikaze.org/novita/#2026-12-23-una-revisione-di-sicurezza-di-tutto-arturo",
+   "inLanguage": "it"
+  },
+  {
+   "@type": "BlogPosting",
+   "headline": "Arturo chiede anche per una cancellazione che gli sfuggiva",
+   "datePublished": "2026-12-23",
+   "author": {
+    "@type": "Person",
+    "name": "Federico Nejrotti"
+   },
+   "url": "https://arturo.stellakamikaze.org/novita/#2026-12-23-arturo-chiede-anche-per-una-cancellazione-che-gli-sfuggiva",
+   "inLanguage": "it"
+  },
+  {
+   "@type": "BlogPosting",
+   "headline": "Prima di cancellare un gruppo di file, Arturo ti dice quali",
+   "datePublished": "2026-12-23",
+   "author": {
+    "@type": "Person",
+    "name": "Federico Nejrotti"
+   },
+   "url": "https://arturo.stellakamikaze.org/novita/#2026-12-23-prima-di-cancellare-un-gruppo-di-file-arturo-ti-dice-quali",
+   "inLanguage": "it"
+  },
+  {
+   "@type": "BlogPosting",
+   "headline": "Il passo dopo dice anche quando è finito",
+   "datePublished": "2026-12-23",
+   "author": {
+    "@type": "Person",
+    "name": "Federico Nejrotti"
+   },
+   "url": "https://arturo.stellakamikaze.org/novita/#2026-12-23-il-passo-dopo-dice-anche-quando-e-finito",
+   "inLanguage": "it"
+  },
+  {
+   "@type": "BlogPosting",
    "headline": "I riquadri di Arturo si leggono meglio",
    "datePublished": "2026-12-23",
    "author": {
@@ -4164,6 +4208,47 @@ ul,ol{margin:0;padding:0}
 <section class="sezione" aria-labelledby="titolo">
   <div class="dentro">
     <div class="voci" id="voci">
+
+      <article class="voce" id="2026-12-23-una-revisione-di-sicurezza-di-tutto-arturo" aria-labelledby="t-2026-12-23-una-revisione-di-sicurezza-di-tutto-arturo">
+        <p class="voce__data"><time datetime="2026-12-23">23 dicembre 2026</time></p>
+        <div class="voce__corpo">
+          <h2 id="t-2026-12-23-una-revisione-di-sicurezza-di-tutto-arturo"><a href="#2026-12-23-una-revisione-di-sicurezza-di-tutto-arturo">Una revisione di sicurezza di tutto Arturo</a></h2>
+          <p><strong>Cosa cambia</strong>: abbiamo riletto Arturo cercando i punti in cui un file, una pagina o un progetto di qualcun altro potevano fargli fare qualcosa che non volevi. Ecco le differenze che puoi notare:</p>
+          <ul><li><strong>Aggiornamenti.</strong> Arturo controlla per intero l'elenco delle versioni prima di darlo a Claude Code. Se ci trova qualcosa di estraneo si ferma, tiene la versione che hai e te lo dice.</li><li><strong>Progetti ricevuti da altri.</strong> Un progetto scaricato non fa più partire programmi suoi quando Claude modifica un file, e i suoi testi arrivano a Claude segnati come materiale da leggere, mai come un tuo sì.</li><li><strong>Password e chiavi.</strong> Il controllo che ferma le password prima di <code>/fine</code> legge ogni file, anche quelli con un accento nel nome. <code>/segnala</code> riconosce più forme di password, di telefoni e di codici bancari. Se ne toglie una, ti mostra il testo e aspetta il tuo sì.</li><li><strong>Conferme.</strong> Claude chiede prima di aprire una issue o pubblicare un rilascio su GitHub, di svuotare un calendario o di cancellare email per sempre.</li></ul>
+          <p><strong>Il principio</strong>: ciò che arriva da fuori si legge, non si obbedisce.</p>
+          <p><strong>Da sapere</strong>: non devi fare niente. Se programmi, il controllo dei tipi parte solo nei progetti di cui hai detto a Claude Code che ti fidi: per accenderlo apri Claude Code una volta in quella cartella e accetta la domanda. Se <code>/inizio</code> dice "Pull saltato", il progetto ha un programma suo che partirebbe da solo: scaricalo tu con <code>git pull</code>, se lo riconosci.</p>
+        </div>
+      </article>
+
+      <article class="voce" id="2026-12-23-arturo-chiede-anche-per-una-cancellazione-che-gli-sfuggiva" aria-labelledby="t-2026-12-23-arturo-chiede-anche-per-una-cancellazione-che-gli-sfuggiva">
+        <p class="voce__data"><time datetime="2026-12-23">23 dicembre 2026</time></p>
+        <div class="voce__corpo">
+          <h2 id="t-2026-12-23-arturo-chiede-anche-per-una-cancellazione-che-gli-sfuggiva"><a href="#2026-12-23-arturo-chiede-anche-per-una-cancellazione-che-gli-sfuggiva">Arturo chiede anche per una cancellazione che gli sfuggiva</a></h2>
+          <p><strong>Cosa cambia</strong>: Arturo ti chiede il permesso anche quando Claude cerca i file con più condizioni insieme e poi li cancella, per esempio "tutti i .log e tutti i .tmp di questa cartella". Prima questa forma passava senza domanda. In cambio ti chiede meno quando non perdi niente: se Claude mostra soltanto cosa cancellerebbe, se toglie un file da git ma lo lascia sul disco, o se cancella le cartelle di cache che i programmi ricreano da soli.</p>
+          <p><strong>Il principio</strong>: una domanda serve quando puoi perdere qualcosa. Le domande inutili insegnano a dire sì senza leggere.</p>
+          <p><strong>Da sapere</strong>: non devi fare niente. Se Arturo ti ha chiesto un permesso senza motivo, scrivi <code>/segnala</code>.</p>
+        </div>
+      </article>
+
+      <article class="voce" id="2026-12-23-prima-di-cancellare-un-gruppo-di-file-arturo-ti-dice-quali" aria-labelledby="t-2026-12-23-prima-di-cancellare-un-gruppo-di-file-arturo-ti-dice-quali">
+        <p class="voce__data"><time datetime="2026-12-23">23 dicembre 2026</time></p>
+        <div class="voce__corpo">
+          <h2 id="t-2026-12-23-prima-di-cancellare-un-gruppo-di-file-arturo-ti-dice-quali"><a href="#2026-12-23-prima-di-cancellare-un-gruppo-di-file-arturo-ti-dice-quali">Prima di cancellare un gruppo di file, Arturo ti dice quali</a></h2>
+          <p><strong>Cosa cambia</strong>: quando Arturo ti chiede il permesso di cancellare un gruppo di file, ti dice quali file e in quale cartella, così sai a cosa dici sì. Per esempio: "Cancella i file con nome "*.log" in /Users/anna/Documents/tesi, sottocartelle comprese". Prima diceva solo che i percorsi non si potevano controllare.</p>
+          <p><strong>Il principio</strong>: un sì vale solo se sai a cosa lo dici.</p>
+          <p><strong>Da sapere</strong>: non devi fare niente. A volte il comando non dice quali file cancella: allora la domanda te lo dice, e puoi rispondere No e chiedere a Claude di mostrarti prima l'elenco.</p>
+        </div>
+      </article>
+
+      <article class="voce" id="2026-12-23-il-passo-dopo-dice-anche-quando-e-finito" aria-labelledby="t-2026-12-23-il-passo-dopo-dice-anche-quando-e-finito">
+        <p class="voce__data"><time datetime="2026-12-23">23 dicembre 2026</time></p>
+        <div class="voce__corpo">
+          <h2 id="t-2026-12-23-il-passo-dopo-dice-anche-quando-e-finito"><a href="#2026-12-23-il-passo-dopo-dice-anche-quando-e-finito">Il passo dopo dice anche quando è finito</a></h2>
+          <p><strong>Cosa cambia</strong>: quando la conversazione è piena, Claude salva e riparte da solo dal passo dopo. Ora quel passo porta con sé anche la prova che lo chiude: "rileggere il capitolo tre, fatto quando ogni nota dell'editor ha una risposta nel testo". Chi riprende il lavoro rifà la prova prima di dirti che è finito.</p>
+          <p><strong>Il principio</strong>: chi riprende un lavoro vede dei progressi e può crederlo finito. Una prova scritta prima toglie il dubbio.</p>
+          <p><strong>Da sapere</strong>: non devi fare niente. Se tieni a una condizione precisa, scrivila tu: "è finito quando…".</p>
+        </div>
+      </article>
 
       <article class="voce" id="2026-12-23-i-riquadri-di-arturo-si-leggono-meglio" aria-labelledby="t-2026-12-23-i-riquadri-di-arturo-si-leggono-meglio">
         <p class="voce__data"><time datetime="2026-12-23">23 dicembre 2026</time></p>

@@ -147,7 +147,7 @@ P3["main"] = '\n<section class="sezione">\n  <div class="dentro">\n    <div clas
     voce("cancellazioni", "Le cancellazioni", "\n".join([
         """          <p class="voce__attacco">Dal terminale un file cancellato non passa dal cestino, e chi non programma tiene nelle cartelle capitoli, fatture e documenti che valgono quanto il codice.</p>
           <p>Per questo <code>block-dangerous.py</code> chiede conferma prima di ogni cancellazione ricorsiva, cioè di una cartella con tutto quello che contiene. La riconosce anche quando arriva da <code>find</code>, da <code>git clean -f</code> o da uno script Python, e la giudica sulla cartella vera, seguendo i cambi di cartella che la precedono. Tace soltanto sulle cartelle che si ricreano da sole, come <code>node_modules</code>, <code>dist</code> o <code>build</code>, e sui file temporanei.</p>""",
-        messaggio("Chiede a te", "rm ricorsivo su una cartella (/Users/maria/Documents/capitoli). Dal terminale non passa dal cestino: se dentro c'è lavoro tuo, lo perdi. Conferma solo se vuoi davvero cancellarla.",
+        messaggio("Chiede a te", "rm ricorsivo su una cartella (/Users/mrossi/Documents/capitoli). Dal terminale non passa dal cestino: se dentro c'è lavoro tuo, lo perdi. Conferma solo se vuoi davvero cancellarla.",
                   f'Da <a href="{GH_FILE}hooks/block-dangerous.py">hooks/block-dangerous.py</a>. Il percorso è un esempio.'),
         """          <p>Cancellare la radice del disco, la tua cartella utente o un disco intero è bloccato, senza domanda, e la guardia dice a Claude di non proporti di lanciarlo a mano.</p>"""])) + \
     voce("segreti", "Password e chiavi", "\n".join([
