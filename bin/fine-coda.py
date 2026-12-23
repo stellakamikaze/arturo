@@ -285,6 +285,17 @@ def visibilita(url):
     return out.strip() if rc == 0 else ""
 
 
+def destinazione(origin):
+    """(è Arturo, visibilità) del posto dove il push arriva davvero: gli indirizzi di push di origin, che un pushurl
+    può mandare altrove (23/12/2026). Con più indirizzi vale il meno privato."""
+    dove = git("remote", "get-url", "--push", "--all", "origin")[1].split("\n") if origin else []
+    dove = list(dict.fromkeys([origin, *(u.strip() for u in dove if u.strip())])) if origin else []
+    if any(RE_ARTURO.search(u) for u in dove):
+        return True, ""
+    viste = [visibilita(u) for u in dove]
+    return False, next((v for v in viste if v != "PRIVATE"), "PRIVATE" if viste else "")
+
+
 def handoff_della_sessione():
     """L'handoff di questa sessione (riga "- Sessione: <id>"), il più recente per nome, o None."""
     sid = os.environ.get("CLAUDE_CODE_SESSION_ID", "").strip()
@@ -586,8 +597,7 @@ def aggiungi_per_percorso():
     """Il passo 6: git add per percorso, sull'indice di ENV_GIT. Non stampa: le righe da mostrare e gli esiti
     tornano a chi chiama, così l'anteprima di --avvisi usa le stesse regole del commit vero."""
     origin = git("remote", "get-url", "origin")[1].strip()
-    origin_arturo = bool(RE_ARTURO.search(origin))
-    vis = visibilita(origin) if origin and not origin_arturo else ""
+    origin_arturo, vis = destinazione(origin)
     falliti, righe, esiti = [], [], []
     # Verso un remote non privato un file nuovo in commands, bin, hooks e nelle altre cartelle di Arturo è della
     # persona: i file di Arturo arrivano già tracciati da /aggiorna. Fino al 21/11/2026 "git add" li portava nel
@@ -660,8 +670,7 @@ def aggiungi_della_sessione(handoff, slug):
     completo e le uscite della retention già tracciate nella cartella dello slug; il resto lo nomina l'aggancio
     personale. Gli handoff senza -f, come nel passo 6 per cartella: una riga del .gitignore va rispettata."""
     origin = git("remote", "get-url", "origin")[1].strip()
-    origin_arturo = bool(RE_ARTURO.search(origin))
-    vis = visibilita(origin) if origin and not origin_arturo else ""
+    origin_arturo, vis = destinazione(origin)
     falliti, esiti = [], ["add: solo i path della sessione"]
     if sync_attivo():
         esiti.append("handoff e indice: sul ramo sync (bin/sync_transito.py)")

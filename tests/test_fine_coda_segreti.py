@@ -16,6 +16,8 @@ FS05 (A3) verso un remote pubblico i file nuovi in commands/ e hooks/ restano fu
 FS06 (revisione del 23/12/2026) la chiave si trova anche con un nome di file accentato o con le virgolette, con
      diff.noprefix o diff.mnemonicPrefix nella config di git, e in una nota UTF-16: exit 7, niente commit, file
      nominato. Una nota accentata, una UTF-16 e un'immagine senza chiavi escono come prima.
+FS07 (23/12/2026) origin è privato ma remote.origin.pushurl porta altrove, a un repository che non lo è: handoff e memoria
+     restano su questa macchina.
 
 Sulla base 6132caf la coda committa e spinge tutto: rossi tutti i casi.
 """
@@ -34,7 +36,7 @@ _spec = importlib.util.spec_from_file_location("banco_fine_coda", QUI / "test_fi
 fc = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(fc)
 
-CASI = ["FS01", "FS02", "FS03", "FS04", "FS05", "FS06"]
+CASI = ["FS01", "FS02", "FS03", "FS04", "FS05", "FS06", "FS07"]
 # Le chiavi finte si compongono a pezzi: questo file non deve far parlare la guardia.
 TOKEN = "gh" + "p_" + "A1b2C3d4" * 5
 AWS = "AK" + "IA" + "ABCDEFGHIJKLMNOP"
@@ -155,12 +157,26 @@ if os.name != "nt":  # Windows non ammette le virgolette in un nome di file
     FS06.append(fs06('data/memory/la "nota".md'))
 
 
+def fs07(lab):
+    altrove = lab.tmp / "altrove.git"
+    lab.git(lab.tmp, "init", "-q", "--bare", "-b", "main", str(altrove))
+    lab.git(lab.cl, "config", "remote.origin.pushurl", str(altrove))
+    (lab.tmp / "finti" / "gh").write_text(
+        '#!/bin/sh\ncase "$*" in *altrove*) echo PUBLIC ;; *) echo PRIVATE ;; esac\n', encoding="utf-8")
+    lab.scrivi("data/memory/nota.md", "una nota\n")
+    r = lab.coda(lab.handoff())
+    usciti = [x for x in lab.git(altrove, "ls-tree", "-r", "--name-only", "main").split() if x.startswith("data/")] \
+        if lab.git(altrove, "branch", "--list", "main").strip() else []
+    if r.returncode != 0 or usciti or "PUBLIC" not in r.stdout:
+        return f"rc={r.returncode} usciti {usciti} {r.stdout.strip()[-300:]!r}"
+
+
 def prova(repo: Path, ref: str | None) -> list:
     rossi = []
     for codice, passi in (("FS01", [(fs01, {})]), ("FS02", [(fs02, {})]), ("FS03", [(fs03, {})]),
                           ("FS04", [(fs04, {})]),
                           ("FS05", [(fs05, {"visibilita": "PUBLIC"}), (fs05_privato, {})]),
-                          ("FS06", [(fn, {}) for fn in FS06])):
+                          ("FS06", [(fn, {}) for fn in FS06]), ("FS07", [(fs07, {})])):
         esiti = [e for e in (con_lab(repo, ref, fn, **k) for fn, k in passi) if e]
         if esiti:
             rossi.append(f"{codice} {'; '.join(esiti)}")

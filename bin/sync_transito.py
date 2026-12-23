@@ -208,8 +208,9 @@ def file_di_transito():
     return [x for x in dict.fromkeys(out) if not escluso(x) and x not in link and not (CL / x).is_symlink()]
 
 
-def origine():
-    """(url, spingibile, perché non). Spingibile solo con un origin privato che non è il repository di Arturo."""
+def origine(adesso=False):
+    """(url, spingibile, perché non). Spingibile solo con un origin privato che non è il repository di Arturo.
+    Con `adesso` la visibilità si chiede di nuovo: a /fine un repository appena reso pubblico non riceve le note."""
     url = git_main("remote", "get-url", "origin")[1].strip()
     if not url:
         return "", False, "nessun remote origin"
@@ -218,15 +219,16 @@ def origine():
     forzata = os.environ.get("SYNC_TRANSITO_VISIBILITA")
     if forzata is not None:
         return url, forzata == "PRIVATE", f"visibilità {forzata or 'sconosciuta'}"
-    # gh a ogni minuto sarebbe troppo: la risposta vale un giorno
-    cache = SYNC / "visibilita"
+    # gh a ogni minuto sarebbe troppo: la risposta vale un'ora
+    cache, nota = SYNC / "visibilita", ""
     try:
-        if time.time() - cache.stat().st_mtime < 86400:
+        if time.time() - cache.stat().st_mtime < 3600:
             vis, _, chi = cache.read_text(encoding="utf-8").partition(" ")
-            if chi.strip() == url:
-                return url, vis == "PRIVATE", f"visibilità {vis or 'sconosciuta'}"
+            nota = vis if chi.strip() == url else ""
     except OSError:
         pass
+    if nota and not adesso:
+        return url, nota == "PRIVATE", f"visibilità {nota}"
     rc, out, _ = run([BASH_VERO, "-c", 'gh repo view "$1" --json visibility -q .visibility', "gh", url], 30)
     vis = out.strip() if rc == 0 else ""
     if vis:
@@ -234,6 +236,7 @@ def origine():
             cache.write_text(f"{vis} {url}\n", encoding="utf-8")
         except OSError:
             pass
+    vis = vis or nota  # gh che non risponde: vale la risposta dell'ultima ora
     return url, vis == "PRIVATE", f"visibilità {vis or 'sconosciuta'}"
 
 
@@ -846,7 +849,7 @@ def _giro(subito=False):
         if rc:
             print("sync: " + " · ".join(esiti))
             return rc
-        url, spingibile, perche = origine()
+        url, spingibile, perche = origine(adesso=subito)
         avanti = git("rev-list", "--count", f"origin/{RAMO}..HEAD")[1].strip() \
             if git("rev-parse", "--verify", "-q", f"origin/{RAMO}")[0] == 0 else str(
                 git("rev-list", "--count", "HEAD")[1].strip() or 0)
