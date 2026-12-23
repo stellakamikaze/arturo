@@ -24,6 +24,8 @@ Casi coperti:
   che la sorgente non ha. Un dry-run (-n, --dry-run) non chiede.
 - dal 12/12/2026 (#7503): rclone purge, delete, sync e move, la cancellazione di un file di Drive con gws, e
   osascript che svuota il Cestino. Con --dry-run o --backup-dir non chiede
+- dal 23/12/2026 con gws anche la posta cancellata senza cestino, un calendario svuotato o cancellato e un elenco di
+  attività intero (GWS_SENZA_RITORNO)
 - redirezione/overwrite di un file DB (> *.db / *.sqlite / *.sql.gz)
 - su Windows (revisione del 10/11/2026, HK-5): `robocopy` con /MIR o /PURGE, che cancella nella
   destinazione quello che la sorgente non ha (salvo /L, che elenca e basta), e `reg delete`.
@@ -205,6 +207,28 @@ RCLONE_ALTRI = frozenset((
     "copyurl", "cryptcheck", "cryptdecode", "dedupe", "hashsum", "help", "link", "listremotes", "ls", "lsd", "lsf",
     "lsjson", "lsl", "md5sum", "mkdir", "mount", "ncdu", "nfsmount", "obscure", "rc", "rcat", "rcd", "rmdir", "rmdirs",
     "selfupdate", "serve", "settier", "sha1sum", "size", "test", "touch", "tree", "version"))
+# 23/12/2026: con gws spariscono senza cestino. Bozze, celle di un foglio (hanno la cronologia) ed eventi (30 giorni nel
+# cestino del calendario) restano muti: si recuperano o si rifanno.
+_POSTA = "cancella email per sempre, senza passare dal cestino. Per poterci ripensare si usa `trash` al posto di `delete`"
+GWS_SENZA_RITORNO = {
+    ("gmail", "users", "messages", "delete"): _POSTA, ("gmail", "users", "messages", "batchDelete"): _POSTA,
+    ("gmail", "users", "threads", "delete"): _POSTA,
+    ("calendar", "calendars", "clear"): "toglie tutti gli eventi dal calendario, e non tornano",
+    ("calendar", "calendars", "delete"): "cancella un calendario intero coi suoi eventi, e non torna",
+    ("tasks", "tasklists", "delete"): "cancella un elenco di Google Tasks con tutte le attività, e non torna"}
+
+
+def _parole_gws(args: list) -> list:
+    """Servizio, risorse e metodo di un comando gws: le parole prima dei valori delle opzioni."""
+    parole, salta = [], False
+    for a in args:
+        if salta or a.startswith("-"):
+            salta = not salta and "=" not in a and a != "--dry-run"
+            continue
+        parole.append(a)
+    return parole
+
+
 CESTINO_RE = re.compile(r"\bempty\s+(?:the\s+)?trash\b", re.IGNORECASE)
 CLOUD_RE = re.compile(r"\b(?:rclone|gws|osascript)\b", re.IGNORECASE)
 
@@ -231,6 +255,9 @@ def _cancella_nel_cloud(cmd: str) -> str:
                     "cancella un file di Google Drive senza passare dal cestino"
                 return (f"Il comando {cosa}: non torna più. Per toglierlo con la possibilità di ripensarci usa "
                         "`gws drive files update` con \"trashed\": true. Conferma solo se vuoi davvero cancellarlo.")
+            cosa = GWS_SENZA_RITORNO.get(tuple(_parole_gws(args)))
+            if cosa and "--dry-run" not in args:
+                return f"Il comando {cosa}. Se hai un dubbio scegli No: non si tocca niente."
         elif nome == "osascript" and CESTINO_RE.search(cmd):
             return ("Il comando svuota il Cestino del Mac: i file che ci sono dentro non tornano più. Conferma solo se "
                     "l'hai chiesto tu.")

@@ -9,9 +9,13 @@ Blocca operazioni distruttive GitHub prima dell'esecuzione.
   DELETE|PUT|PATCH, gh auth token|logout.
 - ask (conferma): pr merge, workflow run, run rerun (reversibili ma outward); il PUT che invita un
   collaboratore (_invito, segnalazione 113); issue, gist, codespace, label e project delete (4/12/2026);
+  un testo pubblicato a nome della persona (23/12/2026): issue create, release create e upload, e pr create con -R
+  verso un proprietario che non è quello di origin;
   gh api che scrive: mutazioni GraphQL, query GraphQL lette da file (effetto non
   leggibile), POST espliciti o impliciti (-f/-F/--field/--raw-field/--input
   senza -X GET).
+Le stesse chiamate a api.github.com con curl, wget, httpie o xh si giudicano allo stesso modo, anche con l'indirizzo fra
+virgolette o in una variabile assegnata nel comando (23/12/2026).
 Fail-open su parsing.
 """
 from __future__ import annotations
@@ -20,6 +24,7 @@ import importlib.util
 import json
 import os
 import re
+import subprocess
 import sys
 import signal
 
@@ -63,11 +68,15 @@ ASK = [
     (_dopo(r'gh\s+repo\s+create') + r'--public\b', "creazione di un repository pubblico"),
     (r'\bgh\s+(ssh-key|gpg-key)\s+(add|delete)\b', "chiave d'accesso dell'account GitHub"),
     (r'\bgh\s+repo\s+deploy-key\s+(add|delete)\b', "chiave d'accesso di un repository"),
-    (_dopo(r'gh\s+gist\s+create') + r'\s(?:--public\b|-[a-zA-Z]*p\b)', "gist pubblico"),
+    (_dopo(r'gh\s+gist\s+(?:create|new)') + r'\s(?:--public\b|-[a-zA-Z]*p\b)', "gist pubblico"),
     (_dopo(r'gh\s+gist\s+edit') + r'--public\b', "gist pubblico"),
     # Un commento è un testo che altri leggono a nome della persona: come un invio.
     (r'\bgh\s+(issue|pr)\s+comment\b', "commento pubblico su una issue o una PR"),
     (r'\bgh\s+pr\s+review\b', "review pubblica di una PR"),
+    # 23/12/2026: anche una issue o un file di release è un testo che altri leggono a nome della persona. `new` è un
+    # altro nome di `create`. Subito dopo il sottocomando, --help stampa l'aiuto e non pubblica niente.
+    (r'\bgh\s+issue\s+(?:create|new)\b(?!\s+(?:--help|-h)\b)', "issue pubblicata a tuo nome"),
+    (r'\bgh\s+release\s+(?:create|new|upload)\b(?!\s+(?:--help|-h)\b)', "file o testo pubblicati in una release"),
     # Revisione del 4/12/2026, parti mai lette: cancellazioni che GitHub non annulla. Passavano mute, mentre
     # `gh release delete` si blocca. Una issue, un gist, un codespace col lavoro non spinto, un'etichetta tolta da
     # ogni issue, un project: qui si chiede, perché hanno usi legittimi.
@@ -128,8 +137,96 @@ def _chiamate_api_github(intero: str) -> list:
     return tratti
 
 
+_CLIENT_HTTP = frozenset(("curl", "wget", "http", "https", "xh"))
+_API_INDIRIZZO = re.compile(r'(?:https?://)?(?:[^/@\s]*@)?api\.github\.com(?:[:/?#]|$)', re.IGNORECASE)
+_API_IN_VARIABILE = re.compile(r"""(?:^|(?<=[\s;&|(]))([A-Za-z_]\w*)=(["']?)((?:https?://)?api\.github\.com[^\s"';|&()]{0,500})\2(?=[\s;&|)]|$)""",
+                               re.IGNORECASE)
+_API_CON_CORPO = ("-d", "--data", "--data-raw", "--data-binary", "--data-ascii", "--data-urlencode", "--json", "-F", "--form",
+                  "--form-string", "-T", "--upload-file", "--post-data", "--post-file", "--body-data", "--body-file")
+# Opzioni col valore a parte che non è una destinazione: un indirizzo lì dentro è un dato.
+_API_ALTRO_VALORE = ("-H", "--header", "-e", "--referer", "-A", "--user-agent", "-u", "--user", "-o", "--output", "-b", "--cookie",
+                     "-w", "--write-out")
+
+
+def _forma_comando():
+    spec = importlib.util.spec_from_file_location(
+        "forma_comando", os.path.join(os.path.dirname(os.path.abspath(__file__)), "forma_comando.py"))
+    fc = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fc)
+    return fc
+
+
+def _con_variabili(cmd: str) -> str:
+    """Il comando con le variabili che valgono un indirizzo di api.github.com scritte per esteso. Due giri: la seconda
+    variabile può contenere la prima (`A=https://api.github.com; U="$A/repos/o/r"`)."""
+    for _ in range(2):
+        valori = {}
+        for nome, _virgolette, valore in _API_IN_VARIABILE.findall(cmd):
+            valori.setdefault(nome, valore)
+        if not valori or len(valori) > 16:
+            break
+        cmd = re.sub(r"\$(?:\{(\w+)\}|(\w+))", lambda m: valori.get(m.group(1) or m.group(2), m.group(0)), cmd)
+    return cmd
+
+
+def _verbo_di(nome: str, args: list):
+    """Il metodo HTTP di una chiamata a api.github.com letta parola per parola, None se va altrove."""
+    metodo, corpo, github, salta = "", False, False, False
+    for k, a in enumerate(args):
+        if salta:
+            salta = False
+            continue
+        dopo = args[k + 1] if k + 1 < len(args) else ""
+        m = re.match(r"(?:--request|--method)(?:=(.*))?$|-[a-zA-Z]*X(.*)$", a, re.S)
+        if m and nome in ("curl", "wget"):
+            valore = m.group(1) or m.group(2)
+            salta = not valore
+            metodo = (valore or dopo).upper()
+        elif a.split("=", 1)[0] in _API_CON_CORPO or (nome == "curl" and re.match(r"-[a-zA-Z]*[dFT]", a)):
+            corpo = True
+            salta = "=" not in a and (a in _API_CON_CORPO or a[-1] in "dFT")
+        elif a in _API_ALTRO_VALORE:
+            salta = True
+        elif a.startswith("--url") and _API_INDIRIZZO.match(a[len("--url"):].lstrip("=") or dopo):
+            github = True
+        elif nome not in ("curl", "wget") and a in ("GET", "POST", "PUT", "PATCH", "DELETE"):
+            metodo = a
+        elif _API_INDIRIZZO.match(a):
+            github = True
+    return (metodo or ("POST" if corpo else "GET")) if github else None
+
+
+def _verbi_letti(intero: str) -> list:
+    """I metodi delle chiamate a api.github.com scritte con l'indirizzo fra virgolette o in una variabile (23/12/2026):
+    `curl -X DELETE "https://api.github.com/repos/o/r"` passava, e senza virgolette era un blocco. Qui contano i
+    programmi letti da forma_comando.py: un indirizzo citato in un testo o in un corpo JSON non è una chiamata."""
+    try:
+        fc = _forma_comando()
+        cmd = _con_variabili(intero)
+        testi = [cmd] + re.findall(r"\$\(([^()]*)\)", cmd) + re.findall(r"`([^`]*)`", cmd)
+        verbi = [_verbo_di(nome.lower(), args) for t in testi for nome, args in fc.programmi(t) if nome.lower() in _CLIENT_HTTP]
+    except Exception:
+        return []
+    return [v for v in verbi if v]
+
+
 def _api_github_diretta(intero: str):
     """(blocco, motivo) per una chiamata diretta all'API di GitHub che scrive, altrimenti None."""
+    trovata = _api_github_scritta(intero)
+    if trovata and trovata[0]:
+        return trovata
+    for verbo in _verbi_letti(intero):
+        if verbo in ("DELETE", "PUT", "PATCH"):
+            return True, "chiamata API GitHub mutante (DELETE/PUT/PATCH) senza gh"
+        if verbo.startswith(("$", "`")):
+            trovata = trovata or (False, "chiamata all'API di GitHub con il metodo in una variabile: non si legge cosa fa")
+        elif verbo == "POST":
+            trovata = trovata or (False, "chiamata API GitHub POST senza gh")
+    return trovata
+
+
+def _api_github_scritta(intero: str):
+    """La lettura per testo, con l'indirizzo fuori dalle virgolette: vede anche i comandi dentro un heredoc."""
     for seg in _chiamate_api_github(intero):
         metodo = _API_METODO.search(seg)
         verbo = metodo.group(1).upper() if metodo else ("POST" if _API_CORPO.search(seg) else "GET")
@@ -201,10 +298,7 @@ def _testo_gh(cmd: str, pulito: bool = False) -> str:
     sh -c, eval, xargs e nelle sostituzioni $( ) e backtick, anche fra virgolette
     (`curl -H "Authorization: $(gh auth token)"`). Senza forma_comando.py vale il testo intero."""
     try:
-        spec = importlib.util.spec_from_file_location(
-            "forma_comando", os.path.join(os.path.dirname(os.path.abspath(__file__)), "forma_comando.py"))
-        fc = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(fc)
+        fc = _forma_comando()
     except Exception:
         return cmd
     # $( ) e backtick dentro un heredoc quotato verso python o node sono testo: la shell non li espande, e
@@ -272,6 +366,35 @@ def _invito(riga: str) -> bool:
     return metodo == "PUT" and endpoint
 
 
+_PR_ALTROVE = re.compile(r"\bgh\s+pr\s+(?:create|new)\b(?!\s+(?:--help|-h)\b)[^\n]*")
+_REPO_SCELTO = re.compile(r"(?:^|\s)(?:-R|--repo)(?:\s+|=)?(\S+)")
+
+
+def _proprietario(indirizzo: str) -> str:
+    """Il proprietario in `o/r`, `github.com/o/r`, `https://github.com/o/r.git` o `git@github.com:o/r.git`. "" se non si legge."""
+    m = re.match(r"""["']?(?:(?:\w+://)?(?:[^@/\s]+@)?[\w.-]+\.[a-z]+(?::\d+/|[/:]))?([\w.-]+)/[\w.-]+/?["']?$""", indirizzo.strip(), re.I)
+    return m.group(1).lower() if m else ""
+
+
+def _pr_altrove(righe: str, comando: str, cwd: str) -> bool:
+    """Vero per un `gh pr create -R altri/repo`: la PR esce verso un proprietario che non è quello di origin nella cartella
+    del comando. Senza -R tace: è la PR di tutti i giorni. Se origin non si legge, chiede (23/12/2026)."""
+    scelti = [r for m in _PR_ALTROVE.finditer(righe) for r in _REPO_SCELTO.findall(m.group(0))]
+    if not scelti:
+        return False
+    cartella = cwd or "."
+    vai = re.match(r"""\s*cd\s+(?:"([^"$`]+)"|'([^']+)'|([^\s;&|$`"']+))\s*(?:&&|;|\n)""", comando)
+    if vai:
+        cartella = os.path.join(cartella, os.path.expanduser(next(g for g in vai.groups() if g)))
+    try:
+        r = subprocess.run(["git", "-C", cartella, "config", "--get", "remote.origin.url"], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=5)
+        mio = _proprietario(r.stdout)
+    except (OSError, subprocess.SubprocessError):
+        mio = ""
+    return any(not mio or _proprietario(s) != mio for s in scelti)
+
+
 def _api_write(cmd: str) -> str | None:
     """Motivo per chiedere conferma su un `gh api` che scrive, altrimenti None."""
     for match in re.finditer(r'\bgh\s+api\b[^|;&\n]*', cmd, re.IGNORECASE):
@@ -330,6 +453,8 @@ def main() -> int:
         reasons.append("alias di gh che lancia un comando di shell")
     if any(_invito(r) for r in cmd.split("\n")):
         reasons.append("invito di un collaboratore in un repository GitHub")
+    if _pr_altrove(cmd, intero, str(data.get("cwd") or "")):
+        reasons.append("pull request verso un repository di altri")
     if diretta:
         reasons.append(diretta[1])
     api_write = _api_write(cmd)
