@@ -28,7 +28,7 @@ Un Worker Cloudflare con un database D1. Riceve queste cose e solo queste:
   voci di `skills/`, `agents/`, `commands/` e `hooks/` e gli hook di `settings.json` (`DERIVA_NOMI` e `DERIVA_HOOK`).
   Un altro nome si salva come `file:altro` o `hook:altro`; delle altre radici (`bin`, `docs`, `tools`...) dal
   8/11/2026 resta solo la radice, `file:docs/altro`.
-  Un id mai visto conta fra le installazioni nuove del giorno: oltre 50 il lotto riceve `429` e riparte domani. Della versione si salva solo il rilascio
+  Un id mai visto conta fra le installazioni nuove del giorno: oltre 50, o 10 dalla stessa rete, il lotto riceve `429` e riparte domani. Della versione si salva solo il rilascio
   (`v2026-10-19.2`), senza i commit della persona; un tag della persona diventa `sconosciuta`.
 - `POST /v1/segnalazioni`: una segnalazione di `/segnala`. Dall'11/11/2026 Claude la scrive e la manda da solo, poi
   dice alla persona cosa è partito e come ritirarla; con `arturo segnalazioni manuali` parte solo dopo che la
@@ -63,7 +63,7 @@ Un Worker Cloudflare con un database D1. Riceve queste cose e solo queste:
   l'id: il cron della mattina dopo li manda per email con un task, poi li toglie. Stesso limite per IP dei moduli (casi V66 e Q25).
 - `POST /v1/feedback`: il modulo di feedback del sito, che la landing serve come `/api/feedback`.
   Il testo, il tipo e l'email facoltativa restano nella tabella `feedback`. Solo testo scritto: un modulo
-  con il campo `voce` torna `400` con il motivo, un corpo oltre 64 KB torna `413`. Al massimo 100 al
+  con il campo `voce` torna `400` con il motivo, un corpo oltre 64 KB torna `413`. Al massimo 300 al giorno, e 100 per rete: il modulo arriva tutto con l'IP del server della landing e tiene i suoi 100 (caso V86). Prima 100 al
   giorno. Cosa ne sa chi usa il sito sta in `docs/privacy.md`, l'unica fonte delle frasi sui dati.
 - `POST /v1/sito`: un download dal sito, servito come `/api/sito`: il comando di installazione
   copiato o il repository aperto. Non si salva niente oltre al contatore del giorno, e Telegram
@@ -163,12 +163,13 @@ feedback e le segnalazioni di 12 mesi fa si cancellano ogni mattina, e così i p
   20 installazioni nuove, 20 setup finiti, 30 segnalazioni, che comprendono seguiti e ritiri (un ritiro ripetuto
   non suona, dal 8/11/2026). Gli eventi hanno 50 installazioni nuove al giorno, e l'email di una config rotta
   parte prima del tetto totale degli eventi. Oltre, il dato si salva e il messaggio
-  no. Il limite per IP sta nei binding `LIMITE_EVENTI` (60 al minuto) e `LIMITE_MODULI` (10 al
+  no. Dal 23/12/2026 una rete sola fa entrare al massimo 10 installazioni nuove e partire 5 email di config rotta al giorno (caso
+  V86): la config rotta oltre il tetto resta nel recap. Il limite al minuto conta la rete, come sotto (caso V85), e sta nei binding `LIMITE_EVENTI` (60 al minuto) e `LIMITE_MODULI` (10 al
   minuto) di `wrangler.toml`, con `LIMITE_SITO` (30 al minuto) per i soli download dal sito; l'IP non si salva. Il modulo e i download rifiutano un invio da un
   altro sito (`Sec-Fetch-Site: cross-site`). Dal 23/12/2026 ogni altro `POST` con `Origin`, o con `Sec-Fetch-Site: cross-site`,
   riceve `403`: Arturo, Volta e la pagina privata scrivono da Python e non mandano quelle intestazioni (caso V83).
 - **Le segnalazioni hanno un tetto per mittente (5/12/2026).** Al giorno 20 per rete (un IPv4, o un /64 di IPv6) e 10
-  per installazione. Chi non ha un'installazione già vista dal server ne usa al massimo 150 delle 200 del giorno: le
+  per installazione. Chi non ha un'installazione vista dal server in due giorni diversi (dal 23/12/2026: prima bastava un evento) ne usa al massimo 150 delle 200 del giorno: le
   altre 50 restano a chi Arturo lo usa. Prima un solo IP riempiva le 200 in 20 minuti. La rete si conta su
   un'impronta del giorno salata con `RIEPILOGO_TOKEN`, mai sull'indirizzo, e il cron del mattino dopo la cancella
   (casi V71 e QP1). Senza `RIEPILOGO_TOKEN` l'impronta non ha sale.

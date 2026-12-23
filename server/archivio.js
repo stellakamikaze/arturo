@@ -89,6 +89,13 @@ export function archivio(db, { interne = [] } = {}) {
     async installazioneNuova(installazione) {
       return !(await db.prepare("SELECT 1 AS x FROM eventi WHERE installazione = ? LIMIT 1").bind(installazione).first());
     },
+    // Vero se i suoi eventi sono arrivati in almeno due giorni diversi (LIMITI.giorniGuardie): il primo e l'ultimo giorno di
+    // arrivo, letti dall'indice, senza scorrere gli eventi dell'installazione.
+    async vistaInPiuGiorni(installazione) {
+      const r = await db.prepare(`SELECT (SELECT MIN(ricevuto_giorno) FROM eventi WHERE installazione = ?)
+        < (SELECT MAX(ricevuto_giorno) FROM eventi WHERE installazione = ?) AS x`).bind(installazione, installazione).first();
+      return Boolean(r && r.x);
+    },
     async scriviEventi(righe, ricevuto) {
       filtri = null;
       const giorno = ricevuto.slice(0, 10);
@@ -579,9 +586,9 @@ export function archivio(db, { interne = [] } = {}) {
         uso: settimana ? await this.uso(dal, al) : null,
       };
     },
-    // Le impronte dei tetti per IP, delle segnalazioni (5/12/2026) e degli iscritti (14/12/2026): valgono un giorno, poi se ne vanno.
+    // Le impronte dei tetti per rete, ogni chiave "<cosa>-ip:<impronta>": valgono un giorno, poi se ne vanno.
     async dimenticaMittenti(oggi) {
-      await db.prepare("DELETE FROM contatori WHERE (chiave LIKE 'segnala-ip:%' OR chiave LIKE 'iscrivi-ip:%' OR chiave LIKE 'persona-ip:%') AND giorno < ?").bind(oggi).run();
+      await db.prepare("DELETE FROM contatori WHERE chiave LIKE '%-ip:%' AND giorno < ?").bind(oggi).run();
     },
     // Gli iscritti agli aggiornamenti (14/12/2026, #7547). Restano finché si tolgono: la pulizia dei 12 mesi non li tocca.
     async salvaIscritto(i, giorno) {

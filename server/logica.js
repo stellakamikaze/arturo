@@ -223,6 +223,9 @@ export const LIMITI = {
   // Le installazioni nuove accettate in un giorno (8/11/2026, review del 7/11, finding 40): il tetto per installazione
   // si aggirava con un id nuovo a ogni POST, e da un solo IP 200 lotti riempivano il server per il giorno.
   installazioniNuovePerGiorno: 50,
+  // Lo stesso tetto per rete (23/12/2026): prima un solo IP riempiva le 50 in un minuto. Chi è oltre aspetta domani, e non perde
+  // niente: gli eventi restano in coda sul suo computer.
+  installazioniNuovePerIp: 10,
   // La deriva (finding 37 e 41): al massimo tanti task per email, il resto in una riga; al massimo tante installazioni
   // lette, prima quelle viste in più giorni.
   taskDerivaPerEmail: 10,
@@ -230,7 +233,7 @@ export const LIMITI = {
   segnalazioniPerGiorno: 200,
   // I tetti per mittente (revisione di sicurezza del 5/12/2026): prima un solo IP, al ritmo del limite di Cloudflare
   // (10 al minuto), riempiva in 20 minuti le 200 del giorno e nessuno poteva più segnalare. Un IPv6 conta per il
-  // suo /64. Chi non ha un'installazione già vista dal server usa al massimo le "sconosciute": il resto delle 200
+  // suo /64. Chi non ha un'installazione vista dal server in due giorni diversi usa al massimo le "sconosciute": il resto delle 200
   // resta a chi Arturo lo usa. /segnala da solo ne manda al massimo 10 al giorno (docs/privacy.md).
   segnalazioniPerIp: 20,
   segnalazioniPerInstallazione: 10,
@@ -254,6 +257,9 @@ export const LIMITI = {
   // Due tetti separati (16/10/2026): le segnalazioni, che chiunque può mandare, non consumano le
   // email delle config rotte.
   emailRottePerGiorno: 20,
+  // Per rete (23/12/2026): prima 20 lotti finti da un IP spegnevano per il giorno l'email che dice che le guardie non girano.
+  // Oltre, la config rotta resta nel recap del mattino.
+  emailRottePerIp: 5,
   emailSegnalazioniPerGiorno: 20,
   // Gli avvisi su Telegram che un POST senza autenticazione può far partire: oltre il tetto il dato si salva, il
   // messaggio no (review di sicurezza del 16/10/2026).
@@ -270,7 +276,10 @@ export const LIMITI = {
   // Il sito (16/10/2026): il modulo di feedback e i download. Il vocale non si accetta più dal 24/10/2026, e
   // dal 25/10/2026 il tetto del corpo è quello di un messaggio scritto (Federico: "voglio solo messaggi
   // scritti"): 4000 caratteri ed email stanno larghi in 64 KB, un vocale vero non entra e torna 413.
-  feedbackPerGiorno: 100,
+  // Il modulo del sito arriva tutto con l'IP del server della landing: per lui il tetto per rete è il totale di prima, 100. Il
+  // totale è salito a 300 (23/12/2026), così chi scrive al Worker da un altro IP non toglie posto a chi usa il modulo.
+  feedbackPerGiorno: 300,
+  feedbackPerIp: 100,
   feedbackTesto: 4000,
   feedbackCorpo: 64 * 1024,
   // Installazioni rimaste indietro (23/10/2026): attive negli ultimi `fermaGiorni` giorni, senza un rilascio
@@ -606,6 +615,21 @@ export function reteDi(ip) {
 // token ci risale, ma l'impronta vive un giorno solo.
 export async function improntaMittente(ip, giorno, sale = "") {
   return (await hashCodice(`mittente:${sale}:${giorno}:${reteDi(ip)}`)).slice(0, 24);
+}
+
+// Il limite al minuto (Rate Limiting dei Workers): binding LIMITE_EVENTI, LIMITE_MODULI e LIMITE_SITO di wrangler.toml. La chiave è
+// la rete di chi chiama, che il Worker non salva. Dal 23/12/2026 è reteDi: con l'IP intero un solo /64 di IPv6 aveva un limite
+// nuovo a ogni indirizzo. Senza binding lascia passare; senza LIMITE_SITO i download usano LIMITE_MODULI. Volta usa il binding
+// degli eventi con una chiave sua: non consuma il limite di Arturo sulla stessa rete (#7503). Sta qui e non in worker.js, che
+// node non carica: così lo prova V85.
+export function limitePerRete(env) {
+  return async (tipo, request) => {
+    const binding = tipo === "eventi" || tipo === "volta" ? env.LIMITE_EVENTI : tipo === "sito" ? (env.LIMITE_SITO || env.LIMITE_MODULI) : env.LIMITE_MODULI;
+    if (!binding) return true;
+    const rete = reteDi(request.headers.get("cf-connecting-ip"));
+    const { success } = await binding.limit({ key: tipo === "volta" ? `volta:${rete}` : rete });
+    return success;
+  };
 }
 
 export function nuovoCodice() {
@@ -1397,6 +1421,10 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
   const daFuori = (request.headers.get("sec-fetch-site") || "") === "cross-site";
   const telegram = (testo) => consegna(() => avviso(testo), archivio, giorno, "telegram-ko");
   const email = (messaggio) => consegna(() => posta(messaggio), archivio, giorno, "email-ko");
+  // Vero se la rete di chi chiama è ancora sotto il suo tetto del giorno per questa cosa (23/12/2026). La chiave finisce in "-ip"
+  // e porta un'impronta, mai l'indirizzo: il cron del mattino la cancella (dimenticaMittenti).
+  const sottoTettoRete = async (cosa, tetto) => await archivio.incrementa(giorno,
+    `${cosa}-ip:${await improntaMittente(request.headers.get("cf-connecting-ip"), giorno, token || "")}`) <= tetto;
 
   if (url.pathname === "/v1/eventi") {
     if (!await limite("eventi", request)) return risposta(429, { errore: "troppe richieste" });
@@ -1408,6 +1436,10 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     if (gia + righe.length > LIMITI.eventiPerGiorno) return risposta(429, { errore: "troppi eventi oggi" });
     const nuova = righe.length > 0 && await archivio.installazioneNuova(installazione);
     // Un id mai visto conta fra le installazioni nuove del giorno (finding 40): oltre il tetto il lotto aspetta domani.
+    // Prima il tetto della sua rete, così un solo mittente non consuma quello di tutti.
+    if (nuova && !await sottoTettoRete("nuove", LIMITI.installazioniNuovePerIp)) {
+      return risposta(429, { errore: "troppe installazioni nuove da questa rete oggi" });
+    }
     if (nuova && await archivio.incrementa(giorno, "installazioni-nuove") > LIMITI.installazioniNuovePerGiorno) {
       return risposta(429, { errore: "troppe installazioni nuove oggi" });
     }
@@ -1415,6 +1447,7 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     // (finding 40): un server pieno di eventi finti non spegne l'avviso che dice che le guardie non girano.
     const rotta = righe.find((x) => x.evento === "config");
     if (rotta && await archivio.primaVolta(giorno, `rotta:${rotta.installazione}`)
+      && await sottoTettoRete("rotta", LIMITI.emailRottePerIp)
       && await archivio.incrementa(giorno, "email-rotta") <= LIMITI.emailRottePerGiorno) {
       await email(emailConfigRotta(rotta.installazione, rotta.valore, rotta.versione, { adesso }));
     }
@@ -1527,7 +1560,9 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     if (await archivio.contaSegnalazioni(giorno) >= LIMITI.segnalazioniPerGiorno) {
       return risposta(429, { errore: "troppe segnalazioni oggi" });
     }
-    const conosciuta = Boolean(inst) && !(await archivio.installazioneNuova(inst));
+    // "Già vista" vuol dire in due giorni di arrivo diversi (23/12/2026): prima bastava un evento mandato un attimo prima, e la
+    // parte riservata a chi usa Arturo si riempiva come il resto.
+    const conosciuta = Boolean(inst) && await archivio.vistaInPiuGiorni(inst);
     if (!conosciuta && await archivio.incrementa(giorno, "segnalazioni-sconosciute") > LIMITI.segnalazioniSconosciutePerGiorno) {
       return risposta(429, { errore: "troppe segnalazioni oggi" });
     }
@@ -1575,6 +1610,7 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     const { feedback, motivo, trappola } = validaFeedback(modulo);
     if (trappola) return fine(202, { ricevuto: true }, "inviato");
     if (motivo) return fine(400, { errore: motivo }, "errore");
+    if (!await sottoTettoRete("feedback", LIMITI.feedbackPerIp)) return fine(429, { errore: "troppi messaggi oggi" }, "troppi");
     if (await archivio.incrementa(giorno, "feedback") > LIMITI.feedbackPerGiorno) {
       return fine(429, { errore: "troppi messaggi oggi" }, "troppi");
     }

@@ -258,6 +258,15 @@ const casi = {
     const a = await con([["2026-10-12", "aaaaaaaa", "sessione"]]);
     assert.equal(await a.installazioneNuova("aaaaaaaa"), false, "Q06 un'installazione già vista risulta nuova");
     assert.equal(await a.installazioneNuova("bbbbbbbb"), true, "Q06 un'installazione mai vista non risulta nuova");
+    // Vista in più giorni: conta il giorno di arrivo, che il client non sceglie, e legge dall'indice.
+    const base = d1();
+    const p = archivio(base);
+    const arriva = (giorno, ricevuto) => p.scriviEventi([{ giorno, installazione: "cccccccc", versione: "v1", sistema: "Darwin", evento: "sessione", valore: "" }], `${ricevuto}T10:00:00Z`);
+    await arriva("2026-10-01", "2026-10-12");
+    await arriva("2026-10-12", "2026-10-12");
+    assert.equal(await p.vistaInPiuGiorni("cccccccc"), false, "Q06 bastano due giorni dichiarati dal client");
+    await arriva("2026-10-12", "2026-10-13");
+    assert.deepEqual([await p.vistaInPiuGiorni("cccccccc"), await p.vistaInPiuGiorni("dddddddd")], [true, false], "Q06 vista in due giorni di arrivo");
   },
   // Il riepilogo del lunedì sulle query vere: conta il lunedì della settimana prima, non il lunedì di oggi (24/10/2026).
   async Q14() {
@@ -925,6 +934,7 @@ const casi = {
     const a = archivio(base);
     await a.incrementa("2026-10-12", "segnala-ip:abc");
     await a.incrementa(AL, "segnala-ip:def");
+    for (const cosa of ["nuove", "rotta", "feedback", "iscrivi", "persona"]) await a.incrementa("2026-10-12", `${cosa}-ip:abc`);
     await a.incrementa("2026-10-12", "segnala:1b2c3d4e-aaaa-bbbb");
     await a.incrementa("2026-10-12", "eventi");
     await a.dimenticaMittenti(AL);
