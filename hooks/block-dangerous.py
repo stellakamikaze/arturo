@@ -2651,6 +2651,418 @@ def _find_delete(command):
     return False
 
 
+# --- Che cosa cancella un comando con xargs o find, detto per la persona (23/12/2026, #7548) ---
+# Le regole rm-xargs, find-delete e codice-nascosto chiedevano senza dire quali file e in quale cartella. Qui si
+# legge il testo del comando: non si apre e non si conta nessun file. Quello che il testo non dice si dichiara, non si
+# indovina. La decisione non passa mai da qui: cambia solo la frase.
+_DETTAGLIO_MAX = 8000  # oltre, il comando non si racconta: la conferma non deve aspettare
+_NON_NEL_CESTINO = " Dal terminale non si passa dal Cestino: conferma solo se vuoi davvero cancellare."
+_APRI_ELENCO = (" Nel comando i nomi non si vedono: apri l'elenco prima di confermare, perché dal terminale non si "
+                "passa dal Cestino.")
+_CHIEDI_ELENCO = " Se hai un dubbio scegli No, e chiedi a Claude di mostrarti prima l'elenco."
+_NON_SI_RICAVA = "dal testo del comando non si ricava quali, né in quale cartella"
+_CARTELLA_IGNOTA = "in una cartella che dal testo del comando non si ricava"
+_NOME_IGNOTO = "un nome scritto in una variabile"
+_FIND_ALTRE = re.compile(r"^-(?:[acm]time|[acm]min|newer\w*|size|user|group|uid|gid|perm|i?regex|links|inum|samefile)$")
+_FIND_LOGICHE = frozenset("-o -or -a -and ! -not ( ) , -prune -quit -true -false".split())
+_FIND_NEUTRE = frozenset("-depth -xdev -mount -follow".split())
+_MODELLI_SEGRETI = []
+
+
+def _sembra_segreto(testo):
+    """True se il testo contiene la forma di una chiave: i modelli sono quelli di credential-leak-scanner.py. Se
+    non si caricano vale True: un nome non mostrato costa meno di una chiave mostrata."""
+    if not _MODELLI_SEGRETI:
+        prima = signal.getsignal(signal.SIGALRM) if hasattr(signal, "SIGALRM") else None
+        try:
+            spec = importlib.util.spec_from_file_location("credential_leak_scanner", os.path.join(
+                os.path.dirname(os.path.abspath(__file__)), "credential-leak-scanner.py"))
+            modulo = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(modulo)
+            _MODELLI_SEGRETI.extend(modello for modello, _nome_modello in modulo.COMPILED)
+        except Exception:
+            _MODELLI_SEGRETI.append(re.compile(""))
+        finally:
+            if prima is not None:
+                signal.signal(signal.SIGALRM, prima)
+    return any(m.search(testo) for m in _MODELLI_SEGRETI)
+
+
+def _pulito(testo, massimo=120):
+    """Il testo su una riga, senza caratteri invisibili e accorciato oltre `massimo`. None se è un segreto."""
+    if _sembra_segreto(testo):
+        return None
+    testo = "".join(c if c.isprintable() else " " for c in testo)
+    return testo if len(testo) <= massimo else testo[:massimo // 2] + "…" + testo[-massimo // 3:]
+
+
+def _mostra(nome):
+    """Un nome del comando fra virgolette, o perché non si mostra."""
+    if "$" in nome or "`" in nome:
+        return _NOME_IGNOTO
+    pulito = _pulito(nome)
+    return "(nascosto: sembra una chiave)" if pulito is None else f'"{pulito}"'
+
+
+def _certa(frase):
+    """La frase e True se dice tutto: i nomi e la cartella."""
+    return frase, _CARTELLA_IGNOTA not in frase and _NOME_IGNOTO not in frase
+
+
+def _elenco(voci, massimo=5):
+    """`a, b e c`; oltre `massimo` dice quante altre."""
+    voci = list(dict.fromkeys(voci))
+    if len(voci) > massimo:
+        return ", ".join(voci[:massimo]) + f" e altri {len(voci) - massimo}"
+    return " e ".join([", ".join(voci[:-1]), voci[-1]] if len(voci) > 1 else voci)
+
+
+def _dove(basi, partenze=(".",)):
+    """`in <cartella>` per ogni cartella da cui il comando può girare, o None se una non si conosce."""
+    luoghi = []
+    for base in basi:
+        cartelle = []
+        for t in partenze:
+            segreta = "$" in t and any(_VAR_SEGRETA.search(v or "") for v in [t, *_ASSEGNATE.values()])
+            p = None if segreta else _resolve(t, base)
+            p = p and _pulito(p, 300)
+            if not p:
+                return None
+            cartelle.append(p)
+        luoghi.append("in " + _elenco(cartelle))
+    return " oppure ".join(dict.fromkeys(luoghi)) or None
+
+
+def _stadi(testo, giri=0):
+    """Per ogni istruzione la lista dei suoi stadi: (programma, argomenti), o None se uno stadio non si legge
+    (un gruppo, una sostituzione). Legge anche dentro `sh -c '…'`."""
+    for istruzione in _fc.istruzioni(_fc.togli_commenti(_fc.testo_shell(testo))):
+        istruzione = istruzione.strip().lstrip("( ").rstrip(") ")
+        pezzi, inizio = [], 0
+        for a, b, tipo in _fc._separatori(istruzione):
+            if tipo in _fc._SEP_PIPE:
+                pezzi.append(istruzione[inizio:a])
+                inizio = b
+        pezzi.append(istruzione[inizio:])
+        stadi = []
+        for pezzo in pezzi:
+            nudo = re.sub(r"\\.|'[^']*'|\"(?:\\.|[^\"\\])*\"", "", pezzo, flags=re.DOTALL).strip()
+            try:
+                toks = None if re.search(r"[()`;\n]|&&|\|\|", nudo) else _fc.parole(pezzo)
+            except ValueError:
+                toks = None
+            while toks and toks[0] in _fc._DAVANTI:
+                toks = toks[1:]
+            toks = toks and _dopo_involucri(toks)
+            stadi.append((_fc._nome(toks[0]), toks[1:]) if toks else None)
+            codice = _fc.codice_shell(toks[1:]) if toks and stadi[-1][0] in _SHELLS else None
+            if codice is not None and giri < 2:
+                yield from _stadi(codice, giri + 1)
+        yield stadi
+
+
+def _parti_find(args):
+    """(cartelle di partenza, espressione) di un find."""
+    i = 0
+    while i < len(args) and args[i] in ("-H", "-L", "-P", "-E", "-X", "-x", "-s", "-d"):
+        i += 1
+    inizio = i
+    while i < len(args) and not args[i].startswith(("-", "(", "!")):
+        i += 1
+    return args[inizio:i] or ["."], args[i:]
+
+
+def _leggi_find(args):
+    """(partenze, tipo, filtri, sottocartelle) di un find che stampa i nomi trovati, o None se l'uscita non è
+    l'elenco dei nomi. `tipo` è "f", "d" o ""."""
+    partenze, espr = _parti_find(args)
+    if espr and espr[-1] in ("-print", "-print0"):
+        espr = espr[:-1]
+    tipo, filtri, sotto, altre, logiche, j = "", [], True, False, False, 0
+    while j < len(espr):
+        a, v = espr[j], espr[j + 1] if j + 1 < len(espr) else None
+        if a in ("!", "-not") and v in ("-name", "-iname") and j + 2 < len(espr):
+            filtri.append("con nome diverso da " + _mostra(espr[j + 2]))
+            j += 3
+        elif a in ("-name", "-iname", "-path", "-ipath", "-wholename") and v is not None:
+            filtri.append(("con nome " if "name" in a and a != "-wholename" else "con percorso ") + _mostra(v))
+            j += 2
+        elif a == "-type" and v is not None:
+            tipo, altre = (v, altre) if v in ("f", "d") else ("", True)
+            j += 2
+        elif a in ("-maxdepth", "-mindepth") and v is not None:
+            sotto = sotto and not (a == "-maxdepth" and v == "1")
+            j += 2
+        elif a == "-mtime" and re.fullmatch(r"[+-]\d+", v or ""):
+            filtri.append(f"senza modifiche da più di {v[1:]} giorni" if v[0] == "+" else f"con modifiche negli ultimi {v[1:]} giorni")
+            j += 2
+        elif _FIND_ALTRE.match(a) and v is not None:
+            altre, j = True, j + 2
+        elif a in _FIND_LOGICHE or a in _FIND_NEUTRE or a == "-empty":
+            logiche, altre, j = logiche or a in _FIND_LOGICHE, altre or a == "-empty", j + 1
+        else:
+            return None
+    if logiche:  # con -o e le parentesi un filtro può valere per un ramo solo: non si riporta
+        return partenze, "", ["scelti con più condizioni scritte nel comando"], sotto
+    if altre:
+        filtri.append("scelti con altre condizioni scritte nel comando")
+    return partenze, tipo, filtri, sotto
+
+
+def _find_detto(args, basi, cartelle):
+    """`i file con nome "*.log" in <cartella>, sottocartelle comprese`, o None se l'uscita di find non è l'elenco
+    dei nomi. `cartelle` dice come il comando le cancella: "intere", "vuote" o "" se cancella solo file."""
+    letto = _leggi_find(args)
+    if not letto:
+        return None
+    partenze, tipo, filtri, sotto = letto
+    if filtri:
+        intere = f"le cartelle {cartelle}".rstrip()
+        cosa = intere if tipo == "d" else f"i file e {intere}" if cartelle and tipo != "f" else "i file"
+        cosa += " " + " e ".join(filtri)
+    else:
+        cosa = "tutte le cartelle" if tipo == "d" else "tutti i file"
+        cosa += " e le cartelle" if cartelle and not tipo else ""
+    dove = _dove(basi, partenze)
+    return f"{cosa} {dove}" + (", sottocartelle comprese" if sotto else "") if dove else f"{cosa}, {_CARTELLA_IGNOTA}"
+
+
+def _passa_solo_nomi(nome, args):
+    """True se lo stadio in mezzo a una pipe toglie o riordina i nomi, senza cambiarli."""
+    liberi = [a for a in args if not a.startswith("-")]
+    corte = "".join(a[1:] for a in args if a.startswith("-"))
+    if nome in ("grep", "egrep", "fgrep"):
+        return len(liberi) == 1 and not re.search(r"[^viEFwxPz]", corte)
+    if nome in ("head", "tail"):
+        return not re.search(r"[^n0-9+]", corte) and all(re.fullmatch(r"\+?\d+", a) for a in liberi)
+    if nome == "sort":
+        return not liberi and not re.search(r"[^ruVnfz]", corte)
+    return (nome in ("cat", "uniq") and not args) or (nome == "tr" and args == ["\\n", "\\0"])
+
+
+def _testo_stampato(nome, args):
+    """Il testo che echo o printf stampa, se sta scritto per intero nel comando."""
+    if any(c in a for a in args for c in "$`"):
+        return None
+    if nome == "echo":
+        args = args[1:] if args[:1] == ["-n"] else args
+        return None if not args or args[0].startswith("-") or any("\\" in a for a in args) else " ".join(args)
+    formato, valori = args[0] if args else "", args[1:]
+    if formato.count("%") == (1 if valori else 0) and ("%s" in formato or not valori):
+        formato = formato.replace("\\n", "\n").replace("\\0", "\0")
+        if formato and "\\" not in formato:
+            return "".join(formato.replace("%s", v) for v in valori) if valori else formato
+    return None
+
+
+def _origine(stadio, basi, opzioni, cartelle):
+    """La frase sui nomi che lo stadio passa a xargs, o None se dal testo non si ricavano."""
+    nome, args = stadio[0], _senza_redirezioni(stadio[1])
+    qui = _dove(basi)
+    corte = "".join(a[1:] for a in args if a.startswith("-"))
+    liberi = [a for a in args if not a.startswith("-")]
+    if nome == "find":
+        return _find_detto(args, basi, cartelle)
+    if nome == "cat" and args and args == liberi:
+        return _da_elenco(liberi, qui, cartelle)
+    if nome == "ls" and qui and not re.search(r"[^1tradASUc]", corte):
+        if not liberi:
+            return f"tutti i file{' e le cartelle' if cartelle else ''} {qui}"
+        if len(liberi) == 1 and re.search(r"[*?\[]", os.path.basename(liberi[0])):
+            dove = _dove(basi, [os.path.dirname(liberi[0]) or "."])
+            if dove and ("d" in corte or re.search(r"\.\w+$", liberi[0])):
+                cosa = "i file e le cartelle intere" if cartelle else "i file"
+                return f"{cosa} con nome {_mostra(os.path.basename(liberi[0]))} {dove}"
+        return None
+    if nome == "git" and qui and args[:1] == ["ls-files"]:
+        resto = [a for a in args[1:] if a not in ("-z", "--", "--exclude-standard")]
+        nuovi = [a for a in resto if a in ("-o", "--others")]
+        filtri = [a for a in resto if a not in nuovi and a not in ("-c", "--cached")]
+        if any(a.startswith((":", "-")) for a in filtri) or (nuovi and "--exclude-standard" not in args):
+            return None
+        cosa = "i file nuovi, che git non ha ancora salvato," if nuovi else "i file salvati in git"
+        cosa += " con nome " + _elenco([_mostra(a) for a in filtri]) if filtri else ""
+        return f"{cosa} {qui}, sottocartelle comprese"
+    if nome in ("echo", "printf"):
+        testo = _testo_stampato(nome, args)
+        if testo is None or any(o.startswith(("-d", "--delim", "-E", "--eof")) for o in opzioni):
+            return None
+        nomi = testo.split("\0") if any(re.fullmatch(r"-[oprtx]*0[oprtx]*|--null", o) for o in opzioni) else \
+            testo.split("\n") if any(o.startswith(("-I", "-J", "-i", "--replace")) for o in opzioni) else testo.split()
+        return _nomi_scritti([n for n in nomi if n.strip()], basi, cartelle)
+    return None
+
+
+def _nomi_scritti(nomi, basi, cartelle=""):
+    """`"a", "b" e "c" in <cartella>`: nomi scritti nel comando, uno per uno."""
+    if not nomi:
+        return None
+    noti = [n for n in nomi if "$" not in n and "`" not in n]
+    detti = _elenco([_mostra(n) for n in noti]) if noti else _NOME_IGNOTO
+    if not all(n.startswith(("/", "~")) for n in noti):
+        detti += " " + (_dove(basi) or _CARTELLA_IGNOTA)
+    if noti and len(noti) < len(nomi):
+        detti += " e " + _NOME_IGNOTO
+    return detti + (", anche se sono cartelle intere" if cartelle else "")
+
+
+def _da_elenco(file, qui, cartelle):
+    cosa = "i file e le cartelle intere" if cartelle else "i file"
+    return (f"{cosa} scritti nell'elenco {_elenco([_mostra(f) for f in file])} "
+            f"({'i nomi senza cartella si cercano ' + qui if qui else _CARTELLA_IGNOTA})")
+
+
+def _xargs_detto(stadi, k, basi):
+    """La frase su cosa cancella l'xargs dello stadio `k`."""
+    args = stadi[k][1]
+    programma = _xargs_programma(args)
+    opzioni = args[:len(args) - len(programma)]
+    corpo = _dopo_involucri(programma)
+    cartelle = "intere" if _fc._ricorsivo(corpo[1:]) else ""
+    segno = next((o[2:] or opzioni[j + 1] for j, o in enumerate(opzioni)
+                  if o[:2] in ("-I", "-J") and (o[2:] or j + 1 < len(opzioni))), "{}")
+    fissi = [a for a in _senza_redirezioni(corpo[1:]) if not a.startswith("-") and a != segno]
+    da_file = [opzioni[j + 1] for j, o in enumerate(opzioni[:-1]) if o in ("-a", "--arg-file")] + \
+        [o.split("=", 1)[1] for o in opzioni if o.startswith("--arg-file=")]
+    for j, a in enumerate(args):
+        m = re.match(r"^0?<(?![<&(>])(.*)$", a)
+        if m and (m.group(1) or j + 1 < len(args)):
+            da_file.append(m.group(1) or args[j + 1])
+    frase, chi, filtri = None, "", []
+    if any(segno in a for a in fissi):
+        pass  # `rm -rf {}/cache`: cancella un nome costruito a partire da quello trovato
+    elif da_file:
+        frase = _da_elenco(da_file[-1:], _dove(basi), cartelle)
+    elif "<<" not in "".join(args):
+        j = k - 1
+        while j >= 0 and stadi[j] and _passa_solo_nomi(stadi[j][0], _senza_redirezioni(stadi[j][1])):
+            if stadi[j][0] not in ("cat", "sort", "uniq", "tr"):
+                filtri.append(stadi[j][0])
+            j -= 1
+        if j >= 0 and stadi[j]:
+            chi = stadi[j][0]
+            if chi == "xargs":  # `| xargs dirname | xargs rm`: i nomi li cambia dirname
+                chi = _fc._nome((_dopo_involucri(_xargs_programma(stadi[j][1])) or [chi])[0])
+            frase = _origine(stadi[j], basi, opzioni, cartelle)
+    if frase is None:
+        chi = f'lo prepara "{chi}"' if re.fullmatch(r"[\w.+-]{1,30}", chi) and not _sembra_segreto(chi) else "si forma"
+        return f"Cancella dei file, ma {_NON_SI_RICAVA}: l'elenco {chi} mentre il comando gira.", False
+    if filtri:
+        frase = re.sub(r"^tutt[ie] ", "", frase)
+        frase += f", ma solo quelli che restano dopo il filtro di {_elenco(filtri[::-1])}"
+    if fissi:
+        frase += ", e anche " + _nomi_scritti(fissi, basi)
+    return _certa(f"Cancella {frase}.")
+
+
+def _find_cancella_detto(args, basi):
+    """La frase su cosa cancella un `find … -delete` o `find … -exec rm {} +`."""
+    args = _senza_redirezioni(args)
+    frase = None
+    if args[-1:] == ["-delete"]:
+        frase = _find_detto(args[:-1], basi, "vuote")
+    else:
+        k = next((j for j, a in enumerate(args) if a in _fc._FIND_ESEGUE), None)
+        corpo = _dopo_involucri(args[k + 1:-1]) if k is not None and args[-1] in (";", "+") else []
+        if corpo and _fc._nome(corpo[0]) in _CANCELLANO and [a for a in corpo[1:] if not a.startswith("-")] == ["{}"]:
+            frase = _find_detto(args[:k], basi, "intere" if _fc._ricorsivo(corpo[1:]) else "")
+    if frase is None:
+        dove = _dove(basi, _parti_find(args)[0])
+        return (f"Cancella dei file cercandoli {dove}, ma dal testo del comando non si ricava quali." if dove else
+                f"Cancella dei file trovati da una ricerca, ma {_NON_SI_RICAVA}."), False
+    return _certa(f"Cancella {frase}.")
+
+
+def _conta_cancellazioni(command):
+    """Quante cancellazioni nomina il comando: rm e simili, xargs che li lancia, find -delete."""
+    n = 0
+    for nome, args in _forma().programmi(command):
+        dentro = _dopo_involucri(_xargs_programma(args)) if nome in ("xargs", "gxargs") else []
+        n += nome in _CANCELLANO or (nome == "find" and "-delete" in args) or \
+            bool(dentro and _fc._nome(dentro[0]) in _CANCELLANO)
+    return n
+
+
+def _variabile_detta(command, cwd):
+    """La frase per `$PROGRAMMA …` in un comando che nomina rm: cosa si vede e cosa no. None senza variabile."""
+    nomi = [p for p, _ in _forma().comandi(command) if p.startswith("$") and not _variabile_innocua(p, command)]
+    if not nomi:
+        return None
+    m = re.fullmatch(r"\$\{?([A-Za-z_]\w{0,40})\}?", nomi[0])
+    frase = ('Il comando nomina "rm", che cancella, e lancia un programma il cui nome sta in una variabile' +
+             (f" ({m.group(1)})" if m else "") + ": dal testo non si ricava se quel programma cancella, né quali file.")
+    for nome, args, cds in _programmi_con_cd(command):
+        scritti = [a for a in _senza_redirezioni(args) if not a.startswith("-")] if nome == "rm" else []
+        if scritti:
+            return f"{frase} Si vede solo che cancella {_nomi_scritti(scritti, _basi_dopo_cd(cds, cwd))}."
+    return frase
+
+
+def _cancellazioni_dette(command, cwd):
+    """(frase, certa) per ogni xargs o find che cancella, in ordine."""
+    catene = list(_programmi_con_cd(command))
+
+    def basi(nome, args):
+        for i, (n, a, cds) in enumerate(catene):
+            if n == nome and a == args:
+                del catene[i]  # due comandi uguali dopo due cd: ognuno prende la sua cartella
+                return _basi_dopo_cd(cds, cwd)
+        return [None]
+    for stadi in _stadi(command):
+        for k, stadio in enumerate(stadi):
+            nome, args = stadio or ("", [])
+            if nome in ("xargs", "gxargs"):
+                dentro = _dopo_involucri(_xargs_programma(args))
+                chi = _fc._nome(dentro[0]) if dentro else ""
+                if chi in _CANCELLANO:
+                    yield _xargs_detto(stadi, k, basi(nome, args))
+                elif _cancella_dentro(dentro):  # sh -c 'rm …'
+                    yield f"Cancella dei file, ma {_NON_SI_RICAVA}.", False
+                elif "rm" in [_fc._nome(a) for a in dentro] and _fc._ricorsivo(dentro):
+                    yield (f"Passa a {_mostra(chi)} un elenco di nomi insieme alla parola \"rm\": può essere una "
+                           "cancellazione. Dal testo del comando non si ricava quali file tocca, né in quale cartella.",
+                           False)
+            elif nome == "find" and not _find_solo_vuote(args) and not _find_rigenerabile(args) and (
+                    "-delete" in args or any(t in _fc._FIND_ESEGUE and _cancella_dentro(args[i + 1:])
+                                             for i, t in enumerate(args[:-1]))):
+                yield _find_cancella_detto(args, basi(nome, args))
+
+
+def _cosa_cancella(command, cwd):
+    """Il testo della conferma per xargs e find che cancellano: quali file e in quale cartella. Non solleva mai."""
+    try:
+        frasi = list(itertools.islice(_cancellazioni_dette(command, cwd), 3)) if len(command) <= _DETTAGLIO_MAX else []
+        if frasi:
+            testo = " ".join(f for f, _certa in frasi[:2])
+            if max(len(frasi), _conta_cancellazioni(command)) > len(frasi[:2]):
+                testo += " Il comando contiene anche altre cancellazioni."
+            ignoto = any(n.startswith("$") and not _variabile_innocua(n, command) for n, _a in _fc.programmi(command))
+            if ignoto:
+                testo += " Lancia anche un programma il cui nome sta in una variabile: quello dal testo non si legge."
+            if ignoto or not all(certa for _f, certa in frasi):
+                return testo + _CHIEDI_ELENCO
+            return testo + (_APRI_ELENCO if "scritti nell'elenco" in testo else _NON_NEL_CESTINO)
+        variabile = _variabile_detta(command, cwd) if len(command) <= _DETTAGLIO_MAX else None
+        if variabile:
+            return variabile + _CHIEDI_ELENCO
+    except Exception:
+        pass
+    return f"Il comando può cancellare più file insieme, ma {_NON_SI_RICAVA}.{_CHIEDI_ELENCO}"
+
+
+def _nascosto_da_xargs(testo, command):
+    """True se l'unica forma che nasconde il programma è un xargs che lancia rm, unlink o shred: allora la
+    conferma dice cosa cancella. Con un'altra forma nello stesso comando resta l'avviso generale."""
+    comandi, altri, trovato = _comandi_ovunque(testo), [], False
+    for parola, args in comandi:
+        dentro = _dopo_involucri(_xargs_programma(args)) if _fc._nome(parola) in ("xargs", "gxargs") else []
+        if dentro and _fc._nome(dentro[0]) in _CANCELLANO:
+            trovato = True
+        else:
+            altri.append((parola, args))
+    return trovato and _forma_nascosta(testo, command, altri) is None
+
+
 # --- git branch -D e git stash drop (31/10/2026) ---
 # Fino al 31/10 li bloccava un deny, che vince anche sulla regola autoMode che li permette quando non si
 # perde niente. Ora decide la guardia: tace se il lavoro esiste altrove, altrimenti chiede.
@@ -5414,10 +5826,7 @@ def main() -> int:
     try:
         for targets, cwd_decl in _rm_segments(command):
             if targets is None:
-                return _ask("rm-xargs",
-                    "Cancellazione ricorsiva dietro xargs, da una pipe o con il programma in una variabile: "
-                    "i percorsi non si possono controllare prima. Conferma solo se sai cosa cancella."
-                )
+                return _ask("rm-xargs", _cosa_cancella(command, cwd))
             for base_cwd, t in [(b, t) for b in _basi_dopo_cd(cwd_decl, cwd) for t in (targets or ["."])]:
                 if t in BARE_TARGETS:
                     p = os.path.normpath(base_cwd) if base_cwd else None
@@ -5471,10 +5880,7 @@ def main() -> int:
     except Exception:
         cancella = "find" in command  # come rm e rmtree: un find che la guardia non legge si controlla
     if cancella:
-        return _ask("find-delete",
-            "find con -delete o -exec rm cancella file in blocco, senza cestino. "
-            "Conferma solo se hai controllato cosa trova."
-        )
+        return _ask("find-delete", _cosa_cancella(command, cwd))
 
     # 7) shutil.rmtree e rmSync di node -> ask, come rm ricorsivo: tranne cartelle rigenerabili e file
     # temporanei. Le regole restano quelle di rmtree: i nomi sono un elenco chiuso del server.
@@ -5633,6 +6039,11 @@ def main() -> int:
     except Exception:
         nascosto = None
     if nascosto:
+        try:
+            if len(command) <= _DETTAGLIO_MAX and _nascosto_da_xargs(testo, command):
+                nascosto = _cosa_cancella(command, cwd)
+        except Exception:
+            pass
         return _ask("codice-nascosto", nascosto)
 
     return 0

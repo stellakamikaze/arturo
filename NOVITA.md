@@ -13,6 +13,17 @@ modo di lavorare.
 
 ---
 
+## 2026-12-23 — Prima di cancellare un gruppo di file, Arturo ti dice quali
+
+**Cosa cambia**: quando Arturo ti chiede il permesso di cancellare un gruppo di file, ti dice quali file e in quale cartella,
+così sai a cosa dici sì. Per esempio: "Cancella i file con nome "*.log" in /Users/anna/Documents/tesi, sottocartelle
+comprese". Prima diceva solo che i percorsi non si potevano controllare.
+
+**Il principio**: un sì vale solo se sai a cosa lo dici.
+
+**Da sapere**: non devi fare niente, e Arturo chiede negli stessi casi di prima. A volte il comando non dice quali file
+cancella: allora la domanda te lo dice, e puoi rispondere No e chiedere a Claude di mostrarti prima l'elenco.
+
 ## 2026-12-23 — Il passo dopo dice anche quando è finito
 
 **Cosa cambia**: quando la conversazione è piena, Claude salva e riparte da solo dal passo dopo. Ora quel passo porta con sé
