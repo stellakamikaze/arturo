@@ -5,9 +5,11 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { archivio } from "./archivio.js";
+import * as moduloArchivio from "./archivio.js";
 import { recapSettimana } from "./recap.js";
 import { settimanale, giornaliero, programmato, pulizia, gestisci, avvisoTelegram, testoUso, testoMigliorare, testoRiepilogo } from "./logica.js";
+
+const { archivio } = moduloArchivio;
 
 function d1(sql = readFileSync(new URL("./schema.sql", import.meta.url), "utf8")) {
   const db = new DatabaseSync(":memory:");
@@ -395,6 +397,25 @@ const casi = {
     assert.equal(await conta("SELECT COUNT(*) AS n FROM segnalazioni WHERE installazione = ?", altro), 1, "Q25 via la segnalazione di un altro");
     assert.equal(await conta("SELECT COUNT(*) AS n FROM contatori WHERE chiave = ? OR chiave = 'eventi'", `setup-fine:${altro}`), 2,
       "Q25 via i contatori di un altro o i totali del giorno");
+  },
+  // dimentica() toglie solo i contatori con l'id, in ogni giorno (23/12/2026): "download" ha la forma di un id, e azzerava
+  // "sito:download". Ogni contatore che logica.js compone con un id di installazione sta nell'elenco.
+  async Q29() {
+    const db = d1();
+    const a = archivio(db);
+    const io = "aaaaaaaa-1111";
+    await a.incrementa("2026-10-12", "sito:download", 7);
+    await a.incrementa(AL, "sito:download", 3);
+    for (const c of ["rotta", "setup-fine", "segnala", "indietro"]) for (const giorno of ["2026-10-12", AL]) await a.incrementa(giorno, `${c}:${io}`);
+    const resto = async () => (await db.prepare("SELECT giorno || ' ' || chiave || ' ' || n AS k FROM contatori ORDER BY 1").all()).results.map((r) => r.k);
+    await a.dimentica("download", AL);
+    assert.ok((await resto()).includes("2026-10-12 sito:download 7"), "Q29 l'id inventato \"download\" azzera i download del sito");
+    await a.dimentica(io, AL);
+    assert.deepEqual(await resto(), ["2026-10-12 sito:download 7", `${AL} sito:download 3`], "Q29 restano contatori con l'id, o se ne va un altro");
+    const logica = readFileSync(new URL("./logica.js", import.meta.url), "utf8");
+    const conId = [...logica.matchAll(/`([a-z-]+):\$\{(?:[a-z]+\.installazione|installazione|inst)\}`/g)].map((m) => m[1]);
+    assert.ok(conId.length >= 4, "Q29 non trova i contatori con l'id in logica.js");
+    assert.deepEqual(conId.filter((c) => !moduloArchivio.CONTATORI_CON_ID.includes(c)), [], "Q29 un contatore con l'id non si cancella con dimentica");
   },
   // Lancillotto è dismesso dal 14/11/2026 (#5617). Il Worker non crea più la sua tabella e il riepilogo non la
   // legge. La tabella è cancellata da D1: una copia rimasta in un database vecchio non rompe la pulizia.

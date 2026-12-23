@@ -50,6 +50,11 @@ function senzaRotazioni(comandi, rotazioni) {
 // Cercavano un'intestazione che l'hook non stampa più, e mandano `richiamo` sempre a zero (12/12/2026, #7503).
 const RICHIAMO_ROTTO = "versione NOT IN ('v0.2.32', 'v0.2.33')";
 
+// I contatori che portano l'id di un'installazione dopo i due punti: dimentica() cancella solo questi (23/12/2026). Prima
+// guardava solo la parte dopo i due punti, e l'id inventato "download" azzerava "sito:download". Il caso Q29 legge logica.js e
+// si ferma se nasce un contatore con un id che manca qui.
+export const CONTATORI_CON_ID = ["rotta", "setup-fine", "segnala", "indietro"];
+
 const TETTO_USO = 200;
 
 // Le righe con un giorno che non esiste ("2026-12-00"), arrivate prima del 23/12/2026, restano fuori dai conti sulle date. In
@@ -153,7 +158,8 @@ export function archivio(db, { interne = [] } = {}) {
         db.prepare("DELETE FROM segnalazioni WHERE installazione = ?").bind(installazione),
         db.prepare("DELETE FROM persone WHERE installazione = ?").bind(installazione),
         db.prepare("DELETE FROM volta_giorni WHERE installazione = ?").bind(installazione),
-        db.prepare("DELETE FROM contatori WHERE instr(chiave, ':') > 0 AND substr(chiave, instr(chiave, ':') + 1) = ?").bind(installazione),
+        db.prepare(`DELETE FROM contatori WHERE chiave IN (${CONTATORI_CON_ID.map(() => "?").join(", ")})`)
+          .bind(...CONTATORI_CON_ID.map((c) => `${c}:${installazione}`)),
       ]);
       return { eventi: n ? n.n : 0, segnalazioni: (s.results || []).map((r) => r.id), volta: v ? v.n : 0 };
     },

@@ -55,7 +55,8 @@ Un Worker Cloudflare con un database D1. Riceve queste cose e solo queste:
   Seguito e ritiro suonano su Telegram col solo numero.
 - `POST /v1/dimentica` (20/11/2026, #4793): la persona cancella da sola i suoi dati, con `arturo telemetria
   dimentica`. Il corpo porta solo `installazione`. Il server cancella gli eventi di quell'id, le segnalazioni
-  collegate e i contatori con l'id nella chiave (`rotta:<id>`, `setup-fine:<id>`), e risponde `200` con quanti
+  collegate e i contatori con l'id nella chiave (`CONTATORI_CON_ID` in `archivio.js`: `rotta:`, `setup-fine:`, `segnala:`,
+  `indietro:`), e risponde `200` con quanti
   eventi e quante segnalazioni. Un id mai visto ha la stessa risposta, con zero: non dice se un'installazione
   esiste. Telegram avvisa coi primi 8 caratteri dell'id e i numeri delle segnalazioni, perché chi mantiene Arturo
   tolga a mano le copie su Telegram e Gmail. Dal 14/12/2026 i numeri restano nei contatori `copie:<numero>`, senza
