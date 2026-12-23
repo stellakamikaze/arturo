@@ -13,6 +13,23 @@ modo di lavorare.
 
 ---
 
+## 2026-12-23 — Arturo chiede prima che qualcosa lo spenga o parta da solo
+
+**Cosa cambia**: è la seconda parte della revisione di sicurezza. Claude ti chiede il permesso in quattro casi che prima
+passavano senza domanda:
+
+- **Spegnere Arturo.** Un comando che toglie Arturo, spegne la sua sandbox o apre Claude Code senza le sue protezioni.
+- **File che partono da soli.** La configurazione di ssh, altri file del terminale, i collegamenti che un progetto avvia
+  insieme a Claude Code e i tuoi script nella cartella `personale`.
+- **Impostazioni di un progetto.** Quelle che cambiano quali programmi partono, dove vanno le richieste di Claude o cosa
+  Claude approva da solo.
+- **Password dei progetti.** I file `.env` letti in un modo indiretto, e altri file che contengono chiavi.
+
+**Il principio**: una protezione vale se per toglierla serve il tuo sì.
+
+**Da sapere**: non devi fare niente. Se usi spesso uno di questi file, vedrai qualche domanda in più: se è troppa, scrivi
+`/segnala`.
+
 ## 2026-12-23 — Una revisione di sicurezza di tutto Arturo
 
 **Cosa cambia**: abbiamo riletto Arturo cercando i punti in cui un file, una pagina o un progetto di qualcun altro potevano

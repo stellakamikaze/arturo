@@ -520,7 +520,12 @@ _INTESTAZIONI = frozenset("for case select".split())
 # (`timeout 30 rm`, `timeout -s KILL 5s cat .env`: review del 7/11/2026, finding 2).
 # Su Windows `wsl` lancia nel Linux il comando che segue, anche dopo -e, --exec o `--` (`wsl rm -rf ~/x`:
 # revisione del 10/11/2026, HK-5).
-_WRAPPER = frozenset("command builtin exec nohup nice env sudo doas caffeinate timeout wsl".split())
+# 23/12/2026 (GU-10): i precomandi di zsh (noglob, nocorrect), coproc, arch, busybox e gli altri che lanciano il
+# programma scritto dopo. `noglob rm -rf ~/x` dava il programma `noglob`, e nessuna guardia vedeva rm.
+_WRAPPER = frozenset("command builtin exec nohup nice env sudo doas caffeinate timeout wsl noglob nocorrect coproc arch "
+                     "setsid stdbuf ionice chrt taskset busybox toybox".split())
+# Quelli che dopo le opzioni vogliono un valore prima del programma: `chrt 10 rm`, `taskset 0x1 rm`.
+_WRAPPER_CON_NUMERO = re.compile(r"^(?:0x)?[0-9a-fA-F,-]*\d[0-9a-fA-F,-]*$")
 _TIMEOUT_CON_VALORE = frozenset(("-s", "--signal", "-k", "--kill-after"))
 # Le opzioni dei wrapper che prendono un valore: lettere corte e forme lunghe col valore staccato. Senza,
 # `sudo -u root rm` dava il programma `root` e `env -u X gh` dava `X` (review del 9/11/2026, #5097).
@@ -533,6 +538,9 @@ _WRAPPER_CON_VALORE = {
     "nice": ("n", frozenset(("--adjustment",))),
     "timeout": ("sk", _TIMEOUT_CON_VALORE),
     "wsl": ("du", frozenset(("--distribution", "--user", "--cd", "--shell-type"))),
+    "stdbuf": ("ioe", frozenset(("--input", "--output", "--error"))),
+    "ionice": ("cnpPu", frozenset(("--class", "--classdata"))),
+    "chrt": ("TPD", frozenset(("--sched-runtime", "--sched-period", "--sched-deadline"))),
 }
 # Programmi che lanciano il comando scritto nei loro argomenti: find con -exec e i lanciatori di pacchetti.
 # Il programma esterno resta nell'elenco, e quello dentro si aggiunge (#5097).
@@ -670,6 +678,34 @@ def _comandi_dentro_osascript(args) -> list:
     return testi
 
 
+_SCRIPT_CON_VALORE = ("tTBIOEmo", frozenset(("--log-io", "--log-in", "--log-out", "--log-timing", "--timing", "--echo",
+                                             "--logging-format", "--output-limit")))
+_WATCH_CON_VALORE = ("nq", frozenset(("--interval", "--equexit")))
+
+
+def _comandi_lanciati(prog, args) -> list:
+    """I testi che `watch` e `script` passano a una shell (23/12/2026, GU-10): `watch -n 5 rm -rf x`,
+    `script -c 'rm -rf x' log` di Linux, `script -q log rm -rf x` del Mac."""
+    corti, lunghi = _WATCH_CON_VALORE if prog == "watch" else _SCRIPT_CON_VALORE
+    i, testi = 0, []
+    while i < len(args) and args[i].startswith("-") and args[i] != "--":
+        a = args[i]
+        if prog == "script":
+            if a.startswith("--command="):
+                testi.append(a.split("=", 1)[1])
+            elif (a == "--command" or re.match(r"^-[a-zA-Z]*c$", a)) and i + 1 < len(args):
+                testi.append(args[i + 1])
+                i += 2
+                continue
+        i += _salto(a, corti, lunghi)
+    if args[i:i + 1] == ["--"]:
+        i += 1
+    if prog == "watch":
+        return [" ".join(args[i:])] if args[i:] else []
+    # sul Mac il primo argomento libero è il file, il resto è il comando
+    return testi or ([" ".join(shlex.quote(x) for x in args[i + 1:])] if args[i + 1:] else [])
+
+
 def programmi(cmd: str, profondita: int = 0):
     """Lista di (programma, argomenti) per ogni comando semplice di `cmd`."""
     return [(_nome(t), a) for t, a in comandi(cmd, profondita)]
@@ -702,11 +738,15 @@ def comandi(cmd: str, profondita: int = 0):
                         i += redirezione(toks, i)[0]  # `sudo 2>&1 rm`, `exec 3>&1`
                         continue
                     passo = _salto(toks[i], corti, lunghi) if toks[i].startswith("-") else 1
+                    if involucro == "arch" and toks[i] in ("-arch", "-e", "-d"):
+                        passo = 2  # `arch -arch arm64 rm`: le opzioni di arch sono parole, non gruppi di lettere
                     if involucro == "env" and toks[i] in ("-S", "--split-string") and i + 1 < len(toks) \
                             and profondita < 3:
                         out += comandi(toks[i + 1], profondita + 1)  # `env -S 'gh x'`: la stringa è il comando
                     i += passo
                 if involucro == "timeout" and i < len(toks) and _DURATA.match(toks[i]):
+                    i += 1
+                if involucro in ("chrt", "taskset") and i < len(toks) and _WRAPPER_CON_NUMERO.match(toks[i]):
                     i += 1
             else:
                 break
@@ -727,6 +767,9 @@ def comandi(cmd: str, profondita: int = 0):
                     out += comandi(" ".join(shlex.quote(x) for x in resto), profondita + 1)
             elif prog == "trap" and args and not args[0].startswith("-"):
                 out += comandi(args[0], profondita + 1)  # il corpo gira all'uscita o al segnale
+            elif prog in ("watch", "script"):
+                for testo in _comandi_lanciati(prog, args):
+                    out += comandi(testo, profondita + 1)
             elif prog == "git":
                 for testo in _comandi_dentro_git(args):
                     out += comandi(testo, profondita + 1)
