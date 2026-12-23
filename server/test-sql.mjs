@@ -978,6 +978,31 @@ const casi = {
     assert.deepEqual([altra.settimane, altra.dove, altra.macchina], [[], [], {}], "QU7 chi non manda i dati nuovi");
     assert.equal("settimane" in (await a.uso("2026-10-06", AL))[0], false, "QU7 il recap calcola le settimane che non mostra");
   },
+  // Una riga con un giorno che non esiste, salvata prima del 23/12/2026, non fa cadere /v1/uso né entra nei suoi conti: la
+  // stessa installazione tiene i giorni veri, e chi ha solo giorni falsi non esce. Il cron e il riepilogo passano.
+  async QU8() {
+    const base = d1();
+    const a = archivio(base);
+    const riga = (giorno, installazione, evento, valore = "") => a.scriviEventi([{ giorno, installazione, versione: "v0.2.47", sistema: "Darwin", evento, valore }],
+      "2026-12-20T10:00:00Z");
+    for (const [evento, valore] of [["comando", "fine"], ["sessione", "plugin"], ["setup", "fase:2"], ["attiva", "volta"], ["config", "rotta-hook"],
+      ["banchi", "test_x.py"], ["deriva", "insieme:0"]]) {
+      for (const giorno of ["2026-12-00", "2026-11-31"]) await riga(giorno, "solofalsi-1", evento, valore);
+    }
+    await riga("2026-12-00", "aaaaaaaa-1", "comando", "fine");
+    await riga("2026-12-18", "aaaaaaaa-1", "comando", "fine");
+    const token = "t".repeat(40);
+    const adesso = new Date("2026-12-21T06:00:00Z");  // un lunedì
+    const chiedi = (via) => gestisci(new Request(`https://arturo.example${via}`, { headers: { authorization: "Bearer " + token } }),
+      { archivio: archivio(base), posta: async () => {}, adesso, token });
+    const r = await (await chiedi("/v1/uso")).json();
+    assert.deepEqual(r.installazioni.map((x) => [x.installazione, x.prima, x.giorniAttivi, x.settimane]),
+      [["aaaaaaaa-1", "2026-12-18", 1, [{ settimana: "2026-12-14", giorni: 1 }]]], "QU8 un giorno che non esiste entra in /v1/uso");
+    assert.equal(r.tagliate, 0, "QU8 le righe con un giorno falso risultano tagliate dal tetto");
+    assert.equal((await chiedi("/v1/uso?al=2026-12-00&dal=2026-11-31")).status, 200, "QU8 un giorno falso nell'indirizzo fa cadere /v1/uso");
+    assert.equal((await chiedi("/v1/riepilogo")).status, 200, "QU8 il riepilogo cade");
+    await programmato({ archivio: archivio(base), posta: async () => {}, adesso });
+  },
   // Il tetto di 200 righe di uso(): prima le installazioni viste in più giorni, e la rotta dice quante ne taglia.
   async QU4() {
     const a = await con([["2026-10-01", "vera-0001", "sessione"], ["2026-10-02", "vera-0001", "comando", "fine"]]);

@@ -303,6 +303,13 @@ export function oggi(adesso = new Date()) {
   return adesso.toISOString().slice(0, 10);
 }
 
+// Un giorno che esiste (23/12/2026): GIORNO guarda solo la forma, e "2026-12-00" passava. Una data così faceva cadere GET /v1/uso.
+export function giornoVero(giorno) {
+  if (typeof giorno !== "string" || !GIORNO.test(giorno)) return false;
+  const quando = new Date(`${giorno}T00:00:00Z`);
+  return !Number.isNaN(quando.getTime()) && oggi(quando) === giorno;
+}
+
 export const giornoMeno = (giorno, n) => oggi(new Date(Date.parse(`${giorno}T00:00:00Z`) - n * 86400000));
 
 // Il rilascio di una versione, senza i commit della persona: "v0.2.0-1-gdf1c2d0" -> "v0.2.0". Dal 3/11/2026 la versione
@@ -409,8 +416,8 @@ export function validaLotto(dati, giornoServer) {
       scartati++;
       continue;
     }
-    // Un giorno nel futuro o malformato diventa il giorno del server; uno troppo vecchio si scarta e si conta.
-    const giorno = typeof e.giorno === "string" && GIORNO.test(e.giorno) && e.giorno <= giornoServer ? e.giorno : giornoServer;
+    // Un giorno nel futuro, malformato o che non esiste diventa il giorno del server; uno troppo vecchio si scarta e si conta.
+    const giorno = giornoVero(e.giorno) && e.giorno <= giornoServer ? e.giorno : giornoServer;
     if (giorno < minimo) {
       vecchi++;
       continue;
@@ -475,7 +482,7 @@ export function validaVolta(dati, giornoServer) {
   if (typeof installazione !== "string" || !ID.test(installazione)) return { motivo: "installazione non valida" };
   if (!Number.isInteger(consenso) || consenso < CONSENSO_VOLTA || consenso > 99) return { motivo: "consenso mancante" };
   // Un giorno storto o futuro non diventa quello del server, come per Arturo: riscriverebbe la riga di un altro giorno.
-  if (typeof giorno !== "string" || !GIORNO.test(giorno) || Number.isNaN(Date.parse(giorno)) || giorno > giornoServer) return { motivo: "giorno non valido" };
+  if (!giornoVero(giorno) || giorno > giornoServer) return { motivo: "giorno non valido" };
   if (typeof app !== "string" || !VOLTA_APP.test(app)) return { motivo: "app non valida" };
   if (!Number.isInteger(mod) || mod < 0 || mod > 99999) return { motivo: "mod non valido" };
   if (!SISTEMI.includes(sistema)) return { motivo: "sistema non valido" };
@@ -1217,8 +1224,8 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     // Senza date, la stessa settimana dell'email del lunedì (26/10/2026, #3892). dal è escluso, come in settimanale.
     const chiesti = { dal: url.searchParams.get("dal") || "", al: url.searchParams.get("al") || "" };
     const settimana = settimanaPrima(adesso);
-    let al = GIORNO.test(chiesti.al) ? chiesti.al : null;
-    let dal = GIORNO.test(chiesti.dal) ? chiesti.dal : null;
+    let al = giornoVero(chiesti.al) ? chiesti.al : null;
+    let dal = giornoVero(chiesti.dal) ? chiesti.dal : null;
     if (!al && !dal) [dal, al] = [giornoMeno(settimana.lunedi, 1), settimana.domenica];
     al = al || oggi(adesso);
     dal = dal || giorniFa(new Date(`${al}T12:00:00Z`), 7);
@@ -1229,9 +1236,9 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     const dato = (request.headers.get("authorization") || "").replace(/^Bearer /, "");
     if (!stessoToken(dato, token)) return risposta(401, { errore: "token mancante o sbagliato" });
     const chiesto = url.searchParams.get("al") || "";
-    const al = GIORNO.test(chiesto) ? chiesto : oggi(adesso);
+    const al = giornoVero(chiesto) ? chiesto : oggi(adesso);
     const da = url.searchParams.get("dal") || "";
-    const dal = GIORNO.test(da) && da < al ? da : giorniFa(new Date(`${al}T12:00:00Z`), 30);
+    const dal = giornoVero(da) && da < al ? da : giorniFa(new Date(`${al}T12:00:00Z`), 30);
     // I nomi si aggiungono qui e non in archivio.uso, che serve anche al recap e all'email del lunedì (22/12/2026, #7749).
     const persone = new Map((await archivio.persone()).map(({ installazione, ...p }) => [installazione, p]));
     const installazioni = (await archivio.uso(dal, al, { settimane: SETTIMANE_USO }))
@@ -1244,7 +1251,7 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     const dato = (request.headers.get("authorization") || "").replace(/^Bearer /, "");
     if (!stessoToken(dato, token)) return risposta(401, { errore: "token mancante o sbagliato" });
     const chiesto = url.searchParams.get("al") || "";
-    const al = GIORNO.test(chiesto) ? chiesto : oggi(adesso);
+    const al = giornoVero(chiesto) ? chiesto : oggi(adesso);
     return risposta(200, { al, ...contaVolta(await archivio.usoVolta(al)) });
   }
   // Le segnalazioni, per la pagina privata di chi mantiene Arturo (27/10/2026): l'elenco senza testo, oppure una

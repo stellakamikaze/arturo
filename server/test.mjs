@@ -1526,6 +1526,19 @@ const casi = {
     assert.deepEqual(r.righe.map((x) => [x.evento, x.valore]), buoni, "V77 un valore buono di attiva o macchina non passa, o ne passa uno di troppo");
     assert.equal(r.scartati, cattivi.length, "V77 un valore fuori elenco di attiva o macchina passa");
   },
+  // Un giorno che non esiste (23/12/2026) ha la forma giusta e passava: con uno solo GET /v1/uso cadeva per sei mesi. Ora vale
+  // come un giorno malformato, cioè il giorno del server. I giorni veri ai bordi, come il 29 febbraio, restano loro.
+  async V82() {
+    const base = { installazione: "abcdefgh-1234", versione: "v0.2.36", sistema: "Darwin" };
+    const giorni = (al, ...date) => validaLotto({ ...base, eventi: date.map((giorno) => ({ giorno, evento: "sessione" })) }, al).righe.map((x) => x.giorno);
+    assert.deepEqual(giorni("2026-12-23", "2026-12-00", "2026-11-31", "2026-11-00", "2026-00-10"), Array(4).fill("2026-12-23"),
+      "V82 un giorno che non esiste si salva");
+    assert.deepEqual(giorni("2026-12-31", "2026-11-30", "2026-12-01", "2026-12-31"), ["2026-11-30", "2026-12-01", "2026-12-31"], "V82 un giorno vero cambia");
+    assert.deepEqual(giorni("2028-03-01", "2028-02-29"), ["2028-02-29"], "V82 il 29 febbraio cambia");
+    const volta = (giorno) => logica.validaVolta({ installazione: base.installazione, giorno, consenso: 1, app: "1.0.0", mod: 1, sistema: "Darwin",
+      arturo: "no", gesti: "0", funzioni: [] }, "2026-12-23").motivo;
+    assert.deepEqual([volta("2026-11-31"), volta("2026-11-30")], ["giorno non valido", undefined], "V82 Volta salva un giorno che non esiste");
+  },
   // GET / dice la versione del server (revisione del 22/11/2026, A4): lo sha di server/versione.sh, che il deploy passa come
   // VERSIONE_SERVER. Senza, o con un valore che non è uno sha, dice "sconosciuta": la firma del rilascio allora si ferma.
   async V67() {

@@ -52,6 +52,10 @@ const RICHIAMO_ROTTO = "versione NOT IN ('v0.2.32', 'v0.2.33')";
 
 const TETTO_USO = 200;
 
+// Le righe con un giorno che non esiste ("2026-12-00"), arrivate prima del 23/12/2026, restano fuori dai conti sulle date. In
+// SQLite date() dà NULL per quel giorno, e un altro giorno per "2026-11-31".
+const GIORNO_VERO = "date(giorno) = giorno";
+
 // Il lunedì della settimana di un giorno AAAA-MM-GG.
 const lunediDi = (giorno) => giornoMeno(giorno, (new Date(`${giorno}T12:00:00Z`).getUTCDay() + 6) % 7);
 
@@ -350,7 +354,7 @@ export function archivio(db, { interne = [] } = {}) {
         // solo è chi non è tornato.
         ritenzione: ritenzione((await tutte(
           `SELECT installazione, MIN(giorno) AS prima, GROUP_CONCAT(CASE WHEN persona THEN giorno END) AS persona
-           FROM (SELECT installazione, giorno, ${PERSONA} AS persona FROM eventi WHERE giorno <= ? AND ${NON_INTERNE}
+           FROM (SELECT installazione, giorno, ${PERSONA} AS persona FROM eventi WHERE giorno <= ? AND ${GIORNO_VERO} AND ${NON_INTERNE}
                  GROUP BY installazione, giorno) GROUP BY installazione`, al))
           .map((x) => ({ ...x, persona: x.persona ? x.persona.split(",") : [] })), al),
         claude: await tutte(
@@ -382,7 +386,7 @@ export function archivio(db, { interne = [] } = {}) {
           `SELECT valore, COUNT(*) AS n FROM eventi WHERE evento = 'inizio' AND ${trenta} AND ${ESTERNE} GROUP BY valore ORDER BY valore`, al, al),
         primoFine: tempoPrimoFine(await tutte(
           `SELECT installazione, MIN(giorno) AS prima, MIN(CASE WHEN evento = 'comando' AND valore = 'fine' THEN giorno END) AS fine
-           FROM eventi WHERE giorno <= ? AND ${NON_INTERNE} GROUP BY installazione HAVING MIN(giorno) > date(?, '-30 day')`, al, al)),
+           FROM eventi WHERE giorno <= ? AND ${GIORNO_VERO} AND ${NON_INTERNE} GROUP BY installazione HAVING MIN(giorno) > date(?, '-30 day')`, al, al)),
         // L'ultimo stato visto per installazione: accesa con le note in fasce, o spenta.
         stato: await tutte(
           `SELECT e.valore AS valore, COUNT(*) AS n FROM eventi e
@@ -408,13 +412,13 @@ export function archivio(db, { interne = [] } = {}) {
       // SQLite: con MAX(rowid) le colonne nude vengono dalla stessa riga, cioè l'ultima ricevuta.
       const base = await tutte(
         `SELECT installazione, MIN(giorno) AS prima, MAX(giorno) AS ultima, versione, sistema, MAX(rowid) AS r
-         FROM eventi WHERE giorno <= ? GROUP BY installazione
+         FROM eventi WHERE giorno <= ? AND ${GIORNO_VERO} GROUP BY installazione
          ORDER BY COUNT(DISTINCT ricevuto_giorno) >= ${Number(LIMITI.giorniGuardie)} DESC, ultima DESC LIMIT ${TETTO_USO}`, al);
       // Una lettura sola per la finestra e per le settimane: due rileggerebbero gli stessi giorni.
       const primoLunedi = settimane ? giornoMeno(lunediDi(al), 7 * (settimane - 1)) : null;
       const daQui = primoLunedi && primoLunedi <= dal ? giornoMeno(primoLunedi, 1) : dal;
       const letti = await tutte(
-        `SELECT installazione, giorno, SUM(evento = 'sessione') AS sessioni, ${PERSONA} AS persona FROM eventi WHERE ${finestra}
+        `SELECT installazione, giorno, SUM(evento = 'sessione') AS sessioni, ${PERSONA} AS persona FROM eventi WHERE ${finestra} AND ${GIORNO_VERO}
          GROUP BY installazione, giorno ORDER BY giorno`, daQui, al);
       const giorni = letti.filter((g) => g.giorno > dal);
       const valori = await tutte(
@@ -477,7 +481,7 @@ export function archivio(db, { interne = [] } = {}) {
     },
     // Tutte le installazioni viste fino ad `al`: la rotta /v1/uso ne ricava quante ne taglia il tetto di uso().
     async quante(al) {
-      return (await db.prepare("SELECT COUNT(DISTINCT installazione) AS n FROM eventi WHERE giorno <= ?").bind(al).first()).n;
+      return (await db.prepare("SELECT COUNT(DISTINCT installazione) AS n FROM eventi WHERE giorno <= ? AND " + GIORNO_VERO).bind(al).first()).n;
     },
     // Il giorno del recap del mattino (5/11/2026, #4810): chi ha usato Arturo e come, confrontato con i sette giorni
     // prima, le conferme chieste dalle guardie, i setup, le segnalazioni per tipo e stato, il sito e chi è rimasto

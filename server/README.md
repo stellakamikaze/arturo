@@ -20,7 +20,9 @@ Un Worker Cloudflare con un database D1. Riceve queste cose e solo queste:
   `commands/` (`COMANDI`) e `altro`. Il lotto passa in parte: la risposta è `200 {accettati, scartati}`,
   gli eventi fuori elenco non si salvano e si contano nel contatore `scartati` del giorno, senza id.
   Dal 12/12/2026 un evento con una data di oltre 60 giorni fa (`LIMITI.giorniIndietro`) si scarta e va nel contatore
-  `vecchi`: prima, oltre i 7 giorni, prendeva la data di arrivo.
+  `vecchi`: prima, oltre i 7 giorni, prendeva la data di arrivo. Un giorno futuro, malformato o che non esiste
+  (`2026-12-00`, dal 23/12/2026) diventa quello di arrivo; le righe salvate prima con un giorno così restano fuori da
+  `/v1/uso`, dalla ritenzione e dal primo `/fine` (casi V82 e QU8).
   Il `400` resta per il lotto malformato (installazione, versione o sistema storti, JSON rotto).
   Di `deriva` si salvano solo i nomi di Arturo dove la persona crea cose sue: i file della radice, le
   voci di `skills/`, `agents/`, `commands/` e `hooks/` e gli hook di `settings.json` (`DERIVA_NOMI` e `DERIVA_HOOK`).
