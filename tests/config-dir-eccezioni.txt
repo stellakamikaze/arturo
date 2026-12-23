@@ -7,3 +7,4 @@ hooks/protect_claude_md.py	claude = os.path.expanduser('~/.claude')	le preferenz
 hooks/protect_claude_md.py	claude_dir = os.path.realpath(os.path.expanduser('~/.claude'))	protegge sempre ~/.claude; CLAUDE_CONFIG_DIR si aggiunge subito sotto
 hooks/protect_claude_md.py	home_claude = os.path.expanduser('~/.claude')	gli sblocchi si leggono solo in ~/.claude, come dice il messaggio della guardia
 hooks/profilo.py	predefinita = forme(os.path.join(_casa(), ".claude"))	è proprio la config predefinita: serve a riconoscere un comando che ci entra da un'altra
+hooks/typecheck-after-edit.py	with open(os.path.join(dove or os.path.expanduser("~"), ".claude.json"), encoding="utf-8") as f:	il .claude.json di Claude Code: sta in CLAUDE_CONFIG_DIR se c'è, letta la riga sopra, altrimenti nella home
