@@ -55,15 +55,15 @@ Valgono per i comandi `arturo todo` della FASE 3.
   quello. `--forza` solo per un lavoro davvero diverso. I todo di Claude fermi da 30 giorni scadono a `/inizio`.
 
 - **Il todo della sessione** (#4994), se la sessione è partita da "Lavoraci" in Herdr. Lavoro finito:
-  `fatto ID --titolo-atteso="titolo"`. Non finito: `riprendi ID --titolo-atteso="titolo"` più una `nota` col
-  punto a cui è arrivato. Dopo `/fine` un todo non resta in corso, salvo in rotazione sullo stesso todo.
+  `fatto ID --stdin`. Non finito: `riprendi ID --stdin` più una `nota` col punto a cui è arrivato. Il titolo atteso
+  (come `--titolo-atteso`) passa dallo stdin, in un heredoc fra apici (`<<'TITOLO'`): fra virgolette la shell ne eseguirebbe `$(...)`. Dopo `/fine` un todo non resta in corso, salvo in rotazione sullo stesso todo.
 - Un item che può partire solo dopo un altro nasce con `--dopo ID`: `/inizio` lo salta finché ID è aperto.
 - La riga di stato si scrive a ogni `/fine`: una frase sul punto in cui è il progetto, per chi non c'era.
   Se la fonte dei task è esterna e risponde 2, salta la riga e prosegui.
 - Nell'archivio Chi vale `tu`, `decidi` o `io`: `Claude` è `io`, `Decidi tu` è `decidi`, `Tu: …` è `tu`.
   Un todo bloccato va in FERMO con `ferma`, non con `--chi`. Mai da tu a io o decidi senza un sì.
 - Le righe "Attenzione:" vanno alla persona: un todo può aver cambiato numero dopo un merge. Per un numero
-  letto da un handoff aggiungi `--titolo-atteso="titolo"`: se il titolo non coincide, la CLI non scrive.
+  letto da un handoff passa il titolo con `--stdin`: se il titolo non coincide, la CLI non scrive.
 - Il titolo dice l'azione a una persona. Un todo chiesto nella sessione ("ricordami di…") c'è già:
   aggiornalo. Un todo `tu` porta un perché (`--perche`) solo se la persona lo ha detto con parole sue: un
   perché dedotto diventa un limite finto.
