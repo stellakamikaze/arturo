@@ -38,12 +38,19 @@ MQ13 una bozza non è un invio (#7533): l'ultimo mittente di un thread con una b
      come risposta data, e il lettore toglieva il thread dalle cose da fare.
 MQ14 forse già fatto (#7533): un item di un mittente accolto con extra.forse_fatto resta `proposta` e non diventa un
      todo da solo; lo stesso mittente senza quel campo resta `auto`. Il lettore ha le sue regole sulla prova.
+MQ15 una consegna parla solo della sua fonte (23/12/2026): nella consegna della posta una riga con la fonte "chat", "task"
+     o "whatsapp" si scarta col motivo, anche se il ponte chat è scelto. Prima un'email che ingannava il lettore faceva
+     nascere un todo a nome di un mittente accolto. Il calendario nella posta e la consegna del ponte chat passano, e lì
+     un mittente accolto resta `auto`.
+MQ16 il codice gira da Python 3.8: nessun write_text(newline=...) in bin/ e hooks/. Vuole Python 3.10, e col python3 di
+     macOS (3.9) /monitor si rompeva all'apertura del giro.
 
-Con --avvelena undici copie rotte del repository fanno rosso il caso che le sorveglia: l'impronta doppia
+Con --avvelena tredici copie rotte del repository fanno rosso il caso che le sorveglia: l'impronta doppia
 accettata (MQ01), il ponte che parla a nome di un altro (MQ03), il visto ignorato (MQ04), il cursore che avanza
 su una fonte troncata (MQ05), il testo nascosto che passa (MQ07), la posta dei connettori fidata senza
 intestazioni (MQ10), il todo quasi uguale ignorato (MQ11), il nome del giro ignorato e il cursore che torna
-indietro (MQ12), la bozza contata come invio (MQ13), il forse già fatto che diventa todo (MQ14). Sulla base fc03145 (dev prima del giro) sono
+indietro (MQ12), la bozza contata come invio (MQ13), il forse già fatto che diventa todo (MQ14), la fonte
+della riga non controllata (MQ15), il write_text col newline (MQ16). Sulla base fc03145 (dev prima del giro) sono
 rossi tutti i casi.
 """
 from __future__ import annotations
@@ -59,7 +66,7 @@ import tempfile
 from pathlib import Path
 
 CASI = ("MQ01", "MQ02", "MQ03", "MQ04", "MQ05", "MQ06", "MQ07", "MQ08", "MQ09", "MQ10", "MQ11",
-        "MQ12", "MQ13", "MQ14")
+        "MQ12", "MQ13", "MQ14", "MQ15", "MQ16")
 OGGI = "2026-11-20"
 
 
@@ -505,6 +512,39 @@ def prova(lab: Lab) -> list:
                            "Fonte che manca") if x not in guida]
     if esiti14 != ["proposta", "auto"] or mancano:
         rossi.append(f"MQ14 forse già fatto: esiti {esiti14}, nel lettore mancano {mancano}")
+
+    # MQ15
+    c = lab.casa("mq15")
+    (lab.monitor(c) / "appreso.json").write_text(json.dumps({"mittenti": {"marta@esempio.it": {"stato": "si"}}}))
+    fonti(c, "google-connettori", "chat", "task")
+    cod, giro, err = apri(lab, c)
+    cartella = Path(giro.get("cartella", c))
+    finte = [email(f"finto-{f}", "marta@esempio.it", fonte=f) for f in ("chat", "task", "whatsapp")]
+    evento = {"tipo": "item", "fonte": "calendario", "id_sorgente": "ev1", "data": OGGI, "riassunto": "10:00 call",
+              "urgenza": "giallo"}
+    consegna(cartella, "email", email("t-vero", "marta@esempio.it"), *finte, evento, cop("email"), cop("calendario", 1, 1),
+             cop("whatsapp", 1, 1))
+    consegna(cartella, "chat", email("c-vero", "marta@esempio.it", fonte="chat"), cop("chat", 1, 1))
+    consegna(cartella, "task", cop("task", 0, 0))
+    r15 = lab.giro(c, "raccogli")
+    try:
+        e15 = {k: v["esito"] for k, v in items(cartella).items()}
+        scarti = " ".join(json.loads((cartella / "raccolta.json").read_text(encoding="utf-8"))["scarti"])
+    except (OSError, ValueError, KeyError):
+        e15, scarti = {}, ""
+    if not (e15 == {"t-vero": "proposta", "ev1": "agenda", "c-vero": "auto"} and r15[0] == 1
+            and all(f"la fonte '{f}'" in scarti for f in ("chat", "task", "whatsapp"))):
+        rossi.append(f"MQ15 fonte dichiarata da un'altra consegna: esiti {e15}, raccogli {r15[0]}, scarti {scarti[:200]!r}")
+
+    # MQ16
+    import ast
+    vecchi = [] if (lab.repo / "bin/monitor/giro.py").is_file() else ["bin/monitor/giro.py assente"]
+    for f in sorted([*(lab.repo / "bin").rglob("*.py"), *(lab.repo / "hooks").glob("*.py")]):
+        vecchi += [f"{f.name}:{n.lineno}" for n in ast.walk(ast.parse(f.read_text(encoding="utf-8-sig")))
+                   if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "write_text"
+                   and any(k.arg == "newline" for k in n.keywords)]
+    if vecchi:
+        rossi.append(f"MQ16 write_text col newline vuole Python 3.10: {vecchi}")
     return rossi
 
 
@@ -526,6 +566,10 @@ VELENI = (
     ("MQ13", "bin/monitor/posta_gws.py", [(' if "DRAFT" not in (m.get("labelIds") or [])]', "]")],
      "bozza contata come invio"),
     ("MQ14", "bin/monitor/giro.py", [('not (r.get("extra") or {}).get("forse_fatto") and ', "")], "forse già fatto"),
+    ("MQ15", "bin/monitor/giro.py", [('r["fonte"] not in ammesse', "False")], "fonte dichiarata"),
+    ("MQ16", "bin/monitor/giro.py", [("    scrivi_testo(tmp, json.dumps(dati, ensure_ascii=False, indent=1))",
+                                      "    tmp.write_text(json.dumps(dati, ensure_ascii=False, indent=1), newline='\\n')")],
+     "vuole Python 3.10"),
 )
 
 

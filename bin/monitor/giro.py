@@ -8,7 +8,7 @@ restano al modello, dentro le regole della skill monitor.
                              e quanti giorni (cursori.py). Exit 3 senza fonti scelte: è il primo avvio
   giro.py leggi <fonte>      legge una fonte che sta sul disco (task, sessioni o un ponte personale) e
                              scrive consegna-<fonte>.jsonl nella cartella del giro
-  giro.py raccogli           valida tutte le consegne (righe.py), toglie i doppioni coi todo che /monitor
+  giro.py raccogli           valida tutte le consegne (righe.py), scarta le righe a nome di un'altra fonte, toglie i doppioni coi todo che /monitor
                              ha già creato, e dà a ogni item il suo esito: items.jsonl e raccolta.json
   giro.py aggiungi <hash> [--titolo T] [--progetto P] [--chi tu|decidi|io]
                              crea il todo di un item, con la sua impronta: arturo todo aggiungi --chiave
@@ -93,10 +93,16 @@ def leggi_json(file: Path, vuoto=None):
         return vuoto
 
 
+def scrivi_testo(file: Path, testo: str) -> None:
+    """Un file di testo con gli a capo di Unix anche su Windows: write_text(newline=) vuole Python 3.10."""
+    with open(str(file), "w", encoding="utf-8", newline="\n") as f:
+        f.write(testo)
+
+
 def scrivi_json(file: Path, dati) -> None:
     file.parent.mkdir(parents=True, exist_ok=True)
     tmp = file.with_name(f".{file.name}.tmp")
-    tmp.write_text(json.dumps(dati, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
+    scrivi_testo(tmp, json.dumps(dati, ensure_ascii=False, indent=1))
     os.replace(tmp, file)
 
 
@@ -341,8 +347,8 @@ def cmd_leggi(argv) -> int:
     else:
         righe_fonte = leggi_personale(nome, voce["giorni"])
     file = cartella / f"consegna-{nome}.jsonl"
-    file.write_text("".join((json.dumps(r, ensure_ascii=False) if isinstance(r, dict) else str(r)) + "\n"
-                            for r in righe_fonte), encoding="utf-8", newline="\n")
+    scrivi_testo(file, "".join((json.dumps(r, ensure_ascii=False) if isinstance(r, dict) else str(r)) + "\n"
+                               for r in righe_fonte))
     item = sum(1 for r in righe_fonte if isinstance(r, dict) and r.get("tipo") == "item")
     cop = next((r for r in righe_fonte if isinstance(r, dict) and r.get("tipo") == "copertura"), None)
     esito = f", NON LETTA PER INTERO: {cop['motivo']}" if cop and cop.get("troncato") else ""
@@ -361,6 +367,28 @@ def attese(giro: dict) -> list:
         if nome not in fuori:
             fuori.append(nome)
     return fuori
+
+
+def della_sua_fonte(file: Path, testi: list, attese_: list) -> tuple:
+    """(righe, scarti) di una consegna: passano solo le righe della sua fonte, le altre diventano vuote. Il lettore legge
+    email scritte da altri: una che lo inganna gli faceva dichiarare un'altra fonte, e un item col mittente accolto e la
+    fonte "whatsapp" diventava un todo da solo, senza il controllo del From (23/12/2026). La consegna della posta porta
+    anche il calendario; una fonte che la persona non ha scelto non porta niente."""
+    nome = file.name[len("consegna-"):-len(".jsonl")]
+    ammesse = {nome} & set(attese_)
+    if "email" in ammesse:
+        ammesse.add("calendario")
+    fuori, scarti = [], []
+    for n, testo in enumerate(testi, 1):
+        try:
+            r = json.loads(testo) if testo.strip() else None
+        except ValueError:
+            r = None  # righe.py la scarta col suo motivo
+        if isinstance(r, dict) and isinstance(r.get("fonte"), str) and r["fonte"] not in ammesse:
+            scarti.append(f"{file.name} riga {n}: la fonte {r['fonte'][:40]!r} non è di questa consegna")
+            testo = ""
+        fuori.append(testo)
+    return fuori, scarti
 
 
 def mittenti_fidati(posta: Path):
@@ -391,7 +419,7 @@ def da_mittente_fidato(r: dict, mittente: str, fidati) -> bool:
     dai connettori di claude.ai, che non danno le intestazioni) nessuna email vale: il From lo scrive chiunque
     (revisione di sicurezza del 5/12/2026). Prima un From col nome di un collega accolto faceva nascere il todo."""
     if r["fonte"] != "email":
-        return True
+        return True  # un ponte personale: le righe con un'altra fonte non passano da della_sua_fonte()
     return fidati is not None and mittente in fidati.get(r.get("id_sorgente"), ())
 
 
@@ -426,10 +454,14 @@ def cmd_raccogli(argv) -> int:
     if argv:
         raise Errore("raccogli vuole solo --giro NOME")
     giro = leggi_json(cartella / "giro.json", {})
-    testo = []
+    testo, estranee = [], []
     for file in sorted(cartella.glob("consegna-*.jsonl")):
-        testo += [r.rstrip("\r") for r in file.read_text(encoding="utf-8-sig").split("\n")]
+        sue, altre = della_sua_fonte(file, [r.rstrip("\r") for r in file.read_text(encoding="utf-8-sig").split("\n")],
+                                     attese(giro))
+        testo += sue
+        estranee += altre
     valide, scarti = righe.valida(testo, attese(giro))
+    scarti = estranee + scarti
     noti, avviso = impronte_dei_todo()
     visti = {r.get("hash") for r in jsonl(VISTI)}
     appreso = impara.carica_appreso() or impara.vuoto()
@@ -465,8 +497,7 @@ def cmd_raccogli(argv) -> int:
     items.sort(key=lambda v: (ordine[v["urgenza"]], v.get("scadenza") or "9999", v["data"]))
     for n, v in enumerate(items, 1):
         v["n"] = n
-    (cartella / "items.jsonl").write_text("".join(json.dumps(v, ensure_ascii=False) + "\n" for v in items),
-                                          encoding="utf-8", newline="\n")
+    scrivi_testo(cartella / "items.jsonl", "".join(json.dumps(v, ensure_ascii=False) + "\n" for v in items))
     coperte = {c["fonte"] for c in coperture}
     raccolta = {"conti": conti, "coperture": coperture, "scarti": scarti, "avvisi": [avviso] if avviso else [],
                 "non_lette": [f for f in attese(giro) if f not in coperte]}
