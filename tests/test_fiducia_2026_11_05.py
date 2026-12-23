@@ -1363,8 +1363,6 @@ VELENI = [
      '"-c", f"gpg.ssh.allowedSignersFile={firme}", "verify-tag"'),
     ("FD34", "bin/aggiornamenti.py", "            if compromesso:\n                return {}, \"\", motivo\n", ""),
     ("FD34", "bin/aggiornamenti.py", "    if not trovate:\n", "    if False:\n"),
-    ("FD34", "bin/aggiornamenti.py", "    if len(trovate) != 1 or ", "    if False and "),
-    ("FD34", "bin/aggiornamenti.py", ' or not sa_verificare(r, firme):', ':'),
     ("FD34", "bin/aggiornamenti.py", "(motivo or (esito.returncode == 0 and locale != atteso))", "motivo"),
     ("FD34", "bin/aggiornamenti.py", "CATALOGO_UFFICIALE.fullmatch(url)", "True"),
     ("FD12", "bin/aggiornamenti.py", '    if dopo.get("gitCommitSha") != sha:\n', "    if False:\n"),
@@ -1403,6 +1401,13 @@ VELENI = [
     ("FD29", "hooks/fiducia.py", "        if plugin(cartella) and (leggi_manifest(", "        if False and (leggi_manifest("),
     ("FD28", "bin/aggiornamenti.py", "    segna_verificato(radice(), sha, tag)\n    segna_aggiornato", "    segna_aggiornato"),
 ]
+
+# Questi due li scoprono un gpg e un ssh-keygen finti, script di shell che FD34 non usa su Windows.
+if os.name != "nt":
+    VELENI += [
+        ("FD34", "bin/aggiornamenti.py", "    if len(trovate) != 1 or ", "    if False and "),
+        ("FD34", "bin/aggiornamenti.py", ' or not sa_verificare(r, firme):', ':'),
+    ]
 
 
 def avvelena(repo: Path) -> int:
