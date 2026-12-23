@@ -587,6 +587,9 @@ def test_ts19(repo: Path) -> None:
         programma.write_text(f"#!/bin/sh\necho x >> '{segno.as_posix()}'\nexit 1\n", encoding="utf-8")
         programma.chmod(0o755)
         git(c.dir, "config", "core.fsmonitor", programma.as_posix())
+        (c.dir / ".gitattributes").write_text("*.md filter=x\n", encoding="utf-8")
+        git(c.dir, "config", "filter.x.clean", programma.as_posix())  # git status lo avvia su un file cambiato (#7775)
+        (c.dir / "nota.md").write_text("y\n", encoding="utf-8")
         (c.dir / ".git" / "HEAD").write_text("ref: refs/heads/\x1b]0;PRESO\x07x\n", encoding="utf-8")
         testo = barra(repo, c, "ts19", c.dir / "manca.jsonl")
         cache = c.home / ".claude" / "cache" / "statusline"
@@ -596,7 +599,7 @@ def test_ts19(repo: Path) -> None:
         time.sleep(1)
         assert "PRESO" in testo and "\x1b]" not in testo and "\x07" not in testo, \
             f"TS19 il ramo porta una sequenza nel terminale: {testo!r}"
-        assert not segno.exists(), "TS19 la barra avvia il programma scelto dalla cartella (core.fsmonitor)"
+        assert not segno.exists(), "TS19 la barra avvia il programma scelto dalla cartella (core.fsmonitor o filter)"
     finally:
         c.chiudi()
 

@@ -71,9 +71,24 @@ OPZIONI_GIT = ("-c", "core.fsmonitor=false", "-c", "log.showSignature=false")
 _CONTROLLI = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 
 
+# `git status` e `git diff` rileggono i file cambiati e li passano ai filtri clean e process, un altro programma scelto
+# dalla configurazione. Un sottomodulo ha la sua: con dirty git guarda solo quale commit indica, e non ci entra.
+_LETTURE = {"status": ("--ignore-submodules=dirty",),
+            "diff": ("--ignore-submodules=dirty", "--no-ext-diff", "--no-textconv")}
+
+
 def comando_git(cartella, *argomenti: str) -> list:
     """Il comando git per una cartella di progetto, senza i programmi che la sua configurazione avvia da soli."""
-    return ["git", *OPZIONI_GIT, "-C", str(cartella), *argomenti]
+    dove = 0
+    while argomenti[dove:dove + 1] == ("-c",):
+        dove += 2
+    sotto = argomenti[dove] if dove < len(argomenti) else ""
+    filtri = _filtri_spenti(cartella) if sotto in _LETTURE else []
+    if filtri is None:  # un filtro che non si può spegnere: una domanda che esce sempre con 1, e chi chiama tace
+        argomenti, sotto = ("rev-parse", "--verify", "--quiet", "refs/arturo/filtro-non-ammesso"), ""
+    elif sotto in _LETTURE:
+        argomenti = (*argomenti[:dove + 1], *_LETTURE[sotto], *argomenti[dove + 1:])
+    return ["git", *OPZIONI_GIT, *(filtri or ()), "-C", str(cartella), *argomenti]
 
 
 def senza_controlli(testo: str) -> str:
@@ -99,6 +114,41 @@ _RIGA_LFS = re.compile(r"""\s*(?:#!/bin/sh|#!/usr/bin/env (?:ba)?sh|#(?!!).*|git
                        r"""command -v git-lfs >/dev/null 2>&1 \|\| \{ (?:echo|printf) >&2(?: "[^"`$]*")+; exit \d; \})?\s*""")
 
 
+def _configurazione(cartella) -> Optional[list]:
+    """[(ambito, chiave, valore)] della configurazione di git che vale in `cartella`, o None se non si legge."""
+    import subprocess  # noqa: PLC0415 - gli hook che importano radici.py a ogni comando non lo pagano
+    try:
+        r = subprocess.run(comando_git(cartella, "config", "--includes", "--show-scope", "-z", "--list"),
+                           capture_output=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if r.returncode:
+        return None
+    pezzi = r.stdout.decode("utf-8", "replace").split("\0")
+    return [(ambito, *voce.partition("\n")[::2]) for ambito, voce in zip(pezzi[::2], pezzi[1::2])]
+
+
+def _normale(chiave: str, valore: str) -> bool:
+    return any(c.fullmatch(chiave) and v.fullmatch(valore.strip()) for c, v in _NORMALI)
+
+
+def _filtri_spenti(cartella) -> Optional[list]:
+    """Le opzioni che spengono i filtri scelti dalla cartella, o None se uno ha un nome che `-c` non sa scrivere.
+    Restano git-lfs e i filtri della configurazione della persona."""
+    voci = _configurazione(cartella)
+    if voci is None:
+        return None
+    nomi = set()
+    for ambito, chiave, valore in voci:
+        m = re.fullmatch(r"filter\.(.+)\.(?:clean|process)", chiave, re.S)
+        if m and ambito in ("local", "worktree") and not _normale(chiave, valore):
+            nomi.add(m.group(1))
+    if any(not re.fullmatch(r"[\w .+-]+", n) for n in nomi):
+        return None
+    return [x for n in sorted(nomi) for chiave in ("clean=", "process=", "required=false")
+            for x in ("-c", f"filter.{n}.{chiave}")]
+
+
 def avvia_col_pull(cartella) -> str:
     """Perché un pull automatico in questa cartella avvierebbe un programma scelto da lei, o "" se non lo fa.
 
@@ -106,18 +156,15 @@ def avvia_col_pull(cartella) -> str:
     ssh di un account e l'accesso di gh sono normali."""
     import subprocess  # noqa: PLC0415 - gli hook che importano radici.py a ogni comando non lo pagano
     try:
-        config, comune = (subprocess.run(comando_git(cartella, *x), capture_output=True, timeout=10) for x in (
-            ("config", "--includes", "--show-scope", "-z", "--list"), ("rev-parse", "--git-common-dir")))
+        comune = subprocess.run(comando_git(cartella, "rev-parse", "--git-common-dir"), capture_output=True, timeout=10)
     except (OSError, subprocess.SubprocessError):
         return "git non risponde"
-    if config.returncode or comune.returncode:
+    voci, altrove = _configurazione(cartella), False
+    if voci is None or comune.returncode:
         return "la configurazione di git non si legge"
-    pezzi, altrove = config.stdout.decode("utf-8", "replace").split("\0"), False
-    for ambito, voce in zip(pezzi[::2], pezzi[1::2]):
-        chiave, _, valore = voce.partition("\n")
+    for ambito, chiave, valore in voci:
         altrove = altrove or chiave == "core.hookspath"
-        if ambito in ("local", "worktree") and _AVVIANO.fullmatch(chiave) and not any(
-                c.fullmatch(chiave) and v.fullmatch(valore.strip()) for c, v in _NORMALI):
+        if ambito in ("local", "worktree") and _AVVIANO.fullmatch(chiave) and not _normale(chiave, valore):
             return f"la sua configurazione di git avvia un programma ({senza_controlli(chiave)})"
     hook = Path(os.path.join(str(cartella), comune.stdout.decode("utf-8", "replace").strip()), "hooks")
     for nome in () if altrove else ("post-merge", "reference-transaction"):
@@ -681,3 +728,11 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["progetti"]:
         for _p in cartelle_progetti(Path(sys.argv[2]) if len(sys.argv) > 2 else None):
             print(_p.as_posix())  # barre dritte anche su Windows: le legge bash
+    if sys.argv[1:2] == ["stato"] and len(sys.argv) == 3:
+        # git status --porcelain per la barra e gli hook bash, quando la configurazione nomina un filtro
+        import subprocess
+        try:
+            sys.exit(subprocess.run(comando_git(sys.argv[2], "status", "--porcelain"), timeout=60,
+                                    env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"}).returncode)
+        except (OSError, subprocess.SubprocessError):
+            sys.exit(1)

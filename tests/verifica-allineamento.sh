@@ -87,7 +87,8 @@ if ! sopra=$(python3 -B "$ROOT/tests/esegui_gate.py" fuori-da-git "$BASE_PROVE")
   }
 fi
 FIXTURE=$(mktemp -d "$BASE_PROVE/arturo-allineamento.XXXXXX")
-trap 'rm -rf "$FIXTURE"; gate_lucchetto_lascia' EXIT
+# La pulizia non decide l'esito: il 23/12/2026 un file temporaneo rimasto ha dato rosso un giro coi banchi tutti verdi.
+trap 'chmod -R u+rwX "$FIXTURE" 2>/dev/null || true; rm -rf "$FIXTURE" || true; gate_lucchetto_lascia' EXIT
 # Su Windows Chrome con uno USERPROFILE di prova non apre la porta di debug (W13): prova_pagina.js
 # gli ridà quello vero. Il suo profilo resta comunque nella cartella di prova (--user-data-dir).
 export ARTURO_USERPROFILE_VERO="${USERPROFILE:-}"

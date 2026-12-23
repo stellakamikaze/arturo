@@ -360,7 +360,17 @@ def caso_pc13(repo, tmp, chiavi) -> list:
     esito = s.aspetta_esito()
     if not fermo or esito.get("esito") != "APPLICATO":
         return [f"PC13 checkout di sviluppo: fermo {fermo}, poi la copia del plugin {esito}"]
-    return []
+    # Nella cache dei plugin una cartella .git non è un checkout: bastava crearla per fermare gli aggiornamenti (#7775).
+    finta = tmp / "pc13-cache" / "plugins" / "cache" / "arturo" / "arturo" / "0.3.0"
+    shutil.copytree(s.prima, finta)
+    (finta / ".git").mkdir()
+    s.log.unlink()
+    s.chiusura(copia=finta)
+    limite = time.time() + 10
+    while not s.log.exists() and time.time() < limite:
+        time.sleep(0.1)
+    time.sleep(1)
+    return [] if s.log.exists() else ["PC13 una cartella .git nella cache dei plugin ferma gli aggiornamenti"]
 
 
 def _deny(s) -> list:
@@ -864,8 +874,7 @@ VELENI = [
     ("PC29", AGG, '(f" {riga}" if riga else "")', '""'),
     ("PC01", AGG, '"manuale" if manuali(r) else "pronto"', '"manuale"'),
     ("PC02", AGG, 'and stato.get("stato") == "pronto" and fallito != nuova', 'and False and fallito != nuova'),
-    ("PC03", "hooks/session-end.sh", 'elif [ -f "$ARTURO_CODICE/.claude-plugin/plugin.json" ] && [ ! -e "$ARTURO_CODICE/.git" ]; then',
-     'elif false; then'),
+    ("PC03", "hooks/session-end.sh", 'elif [ -f "$ARTURO_CODICE/.claude-plugin/plugin.json" ]', 'elif false'),
     ("PC03", AGG, '                return cmd_applica(r, fare=_applica_plugin)\n', '                return 0\n'),
     ("PC04", AGG, '    elif sospetta or (nuova and vecchio.get("chiusura") and vecchio.get("versione") == nuova):',
      '    elif sospetta:'),
@@ -880,8 +889,8 @@ VELENI = [
     ("PC10", AGG, '    while prima > 0 and processi_claude() >= prima and time.time() < limite:', '    while False:'),
     ("PC11", AGG, '            if (cartella / nome).is_file():', '            if False:'),
     ("PC12", AGG, '    if parola == "APPLICATO" and numero(in_uso) < numero(versione):', '    if False:'),
-    ("PC13", "hooks/session-end.sh", '[ -f "$ARTURO_CODICE/.claude-plugin/plugin.json" ] && [ ! -e "$ARTURO_CODICE/.git" ]; then',
-     '[ -f "$ARTURO_CODICE/.claude-plugin/plugin.json" ]; then'),
+    ("PC13", "hooks/session-end.sh", '{ [ ! -e "$ARTURO_CODICE/.git" ] || [[', '{ true || [['),
+    ("PC13", "hooks/session-end.sh", '|| [[ "$ARTURO_CODICE" == */plugins/cache/*/*/* ]]; }', '|| false; }'),
     ("PC14", AGG, '        if vecchio.get("chiusura") and vecchio.get("compromesso") and not installata_pulita(orsa):',
      '        if False:'),
     ("PC14", AGG, '        if stato.get("disattivato") and plugin_acceso(orsa):', '        if False:'),

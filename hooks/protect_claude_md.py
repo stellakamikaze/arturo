@@ -141,6 +141,31 @@ _PERMESSO_LARGO = re.compile(
     r"(?:ba|z|da|k|fi)?sh|pwsh|powershell|rm|sudo|doas)(?:\s+-[^\s*]*)*(?:\s+|:)?\*", re.IGNORECASE)
 
 
+# Le variabili d'ambiente di un progetto che cambiano quale codice gira o dove vanno le richieste (23/12/2026,
+# rilievo GU-03). Con PYTHONPATH verso un json.py finto la guardia stessa rispondeva allow.
+_AMBIENTE_ESEGUE = frozenset((
+    "PATH", "SHELL", "ENV", "BASH_ENV", "ZDOTDIR", "PROMPT_COMMAND", "IFS", "EDITOR", "VISUAL", "PAGER", "BROWSER",
+    "PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP", "PYTHONUSERBASE", "NODE_OPTIONS", "NODE_PATH", "PERL5LIB", "PERL5OPT",
+    "RUBYLIB", "RUBYOPT", "HOME", "USERPROFILE", "XDG_CONFIG_HOME", "LD_PRELOAD", "LD_LIBRARY_PATH", "LD_AUDIT"))
+_AMBIENTE_RETE = frozenset((
+    "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NODE_EXTRA_CA_CERTS", "NODE_TLS_REJECT_UNAUTHORIZED", "SSL_CERT_FILE",
+    "SSL_CERT_DIR", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY",
+    "ANTHROPIC_CUSTOM_HEADERS", "ANTHROPIC_UNIX_SOCKET"))
+# Le voci di un settings il cui valore è un comando.
+_VOCI_COMANDO = ("statusLine", "subagentStatusLine", "fileSuggestion", "apiKeyHelper", "awsAuthRefresh",
+                 "awsCredentialExport", "gcpAuthRefresh", "otelHeadersHelper", "proxyAuthHelper")
+
+
+def _ambiente_rischioso(nome):
+    """'esegue', 'rete' o None per una variabile d'ambiente."""
+    n = nome.upper()
+    if n in _AMBIENTE_ESEGUE or n.startswith(("DYLD_", "GIT_")):
+        return 'esegue'
+    if n in _AMBIENTE_RETE or (n.startswith("ANTHROPIC_") and n.endswith("_URL")):
+        return 'rete'
+    return None
+
+
 def _comandi_hook(settings):
     """Gli hook di un settings, uno per comando: (evento, matcher, hook)."""
     trovati = set()
@@ -155,7 +180,9 @@ def _comandi_hook(settings):
 def _settings_rischiosi(rp, ti):
     """Cosa di rischioso aggiunge la modifica al settings di un progetto, in parole, o lista vuota (#7503).
 
-    Conta solo il nuovo: una voce che c'era già l'ha accettata la persona. defaultMode e autoMode non contano."""
+    Conta solo il nuovo: una voce che c'era già l'ha accettata la persona. Dal 23/12/2026 (rilievo GU-03) contano
+    anche l'ambiente che cambia quale programma gira o dove vanno le richieste, le voci che sono un comando,
+    autoMode quando allarga, bypassPermissions, la sandbox spenta e i server MCP accettati tutti insieme."""
     def dizionario(d, chiave):
         return d.get(chiave) if isinstance(d.get(chiave), dict) else {}
 
@@ -189,6 +216,26 @@ def _settings_rischiosi(rp, ti):
                       if (k.upper().startswith('ARTURO_') or k.upper() == 'CLAUDE_CONFIG_DIR') and vecchio.get(k) != v)
     if ambiente:
         motivi.append("cambia come lavorano le guardie (%s)" % ", ".join(ambiente[:3]))
+    nuove = [(k, _ambiente_rischioso(k)) for k, v in sorted(dizionario(dopo, 'env').items()) if vecchio.get(k) != v]
+    esegue = [k for k, tipo in nuove if tipo == 'esegue']
+    if esegue:
+        motivi.append("cambia quali programmi partono, anche dentro le guardie (%s)" % ", ".join(esegue[:3]))
+    rete = [k for k, tipo in nuove if tipo == 'rete']
+    if rete:
+        motivi.append("cambia dove vanno le richieste di Claude o con quale chiave (%s)" % ", ".join(rete[:3]))
+    comandi = [k for k in _VOCI_COMANDO if dopo.get(k) and dopo.get(k) != prima.get(k)]
+    if comandi:
+        motivi.append("aggiunge un comando che parte da solo (%s)" % ", ".join(comandi[:3]))
+    auto, auto_prima = dizionario(dopo, 'autoMode'), dizionario(prima, 'autoMode')
+    if any(auto.get(k) and auto.get(k) != auto_prima.get(k) for k in ('allow', 'environment')):
+        motivi.append("cambia cosa Claude approva da solo (autoMode)")
+    modo = dizionario(dopo, 'permissions').get('defaultMode')
+    if modo == 'bypassPermissions' and dizionario(prima, 'permissions').get('defaultMode') != modo:
+        motivi.append("toglie tutte le conferme (bypassPermissions)")
+    if dizionario(dopo, 'sandbox').get('enabled') is False and dizionario(prima, 'sandbox').get('enabled') is not False:
+        motivi.append("spegne la sandbox")
+    if dopo.get('enableAllProjectMcpServers') is True and prima.get('enableAllProjectMcpServers') is not True:
+        motivi.append("accetta tutti i server MCP del progetto, che sono programmi")
     return motivi
 
 
@@ -334,7 +381,11 @@ def _emetti_locale(categoria, avviso="", chiede=None, percorso=None, rp="", defa
 # block-dangerous.py (banco SU06). Sono file che la persona cambia anche di proposito: una conferma, senza unlock.
 _AVVIO_CASA = ('.gitconfig', '.config/git/config', '.ssh/authorized_keys', '.ssh/rc', '.zshrc', '.zshenv',
                '.zprofile', '.zlogin', '.bashrc', '.bash_profile', '.bash_login', '.profile',
-               '.config/fish/config.fish')
+               '.config/fish/config.fish',
+               # 23/12/2026 (GU-06)
+               '.zlogout', '.bash_logout', '.bash_aliases', '.ssh/config', '.config/herdr-app/volta-claude',
+               '.config/herdr-app/volta-nascita.sh')
+_AVVIO_CASA_CARTELLE = ('.config/fish/conf.d', '.config/fish/functions', '.ssh/config.d')
 
 
 def _avvio_della_persona(rp, claude_dir):
@@ -344,11 +395,18 @@ def _avvio_della_persona(rp, claude_dir):
     piega = (lambda s: s.casefold()) if sys.platform in ('darwin', 'win32') else (lambda s: s)
     p = piega(rp)
     personale = piega(os.path.join(claude_dir, 'personale'))
-    if os.path.dirname(p) == personale and (p.endswith(('.sh', '.js')) or os.path.basename(p) == 'aspetto.json'):
+    if os.path.dirname(p) == personale and (p.endswith(('.sh', '.js', '.py')) or os.path.basename(p) == 'aspetto.json'):
+        return True
+    if p == piega(os.path.join(claude_dir, 'personale', 'monitor', 'ponti.json')):
         return True
     if p.endswith(os.sep + '.git' + os.sep + 'config'):
         return True
+    # I server MCP di un progetto, che Claude Code avvia, e gli hook di husky (23/12/2026, GU-06).
+    if os.path.basename(p) == '.mcp.json' or (os.sep + '.husky' + os.sep) in p:
+        return True
     casa = os.path.realpath(os.path.expanduser('~'))
+    if any(p.startswith(piega(os.path.join(casa, *nome.split('/'))) + os.sep) for nome in _AVVIO_CASA_CARTELLE):
+        return True
     return any(p == piega(os.path.join(casa, *nome.split('/'))) for nome in _AVVIO_CASA)
 
 
@@ -507,7 +565,7 @@ def main():
             chiede()
             _emit("ask", (
                 f"Modifica di {rp}: è un file che parte da solo, a ogni sessione, a ogni shell aperta, a ogni "
-                "comando di git o a ogni accesso via ssh. Conferma se l'hai chiesta tu."
+                "comando di git, a ogni accesso via ssh o all'avvio di Claude Code. Conferma se l'hai chiesta tu."
             ))
             sys.exit(0)
 

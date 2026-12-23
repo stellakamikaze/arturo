@@ -40,6 +40,7 @@ import re
 import secrets
 import subprocess
 import sys
+import unicodedata
 from pathlib import Path
 
 sys.path.insert(0, str(Path(os.path.realpath(__file__)).parent))
@@ -62,6 +63,9 @@ IN_SOSPESO = ("da-iscrivere", "da-togliere")
 # Gli stessi controlli del server (server/logica.js, validaContatto): quello che passa qui, lì si salva.
 RE_EMAIL = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 RE_CONTROLLO = re.compile(r"[\x00-\x1f\x7f]")
+# emailValida del server: i segni che un indirizzo vero non porta. Senza, qui passava un indirizzo che il server scarta.
+RE_NOME_FUORI = re.compile("[<>()[\\]\\\\,;:\"`\x00-\x1f\x7f-\x9f\xad\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]"
+                           r"|^\.|\.\Z|\.\.")
 NOME_MASSIMO = 80
 EMAIL_MASSIMO = 200
 
@@ -82,9 +86,23 @@ def _leggi() -> dict:
     return grezzo if isinstance(grezzo, dict) else {}
 
 
+def email_valida(email: str) -> bool:
+    """La stessa risposta di emailValida in server/logica.js (banco CT09). Le lettere accentate valgono, anche nel dominio."""
+    if not RE_EMAIL.match(email):
+        return False
+    nome, dominio = email.split("@")
+    if len(nome) > 64 or RE_NOME_FUORI.search(nome):
+        return False
+    # \p{L} e \p{N} del server: il modulo re di Python non li ha.
+    tipi = [["-" if c == "-" else unicodedata.category(c)[0] for c in pezzo] for pezzo in dominio.split(".")]
+    if any(not t or not set(t) <= set("LMN-") for t in tipi):
+        return False
+    return all(t[0] in "LN" and t[-1] in "LMN" for t in tipi[:-1]) and len(tipi[-1]) > 1 and "-" not in tipi[-1][-2:]
+
+
 def errore_contatto(nome: str, email: str) -> str:
     """Il motivo per cui il contatto non vale, o "" se vale."""
-    if not email or len(email) > EMAIL_MASSIMO or not RE_EMAIL.match(email):
+    if not email or len(email) > EMAIL_MASSIMO or not email_valida(email):
         return "l'email non sembra un indirizzo valido"
     if len(nome) > NOME_MASSIMO:
         return f"il nome supera {NOME_MASSIMO} caratteri"

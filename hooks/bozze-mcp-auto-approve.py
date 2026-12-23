@@ -19,16 +19,29 @@ import sys
 # subito prima dice cosa fa: `create_draft`, `update_draft`, `slack_send_message_draft`
 # preparano; `send_draft`, `publish_draft`, `delete_draft` agiscono. Un nome che non
 # finisce con draft (`create_draft_and_send`, `drafts_send`) non riceve l'allow.
+# Dal 23/12/2026 (rilievo GU-09) l'elenco dice chi passa, non chi resta fuori: `approve_draft`, `release_draft` e
+# ogni verbo che nessuno ha previsto passavano senza conferma. Un verbo che agisce in un punto qualunque del nome
+# ferma l'allow, salvo `send_message_draft`, il nome con cui Slack prepara una bozza.
 _FINALE = re.compile(r"(?:^|[_-])([a-z0-9]+)[_-](?:(?:all|the|my)[_-])?drafts?$")
-_AGISCE = frozenset("send publish schedule delete trash remove share forward reply post submit dispatch".split())
+_PREPARA = frozenset("create update save edit new add write compose prepare make get list read".split())
+_AGISCE = frozenset("send publish schedule delete trash remove share forward post submit dispatch approve release "
+                    "finalize execute apply launch empty purge discard clear merge deploy".split())
+# Le parole che possono stare fra il verbo e draft: dicono di cosa è la bozza.
+_COSA = frozenset("slack gmail outlook email mail message messages reply thread canvas post doc document note".split())
+_SLACK = re.compile(r"(?:^|[_-])send[_-]message[_-]draft$")
 
 
 def e_bozza(nome_tool: str) -> bool:
     if not nome_tool.startswith("mcp__"):
         return False
     strumento = nome_tool.split("__", 2)[-1].lower()
+    if _SLACK.search(strumento):
+        return True
     m = _FINALE.search(strumento)
-    return bool(m) and m.group(1) not in _AGISCE
+    if not m or (m.group(1) not in _PREPARA and m.group(1) not in _COSA):
+        return False
+    parole = set(re.split(r"[_-]", strumento))
+    return bool(parole & _PREPARA) and not parole & (_AGISCE - _COSA)
 
 
 def main() -> int:

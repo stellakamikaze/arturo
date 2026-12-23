@@ -353,9 +353,15 @@ fi
 
 # Avvisi Git locali: nessuna rete, nessun comando in background.
 # Due git invece di quattro (#7256): rev-parse dice insieme se è un repository e dove stanno i rebase.
-# Senza fsmonitor: la configurazione di una cartella ricevuta può nominare un programma (OPZIONI_GIT di radici.py, E3).
+# Senza fsmonitor né filtri: la configurazione di una cartella ricevuta può nominare un programma (OPZIONI_GIT di
+# radici.py, E3). Un filtro lo spegne radici.py; `git config` esce con 1 quando non ce n'è nessuno.
 if _righe=$(git -C "$PROJECT_ROOT" rev-parse --git-path rebase-merge --git-path rebase-apply 2>/dev/null); then
-  CHANGES=$(git -C "$PROJECT_ROOT" -c core.fsmonitor=false status --porcelain 2>/dev/null || true)
+  _rc=0; git -C "$PROJECT_ROOT" config --includes --get-regexp '^filter\.' >/dev/null 2>&1 || _rc=$?
+  if [ "$_rc" = 1 ]; then
+    CHANGES=$(git -C "$PROJECT_ROOT" -c core.fsmonitor=false status --porcelain --ignore-submodules=dirty 2>/dev/null || true)
+  else
+    CHANGES=$(python3 "$ARTURO_CODICE/hooks/radici.py" stato "$PROJECT_ROOT" 2>/dev/null || true)
+  fi
   [[ -n "$CHANGES" ]] && echo "GIT: working tree con modifiche non committate"
   { IFS= read -r REBASE_MERGE; IFS= read -r REBASE_APPLY; } <<< "$_righe"
   if [[ -d "$REBASE_MERGE" || -d "$REBASE_APPLY" ]]; then
@@ -546,9 +552,10 @@ if [ "$CONFIG_GIT" = 1 ]; then
     # Senza la verifica della firma /aggiorna non applica niente (17/10/2026, #3504): main non si applica mai.
     echo "ARTURO: manca bin/aggiornamenti.py, che verifica la firma dei rilasci: finche' non torna, nessun aggiornamento si installa. Si rimette con: git -C $ORSA_MOSTRA restore bin/aggiornamenti.py"
   fi
-elif [ -f "$ARTURO_CODICE/bin/aggiornamenti.py" ] && [ ! -e "$ARTURO_CODICE/.git" ]; then
+elif [ -f "$ARTURO_CODICE/bin/aggiornamenti.py" ] && { [ ! -e "$ARTURO_CODICE/.git" ] || [[ "$ARTURO_CODICE" == */plugins/cache/*/*/* ]]; }; then
   # Col plugin ~/.claude di solito non è un repository, e l'avvio deve dire lo stesso che c'è un rilascio
-  # nuovo (#4897, 6/11/2026). Senza .git accanto al codice gira solo il ramo del plugin di aggiornamenti.py.
+  # nuovo (#4897, 6/11/2026). Senza .git accanto al codice gira solo il ramo del plugin di aggiornamenti.py. Nella
+  # cache dei plugin una cartella .git non conta: bastava crearla per spegnere l'avviso (nella_cache di fiducia.py).
   # ARTURO_SESSIONE: l'id della sessione, per il segno della versione che la barra confronta con quella installata.
   passo ARTURO_SESSIONE="$AVVIO_SESSIONE" "$ARTURO_CODICE/bin/aggiornamenti.py" stato
 fi

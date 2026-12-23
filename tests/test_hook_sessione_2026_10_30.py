@@ -215,13 +215,17 @@ def prova_fsmonitor(avvio: str, fine: str) -> list[str]:
         (repo / "nota.md").write_text("x\n", encoding="utf-8")
         subprocess.run(["git", "-C", str(repo), "add", "nota.md"], check=True)
         subprocess.run(["git", "-C", str(repo), "config", "core.fsmonitor", programma.as_posix()], check=True)
+        # Dal 23/12/2026 (#7775) anche il filtro clean: git status lo avvia su un file cambiato.
+        (repo / ".gitattributes").write_text("*.md filter=x\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(repo), "config", "filter.x.clean", programma.as_posix()], check=True)
+        (repo / "nota.md").write_text("y\n", encoding="utf-8")
         partiti = []
         for nome, testo in (("session-start.sh", avvio), ("session-end.sh", fine)):
             lancia(nome, testo, home, repo, {"source": "startup", "session_id": "hs16"})
             if segno.exists():
                 partiti.append(nome)
                 segno.unlink()
-    return [f"HS16 {' e '.join(partiti)}: git avvia il programma scelto dalla cartella (core.fsmonitor)"] if partiti else []
+    return [f"HS16 {' e '.join(partiti)}: git avvia il programma scelto dalla cartella (core.fsmonitor o filter.x.clean)"] if partiti else []
 
 
 def prova_ripresa(avvio: str) -> list[str]:
