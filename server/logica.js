@@ -10,6 +10,7 @@
 //   POST /v1/sito          un download dal sito (/api/sito): il comando copiato o il repository aperto
 //   POST /v1/iscritti       un'email per gli aggiornamenti di Arturo (14/12/2026, #7547), col codice creato dal computer
 //                          della persona nell'header x-arturo-codice. POST /v1/iscritti/togli la cancella
+//   GET  /v1/iscritti/conferma  la pagina del link ricevuto per email (23/12/2026, #7780): il suo pulsante, in POST, conferma
 //   POST /v1/persona        il nome e l'email che la persona lega alla sua installazione (22/12/2026, #7749), dopo un sì
 //                          suo. POST /v1/persona/togli li cancella, e lo fa anche /v1/dimentica
 //   POST /v1/volta          un giorno d'uso di Volta (22/12/2026, #7503), con un id suo, dopo un sì suo. Tabella a parte
@@ -20,6 +21,7 @@
 //   GET  /v1/uso           chi usa Arturo, quanto e come: una riga per installazione, ultimi 30 giorni (2/11/2026),
 //                          con nome ed email di chi li ha legati alla sua (22/12/2026). Il recap e le email non li portano
 //   GET  /v1/iscritti      gli indirizzi da avvisare, uno per email; POST /v1/iscritti/togli toglie quello nel corpo
+//   POST /v1/iscritti/chiesta  segna che a un indirizzo parte la richiesta di conferma (23/12/2026, #7780)
 //   POST /v1/contributi/<n> lo stato e la risposta di una segnalazione, scritti da chi mantiene Arturo (4/11/2026)
 // Lo sportello (4/11/2026, #3925): chi segnala riceve col numero un codice, che il server tiene solo come hash.
 // Col codice nell'header x-arturo-codice la persona legge lo stato e la risposta, aggiunge un seguito o la ritira.
@@ -246,6 +248,8 @@ export const LIMITI = {
   // uno per giorno. Togliersi non ha un tetto del giorno: resta il solo limite al minuto.
   iscrittiPerIp: 10,
   iscrittiPerGiorno: 200,
+  // La conferma per email (23/12/2026, #7780): il link vale 30 giorni, e per 30 giorni allo stesso indirizzo non ne parte un'altra.
+  confermaGiorni: 30,
   // Il nome legato all'installazione (22/12/2026, #7749): gli stessi tetti degli iscritti, per lo stesso motivo.
   personePerIp: 10,
   personePerGiorno: 200,
@@ -380,6 +384,20 @@ export function sconosciute(attive) {
 
 // nosniff e no-store su ogni risposta (revisione siti del 19/11/2026, #6124): sono dati di una persona o
 // di un modulo, non pagine da tenere in cache.
+// La pagina della conferma: niente script, niente risorse da fuori, e il gettone non esce nel referrer.
+const ROTTA_CONFERMA = "/v1/iscritti/conferma";
+function paginaConferma(status, titolo, testo, gettone = "") {
+  const modulo = gettone ? `<form method="post" action="${ROTTA_CONFERMA}?g=${gettone}"><button>Confermo l'iscrizione</button></form>` : "";
+  return new Response(`<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<meta name="robots" content="noindex"><title>${titolo} · Arturo</title><style>
+:root{color-scheme:light dark}body{font:1.125rem/1.5 system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1.5rem}
+h1{font-size:1.75rem;line-height:1.2}button{font:inherit;font-weight:600;padding:.75rem 1.25rem;border:0;border-radius:.5rem;background:#1a4fd6;color:#fff;cursor:pointer}
+button:focus-visible{outline:3px solid currentColor;outline-offset:3px}</style></head>
+<body><main><h1>${titolo}</h1><p>${testo}</p>${modulo}</main></body></html>`,
+  { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "same-origin",
+    "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'" } });
+}
+
 function risposta(status, dati) {
   return new Response(JSON.stringify(dati), {
     status,
@@ -636,6 +654,8 @@ export function nuovoCodice() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+// L'impronta di un indirizzo nella tabella delle conferme (23/12/2026, #7780): maiuscole e minuscole sono la stessa casella.
+export const improntaEmail = (email) => hashCodice(`conferma:${email.toLowerCase()}`);
 export async function hashCodice(codice) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(codice));
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
@@ -1249,7 +1269,7 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
   // Un POST che parte da una pagina web (23/12/2026): Arturo, Volta e la pagina privata scrivono da Python e non mandano mai
   // queste intestazioni, un browser sempre almeno una. Prima un sito qualsiasi faceva mandare ai suoi visitatori eventi e
   // segnalazioni, ognuno col suo IP. Il modulo e i download del sito hanno la loro regola più sotto.
-  if (request.method === "POST" && !ROTTE_SITO.includes(url.pathname)
+  if (request.method === "POST" && !ROTTE_SITO.includes(url.pathname) && url.pathname !== ROTTA_CONFERMA
     && (request.headers.get("origin") !== null || (request.headers.get("sec-fetch-site") || "") === "cross-site")) {
     return risposta(403, { errore: "invio da una pagina web" });
   }
@@ -1374,10 +1394,44 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     }
     return risposta(503, { errore: "la segnalazione sta cambiando: riprova" });
   }
+  // La pagina del link ricevuto per email (23/12/2026, #7780). Aprirla non conferma niente, perché i filtri della posta aprono i link
+  // da soli: conferma il pulsante. Il gettone è il solo segreto, quindi qui un POST da una pagina web è buono.
+  if (url.pathname === ROTTA_CONFERMA) {
+    if (request.method !== "GET" && request.method !== "POST") return risposta(405, { errore: "metodo non ammesso" });
+    if (!await limite("moduli", request)) return paginaConferma(429, "Riprova fra un minuto", "Sono arrivate troppe richieste da questa rete.");
+    const gettone = url.searchParams.get("g") || "";
+    if (!CODICE.test(gettone)) return paginaConferma(400, "Il link non è completo", "Aprilo di nuovo dall'email, oppure copialo per intero.");
+    if (request.method === "GET") {
+      return paginaConferma(200, "Vuoi ricevere gli aggiornamenti di Arturo?",
+        "Un'email breve a settimana con le novità. Ti togli quando vuoi, dal link in fondo a ogni email.", gettone);
+    }
+    if (await archivio.conferma(await hashCodice(gettone), oggi(adesso), giorniFa(adesso, LIMITI.confermaGiorni))) {
+      return paginaConferma(200, "Iscrizione confermata", "Da adesso ricevi gli aggiornamenti di Arturo. Puoi chiudere questa pagina.");
+    }
+    return paginaConferma(410, "Questo link non vale più",
+      `Sono passati più di ${LIMITI.confermaGiorni} giorni, oppure l'iscrizione è stata tolta. Per iscriverti di nuovo: arturo contatto aggiornamenti si`);
+  }
+  // La richiesta di conferma la manda newsletter.py di chi mantiene Arturo: qui arriva solo l'hash del gettone. `annulla` la
+  // rimette da fare quando l'email non è partita.
+  if (url.pathname === "/v1/iscritti/chiesta") {
+    if (!stessoToken((request.headers.get("authorization") || "").replace(/^Bearer /, ""), token)) return risposta(401, { errore: "token mancante o sbagliato" });
+    if (request.method !== "POST") return risposta(405, { errore: "solo POST" });
+    const { dati, errore } = await leggiJson(request, 2048);
+    if (errore) return errore;
+    const email = dati && typeof dati.email === "string" ? dati.email.trim() : "";
+    const hash = dati && typeof dati.gettone_hash === "string" ? dati.gettone_hash : "";
+    if (!emailValida(email) || !/^[0-9a-f]{64}$/.test(hash)) return risposta(400, { errore: "email o gettone non validi" });
+    if (dati.annulla === true) {
+      await archivio.annullaConferma(email, hash);
+      return risposta(200, { chiesta: false });
+    }
+    return risposta(200, { chiesta: await archivio.chiediConferma(email, hash, oggi(adesso)) });
+  }
   // Gli iscritti agli aggiornamenti (14/12/2026, #7547). Con il token: l'elenco da avvisare, e un indirizzo da togliere per
   // chi lo chiede rispondendo a un'email. Senza: la persona si iscrive o si toglie col codice creato dal suo computer, di cui
   // qui resta l'hash. Lo stesso codice due volte aggiorna la riga: un invio ripetuto dopo un guasto non fa doppioni.
-  // Nessuna email e nessun avviso Telegram: chiunque può scrivere qui l'indirizzo di un altro. Nessun id d'installazione.
+  // Nessuna email e nessun avviso Telegram da qui: chiunque può scrivere l'indirizzo di un altro, e l'indirizzo vale solo dopo la
+  // conferma (#7780). Nessun id d'installazione.
   if (url.pathname === "/v1/iscritti" || url.pathname === "/v1/iscritti/togli") {
     const togli = url.pathname.endsWith("/togli");
     const autorizzazione = (request.headers.get("authorization") || "").replace(/^Bearer /, "");
@@ -1692,6 +1746,7 @@ export async function settimanale({ archivio, posta, adesso = new Date() }) {
 export async function pulizia({ archivio, adesso = new Date() }) {
   await archivio.pulisci(giorniFa(adesso, LIMITI.conservazioneGiorni));
   await archivio.svuotaPacchetti(giorniFa(adesso, LIMITI.pacchettoGiorni));
+  await archivio.pulisciConferme(giorniFa(adesso, LIMITI.confermaGiorni));
 }
 
 // I numeri delle segnalazioni cancellate con `arturo telemetria dimentica` (#7544, T08): chi mantiene Arturo ne toglie a

@@ -53,6 +53,19 @@ function finti(riepilogo = null) {
       return prima - stato.iscritti.length;
     },
     async iscritti() { return (stato.iscritti || []).map(({ codice_hash: _, ...x }) => x); },
+    async chiediConferma(email, hash, giorno) {
+      stato.conferme = stato.conferme || [];
+      if (stato.conferme.some((x) => x.email === email)) return false;
+      return Boolean(stato.conferme.push({ email, hash, chiesta: giorno, confermata: "" }));
+    },
+    async annullaConferma(email, hash) { stato.conferme = (stato.conferme || []).filter((x) => x.email !== email || x.hash !== hash); },
+    async conferma(hash, giorno, scaduteFino) {
+      const c = (stato.conferme || []).find((x) => x.hash === hash);
+      if (!c || c.chiesta <= scaduteFino) return false;
+      c.confermata = giorno;
+      return true;
+    },
+    async pulisciConferme(fino) { stato.confermePulite = fino; },
     async salvaPersona(p, giorno) {
       stato.persone = (stato.persone || []).filter((x) => x.installazione !== p.installazione).concat({ ...p, giorno });
     },
@@ -1337,6 +1350,42 @@ const casi = {
     assert.ok(!JSON.stringify(elenco).includes("codice"), "V76 l'elenco porta il codice");
     const tolti = await gestisci(con("/v1/iscritti/togli", token, { email: "p1@example.com" }), opz);
     assert.deepEqual(await tolti.json(), { tolti: 1 }, "V76 chi mantiene Arturo non può togliere un indirizzo");
+  },
+  // La conferma per email (23/12/2026, #7780): la richiesta la segna solo chi ha il token, aprire il link non conferma, il pulsante
+  // sì, anche col browser che manda origin. Un gettone inventato o scaduto non conferma niente.
+  async V87() {
+    const f = finti();
+    const token = "t".repeat(40);
+    const gettone = "0123456789abcdef0123456789abcdef";
+    const gettone_hash = await logica.hashCodice(gettone);
+    const chiesta = (corpo, t = token, quando = adesso) => gestisci(new Request("https://arturo.example/v1/iscritti/chiesta", { method: "POST",
+      headers: { authorization: `Bearer ${t}` }, body: JSON.stringify(corpo) }), { ...f, adesso: quando, token });
+    const pagina = (method, g = gettone, quando = adesso) => gestisci(new Request(`https://arturo.example/v1/iscritti/conferma?g=${g}`, { method,
+      headers: method === "POST" ? { origin: "https://arturo.example", "sec-fetch-site": "same-origin" } : {} }), { ...f, adesso: quando, token });
+    const buona = { email: "prova@example.com", gettone_hash };
+    for (const t of ["", "sbagliato"]) assert.equal((await chiesta(buona, t)).status, 401, "V87 la richiesta si segna senza token");
+    for (const corpo of [{ email: "storta", gettone_hash }, { email: buona.email }, { email: buona.email, gettone_hash: gettone }, null]) {
+      assert.equal((await chiesta(corpo)).status, 400, `V87 richiesta storta accettata: ${JSON.stringify(corpo)}`);
+    }
+    assert.deepEqual(await (await chiesta(buona)).json(), { chiesta: true }, "V87 la prima richiesta non si segna");
+    assert.deepEqual(await (await chiesta(buona)).json(), { chiesta: false }, "V87 la stessa persona riceve due richieste");
+    const vista = await pagina("GET");
+    const html = await vista.text();
+    assert.ok(vista.status === 200 && html.includes(`<form method="post" action="/v1/iscritti/conferma?g=${gettone}">`), "V87 la pagina non ha il pulsante");
+    assert.match(vista.headers.get("content-security-policy"), /default-src 'none'.*form-action 'self'/, "V87 la pagina carica cose da fuori");
+    assert.equal(f.stato.conferme[0].confermata, "", "V87 basta aprire il link: lo fanno da soli i filtri della posta");
+    for (const g of ["", "corto", "<script>", `${gettone}"`]) assert.equal((await pagina("GET", encodeURIComponent(g))).status, 400, `V87 gettone storto accettato: ${g}`);
+    assert.equal((await pagina("POST", "f".repeat(32))).status, 410, "V87 un gettone inventato conferma");
+    const dopo = new Date(adesso.getTime() + LIMITI.confermaGiorni * 86400000);
+    assert.equal((await pagina("POST", gettone, dopo)).status, 410, "V87 un link scaduto conferma ancora");
+    assert.equal(f.stato.conferme[0].confermata, "", "V87 un tentativo a vuoto ha confermato");
+    const fatto = await pagina("POST");
+    assert.ok(fatto.status === 200 && (await fatto.text()).includes("Iscrizione confermata"), "V87 il pulsante non conferma");
+    assert.equal(f.stato.conferme[0].confermata, "2026-10-13", "V87 la conferma non è salvata");
+    await chiesta({ ...buona, annulla: true });
+    assert.equal(f.stato.conferme.length, 0, "V87 una richiesta non partita resta segnata");
+    await pulizia({ ...f, adesso });
+    assert.equal(f.stato.confermePulite, "2026-09-13", "V87 la pulizia non toglie le richieste scadute");
   },
   // Il nome legato all'installazione (22/12/2026, #7749): il consenso è suo (da 3), una riga per id, niente suona. Il ritiro
   // risponde uguale per un id mai visto. I nomi escono solo da /v1/uso, col token.

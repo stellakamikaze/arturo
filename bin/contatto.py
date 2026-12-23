@@ -344,6 +344,8 @@ def stato_aggiornamenti() -> str:
             f" {NON_TOLTO}" if server == "rifiutato" else "")
     return f"Aggiornamenti per email: sì, a {_descrivi(voce)}." + {
         "da-iscrivere": " L'iscrizione non è ancora arrivata al server: riparte da sola alla prossima sessione.",
+        # Il server non dice a chi ha il codice se la conferma c'è: chiunque può iscrivere l'indirizzo di un altro (#7780).
+        "iscritto": " Il primo arriva dopo che hai confermato, dal link in un'email che ricevi di solito entro un giorno e che vale 30 giorni.",
         "rifiutato": " Il server però non ha accettato l'indirizzo: ridallo con arturo contatto aggiornamenti si --email.",
     }.get(server, "") + " Per toglierti: arturo contatto aggiornamenti no"
 

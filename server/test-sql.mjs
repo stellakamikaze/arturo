@@ -781,6 +781,63 @@ const casi = {
     assert.match(testo, /Versione sconosciuta[^\n]*\n {2}cccc3333 {2}sconosciuta, attiva il 2026-10-12/, "QU2 il riepilogo non mostra le sconosciute");
     assert.match(testo, /Installazioni che mandano gli eventi della memoria, le sole che contano qui: 1\./, "QU2 il riepilogo non dice su quante");
   },
+  // La conferma per email (23/12/2026, #7780): migrazione e schema uguali; nella tabella non c'è l'indirizzo; vale per l'indirizzo e
+  // non per il codice; un estraneo non la toglie e non la eredita; le richieste senza risposta se ne vanno con la loro iscrizione.
+  async QT7() {
+    const colonne = (x) => x.db.prepare("SELECT sql FROM sqlite_master WHERE name = 'conferme'").get().sql;
+    const vecchia = d1("SELECT 1");
+    vecchia.db.exec(readFileSync(new URL("./migrazioni/2026-12-23-conferme.sql", import.meta.url), "utf8"));
+    const base = d1();
+    assert.equal(colonne(vecchia), colonne(base), "QT7 la migrazione e schema.sql non danno la stessa tabella conferme");
+    const a = archivio(base);
+    const iscrivi = (email, codice_hash, giorno) => a.salvaIscritto({ nome: "", email, consenso: 2, codice_hash }, giorno);
+    const stato = async () => (await a.iscritti()).map((x) => [x.email, x.confermato, x.chiesta]);
+    const quante = async () => (await base.prepare("SELECT COUNT(*) AS n FROM conferme").first()).n;
+    assert.equal(await a.chiediConferma("nessuno@example.com", "g0", "2026-10-01"), false, "QT7 si chiede a chi non è iscritto");
+    await iscrivi("Vera@example.com", "h1", "2026-10-01");
+    assert.deepEqual(await stato(), [["Vera@example.com", false, ""]], "QT7 un iscritto nuovo è già confermato");
+    assert.equal(await a.chiediConferma("vera@example.com", "g1", "2026-10-01"), true, "QT7 la richiesta non si segna");
+    assert.equal(await a.chiediConferma("VERA@example.com", "g2", "2026-10-02"), false, "QT7 parte una seconda richiesta");
+    assert.ok(!/vera/i.test(JSON.stringify(await base.prepare("SELECT * FROM conferme").first())), "QT7 la tabella tiene l'indirizzo");
+    await a.annullaConferma("vera@example.com", "g2");
+    assert.equal(await quante(), 1, "QT7 un gettone sbagliato annulla la richiesta");
+    assert.equal(await a.conferma("g1", "2026-10-31", "2026-10-01"), false, "QT7 un link scaduto conferma");
+    assert.equal(await a.conferma("g2", "2026-10-02", "2026-09-02"), false, "QT7 un gettone sconosciuto conferma");
+    assert.equal(await a.conferma("g1", "2026-10-02", "2026-09-02"), true, "QT7 il link buono non conferma");
+    assert.equal(await a.conferma("g1", "2027-10-02", "2027-09-02"), true, "QT7 il secondo clic dice che il link non vale");
+    await iscrivi("vera@example.com", "estraneo", "2026-10-03");
+    await a.togliIscritto("estraneo");
+    assert.deepEqual(await stato(), [["Vera@example.com", true, "2026-10-01"]], "QT7 un estraneo toglie l'iscrizione o la conferma");
+    await a.annullaConferma("vera@example.com", "g1");
+    assert.equal(await quante(), 1, "QT7 si annulla una conferma già data");
+    await a.togliIscritto("h1");
+    await iscrivi("vera@example.com", "estraneo", "2026-10-04");
+    assert.deepEqual(await stato(), [["vera@example.com", false, ""]], "QT7 chi riscrive l'indirizzo eredita la conferma");
+    // Togliersi e rimettersi prima della risposta non fa partire un'altra email.
+    await a.chiediConferma("vera@example.com", "g3", "2026-10-04");
+    await a.togliIscritto("estraneo");
+    assert.equal(await a.conferma("g3", "2026-10-05", "2026-09-05"), false, "QT7 conferma un'iscrizione che non c'è più");
+    await iscrivi("vera@example.com", "estraneo", "2026-10-04");
+    assert.equal(await a.chiediConferma("vera@example.com", "g4", "2026-10-05"), false, "QT7 togliersi e rimettersi fa partire un'altra email");
+    // Un codice che cambia indirizzo lascia andare la conferma di quello di prima.
+    await iscrivi("prima@example.com", "h5", "2026-10-04");
+    await a.chiediConferma("prima@example.com", "g5", "2026-10-04");
+    await a.conferma("g5", "2026-10-04", "2026-09-04");
+    await iscrivi("dopo@example.com", "h5", "2026-10-05");
+    assert.equal(await quante(), 1, "QT7 resta la conferma di un indirizzo che non c'è più");
+    // Il sì ridato dopo la richiesta resta alla scadenza, quello di prima se ne va.
+    await a.chiediConferma("dopo@example.com", "g6", "2026-10-04");
+    await a.pulisciConferme("2026-10-03");
+    assert.equal(await quante(), 2, "QT7 la pulizia toglie una richiesta ancora buona");
+    await a.pulisciConferme("2026-10-04");
+    assert.deepEqual([await stato(), await quante()], [[["dopo@example.com", false, ""]], 0], "QT7 la pulizia delle richieste scadute è sbagliata");
+    await a.chiediConferma("dopo@example.com", "g7", "2026-10-05");
+    await a.conferma("g7", "2026-10-05", "2026-09-05");
+    await a.pulisciConferme("2027-10-05");
+    assert.deepEqual(await stato(), [["dopo@example.com", true, "2026-10-05"]], "QT7 la pulizia toglie chi ha confermato");
+    await a.togliEmail("DOPO@example.com");
+    assert.equal(await quante(), 0, "QT7 chi esce dal link dell'email lascia la conferma");
+  },
   async QM3() {
     const colonne = (x) => x.db.prepare("SELECT sql FROM sqlite_master WHERE name = 'iscritti'").get().sql;
     const vecchia = d1("SELECT 1");
@@ -873,7 +930,7 @@ const casi = {
     assert.ok(!/-v|bbbbbbbb/.test(JSON.stringify(dati)), "QW2 esce un id");
   },
   // Gli iscritti agli aggiornamenti (14/12/2026, #7547): stesso codice, riga aggiornata; due computer, una riga in elenco;
-  // chi si toglie sparisce da tutti e due; la pulizia e `dimentica` non li toccano.
+  // un codice toglie solo la sua (23/12/2026, #7780); la pulizia e `dimentica` non li toccano.
   async QT6() {
     const base = d1();
     const a = archivio(base);
@@ -888,7 +945,9 @@ const casi = {
     await a.togliIscritto("sconosciuto");
     assert.equal((await a.iscritti()).length, 2, "QT6 un codice sconosciuto cancella qualcuno");
     await a.togliIscritto("h1");
-    assert.deepEqual((await a.iscritti()).map((x) => x.email), ["due@example.com"], "QT6 chi si toglie resta iscritto dall'altro computer");
+    assert.deepEqual((await a.iscritti()).map((x) => x.email), ["UNO@example.com", "due@example.com"], "QT6 un codice toglie la riga di un altro");
+    await a.togliIscritto("h2");
+    assert.deepEqual((await a.iscritti()).map((x) => x.email), ["due@example.com"], "QT6 il codice non toglie la sua riga");
     assert.equal(await a.togliEmail("DUE@example.com"), 1, "QT6 togliEmail non trova l'indirizzo");
     assert.equal((await a.iscritti()).length, 0, "QT6 togliEmail non cancella");
     await a.incrementa("2026-10-12", "iscrivi-ip:abc");
