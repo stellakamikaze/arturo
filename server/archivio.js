@@ -11,13 +11,15 @@ const SETUP_DAL = "2026-10-15";
 // server ha ricevuto il lotto, che il client non sceglie.
 // Dal 24/10/2026 lo stesso filtro vale per comandi, setup, versioni di Claude Code e aggiornamenti non applicati:
 // sono i numeri che decidono cosa correggere, e un id inventato li spostava come spostava le guardie.
-// Dal 7/12/2026 (#7284) l'elenco si legge una volta per richiesta e entra nelle query come elenco fisso: la sottoquery
-// rileggeva tutta la tabella in ognuna delle venti query che la usano, e il 2/12 D1 ha superato i 5 milioni di righe lette.
-const SQL_VISTE = `SELECT installazione FROM eventi GROUP BY installazione
-  HAVING COUNT(DISTINCT ricevuto_giorno) >= ${Number(LIMITI.giorniGuardie)}`;
-// Lo stesso controllo dell'id che il server fa all'arrivo degli eventi (ID in logica.js): l'elenco entra nella query come
-// testo, e un id con un apice non ci deve mai arrivare.
-const ID_IN_QUERY = /^[A-Za-z0-9-]{8,64}$/;
+// Dal 7/12/2026 (#7284) l'elenco si calcola una volta per richiesta: la sottoquery su eventi rileggeva tutta la tabella in ognuna
+// delle venti query che la usano, e il 2/12 D1 ha superato i 5 milioni di righe lette.
+// Dal 23/12/2026 l'elenco sta nella tabella viste, e le query ci cercano l'id con l'indice. Prima entrava nel loro testo, e D1
+// rifiuta una query oltre 100.000 byte: 50 id inventati al giorno fermavano recap e riepilogo in un mese. Si aggiungono solo gli
+// id nuovi. Chi scende sotto i due giorni può farlo solo con la pulizia, che svuota la tabella. Un id che non ha la forma
+// controllata all'arrivo (ID in logica.js) resta fuori.
+const SQL_VISTE = `INSERT OR IGNORE INTO viste (installazione) SELECT installazione FROM eventi
+  WHERE length(installazione) BETWEEN 8 AND 64 AND installazione NOT GLOB '*[^A-Za-z0-9-]*'
+  GROUP BY installazione HAVING COUNT(DISTINCT ricevuto_giorno) >= ${Number(LIMITI.giorniGuardie)}`;
 
 // Le installazioni di chi mantiene Arturo (revisione del 22/11/2026, A6): le prime 8 cifre dell'id, dalla var del Worker
 // INSTALLAZIONI_INTERNE. Fanno quasi metà delle sessioni, e spostavano i numeri che decidono cosa correggere: "Dove
@@ -69,12 +71,12 @@ export function archivio(db, { interne = [] } = {}) {
   // Senza le installazioni di chi mantiene Arturo, ma con chi è stato visto un giorno solo, che ESTERNE scarta.
   const ELENCO_INTERNE = fuori.map((x) => `'${x}'`).join(", ");
   const NON_INTERNE = `substr(installazione, 1, 8) NOT IN (${ELENCO_INTERNE})`;
-  // I filtri VISTE ed ESTERNE, letti alla prima query che li usa. Una scrittura sugli eventi li fa rileggere.
+  // I filtri VISTE ed ESTERNE: la tabella viste si aggiorna alla prima query che li usa, e di nuovo dopo una scrittura.
   let filtri = null;
   const leggiFiltri = async () => {
     if (filtri) return filtri;
-    const elenco = (await db.prepare(SQL_VISTE).all()).results.map((x) => x.installazione).filter((x) => ID_IN_QUERY.test(x));
-    const VISTE = `installazione IN (${elenco.map((x) => `'${x}'`).join(", ")})`;
+    await db.prepare(SQL_VISTE).run();
+    const VISTE = "installazione IN (SELECT installazione FROM viste)";
     const ESTERNE = `${VISTE} AND ${NON_INTERNE}`;
     filtri = { VISTE, ESTERNE };
     return filtri;
@@ -165,6 +167,7 @@ export function archivio(db, { interne = [] } = {}) {
         db.prepare("DELETE FROM segnalazioni WHERE installazione = ?").bind(installazione),
         db.prepare("DELETE FROM persone WHERE installazione = ?").bind(installazione),
         db.prepare("DELETE FROM volta_giorni WHERE installazione = ?").bind(installazione),
+        db.prepare("DELETE FROM viste WHERE installazione = ?").bind(installazione),
         db.prepare(`DELETE FROM contatori WHERE chiave IN (${CONTATORI_CON_ID.map(() => "?").join(", ")})`)
           .bind(...CONTATORI_CON_ID.map((c) => `${c}:${installazione}`)),
       ]);
@@ -651,6 +654,8 @@ export function archivio(db, { interne = [] } = {}) {
       await db.batch([
         db.prepare("DELETE FROM eventi WHERE giorno <= ?").bind(fino),
         db.prepare("DELETE FROM volta_giorni WHERE giorno <= ?").bind(fino),
+        // Chi ha perso eventi può non arrivare più a due giorni: l'elenco si rifà alla prossima lettura.
+        db.prepare("DELETE FROM viste"),
         db.prepare("DELETE FROM contatori WHERE giorno <= ?").bind(fino),
         // Le chiavi "una volta per installazione" (giorno 'sempre', come setup-fine:<id>) non hanno una data:
         // se ne vanno con l'ultimo evento della loro installazione, cioè dopo gli stessi 12 mesi (#3507).

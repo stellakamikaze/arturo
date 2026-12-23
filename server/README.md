@@ -132,7 +132,7 @@ feedback e le segnalazioni di 12 mesi fa si cancellano ogni mattina, e così i p
 | `versioni.js` | La tabella che traduce i rilasci a data (12/10-3/11/2026) nel loro numero. |
 | `archivio.js` | Le query su D1, compresa "Dove migliorare Arturo". |
 | `worker.js` | Collega `logica.js` e `archivio.js` a D1 (`env.DB`), all'invio email (`env.POSTA`) e a Telegram. |
-| `schema.sql` | Le sette tabelle: `eventi`, `segnalazioni`, `contatori`, `feedback`, `iscritti`, `persone`, `volta_giorni`. |
+| `schema.sql` | Le otto tabelle: `eventi`, `segnalazioni`, `contatori`, `feedback`, `iscritti`, `persone`, `volta_giorni`, `viste` (gli id visti in almeno due giorni, che il Worker ricava da `eventi`). |
 | `migrazioni/` | Le modifiche allo schema di un archivio già in uso, una per file con la data. Dal 23/11/2026 le applica `wrangler d1 migrations apply`. |
 | `segna-migrazioni.sql` | Segna come fatte tutte le migrazioni, per un D1 nuovo creato con `schema.sql`. Ogni migrazione nuova entra anche qui (caso QM2). |
 | `versione.sh` | La versione del codice del server: lo sha dell'ultimo commit che tocca i `.js`, `schema.sql` o `migrazioni/`. Il deploy la passa come `VERSIONE_SERVER`. |

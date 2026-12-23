@@ -11,15 +11,17 @@ import { settimanale, giornaliero, programmato, pulizia, gestisci, avvisoTelegra
 
 const { archivio } = moduloArchivio;
 
+// Una query oltre 100.000 byte D1 la rifiuta (developers.cloudflare.com/d1/platform/limits): il banco fa lo stesso.
 function d1(sql = readFileSync(new URL("./schema.sql", import.meta.url), "utf8")) {
   const db = new DatabaseSync(":memory:");
   db.exec(sql);
+  const corta = (sql) => { if (Buffer.byteLength(sql) > 100000) throw new Error("D1_ERROR: statement too long: SQLITE_TOOBIG"); return sql; };
   const preparata = (sql, valori = []) => ({
     bind: (...v) => preparata(sql, v),
     // D1 restituisce oggetti normali, node:sqlite oggetti senza prototipo: si copiano.
-    all: async () => ({ results: db.prepare(sql).all(...valori).map((r) => ({ ...r })) }),
-    first: async () => { const r = db.prepare(sql).get(...valori); return r ? { ...r } : null; },
-    run: async () => db.prepare(sql).run(...valori),
+    all: async () => ({ results: db.prepare(corta(sql)).all(...valori).map((r) => ({ ...r })) }),
+    first: async () => { const r = db.prepare(corta(sql)).get(...valori); return r ? { ...r } : null; },
+    run: async () => db.prepare(corta(sql)).run(...valori),
   });
   return { prepare: (sql) => preparata(sql), batch: async (lista) => { for (const p of lista) await p.run(); }, db };
 }
@@ -926,6 +928,49 @@ const casi = {
     await scrivi("2026-10-12", "bbbbbbbb");
     assert.deepEqual((await a.miglioramento(AL)).claude, [{ valore: "2.1.290", n: 2 }], "QV1 dopo una scrittura il filtro resta quello vecchio");
     assert.equal(letture, 2, "QV1 la scrittura non fa rileggere le installazioni viste");
+  },
+  // Tremila installazioni con l'id lungo (23/12/2026): recap, riepilogo e cron passano, e ognuna conta. L'elenco nel testo delle
+  // query le portava oltre il limite di D1. dimentica() toglie la riga, e dopo la pulizia l'elenco si rifà da capo.
+  async QV3() {
+    const base = d1();
+    const id = (i) => `lunga-${i}-`.padEnd(64, "z");
+    const metti = base.db.prepare("INSERT INTO eventi (giorno, ricevuto_giorno, installazione, versione, sistema, evento, valore) VALUES (?, ?, ?, 'v0.2.47', 'Darwin', 'claude', '2.1.290')");
+    base.db.exec("BEGIN");
+    for (let i = 0; i < 3000; i++) for (const g of ["2026-10-10", "2026-10-12"]) metti.run(g, g, id(i));
+    metti.run("2026-10-12", "2026-10-12", "un-giorno-solo");
+    metti.run("2025-10-01", "2025-10-01", "scade-con-la-pulizia");
+    metti.run("2026-10-12", "2026-10-12", "scade-con-la-pulizia");
+    base.db.exec("COMMIT");
+    const a = archivio(base);
+    assert.deepEqual((await a.miglioramento(AL)).claude, [{ valore: "2.1.290", n: 3001 }], "QV3 le installazioni viste non contano tutte, o conta chi è stato visto un giorno solo");
+    const token = "t".repeat(40);
+    assert.equal((await gestisci(new Request("https://arturo.example/v1/riepilogo", { headers: { authorization: `Bearer ${token}` } }),
+      { archivio: archivio(base), posta: async () => {}, adesso: new Date(`${AL}T10:00:00Z`), token })).status, 200, "QV3 il riepilogo cade con tante installazioni");
+    const viste = () => base.db.prepare("SELECT COUNT(*) AS n FROM viste").get().n;
+    await a.dimentica(id(0), AL);
+    assert.equal(base.db.prepare("SELECT COUNT(*) AS n FROM viste WHERE installazione = ?").get(id(0)).n, 0, "QV3 dimentica lascia l'id fra le viste");
+    await programmato({ archivio: archivio(base), posta: async () => {}, adesso: new Date(`${AL}T06:00:00Z`) });
+    assert.equal(viste(), 0, "QV3 la pulizia non fa rifare l'elenco");
+    assert.deepEqual((await a.miglioramento(AL)).claude, [{ valore: "2.1.290", n: 2999 }], "QV3 dopo la pulizia conta ancora chi è rimasto con un giorno solo");
+  },
+  // Le query cercano fra le viste con l'indice, e nessuna rilegge tutti gli eventi per rifare l'elenco: è il costo che #7284 aveva
+  // tolto. La migrazione e schema.sql danno la stessa tabella.
+  async QV4() {
+    const base = d1();
+    const lette = [];
+    const a = archivio({ ...base, prepare: (sql) => { lette.push(sql); return base.prepare(sql); } });
+    await a.riepilogo("2026-10-06", AL, { settimana: true });
+    const conViste = lette.filter((sql) => sql.includes("FROM viste)"));
+    assert.ok(conViste.length >= 15, `QV4 le query filtrate sono solo ${conViste.length}`);
+    assert.equal(lette.filter((sql) => sql.includes("INTO viste")).length, 1, "QV4 l'elenco delle viste si rifà più volte in una richiesta");
+    for (const sql of conViste) {
+      const piano = base.db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...Array((sql.match(/\?/g) || []).length).fill(AL)).map((r) => r.detail);
+      assert.ok(!piano.some((x) => /^SCAN viste/.test(x)), `QV4 una query scorre tutte le viste: ${piano.join(" | ")}`);
+    }
+    const tabella = (x) => x.db.prepare("SELECT sql FROM sqlite_master WHERE name = 'viste'").get().sql;
+    const vecchia = d1("SELECT 1");
+    vecchia.db.exec(readFileSync(new URL("./migrazioni/2026-12-23-viste.sql", import.meta.url), "utf8"));
+    assert.equal(tabella(vecchia), tabella(base), "QV4 la migrazione e schema.sql non danno la stessa tabella viste");
   },
   // Il tetto per IP delle segnalazioni (revisione di sicurezza del 5/12/2026): le impronte dei giorni passati se ne vanno
   // col cron del mattino, quelle di oggi restano, e gli altri contatori non si toccano.
