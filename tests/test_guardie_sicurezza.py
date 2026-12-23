@@ -398,7 +398,7 @@ def test_gs14(repo: Path) -> None:
     con_banco(repo, prova)
 
 
-def strumento(b: Banco, hook: str, dati: dict) -> str:
+def del_hook(b: Banco, hook: str, dati: dict) -> str:
     """La decisione di un hook python che non passa dal dispatcher."""
     p = subprocess.run([sys.executable, str(b.home / ".claude" / "hooks" / hook)], input=json.dumps(dati),
                        capture_output=True, text=True, encoding="utf-8", cwd=str(b.lavoro), timeout=60, env=b.env)
@@ -407,7 +407,7 @@ def strumento(b: Banco, hook: str, dati: dict) -> str:
 
 
 def scrittura(b: Banco, percorso: str, testo: str) -> str:
-    return strumento(b, "protect_claude_md.py", {"tool_name": "Write", "session_id": "gs", "cwd": str(b.lavoro),
+    return del_hook(b, "protect_claude_md.py", {"tool_name": "Write", "session_id": "gs", "cwd": str(b.lavoro),
                                                  "tool_input": {"file_path": percorso, "content": testo}})
 
 
@@ -515,7 +515,7 @@ def test_gs19(repo: Path) -> None:
         ])
         sbagliati = {}
         for p in (b.lavoro / ".dev.vars", b.lavoro / ".envrc", b.home / ".pgpass", b.home / ".codex" / "auth.json"):
-            e = strumento(b, "block-dangerous.py", {"tool_name": "Read", "tool_input": {"file_path": str(p)},
+            e = del_hook(b, "block-dangerous.py", {"tool_name": "Read", "tool_input": {"file_path": str(p)},
                                                     "cwd": str(b.lavoro), "session_id": "gs"})
             if e != "ask":
                 sbagliati[p.name] = e
@@ -527,7 +527,7 @@ def test_gs20(repo: Path) -> None:
     """GU-09: prima passava ogni verbo fuori da un elenco di divieti."""
     def prova(b: Banco) -> None:
         def esito(nome: str) -> str:
-            return strumento(b, "bozze-mcp-auto-approve.py", {"tool_name": nome, "tool_input": {}})
+            return del_hook(b, "bozze-mcp-auto-approve.py", {"tool_name": nome, "tool_input": {}})
         si = ["mcp__claude_ai_Gmail__create_draft", "mcp__x__update_draft", "mcp__claude_ai_Slack__slack_send_message_draft",
               "mcp__x__save_draft", "mcp__x__create_email_draft"]
         no = ["mcp__x__send_draft", "mcp__x__approve_draft", "mcp__x__finalize_draft", "mcp__x__execute_draft",
@@ -548,7 +548,7 @@ def test_gs21(repo: Path) -> None:
             "noglob rm -rf tesi", "nocorrect rm -rf tesi", "coproc rm -rf tesi", "arch -x86_64 rm -rf tesi",
             "arch -arch arm64 rm -rf tesi", "script -q /dev/null rm -rf tesi", "script -qc 'rm -rf tesi' /dev/null",
             "watch -n 5 rm -rf tesi", "watch 'rm -rf tesi'", "parallel rm -rf ::: tesi", "busybox rm -rf tesi",
-            "setsid rm -rf tesi", "stdbuf -oL rm -rf tesi", "toybox rm -rf tesi", "busybox sh -c 'rm -rf tesi'",
+            "setsid rm -rf tesi", "stdbuf -oL rm -rf tesi", "toybox rm -rf tesi", "ls | parallel rm -rf", "busybox sh -c 'rm -rf tesi'",
         ], [
             "arch", "arch -x86_64 python3 --version", "watch -n 5 ls -l", "busybox ls", "script -q /dev/null ls",
             "noglob ls *.md", "parallel echo ::: a b", "man watch", "parallel --dry-run rm -rf ::: tesi",

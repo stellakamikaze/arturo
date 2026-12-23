@@ -4525,6 +4525,8 @@ def _rm_segments(command):
             continue
         if nome == "parallel" and not _innocuo(nome, args):
             # `parallel rm -rf ::: tesi` (23/12/2026, GU-10): i bersagli stanno dopo `:::`, o arrivano dallo stdin
+            if ":::" not in args and any(n == "find" for n, _ in forma.programmi(command)):
+                continue  # `find … | parallel rm`: lo giudica la regola di find (_find_delete), come `find … | xargs`
             for dentro, voci in forma.programmi(" ".join(_parallel_programma(args))):
                 if dentro == "rm" and forma._ricorsivo(voci):
                     scritti = [a for a in args[args.index(":::") + 1:] if not a.startswith(":::")] if ":::" in args else None
