@@ -210,8 +210,8 @@ def registra(radice: Path, cartella: str, da: float, files: List[str]) -> int:
                       "impronta": impronta(e["percorso"]) if ferma else ""})
     if nuove:
         f = _registro(radice)
-        f.parent.mkdir(parents=True, exist_ok=True)
-        with open(f, "a", encoding="utf-8", newline="\n") as h:
+        f.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with open(f, "a", encoding="utf-8", newline="\n", opener=lambda p, modo: os.open(p, modo, 0o600)) as h:
             for d in nuove:
                 h.write(json.dumps(d, ensure_ascii=False) + "\n")
     return len(nuove)
