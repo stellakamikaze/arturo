@@ -36,7 +36,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from salti_windows import dichiara  # noqa: E402
+from salti_windows import attesi_senza_salti, dichiara  # noqa: E402
 
 BASH = shutil.which("bash") or "bash"
 GIT = shutil.which("git") or "git"
@@ -317,7 +317,8 @@ def main() -> int:
     args = parser.parse_args()
     rossi = prova(args.repo.resolve(), args.solo)
     if args.baseline_ref:
-        assert list(rossi) == list(CASI), f"baseline non discriminante: verdi {sorted(set(CASI) - set(rossi))}"
+        attesi = attesi_senza_salti(CASI)  # IG09 su Windows non gira: non può essere rosso
+        assert list(rossi) == attesi, f"baseline non discriminante: verdi {sorted(set(attesi) - set(rossi))}"
         print(f"BASELINE_DISCRIMINANTE={','.join(rossi)}")
         return 0
     for nome, motivo in rossi.items():
