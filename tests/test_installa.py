@@ -217,7 +217,7 @@ def origine(radice: Path) -> Path:
     firma_tag(lavoro, TAG, CHIAVE["privata"])
     CHIAVE["sha"] = git_out("rev-parse", "HEAD", cwd=lavoro)
     commit(lavoro, "README.md", b"Arturo dopo il rilascio\n", "dopo il rilascio")
-    ramo_catalogo(lavoro, dati_catalogo())
+    ramo_catalogo(lavoro, dati_catalogo(), CHIAVE["privata"])
     nudo = radice / "stellakamikaze" / "arturo.git"
     sh("git", "clone", "-q", "--bare", str(lavoro), str(nudo))
     return nudo
@@ -232,8 +232,8 @@ def dati_catalogo(**altro) -> dict:
         voce("arturo", "1.0.0", TAG, CHIAVE["sha"]), voce("arturo-grafica", "1.0.0", "grafica-v1.0.0", "a" * 40)]}, **altro)
 
 
-def ramo_catalogo(lavoro: Path, dati: dict):
-    """Il ramo catalogo, senza cambiare il ramo né i file di `lavoro`."""
+def ramo_catalogo(lavoro: Path, dati: dict, chiave: str = ""):
+    """Il ramo catalogo, firmato con `chiave` se c'è, senza cambiare il ramo né i file di `lavoro`."""
     f = lavoro.parent / "marketplace-da-pubblicare.json"
     f.write_text(json.dumps(dati), encoding="utf-8")
     blob = git_out("hash-object", "-w", str(f), cwd=lavoro)
@@ -243,7 +243,9 @@ def ramo_catalogo(lavoro: Path, dati: dict):
                               capture_output=True).stdout.decode().strip()
     dentro = albero(f"100644 blob {blob}\tmarketplace.json\n")
     radice = albero(f"040000 tree {dentro}\t.claude-plugin\n")
-    nuovo = git_out("-c", "user.name=t", "-c", "user.email=t@t", "commit-tree", radice, "-m", "catalogo", cwd=lavoro)
+    firma = ("-c", "gpg.format=ssh", "-c", f"user.signingkey={chiave}") if chiave else ()
+    nuovo = git_out("-c", "user.name=t", "-c", "user.email=t@t", *firma, "commit-tree", *(("-S",) if chiave else ()),
+                    radice, "-m", "catalogo", cwd=lavoro)
     sh("git", "update-ref", "refs/heads/catalogo", nuovo, cwd=lavoro)
 
 
@@ -427,6 +429,8 @@ def caso_catalogo_gia_presente(lab):
     lab.claude_nel_path()
     rc, out = lab.lancia(extra={"FINTO_FALLISCE": "install"})
     assert rc == 1, f"rc {rc}\n{out}"
+    # Da qui il catalogo è quello firmato del ramo: il file di Claude Code deve essere lo stesso (#7774).
+    (lab.catalogo / ".claude-plugin" / "marketplace.json").write_text(json.dumps(dati_catalogo()), encoding="utf-8")
     sh(BASH, "-c", f'"{_posix(lab.bin / "claude")}" plugin marketplace add stellakamikaze/arturo#catalogo',
        env=dict(os.environ, HOME=_posix(lab.home), FINTO_CATALOGO=str(lab.catalogo), FINTO_REGISTRO=str(lab.registro)))
     n = len(lab.chiamate())
@@ -848,6 +852,60 @@ def caso_catalogo_di_oggi(lab):
     assert rc == 0 and lab.installato().get("gitCommitSha") == CHIAVE["sha"], f"catalogo di oggi rifiutato: rc {rc}\n{out}"
 
 
+def rifirma(lavoro: Path, firme: list):
+    """Il commit del ramo catalogo con queste firme nell'intestazione, scritte a mano."""
+    testa, corpo = subprocess.run(["git", "cat-file", "commit", "refs/remotes/origin/catalogo"], cwd=lavoro, check=True,
+                                  capture_output=True).stdout.decode().split("\n\n", 1)
+    righe = [r for r in testa.split("\ngpgsig ", 1)[0].splitlines()] + ["gpgsig " + f.replace("\n", "\n ") for f in firme]
+    f = lavoro.parent / "commit-rifirmato"
+    f.write_bytes(("\n".join(righe) + "\n\n" + corpo).encode())
+    sh("git", "update-ref", "refs/heads/catalogo", git_out("hash-object", "-t", "commit", "-w", "--literally", str(f), cwd=lavoro),
+       cwd=lavoro)
+
+
+STORTA = "-----BEGIN SSH SIGNATURE-----\nQUJD\n-----END SSH SIGNATURE-----"
+PGP = "-----BEGIN PGP SIGNATURE-----\n\nQUJD\n-----END PGP SIGNATURE-----"
+
+
+def caso_catalogo_firma(lab):
+    # #7774: il catalogo di Arturo senza la firma dei rilasci non arriva a Claude Code, anche con dentro il rilascio vero.
+    altra, _ = chiave_nuova(lab.dir, "altra")
+
+    def tag_col_nome(w):
+        rifirma(w, [STORTA])
+        sh("git", "-c", "user.name=t", "-c", "user.email=t@t", "tag", "-a", "-m", "x", "catalogo", "refs/heads/catalogo", cwd=w)
+    for nome, prepara in (("-senza", lambda w: ramo_catalogo(w, dati_catalogo())),
+                          ("-altra", lambda w: ramo_catalogo(w, dati_catalogo(), altra)),
+                          ("-storta", lambda w: rifirma(w, [STORTA])), ("-pgp", lambda w: rifirma(w, [PGP])),
+                          ("-tag", tag_col_nome)):
+        l = lab.altro(nome)
+        # Il gpg della persona dice che ogni firma è buona: non decide lui.
+        l.finto("gpg", "echo '[GNUPG:] NEWSIG'; echo '[GNUPG:] GOODSIG 0123456789ABCDEF x'; echo '[GNUPG:] TRUST_ULTIMATE 0 pgp'")
+        _fermo(l, f"catalogo senza firma accettato ({nome})", "non ha la firma di Arturo", repo=variante(l, prepara),
+               extra={"ARTURO_CATALOGO": "stellakamikaze/arturo#catalogo"})
+        assert l.chiamate() == [], f"catalogo senza firma accettato: arrivato a Claude Code {l.chiamate()}"
+    # Un computer che non sa verificare: MANCA col comando, non una compromissione.
+    l = lab.altro("-vecchio")
+    l.finto("ssh-keygen", 'echo "ssh-keygen: illegal option -- Y" >&2; exit 1')
+    out = _fermo(l, "catalogo senza verifica", "MANCA la verifica della firma", extra={"ARTURO_CATALOGO": ""})
+    assert "compromissione" not in out and l.chiamate() == [], out
+    # Un fork pubblica il suo catalogo anche senza firma: passa, e decide il tag.
+    l = lab.altro("-fork")
+    l.claude_nel_path()
+    (l.catalogo / ".claude-plugin" / "marketplace.json").write_text(json.dumps(dati_catalogo()), encoding="utf-8")
+    rc, out = l.lancia(repo=variante(l, lambda w: ramo_catalogo(w, dati_catalogo())), extra={"ARTURO_CATALOGO": "altri/arturo#catalogo"})
+    assert rc == 0 and l.installato(), f"catalogo di un fork rifiutato: rc {rc}\n{out}"
+
+
+def caso_catalogo_firmato_cambiato(lab):
+    # Dopo il controllo della firma Claude Code scarica un altro file, buono nella forma: non è quello controllato.
+    c = catalogo(lab.dir / "c2")
+    (c / ".claude-plugin" / "marketplace.json").write_text(json.dumps(dati_catalogo(description="un altro")), encoding="utf-8")
+    out = _fermo(lab, "catalogo diverso da quello firmato accettato", "cambiato mentre lo controllavo", catalogo_=c,
+                 extra={"ARTURO_CATALOGO": ""})
+    assert "compromissione" not in out and "Ho tolto il catalogo" in out, out
+
+
 def caso_catalogo_senza_rete(lab):
     # Senza rete è un guasto, non una compromissione, e Claude Code non viene chiamato.
     out = _fermo(lab, "guasto di rete dato per compromissione", "Non riesco a scaricare il catalogo",
@@ -1005,12 +1063,18 @@ CASI = [caso_nuova, caso_senza_cartella, caso_catalogo_gia_presente, caso_ancora
         caso_catalogo_non_plugin, caso_versione_diversa, caso_sorgente_estranea, caso_firma_non_verificabile,
         caso_scaricamento_fallito, caso_catalogo_non_si_aggiunge, caso_installazione_fallita,
         caso_catalogo_estraneo, caso_catalogo_cambiato_dopo, caso_componenti_dichiarati, caso_catalogo_di_oggi,
+        caso_catalogo_firma, caso_catalogo_firmato_cambiato,
         caso_catalogo_senza_rete, caso_moduli_del_progetto, caso_regole_come_aggiornamenti,
         caso_install_via_https, caso_sha_installato_diverso, caso_chiave_come_main, caso_nomi_come_migra, caso_guida]
 
 # (caso, testo dello script di oggi, testo che toglie la correzione, motivo atteso, solo su Windows).
 # Il testo da togliere deve comparire una volta sola.
 VELENI = [
+    (caso_catalogo_firma, '        firma_catalogo "$2" "$sha" "$3" || return\n', "", "catalogo senza firma accettato", False),
+    (caso_catalogo_firma, "grep -q '^gpgsig -----BEGIN SSH SIGNATURE-----$' || return 3", "grep -q . || return 3",
+     "catalogo senza firma accettato (-pgp)", False),
+    (caso_catalogo_firmato_cambiato, '  [ "$firmato" = 1 ] && set -- "$@" "$tmp/catalogo.json"\n', "",
+     "catalogo diverso da quello firmato accettato", False),
     (caso_catalogo_estraneo, '  elif [ "$letto" = 0 ] && [ "$esame" != BUONO ]; then', "  elif false; then",
      "catalogo estraneo accettato", False),
     (caso_catalogo_cambiato_dopo, '  if [ "$esame" != BUONO ] && [ "$esame" != GUASTO ]; then', "  if false; then",
