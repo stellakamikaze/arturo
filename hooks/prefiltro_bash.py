@@ -344,7 +344,7 @@ PATTERN_GIT_TEXT = Pattern(
 PATTERN_COMMS = Pattern(
     r"""(^|[[:space:];|&("'`])(sendmail|mailx|mutt|msmtp|swaks|mail)([[:space:];|&)"'`,]|$)|mailto:|smtps?://"""
     r"|gws[[:space:]].*(messages[[:space:]]+send|send[[:space:]]+message|gmail[[:space:]].*(\+send"
-    r"|drafts[[:space:]]+send|forwardingAddresses|updateAutoForwarding|delegates|filters))|osascript.*(Mail|Messages)"
+    r"|drafts[[:space:]]+send|forwardingAddresses|updateAutoForwarding|delegates|filters|sendAs|updateVacation))|osascript.*(Mail|Messages)"
     r"|api\.telegram\.org|hooks\.slack\.com|slack\.com/api/chat|api\.sendgrid|api\.mailgun|api\.postmarkapp"
     r"|api\.resend|api\.mailjet|api\.brevo|smtp2go|api\.sparkpost|api\.elasticemail|zeptomail|mailchannels"
     r"|email[.-][a-z0-9-]*\.amazonaws|hooks\.zapier|hook\.[a-z0-9.]*make\.com|integromat"
@@ -528,6 +528,8 @@ PATTERN_DATA = Pattern(
     r"|[Mm][Yy][Ss][Qq][Ll][Aa][Dd][Mm][Ii][Nn][^|&;]*[[:space:]][Dd][Rr][Oo][Pp]"
     # 12/12/2026 (#7503): cancellare nel cloud con rclone e gws, svuotare il Cestino con osascript.
     r"|rclone[[:space:]]|drive[[:space:]]+files[[:space:]]+(delete|emptyTrash)"
+    # 23/12/2026: con gws anche la posta tolta senza cestino, un calendario svuotato, un elenco di attività intero.
+    r"|(messages|threads|calendars|tasklists)[[:space:]]+(delete|batchDelete|clear)"
     r"|[Ee][Mm][Pp][Tt][Yy][[:space:]]+([Tt][Hh][Ee][[:space:]]+)?[Tt][Rr][Aa][Ss][Hh]", lineare=True)
 
 
@@ -591,7 +593,7 @@ for _p, _parole in (
         (PATTERN_GIT_OPZIONI, ("--", "-c", ">")), (PATTERN_GIT_INVIA, ("send-email", "imap-send")),
         (RE_CWD_CLAUDE, ('"cwd"',)), (RE_CWD_GIT, ('"cwd"',)), (RE_CWD_SEGRETI, ('"cwd"',)),
         (PATTERN_DATA, ("robocopy", "reg", "drop", "truncate", "delete", "docker", "rsync", ">", "flush", "rclone",
-                        "drive", "trash")),
+                        "drive", "trash", "clear")),
         (PATTERN_PAROLA_PERICOLOSA, ("rm", "unlink", "shred", "push", "reset", "clean", "curl", "wget", "bw", "gh"))):
     _p.serve = _parole
 
