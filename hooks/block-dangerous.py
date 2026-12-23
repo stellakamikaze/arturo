@@ -1929,6 +1929,81 @@ def _davanti_fino(toks) -> int:
     return i
 
 
+def _valori_corti(args, lettera, con_valore):
+    """I valori dell'opzione corta `lettera`, staccati (`-o F`), attaccati (`-oF`) o in un gruppo (`-uo F`).
+    `con_valore`: le altre lettere che prendono un valore, dove il gruppo finisce."""
+    out, i = [], 0
+    while i < len(args):
+        a = args[i]
+        i += 1
+        if a == "--":
+            break
+        if not a.startswith("-") or a.startswith("--"):
+            continue
+        for k, x in enumerate(a[1:], 1):
+            if x == lettera or x in con_valore:
+                valore = a[k + 1:]
+                if not valore:
+                    valore = args[i] if i < len(args) else ""
+                    i += 1
+                if x == lettera and valore:
+                    out.append(valore)
+                break
+    return out
+
+
+def _liberi(args, con_valore=()):
+    """Gli argomenti che non sono opzioni, né il valore staccato di un'opzione di `con_valore`."""
+    out, i = [], 0
+    while i < len(args):
+        if args[i] in con_valore:
+            i += 2
+            continue
+        if not args[i].startswith("-"):
+            out.append(args[i])
+        i += 1
+    return out
+
+
+def _file_del_programma(nome, args):
+    """I file che un programma scrive e che non stanno al posto di quelli di _WRITE_BINS (23/12/2026, GU-02):
+    `curl -o`, `wget -O`, `sort -o`, il secondo argomento di `uniq` e di `xxd`, i programmi che riscrivono il file
+    sul posto. `curl … -o ~/.claude/settings.json` e `uniq a ~/.zshrc` passavano muti. È una tabella: un programma
+    che manca qui non si giudica, e uno che legge soltanto non chiede. `--output` lo legge già _writes_config per
+    tutti. Un nome nuovo va anche nel pre-filtro solo se il percorso protetto non compare nel comando."""
+    if nome in ("curl", "wget"):
+        file = _file_scaricati(nome, args)
+        cartella = next((args[i + 1] for i, a in enumerate(args[:-1]) if a == "--output-dir"), "")
+        return [os.path.join(cartella, f) for f in file] if cartella else file
+    if nome in ("sort", "gsort"):
+        return _valori_corti(args, "o", "ktST")
+    if nome in ("uniq", "guniq"):
+        return _liberi(args, ("-f", "-s", "-w"))[1:2]
+    if nome == "xxd":
+        return _liberi(args, ("-c", "-g", "-l", "-o", "-s", "-n"))[1:2]
+    if nome == "base64":
+        return _valori_corti(args, "o", "ibw")
+    if nome == "pandoc":
+        return _valori_corti(args, "o", "ftrwMVHBATDFLcC")
+    if nome == "openssl":
+        return [args[i + 1] for i, a in enumerate(args[:-1]) if a == "-out"]
+    if nome == "find":
+        return [args[i + 1] for i, a in enumerate(args[:-1]) if a in ("-fprint", "-fprint0", "-fprintf", "-fls")]
+    if nome == "yq" and any(re.match(r"^-[a-zA-Z]*i", a) or a.startswith("--inplace") for a in args):
+        return _liberi(args)
+    if nome == "ruby" and any(re.match(r"^-[a-df-zA-Z]*i", a) for a in args):
+        return _liberi(args, ("-e",))
+    if nome in ("awk", "gawk") and any(a == "-i" and b == "inplace" for a, b in zip(args, args[1:])):
+        return _liberi(args, ("-i", "-v", "-F", "-f"))
+    if nome == "prettier" and any(a in ("--write", "-w") for a in args):
+        return [a for a in _liberi(args) if not _GLOB_RE.search(a)]
+    if nome == "plutil" and args[:1] and args[0] in ("-replace", "-insert", "-remove", "-convert", "-create"):
+        return [args[args.index("-o") + 1]] if "-o" in args[:-1] else _liberi(args)[-1:]
+    if nome in ("ed", "ex"):
+        return _liberi(args, ("-c",))
+    return []
+
+
 def _writes_config(command, cwd, protetto=None, sed=True, cancella=False, crea=False):
     """Copre `cd ~/.claude/hooks && > file` (target relativo dopo un cd): il match
     testuale di CONFIG_WRITE_RE vede solo i path assoluti che contengono `.claude/`.
@@ -2066,6 +2141,13 @@ def _writes_config(command, cwd, protetto=None, sed=True, cancella=False, crea=F
             pass
         toks = _dopo_involucri(toks) or toks
         cmd0 = _fc._nome(toks[0])
+        if cmd0 in _fc._LANCIATORI:  # `npx prettier --write F`: il programma è il pacchetto
+            k = 1
+            while k < len(toks) and toks[k].startswith("-"):
+                k += 2 if toks[k] in _fc._LANCIATORI_CON_VALORE else 1
+            if k < len(toks):
+                toks = toks[k:]
+                cmd0 = _fc._nome(toks[0])
         # Un link creato qui (`ln -s ~/.claude /tmp/l; echo x > /tmp/l/settings.json`) vale per i comandi dopo.
         if cmd0 == "ln" and any(a == "--symbolic" or (a.startswith("-") and not a.startswith("--") and "s" in a)
                                 for a in toks[1:]):
@@ -2094,6 +2176,8 @@ def _writes_config(command, cwd, protetto=None, sed=True, cancella=False, crea=F
             for t in argomenti:
                 if scrive(t, base_cwd):
                     return True
+        if any(scrive(t, base_cwd) for t in dict.fromkeys(_file_del_programma(cmd0, toks[1:]))):
+            return True
         if cmd0 in _COPIANO:
             ignote = []
             if any(scrive(t, base_cwd) for t in _dentro_la_cartella(cmd0, toks, base_cwd, ignote)):
@@ -2247,9 +2331,11 @@ def _argomento(args, pos, nomi=()):
     return posizionali[pos] if pos < len(posizionali) else None
 
 
-def _scrive_config_inline(command, cwd):
+def _scrive_config_inline(command, cwd, protetto=None):
     """True se il codice python, node, bun o deno del comando (in `-c`, `-e`, in una pipe o in un heredoc)
-    scrive la config: open() in scrittura, shutil.copy e move, os.replace e rename, write_text e
+    scrive la config, o i percorsi che `protetto` riconosce (avvio automatico, sblocco, CLAUDE.md: 23/12/2026,
+    GU-01. Prima `Path('~/.zshrc').expanduser().write_text(…)` e un touch del file di sblocco passavano muti).
+    Conta open() in scrittura, shutil.copy e move, os.replace e rename, write_text e
     write_bytes, writeFileSync e copyFileSync, un archivio estratto con extractall o unpack_archive.
     Conta solo la destinazione, con le barre normalizzate, anche costruita con join, con `/` di pathlib, con
     `+` o con una variabile assegnata nello stesso codice. Copiare la config altrove e leggerla tacciono.
@@ -2308,6 +2394,10 @@ def _scrive_config_inline(command, cwd):
             for base in (basi[:1] if assoluto else basi):
                 p = _resolve(candidato, base)
                 if not p or _temporaneo(p):
+                    continue
+                if protetto:
+                    if protetto(p) or protetto(os.path.realpath(p)):
+                        return True
                     continue
                 if _under_claude_config(p) or _under_claude_config(os.path.realpath(p)) or \
                         (cartella and _contiene_protetti(p, False)):
@@ -5258,11 +5348,22 @@ def main() -> int:
     def _globale(p):
         return _is_claude_md_globale(p) or (bool(p) and _is_claude_md_globale(os.path.realpath(p)))
 
-    globale = _writes_config(testo, cwd, _globale)
+    # Il codice python e node che scrive quei percorsi (23/12/2026, GU-01). Una lettura sola per tutti: solo se
+    # trova qualcosa si chiede quale.
+    def _dal_codice(quali):
+        try:
+            return _scrive_config_inline(command, cwd, quali)
+        except Exception:
+            return False
+
+    codice = _dal_codice(lambda p: _is_persistenza(p) or _is_unlock(p) or _is_claude_md(p))
+    globale = _writes_config(testo, cwd, _globale) or (codice and _dal_codice(_globale))
     # sed -i su un file che non esiste non lo crea: per i CLAUDE.md nuovi conta solo chi scrive davvero.
     progetto_nuovo = _writes_config(testo, cwd, sed=False, protetto=lambda p: _is_claude_md(p) and not _globale(p)
-                                    and not os.path.exists(p))
-    progetto = _writes_config(testo, cwd, lambda p: _is_claude_md(p) and not _globale(p) and os.path.exists(p))
+                                    and not os.path.exists(p)) or \
+        (codice and _dal_codice(lambda p: _is_claude_md(p) and not _globale(p) and not os.path.exists(p)))
+    progetto = _writes_config(testo, cwd, lambda p: _is_claude_md(p) and not _globale(p) and os.path.exists(p)) or \
+        (codice and _dal_codice(lambda p: _is_claude_md(p) and not _globale(p) and os.path.exists(p)))
     risolto = _writes_config(testo, cwd, lambda p: _is_claude_md(p) and not _globale(p))
     if globale or progetto_nuovo or (progetto and not _claude_md_progetto_libero()) or \
             CLAUDE_MD_OPEN_RE.search(dritto) or "claude-md" in windows or \
@@ -5274,7 +5375,8 @@ def main() -> int:
         )
 
     # 2a-bis) Scrittura shell su un percorso di avvio automatico -> ask (persistenza)
-    if PERSIST_WRITE_RE.search(dritto) or "avvio-automatico" in windows or _writes_config(testo, cwd, _is_persistenza):
+    if PERSIST_WRITE_RE.search(dritto) or "avvio-automatico" in windows or \
+            _writes_config(testo, cwd, _is_persistenza) or (codice and _dal_codice(_is_persistenza)):
         return _ask("avvio-automatico",
             "Scrittura via shell su un git hook o su un servizio di avvio automatico "
             "(LaunchAgents, systemd, autostart, la cartella Esecuzione automatica o un profilo "
@@ -5346,7 +5448,8 @@ def main() -> int:
         )
 
     # 2b) Creazione di un file di unlock -> ask (sbloccherebbe l'auto-modifica)
-    sblocco = UNLOCK_RE.search(dritto) or "sblocco" in windows or _writes_config(testo, cwd, _is_unlock, crea=True)
+    sblocco = UNLOCK_RE.search(dritto) or "sblocco" in windows or \
+        _writes_config(testo, cwd, _is_unlock, crea=True) or (codice and _dal_codice(_is_unlock))
     if sblocco and "claude-md-unlock" in testo and "config-unlock" not in testo:
         return _ask("sblocco-claude-md",
             "Sblocco della modifica di CLAUDE.md per questa sessione: Claude potrà "
