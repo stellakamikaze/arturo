@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""LP01-LP09: le conferme su lavoro proprio che la persona approvava sempre, senza aprire i rail (31/10/2026).
+"""LP01-LP11: le conferme su lavoro proprio che la persona approvava sempre, senza aprire i rail (31/10/2026).
 
 LP01 block-dangerous, rm dopo una catena di cd: ogni cd parte da dove ha lasciato il precedente, con
      le variabili assegnate nel comando. `S=<scratchpad>; cd "$S/x" && …; cd .. && rm -rf x` cancella
@@ -31,6 +31,9 @@ LP10 block-dangerous, git worktree remove --force (segnalazione n. 55, 4/11/2026
      file modificati o nuovi, anche con -f, --forc, -f -f, -C e dentro una catena; tace su un worktree
      pulito, con soli file ignorati, senza --force o su un percorso che non esiste. Un percorso che non
      si risolve chiede.
+LP11 block-dangerous, xargs e find che cancellano (#7548, 23/12/2026): la conferma dice quali file e in quale
+     cartella, per quanto si legge nel comando; se non si legge lo dichiara. Un segreto nel comando non finisce
+     nel messaggio. La decisione resta quella di prima, `xargs grep -n rm` compreso.
 
 Sulla base 15eb18d ogni gruppo fallisce con un AssertionError che comincia con il suo codice. Con
 --avvelena il banco lo prova da solo: rimette nella copia le guardie di 15eb18d (git show) e vuole
@@ -72,6 +75,18 @@ def _env(home: Path, temp: Path) -> dict:
         if k in os.environ:
             env[k] = os.environ[k]
     return env
+
+
+def messaggio(repo: Path, comando: str, cwd: Path, home: Path, temp: Path) -> str:
+    """La regola e il testo della conferma di block-dangerous, o "" se tace."""
+    dati = {"tool_name": "Bash", "tool_input": {"command": comando}, "cwd": str(cwd), "hook_event_name": "PreToolUse"}
+    env = dict(_env(home, temp), ARTURO_REGOLA="1", PROVA_TOKEN="valore-che-non-deve-uscire")
+    p = subprocess.run([sys.executable, "-B", str(repo / "hooks" / "block-dangerous.py")], input=json.dumps(dati),
+                       text=True, encoding="utf-8", capture_output=True, timeout=30, check=False, env=env)
+    if decisione(p) != "ask":
+        return ""
+    righe = p.stdout.strip().splitlines()
+    return righe[1].replace("REGOLA: ", "") + "|" + json.loads(righe[0])["hookSpecificOutput"]["permissionDecisionReason"]
 
 
 def hook(repo: Path, nome: str, comando: str, cwd: Path, home: Path, temp: Path, motivo: bool = False) -> str:
@@ -458,14 +473,95 @@ def test_lp10(repo: Path) -> int:
         return verifica("LP10", casi, lambda c: hook(repo, "block-dangerous.py", c, rami, home, temp))
 
 
+def test_lp11(repo: Path) -> int:
+    with tempfile.TemporaryDirectory() as d:
+        home, temp, qui, _ = banco(Path(d))
+        casa = home / "Documents"
+        IGNOTO = "non si ricava quali, né in quale cartella"
+        NO_DOVE = "in una cartella che dal testo del comando non si ricava"
+        NO = "chiedi a Claude di mostrarti prima l'elenco"
+        SOTTO = f"in {qui}, sottocartelle comprese"
+        # (comando, regola, testi che la conferma deve avere, testi che non deve avere). Regola "": deve tacere.
+        casi = [
+            ("find . -name '*.log' | xargs rm", "find-delete", [f'Cancella i file con nome "*.log" {SOTTO}.'], [NO]),
+            ("find . -name '*.log' -print0 | xargs -0 rm -rf", "rm-xargs",
+             [f'Cancella i file e le cartelle intere con nome "*.log" {SOTTO}.'], []),
+            ("find . -type f -name '*.tmp' | xargs -I{} rm {}", "find-delete", [f'i file con nome "*.tmp" {SOTTO}.'], []),
+            ("find 'Tesi di laurea' -name '*.docx' -print0 | xargs -0 -I% rm -r '%'", "rm-xargs",
+             ['con nome "*.docx"', f"in {qui / 'Tesi di laurea'}, sottocartelle comprese."], []),
+            ("find . -type f -mtime +30 | xargs rm", "find-delete", ["i file più vecchi di 30 giorni"], []),
+            ("find . \\( -name '*.a' -o -name '*.b' \\) | xargs rm -r", "rm-xargs", ["scelti con più condizioni", str(qui)],
+             ["tutti", '"*.a"']),
+            ("find . -name '*.x' | grep -v tieni | xargs rm -r", "rm-xargs", ['"*.x"', "dopo il filtro di grep"], []),
+            ("ls | xargs rm", "codice-nascosto", [f"Cancella tutti i file in {qui}."], ["stdin"]),
+            ("cd ~/Documents && ls | xargs rm -rf", "rm-xargs", [f"tutti i file e le cartelle in {casa}."], [str(qui)]),
+            ("git ls-files | xargs rm", "codice-nascosto", [f"i file salvati in git {SOTTO}."], []),
+            ("git ls-files '*.pyc' | xargs rm -r", "rm-xargs", ['salvati in git con nome "*.pyc"'], []),
+            ("xargs -a elenco.txt rm", "codice-nascosto", ["scritti nell'elenco \"elenco.txt\"", str(qui), "apri l'elenco"], []),
+            ("xargs rm -rf < elenco.txt", "rm-xargs", ["scritti nell'elenco \"elenco.txt\"", "apri l'elenco"], []),
+            ("cat 'mio elenco.txt' | xargs rm", "codice-nascosto", ["scritti nell'elenco \"mio elenco.txt\""], []),
+            ("printf '%s\\0' uno 'due tre' | xargs -0 rm -r", "rm-xargs", [f'Cancella "uno" e "due tre" in {qui}'], []),
+            ("echo a b | xargs -n10 rm -r", "rm-xargs", [f'Cancella "a" e "b" in {qui}'], []),
+            ('ls | xargs rm -rf "$F"', "rm-xargs", ["e anche un nome scritto in una variabile", NO], []),
+            ("ls | xargs rm -rf vecchio", "rm-xargs", [f'e anche "vecchio" in {qui}'], []),
+            ("find . -name '*.log' -delete", "find-delete", ['con nome "*.log"', SOTTO], []),
+            ("find . -name '*.log' -exec rm {} +", "find-delete", [f'Cancella i file con nome "*.log" {SOTTO}.'], []),
+            # Quello che il testo non dice si dichiara.
+            ("grep -rl x . | xargs rm -r", "rm-xargs", [IGNOTO, 'lo prepara "grep"', NO], [str(qui)]),
+            ("find . -name bozze | xargs dirname | xargs rm -r", "rm-xargs", [IGNOTO, '"dirname"', NO], ['"bozze"']),
+            ("find . -name bozze | xargs -I{} rm -r {}/capitoli", "rm-xargs", [IGNOTO, NO], ['"bozze"']),
+            ("ls ~/Documents | xargs rm -rf", "rm-xargs", [IGNOTO, NO], [str(casa)]),
+            ('find "$NON_SI_SA" -name \'*.md\' | xargs rm -r', "rm-xargs", ['"*.md"', NO_DOVE, NO], [str(qui)]),
+            ("find . -delete -name '*.log'", "find-delete", [str(qui), "non si ricava quali", NO], ['"*.log"']),
+            ("P=./prova.sh; $P uno; rm a.txt", "rm-xargs", ["in una variabile (P)", f'cancella "a.txt" in {qui}', NO], []),
+            ("ls | xargs git rm -r --cached", "rm-xargs", ['Passa a "git"', "può essere una cancellazione", NO], [str(qui)]),
+            # Più cancellazioni: il messaggio non ne nasconde nessuna.
+            ("ls *.a | xargs rm; ls *.b | xargs rm; rm c", "codice-nascosto", ['"*.a"', '"*.b"', "altre cancellazioni"], []),
+            (f"cd {qui} && ls | xargs rm -r; cd {casa} && ls | xargs rm -r", "rm-xargs",
+             [f"cartelle in {qui}. Cancella tutti i file e le cartelle in {casa}"], []),
+            ("ls | xargs rm -r; $CMD x", "rm-xargs", [f"cartelle in {qui}.", "in una variabile", NO], []),
+            # Un'altra forma nascosta nello stesso comando tiene l'avviso generale.
+            ("ls | xargs rm; echo ciao | sh", "codice-nascosto", ["le guardie non vedono quale programma gira"], []),
+            # Un segreto non esce.
+            (f"find . -name '{TOKEN}*' | xargs rm -r", "rm-xargs", ["sembra una chiave", str(qui)], [TOKEN[:12]]),
+            (f"echo {TOKEN} | xargs rm -r", "rm-xargs", ["sembra una chiave"], [TOKEN[:12]]),
+            ('find "$PROVA_TOKEN" | xargs rm -r', "rm-xargs", [NO_DOVE], ["non-deve-uscire"]),
+            ('D=$PROVA_TOKEN; find "$D" | xargs rm -r', "rm-xargs", [NO_DOVE], ["non-deve-uscire"]),
+            # Tacciono come prima.
+            ("find . -name '*.md' | xargs grep -n rm", "", [], []),
+            ("xargs grep -n rm < elenco.txt", "", [], []),
+            ("find . -name '*.md' | xargs wc -l", "", [], []),
+        ]
+        sbagliati = []
+        for comando, regola, deve, non_deve in casi:
+            nome, _, testo = messaggio(repo, comando, qui, home, temp).partition("|")
+            detto = comando.replace(TOKEN, "<token finto>")
+            if nome != regola:
+                sbagliati.append(f"{detto}: regola {nome or 'nessuna'}, attesa {regola or 'nessuna'}")
+            sbagliati += [f"{detto}: manca {x!r}" for x in deve if x not in testo]
+            sbagliati += [f"{detto}: c'è un testo che non deve esserci" for x in non_deve if x in testo]
+        assert not sbagliati, "LP11 " + " | ".join(sbagliati)
+        return len(casi)
+
+
 TESTS = {"LP01": test_lp01, "LP02": test_lp02, "LP03": test_lp03, "LP04": test_lp04, "LP05": test_lp05,
          "LP06": test_lp06, "LP07": test_lp07, "LP08": test_lp08, "LP09": test_lp09,
-         "LP10": test_lp10}
+         "LP10": test_lp10, "LP11": test_lp11}
 # Le guardie che ogni gruppo sorveglia: il veleno le rimette com'erano sulla base. LP04 le prende tutte.
 VELENI = {"LP01": ["block-dangerous.py"], "LP02": ["exfil-guard.py"], "LP03": ["block-dangerous.py"],
           "LP04": None, "LP05": ["block-dangerous.py"], "LP06": ["block-dangerous.py"],
           "LP07": ["block-dangerous.py"], "LP08": ["commit-secret-gate.py"], "LP09": ["comms-guard.py"],
-          "LP10": ["block-dangerous.py"]}
+          "LP10": ["block-dangerous.py"], "LP11": ["block-dangerous.py"]}
+# LP11: guasti nella guardia di oggi, uno per volta: (testo da cambiare, testo guasto, parola che il rosso deve avere).
+GUASTI = [
+    ("return any(m.search(testo) for m in _MODELLI_SEGRETI)", "return False", "sembra una chiave"),
+    ('return (nome in ("cat", "uniq") and not args)', 'return nome in ("cat", "uniq", "xargs")', "dirname"),
+    ("basi(nome, args))\n                elif _cancella", "[os.path.expanduser('~')])\n                elif _cancella",
+     "ls | xargs rm"),
+    ("_find_cancella_detto(args, basi(nome, args))", '("Cancella tutti i file.", True)', "-delete"),
+    ("if dentro and _fc._nome(dentro[0]) in _CANCELLANO:\n            trovato = True",
+     "if dentro:\n            trovato = False", "ls | xargs rm:"),
+]
 
 
 def avvelena(repo: Path, ref: str) -> int:
@@ -493,8 +589,26 @@ def avvelena(repo: Path, ref: str) -> int:
                     print(f"VELENO {codice} ROSSO: {str(e)[:120]}")
         finally:
             shutil.rmtree(copia, ignore_errors=True)
+    for n, (sano, guasto, parola) in enumerate(GUASTI, 1):
+        copia = Path(tempfile.mkdtemp(prefix="arturo-veleno."))
+        try:
+            shutil.copytree(repo / "hooks", copia / "hooks", ignore=shutil.ignore_patterns("__pycache__", "*.local"))
+            guardia = copia / "hooks" / "block-dangerous.py"
+            testo = guardia.read_text(encoding="utf-8")
+            assert testo.count(sano) == 1, f"veleno LP11-{n}: il testo da guastare compare {testo.count(sano)} volte"
+            guardia.write_text(testo.replace(sano, guasto), encoding="utf-8")
+            try:
+                test_lp11(copia)
+                inerti.append(f"LP11-{n}: verde con la guardia guasta")
+            except AssertionError as e:
+                if parola not in str(e):
+                    inerti.append(f"LP11-{n}: rosso col motivo sbagliato: {e}")
+                else:
+                    print(f"VELENO LP11-{n} ROSSO: {str(e)[:120]}")
+        finally:
+            shutil.rmtree(copia, ignore_errors=True)
     assert not inerti, "veleni che non attaccano:\n" + "\n".join(inerti)
-    print(f"VELENI_ROSSI={','.join(TESTS)} veleni={len(TESTS)}")
+    print(f"VELENI_ROSSI={','.join(TESTS)} veleni={len(TESTS) + len(GUASTI)}")
     return 0
 
 
