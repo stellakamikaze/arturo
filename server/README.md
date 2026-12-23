@@ -71,13 +71,19 @@ Un Worker Cloudflare con un database D1. Riceve queste cose e solo queste:
 - `POST /v1/iscritti` (14/12/2026, #7547): l'email di chi vuole gli aggiornamenti di Arturo, con nome facoltativo e
   `consenso`, la versione del testo letto (da 2: il consenso 1 vale solo per le segnalazioni). Il codice, 32 caratteri
   esadecimali nell'header `x-arturo-codice`, lo crea il computer della persona e il server ne tiene l'hash: lo stesso
-  codice due volte aggiorna la riga. `POST /v1/iscritti/togli` con quel codice cancella l'indirizzo, anche dalle
-  iscrizioni fatte da altri computer. Al giorno 10 iscrizioni per rete e 200 in tutto. Non parte nessuna email e nessun
-  avviso, perché chiunque può scrivere l'indirizzo di un altro: ogni email agli iscritti dice come togliersi. La riga
-  non ha l'id dell'installazione e non scade (casi V75, V76, QT6).
+  codice due volte aggiorna la riga. `POST /v1/iscritti/togli` con quel codice cancella la riga di quel codice e nessun'altra:
+  il codice prova chi l'ha scritta, non di chi è l'indirizzo. Al giorno 10 iscrizioni per rete e 200 in tutto. La riga
+  non ha l'id dell'installazione, e una volta confermata non scade (casi V75, V76, QT6).
+- `GET /v1/iscritti/conferma?g=<gettone>` (23/12/2026, #7780): chiunque può scrivere l'indirizzo di un altro, quindi un
+  indirizzo entra nella newsletter solo dopo il sì dato dal link ricevuto lì. Aprire la pagina non conferma, perché i filtri
+  della posta aprono i link da soli: conferma il pulsante, con un `POST` allo stesso indirizzo. La richiesta la manda chi mantiene
+  Arturo, che prima la segna con `POST /v1/iscritti/chiesta` e il token: `{"email": "…", "gettone_hash": "<sha256>"}`, con
+  `"annulla": true` se l'email non è partita. Risponde `{"chiesta": false}` se per quell'indirizzo ce n'è già una. Il link vale 30
+  giorni. Poi la pulizia del mattino toglie la richiesta e l'iscrizione mai confermata. La tabella `conferme` tiene l'impronta
+  dell'indirizzo, non l'indirizzo (casi V87, QT7).
   Dal 23/12/2026 un'email con parentesi, virgolette o caratteri invisibili, o con un dominio malformato, non entra: `400` qui e
   in `/v1/persona`, contatto scartato nelle segnalazioni (`emailValida`, caso V84).
-  Con il token, `GET /v1/iscritti` dà l'elenco, una riga per email, e `POST /v1/iscritti/togli` con `{"email": "…"}`
+  Con il token, `GET /v1/iscritti` dà l'elenco, una riga per email con `confermato` e il giorno `chiesta`, e `POST /v1/iscritti/togli` con `{"email": "…"}`
   toglie chi lo chiede rispondendo a un'email.
 - `POST /v1/persona` (22/12/2026, #7749): nome facoltativo ed email che la persona lega alla sua installazione, con l'id e `consenso` (da 3: i
   consensi 1 e 2 sono delle segnalazioni e degli aggiornamenti). È la sola tabella che unisce un indirizzo agli eventi d'uso. Una riga per id: un secondo
@@ -132,7 +138,7 @@ feedback e le segnalazioni di 12 mesi fa si cancellano ogni mattina, e così i p
 | `versioni.js` | La tabella che traduce i rilasci a data (12/10-3/11/2026) nel loro numero. |
 | `archivio.js` | Le query su D1, compresa "Dove migliorare Arturo". |
 | `worker.js` | Collega `logica.js` e `archivio.js` a D1 (`env.DB`), all'invio email (`env.POSTA`) e a Telegram. |
-| `schema.sql` | Le otto tabelle: `eventi`, `segnalazioni`, `contatori`, `feedback`, `iscritti`, `persone`, `volta_giorni`, `viste` (gli id visti in almeno due giorni, che il Worker ricava da `eventi`). |
+| `schema.sql` | Le nove tabelle: `eventi`, `segnalazioni`, `contatori`, `feedback`, `iscritti`, `conferme`, `persone`, `volta_giorni`, `viste` (gli id visti in almeno due giorni, che il Worker ricava da `eventi`). |
 | `migrazioni/` | Le modifiche allo schema di un archivio già in uso, una per file con la data. Dal 23/11/2026 le applica `wrangler d1 migrations apply`. |
 | `segna-migrazioni.sql` | Segna come fatte tutte le migrazioni, per un D1 nuovo creato con `schema.sql`. Ogni migrazione nuova entra anche qui (caso QM2). |
 | `versione.sh` | La versione del codice del server: lo sha dell'ultimo commit che tocca i `.js`, `schema.sql` o `migrazioni/`. Il deploy la passa come `VERSIONE_SERVER`. |

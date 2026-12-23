@@ -316,6 +316,7 @@ def test_ct11(repo: Path) -> None:
     lab = Lab(repo, server, ARTURO_TELEMETRIA="0")
     r = agg(lab, "si", "--email", EMAIL, "--nome", NOME)
     assert r.returncode == 0 and EMAIL in r.stdout, f"CT11 il sì non passa: {r.stderr[-200:]!r}"
+    assert "confermato" in r.stdout and "30 giorni" in r.stdout, f"CT11 il sì non dice della conferma per email: {r.stdout!r}"
     assert len(server.iscrizioni()) == 1, f"CT11 l'iscrizione non arriva una volta: {server.iscrizioni()}"
     x = server.iscrizioni()[0]
     assert x["percorso"] == "/v1/iscritti" and x["corpo"] == {"email": EMAIL, "nome": NOME, "consenso": 2}, \

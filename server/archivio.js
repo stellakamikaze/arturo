@@ -1,6 +1,6 @@
 // L'archivio del server di Arturo: le query su D1. Separato da worker.js, che importa cloudflare:email,
 // così test-sql.mjs prova le query vere su SQLite con node, senza Cloudflare.
-import { LIMITI, ritenzione, calcolaIndietro, sconosciute, derivaPubblica, tempoPrimoFine, giornoMeno } from "./logica.js";
+import { LIMITI, ritenzione, calcolaIndietro, sconosciute, derivaPubblica, tempoPrimoFine, giornoMeno, improntaEmail } from "./logica.js";
 
 // v2026-10-15: da qui /setup manda i suoi eventi alla telemetria.
 const SETUP_DAL = "2026-10-15";
@@ -80,6 +80,14 @@ export function archivio(db, { interne = [] } = {}) {
     const ESTERNE = `${VISTE} AND ${NON_INTERNE}`;
     filtri = { VISTE, ESTERNE };
     return filtri;
+  };
+  const iscritta = async (email) => Boolean(await db.prepare("SELECT 1 AS c FROM iscritti WHERE lower(email) = lower(?) LIMIT 1").bind(email).first());
+  // Uscita l'ultima iscrizione di un indirizzo, la conferma non vale più: chi ce lo riscrive non lo fa rientrare. Una richiesta
+  // senza risposta invece resta fino alla scadenza, così togliersi e rimettersi non fa partire altre email.
+  const scordaConferma = async (email) => {
+    if (!await iscritta(email)) {
+      await db.prepare("DELETE FROM conferme WHERE email_hash = ? AND confermata <> ''").bind(await improntaEmail(email)).run();
+    }
   };
   return {
     // Gli eventi del giorno di un'installazione. Il totale di tutte sta nel contatore "eventi".
@@ -595,22 +603,71 @@ export function archivio(db, { interne = [] } = {}) {
     },
     // Gli iscritti agli aggiornamenti (14/12/2026, #7547). Restano finché si tolgono: la pulizia dei 12 mesi non li tocca.
     async salvaIscritto(i, giorno) {
+      const prima = await db.prepare("SELECT email FROM iscritti WHERE codice_hash = ?").bind(i.codice_hash).first();
       await db.prepare(
         `INSERT INTO iscritti (giorno, consenso, nome, email, codice_hash) VALUES (?, ?, ?, ?, ?)
          ON CONFLICT (codice_hash) DO UPDATE SET giorno = excluded.giorno, consenso = excluded.consenso, nome = excluded.nome, email = excluded.email`)
         .bind(giorno, i.consenso, i.nome, i.email, i.codice_hash).run();
+      if (prima && prima.email !== i.email) await scordaConferma(prima.email);
     },
-    // Chi si toglie da un computer non riceve più niente, anche se si era iscritto con la stessa email da un altro.
+    // Il codice prova chi ha scritto la riga, non di chi è l'indirizzo: toglie solo la sua (23/12/2026, SV2). Prima toglieva anche
+    // quelle degli altri computer, e un estraneo che scriveva la stessa email faceva uscire la persona vera.
     async togliIscritto(hash) {
-      await db.prepare("DELETE FROM iscritti WHERE lower(email) IN (SELECT lower(email) FROM iscritti WHERE codice_hash = ?)").bind(hash).run();
+      const tolta = await db.prepare("DELETE FROM iscritti WHERE codice_hash = ? RETURNING email").bind(hash).first();
+      if (tolta) await scordaConferma(tolta.email);
     },
     async togliEmail(email) {
-      return ((await db.prepare("DELETE FROM iscritti WHERE lower(email) = lower(?) RETURNING id").bind(email).all()).results || []).length;
+      const tolti = ((await db.prepare("DELETE FROM iscritti WHERE lower(email) = lower(?) RETURNING id").bind(email).all()).results || []).length;
+      await scordaConferma(email);
+      return tolti;
     },
-    // Una riga per email, l'ultima: la stessa persona può avere Arturo su due computer.
+    // Una riga per email, l'ultima: la stessa persona può avere Arturo su due computer. `confermato` dice se può entrare nella
+    // newsletter, `chiesta` il giorno della richiesta già partita.
     async iscritti() {
-      return (await db.prepare(
+      const righe = (await db.prepare(
         "SELECT giorno, consenso, nome, email FROM iscritti WHERE id IN (SELECT MAX(id) FROM iscritti GROUP BY lower(email)) ORDER BY id").all()).results || [];
+      const conferme = new Map(((await db.prepare("SELECT email_hash, chiesta, confermata FROM conferme").all()).results || []).map((c) => [c.email_hash, c]));
+      return Promise.all(righe.map(async (r) => {
+        const c = conferme.get(await improntaEmail(r.email));
+        return { ...r, confermato: Boolean(c && c.confermata), chiesta: c ? c.chiesta : "" };
+      }));
+    },
+    // Segna la richiesta prima che l'email parta: vero se è la prima per quell'indirizzo, falso se c'era già o se non è iscritto.
+    async chiediConferma(email, gettone_hash, giorno) {
+      if (!await iscritta(email)) return false;
+      return Boolean(await db.prepare(
+        "INSERT INTO conferme (email_hash, chiesta, gettone_hash) VALUES (?, ?, ?) ON CONFLICT DO NOTHING RETURNING chiesta")
+        .bind(await improntaEmail(email), giorno, gettone_hash).first());
+    },
+    // L'email non è partita: la richiesta torna da fare. Solo quella con lo stesso gettone, e solo se nessuno ha confermato.
+    async annullaConferma(email, gettone_hash) {
+      await db.prepare("DELETE FROM conferme WHERE email_hash = ? AND gettone_hash = ? AND confermata = ''")
+        .bind(await improntaEmail(email), gettone_hash).run();
+    },
+    // Vero se l'indirizzo del gettone è confermato, adesso o già da prima. Falso se il link è scaduto o l'iscrizione non c'è più.
+    async conferma(gettone_hash, giorno, scaduteFino) {
+      const c = await db.prepare("SELECT email_hash, chiesta, confermata FROM conferme WHERE gettone_hash = ?").bind(gettone_hash).first();
+      if (!c) return false;
+      if (c.confermata) return true;
+      if (c.chiesta <= scaduteFino) return false;
+      const email = ((await db.prepare("SELECT DISTINCT lower(email) AS email FROM iscritti").all()).results || []).map((r) => r.email);
+      const impronte = await Promise.all(email.map(improntaEmail));
+      if (!impronte.includes(c.email_hash)) return false;
+      await db.prepare("UPDATE conferme SET confermata = ? WHERE gettone_hash = ? AND confermata = ''").bind(giorno, gettone_hash).run();
+      return true;
+    },
+    // Le richieste rimaste senza risposta: se ne vanno con le iscrizioni che le avevano fatte nascere. Un sì ridato dopo la
+    // richiesta resta, e ne fa partire un'altra.
+    async pulisciConferme(fino) {
+      const scadute = new Map(((await db.prepare("SELECT email_hash, chiesta FROM conferme WHERE confermata = '' AND chiesta <= ?").bind(fino).all())
+        .results || []).map((c) => [c.email_hash, c.chiesta]));
+      if (!scadute.size) return;
+      const righe = (await db.prepare("SELECT id, giorno, email FROM iscritti").all()).results || [];
+      for (const r of righe) {
+        const chiesta = scadute.get(await improntaEmail(r.email));
+        if (chiesta && r.giorno <= chiesta) await db.prepare("DELETE FROM iscritti WHERE id = ?").bind(r.id).run();
+      }
+      await db.prepare("DELETE FROM conferme WHERE confermata = '' AND chiesta <= ?").bind(fino).run();
     },
     // Il nome legato all'installazione (22/12/2026, #7749): una riga per id, l'ultima risposta vale.
     async salvaPersona(p, giorno) {

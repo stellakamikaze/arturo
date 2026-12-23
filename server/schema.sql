@@ -77,6 +77,15 @@ CREATE TABLE IF NOT EXISTS iscritti (
   codice_hash TEXT NOT NULL UNIQUE
 );
 
+-- La conferma per email di un iscritto (23/12/2026, #7780). Vale per l'indirizzo, non per il codice di chi l'ha scritto. Una richiesta
+-- senza risposta dura 30 giorni e tiene il posto anche se l'iscrizione se ne va: togliersi e rimettersi non fa partire altre email.
+CREATE TABLE IF NOT EXISTS conferme (
+  email_hash TEXT PRIMARY KEY,    -- l'impronta dell'indirizzo in minuscolo, mai l'indirizzo
+  chiesta TEXT NOT NULL,          -- il giorno in cui è partita la richiesta
+  gettone_hash TEXT NOT NULL UNIQUE,
+  confermata TEXT NOT NULL DEFAULT ''  -- il giorno della conferma, vuoto finché manca
+);
+
 -- Il nome e l'email che la persona lega alla sua installazione con `arturo persona si` (22/12/2026, #7749). È la sola tabella
 -- che unisce un indirizzo agli eventi d'uso, e ci entra solo chi ha detto sì a quel testo. La riga se ne va quando la persona la
 -- toglie, con `dimentica`, o con l'ultimo evento dell'installazione, dopo 12 mesi.

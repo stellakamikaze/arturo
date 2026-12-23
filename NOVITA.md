@@ -13,6 +13,19 @@ modo di lavorare.
 
 ---
 
+## 2026-12-23 — Gli aggiornamenti per email partono dopo una conferma
+
+**Cosa cambia**: quando chiedi di ricevere gli aggiornamenti di Arturo per email, ti arriva prima un messaggio con un link.
+L'iscrizione vale da quando premi il pulsante nella pagina che si apre. Se non confermi, dopo 30 giorni il tuo indirizzo
+viene cancellato.
+
+Se ti sei iscritto da più computer, `arturo contatto aggiornamenti no` toglie solo l'iscrizione del computer che stai usando.
+Il link in fondo a ogni email le toglie tutte.
+
+**Il principio**: un indirizzo lo conferma chi legge quella casella. Prima bastava conoscerlo per iscrivere o togliere un altro.
+
+**Da sapere**: se ricevi già gli aggiornamenti non devi fare niente.
+
 ## 2026-12-23 — Arturo chiede prima che qualcosa lo spenga o parta da solo
 
 **Cosa cambia**: è la seconda parte della revisione di sicurezza. Claude ti chiede il permesso in sei casi che prima
