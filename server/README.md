@@ -311,6 +311,7 @@ migrazioni nuove, da `~/arturo-deploy` dopo il passo 3: `npx wrangler@4 d1 migra
 Wrangler applica in ordine di nome solo quelle che `d1_migrations` non ha ancora, e le segna. Il passo 2 crea solo
 le tabelle che mancano e non aggiunge colonne. Un D1 creato prima del 23/11/2026 riceve una volta sola
 `segna-migrazioni.sql`, perché le migrazioni di allora erano già applicate a mano con `d1 execute`.
+Sul server di Arturo il deploy parte solo da un tag `server-<versione>` firmato (`docs/manutenzione.md`).
 L'ordine è sempre migrazione, Worker, client: `firma-rilascio-arturo.sh` di chi mantiene Arturo legge la versione
 in `GET /` e non firma un rilascio che porta un `server/` più nuovo del Worker. Senza `migrazioni/2026-11-04-sportello.sql` il Worker dello sportello non salva più nessuna
 segnalazione: l'INSERT cerca colonne che non ci sono. Lo stesso vale per `migrazioni/2026-12-14-invio.sql` (la colonna
