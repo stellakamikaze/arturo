@@ -2162,8 +2162,10 @@ _CASA_CODICE = re.compile(
 _CASA_TESTO = re.compile(r"\$\{?(?:HOME|USERPROFILE)\}?|%USERPROFILE%", re.IGNORECASE)
 # `require('path')` e `import('fs')` non sono pezzi del percorso.
 _MODULO_JS = re.compile(r"\b(?:require|import)\(\s*(['\"])[^'\"]*\1\s*\)")
-_LETTERALE = re.compile(r"[rRbBuUfF]{0,2}('''|\"\"\"|'|\"|`)((?:\\.|(?!\1)[\s\S])*?)\1")
-_PAROLA_O_LETTERALE = re.compile(r"[rRbBuUfF]{0,2}('''|\"\"\"|'|\"|`)(?:\\.|(?!\1)[\s\S])*?\1|(?<![\w.])([A-Za-z_]\w*)\b")
+# Una barra rovesciata si legge in un modo solo, sempre con il carattere dopo: con due letture possibili un testo
+# non chiuso con trenta barre teneva la guardia oltre un minuto (23/12/2026, #7777).
+_LETTERALE = re.compile(r"[rRbBuUfF]{0,2}('''|\"\"\"|'|\"|`)((?:\\[\s\S]|(?!\1)[^\\])*?)\1")
+_PAROLA_O_LETTERALE = re.compile(r"[rRbBuUfF]{0,2}('''|\"\"\"|'|\"|`)(?:\\[\s\S]|(?!\1)[^\\])*?\1|(?<![\w.])([A-Za-z_]\w*)\b")
 _ASSEGNAZIONE_CODICE = re.compile(r"^\s*(?:(?:const|let|var)\s+)?([A-Za-z_]\w*)\s*=(?!=)\s*(.+?)\s*$")
 _CONFIG_NEL_CODICE = re.compile(_frammenti("config", "win") + r"|(?:^|/)\.claude\.json$", re.IGNORECASE)
 _MODO_SCRIVE = re.compile(r"[wax+]")
