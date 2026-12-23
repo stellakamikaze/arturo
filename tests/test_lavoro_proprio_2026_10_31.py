@@ -525,7 +525,7 @@ def test_lp11(repo: Path) -> int:
             ("ls | xargs git rm -r", "rm-xargs", ['Passa a "git"', "può essere una cancellazione", NO], [str(qui)]),
             # Più cancellazioni: il messaggio non ne nasconde nessuna.
             ("ls *.a | xargs rm; ls *.b | xargs rm; rm c", "codice-nascosto", ['"*.a"', '"*.b"', "altre cancellazioni"], []),
-            (f"cd {qui} && ls | xargs rm -r; cd {casa} && ls | xargs rm -r", "rm-xargs",
+            (f"cd {qui.as_posix()} && ls | xargs rm -r; cd {casa.as_posix()} && ls | xargs rm -r", "rm-xargs",
              [f"cartelle in {qui}. Cancella tutti i file e le cartelle in {casa}"], []),
             ("ls | xargs rm -r; $CMD x", "rm-xargs", [f"cartelle in {qui}.", "in una variabile", NO], []),
             # Un'altra forma nascosta nello stesso comando tiene l'avviso generale.

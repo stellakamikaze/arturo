@@ -2762,7 +2762,7 @@ def _nomi_senza_spazi(partenze, espr, basi, scade) -> bool:
     for base in basi:
         for t in partenze:
             p = _resolve(t, base)
-            if not p or strano.search(p if t.startswith(("/", "~", "$")) else t):
+            if not p or strano.search(p.replace(os.sep, "/") if t.startswith(("/", "~", "$")) else t):
                 return False
             pila.append(p)
     esito = []
