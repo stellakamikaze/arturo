@@ -25,6 +25,8 @@ AV13 i caratteri di controllo di un commit non arrivano al terminale (E7), e nel
 AV14 un repository scaricato non parla a nome di Arturo (23/12/2026): il suo HANDOFF_*.md si nomina e non si stampa, il
      suo CLAUDE.md esce fra due righe col codice casuale dell'avvio, e una finta sezione ISTRUZIONI non ha quel codice.
      L'handoff dell'archivio esce intero come prima, e senza un handoff estraneo la riga non c'è.
+AV15 git status e git diff non avviano i filtri né il diff esterno scelti dalla cartella, da un file incluso o da un
+     sottomodulo (23/12/2026, #7775), e le modifiche si vedono lo stesso.
 
 Sulla base a16bf087 (il dev prima) il comando non c'è: ogni caso è rosso. --avvelena rompe una copia per caso.
 Su Windows AV04 e AV05 saltano: il claude finto è uno script senza estensione, e lì il PATH non lo trova.
@@ -331,6 +333,51 @@ def test_av12(lab: Lab) -> None:
     assert "Pull saltato" in lab.avvio("libro", codice="AV12"), "AV12 un hook di git-lfs con un altro interprete passa"
 
 
+def test_av15(lab: Lab) -> None:
+    """git status e git diff su un file cambiato, coi filtri del repository, di un file incluso e di un sottomodulo."""
+    segno, programma = lab.tmp / "partito", lab.tmp / "programma.sh"
+    programma.write_text(f"#!/bin/sh\necho x >> '{segno.as_posix()}'\ncat\n", encoding="utf-8")
+    programma.chmod(0o755)
+    radici = lab.cl / "hooks" / "radici.py"
+
+    def stato(nome: str) -> str:
+        r = subprocess.run([sys.executable, str(radici), "stato", str(lab.libro)], capture_output=True, text=True, timeout=60)
+        for argomenti in ("diff", "diff --stat"):
+            codice = ("import sys, subprocess; sys.path.insert(0, sys.argv[1]); import radici; "
+                      "subprocess.run(radici.comando_git(sys.argv[2], *sys.argv[3].split()), stdout=subprocess.DEVNULL)")
+            subprocess.run([sys.executable, "-c", codice, str(radici.parent), str(lab.libro), argomenti], timeout=60)
+        assert not segno.exists(), f"AV15 {nome}: git avvia il programma scelto dalla cartella"
+        return r.stdout
+
+    git = ("-c", "user.name=x", "-c", "user.email=x@example.invalid")
+    dentro = lab.tmp / "dentro"
+    subprocess.run(["git", "init", "-q", str(dentro)], check=True)
+    for cartella in (dentro, lab.libro):
+        (cartella / ".gitattributes").write_text("*.txt filter=x\n", encoding="utf-8")
+        (cartella / "f.txt").write_text("uno\n", encoding="utf-8")
+        lab.git(cartella, "add", "-A")
+        lab.git(cartella, *git, "commit", "-q", "-m", "uno")
+    lab.git(lab.libro, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", str(dentro), "sotto")
+    lab.git(lab.libro, *git, "commit", "-q", "-m", "due")
+    (lab.libro / "f.txt").write_text("due!\n", encoding="utf-8")
+    (lab.libro / "sotto" / "f.txt").write_text("due!\n", encoding="utf-8")
+    lab.git(lab.libro / "sotto", "config", "filter.x.clean", programma.as_posix())
+    assert " M f.txt" in stato("un sottomodulo"), "AV15 la modifica non si vede più"
+    for chiave in ("filter.x.clean", "filter.x.process", "diff.external"):
+        lab.git(lab.libro, "config", chiave, programma.as_posix())
+        lab.git(lab.libro, "config", "filter.x.required", "true")
+        assert " M f.txt" in stato(chiave), f"AV15 {chiave}: la modifica non si vede più"
+        lab.git(lab.libro, "config", "--unset", chiave)
+    incluso = lab.tmp / "incluso"
+    incluso.write_text(f'[filter "x"]\n\tclean = {programma.as_posix()}\n', encoding="utf-8")
+    lab.git(lab.libro, "config", "include.path", incluso.as_posix())
+    assert " M f.txt" in stato("un file incluso"), "AV15 un file incluso: la modifica non si vede più"
+    lab.git(lab.libro, "config", "--unset", "include.path")
+    (lab.libro / ".gitattributes").write_text("*.txt filter=x=y\n", encoding="utf-8")
+    lab.git(lab.libro, "config", "filter.x=y.clean", programma.as_posix())
+    assert stato("un nome che -c non sa scrivere") == "", "AV15 un filtro che non si può spegnere non ferma git status"
+
+
 def test_av13(lab: Lab) -> None:
     lab.salva(lab.libro, "TITOLO\x1b]0;PRESO\x07FINE")
     strana = lab.progetto("saggio$(touch preso)")
@@ -368,7 +415,7 @@ def test_av14(lab: Lab) -> None:
 
 CASI = {"AV01": test_av01, "AV02": test_av02, "AV03": test_av03, "AV04": test_av04, "AV05": test_av05, "AV06": test_av06,
         "AV07": test_av07, "AV08": test_av08, "AV09": test_av09, "AV10": test_av10,
-        "AV11": test_av11, "AV12": test_av12, "AV13": test_av13, "AV14": test_av14}
+        "AV11": test_av11, "AV12": test_av12, "AV13": test_av13, "AV14": test_av14, "AV15": test_av15}
 SENZA_WINDOWS = ("AV04", "AV05")
 VELENI = (
     ("AV01", "bin/avvio.py", "or dentro(str(partenza), cartella) or", "or"),
@@ -385,6 +432,7 @@ VELENI = (
     ("AV12", "bin/avvio.py", "    if perche:\n", "    if False:\n"),
     ("AV13", "bin/avvio.py", "shlex.quote(str(cartella))", "chr(34) + str(cartella) + chr(34)"),
     ("AV14", "bin/avvio.py", "CODICE = secrets.token_hex(4)", 'CODICE = "00000000"'),
+    ("AV15", "hooks/radici.py", "if m and ambito in", "if False and ambito in"),
 )
 
 
