@@ -13,6 +13,17 @@ modo di lavorare.
 
 ---
 
+## 2026-12-23 — Arturo chiede anche per una cancellazione che gli sfuggiva
+
+**Cosa cambia**: Arturo ti chiede il permesso anche quando Claude cerca i file con più condizioni insieme e poi li cancella,
+per esempio "tutti i .log e tutti i .tmp di questa cartella". Prima questa forma passava senza domanda. In cambio ti chiede
+meno quando non perdi niente: se Claude mostra soltanto cosa cancellerebbe, se toglie un file da git ma lo lascia sul disco,
+o se cancella le cartelle di cache che i programmi ricreano da soli.
+
+**Il principio**: una domanda serve quando puoi perdere qualcosa. Le domande inutili insegnano a dire sì senza leggere.
+
+**Da sapere**: non devi fare niente. Se Arturo ti ha chiesto un permesso senza motivo, scrivi `/segnala`.
+
 ## 2026-12-23 — Prima di cancellare un gruppo di file, Arturo ti dice quali
 
 **Cosa cambia**: quando Arturo ti chiede il permesso di cancellare un gruppo di file, ti dice quali file e in quale cartella,
@@ -21,7 +32,7 @@ comprese". Prima diceva solo che i percorsi non si potevano controllare.
 
 **Il principio**: un sì vale solo se sai a cosa lo dici.
 
-**Da sapere**: non devi fare niente, e Arturo chiede negli stessi casi di prima. A volte il comando non dice quali file
+**Da sapere**: non devi fare niente. A volte il comando non dice quali file
 cancella: allora la domanda te lo dice, e puoi rispondere No e chiedere a Claude di mostrarti prima l'elenco.
 
 ## 2026-12-23 — Il passo dopo dice anche quando è finito
