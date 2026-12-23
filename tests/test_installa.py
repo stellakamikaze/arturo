@@ -745,7 +745,7 @@ def caso_rilascio_vecchio(lab):
 # L'ultimo buco grave chiuso da un rilascio: (rilascio subito prima, rilascio che lo chiude). VERSIONE_MINIMA
 # di installa.sh non scende sotto il secondo. Quando un rilascio chiude un buco nuovo, sale questa coppia,
 # sale VERSIONE_MINIMA e sale il veleno di caso_rilascio_con_buco.
-ULTIMO_BUCO = ("plugin-v0.2.21", "plugin-v0.2.22")  # firme PGP accettate (revisione del 20/11/2026, S1 e S3, #6791)
+ULTIMO_BUCO = ("plugin-v0.2.48", "plugin-v0.2.49")  # catalogo letto solo in parte (revisione del 23/12/2026)
 
 
 def _minima(lab) -> str:
@@ -1030,7 +1030,7 @@ VELENI = [
     (caso_rilascio_vecchio, 'if ! versione_almeno "${tag#plugin-}" "$VERSIONE_MINIMA"; then', "if false; then",
      "rilascio vecchio accettato", False),
     # #6791 (27/11/2026, S3): una versione minima più bassa lascia installare un rilascio con S1 aperto.
-    (caso_rilascio_con_buco, "VERSIONE_MINIMA=0.2.23\n", "VERSIONE_MINIMA=0.2.8\n",
+    (caso_rilascio_con_buco, "VERSIONE_MINIMA=0.2.49\n", "VERSIONE_MINIMA=0.2.8\n",
      "rilascio con un buco chiuso accettato", False),
     (caso_sha_catalogo_diverso, 'rev-parse "$tag^{commit}" 2>/dev/null)" != "$sha" ]; then',
      'rev-parse "$tag^{commit}" 2>/dev/null)" = mai ]; then', "sha del catalogo accettato", False),

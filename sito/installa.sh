@@ -24,11 +24,10 @@
 # chiave: docs/manutenzione.md, e questa riga cambia insieme.
 FIRMA_RILASCI='rilasci@arturo namespaces="git,arturo-manifest" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP0HfWu3Wxkq0+trFJ6S7P7MZmo2OXRlVKkgTKXI74K5'
 # Il rilascio più vecchio che lo script accetta, contro un catalogo riportato indietro a un tag firmato
-# con un buco già chiuso. Si alza quando un rilascio chiude un buco grave. Il buco più recente: fino a
-# 0.2.21 la verifica dei rilasci accettava anche firme PGP dal portachiavi della persona (revisione del
-# 20/11/2026, S1 e S3, #6258 e #6791).
+# con un buco già chiuso. Si alza a ogni rilascio che chiude un buco. Il più recente: fino a 0.2.48 il
+# catalogo si controllava solo in parte (revisione del 23/12/2026).
 # Il banco ha il caso del rilascio col buco e quello della minima.
-VERSIONE_MINIMA=0.2.23
+VERSIONE_MINIMA=0.2.49
 # Gli errori di verify-tag che dicono "firma verificata e sbagliata": uguali a FIRMA_SBAGLIATA di
 # bin/aggiornamenti.py. Ogni altro errore vuol dire che la verifica non è partita.
 FIRMA_SBAGLIATA='no signature found|no principal matched|could not verify signature|bad signature|non-tag object'
