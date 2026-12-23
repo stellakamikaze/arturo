@@ -4,6 +4,18 @@ Una versione è uno stato consegnato e usabile. Ogni versione ha il suo tag git 
 
 Questo file parte il 30/11/2026 dagli ultimi tag; le versioni prima stanno nei tag e in `NOVITA.md`.
 
+## v0.2.50 · 23/12/2026
+Arturo chiede il permesso prima che qualcosa lo spenga, prima dei file che partono da soli e prima di un permesso nuovo. L'elenco delle versioni deve avere la firma di chi mantiene Arturo, in `/aggiorna`, in `arturo migra` e in `installa.sh`; anche il server esce solo da un tag firmato. Gli aggiornamenti per email partono dopo una conferma.
+Dove: plugin firmato, tag v0.2.50 · grafica ferma alla v0.2.40
+
+## v0.2.49 · 23/12/2026
+Una revisione di sicurezza di tutto Arturo: il catalogo si controlla intero prima di darlo a Claude Code, un progetto ricevuto da altri non fa partire programmi suoi, il controllo delle password legge ogni file. La conferma di una cancellazione dice quali file e in quale cartella, e il passo lasciato alla sessione dopo porta la prova che lo chiude.
+Dove: plugin firmato, tag v0.2.49 · grafica ferma alla v0.2.40
+
+## v0.2.48 · 23/12/2026
+Aprire e chiudere una sessione costa circa la metà dei token: ciò che non chiede un giudizio lo fanno due script. I riquadri di Arturo si leggono meglio.
+Dove: plugin firmato, tag v0.2.48 · grafica ferma alla v0.2.40
+
 ## v0.2.47 · 22/12/2026
 Un riquadro sopra la riga dove si scrive ricorda le domande di Arturo rimaste senza risposta: si risponde, si rimanda di 7 giorni o si toglie per sempre. Una domanda nuova, "chi sei", lega nome ed email all'installazione, solo con un sì. Alla ripartenza /inizio non usa più parole da programmatore, e /voce si propone una volta per sessione.
 Dove: plugin firmato, tag v0.2.47 · grafica ferma alla v0.2.40
