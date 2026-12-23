@@ -904,7 +904,7 @@ VELENI = [
     ("PC23", AGG, '        _barra_ferma(orsa, stato["versione"])\n', ''),
     ("PC23", AGG, '            _barra_ferma(orsa, togli=True)\n', ''),
     ("PC23", "bin/impacchetta.py", '        linea["command"] = SENZA_CODICE + linea["command"]\n', ''),
-    ("PC24", AGG, '    if catalogo.returncode == 0:\n        stato["riuscito"] = time.time()\n    else:',
+    ("PC24", AGG, '    if catalogo.returncode == 0 or estranea:\n        stato["riuscito"] = time.time()\n    else:',
      '    if True:\n        stato["riuscito"] = time.time()\n    else:'),
     ("PC24", AGG, 'and time.time() - riuscito > SENZA_CONTROLLO:', 'and False:'),
     ("PC25", "hooks/statusline.js", "  const riapri = daRiaprire(sessione);", "  const riapri = '';"),
