@@ -818,7 +818,7 @@ URL: https://arturo.stellakamikaze.org/privacy/
 
 # Cosa raccoglie il sito, e cosa Arturo
 
-Tre cose diverse, che qui stanno separate: il sito che stai leggendo, il modulo di feedback, e Arturo quando gira sul tuo computer, con le sue segnalazioni. Per ognuna: cosa esce, dove va, per quanto resta e come la spegni.
+Quattro cose diverse, che qui stanno separate: il sito che stai leggendo, il modulo di feedback, Arturo quando gira sul tuo computer, con le sue segnalazioni, e Volta, la sua finestra. Per ognuna: cosa esce, dove va, per quanto resta e come la spegni.
 
 ## Un cookie solo
 
