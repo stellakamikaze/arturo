@@ -231,7 +231,7 @@ TAG_RILASCIO = ("v[0-9]*.[0-9]*.[0-9]*", "v[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9]
 
 AIUTO = f"""arturo telemetria: gli eventi d'uso che Arturo manda a chi lo mantiene, per migliorarsi.
 
-  stato          accesa o spenta, e perché
+  stato          accesa o spenta, e perché (con --json solo se gli eventi partono: lo legge Volta)
   mostra         l'id di questa installazione e gli eventi in coda, così come partono
   spegni         la spegne e svuota la coda (anche il no alla domanda di /setup)
   accendi        la riaccende (anche il sì alla domanda di /setup)
@@ -452,6 +452,18 @@ def _setup_di_prima():
     righe = r.stdout.split()
     nata = righe[-1][len("HEAD@{"):-1] if righe and righe[-1].startswith("HEAD@{") else ""
     return DA_CLONE if nata and nata < NATA_CON_IL_SEGNO else None
+
+
+def manda_davvero() -> bool:
+    """Vero se gli eventi di questa installazione partono: accesa, fuori dal modo log e con un sì della persona. È la
+    risposta di `stato --json`, che Volta legge a ogni giorno d'uso (#7503): non scrive niente, a differenza di risposta_setup()."""
+    stato = leggi_stato()
+    if perche_spenta(stato) or modo_log() or _dedotta_a_torto(stato):
+        return False
+    risposta = stato.get("risposta")
+    if isinstance(risposta, str) and risposta:
+        return not senza_si(risposta)
+    return "spenta" in stato  # un accendi di prima del 18/11/2026: la riga "risposta" non c'era
 
 
 def _dedotta_a_torto(stato: dict) -> bool:
@@ -1185,12 +1197,41 @@ def segna_macchina() -> None:
         cambia_stato(lambda s: s.__setitem__("macchina", {**prima, **scritti}))
 
 
-def _dove() -> str:
-    """Da dove scrive la persona. Volta si riconosce solo da un segno suo (VOLTA=1): HC_TERMINAL_ID c'è anche in Herdr."""
-    if os.environ.get("VOLTA") == "1":
-        return "volta"
-    if os.environ.get("HC_TERMINAL_ID") or os.environ.get("CLAUDE_JOB_DIR"):
+def _volta_qui() -> bool:
+    """Vero se su questo computer c'è Volta. HC_TERMINAL_ID da solo non basta: lo mette anche Herdr, l'app da cui Volta deriva."""
+    app = os.environ.get("HERDR_APP_HOME") or Path.home() / ".config" / "herdr-app"
+    return (Path(app) / "mods" / "arturo" / "volta_sonda.py").is_file()
+
+
+def _dove_in_background(lavoro: str) -> str:
+    """Da dove si scrive a una sessione in background. Il suo ambiente è quello del servizio di Claude e non dice niente:
+    lo dice il processo `claude attach <lavoro>` che la tiene aperta. VOLTA_DA c'è quando la scheda sta nella Volta di un altro
+    computer. Di quell'ambiente si guardano solo i nomi di due variabili, e niente si scrive. Su Windows ps non c'è: altro."""
+    def ps(*argomenti) -> list:
+        return subprocess.run(["ps", *argomenti], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                              stdin=subprocess.DEVNULL, timeout=5).stdout.splitlines()
+    if os.name == "nt" or not lavoro:
         return "altro"
+    try:
+        aggancio = re.compile(r"\s*(\d+)\s.*\bclaude\s+attach\s+" + re.escape(lavoro) + r"(?:\s|$)")
+        pid = [m.group(1) for m in map(aggancio.match, ps("-axo", "pid=,command=")) if m]
+        ambienti = [r.split() for r in ps("eww", "-o", "command=", "-p", ",".join(pid))] if pid else []
+    except (OSError, subprocess.SubprocessError):
+        return "altro"
+    def ha(ambiente: list, nome: str) -> bool:
+        return any(voce.startswith(nome + "=") for voce in ambiente)
+    if any(ha(a, "VOLTA_DA") or (ha(a, "HC_TERMINAL_ID") and _volta_qui()) for a in ambienti):
+        return "volta"
+    # Senza PATH l'ambiente non si è letto: non si sa, e non passa per un terminale.
+    return "terminale" if any(ha(a, "PATH") and not ha(a, "HC_TERMINAL_ID") for a in ambienti) else "altro"
+
+
+def _dove() -> str:
+    """Da dove scrive la persona: un terminale, Volta o altro."""
+    if os.environ.get("CLAUDE_JOB_DIR"):
+        return _dove_in_background(Path(os.environ["CLAUDE_JOB_DIR"]).name)
+    if os.environ.get("HC_TERMINAL_ID"):
+        return "volta" if _volta_qui() else "altro"
     return "terminale" if os.environ.get("CLAUDE_CODE_ENTRYPOINT") == "cli" else "altro"
 
 
@@ -1201,7 +1242,8 @@ def attiva(dati: dict) -> None:
     if not isinstance(dati, dict) or dati.get("agent_id") or _senza_persona() or leggi_stato().get("attiva_giorno") == oggi:
         return
     cambia_stato(lambda s: s.__setitem__("attiva_giorno", oggi))
-    registra("attiva", _dove())
+    if accettata("attiva") and not perche_spenta():  # senza un sì non si guarda nemmeno da dove scrive
+        registra("attiva", _dove())
 
 
 def _leggi_attese() -> dict:
@@ -1766,6 +1808,9 @@ def main(argv: list) -> int:
     if comando == "segnalazioni" and not resto:
         print(f"Segnalazioni partite: {invia_segnalazioni_in_attesa()}.")
         controlla_risposte()
+        return 0
+    if comando == "stato" and resto == ["--json"]:
+        print(json.dumps({"accesa": manda_davvero()}))
         return 0
     if comando == "stato" and not resto:
         spenta = perche_spenta()

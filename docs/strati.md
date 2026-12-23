@@ -66,7 +66,8 @@ I colori del pannello /dafare, i colori della scheda del terminale e i pezzi del
 }
 ```
 
-- `dafare.colori`: tela, inchiostro, cenere, sera, passa, blocca, arturo, come `#rrggbb`.
+- `dafare.colori`: tela, inchiostro, cenere, sera, passa, blocca, arturo, come `#rrggbb`. Di serie il pannello segue
+  il tema del terminale. Se scegli `tela`, cioè il fondo, i colori che non scegli sono quelli per un fondo chiaro.
 - `scheda.colori`: nuova, fermo, attende, lavoro, problema, chiusa, come tre numeri da 0 a 255 (iTerm2).
   `scheda.decac` dà gli stessi stati come indice da 0 a 15 della tavolozza di Windows Terminal.
 - `barra.spenti`: i pezzi da togliere, fra contesto, quota, aggiornamento, chiusa e task.

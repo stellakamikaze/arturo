@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""arturo apertura: le letture della FASE 4 di /inizio, tutte insieme (#6368, 22/11/2026).
+"""arturo apertura: le letture di contorno dell'avvio, tutte insieme (#6368, 22/11/2026).
+
+Dal 22/12/2026 (#7750) /inizio passa da `arturo avvio`, che usa da qui solo il controllo del pannello.
 
 Il progetto della cartella, i todo di "generale", il git log e il controllo del pannello non leggono l'uno il risultato dell'altro. Con una fonte esterna dei task ogni lettura dei
 todo può aspettare la rete fino a 90 s, e così `claude plugin list`: in fila i tempi si sommavano.

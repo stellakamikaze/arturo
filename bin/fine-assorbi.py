@@ -4,8 +4,8 @@
 Quando una sessione si chiude senza /fine, bin/salva-automatico.py scrive un handoff con la marca
 "- Salvato: in automatico". Il /fine dopo lo leggeva e lo rinominava sempre come handoff suo. Con più sessioni
 sullo stesso progetto quel salvataggio era spesso di un'altra sessione ancora aperta, o di un altro progetto: il
-punto di ripresa di quel lavoro finiva dentro un filone diverso. È l'unica copia della regola: commands/fine.md
-(FASE 4) lancia questo script, e nessun altro testo la ripete (Cosa togliere, doppione 4).
+punto di ripresa di quel lavoro finiva dentro un filone diverso. È l'unica copia della regola: bin/chiusura.py
+lancia questo script, e nessun altro testo la ripete (Cosa togliere, doppione 4).
 
 Il salvataggio diventa l'handoff di questa sessione (ASSORBI, uscita 0) solo se:
   1. è di questa stessa sessione (la riga "- Sessione:" è l'id di questa), per esempio dopo una ripresa;

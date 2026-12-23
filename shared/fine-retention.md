@@ -1,6 +1,6 @@
 # /fine: gli handoff in uscita
 
-`/fine` legge questo file nella FASE 6 se il dry-run di `bin/handoff-retention.py` stampa almeno un
+`arturo chiusura prepara` stampa questo file se il dry-run di `bin/handoff-retention.py` dà almeno un
 blocco `=== IN USCITA`. Lo store tiene gli ultimi 5 handoff per progetto, o per filone se l'handoff ha
 la riga "- Filone:". L'ultimo scritto con `/fine` resta sempre, anche dopo cinque salvataggi automatici. Nessun
 handoff esce senza essere letto.
@@ -17,7 +17,7 @@ scegli:
 
 ## Cosa fa poi la coda
 
-Lo spostamento nel cestino e l'indice li fa la coda della FASE 9:
+Lo spostamento nel cestino e l'indice li fa la chiamata che chiude (FASE 5):
 - esce solo ciò che il dry-run ha mostrato: un handoff scritto nel frattempo da un'altra sessione resta;
 - senza dry-run non esce niente, e la riga della coda dice "retention NON applicata";
 - il cestino è `~/.claude/data/handoffs/.cestino/<slug>/`: i file restano 30 giorni e la coda lo

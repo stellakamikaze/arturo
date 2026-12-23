@@ -1,6 +1,6 @@
 # /fine: gli opzionali
 
-`/fine` legge questo file con `--full`, oppure quando la condizione di un opzionale è vera.
+`arturo chiusura prepara --full` stampa questo file. Senza `--full` leggilo quando la condizione di un opzionale è vera.
 
 ## A. CLAUDE.md personale
 
@@ -12,7 +12,7 @@ Sale in `~/.claude/CLAUDE.md` solo una di queste:
 - una correzione che si è ripetuta.
 
 Una riga per regola. La scrivi dopo il sì della persona, anche con `/fine salva`, ed entra nel commit
-della FASE 9.
+della FASE 5.
 
 ## B. Doc staleness
 

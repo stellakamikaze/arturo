@@ -3,10 +3,11 @@ import { describe, expect, mock, test } from 'claude-code/testing'
 import type { On } from 'claude-code'
 import type { Engine } from 'claude-code/testing'
 
-import { invito, leggiDomande, risposta } from '../hooks/domande/domande'
+import { invito, leggiDomande, paragrafi, risposta } from '../hooks/domande/domande'
 import type { Domanda } from '../types'
 
-const BAND = { hasSurvey: false, isWorking: false, isCollapsed: false, maxRows: 8, bodyColumns: 120 } as never
+const BAND = { hasSurvey: false, isWorking: false, isCollapsed: false, maxRows: 20, bodyColumns: 120 } as never
+const BASSA = { hasSurvey: false, isWorking: false, isCollapsed: false, maxRows: 8, bodyColumns: 120 } as never
 const SONDAGGIO = { hasSurvey: true, isWorking: false, isCollapsed: false, maxRows: 8, bodyColumns: 120 } as never
 const PANE = { title: 'Le domande di Arturo', isFocused: true, bodyColumns: 80, placement: 'inline' } as never
 const COMANDO = { presentation: { isFullscreen: false, columns: 120 }, origin: { kind: 'composer' } }
@@ -65,6 +66,15 @@ describe('le parole e gli argomenti', () => {
   })
 })
 
+test('paragrafi: le stesse parole, frasi corte insieme e la domanda da sola', () => {
+  const testo = `Arturo può mandare dati (per esempio macOS 27). ${'Una frase lunga. '.repeat(14)}Sta in (https://x.it/privacy.md). Li può mandare? Se dici no, va bene.`
+  const p = paragrafi(testo)
+  expect(p.map(x => x.testo).join(' ')).toBe(testo)
+  expect(p.filter(x => x.chiede).map(x => x.testo)).toEqual(['Li può mandare?'])
+  expect(Math.max(...p.map(x => x.testo.length))).toBeLessThan(200)
+  expect(p[p.length - 1]).toEqual({ testo: 'Se dici no, va bene.', chiede: false })
+})
+
 for (const surface of ['terminal', 'desktop'] as const) {
   const avvia = async ($: Engine, m: ReturnType<typeof motore>) => {
     await $.session.start({ cwd: '/progetto', surface, isInteractive: true })
@@ -85,6 +95,10 @@ for (const surface of ['terminal', 'desktop'] as const) {
     }
     expect(Boolean(await b.find({ type: 'Text', text: '/domande mai' }))).toBe(surface === 'terminal')
     await b.unmount()
+    const bassa = await fascia($, BASSA)
+    expect(await bassa.find({ key: 'mai' })).toBeTruthy()
+    expect(await bassa.find({ type: 'Text', text: '/domande mai' })).toBeFalsy()
+    await bassa.unmount()
     const s = await fascia($, SONDAGGIO)
     expect(await s.find({ key: 'mai' })).toBeFalsy()
     expect(m.scritte()).toEqual([])
@@ -119,8 +133,10 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await avvia($, m)
     await (await fascia($)).press({ key: 'rispondi' })
     expect(m.aperti).toEqual(['domande'])
+    expect(await (await fascia($)).find({ key: 'rispondi' })).toBeFalsy()
     const p = await pannello($)
-    expect(await p.find({ type: 'Text', text: DATI.testo })).toBeTruthy()
+    expect(await p.find({ type: 'Text', text: 'Testo intero dei dati.' })).toBeTruthy()
+    expect(await p.find({ type: 'Text', text: 'Li può mandare?' })).toBeTruthy()
     await p.press({ key: 'no' })
     expect(await p.find({ type: 'Text', text: CHI.testo })).toBeTruthy()
     await p.press({ key: 'si' })
@@ -152,7 +168,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     const p = await pannello($)
     await p.press({ key: 'si' })
     expect(await p.find({ type: 'Text', text: 'niente è stato salvato' })).toBeTruthy()
-    expect(await p.find({ type: 'Text', text: DATI.testo })).toBeTruthy()
+    expect(await p.find({ type: 'Text', text: 'Testo intero dei dati.' })).toBeTruthy()
     expect(m.chiusi).toEqual([])
   })
 
