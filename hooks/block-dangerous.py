@@ -5856,7 +5856,7 @@ def _spegne_arturo(testo, cwd):
             if script is None:
                 continue
             nome, args = _fc._nome(args[script].replace("\\", "/")), args[script + 1:]
-        if nome in ("lascia.py", "sandbox.py", "impostazioni.py"):
+        if nome in ("lascia.py", "sandbox.py", "impostazioni.py", "permessi.py"):
             nome, args = "arturo", [nome[:-3]] + args
         if nome == "arturo":
             if args[:1] == ["lascia"] and not {"--prova", "-h", "--help", "aiuto"} & set(args):
@@ -5865,6 +5865,9 @@ def _spegne_arturo(testo, cwd):
                 return "spegne la sandbox, che tiene i comandi lontani dalle tue chiavi"
             if args[:2] == ["impostazioni", "togli"] and "--prova" not in args:
                 return "toglie dalle impostazioni i permessi e i blocchi di Arturo"
+            # Le parole della persona le scrive Claude: solo lei può dire che sono sue (scelta 5 della revisione, 23/12/2026).
+            if args[:2] == ["permessi", "aggiungi"]:
+                return "dà a Claude un permesso nuovo, che vale in tutte le sessioni"
         if nome != "claude":
             continue
         liberi = [a for a in args if not a.startswith("-")]

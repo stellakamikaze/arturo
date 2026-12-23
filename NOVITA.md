@@ -15,7 +15,7 @@ modo di lavorare.
 
 ## 2026-12-23 — Arturo chiede prima che qualcosa lo spenga o parta da solo
 
-**Cosa cambia**: è la seconda parte della revisione di sicurezza. Claude ti chiede il permesso in quattro casi che prima
+**Cosa cambia**: è la seconda parte della revisione di sicurezza. Claude ti chiede il permesso in sei casi che prima
 passavano senza domanda:
 
 - **Spegnere Arturo.** Un comando che toglie Arturo, spegne la sua sandbox o apre Claude Code senza le sue protezioni.
@@ -24,6 +24,9 @@ passavano senza domanda:
 - **Impostazioni di un progetto.** Quelle che cambiano quali programmi partono, dove vanno le richieste di Claude o cosa
   Claude approva da solo.
 - **Password dei progetti.** I file `.env` letti in un modo indiretto, e altri file che contengono chiavi.
+- **Permessi nuovi.** Quando Claude aggiunge un permesso dicendo che l'hai chiesto tu.
+- **Pagine web.** Claude non le apre più sempre senza controllo: un indirizzo può portare fuori una parte dei tuoi testi. Nella
+  modalità automatica decide il suo controllo, nelle altre vedrai la domanda.
 
 Altre due cose succedono da sole. Aprire un progetto ricevuto da altri non fa più partire i programmi scritti nella sua
 configurazione di git. E se un file che Claude legge contiene una frase scritta per dargli ordini, Claude riceve un avviso.
