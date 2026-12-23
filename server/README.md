@@ -75,6 +75,8 @@ Un Worker Cloudflare con un database D1. Riceve queste cose e solo queste:
   iscrizioni fatte da altri computer. Al giorno 10 iscrizioni per rete e 200 in tutto. Non parte nessuna email e nessun
   avviso, perché chiunque può scrivere l'indirizzo di un altro: ogni email agli iscritti dice come togliersi. La riga
   non ha l'id dell'installazione e non scade (casi V75, V76, QT6).
+  Dal 23/12/2026 un'email con parentesi, virgolette o caratteri invisibili, o con un dominio malformato, non entra: `400` qui e
+  in `/v1/persona`, contatto scartato nelle segnalazioni (`emailValida`, caso V84).
   Con il token, `GET /v1/iscritti` dà l'elenco, una riga per email, e `POST /v1/iscritti/togli` con `{"email": "…"}`
   toglie chi lo chiede rispondendo a un'email.
 - `POST /v1/persona` (22/12/2026, #7749): nome facoltativo ed email che la persona lega alla sua installazione, con l'id e `consenso` (da 3: i

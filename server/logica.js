@@ -433,6 +433,16 @@ export function validaLotto(dati, giornoServer) {
 // per essere ricontattata sulle sue segnalazioni. Facoltativo. Un contatto malformato non ferma la segnalazione:
 // si scarta, e la risposta lo dice. Non va mai nei campanelli, nel recap o nella telemetria (R18, V60).
 export const RE_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// RE_EMAIL guarda solo la forma ed è la stessa di bin/contatto.py (banco CT09). Il server ci aggiunge i segni che un indirizzo vero
+// non porta (23/12/2026): parentesi, virgolette e caratteri invisibili prima passavano, e il programma della newsletter si
+// fermava lì. Le lettere accentate restano buone, anche nel dominio.
+const EMAIL_NOME_FUORI = /[<>()[\]\\,;:"`\u0000-\u001f\u007f-\u009f\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]|^\.|\.$|\.\./;
+const EMAIL_DOMINIO = /^[\p{L}\p{N}]([\p{L}\p{M}\p{N}-]*[\p{L}\p{M}\p{N}])?(\.[\p{L}\p{N}]([\p{L}\p{M}\p{N}-]*[\p{L}\p{M}\p{N}])?)*\.[\p{L}\p{M}\p{N}-]*[\p{L}\p{M}\p{N}]{2}$/u;
+export function emailValida(email) {
+  if (typeof email !== "string" || !RE_EMAIL.test(email)) return false;
+  const [nome, dominio] = email.split("@");
+  return nome.length <= 64 && !EMAIL_NOME_FUORI.test(nome) && EMAIL_DOMINIO.test(dominio);
+}
 export function validaContatto(c) {
   if (c === undefined || c === null) return { contatto: null };
   if (typeof c !== "object" || Array.isArray(c)) return { contatto: null, scartato: true };
@@ -440,7 +450,7 @@ export function validaContatto(c) {
   const email = typeof c.email === "string" ? c.email.trim() : "";
   if (!nome && !email) return { contatto: null };
   if (nome.length > LIMITI.contattoNome || /[\u0000-\u001f\u007f]/.test(nome)) return { contatto: null, scartato: true };
-  if (!email || email.length > LIMITI.contattoEmail || !RE_EMAIL.test(email)) return { contatto: null, scartato: true };
+  if (!email || email.length > LIMITI.contattoEmail || !emailValida(email)) return { contatto: null, scartato: true };
   return { contatto: { nome, email } };
 }
 
@@ -1353,9 +1363,10 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
       if (request.method !== "POST" || !togli) return risposta(405, { errore: "metodo non ammesso" });
       const { dati, errore } = await leggiJson(request, 2048);
       if (errore) return errore;
-      const { contatto } = validaContatto(dati && { email: dati.email });
-      if (!contatto) return risposta(400, { errore: "email non valida" });
-      return risposta(200, { tolti: await archivio.togliEmail(contatto.email) });
+      // Qui basta la forma: un indirizzo salvato prima di emailValida deve potersene andare.
+      const email = dati && typeof dati.email === "string" ? dati.email.trim() : "";
+      if (email.length > LIMITI.contattoEmail || !RE_EMAIL.test(email)) return risposta(400, { errore: "email non valida" });
+      return risposta(200, { tolti: await archivio.togliEmail(email) });
     }
     if (request.method !== "POST") return risposta(405, { errore: "solo POST" });
     if (!await limite("moduli", request)) return risposta(429, { errore: "troppe richieste" });

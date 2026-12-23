@@ -1565,6 +1565,29 @@ const casi = {
       "V83 il modulo del sito non passa più");
     assert.equal(await invia(f, "/v1/sito", { tipo: "download", pagina: "/", sistema: "" }, sito), 202, "V83 i download del sito non passano più");
   },
+  // Un indirizzo con segni che un'email vera non porta non entra (23/12/2026), per iscritti, contatto e nome legato
+  // all'installazione. Gli indirizzi veri meno comuni passano, e uno storto già salvato si può ancora togliere col token.
+  async V84() {
+    const buone = ["uno@example.com", "nome.cognome+arturo@posta.example.co.uk", "o'brien@example.com", "a_b-c%d@example-uno.it", "x@1.example.com",
+      "josé@example.com", "info@città.example", "info@xn--citt-3na.example", "info@example.xn--p1ai"];
+    const storte = ["a<b@example.com", "<uno@example.com", "uno@example.com>", "uno,due@example.com", "uno;due@example.com", "a\\b@example.com", "\"uno\"@example.com",
+      "uno@exam<ple.com", "uno@[127.0.0.1]", "uno@127.0.0.1", "uno@example.c", "uno@-example.com", "uno@example..com", ".uno@example.com", "u..no@example.com",
+      "uno\u200b@example.com", "uno\u202e@example.com", `${"a".repeat(65)}@example.com`, "uno@example.com."];
+    for (const email of buone) assert.deepEqual(logica.validaContatto({ email }).contatto, { nome: "", email }, `V84 un indirizzo vero è rifiutato: ${email}`);
+    for (const email of storte) assert.equal(logica.validaContatto({ email }).contatto, null, `V84 un indirizzo storto è accettato: ${JSON.stringify(email)}`);
+    assert.ok(logica.validaIscritto({ email: "a<b@example.com", consenso: 2 }).motivo && logica.validaPersona({ installazione: "1b2c3d4e-aaaa", email: "a<b@example.com", consenso: 3 }).motivo,
+      "V84 iscritti o persone tengono un indirizzo storto");
+    const lunga = `${"a.".repeat(60)}@${"b.".repeat(35)}`;
+    const da = Date.now();
+    logica.validaContatto({ email: lunga });
+    assert.ok(Date.now() - da < 200, "V84 un indirizzo costruito apposta tiene occupato il server");
+    const f = finti();
+    f.stato.iscritti = [{ email: "a<b@example.com", codice_hash: "x" }];
+    const token = "t".repeat(40);
+    const r = await gestisci(new Request("https://arturo.example/v1/iscritti/togli", { method: "POST", headers: { authorization: `Bearer ${token}` },
+      body: JSON.stringify({ email: "a<b@example.com" }) }), { ...f, adesso, token });
+    assert.deepEqual(await r.json(), { tolti: 1 }, "V84 un indirizzo storto già salvato non si toglie più");
+  },
   // GET / dice la versione del server (revisione del 22/11/2026, A4): lo sha di server/versione.sh, che il deploy passa come
   // VERSIONE_SERVER. Senza, o con un valore che non è uno sha, dice "sconosciuta": la firma del rilascio allora si ferma.
   async V67() {
