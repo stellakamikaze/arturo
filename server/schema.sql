@@ -88,6 +88,12 @@ CREATE TABLE IF NOT EXISTS persone (
   email TEXT NOT NULL
 );
 
+-- Le installazioni viste dal server in almeno due giorni diversi (23/12/2026): la scrive il Worker prima delle statistiche, che
+-- contano solo queste. Si ricava da eventi e non contiene altro che l'id. `dimentica` toglie la riga, la pulizia svuota la tabella.
+CREATE TABLE IF NOT EXISTS viste (
+  installazione TEXT PRIMARY KEY  -- lo stesso id di eventi
+);
+
 -- I giorni d'uso di Volta (22/12/2026, #7503): una riga per installazione e giorno, e un secondo invio la riscrive. L'id è di
 -- Volta, non quello di Arturo: le due tabelle non si uniscono mai, e Volta non entra nei numeri di Arturo.
 CREATE TABLE IF NOT EXISTS volta_giorni (

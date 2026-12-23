@@ -5,19 +5,23 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { archivio } from "./archivio.js";
+import * as moduloArchivio from "./archivio.js";
 import { recapSettimana } from "./recap.js";
 import { settimanale, giornaliero, programmato, pulizia, gestisci, avvisoTelegram, testoUso, testoMigliorare, testoRiepilogo } from "./logica.js";
 
+const { archivio } = moduloArchivio;
+
+// Una query oltre 100.000 byte D1 la rifiuta (developers.cloudflare.com/d1/platform/limits): il banco fa lo stesso.
 function d1(sql = readFileSync(new URL("./schema.sql", import.meta.url), "utf8")) {
   const db = new DatabaseSync(":memory:");
   db.exec(sql);
+  const corta = (sql) => { if (Buffer.byteLength(sql) > 100000) throw new Error("D1_ERROR: statement too long: SQLITE_TOOBIG"); return sql; };
   const preparata = (sql, valori = []) => ({
     bind: (...v) => preparata(sql, v),
     // D1 restituisce oggetti normali, node:sqlite oggetti senza prototipo: si copiano.
-    all: async () => ({ results: db.prepare(sql).all(...valori).map((r) => ({ ...r })) }),
-    first: async () => { const r = db.prepare(sql).get(...valori); return r ? { ...r } : null; },
-    run: async () => db.prepare(sql).run(...valori),
+    all: async () => ({ results: db.prepare(corta(sql)).all(...valori).map((r) => ({ ...r })) }),
+    first: async () => { const r = db.prepare(corta(sql)).get(...valori); return r ? { ...r } : null; },
+    run: async () => db.prepare(corta(sql)).run(...valori),
   });
   return { prepare: (sql) => preparata(sql), batch: async (lista) => { for (const p of lista) await p.run(); }, db };
 }
@@ -256,6 +260,15 @@ const casi = {
     const a = await con([["2026-10-12", "aaaaaaaa", "sessione"]]);
     assert.equal(await a.installazioneNuova("aaaaaaaa"), false, "Q06 un'installazione già vista risulta nuova");
     assert.equal(await a.installazioneNuova("bbbbbbbb"), true, "Q06 un'installazione mai vista non risulta nuova");
+    // Vista in più giorni: conta il giorno di arrivo, che il client non sceglie, e legge dall'indice.
+    const base = d1();
+    const p = archivio(base);
+    const arriva = (giorno, ricevuto) => p.scriviEventi([{ giorno, installazione: "cccccccc", versione: "v1", sistema: "Darwin", evento: "sessione", valore: "" }], `${ricevuto}T10:00:00Z`);
+    await arriva("2026-10-01", "2026-10-12");
+    await arriva("2026-10-12", "2026-10-12");
+    assert.equal(await p.vistaInPiuGiorni("cccccccc"), false, "Q06 bastano due giorni dichiarati dal client");
+    await arriva("2026-10-12", "2026-10-13");
+    assert.deepEqual([await p.vistaInPiuGiorni("cccccccc"), await p.vistaInPiuGiorni("dddddddd")], [true, false], "Q06 vista in due giorni di arrivo");
   },
   // Il riepilogo del lunedì sulle query vere: conta il lunedì della settimana prima, non il lunedì di oggi (24/10/2026).
   async Q14() {
@@ -395,6 +408,25 @@ const casi = {
     assert.equal(await conta("SELECT COUNT(*) AS n FROM segnalazioni WHERE installazione = ?", altro), 1, "Q25 via la segnalazione di un altro");
     assert.equal(await conta("SELECT COUNT(*) AS n FROM contatori WHERE chiave = ? OR chiave = 'eventi'", `setup-fine:${altro}`), 2,
       "Q25 via i contatori di un altro o i totali del giorno");
+  },
+  // dimentica() toglie solo i contatori con l'id, in ogni giorno (23/12/2026): "download" ha la forma di un id, e azzerava
+  // "sito:download". Ogni contatore che logica.js compone con un id di installazione sta nell'elenco.
+  async Q29() {
+    const db = d1();
+    const a = archivio(db);
+    const io = "aaaaaaaa-1111";
+    await a.incrementa("2026-10-12", "sito:download", 7);
+    await a.incrementa(AL, "sito:download", 3);
+    for (const c of ["rotta", "setup-fine", "segnala", "indietro"]) for (const giorno of ["2026-10-12", AL]) await a.incrementa(giorno, `${c}:${io}`);
+    const resto = async () => (await db.prepare("SELECT giorno || ' ' || chiave || ' ' || n AS k FROM contatori ORDER BY 1").all()).results.map((r) => r.k);
+    await a.dimentica("download", AL);
+    assert.ok((await resto()).includes("2026-10-12 sito:download 7"), "Q29 l'id inventato \"download\" azzera i download del sito");
+    await a.dimentica(io, AL);
+    assert.deepEqual(await resto(), ["2026-10-12 sito:download 7", `${AL} sito:download 3`], "Q29 restano contatori con l'id, o se ne va un altro");
+    const logica = readFileSync(new URL("./logica.js", import.meta.url), "utf8");
+    const conId = [...logica.matchAll(/`([a-z-]+):\$\{(?:[a-z]+\.installazione|installazione|inst)\}`/g)].map((m) => m[1]);
+    assert.ok(conId.length >= 4, "Q29 non trova i contatori con l'id in logica.js");
+    assert.deepEqual(conId.filter((c) => !moduloArchivio.CONTATORI_CON_ID.includes(c)), [], "Q29 un contatore con l'id non si cancella con dimentica");
   },
   // Lancillotto è dismesso dal 14/11/2026 (#5617). Il Worker non crea più la sua tabella e il riepilogo non la
   // legge. La tabella è cancellata da D1: una copia rimasta in un database vecchio non rompe la pulizia.
@@ -897,6 +929,49 @@ const casi = {
     assert.deepEqual((await a.miglioramento(AL)).claude, [{ valore: "2.1.290", n: 2 }], "QV1 dopo una scrittura il filtro resta quello vecchio");
     assert.equal(letture, 2, "QV1 la scrittura non fa rileggere le installazioni viste");
   },
+  // Tremila installazioni con l'id lungo (23/12/2026): recap, riepilogo e cron passano, e ognuna conta. L'elenco nel testo delle
+  // query le portava oltre il limite di D1. dimentica() toglie la riga, e dopo la pulizia l'elenco si rifà da capo.
+  async QV3() {
+    const base = d1();
+    const id = (i) => `lunga-${i}-`.padEnd(64, "z");
+    const metti = base.db.prepare("INSERT INTO eventi (giorno, ricevuto_giorno, installazione, versione, sistema, evento, valore) VALUES (?, ?, ?, 'v0.2.47', 'Darwin', 'claude', '2.1.290')");
+    base.db.exec("BEGIN");
+    for (let i = 0; i < 3000; i++) for (const g of ["2026-10-10", "2026-10-12"]) metti.run(g, g, id(i));
+    metti.run("2026-10-12", "2026-10-12", "un-giorno-solo");
+    metti.run("2025-10-01", "2025-10-01", "scade-con-la-pulizia");
+    metti.run("2026-10-12", "2026-10-12", "scade-con-la-pulizia");
+    base.db.exec("COMMIT");
+    const a = archivio(base);
+    assert.deepEqual((await a.miglioramento(AL)).claude, [{ valore: "2.1.290", n: 3001 }], "QV3 le installazioni viste non contano tutte, o conta chi è stato visto un giorno solo");
+    const token = "t".repeat(40);
+    assert.equal((await gestisci(new Request("https://arturo.example/v1/riepilogo", { headers: { authorization: `Bearer ${token}` } }),
+      { archivio: archivio(base), posta: async () => {}, adesso: new Date(`${AL}T10:00:00Z`), token })).status, 200, "QV3 il riepilogo cade con tante installazioni");
+    const viste = () => base.db.prepare("SELECT COUNT(*) AS n FROM viste").get().n;
+    await a.dimentica(id(0), AL);
+    assert.equal(base.db.prepare("SELECT COUNT(*) AS n FROM viste WHERE installazione = ?").get(id(0)).n, 0, "QV3 dimentica lascia l'id fra le viste");
+    await programmato({ archivio: archivio(base), posta: async () => {}, adesso: new Date(`${AL}T06:00:00Z`) });
+    assert.equal(viste(), 0, "QV3 la pulizia non fa rifare l'elenco");
+    assert.deepEqual((await a.miglioramento(AL)).claude, [{ valore: "2.1.290", n: 2999 }], "QV3 dopo la pulizia conta ancora chi è rimasto con un giorno solo");
+  },
+  // Le query cercano fra le viste con l'indice, e nessuna rilegge tutti gli eventi per rifare l'elenco: è il costo che #7284 aveva
+  // tolto. La migrazione e schema.sql danno la stessa tabella.
+  async QV4() {
+    const base = d1();
+    const lette = [];
+    const a = archivio({ ...base, prepare: (sql) => { lette.push(sql); return base.prepare(sql); } });
+    await a.riepilogo("2026-10-06", AL, { settimana: true });
+    const conViste = lette.filter((sql) => sql.includes("FROM viste)"));
+    assert.ok(conViste.length >= 15, `QV4 le query filtrate sono solo ${conViste.length}`);
+    assert.equal(lette.filter((sql) => sql.includes("INTO viste")).length, 1, "QV4 l'elenco delle viste si rifà più volte in una richiesta");
+    for (const sql of conViste) {
+      const piano = base.db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...Array((sql.match(/\?/g) || []).length).fill(AL)).map((r) => r.detail);
+      assert.ok(!piano.some((x) => /^SCAN viste/.test(x)), `QV4 una query scorre tutte le viste: ${piano.join(" | ")}`);
+    }
+    const tabella = (x) => x.db.prepare("SELECT sql FROM sqlite_master WHERE name = 'viste'").get().sql;
+    const vecchia = d1("SELECT 1");
+    vecchia.db.exec(readFileSync(new URL("./migrazioni/2026-12-23-viste.sql", import.meta.url), "utf8"));
+    assert.equal(tabella(vecchia), tabella(base), "QV4 la migrazione e schema.sql non danno la stessa tabella viste");
+  },
   // Il tetto per IP delle segnalazioni (revisione di sicurezza del 5/12/2026): le impronte dei giorni passati se ne vanno
   // col cron del mattino, quelle di oggi restano, e gli altri contatori non si toccano.
   async QP1() {
@@ -904,6 +979,7 @@ const casi = {
     const a = archivio(base);
     await a.incrementa("2026-10-12", "segnala-ip:abc");
     await a.incrementa(AL, "segnala-ip:def");
+    for (const cosa of ["nuove", "rotta", "feedback", "iscrivi", "persona"]) await a.incrementa("2026-10-12", `${cosa}-ip:abc`);
     await a.incrementa("2026-10-12", "segnala:1b2c3d4e-aaaa-bbbb");
     await a.incrementa("2026-10-12", "eventi");
     await a.dimenticaMittenti(AL);
@@ -977,6 +1053,31 @@ const casi = {
     assert.deepEqual(io.macchina, { so: "mac-27", chip: "arm64" }, "QU7 l'ultima macchina per chiave");
     assert.deepEqual([altra.settimane, altra.dove, altra.macchina], [[], [], {}], "QU7 chi non manda i dati nuovi");
     assert.equal("settimane" in (await a.uso("2026-10-06", AL))[0], false, "QU7 il recap calcola le settimane che non mostra");
+  },
+  // Una riga con un giorno che non esiste, salvata prima del 23/12/2026, non fa cadere /v1/uso né entra nei suoi conti: la
+  // stessa installazione tiene i giorni veri, e chi ha solo giorni falsi non esce. Il cron e il riepilogo passano.
+  async QU8() {
+    const base = d1();
+    const a = archivio(base);
+    const riga = (giorno, installazione, evento, valore = "") => a.scriviEventi([{ giorno, installazione, versione: "v0.2.47", sistema: "Darwin", evento, valore }],
+      "2026-12-20T10:00:00Z");
+    for (const [evento, valore] of [["comando", "fine"], ["sessione", "plugin"], ["setup", "fase:2"], ["attiva", "volta"], ["config", "rotta-hook"],
+      ["banchi", "test_x.py"], ["deriva", "insieme:0"]]) {
+      for (const giorno of ["2026-12-00", "2026-11-31"]) await riga(giorno, "solofalsi-1", evento, valore);
+    }
+    await riga("2026-12-00", "aaaaaaaa-1", "comando", "fine");
+    await riga("2026-12-18", "aaaaaaaa-1", "comando", "fine");
+    const token = "t".repeat(40);
+    const adesso = new Date("2026-12-21T06:00:00Z");  // un lunedì
+    const chiedi = (via) => gestisci(new Request(`https://arturo.example${via}`, { headers: { authorization: "Bearer " + token } }),
+      { archivio: archivio(base), posta: async () => {}, adesso, token });
+    const r = await (await chiedi("/v1/uso")).json();
+    assert.deepEqual(r.installazioni.map((x) => [x.installazione, x.prima, x.giorniAttivi, x.settimane]),
+      [["aaaaaaaa-1", "2026-12-18", 1, [{ settimana: "2026-12-14", giorni: 1 }]]], "QU8 un giorno che non esiste entra in /v1/uso");
+    assert.equal(r.tagliate, 0, "QU8 le righe con un giorno falso risultano tagliate dal tetto");
+    assert.equal((await chiedi("/v1/uso?al=2026-12-00&dal=2026-11-31")).status, 200, "QU8 un giorno falso nell'indirizzo fa cadere /v1/uso");
+    assert.equal((await chiedi("/v1/riepilogo")).status, 200, "QU8 il riepilogo cade");
+    await programmato({ archivio: archivio(base), posta: async () => {}, adesso });
   },
   // Il tetto di 200 righe di uso(): prima le installazioni viste in più giorni, e la rotta dice quante ne taglia.
   async QU4() {

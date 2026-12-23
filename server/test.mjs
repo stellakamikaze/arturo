@@ -16,6 +16,7 @@ function finti(riepilogo = null) {
     feedback: [], conteggi: {} };
   const archivio = {
     async installazioneNuova(inst) { return !stato.eventi.some((e) => e.installazione === inst); },
+    async vistaInPiuGiorni(inst) { return new Set(stato.eventi.filter((e) => e.installazione === inst).map((e) => e.ricevuto)).size > 1; },
     async contaEventi(inst, giorno) {
       return stato.eventi.filter((e) => e.ricevuto === giorno && e.installazione === inst).length;
     },
@@ -444,7 +445,7 @@ const casi = {
     const senzaJs = await invia({ testo: "dal modulo senza JavaScript" }, null, "text/html,application/xhtml+xml");
     assert.equal(senzaJs.status, 303, "V22 il modulo senza JavaScript non torna alla pagina");
     assert.equal(senzaJs.headers.get("location"), "/feedback/?inviato#inviato", "V22 il rimando non è relativo alla pagina del sito, o non ha l'ancora dell'esito");
-    for (let i = 1; i < LIMITI.feedbackPerGiorno; i++) await invia({ testo: `n ${i}` });
+    f.stato.conteggi["2026-10-13 feedback"] = LIMITI.feedbackPerGiorno;
     assert.equal((await invia({ testo: "uno di troppo" })).status, 429, "V22 il tetto giornaliero dei feedback non regge");
   },
   async V23() {
@@ -1526,6 +1527,126 @@ const casi = {
     assert.deepEqual(r.righe.map((x) => [x.evento, x.valore]), buoni, "V77 un valore buono di attiva o macchina non passa, o ne passa uno di troppo");
     assert.equal(r.scartati, cattivi.length, "V77 un valore fuori elenco di attiva o macchina passa");
   },
+  // Un giorno che non esiste (23/12/2026) ha la forma giusta e passava: con uno solo GET /v1/uso cadeva per sei mesi. Ora vale
+  // come un giorno malformato, cioè il giorno del server. I giorni veri ai bordi, come il 29 febbraio, restano loro.
+  async V82() {
+    const base = { installazione: "abcdefgh-1234", versione: "v0.2.36", sistema: "Darwin" };
+    const giorni = (al, ...date) => validaLotto({ ...base, eventi: date.map((giorno) => ({ giorno, evento: "sessione" })) }, al).righe.map((x) => x.giorno);
+    assert.deepEqual(giorni("2026-12-23", "2026-12-00", "2026-11-31", "2026-11-00", "2026-00-10"), Array(4).fill("2026-12-23"),
+      "V82 un giorno che non esiste si salva");
+    assert.deepEqual(giorni("2026-12-31", "2026-11-30", "2026-12-01", "2026-12-31"), ["2026-11-30", "2026-12-01", "2026-12-31"], "V82 un giorno vero cambia");
+    assert.deepEqual(giorni("2028-03-01", "2028-02-29"), ["2028-02-29"], "V82 il 29 febbraio cambia");
+    const volta = (giorno) => logica.validaVolta({ installazione: base.installazione, giorno, consenso: 1, app: "1.0.0", mod: 1, sistema: "Darwin",
+      arturo: "no", gesti: "0", funzioni: [] }, "2026-12-23").motivo;
+    assert.deepEqual([volta("2026-11-31"), volta("2026-11-30")], ["giorno non valido", undefined], "V82 Volta salva un giorno che non esiste");
+  },
+  // Una pagina web non scrive sul server al posto dei suoi visitatori (23/12/2026). Passano i client veri, che non mandano
+  // Origin, e il sito, che lo manda sulle sue due rotte.
+  async V83() {
+    const rotte = [["/v1/eventi", lotto([{ evento: "sessione" }])], ["/v1/segnalazioni", { tipo: "problema", titolo: "t", testo: "x" }],
+      ["/v1/persona", { installazione: "1b2c3d4e-aaaa-bbbb", email: "uno@example.com", consenso: 3 }],
+      ["/v1/volta", { installazione: "1b2c3d4e-aaaa-bbbb", giorno: "2026-10-13", consenso: 1, app: "1.0.0", mod: 1, sistema: "Darwin", arturo: "no", gesti: "0", funzioni: [] }],
+      ["/v1/dimentica", { installazione: "1b2c3d4e-aaaa-bbbb" }]];
+    const invia = async (f, rotta, corpo, headers) => (await gestisci(new Request(`https://arturo.example${rotta}`,
+      { method: "POST", headers: { "content-type": "text/plain", ...headers }, body: JSON.stringify(corpo) }), { ...f, adesso })).status;
+    for (const [rotta, corpo] of rotte) {
+      const f = finti();
+      for (const headers of [{ "sec-fetch-site": "cross-site" }, { origin: "https://altro.example" }, { origin: "null" }]) {
+        assert.equal(await invia(f, rotta, corpo, headers), 403, `V83 ${rotta} accetta un invio da una pagina web: ${JSON.stringify(headers)}`);
+      }
+      assert.equal(f.stato.eventi.length + f.stato.segnalazioni.length + (f.stato.persone || []).length + (f.stato.volta || []).length, 0,
+        `V83 ${rotta} salva l'invio di una pagina web`);
+      assert.ok([200, 201].includes(await invia(f, rotta, corpo, { "user-agent": "volta" })), `V83 ${rotta} rifiuta un client vero`);
+    }
+    const f = finti();
+    const m = new FormData();
+    m.append("testo", "ciao");
+    const sito = { origin: "https://sito.example", "sec-fetch-site": "same-origin" };
+    assert.equal((await gestisci(new Request("https://arturo.example/v1/feedback", { method: "POST", body: m, headers: sito }), { ...f, adesso })).status, 201,
+      "V83 il modulo del sito non passa più");
+    assert.equal(await invia(f, "/v1/sito", { tipo: "download", pagina: "/", sistema: "" }, sito), 202, "V83 i download del sito non passano più");
+  },
+  // Un indirizzo con segni che un'email vera non porta non entra (23/12/2026), per iscritti, contatto e nome legato
+  // all'installazione. Gli indirizzi veri meno comuni passano, e uno storto già salvato si può ancora togliere col token.
+  async V84() {
+    const buone = ["uno@example.com", "nome.cognome+arturo@posta.example.co.uk", "o'brien@example.com", "a_b-c%d@example-uno.it", "x@1.example.com",
+      "josé@example.com", "info@città.example", "info@xn--citt-3na.example", "info@example.xn--p1ai"];
+    const storte = ["a<b@example.com", "<uno@example.com", "uno@example.com>", "uno,due@example.com", "uno;due@example.com", "a\\b@example.com", "\"uno\"@example.com",
+      "uno@exam<ple.com", "uno@[127.0.0.1]", "uno@127.0.0.1", "uno@example.c", "uno@-example.com", "uno@example..com", ".uno@example.com", "u..no@example.com",
+      "uno\u200b@example.com", "uno\u202e@example.com", `${"a".repeat(65)}@example.com`, "uno@example.com."];
+    for (const email of buone) assert.deepEqual(logica.validaContatto({ email }).contatto, { nome: "", email }, `V84 un indirizzo vero è rifiutato: ${email}`);
+    for (const email of storte) assert.equal(logica.validaContatto({ email }).contatto, null, `V84 un indirizzo storto è accettato: ${JSON.stringify(email)}`);
+    assert.ok(logica.validaIscritto({ email: "a<b@example.com", consenso: 2 }).motivo && logica.validaPersona({ installazione: "1b2c3d4e-aaaa", email: "a<b@example.com", consenso: 3 }).motivo,
+      "V84 iscritti o persone tengono un indirizzo storto");
+    const lunga = `${"a.".repeat(60)}@${"b.".repeat(35)}`;
+    const da = Date.now();
+    logica.validaContatto({ email: lunga });
+    assert.ok(Date.now() - da < 200, "V84 un indirizzo costruito apposta tiene occupato il server");
+    const f = finti();
+    f.stato.iscritti = [{ email: "a<b@example.com", codice_hash: "x" }];
+    const token = "t".repeat(40);
+    const r = await gestisci(new Request("https://arturo.example/v1/iscritti/togli", { method: "POST", headers: { authorization: `Bearer ${token}` },
+      body: JSON.stringify({ email: "a<b@example.com" }) }), { ...f, adesso, token });
+    assert.deepEqual(await r.json(), { tolti: 1 }, "V84 un indirizzo storto già salvato non si toglie più");
+  },
+  // Il limite al minuto conta la rete (23/12/2026): un /64 di IPv6 ha un limite solo, qualunque indirizzo usi. Due IPv4 e due /64
+  // diversi restano separati, e Volta ha la sua chiave.
+  async V85() {
+    const chiavi = [];
+    const binding = (nome) => ({ limit: async ({ key }) => { chiavi.push(`${nome} ${key}`); return { success: true }; } });
+    const env = { LIMITE_EVENTI: binding("eventi"), LIMITE_MODULI: binding("moduli"), LIMITE_SITO: binding("sito") };
+    const chiedi = async (ip, tipo = "moduli", e = env) => {
+      const r = await logica.limitePerRete(e)(tipo, new Request("https://arturo.example/", { headers: ip ? { "cf-connecting-ip": ip } : {} }));
+      return [r, chiavi.pop()];
+    };
+    const [, uno] = await chiedi("2001:db8:1:2::1");
+    assert.deepEqual(await chiedi("2001:db8:1:2:ffff::9"), [true, uno], "V85 un /64 di IPv6 ha un limite nuovo a ogni indirizzo");
+    assert.notEqual((await chiedi("2001:db8:1:3::1"))[1], uno, "V85 due /64 diversi hanno lo stesso limite");
+    assert.deepEqual([(await chiedi("203.0.113.7"))[1], (await chiedi("203.0.113.8"))[1]], ["moduli 203.0.113.7", "moduli 203.0.113.8"], "V85 l'IPv4 non conta intero");
+    assert.deepEqual([(await chiedi("203.0.113.7", "volta"))[1], (await chiedi("203.0.113.7", "eventi"))[1], (await chiedi("203.0.113.7", "sito"))[1]],
+      ["eventi volta:203.0.113.7", "eventi 203.0.113.7", "sito 203.0.113.7"], "V85 una rotta usa il secchio sbagliato");
+    assert.equal((await chiedi("203.0.113.7", "sito", { LIMITE_MODULI: env.LIMITE_MODULI }))[1], "moduli 203.0.113.7", "V85 senza LIMITE_SITO i download non usano quello dei moduli");
+    assert.deepEqual([(await chiedi(""))[1], (await chiedi("203.0.113.7", "eventi", {}))[0]], ["moduli senza-ip", true], "V85 senza IP o senza binding");
+    assert.match(readFileSync(new URL("./worker.js", import.meta.url), "utf8"), /limite: limitePerRete\(env\)/, "V85 il Worker non usa il limite per rete");
+  },
+  // Un mittente solo non chiude il server agli altri (23/12/2026): installazioni nuove, email delle config rotte e feedback hanno
+  // un tetto per rete. Il modulo del sito, che ha un IP solo, tiene i suoi 100 anche se altri scrivono direttamente al Worker.
+  async V86() {
+    const token = "t".repeat(40);
+    const da = (ip, installazione, evento, valore = "") => new Request("https://arturo.example/v1/eventi", { method: "POST", headers: { "cf-connecting-ip": ip },
+      body: JSON.stringify(lotto([{ evento, valore }], { installazione })) });
+    const f = finti();
+    const opz = { ...f, adesso, token };
+    const stati = [];
+    for (let i = 0; i < 60; i++) stati.push((await gestisci(da(`2001:db8:1:2::${i + 1}`, `ostile-${1000 + i}`, "sessione"), opz)).status);
+    assert.equal(stati.filter((s) => s === 200).length, LIMITI.installazioniNuovePerIp, "V86 una rete riempie le installazioni nuove del giorno");
+    assert.equal((await gestisci(da("2001:db8:1:2::1", "ostile-1000", "sessione"), opz)).status, 200, "V86 un'installazione già vista si ferma col tetto della rete");
+    assert.equal((await gestisci(da("203.0.113.9", "persona-vera-1", "sessione"), opz)).status, 200, "V86 una persona nuova da un'altra rete non entra");
+    const g = finti();
+    const opzG = { ...g, adesso, token };
+    for (let i = 0; i < 60; i++) {
+      const id = `ostile-${1000 + i}`;
+      g.stato.eventi.push({ installazione: id, ricevuto: "2026-10-12" });
+      assert.equal((await gestisci(da("203.0.113.7", id, "config", "rotta-hook"), opzG)).status, 200, "V86 oltre il tetto delle email l'evento non si salva");
+    }
+    assert.equal(g.stato.email.length, LIMITI.emailRottePerIp, "V86 una rete consuma le email delle config rotte");
+    assert.equal(g.stato.eventi.filter((e) => e.evento === "config").length, 60, "V86 una config rotta senza email non arriva al recap");
+    await gestisci(da("203.0.113.9", "persona-vera-1", "config", "rotta-settings"), opzG);
+    assert.equal(g.stato.email.length, LIMITI.emailRottePerIp + 1, "V86 la config rotta di una persona vera non manda l'email");
+    const h = finti();
+    const messaggio = (ip) => {
+      const m = new FormData();
+      m.append("testo", "ciao");
+      return gestisci(new Request("https://arturo.example/v1/feedback", { method: "POST", headers: { "cf-connecting-ip": ip }, body: m }), { ...h, adesso, token });
+    };
+    for (const ip of ["203.0.113.7", "203.0.113.8"]) for (let i = 0; i < 120; i++) await messaggio(ip);
+    assert.equal(h.stato.feedback.length, 2 * LIMITI.feedbackPerIp, "V86 una rete manda più feedback del suo tetto");
+    for (let i = 0; i < 100; i++) assert.equal((await messaggio("198.51.100.1")).status, 201, `V86 il modulo del sito si ferma al messaggio ${i + 1}, prima dei suoi 100`);
+    const chiavi = [f, g, h].flatMap((x) => Object.keys(x.stato.conteggi));
+    assert.ok(!chiavi.some((k) => /203\.0|2001:|198\.51/.test(k)), "V86 un contatore porta l'IP");
+    assert.deepEqual([...new Set(chiavi.filter((k) => k.includes("-ip:")).map((k) => k.split(" ")[1].split(":")[0]))].sort(), ["feedback-ip", "nuove-ip", "rotta-ip"],
+      "V86 i contatori per rete hanno un'altra forma: dimenticaMittenti non li cancella");
+  },
   // GET / dice la versione del server (revisione del 22/11/2026, A4): lo sha di server/versione.sh, che il deploy passa come
   // VERSIONE_SERVER. Senza, o con un valore che non è uno sha, dice "sconosciuta": la firma del rilascio allora si ferma.
   async V67() {
@@ -1619,7 +1740,11 @@ const casi = {
       assert.equal((await gestisci(ignoto(), opzH)).status, 201, `V71 la segnalazione anonima ${i + 1} è rifiutata`);
     }
     assert.equal((await gestisci(ignoto(), opzH)).status, 429, "V71 le anonime riempiono anche la parte di chi usa Arturo");
+    // Un evento di oggi non basta (23/12/2026): lo manda chiunque un attimo prima. Servono due giorni di arrivo.
     h.stato.eventi.push({ installazione: inst, ricevuto: "2026-10-13" });
+    assert.equal((await gestisci(da("192.0.2.249", { installazione: inst }), opzH)).status, 429,
+      "V71 basta un evento di oggi per usare la parte di chi usa Arturo");
+    h.stato.eventi.push({ installazione: inst, ricevuto: "2026-10-12" });
     assert.equal((await gestisci(da("192.0.2.250", { installazione: inst }), opzH)).status, 201,
       "V71 un'installazione già vista non può segnalare dopo le anonime");
     assert.ok(LIMITI.segnalazioniSconosciutePerGiorno < LIMITI.segnalazioniPerGiorno, "V71 nessuna parte resta a chi usa Arturo");
