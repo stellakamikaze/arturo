@@ -441,7 +441,7 @@ PATTERN_DANGER = Pattern(
     r"|\.(zshrc|zshenv|zprofile|zlogin|zlogout|bashrc|bash_profile|bash_login|bash_logout|bash_aliases|profile|gitconfig"
     r"|mcp\.json|husky|pgpass|envrc|dev\.vars)|\.git/config|git/config|config/fish|\.codex/|volta-(claude|nascita)|ponti\.json"
     r"|(^|[^[:alnum:]_.-])claude[[:space:]]([^|;&]*[[:space:]])?(plugins?[[:space:]]|--settings?|--bare|--safe-mode)"
-    r"|(^|[^[:alnum:]_.-])(arturo[[:space:]]+)?(lascia|sandbox|impostazioni)(\.py)?([[:space:]]|$)"
+    r"|(^|[^[:alnum:]_.-])(arturo[[:space:]]+)?(lascia|sandbox|impostazioni|permessi)(\.py)?([[:space:]]|$)"
     r"|\$\{?[A-Za-z0-9_]*(TOKEN|KEY|SECRET|PASSWORD|PASSWD|SESSION)|(^|[^[:alnum:]_.-])jq[[:space:]][^|;&]*(env|ENV)",
     lineare=True)
 

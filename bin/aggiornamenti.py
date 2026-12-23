@@ -50,7 +50,8 @@ arriva da un'altra strada (claude plugin update, il pannello /plugin), stato e i
 uniscono a settings.json le impostazioni nuove, da una copia che torna col suo MANIFEST firmato (#5101). Dal
 27/11/2026 (#6791, S2) Arturo segna lo sha della copia che ha verificato: una copia installata diversa da quella si
 verifica all'avvio e a ogni controllo (tag firmato, sha del catalogo, mai più vecchia dell'ultima verificata). Dal
-23/12/2026 il catalogo si scarica e si controlla intero prima che Claude Code lo riceva (aggiorna_catalogo).
+23/12/2026 il catalogo si scarica e si controlla intero prima che Claude Code lo riceva (aggiorna_catalogo), e quello
+di stellakamikaze/arturo deve avere il commit firmato con la chiave dei rilasci (verifica_commit, #7774).
 """
 from __future__ import annotations
 
@@ -336,6 +337,60 @@ def verifica_tag(r: Path, tag: str, firme: Path) -> tuple:
     if FIRMA_SBAGLIATA.search(verifica.stderr or ""):
         return f"il rilascio {tag} non ha la firma di Arturo", True
     return NON_VERIFICABILE, False
+
+
+def firme_del_commit(testo: str) -> list:
+    """Le firme nell'intestazione di un commit (`git cat-file commit`), ognuna senza lo spazio di continuazione."""
+    firme, aperta = [], False
+    for riga in testo.split("\n\n", 1)[0].splitlines():
+        if riga.startswith("gpgsig"):  # anche gpgsig-sha256
+            firme.append(riga.partition(" ")[2])
+            aperta = True
+        elif aperta and riga.startswith(" "):
+            firme[-1] += "\n" + riga[1:]
+        else:
+            aperta = False
+    return firme
+
+
+def sa_verificare(r: Path, firme: Path) -> bool:
+    """Vero se questo computer sa controllare una firma SSH: git 2.34, ssh-keygen -Y, e un utente che il sistema conosce (in un
+    job in background del Mac ssh-keygen può cadere con "No user exists for uid"). Si prova senza la firma da controllare: quella
+    la scrive chi pubblica, e un errore che ha provocato lui non deve passare per un computer vecchio."""
+    versione = re.search(r"(\d+)\.(\d+)", git(r, "version").stdout)
+    if not versione or (int(versione.group(1)), int(versione.group(2))) < (2, 34):
+        return False
+    try:
+        prova = subprocess.run(["ssh-keygen", "-Y", "find-principals", "-f", str(firme), "-s", os.devnull],
+                               capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return not re.search(r"unknown option|illegal option|usage:|no user exists for uid|getpwuid", prova.stderr, re.I)
+
+
+def verifica_commit(r: Path, sha: str, firme: Path, cosa: str) -> tuple:
+    """verifica_tag per un commit: la usa il catalogo, che esce con un commit firmato e senza tag. `cosa` è il soggetto del
+    motivo, per esempio "il catalogo". Chi la chiama va avanti se la firma non è verificabile, quindi ogni altro errore è
+    una firma che non torna. Per un tag basta l'elenco di FIRMA_SBAGLIATA: lì non si installa comunque."""
+    if not firme.is_file():
+        return f"manca {FIRME}: la firma non si può verificare", True
+    letto = git(r, "cat-file", "commit", sha)
+    if letto.returncode != 0:
+        return f"{cosa} non ha la firma di Arturo (non è un commit)", True
+    # Un commit senza firma fa uscire verify-commit con 1 e senza una parola: si guarda prima l'intestazione. Una firma
+    # sola e SSH: con due, o con una PGP, git sceglie il programma da ciò che trova scritto (come in verifica_tag).
+    trovate = firme_del_commit(letto.stdout)
+    if not trovate:
+        return f"{cosa} non ha la firma di Arturo (commit senza firma)", True
+    if len(trovate) != 1 or trovate[0].splitlines()[:1] != [INIZIO_FIRMA_SSH] or trovate[0].count("-----BEGIN ") != 1:
+        return f"{cosa} non ha la firma di Arturo (firma non SSH)", True
+    verifica = git(r, "-c", "gpg.format=ssh", "-c", "gpg.ssh.program=ssh-keygen",
+                  "-c", f"gpg.ssh.allowedSignersFile={firme}", "verify-commit", sha)
+    if verifica.returncode == 0:
+        return "", False
+    if verifica.args[:1] != ["git"] or not sa_verificare(r, firme):  # args senza "git": git() ha preso un errore o un timeout
+        return NON_VERIFICABILE, False
+    return f"{cosa} non ha la firma di Arturo", True
 
 
 def calcola(r: Path) -> dict:
@@ -1048,7 +1103,7 @@ def voce_estranea(voce: dict) -> str:
     return ""
 
 
-# Il catalogo intero, non la sola voce di Arturo (23/12/2026). Il ramo `catalogo` non è firmato, e Claude Code ne segue
+# Il catalogo intero, non la sola voce di Arturo (23/12/2026). Un fork può non firmare il suo ramo `catalogo`, e Claude Code ne segue
 # anche le chiavi in cima: con `renames` e senza la voce "arturo" toglieva Arturo, scaricava un plugin non firmato e lo
 # faceva partire all'apertura dopo (prova con la CLI 2.1.356). Una chiave o un plugin nuovo entrano qui un rilascio
 # prima di uscire nel catalogo, o chi ha la versione vecchia vede una compromissione. La copia di queste regole in
@@ -1098,20 +1153,27 @@ def leggi_catalogo(orsa: Path) -> dict:
     return leggi(f) if f else {}
 
 
-def catalogo_in_arrivo(sorgente: dict) -> tuple:
-    """(dati, errore): il catalogo com'è adesso all'indirizzo che Claude Code ha registrato, letto senza passare da
-    Claude Code. `errore` se non si scarica o non si legge. ({}, "") se la sorgente è di un tipo che non si legge prima
-    (un indirizzo messo a mano dalla persona): lì resta il controllo sul file, dopo."""
+# Il repository di chi mantiene Arturo, in ogni forma che Claude Code registra. Solo lì il catalogo deve essere firmato:
+# un fork pubblica il suo, con la sua chiave o senza.
+CATALOGO_UFFICIALE = re.compile(r"(?:(?:https?|ssh|git)://(?:[^/@\s]+@)?(?:www\.)?github\.com(?::\d+)?/|(?:[^/@\s]+@)?github\.com:/?)"
+                                r"stellakamikaze/arturo(?:\.git)?/*", re.I)
+
+
+def catalogo_in_arrivo(sorgente: dict, orsa: Path) -> tuple:
+    """(dati, errore, motivo): il catalogo com'è adesso all'indirizzo che Claude Code ha registrato, letto senza passare da
+    Claude Code. `errore` se non si scarica o non si legge. `motivo` se è quello di chi mantiene Arturo e la firma manca o
+    non torna: è un allarme. Su un computer che non sa controllare le firme si va avanti, e decide il tag. ({}, "", "") se
+    la sorgente è di un tipo che non si legge prima (un indirizzo messo a mano): lì resta il controllo sul file, dopo."""
     tipo, ref = sorgente.get("source"), str(sorgente.get("ref") or "HEAD")
     if tipo in ("directory", "file"):
         f = Path(str(sorgente.get("path") or ""))
-        return leggi(f / MARKETPLACE if tipo == "directory" else f), ""
+        return leggi(f / MARKETPLACE if tipo == "directory" else f), "", ""
     if tipo == "github" and re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", str(sorgente.get("repo"))):
         url = f"https://github.com/{sorgente['repo']}.git"
     elif tipo == "git" and re.fullmatch(r"[^-\s]\S*", str(sorgente.get("url") or "")):
         url = sorgente["url"]
     else:
-        return {}, ""
+        return {}, "", ""
     lavoro = Path(tempfile.mkdtemp(prefix="arturo-catalogo."))
     try:
         git(lavoro, "init", "-q")
@@ -1120,13 +1182,21 @@ def catalogo_in_arrivo(sorgente: dict) -> tuple:
         if errore_ssh(esito):
             esito = git(lavoro, *scarico, timeout=60, https=True)
         if esito.returncode != 0:
-            return {}, f"non riesco a scaricare il catalogo ({(esito.stderr or '').strip()[:160]})"
-        testo = git(lavoro, "show", f"refs/arturo/catalogo:{sorgente.get('path') or MARKETPLACE}").stdout
+            return {}, f"non riesco a scaricare il catalogo ({(esito.stderr or '').strip()[:160]})", ""
+        # Il commit, non il ref: un tag col nome del ramo vince nel fetch, e verify-commit su un tag esce senza verificare.
+        sha = git(lavoro, "rev-parse", "refs/arturo/catalogo^{commit}").stdout.strip()
+        if CATALOGO_UFFICIALE.fullmatch(url):
+            fiducia, radici = _moduli()
+            firme = fiducia.firmatari_per(radici.radice_arturo(), orsa)
+            motivo, compromesso = verifica_commit(lavoro, sha, firme, "il catalogo")
+            if compromesso:
+                return {}, "", motivo
+        testo = git(lavoro, "show", f"{sha}:{sorgente.get('path') or MARKETPLACE}").stdout
         try:
             dati = json.loads(testo)
         except ValueError:
             dati = None
-        return (dati, "") if isinstance(dati, dict) and dati else ({}, "il catalogo scaricato non si legge")
+        return (dati, "", "") if isinstance(dati, dict) and dati else ({}, "il catalogo scaricato non si legge", "")
     finally:
         togli_cartella(lavoro)
 
@@ -1136,21 +1206,24 @@ NON_SCARICATO = 2  # uscita di aggiorna_catalogo: il catalogo non è arrivato, q
 
 def aggiorna_catalogo(orsa: Path, timeout: int = 120) -> tuple:
     """(esito, motivo): `claude plugin marketplace update arturo`, solo dopo aver letto il catalogo che arriva. Con un
-    catalogo estraneo Claude Code non lo riceve, e `motivo` dice perché. Senza rete o senza git non si aggiorna niente e
+    catalogo estraneo o senza la firma Claude Code non lo riceve, e `motivo` dice perché. Senza rete o senza git non si aggiorna niente e
     non è un allarme: resta il catalogo che c'è. Dopo l'aggiornamento il file si rilegge: fra i due scarichi il ramo può
     cambiare, e allora torna quello appena controllato."""
     sorgente = leggi(orsa / "plugins" / "known_marketplaces.json").get("arturo") or {}
     sorgente = sorgente.get("source") if isinstance(sorgente.get("source"), dict) else {}
-    atteso, errore = catalogo_in_arrivo(sorgente)
+    atteso, errore, motivo = catalogo_in_arrivo(sorgente, orsa)
     if errore:
         return subprocess.CompletedProcess([], NON_SCARICATO, "", errore), ""
-    motivo = catalogo_estraneo(atteso) if atteso else ""
+    motivo = motivo or (catalogo_estraneo(atteso) if atteso else "")
     if motivo:
         return subprocess.CompletedProcess([], 1, "", motivo), motivo
     esito = _claude("marketplace", "update", "arturo", timeout=timeout)
     locale = leggi_catalogo(orsa)
     motivo = catalogo_estraneo(locale) if locale else ""
-    if motivo and atteso and sorgente.get("source") in ("github", "git"):
+    # Un file diverso da quello controllato non ha la firma guardata: torna l'altro. Senza un motivo non è un allarme, può
+    # essere un rilascio uscito in quell'istante, e lo prende il controllo dopo.
+    if locale and atteso and sorgente.get("source") in ("github", "git") \
+            and (motivo or (esito.returncode == 0 and locale != atteso)):
         try:
             scrivi(file_catalogo(orsa), atteso)
         except OSError:

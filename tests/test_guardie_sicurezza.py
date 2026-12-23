@@ -471,10 +471,11 @@ def test_gs17(repo: Path) -> None:
         "claude --setting-sources project -p x", "claude --bare -p x",
         "arturo lascia", "python3 ~/.claude/bin/arturo lascia --dati-server", "python3 ~/.claude/bin/lascia.py",
         "arturo sandbox spegni", "arturo impostazioni togli",
+        "arturo permessi aggiungi \"Deleting files: allow.\" --parole \"fallo tu\"", "python3 ~/.claude/bin/permessi.py aggiungi x --parole y",
     ], [
         "claude plugin list", "claude plugin disable altro-plugin", "claude plugin install arturo@arturo", "claude --version",
         "claude --settings '{\"model\": \"opus\"}' -p x", "arturo lascia --prova", "arturo sandbox stato",
-        "arturo sandbox accendi", "arturo impostazioni stato", "echo 'arturo lascia'", "git log --grep 'claude plugin disable arturo'",
+        "arturo sandbox accendi", "arturo impostazioni stato", "arturo permessi", "arturo permessi togli 1", "echo 'arturo lascia'", "git log --grep 'claude plugin disable arturo'",
     ]))
 
 

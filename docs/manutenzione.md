@@ -226,7 +226,9 @@ Una modifica è pronta per il rilascio quando passano tutte e quattro le cose:
    SHA=$(git -C ../arturo-plugin rev-parse HEAD)
    git worktree add ../arturo-catalogo catalogo    # la prima volta: --orphan -b catalogo, come sopra
    python3 bin/impacchetta.py --catalogo ../arturo-catalogo --tag "plugin-$V" --sha "$SHA"   # più la grafica, sotto
-   git -C ../arturo-catalogo commit -am "catalogo: plugin-$V"
+   git -C ../arturo-catalogo -c gpg.format=ssh -c user.signingkey="$CHIAVE" commit -S -am "catalogo: plugin-$V"
+   git -C ../arturo-catalogo -c gpg.format=ssh -c gpg.ssh.allowedSignersFile="$PWD/firme/rilasci.allowed_signers" \
+     verify-commit HEAD   # senza la firma ogni Arturo dà "possibile compromissione" (#7774)
    python3 bin/impacchetta.py --verifica ../arturo-plugin --firmato && git push origin plugin "plugin-$V" catalogo
    ```
 

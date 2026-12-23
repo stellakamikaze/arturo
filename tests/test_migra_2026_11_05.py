@@ -510,7 +510,7 @@ def prova_unita(repo: Path, solo: str | None = None) -> list:
                         finti = {
                             "aggiornamenti_migra": types.SimpleNamespace(
                                 verifica_catalogo=lambda o: (0, "plugin-v9.9.9", "a" * 40),
-                                catalogo_in_arrivo=lambda s: ({}, ""),
+                                catalogo_in_arrivo=lambda s, o: ({}, "", ""),
                                 dichiarazioni_estranee=lambda v: v.get("entryDeclarations") or "",
                                 installato=lambda o, s=installato, c=controllo: {
                                     "installPath": str(tmp), "gitCommitSha": s, "entryDeclarations": c.get("dette")}),
