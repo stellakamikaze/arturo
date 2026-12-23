@@ -32,6 +32,7 @@ import json
 import mmap
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -43,7 +44,7 @@ sys.path.insert(0, str(QUI))
 import apertura  # noqa: E402
 import contesto as cx  # noqa: E402
 import todo_store as ts  # noqa: E402
-from radici import radice_orsa  # noqa: E402 - contesto.py mette hooks/ nel percorso
+from radici import avvia_col_pull, comando_git, radice_orsa, senza_controlli  # noqa: E402 - contesto.py mette hooks/ nel percorso
 
 ARTURO = QUI / "arturo"
 CASI = QUI.parent / "shared" / "inizio-casi.md"
@@ -87,7 +88,8 @@ def arturo(*argomenti: str, **altro) -> tuple:
 
 
 def git(cartella: Path, *argomenti: str, limite: float = 20) -> tuple:
-    return lancia(["git", "-C", str(cartella), *argomenti], limite=limite, **RETE)
+    codice, testo = lancia(comando_git(cartella, *argomenti), limite=limite, **RETE)
+    return codice, senza_controlli(testo)
 
 
 def sezioni() -> dict:
@@ -188,6 +190,10 @@ def aggiorna(cartella: Path, occupata: bool) -> list:
         return []
     if git(cartella, "rev-parse", "--abbrev-ref", "@{upstream}")[0] != 0:
         return ["PULL", "  il ramo non ha una copia online: niente da scaricare"]
+    perche = avvia_col_pull(cartella)
+    if perche:
+        return ["PULL", f"  Pull saltato: {perche}. Dillo alla persona: se il progetto è suo e lo riconosce, scaricalo con "
+                "git pull. Se la cartella arriva da qualcun altro, prima guardate insieme .git/config e .git/hooks."]
     if occupata:
         codice, testo = git(cartella, "fetch", "--quiet", limite=90)
         return ["PULL", "  un'altra sessione lavora in questa cartella: ho fatto solo git fetch"
@@ -417,7 +423,7 @@ def main(argv: list) -> int:
         generale = pool.submit(arturo, "todo", "--progetto", "generale") if slug != "generale" and not rotazione else None
         if cartella and cartella.is_dir():
             if not dentro(str(partenza), cartella):
-                stampa([f'ENTRA: cd "{cartella}"'])
+                stampa([f"ENTRA: cd {shlex.quote(str(cartella))}"])
                 casi.append("Entrare nella cartella")
             righe = aggiorna(cartella, occupata)
             codice, detto = arturo("scoperta", "impronta", "--cartella", str(cartella))

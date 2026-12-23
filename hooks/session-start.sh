@@ -353,8 +353,9 @@ fi
 
 # Avvisi Git locali: nessuna rete, nessun comando in background.
 # Due git invece di quattro (#7256): rev-parse dice insieme se è un repository e dove stanno i rebase.
+# Senza fsmonitor: la configurazione di una cartella ricevuta può nominare un programma (OPZIONI_GIT di radici.py, E3).
 if _righe=$(git -C "$PROJECT_ROOT" rev-parse --git-path rebase-merge --git-path rebase-apply 2>/dev/null); then
-  CHANGES=$(git -C "$PROJECT_ROOT" status --porcelain 2>/dev/null || true)
+  CHANGES=$(git -C "$PROJECT_ROOT" -c core.fsmonitor=false status --porcelain 2>/dev/null || true)
   [[ -n "$CHANGES" ]] && echo "GIT: working tree con modifiche non committate"
   { IFS= read -r REBASE_MERGE; IFS= read -r REBASE_APPLY; } <<< "$_righe"
   if [[ -d "$REBASE_MERGE" || -d "$REBASE_APPLY" ]]; then

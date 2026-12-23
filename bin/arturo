@@ -84,6 +84,9 @@ progetto della cartella in cui sei.
 Chi indica un todo con un numero letto prima (un handoff, il pannello) può dire cosa si aspetta:
 --titolo-atteso=TESTO e --atteso=CAMPO=VALORE (stato, motivo, chi, quando…). Se il todo è cambiato,
 per esempio dopo un merge che lo ha rinumerato, il comando non scrive niente ed esce con 2.
+--stdin prende il testo dallo stdin e non dalla riga di comando: il titolo di aggiungi, il testo di
+nota e deciso, il motivo di ferma e scarta, il titolo atteso per gli altri. Serve con un testo che
+arriva da fuori: fra virgolette la shell eseguirebbe $(...) e gli apici rovesciati.
 --annullo vale per modifica, su, giu, inizia, fatto, riprendi, ferma e scarta: segna il passo
 come annullo di uno precedente. Lo usano pannello e pagina web. ripristina lo mette da solo.
 """
@@ -288,6 +291,27 @@ SCRIVONO = ("modifica", "fatto", "riprendi", "inizia", "su", "giu", "ferma", "sc
             "nota", "dopo")
 
 
+# I verbi il cui testo libero è l'ultimo argomento: con --stdin arriva da lì. Per gli altri --stdin è il titolo atteso.
+CON_TESTO = ("aggiungi", "nota", "deciso", "ferma", "scarta")
+
+
+def testo_da_stdin(argv: list) -> list:
+    """Con `--stdin` il testo libero arriva dallo stdin e non dalla riga di comando.
+
+    Un titolo nato da un'email può contenere `$(...)` o apici rovesciati: fra virgolette doppie la shell li esegue prima
+    ancora di chiamare arturo (revisione di sicurezza del 23/12/2026, E4). Da un heredoc col nome quotato arrivano com'erano."""
+    fine = argv.index("--") if "--" in argv else len(argv)
+    if "--stdin" not in argv[:fine]:
+        return argv
+    argv = [x for x in argv[:fine] if x != "--stdin"] + argv[fine:]
+    testo = sys.stdin.buffer.read().decode("utf-8", "replace").strip()
+    if not argv or (argv[0] not in SCRIVONO and argv[0] != "aggiungi") or not testo:
+        raise ts.ErroreTodo("--stdin vuole un comando che scrive un todo e il testo sullo stdin")
+    if argv[0] in CON_TESTO:
+        return [*argv, *([] if "--" in argv else ["--"]), testo]
+    return [argv[0], f"--titolo-atteso={testo}", *argv[1:]]
+
+
 def motivo_esatto(argv: list) -> tuple:
     """Toglie `--motivo=TESTO` da argv prima di argparse e ritorna (argv, TESTO o None).
 
@@ -351,6 +375,11 @@ def stato_e_motivo(resto: list, motivo=None) -> tuple:
 
 
 def todo(argv: list) -> int:
+    try:
+        argv = testo_da_stdin(argv)
+    except ts.ErroreTodo as e:
+        print(f"Errore: {e}", file=sys.stderr)
+        return 2
     # Con ~/.claude/arturo/fonte-task.local i task stanno in un altro strumento: stessi argomenti, stesso codice d'uscita.
     esterna = ts.comando_fonte()
     if esterna:

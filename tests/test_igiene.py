@@ -388,9 +388,28 @@ def test_ig11(repo: Path) -> None:
     assert not any(vero in p for p in problemi), f"IG11 il rapporto ripete il nome: {problemi}"
 
 
+def test_ig12(repo: Path) -> None:
+    ig = modulo(repo / "tests" / "igiene.py", "IG12")
+    assert hasattr(ig, "python_aperto"), "IG12 igiene non vede un python -c che carica i moduli della cartella corrente"
+    rossi = {"hooks/a.sh": ("X=$(printf x | python3 -c '", 'Y=$(python3 -c "$CODICE" a)', "python3 -X utf8 -c 'import json'"),
+             "commands/a.md": ("python3 - <<'EOF'", "x | python3 -c 'import json,sys'", 'python3 - "$F" <<\'PY\''),
+             "bin/a.py": ('subprocess.run([sys.executable, "-c", CODICE])',), "hooks/a.js": ("spawn('python3', ['-c', X])",)}
+    muti = {"hooks/a.sh": ("python3 -I -X utf8 -c 'import json'", "python3 -c '' || echo no", "python3 \"$F\" - x",
+                           "# python3 -c 'import json' citato", "python3 x.py -c"),
+            "commands/a.md": ("python3 -I - <<'EOF'", "python3 ~/.claude/bin/arturo todo aggiungi -- \"-20%\""),
+            "bin/a.py": ('"""riconosce python3 -c \'x\'"""', '[sys.executable, "-I", "-c", X]'),
+            "tests/a.sh": ("python3 -c 'import json'",), "skills/system-audit/audit.sh": ("python3 - <<'PY'",)}
+    persi = [(f, r) for f, righe in rossi.items() for r in righe if not ig.python_aperto(f, r)]
+    falsi = [(f, r) for f, righe in muti.items() for r in righe if ig.python_aperto(f, r)]
+    assert not persi and not falsi, f"IG12 il controllo di -I non vede {persi} e si allarma per {falsi}"
+    # L'eccezione vale perché l'audit cambia cartella prima del primo Python.
+    audit = (repo / "skills" / "system-audit" / "audit.sh").read_text(encoding="utf-8")
+    assert 0 < audit.find('cd "$CODICE" || exit') < audit.find("python3 -"), "IG12 audit.sh lancia Python prima di spostarsi"
+
+
 TESTS = {"IG01": test_ig01, "IG02": test_ig02, "IG03": test_ig03, "IG04": test_ig04, "IG05": test_ig05,
          "IG06": test_ig06, "IG07": test_ig07, "IG08": test_ig08,
-         "IG09": test_ig09, "IG10": test_ig10, "IG11": test_ig11}
+         "IG09": test_ig09, "IG10": test_ig10, "IG11": test_ig11, "IG12": test_ig12}
 
 
 def main() -> int:

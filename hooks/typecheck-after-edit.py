@@ -9,6 +9,13 @@ Il comando non lo inventa: lo prende dal package.json del progetto (script
 check è lo stesso gate del build senza scrivere file. Senza package.json e tsconfig.json, o senza tsc
 installato nel progetto, tace.
 
+Il tsc è quello di node_modules del progetto: un programma che arriva col repository. Un repository scaricato può
+portarne uno suo, e bastava modificare un .ts per avviarlo (revisione di sicurezza del 23/12/2026, E1). Il check gira
+solo in un progetto di cui la persona si è già fidata in Claude Code: quello della sessione (CLAUDE_PROJECT_DIR, anche
+da un suo worktree), oppure uno dove ha accettato la finestra "ti fidi di questa cartella?" (.claude.json). È la regola
+di Claude Code: la fiducia in una cartella non passa a un repository che ci sta dentro. La cartella corrente non conta,
+perché segue i cd di Claude.
+
 Exit 0 = verde o fuori ambito (silenzioso). Exit 2 = errori di tipo, stderr al modello.
 """
 import hashlib
@@ -17,7 +24,10 @@ import os
 import shlex
 import subprocess
 import sys
-import tempfile
+from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from radici import radice_orsa, repository  # noqa: E402
 
 ESTENSIONI = (".ts", ".tsx", ".vue", ".mts", ".cts")
 STRUMENTI = ("tsc", "vue-tsc")
@@ -73,14 +83,77 @@ def in_worktree(progetto):
     return len(out) == 2 and os.path.realpath(out[0]) != os.path.realpath(out[1])
 
 
+def fidato(progetto):
+    """La persona si è fidata del repository di questo progetto? (sì o no, la cartella di cui fidarsi)"""
+    radice = repository(progetto)
+    sessione = os.environ.get("CLAUDE_PROJECT_DIR") or ""
+    if sessione:
+        sua = repository(sessione)
+        if radice is not None and sua is not None and vero(radice) == vero(sua):
+            return True, radice
+        # Fuori da git la fiducia vale per le sottocartelle.
+        if radice is None and sua is None and dentro(progetto, sessione):
+            return True, progetto
+    dove = os.environ.get("CLAUDE_CONFIG_DIR")
+    try:
+        with open(os.path.join(dove or os.path.expanduser("~"), ".claude.json"), encoding="utf-8") as f:
+            progetti = json.load(f).get("projects") or {}
+        fidate = [p for p, v in progetti.items() if isinstance(v, dict) and v.get("hasTrustDialogAccepted") is True]
+    except (OSError, ValueError, AttributeError):
+        fidate = []
+    if radice is None:  # la fiducia nella cartella di casa Claude Code non la salva: se c'è, non vale per tutto il resto
+        casa = vero(os.path.expanduser("~"))
+        return any(vero(p) != casa and repository(p) is None and dentro(progetto, p) for p in fidate), progetto
+    return any(vero(p) == vero(radice) for p in fidate), radice
+
+
+def vero(percorso):
+    return os.path.normcase(os.path.realpath(str(percorso)))
+
+
+def dentro(percorso, cartella):
+    p, c = vero(percorso), vero(cartella).rstrip(os.sep)
+    return p == c or p.startswith(c + os.sep)
+
+
+def cartella_cache():
+    """Il lucchetto e gli avvisi già dati. Fino al 23/12/2026 il lucchetto stava nella cartella temporanea di tutti, con
+    un nome prevedibile: su Linux un altro utente poteva metterci un collegamento."""
+    d = Path(str(radice_orsa())) / "cache" / "typecheck"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def sigla(progetto):
+    return hashlib.sha1(str(progetto).encode("utf-8", "surrogatepass")).hexdigest()[:12]
+
+
+def avvisa_salto(radice, sessione):
+    """Dice a Claude, una volta per sessione e progetto, che il check non gira e come accenderlo."""
+    segno = cartella_cache() / f"{sigla(radice)}.avviso"
+    try:
+        if segno.read_text(encoding="utf-8") == sessione:
+            return
+    except (OSError, ValueError):
+        pass
+    try:
+        segno.write_text(sessione, encoding="utf-8")
+    except OSError:
+        pass
+    testo = (f"TYPECHECK SALTATO in {radice}: il controllo dei tipi avvia un programma che sta nel progetto, e la persona "
+             "non ha ancora detto a Claude Code che si fida di questa cartella. Per accenderlo apre una volta Claude Code "
+             "lì dentro e accetta la domanda sulla fiducia. Dillo in una riga. Se il progetto non è suo, non proporlo.")
+    sys.stdout.write(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": testo}},
+                                ensure_ascii=False))
+
+
 def prendi_lock(progetto):
     """Lock non bloccante per progetto: due check in parallelo sullo stesso tree si pestano."""
     try:
         import fcntl
     except ImportError:  # Windows: niente lock, il check gira comunque
         return True, None
-    h = hashlib.sha1(progetto.encode()).hexdigest()[:12]
-    f = open(os.path.join(tempfile.gettempdir(), f"typecheck-{h}.lock"), "w")
+    f = open(cartella_cache() / f"{sigla(progetto)}.lock", "w")
     try:
         fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
         return True, f
@@ -111,6 +184,10 @@ def main():
     exe = os.path.join(progetto, "node_modules", ".bin", argv[0] + (".cmd" if os.name == "nt" else ""))
     if not os.path.exists(exe):
         print(f"typecheck saltato: manca {exe} (npm install in {progetto})", file=sys.stderr)
+        return 0
+    si, radice = fidato(progetto)
+    if not si:
+        avvisa_salto(radice, str(dati.get("session_id") or ""))
         return 0
     argv = [exe] + argv[1:]
     cache_condivisa = []

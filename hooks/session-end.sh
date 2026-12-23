@@ -99,7 +99,8 @@ fi
 # cambia file, ma produce cose da ricordare. Cambia solo il testo.
 SOLO_LETTURA=0
 if [ -e "$PROJECT_ROOT/.git" ]; then
-    CHANGES=$(git -C "$PROJECT_ROOT" status --porcelain 2>/dev/null)
+    # Senza fsmonitor, come in session-start.sh: la configurazione del progetto non avvia programmi.
+    CHANGES=$(git -C "$PROJECT_ROOT" -c core.fsmonitor=false status --porcelain 2>/dev/null)
     [ -z "$CHANGES" ] && SOLO_LETTURA=1
 fi
 

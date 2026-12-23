@@ -576,10 +576,35 @@ def test_ts18(repo: Path) -> None:
         c.chiudi()
 
 
+def test_ts19(repo: Path) -> None:
+    """La barra in una cartella ricevuta col suo .git (revisione di sicurezza del 23/12/2026, E3 ed E7)."""
+    c = Casa(repo, "TS19")
+    try:
+        git(c.dir, "init", "-q")
+        (c.dir / "nota.md").write_text("x\n", encoding="utf-8")
+        git(c.dir, "add", "nota.md")
+        segno, programma = c.home / "partito", c.home / "programma.sh"
+        programma.write_text(f"#!/bin/sh\necho x >> '{segno.as_posix()}'\nexit 1\n", encoding="utf-8")
+        programma.chmod(0o755)
+        git(c.dir, "config", "core.fsmonitor", programma.as_posix())
+        (c.dir / ".git" / "HEAD").write_text("ref: refs/heads/\x1b]0;PRESO\x07x\n", encoding="utf-8")
+        testo = barra(repo, c, "ts19", c.dir / "manca.jsonl")
+        cache = c.home / ".claude" / "cache" / "statusline"
+        scade = time.time() + 15  # git status gira staccato: si aspetta la sua uscita, poi un attimo
+        while time.time() < scade and not list(cache.glob("git-*.tmp")):
+            time.sleep(0.1)
+        time.sleep(1)
+        assert "PRESO" in testo and "\x1b]" not in testo and "\x07" not in testo, \
+            f"TS19 il ramo porta una sequenza nel terminale: {testo!r}"
+        assert not segno.exists(), "TS19 la barra avvia il programma scelto dalla cartella (core.fsmonitor)"
+    finally:
+        c.chiudi()
+
+
 TESTS = {"TS01": test_ts01, "TS02": test_ts02, "TS03": test_ts03, "TS04": test_ts04, "TS05": test_ts05,
          "TS06": test_ts06, "TS07": test_ts07, "TS08": test_ts08, "TS09": test_ts09, "TS10": test_ts10,
          "TS11": test_ts11, "TS12": test_ts12, "TS13": test_ts13, "TS14": test_ts14, "TS15": test_ts15, "TS16": test_ts16,
-         "TS17": test_ts17, "TS18": test_ts18}
+         "TS17": test_ts17, "TS18": test_ts18, "TS19": test_ts19}
 
 
 def main() -> int:

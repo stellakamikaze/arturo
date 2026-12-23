@@ -85,7 +85,7 @@ righe += [profilo["colonna-id"], profilo["chi"], "1" if hp.vero(profilo["offline
           "1" if archivio else "0", nuovi]
 righe += hp.idee_senza_nota(testo, hp.cartelle_memoria())
 print("\n".join(righe))'
-ARCHIVIO=$(PYTHONIOENCODING=utf-8 python3 -c "$CODICE" "$QUI" "$1")
+ARCHIVIO=$(python3 -I -X utf8 -c "$CODICE" "$QUI" "$1")
 if [ -z "$ARCHIVIO" ]; then
   printf 'GATE HANDOFF: non riesco a leggere l%sarchivio dei todo (bin/todo_store.py)\n' "'" >&2
   exit 2

@@ -18,6 +18,10 @@ AV10 il lunedì escono le decisioni in attesa, negli altri giorni e in rotazione
 AV11 quegli appunti si trovano anche da una sottocartella e da un worktree: Claude Code li tiene nella cartella del
      repository principale. A memoria automatica spenta non escono, e nemmeno da una cartella scelta con
      autoMemoryDirectory, che ha le note di tutti i progetti.
+AV12 una cartella ricevuta col suo .git non fa partire i suoi programmi (revisione di sicurezza del 23/12/2026, E3):
+     niente fsmonitor, e un pull che avvierebbe un suo hook si salta e lo dice. L'hook di git-lfs passa.
+AV13 i caratteri di controllo di un commit non arrivano al terminale (E7), e nella riga ENTRA il nome di una cartella non
+     esegue niente nella shell (E4).
 
 Sulla base a16bf087 (il dev prima) il comando non c'è: ogni caso è rosso. --avvelena rompe una copia per caso.
 Su Windows AV04 e AV05 saltano: il claude finto è uno script senza estensione, e lì il PATH non lo trova.
@@ -29,6 +33,7 @@ import io
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -144,7 +149,7 @@ def test_av01(lab: Lab) -> None:
     assert not fuori, f"AV01 l'uscita non ha in ordine {fuori}: {out}"
     assert "REGOLA-DEL-LIBRO" not in out and "ENTRA:" not in out, "AV01 la sessione è già nel progetto: niente CLAUDE.md né cd"
     out = lab.avvio("libro", cwd=lab.home, codice="AV01")
-    assert "REGOLA-DEL-LIBRO" in out and f'ENTRA: cd "{lab.libro.resolve()}"' in out and "### Entrare nella cartella" in out, \
+    assert "REGOLA-DEL-LIBRO" in out and f"ENTRA: cd {shlex.quote(str(lab.libro.resolve()))}\n" in out and "### Entrare nella cartella" in out, \
         f"AV01 da un'altra cartella mancano il CLAUDE.md o il cd: {out}"
 
 
@@ -294,9 +299,49 @@ def test_av11(lab: Lab) -> None:
     assert dove(lab.libro, CLAUDE_CODE_DISABLE_AUTO_MEMORY="1").startswith("None"), "AV11 con la variabile a 1 gli appunti escono"
 
 
+LFS = ("#!/bin/sh\ncommand -v git-lfs >/dev/null 2>&1 || { printf >&2 \"\\n%s\\n\\n\" \"This repository is configured for Git LFS "
+       "but 'git-lfs' was not found on your path.\"; exit 2; }\ngit lfs post-merge \"$@\"\n")
+
+
+def test_av12(lab: Lab) -> None:
+    altro = lab.online()
+    segno, programma = lab.tmp / "partito", lab.tmp / "programma.sh"
+    programma.write_text(f"#!/bin/sh\necho \"$0\" >> '{segno.as_posix()}'\nexit 1\n", encoding="utf-8")
+    programma.chmod(0o755)
+    hook = lab.libro / ".git" / "hooks" / "post-merge"
+    hook.parent.mkdir(exist_ok=True)
+    shutil.copy(programma, hook)
+    lab.git(lab.libro, "config", "core.fsmonitor", programma.as_posix())
+    out = lab.avvio("libro", codice="AV12")
+    assert not segno.exists(), f"AV12 l'avvio esegue un programma scelto dalla cartella: {segno.read_text(encoding='utf-8')}"
+    assert "Pull saltato" in out and "post-merge" in out and "COMMIT-DEL-LIBRO" in out, f"AV12 il pull saltato non si dice: {out}"
+    lab.git(lab.libro, "config", "--unset", "core.fsmonitor")
+    hook.write_text(LFS, encoding="utf-8")
+    finto = lab.finti / "git-lfs"
+    finto.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    finto.chmod(0o755)
+    lab.git(lab.libro, "config", "filter.lfs.clean", "git-lfs clean -- %f")
+    assert "arrivati 1 commit" in lab.avvio("libro", codice="AV12"), "AV12 un progetto con git-lfs non si aggiorna più"
+    lab.salva(altro, "TERZO")
+    lab.git(altro, "push", "-q", "origin", "main")
+    hook.write_text(LFS.replace("#!/bin/sh", "#!" + programma.as_posix()), encoding="utf-8")
+    assert "Pull saltato" in lab.avvio("libro", codice="AV12"), "AV12 un hook di git-lfs con un altro interprete passa"
+
+
+def test_av13(lab: Lab) -> None:
+    lab.salva(lab.libro, "TITOLO\x1b]0;PRESO\x07FINE")
+    strana = lab.progetto("saggio$(touch preso)")
+    lab.salva(strana, "uno")
+    out = lab.avvio("libro", codice="AV13")
+    assert "TITOLO]0;PRESOFINE" in out and "\x1b" not in out and "\x07" not in out, f"AV13 una sequenza arriva al terminale: {out!r}"
+    riga = re.search(r"(?m)^ENTRA: (.+)$", lab.avvio("saggio touch preso", cwd=lab.home, codice="AV13"))
+    assert riga and shlex.split(riga.group(1)) == ["cd", str(strana.resolve())] and "'" in riga.group(1), \
+        f"AV13 la riga ENTRA esegue il nome della cartella: {riga and riga.group(1)}"
+
+
 CASI = {"AV01": test_av01, "AV02": test_av02, "AV03": test_av03, "AV04": test_av04, "AV05": test_av05, "AV06": test_av06,
         "AV07": test_av07, "AV08": test_av08, "AV09": test_av09, "AV10": test_av10,
-        "AV11": test_av11}
+        "AV11": test_av11, "AV12": test_av12, "AV13": test_av13}
 SENZA_WINDOWS = ("AV04", "AV05")
 VELENI = (
     ("AV01", "bin/avvio.py", "or dentro(str(partenza), cartella) or", "or"),
@@ -310,6 +355,8 @@ VELENI = (
     ("AV09", "hooks/melchior_match.py", 'EXCLUDE = {"MEMORY.md", "index.md"}', 'EXCLUDE = {"index.md"}'),
     ("AV10", "bin/avvio.py", "ts.oggi().weekday() == 0 and not rotazione", "not rotazione"),
     ("AV11", "bin/avvio.py", "if codice == 0 and len(righe) == 2:", "if False:"),
+    ("AV12", "bin/avvio.py", "    if perche:\n", "    if False:\n"),
+    ("AV13", "bin/avvio.py", "shlex.quote(str(cartella))", "chr(34) + str(cartella) + chr(34)"),
 )
 
 

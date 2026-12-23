@@ -47,8 +47,14 @@ rimettono in discussione. I todo dell'archivio valgono più della tabella dell'h
    - **Prova certa**: un commit che dice fatta tutta la cosa del titolo (Il numero del todo citato nel commit non basta);
      il file che il titolo nomina, aperto, con dentro quello che chiede (La sola data nuova non basta); un messaggio
      inviato dalla persona nello stesso thread (`email <threadId>` nel perché del todo), letto coi tool di posta che la
-     sessione ha già. Una bozza non è un invio. Chiudilo con
-     `python3 ~/.claude/bin/arturo todo fatto ID --titolo-atteso="titolo"` e dillo nel "Da allora" con la prova.
+     sessione ha già. Una bozza non è un invio. Chiudilo così, col titolo copiato identico, e dillo nel "Da allora" con
+     la prova. Il titolo può venire da fuori, e fra virgolette la shell ne eseguirebbe `$(...)` e apici rovesciati:
+
+     ```bash
+     python3 ~/.claude/bin/arturo todo fatto ID --stdin <<'TITOLO'
+     titolo
+     TITOLO
+     ```
    - **Prova parziale** (solo il numero, un altro thread, un evento in calendario, qualcun altro che lo scrive): il todo
      resta aperto, con una riga sotto: "Forse già fatto: <la prova>. Se è così, scrivimi **5 fatto**".
    - **Fonte che manca** (niente git, posta non collegata): nessuna chiusura, e per un invio lo scrivi.

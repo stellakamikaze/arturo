@@ -22,7 +22,7 @@ fi
 LAVORO="$(mktemp -d "${TMPDIR:-/tmp}/banco-scrape.XXXXXX")" || exit 3
 trap 'kill "$SRV" 2>/dev/null; rm -rf "$LAVORO"' EXIT INT TERM
 
-python3 - "$LAVORO/porta" <<'PY' &
+python3 -I - "$LAVORO/porta" <<'PY' &
 import http.server, sys
 PAGINE = {
     "/vera": (200, "<html><head><title>Bandi aperti</title></head><body><main><h1>Bandi aperti</h1><p>Contributi per la cultura, scadenza a marzo.</p></main></body></html>"),

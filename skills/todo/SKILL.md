@@ -59,6 +59,17 @@ Scrivi sempre `python3 ~/.claude/bin/arturo todo` davanti. L'avvio della session
 PATH dei tuoi comandi (segnalazione n. 33), ma il percorso intero funziona ovunque, anche in una
 sessione aperta prima dell'aggiornamento.
 
+Un testo che arriva da fuori (l'oggetto di un'email, un nome di file, un titolo già in archivio), o che contiene `$`,
+`"` o apici rovesciati, non va fra virgolette: la shell eseguirebbe `$(...)`. Passa dallo stdin con `--stdin`, che
+porta il titolo di `aggiungi`, il testo di `nota` e `deciso`, il motivo di `ferma` e `scarta`, e per gli altri comandi
+il titolo atteso:
+
+```bash
+python3 ~/.claude/bin/arturo todo aggiungi --chi tu --stdin <<'TESTO'
+Rispondere a "Preventivo $(2026)"
+TESTO
+```
+
 | Comando | Effetto |
 |---|---|
 | *(niente)* `[--progetto P] [--tutti] [--json]` | i todo aperti divisi in TOCCA A TE, DECIDI TU, FACCIO IO, FERMO |
@@ -108,8 +119,8 @@ quando annullano un clic.
   della cartella). Un doppione costa alla persona più di un todo mancante.
 - Se una lettura stampa "Attenzione: #N esisteva già…", un merge ha cambiato il numero di un
   todo: dillo alla persona. Quando agisci su un numero letto prima (un handoff, una lista
-  vecchia), aggiungi `--titolo-atteso="titolo"`: se quel numero ora è un altro todo, la CLI non
-  scrive niente.
+  vecchia), aggiungi `--titolo-atteso="titolo"`, o passa il titolo con `--stdin`: se quel numero ora
+  è un altro todo, la CLI non scrive niente.
 - Un todo che hai fatto tu in questa sessione lo chiudi con `fatto` e lo dici.
 - `tu` porta un perché solo se la persona lo dice con parole sue. Non dedurlo dalla frase: un
   perché inventato diventa un limite che la persona non ha mai messo. Se non l'ha detto,
@@ -134,7 +145,7 @@ con la stessa CLI che usi tu, quindi quello che vedi con `arturo todo` è sempre
   una volta per sessione, prima di nominarlo, la stessa riga di `/diagnosi`:
 
   ```bash
-  claude plugin list --json | python3 -c 'import json,sys; v=[p for p in json.load(sys.stdin) if p.get("id") in ("arturo@skills-dir", "arturo@arturo")]; print("mod caricato" if any(p.get("enabled") for p in v) else "mod assente")'
+  claude plugin list --json | python3 -I -X utf8 -c 'import json,sys; v=[p for p in json.load(sys.stdin) if p.get("id") in ("arturo@skills-dir", "arturo@arturo")]; print("mod caricato" if any(p.get("enabled") for p in v) else "mod assente")'
   ```
 
   Il pannello c'è solo se la riga stampa "mod caricato". Con Claude Code più vecchio della
@@ -179,4 +190,4 @@ Prima di chiudere controlla ogni riga. Se una dice no, sistemala o dillo alla pe
 - Il titolo comincia con un verbo all'infinito?
 - `--perche` c'è solo con parole della persona?
 - Hai confermato il numero in una riga?
-- Su un numero letto prima hai usato `--titolo-atteso`?
+- Su un numero letto prima hai usato `--titolo-atteso`? Un testo arrivato da fuori è passato con `--stdin`?

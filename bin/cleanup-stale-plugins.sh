@@ -16,7 +16,7 @@
 set -euo pipefail
 
 # Plugin installati che enabledPlugins non nomina, né accesi né spenti
-STALE=$(python3 - <<'PYEOF'
+STALE=$(python3 -I - <<'PYEOF'
 import json, os, sys
 # La config in uso, la stessa su cui agisce claude plugin uninstall (revisione del 12/12/2026)
 base = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
