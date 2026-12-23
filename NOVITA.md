@@ -25,6 +25,9 @@ passavano senza domanda:
   Claude approva da solo.
 - **Password dei progetti.** I file `.env` letti in un modo indiretto, e altri file che contengono chiavi.
 
+Altre due cose succedono da sole. Aprire un progetto ricevuto da altri non fa più partire i programmi scritti nella sua
+configurazione di git. E se un file che Claude legge contiene una frase scritta per dargli ordini, Claude riceve un avviso.
+
 **Il principio**: una protezione vale se per toglierla serve il tuo sì.
 
 **Da sapere**: non devi fare niente. Se usi spesso uno di questi file, vedrai qualche domanda in più: se è troppa, scrivi

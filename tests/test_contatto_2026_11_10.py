@@ -254,6 +254,23 @@ def test_ct09(repo: Path) -> None:
         server = re.search(rf"{chiave}: (\d+)", logica)
         locale = re.search(rf"{costante} = (\d+)", testo)
         assert server and locale and server.group(1) == locale.group(1), f"CT09 il tetto {chiave} non coincide"
+    # Le stesse risposte, un indirizzo per volta (23/12/2026, #7775): il client accettava indirizzi che il server scarta.
+    buone = ["a@b.it", "anna.rossi+arturo@posta.example.com", "niccolò@caffè.it", "x@xn--caff-8oa.it", "o'neil@a-b.co", "a@1.2.ab"]
+    cattive = ["", "a", "a@b", "a@b.c", "<a@b.it>", "a(b)@c.it", 'a"b@c.it', ".a@b.it", "a.@b.it", "a..b@c.it", "a@-b.it",
+               "a@b-.it", "a@b..it", "a@b.it.", "a@b.i-t-", "a@b_c.it", "a\u200b@b.it", "a@b\u200b.it", "a\u00ad@b.it", "a@b@c.it",
+               "a b@c.it", "a@b.it>", "a" * 65 + "@b.it", "a,b@c.it"]
+    codice = ("import json, sys; sys.path.insert(0, sys.argv[1]); import contatto; "
+              "print(json.dumps([contatto.email_valida(e) for e in json.loads(sys.argv[2])]))")
+    r = subprocess.run([sys.executable, "-c", codice, str(repo / "bin"), json.dumps(buone + cattive)], capture_output=True, text=True, timeout=60)
+    attese = [True] * len(buone) + [False] * len(cattive)
+    assert r.returncode == 0, f"CT09 il client non controlla come il server: {r.stderr[-200:]}"
+    diverse = [e for e, x, y in zip(buone + cattive, json.loads(r.stdout), attese) if x != y]
+    assert not diverse, f"CT09 il client giudica male {diverse}"
+    if shutil.which("node"):
+        js = (f"import({json.dumps((repo / 'server' / 'logica.js').as_uri())}).then(m => "
+              "console.log(JSON.stringify(JSON.parse(process.argv[1]).map(e => m.emailValida(e)))))")
+        n = subprocess.run(["node", "-e", js, json.dumps(buone + cattive)], capture_output=True, text=True, timeout=60)
+        assert n.returncode == 0 and json.loads(n.stdout) == attese, f"CT09 il server risponde diverso: {n.stdout[-300:]}{n.stderr[-200:]}"
 
 
 DOMANDA = "AGGIORNAMENTI PER EMAIL:"
