@@ -47,6 +47,28 @@
  "blogPost": [
   {
    "@type": "BlogPosting",
+   "headline": "I riquadri di Arturo si leggono meglio",
+   "datePublished": "2026-12-23",
+   "author": {
+    "@type": "Person",
+    "name": "Federico Nejrotti"
+   },
+   "url": "https://arturo.stellakamikaze.org/novita/#2026-12-23-i-riquadri-di-arturo-si-leggono-meglio",
+   "inLanguage": "it"
+  },
+  {
+   "@type": "BlogPosting",
+   "headline": "Aprire e chiudere una sessione costa circa la metà",
+   "datePublished": "2026-12-22",
+   "author": {
+    "@type": "Person",
+    "name": "Federico Nejrotti"
+   },
+   "url": "https://arturo.stellakamikaze.org/novita/#2026-12-22-aprire-e-chiudere-una-sessione-costa-circa-la-meta",
+   "inLanguage": "it"
+  },
+  {
+   "@type": "BlogPosting",
    "headline": "Un riquadro per le domande rimaste senza risposta",
    "datePublished": "2026-12-22",
    "author": {
@@ -4128,7 +4150,7 @@ ul,ol{margin:0;padding:0}
   <div class="dentro">
     <div class="testata__corpo">
       <h1 id="titolo">Novità di Arturo</h1>
-      <p>Cosa cambia a ogni aggiornamento, il principio dietro e cosa devi fare tu. La voce più recente sta in cima: l'ultima è del 22 dicembre 2026. Dentro Claude Code le stesse voci te le racconta <code>/novita</code>.</p>
+      <p>Cosa cambia a ogni aggiornamento, il principio dietro e cosa devi fare tu. La voce più recente sta in cima: l'ultima è del 23 dicembre 2026. Dentro Claude Code le stesse voci te le racconta <code>/novita</code>.</p>
       <div class="testata__vie">
         <a class="azione" href="#voci">Leggi le novità</a>
         <a class="azione azione--bordo" href="https://github.com/stellakamikaze/arturo/blob/main/NOVITA.md">NOVITA.md su GitHub</a>
@@ -4142,6 +4164,26 @@ ul,ol{margin:0;padding:0}
 <section class="sezione" aria-labelledby="titolo">
   <div class="dentro">
     <div class="voci" id="voci">
+
+      <article class="voce" id="2026-12-23-i-riquadri-di-arturo-si-leggono-meglio" aria-labelledby="t-2026-12-23-i-riquadri-di-arturo-si-leggono-meglio">
+        <p class="voce__data"><time datetime="2026-12-23">23 dicembre 2026</time></p>
+        <div class="voce__corpo">
+          <h2 id="t-2026-12-23-i-riquadri-di-arturo-si-leggono-meglio"><a href="#2026-12-23-i-riquadri-di-arturo-si-leggono-meglio">I riquadri di Arturo si leggono meglio</a></h2>
+          <p><strong>Cosa cambia</strong>: il pannello <code>/dafare</code> e il riquadro delle domande hanno righe più corte, anche in una finestra larga, e uno spazio vuoto fra una voce e l'altra. <code>/dafare</code> segue i colori del tuo terminale, chiaro o scuro: prima aveva sempre il fondo bianco, e in un terminale scuro i tasti da premere quasi non si vedevano. Nel pannello delle domande la frase che ti chiede qualcosa sta da sola, in grassetto.</p>
+          <p><strong>Il principio</strong>: un testo che chiede una risposta deve potersi leggere senza fatica.</p>
+          <p><strong>Da sapere</strong>: non devi fare niente. Se avevi scelto i colori del pannello in <code>aspetto.json</code>, restano i tuoi. Senza un fondo scelto da te, il pannello prende quello del terminale.</p>
+        </div>
+      </article>
+
+      <article class="voce" id="2026-12-22-aprire-e-chiudere-una-sessione-costa-circa-la-meta" aria-labelledby="t-2026-12-22-aprire-e-chiudere-una-sessione-costa-circa-la-meta">
+        <p class="voce__data"><time datetime="2026-12-22">22 dicembre 2026</time></p>
+        <div class="voce__corpo">
+          <h2 id="t-2026-12-22-aprire-e-chiudere-una-sessione-costa-circa-la-meta"><a href="#2026-12-22-aprire-e-chiudere-una-sessione-costa-circa-la-meta">Aprire e chiudere una sessione costa circa la metà</a></h2>
+          <p><strong>Cosa cambia</strong>: <code>/inizio</code> e <code>/fine</code> fanno le stesse cose di prima con meno passaggi. Prima Claude lanciava una ventina di comandi, uno dopo l'altro, e a ogni comando rileggeva tutta la conversazione. Ora <code>/inizio</code> ne lancia uno e <code>/fine</code> due. In una prova di due giornate di lavoro l'apertura costa circa la metà e la chiusura circa il 40% in meno, con gli stessi risultati.</p>
+          <p><strong>Il principio</strong>: ciò che non chiede un giudizio lo fa uno script. Claude decide che cosa salvare, che cosa ricordare e che cosa resta da fare.</p>
+          <p><strong>Da sapere</strong>: non devi cambiare niente. Le istruzioni per i casi rari (un'altra sessione aperta, una cartella che non è ancora un progetto) arrivano a Claude solo quando capitano. L'avviso sulle sessioni aperte vede quelle di questo computer. Se in una cartella nuova avevi detto "ricordami di…", <code>/fine</code> ora vede anche quei todo e può metterli sotto il progetto. Le decisioni che Claude Code ha già annotato da solo sul progetto non vengono più riscritte nella scheda, salvo quando lavori allo stesso progetto da due computer: quelle note restano sul computer dove nascono, la scheda ti segue.</p>
+        </div>
+      </article>
 
       <article class="voce" id="2026-12-22-un-riquadro-per-le-domande-rimaste-senza-risposta" aria-labelledby="t-2026-12-22-un-riquadro-per-le-domande-rimaste-senza-risposta">
         <p class="voce__data"><time datetime="2026-12-22">22 dicembre 2026</time></p>

@@ -818,7 +818,7 @@ URL: https://arturo.stellakamikaze.org/privacy/
 
 # Cosa raccoglie il sito, e cosa Arturo
 
-Tre cose diverse, che qui stanno separate: il sito che stai leggendo, il modulo di feedback, e Arturo quando gira sul tuo computer, con le sue segnalazioni. Per ognuna: cosa esce, dove va, per quanto resta e come la spegni.
+Quattro cose diverse, che qui stanno separate: il sito che stai leggendo, il modulo di feedback, Arturo quando gira sul tuo computer, con le sue segnalazioni, e Volta, la sua finestra. Per ognuna: cosa esce, dove va, per quanto resta e come la spegni.
 
 ## Un cookie solo
 
@@ -987,6 +987,32 @@ Arturo ti chiede se vuoi sapere per email cosa cambia. Se dici sì, il tuo indir
 
 La base giuridica è il tuo consenso (art. 6, par. 1, lett. a GDPR), separato dagli altri. Il dettaglio sta nella [pagina privacy del repository](https://github.com/stellakamikaze/arturo/blob/main/docs/privacy.md#come-partono-gli-aggiornamenti-per-email).
 
+## Volta, la finestra di Arturo
+
+Volta ha dati d'uso suoi e una domanda sua: senza il tuo sì non registra e non manda niente.
+
+Volta si può usare anche senza Arturo. I suoi dati servono a sapere quante persone la usano, quante lo fanno senza Arturo e quali parti usano. Il sì che hai dato ad Arturo non vale per Volta, e viceversa.
+
+Volta te lo chiede una volta sola, con un avviso che apre una finestra. Se non rispondi vale il no, e con un no Volta funziona allo stesso modo. Cambi idea quando vuoi da Impostazioni, alla voce "Dati d'uso".
+
+Dopo il tuo sì parte un riassunto per ogni giorno finito in cui l'hai usata. Contiene:
+
+- **Un id casuale**, creato dopo il tuo sì. È diverso da quello di Arturo, e il server non unisce i due.
+- **Il giorno**, mai l'ora, e la versione del testo a cui hai detto sì.
+- **Le versioni** dell'app e del mod, cioè la parte di Volta che si aggiorna da sola, e il sistema: macOS, Windows, Linux o altro.
+- **Se su questo computer c'è Arturo** e se manda i suoi dati d'uso, per non contare due volte chi usa tutti e due.
+- **Quanti gesti hai fatto** in Volta quel giorno, in fasce, e quali parti hai usato, da un elenco di dodici.
+
+Non escono mai: i testi, i nomi di progetti, sessioni, file o computer, e i percorsi.
+
+Li riceve solo Cloudflare, che ospita il server, e restano 12 mesi. Chi mantiene Volta legge i conteggi in una sua pagina privata, dove un sistema o una parte con meno di 5 installazioni non esce per nome. L'id resta lo stesso finché non spegni, e chi mantiene Volta può sapere chi sei se ti conosce: per questo non sono dati anonimi.
+
+- **Per vedere cosa parte** c'è "Fammi vedere cosa parte", nella stessa finestra, anche prima di rispondere.
+- **Per spegnere** c'è "Spegni e cancella i dati": ferma l'invio e cancella dal server i giorni già arrivati. Premilo anche prima di disinstallare Volta, perché senza l'id nessuno può più trovarli, e restano fino alla scadenza dei 12 mesi.
+- **Con una variabile:** `VOLTA_TELEMETRIA=0` o `DO_NOT_TRACK=1` fermano tutto, anche dopo un sì. Un'app aperta dal Dock non legge le variabili del terminale: lì vale la tua risposta.
+
+La base giuridica è il tuo consenso (art. 6, par. 1, lett. a GDPR), separato da quello per Arturo. Il dettaglio, voce per voce, sta nella [pagina privacy del repository](https://github.com/stellakamikaze/arturo/blob/main/docs/privacy.md#volta).
+
 ## Le copie fuori dal database
 
 Gli avvisi che arrivano a Federico restano su Telegram, in Gmail e nel suo elenco dei task.
@@ -1013,11 +1039,11 @@ Che cosa arriva su Gmail e su Telegram lo dice la voce [Le copie fuori dal datab
 
 Per vedere o far cancellare i tuoi dati, scrivi a Federico.
 
-Arturo è un progetto di Federico Nejrotti, che è il titolare del trattamento dei dati di questa pagina. Hai il diritto di vedere i tuoi dati, di farli correggere o cancellare, di chiederne la limitazione e di opporti al loro uso. Per sapere cosa c'è su di te, o per far cancellare un messaggio, il nome e l'email che hai dato per le segnalazioni, per gli aggiornamenti o per la tua installazione, gli eventi della tua installazione o una delle copie fuori dal database, scrivi a [federico@stellakamikaze.org](mailto:federico@stellakamikaze.org). Per gli eventi di Arturo serve l'id che ti mostra `arturo telemetria mostra`, per una segnalazione il suo numero.
+Arturo è un progetto di Federico Nejrotti, che è il titolare del trattamento dei dati di questa pagina. Hai il diritto di vedere i tuoi dati, di farli correggere o cancellare, di chiederne la limitazione e di opporti al loro uso. Per sapere cosa c'è su di te, o per far cancellare un messaggio, il nome e l'email che hai dato per le segnalazioni, per gli aggiornamenti o per la tua installazione, gli eventi della tua installazione o una delle copie fuori dal database, scrivi a [federico@stellakamikaze.org](mailto:federico@stellakamikaze.org). Per gli eventi di Arturo serve l'id che ti mostra `arturo telemetria mostra`, per i dati di Volta quello che ti mostra Volta, per una segnalazione il suo numero.
 
 Se la risposta non ti basta, puoi rivolgerti al Garante per la protezione dei dati personali ([garanteprivacy.it](https://www.garanteprivacy.it/)).
 
-Pagina aggiornata il 22 dicembre 2026. Se cambia cosa esce, cambia anche questa pagina, e Arturo te lo dice alla prima sessione.
+Pagina aggiornata il 23 dicembre 2026. Se cambia cosa esce, cambia anche questa pagina, e Arturo te lo dice alla prima sessione.
 
 ---
 
