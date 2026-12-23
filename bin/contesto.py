@@ -95,12 +95,12 @@ def handoff_dir() -> Path:
 
 def git(cartella: Path, *argomenti: str) -> str:
     try:
-        r = subprocess.run(["git", "-c", "core.fsmonitor=false", "-C", str(cartella), *argomenti],
+        r = subprocess.run(cp.comando_git(cartella, *argomenti),
                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15,
                            env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"})
     except (OSError, subprocess.SubprocessError):
         return ""
-    return r.stdout.rstrip("\n") if r.returncode == 0 else ""
+    return cp.senza_controlli(r.stdout.rstrip("\n")) if r.returncode == 0 else ""
 
 
 def cima_git(cartella: Path) -> Path | None:

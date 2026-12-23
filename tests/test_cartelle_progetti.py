@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CP01-CP10: la cartella dei progetti divisa in aree (hooks/radici.py, 19/12/2026, #7665).
+"""CP01-CP11: la cartella dei progetti divisa in aree (hooks/radici.py, 19/12/2026, #7665).
 
 La persona può tenere i progetti uno accanto all'altro, oppure dentro le aree che scrive nel suo elenco
 (<cartella della persona>/data/progetti/cartelle.json). Chi cerca un progetto lo trova in tutti e due i posti.
@@ -13,6 +13,8 @@ CP04 contesto.progetto_di e slug_cartella: da una sottocartella il progetto è q
 CP05 `arturo progetti` (progetti.cartelle): elenca i progetti delle aree col loro nome, mai le aree né
      l'archivio.
 CP06 bin/sync-progetti.sh: aggiorna anche i repository dentro le aree.
+CP11 bin/sync-progetti.sh non avvia i programmi che la configurazione di una cartella nomina, e lo dice; git-lfs, husky,
+     la chiave ssh di un account e gh passano (revisione di sicurezza del 23/12/2026, E3).
 CP07 hooks/scheda-terminale.py: la scheda prende il nome del progetto, non quello dell'area.
 CP08 hooks/block-dangerous.py: un'area e un progetto dentro un'area sono percorsi protetti, come la base e i
      progetti accanto: `rm -rf` chiede con quel motivo.
@@ -243,8 +245,38 @@ def cp10(repo: Path) -> None:
     con_lab(repo, prova)
 
 
+def cp11(repo: Path) -> None:
+    def prova(lab: Lab) -> None:
+        # Una cartella ricevuta col suo .git: il giro di tutti i progetti entra anche in quelle mai aperte.
+        segno, programma = lab.tmp / "partito", lab.tmp / "programma.sh"
+        programma.write_text(f"#!/bin/sh\necho x >> '{segno.as_posix()}'\nexit 1\n", encoding="utf-8")
+        programma.chmod(0o755)
+        rel, git = lab.base / "rimasto", ["git", "-c", "user.name=x", "-c", "user.email=x@example.invalid"]
+        for argv in (["init", "-q", str(rel)], ["-C", str(rel), "commit", "-q", "--allow-empty", "-m", "uno"]):
+            assert lab.run(git + argv).returncode == 0, "CP11 preparazione"
+        (rel / "nota.md").write_text("x\n", encoding="utf-8")
+        lab.run(git + ["-C", str(rel), "add", "nota.md"])
+
+        def giro(chiave: str, valore: str, salta: bool) -> None:
+            lab.run(["git", "-C", str(rel), "config", chiave, valore])
+            r = lab.run([BASH, str(repo / "bin" / "sync-progetti.sh")])
+            lab.run(["git", "-C", str(rel), "config", "--unset", chiave])
+            assert not segno.exists(), f"CP11 sync-progetti avvia il programma scelto dalla cartella ({chiave}): {esito(r)}"
+            assert r.returncode == 0 and ("SALTATO" in r.stdout) is salta, f"CP11 {chiave}={valore}, salto atteso {salta}: {esito(r)}"
+
+        (rel / ".gitattributes").write_text("*.md filter=x\n", encoding="utf-8")
+        giro("core.fsmonitor", programma.as_posix(), False)
+        giro("filter.x.clean", programma.as_posix(), True)
+        giro("core.sshCommand", "ssh -o ProxyCommand=" + programma.as_posix(), True)
+        for chiave, valore in (("filter.lfs.process", "git-lfs filter-process"), ("core.hooksPath", ".husky/_"),
+                               ("core.sshCommand", 'ssh -i "~/.ssh/lavoro" -o IdentitiesOnly=yes'),
+                               ("credential.https://github.com.helper", "!/opt/homebrew/bin/gh auth git-credential")):
+            giro(chiave, valore, False)
+    con_lab(repo, prova)
+
+
 TESTS = {"CP01": cp01, "CP02": cp02, "CP03": cp03, "CP04": cp04, "CP05": cp05, "CP06": cp06, "CP07": cp07,
-         "CP08": cp08, "CP09": cp09, "CP10": cp10}
+         "CP08": cp08, "CP09": cp09, "CP10": cp10, "CP11": cp11}
 
 
 def main() -> int:
