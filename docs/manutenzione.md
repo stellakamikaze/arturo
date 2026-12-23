@@ -58,8 +58,14 @@ Lo script di firma di chi rilascia cerca sul commit l'ultima run "gate rilascio"
 **Il server prima del client** (dal 23/11/2026, revisione del 22/11, A4). Lo stesso script legge la versione del
 Worker in `GET /` (`Versione del server: <sha>`, la var `VERSIONE_SERVER` che il deploy prende da
 `server/versione.sh`). Se il rilascio porta un `server/` diverso da quello del Worker, e non già contenuto in
-quello, si ferma prima della chiave: prima le migrazioni (`wrangler d1 migrations apply`) e il deploy, poi la firma.
+quello, si ferma prima della chiave: prima il server, poi la firma del rilascio.
 Si ferma anche con un Worker che non dice la versione o gira un commit che il repository non ha.
+
+**Il server esce da un tag firmato** (dal 23/12/2026, #7774). Dopo l'unione in `dev` di una PR che tocca `server/`, e col gate
+verde, chi mantiene Arturo firma un tag `server-<versione>` con la chiave dei rilasci. `<versione>` è quella di
+`server/versione.sh`. Lo script che pubblica controlla la firma e che il tag discenda dal server in linea, poi applica le
+migrazioni e fa il deploy. Prima pubblicava la punta di `dev`: chi aveva un token di GitHub metteva il suo codice sul server in
+15 minuti. È un tag a parte perché il rilascio vuole il server già in linea.
 
 **Mentre si lavora** (dal 16/12/2026). Sul proprio computer si lancia solo il banco del componente toccato
 (`python3 tests/test_<cosa>.py --repo .`, e `--avvelena` se cambia il banco). Il giro `--toccati` lo fa la CI al push su
@@ -226,7 +232,9 @@ Una modifica è pronta per il rilascio quando passano tutte e quattro le cose:
    SHA=$(git -C ../arturo-plugin rev-parse HEAD)
    git worktree add ../arturo-catalogo catalogo    # la prima volta: --orphan -b catalogo, come sopra
    python3 bin/impacchetta.py --catalogo ../arturo-catalogo --tag "plugin-$V" --sha "$SHA"   # più la grafica, sotto
-   git -C ../arturo-catalogo commit -am "catalogo: plugin-$V"
+   git -C ../arturo-catalogo -c gpg.format=ssh -c user.signingkey="$CHIAVE" commit -S -am "catalogo: plugin-$V"
+   git -C ../arturo-catalogo -c gpg.format=ssh -c gpg.ssh.allowedSignersFile="$PWD/firme/rilasci.allowed_signers" \
+     verify-commit HEAD   # senza la firma ogni Arturo dà "possibile compromissione" (#7774)
    python3 bin/impacchetta.py --verifica ../arturo-plugin --firmato && git push origin plugin "plugin-$V" catalogo
    ```
 

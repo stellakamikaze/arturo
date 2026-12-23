@@ -13,6 +13,43 @@ modo di lavorare.
 
 ---
 
+## 2026-12-23 — Gli aggiornamenti per email partono dopo una conferma
+
+**Cosa cambia**: quando chiedi di ricevere gli aggiornamenti di Arturo per email, ti arriva prima un messaggio con un link.
+L'iscrizione vale da quando premi il pulsante nella pagina che si apre. Se non confermi, dopo 30 giorni il tuo indirizzo
+viene cancellato.
+
+Se ti sei iscritto da più computer, `arturo contatto aggiornamenti no` toglie solo l'iscrizione del computer che stai usando.
+Il link in fondo a ogni email le toglie tutte.
+
+**Il principio**: un indirizzo lo conferma chi legge quella casella. Prima bastava conoscerlo per iscrivere o togliere un altro.
+
+**Da sapere**: se ricevi già gli aggiornamenti non devi fare niente.
+
+## 2026-12-23 — Arturo chiede prima che qualcosa lo spenga o parta da solo
+
+**Cosa cambia**: è la seconda parte della revisione di sicurezza. Claude ti chiede il permesso in sei casi che prima
+passavano senza domanda:
+
+- **Spegnere Arturo.** Un comando che toglie Arturo, spegne la sua sandbox o apre Claude Code senza le sue protezioni.
+- **File che partono da soli.** La configurazione di ssh, altri file del terminale, i collegamenti che un progetto avvia
+  insieme a Claude Code e i tuoi script nella cartella `personale`.
+- **Impostazioni di un progetto.** Quelle che cambiano quali programmi partono, dove vanno le richieste di Claude o cosa
+  Claude approva da solo.
+- **Password dei progetti.** I file `.env` letti in un modo indiretto, e altri file che contengono chiavi.
+- **Permessi nuovi.** Quando Claude aggiunge un permesso dicendo che l'hai chiesto tu.
+- **Pagine web.** Claude non le apre più sempre senza controllo: un indirizzo può portare fuori una parte dei tuoi testi. Nella
+  modalità automatica decide il suo controllo, nelle altre vedrai la domanda.
+
+Altre tre cose succedono da sole. Arturo controlla la firma anche sull'elenco da cui Claude Code prende la versione da
+installare: se non è di chi lo mantiene, Claude Code non lo riceve. Aprire un progetto ricevuto da altri non fa più partire
+i programmi scritti nella sua configurazione di git. E se un file che Claude legge contiene una frase scritta per dargli ordini, Claude riceve un avviso.
+
+**Il principio**: una protezione vale se per toglierla serve il tuo sì.
+
+**Da sapere**: non devi fare niente. Se usi spesso uno di questi file, vedrai qualche domanda in più: se è troppa, scrivi
+`/segnala`.
+
 ## 2026-12-23 — Una revisione di sicurezza di tutto Arturo
 
 **Cosa cambia**: abbiamo riletto Arturo cercando i punti in cui un file, una pagina o un progetto di qualcun altro potevano

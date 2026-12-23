@@ -509,10 +509,10 @@ def installa_plugin(orsa: Path, cartella: Path) -> Path:
     fiducia = _modulo("fiducia_migra", radice_arturo() / "hooks" / "fiducia.py")
     if not (leggi_json(orsa / "plugins" / "known_marketplaces.json").get(MERCATO)):
         # Il catalogo si legge prima di darlo a Claude Code, come in aggiornamenti.aggiorna_catalogo (23/12/2026).
-        dati, errore = aggiornamenti.catalogo_in_arrivo(sorgente_catalogo())
+        dati, errore, estranea = aggiornamenti.catalogo_in_arrivo(sorgente_catalogo(), orsa)
         if errore:
             raise Ferma(f"il catalogo di Arturo non si aggiunge ({errore})")
-        estranea = aggiornamenti.catalogo_estraneo(dati) if dati else ""
+        estranea = estranea or (aggiornamenti.catalogo_estraneo(dati) if dati else "")
         if estranea:
             raise Ferma(f"possibile compromissione: {estranea}. Segnala a chi mantiene Arturo", 3)
         aggiunto = _claude("marketplace", "add", catalogo(), timeout=300)
