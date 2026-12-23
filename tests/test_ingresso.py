@@ -16,12 +16,15 @@ IG06 col plugin, i commit di un'altra macchina che qui mancano si dicono, col co
 IG07 un repository sulla HOME (dotfiles) non è quello di ~/.claude: niente fetch, il segno della sessione nasce, e un
      rebase lasciato a metà lì non è un guasto della config.
 IG08 un settings.json col BOM di Windows si legge e si modifica; uno rotto dice riga e colonna in italiano.
+IG09 /setup installa Node solo se l'impronta del file è quella di SHASUMS256.txt (23/12/2026): con un file diverso, o senza
+     la sua riga, non mette niente in ~/.local e lo dice.
 
 Con --baseline-ref REF gli stessi casi girano sul codice di REF: devono essere rossi tutti.
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -31,6 +34,9 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from salti_windows import dichiara  # noqa: E402
 
 BASH = shutil.which("bash") or "bash"
 GIT = shutil.which("git") or "git"
@@ -238,7 +244,47 @@ def ig08(c: Casa) -> str:
     return "" if all(prove.values()) else f"{[k for k, v in prove.items() if not v]} {(applica.stderr + rotto.stderr)[-200:]!r}"
 
 
-CASI = {"IG01": ig01, "IG02": ig02, "IG03": ig03, "IG04": ig04, "IG05": ig05, "IG06": ig06, "IG07": ig07, "IG08": ig08}
+CURL_FINTO = r"""#!/bin/sh
+# curl finto: serve i file di $NODE_FINTO al posto di nodejs.org.
+for a; do case "$a" in https://*) u=$a ;; esac; done
+while [ $# -gt 0 ]; do [ "$1" = -o ] && { exec cp "$NODE_FINTO/${u##*/}" "$2"; }; shift; done
+exec cat "$NODE_FINTO/${u##*/}"
+"""
+
+
+def ig09(c: Casa) -> str:
+    if os.name == "nt":  # il blocco vale solo per macOS: su Windows Node arriva da winget
+        dichiara("IG09", "il blocco di /setup che scarica Node vale solo per macOS")
+        return ""
+    testo = (c.pacchetto / "skills" / "setup" / "SKILL.md").read_text(encoding="utf-8")
+    blocco = next((b for b in re.findall(r"^ *```bash\n(.*?)^ *```", testo, re.M | re.S) if "nodejs.org/dist/index.json" in b), "")
+    finto, servito = c.home / "bin", c.home / "servito"
+    finto.mkdir()
+    (finto / "curl").write_text(CURL_FINTO, encoding="utf-8")
+    (finto / "uname").write_text("#!/bin/sh\necho arm64\n", encoding="utf-8")
+    for f in finto.iterdir():
+        f.chmod(0o755)
+    nome = "node-v22.0.0-darwin-arm64"
+    (servito / nome / "bin").mkdir(parents=True)
+    for b in ("node", "npm", "npx"):
+        (servito / nome / "bin" / b).write_text("#!/bin/sh\n", encoding="utf-8")
+    subprocess.run(["tar", "-czf", str(servito / f"{nome}.tar.gz"), "-C", str(servito), nome], check=True)
+    (servito / "index.json").write_text('[{"version": "v23.0.0", "lts": false}, {"version": "v22.0.0", "lts": "X"}]')
+    vera = hashlib.sha256((servito / f"{nome}.tar.gz").read_bytes()).hexdigest()
+    env = {**c.env, "NODE_FINTO": str(servito), "PATH": f"{finto}:{c.env['PATH']}"}
+    nodo, motivi = c.home / ".local" / "bin" / "node", []
+    for caso, impronte, atteso in (("impronta diversa", f"{'0' * 64}  {nome}.tar.gz\n", False),
+                                   ("riga assente", f"{vera}  {nome}.tar.xz\n", False),
+                                   ("impronta giusta", f"{'0' * 64}  altro.tar.gz\n{vera}  {nome}.tar.gz\n", True)):
+        (servito / "SHASUMS256.txt").write_text(impronte)
+        p = lancia([BASH, "-c", blocco], env)
+        if nodo.exists() != atteso or (c.home / ".local" / nome).exists() != atteso \
+                or ("NODE NON INSTALLATO" in p.stdout) == atteso:
+            motivi.append(f"{caso}: installato {nodo.exists()}, {(p.stdout + p.stderr)[-200:]!r}")
+    return "; ".join(motivi)
+
+
+CASI = {"IG01": ig01, "IG02": ig02, "IG03": ig03, "IG04": ig04, "IG05": ig05, "IG06": ig06, "IG07": ig07, "IG08": ig08, "IG09": ig09}
 
 
 def prova(repo: Path, solo=None) -> dict:
