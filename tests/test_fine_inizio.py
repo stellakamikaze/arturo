@@ -470,6 +470,12 @@ def test_f03(repo: Path) -> None:
             for nome, giorni in ((sorted(p.name for p in cartella.iterdir())[0], 31),
                                  (sorted(p.name for p in cartella.iterdir())[1], 29)):
                 os.utime(str(cartella / nome), (adesso - giorni * 86400, adesso - giorni * 86400))
+        # Riscritto fra il dry-run e --applica, senza toccare il titolo: resta (#7760).
+        os.utime(str(primo), (time.time() + 60, time.time() + 60))
+        r = lancia("libro", "--applica")
+        assert primo.exists() and "riscritto dopo il dry-run" in r.stdout, f"F03 esce un testo che nessuno ha letto: {r.stdout}"
+        os.utime(str(primo), (adesso - 3600, adesso - 3600))
+        lancia("libro")
         r = lancia("libro", "--applica")
         assert r.returncode == 0 and not (radice / "libro" / f"HANDOFF_{date[0]}.md").exists(), \
             f"F03 --applica non toglie il file in uscita: {r.stdout} {r.stderr}"

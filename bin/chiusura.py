@@ -226,12 +226,13 @@ def gia_annotato(lavoro: Path, slug: str, precedenti: list) -> list:
     note = note_native(dove) if dove else []
     if scelta:
         ieri = dt.datetime.now().timestamp() - 86400
-        note = [f for f in note if f.stat().st_mtime >= ieri]
+        # lì ci sono anche le schede, scritte da /fine: non sono fatti annotati da Claude Code
+        note = [f for f in note if f.stat().st_mtime >= ieri and not f.name.startswith("progetto-")]
     if not note:
         return []
-    # ~/.claude si salva in git e arriva sugli altri computer, tranne projects/. Di una cartella scelta altrove non si sa: vale
-    # come una che non viaggia, perché un fatto scritto due volte costa meno di uno perso (#7760).
-    viaggia = scelta and dentro(str(dove), radice_orsa()) and not dentro(str(dove), radice_orsa() / "projects")
+    # Sugli altri computer arriva solo ciò che la coda di /fine salva (PRIVATI di bin/fine-coda.py). Di una cartella scelta
+    # altrove non si sa: vale come una che non viaggia, perché un fatto scritto due volte costa meno di uno perso (#7760).
+    viaggia = scelta and any(dentro(str(dove), radice_orsa() / c) for c in ("data/memory", "personale"))
     mm = cx.memoria()
     voci = []
     for f in note[:MAX_NOTE]:

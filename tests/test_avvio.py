@@ -250,7 +250,9 @@ def test_av09(lab: Lab) -> None:
     dove = lab.cl / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(lab.libro.resolve())) / "memory"
     lab.scrivi(dove / "MEMORY.md", "- INDICE\n")
     lab.scrivi(dove / "titolo.md", "---\nname: titolo\ndescription: INTESTAZIONE\n---\n\nIl titolo resta NOTA-NATIVA.\n")
+    lab.scrivi(dove / "progetto-scadenze.md", "---\nname: progetto-scadenze\n---\n\nSi consegna a maggio, NOTA-DI-PROGETTO.\n")
     out = lab.avvio("libro", codice="AV09")
+    assert "NOTA-DI-PROGETTO" in out, "AV09 una nota di Claude Code col nome progetto-* si perde (#7760)"
     assert "- titolo: Il titolo resta NOTA-NATIVA." in out, f"AV09 gli appunti di Claude Code non escono: {out[-500:]}"
     assert "INTESTAZIONE" not in out and "INDICE" not in out, "AV09 escono anche l'indice o le intestazioni, che sono già in contesto"
 
@@ -305,7 +307,7 @@ VELENI = (
     ("AV06", "bin/avvio.py", '"pull", "--ff-only", "--quiet"', '"pull", "--no-rebase", "--no-edit", "--quiet"'),
     ("AV07", "bin/avvio.py", "senza_task_noti(f.read_text", "str(f.read_text"),
     ("AV08", "commands/inizio.md", "## FASE 3", "caso raro\n" * 600 + "## FASE 3"),
-    ("AV09", "bin/avvio.py", 'if f.name != "MEMORY.md"', "if f.name"),
+    ("AV09", "hooks/melchior_match.py", 'EXCLUDE = {"MEMORY.md", "index.md"}', 'EXCLUDE = {"index.md"}'),
     ("AV10", "bin/avvio.py", "ts.oggi().weekday() == 0 and not rotazione", "not rotazione"),
     ("AV11", "bin/avvio.py", "if codice == 0 and len(righe) == 2:", "if False:"),
 )

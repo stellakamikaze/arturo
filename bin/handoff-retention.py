@@ -182,6 +182,15 @@ def main(argv=None):
             if h["rel"] not in letti:
                 print(f"RESTA {h['rel']} (filone {k}): oltre il keep, ma il dry-run non l'ha mostrato")
         uscita = [(k, h) for k, h in uscita if h["rel"] in letti]
+        # Riscritto dopo il dry-run: nessuno ha letto quel testo, e resta (#7760).
+        try:
+            letto_il = elenco.stat().st_mtime if elenco else 0
+        except OSError:
+            letto_il = 0
+        for k, h in uscita:
+            if os.path.getmtime(radice / h["rel"]) > letto_il:
+                print(f"RESTA {h['rel']} (filone {k}): riscritto dopo il dry-run")
+        uscita = [(k, h) for k, h in uscita if os.path.getmtime(radice / h["rel"]) <= letto_il]
     elif elenco is None:
         print("AVVISO: manca CLAUDE_CODE_SESSION_ID: elenco del dry-run non scritto, --applica non sposterà "
               "niente. Passa --elenco PATH.", file=sys.stderr)

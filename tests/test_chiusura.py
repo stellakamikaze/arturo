@@ -363,10 +363,12 @@ def test_ch12(lab: Lab) -> None:
     assert "NOTA-DI-OGGI" in out and "NOTA-VECCHIA" not in out and "MAREA" not in out, f"CH12 cartella scelta: {out!r}"
     assert "NOTA-IN-SOTTOCARTELLA" in out and "INDICE-A-MANO" not in out and "SCHEDA-DEL-LIBRO" not in out, f"CH12 sottocartelle: {out!r}"
     assert anche in out and manca not in out, f"CH12 una cartella fuori da ~/.claude non viaggia: {out!r}"
-    lab.scrivi(lab.cl / "note-mie" / "fresca.md", "---\nname: fresca\ndescription: NOTA-DI-OGGI\n---\nx\n")
-    lab.scrivi(impostazioni, json.dumps({"autoMemoryDirectory": "~/.claude/note-mie"}))
-    out = note()
-    assert "NOTA-DI-OGGI" in out and manca in out and anche not in out, f"CH12 dentro ~/.claude le note viaggiano: {out!r}"
+    for cartella, viaggia in (("note-mie", False), ("data/memory", True), ("personale/note", True)):
+        lab.scrivi(lab.cl / cartella / "fresca.md", "---\nname: fresca\ndescription: NOTA-DI-OGGI\n---\nx\n")
+        lab.scrivi(impostazioni, json.dumps({"autoMemoryDirectory": f"~/.claude/{cartella}"}))
+        out = note()
+        assert "NOTA-DI-OGGI" in out and (manca in out) is viaggia and (anche in out) is not viaggia, \
+            f"CH12 ~/.claude/{cartella}, che la coda di /fine {'salva' if viaggia else 'non salva'}: {out!r}"
 
 
 CASI = {"CH01": test_ch01, "CH02": test_ch02, "CH03": test_ch03, "CH04": test_ch04, "CH05": test_ch05, "CH06": test_ch06,
