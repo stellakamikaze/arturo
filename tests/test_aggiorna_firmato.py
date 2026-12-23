@@ -296,11 +296,12 @@ def test_af08(repo: Path) -> None:
         lab.tagga("v2026-02-01")
         lab.pubblica()
         # Dopo la firma: un ssh-keygen prima della 8.2, senza -Y, come il macOS di sistema fino a Big Sur.
-        vecchio = lab.base / "ssh-keygen-vecchio"
+        # Sta davanti nel PATH: gpg.ssh.program della config non decide più chi verifica (23/12/2026).
+        vecchio = lab.base / "vecchio" / "ssh-keygen"
+        vecchio.parent.mkdir()
         vecchio.write_text("#!/bin/sh\necho 'unknown option -- Y' >&2\nexit 1\n", encoding="utf-8")
         vecchio.chmod(0o755)
-        with open(lab.base / "gitconfig", "a", encoding="utf-8") as f:
-            f.write(f"[gpg \"ssh\"]\n\tprogram = {vecchio.as_posix()}\n")
+        lab.env["PATH"] = f"{vecchio.parent}{os.pathsep}{lab.env['PATH']}"
         lab.git(lab.utente, "fetch", "-q", "--tags", "origin", "main")
         r = firmato(lab)
         assert r.returncode == 4 and "FIRMA NON VERIFICABILE" in r.stderr and "COMPROMISSIONE" not in r.stderr, \

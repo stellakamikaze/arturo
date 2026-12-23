@@ -41,6 +41,9 @@ RADICI = ("agents", "bin", "commands", "docs", "firme", "hooks", "output-styles"
 # Solo il punto va protetto: il trattino fuori da [] non ha un senso speciale, e così la regex resta
 # uguale, lettera per lettera, a quelle di bin/telemetria.py e server/logica.js.
 FILE = re.compile(r"^(?!.*\.\.)((" + "|".join(r.replace(".", r"\.") for r in RADICI) + r")/[A-Za-z0-9_./-]{1,70}|[A-Za-z0-9_.-]{1,40})$")
+# Un percorso che si può stampare anche se non ha la forma di FILE. Alla telemetria arriva come file:altro.
+SICURO = re.compile(r"^[A-Za-z0-9_./-]{1,100}$")
+STRANO = "un file col nome che non si può mostrare"
 HOOK = re.compile(r"hooks/([a-z0-9_.-]{1,60})")
 # Le guardie e i moduli che le guidano: una modifica locale cambia quanto proteggono, e gli
 # aggiornamenti non la correggono più (16/10/2026, task #3471 dal ciclo del lunedì).
@@ -180,10 +183,12 @@ def rileva_plugin(codice: Path, orsa: Path) -> dict:
     # dal pannello /plugin con una chiave nuova deve portarla nell'ancora.
     if controllo["firma"] == "ok" and (not fiducia.ancora(orsa).is_file() or installata(codice, orsa)):
         fiducia.fissa_ancora(codice, orsa)
-    file = sorted(set(controllo["cambiati"]) | set(controllo["mancano"]) | {
-        p for p in controllo["in_piu"] if p.startswith(("hooks/", "bin/", "skills/", "agents/", "shared/"))})
+    # Ogni file in più conta, anche fuori dalle cartelle di Arturo: .mcp.json, commands/ e monitors/ Claude Code li
+    # carica dalla copia (23/12/2026). Un nome fuori forma non esce: la riga la legge Claude.
+    file = sorted({f if FILE.match(f) or SICURO.match(f) else STRANO
+                   for f in {*controllo["cambiati"], *controllo["mancano"], *controllo["in_piu"]}})
     impostazioni = [leggi_json(orsa / n) for n in ("settings.json", "settings.local.json")]
-    esito = {"file": [f for f in file if FILE.match(f)][:MASSIMO],
+    esito = {"file": file[:MASSIMO],
              "hook": ["tutti"] if any(i.get("disableAllHooks") for i in impostazioni) else [],
              "config": [], "base": controllo["firma"], "di_arturo": frozenset(fiducia.leggi_manifest(codice) or ()),
              "plugin": controllo}

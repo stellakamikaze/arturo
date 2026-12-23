@@ -30,23 +30,51 @@ FIRMA = ".claude-plugin/MANIFEST.sig"
 SPAZIO = "arturo-manifest"
 FIRMATARI = "firme/rilasci.allowed_signers"
 TESTA = "# MANIFEST di Arturo: sha256 e percorso di ogni file del pacchetto"
-# Cosa non entra nel MANIFEST: la firma stessa, la cartella che Claude Code aggiunge alla cache
-# (.in_use) e quello che Python scrive accanto agli script quando girano.
-FUORI = re.compile(r"(^|/)(\.git|\.in_use|__pycache__|\.DS_Store)(/|$)|\.pyc$")
+# Cosa non entra nel MANIFEST: la firma stessa, git, la cartella che Claude Code aggiunge alla cache (.in_use) e
+# i .pyc che Python scrive nei suoi __pycache__. Un .pyc accanto agli script invece conta: Python lo carica al posto
+# di un modulo della libreria standard, e prima passava muto (23/12/2026).
+FUORI = re.compile(r"^(\.git|\.in_use)(/|$)|(^|/)\.DS_Store$|(^|/)__pycache__/[^/]+\.pyc(\.\d+)?$")
+# I segni che Claude Code e il sistema lasciano nella copia non sono file in più da dire (.orphaned_at sta in ogni
+# versione superata, letto in una cache vera il 23/12/2026). Un nome col punto in cima alla cartella conta solo se
+# Claude Code ne legge codice.
+DI_SERVIZIO = re.compile(r"^\.(?!mcp\.json$|lsp\.json$|claude-plugin/|claude/|git$)|(^|/)(\._[^/]*|Thumbs\.db|desktop\.ini)$", re.I)
 RIGA = re.compile(r"^([0-9a-f]{64})  (\S(?:.*\S)?)$")
 
 
+def nella_cache(cartella: Path) -> bool:
+    """Vero per <config>/plugins/cache/<catalogo>/<plugin>/<versione>: lì Claude Code non mette mai git."""
+    return Path(os.path.realpath(str(cartella))).parts[-5:-3] == ("plugins", "cache")
+
+
 def plugin(cartella: Path) -> bool:
-    """Vero se `cartella` è una copia del plugin (c'è plugin.json e non c'è git): col clone vale git."""
-    return (cartella / ".claude-plugin" / "plugin.json").is_file() and not (cartella / ".git").exists()
+    """Vero se `cartella` è una copia del plugin (c'è plugin.json e non c'è git): col clone vale git. Nella cache dei
+    plugin una cartella .git non la fa passare per un clone, o bastava crearla per spegnere ogni controllo."""
+    return (cartella / ".claude-plugin" / "plugin.json").is_file() \
+        and (not (cartella / ".git").exists() or nella_cache(cartella))
+
+
+def _collegata(cartella: Path) -> bool:
+    """Un link simbolico, o su Windows una giunzione: os.walk non ci entra, e quello che sta dietro non si vedeva."""
+    return cartella.is_symlink() or getattr(os.path, "isjunction", lambda _p: False)(str(cartella))
 
 
 def impronte(cartella: Path) -> dict:
-    """percorso (con /) -> sha256 di ogni file della copia, MANIFEST e firma esclusi."""
+    """percorso (con /) -> sha256 di ogni file della copia, MANIFEST e firma esclusi. Di una cartella collegata conta
+    dove porta."""
     fuori = {MANIFEST, FIRMA}
     trovate = {}
     for radice, cartelle, file in os.walk(str(cartella)):
-        cartelle[:] = sorted(c for c in cartelle if not FUORI.search(c))
+        entra = []
+        for nome in sorted(cartelle):
+            sotto = Path(radice) / nome
+            rel = sotto.relative_to(cartella).as_posix()
+            if FUORI.search(rel):
+                continue
+            if _collegata(sotto):
+                trovate[rel] = hashlib.sha256(("-> " + os.readlink(str(sotto))).encode("utf-8", "replace")).hexdigest()
+            else:
+                entra.append(nome)
+        cartelle[:] = entra
         for nome in file:
             percorso = Path(radice) / nome
             rel = percorso.relative_to(cartella).as_posix()
@@ -147,10 +175,13 @@ def confronta(cartella: Path) -> dict:
     if attese is None:
         return None
     vere = impronte(cartella)
+    in_piu = {p for p in vere if p not in attese and not DI_SERVIZIO.search(p)}
+    if nella_cache(cartella) and (cartella / ".git").exists():
+        in_piu.add(".git")
     return {
         "cambiati": sorted(p for p in attese if p in vere and vere[p] != attese[p]),
         "mancano": sorted(p for p in attese if p not in vere),
-        "in_piu": sorted(p for p in vere if p not in attese),
+        "in_piu": sorted(in_piu),
     }
 
 

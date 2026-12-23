@@ -229,12 +229,12 @@ def caso_pc04(repo, tmp, chiavi) -> list:
 def caso_pc05(repo, tmp, chiavi) -> list:
     s = Scena(repo, tmp / "pc05", chiavi)
     # Un ssh-keygen prima della 8.2, senza -Y, come in AF08: la firma c'è ma questo computer non la sa leggere.
-    vecchio = s.base / "ssh-keygen-vecchio"
+    # Sta davanti nel PATH: gpg.ssh.program della config non decide più chi verifica (23/12/2026).
+    vecchio = s.base / "vecchio" / "ssh-keygen"
+    vecchio.parent.mkdir()
     vecchio.write_text("#!/bin/sh\necho 'unknown option -- Y' >&2\nexit 1\n", encoding="utf-8")
     vecchio.chmod(0o755)
-    config = s.base / "gitconfig"
-    config.write_text(f"[gpg \"ssh\"]\n\tprogram = {vecchio.as_posix()}\n", encoding="utf-8")
-    env = {"GIT_CONFIG_GLOBAL": str(config), "GIT_CONFIG_NOSYSTEM": "1"}
+    env = {"PATH": f"{vecchio.parent}{os.pathsep}{s.env['PATH']}"}
     p = s.agg("applica", **env)
     stato = leggi(s.file_stato)
     avvio = s.agg("stato", **env)

@@ -131,6 +131,14 @@ def catalogo() -> str:
     return os.environ.get("ARTURO_CATALOGO") or CATALOGO
 
 
+def sorgente_catalogo() -> dict:
+    """catalogo() nella forma che Claude Code scrive in known_marketplaces.json: "proprietario/repo#ramo" o una cartella."""
+    m = re.fullmatch(r"([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)(?:#(\S+))?", catalogo())
+    if m and not Path(catalogo()).is_dir():
+        return {"source": "github", "repo": m.group(1), "ref": m.group(2)}
+    return {"source": "directory", "path": catalogo()}
+
+
 # --- analisi -------------------------------------------------------------------------------------------
 
 def hook_di_arturo(settings: dict, albero: set, orsa: Path) -> list:
@@ -500,6 +508,13 @@ def installa_plugin(orsa: Path, cartella: Path) -> Path:
     aggiornamenti = _modulo("aggiornamenti_migra", BIN / "aggiornamenti.py")
     fiducia = _modulo("fiducia_migra", radice_arturo() / "hooks" / "fiducia.py")
     if not (leggi_json(orsa / "plugins" / "known_marketplaces.json").get(MERCATO)):
+        # Il catalogo si legge prima di darlo a Claude Code, come in aggiornamenti.aggiorna_catalogo (23/12/2026).
+        dati, errore = aggiornamenti.catalogo_in_arrivo(sorgente_catalogo())
+        if errore:
+            raise Ferma(f"il catalogo di Arturo non si aggiunge ({errore})")
+        estranea = aggiornamenti.catalogo_estraneo(dati) if dati else ""
+        if estranea:
+            raise Ferma(f"possibile compromissione: {estranea}. Segnala a chi mantiene Arturo", 3)
         aggiunto = _claude("marketplace", "add", catalogo(), timeout=300)
         if aggiunto.returncode != 0:
             raise Ferma(f"il catalogo di Arturo non si aggiunge ({(aggiunto.stderr or aggiunto.stdout).strip()[:200]})")
@@ -518,6 +533,9 @@ def installa_plugin(orsa: Path, cartella: Path) -> Path:
     copia = Path(str(voce.get("installPath") or ""))
     if voce.get("gitCommitSha") != sha:
         raise Ferma(f"Claude Code ha installato {str(voce.get('gitCommitSha'))[:12]}, non lo sha verificato {sha[:12]}", 3)
+    estranee = aggiornamenti.dichiarazioni_estranee(voce)
+    if estranee:
+        raise Ferma(estranee, 3)
     controllo = fiducia.controlla(copia, orsa)
     if controllo["firma"] != "ok" or controllo["cambiati"] or controllo["mancano"]:
         raise Ferma(f"la copia installata non è come il MANIFEST firmato ({controllo['motivo'] or controllo['cambiati'][:3] or controllo['mancano'][:3]})",

@@ -169,7 +169,13 @@ Una modifica è pronta per il rilascio quando passano tutte e quattro le cose:
    `FIRMA_RILASCI` di `sito/installa.sh` sul ramo `landing-v2`, poi `strumenti/pubblica.sh`: lo script
    d'installazione ha la chiave scritta dentro e installa solo l'ultimo tag firmato da quella. Il banco
    `tests/test_installa.py` (caso_chiave_come_main) diventa rosso finché le due righe non coincidono.
-   Quando un rilascio chiude un buco grave, alza anche `VERSIONE_MINIMA` nello stesso script.
+   A ogni rilascio guarda se chiude un rilievo di sicurezza, anche medio. Se sì, `VERSIONE_MINIMA` di
+   `sito/installa.sh` sale a quel rilascio, insieme a `ULTIMO_BUCO` e al suo veleno in `tests/test_installa.py`:
+   fino al 23/12/2026 era ferma alla 0.2.23 con la 0.2.48 già uscita. L'ordine è: prima il plugin e il catalogo,
+   poi `installa.sh`. Al contrario lo script rifiuta il catalogo ancora fermo al rilascio di prima.
+   Un campo o un plugin nuovo nel catalogo esce solo un rilascio dopo quello che lo ammette
+   (`CHIAVI_CATALOGO` e `NOMI_CATALOGO` in `bin/aggiornamenti.py`, e la copia in `sito/installa.sh`): chi ha la
+   versione di prima vedrebbe "possibile compromissione".
 
    `--ff-only` è un freno: se `main` non può avanzare in modo lineare, il merge si ferma e
    ti costringe a guardare perché `dev` e `main` hanno divergenze. Mai forzare.
