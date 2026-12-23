@@ -105,9 +105,10 @@ else:
     print("altro")'
 
 # Il catalogo intero, come catalogo_estraneo di bin/aggiornamenti.py: le due copie cambiano insieme (il banco le
-# confronta). Il ramo catalogo non è firmato, e Claude Code ne segue anche le chiavi che non scelgono il rilascio: gli
+# confronta). La firma (firma_catalogo) dice chi l'ha scritto, e Claude Code ne segue anche le chiavi che non scelgono il rilascio: gli
 # hook scritti nella voce di Arturo partivano alla prima apertura, dopo "installato e verificato" (23/12/2026).
-# $1 è il file; con $2 è known_marketplaces.json, e il file è quello che Claude Code ha scaricato.
+# $1 è il file; con $2 è known_marketplaces.json, e il file è quello che Claude Code ha scaricato. Con $3, il file già
+# controllato, dice CAMBIATO se i due sono diversi.
 # Stampa BUONO, GUASTO (non si legge: non è un allarme) o il motivo.
 ESAMINA_CATALOGO='import sys
 sys.path[:] = [p for p in sys.path if p]
@@ -151,6 +152,9 @@ try:
 except Exception:
     d = None
 esito = esamina(d) if isinstance(d, dict) else "GUASTO"
+if esito == "BUONO" and len(sys.argv) > 3:
+    with open(sys.argv[3], encoding="utf-8-sig") as r:
+        esito = esito if json.load(r) == d else "CAMBIATO"
 sys.stdout.buffer.write(esito.encode("utf-8", "replace"))'
 
 # Le parti del catalogo che Claude Code ha copiato nella voce installata e che portano codice, vuoto se non ce ne sono.
@@ -386,21 +390,58 @@ claude_plugin() {
   return "$esito"
 }
 
-# Il catalogo com'è adesso, in $1, prima che Claude Code lo riceva; $2 è una cartella di lavoro. Usa dest e catalogo di
-# main(). Esito 0 letto, 1 non scaricato, 2 una sorgente che non si legge da qui (resta il controllo dopo).
+# La riga per un computer che non sa controllare le firme. Usa os e riapri di main().
+manca_verifica() {
+  case "$os" in
+    mac) echo "MANCA la verifica della firma dei rilasci: servono git 2.34 e OpenSSH 8.2, o più recenti. Comando: brew install git (senza brew: xcode-select --install, poi rilancia)" ;;
+    windows) echo "MANCA la verifica della firma dei rilasci: servono git 2.34 e OpenSSH 8.2, o più recenti. Comando: winget upgrade --id Git.Git -e --source winget. $riapri" ;;
+    *) echo "MANCA la verifica della firma dei rilasci: servono git 2.34 e OpenSSH 8.2, o più recenti. Comando: lo scrive la persona, con la sua password: sudo apt install git openssh-client (su Fedora: sudo dnf install git openssh-clients)" ;;
+  esac
+}
+
+# Il repository di chi mantiene Arturo, in ogni forma che Claude Code registra: solo lì il catalogo deve essere firmato. Come
+# CATALOGO_UFFICIALE di bin/aggiornamenti.py.
+CATALOGO_UFFICIALE='^((https?|ssh|git)://([^/@[:space:]]+@)?(www\.)?github\.com(:[0-9]+)?/|([^/@[:space:]]+@)?github\.com:/?)stellakamikaze/arturo(\.git)?/*$'
+
+# Il commit $2 del ramo catalogo, scaricato in $1, è firmato con la chiave in $3 (#7774). Come verifica_commit di
+# bin/aggiornamenti.py: una firma sola e SSH nell'intestazione, poi verify-commit col programma fissato.
+# Esito 0 buona, 3 manca o non torna, 4 la verifica non è partita (git o OpenSSH vecchi).
+firma_catalogo() {
+  local testa errore
+  testa=$(git -C "$1" cat-file commit "$2" 2>/dev/null | tr -d '\r' | sed '/^$/q')
+  [ "$(printf '%s\n' "$testa" | grep -c '^gpgsig')" = 1 ] || return 3
+  printf '%s\n' "$testa" | grep -q '^gpgsig -----BEGIN SSH SIGNATURE-----$' || return 3
+  ! printf '%s\n' "$testa" | grep -q '^ -----BEGIN ' || return 3
+  if ! errore=$(LC_ALL=C git -C "$1" -c gpg.format=ssh -c gpg.ssh.program=ssh-keygen \
+    -c gpg.ssh.allowedSignersFile="$3" verify-commit "$2" 2>&1 >/dev/null); then
+    printf '%s\n' "$errore" | grep -Eiq "$FIRMA_SBAGLIATA" && return 3
+    return 4
+  fi
+  return 0
+}
+
+# Il catalogo com'è adesso, in $1, prima che Claude Code lo riceva; $2 è una cartella di lavoro, $3 la chiave dei rilasci.
+# Usa dest e catalogo di main(), e mette firmato=1 se ha controllato la firma. Esito 0 letto, 1 non scaricato, 2 una
+# sorgente che non si legge da qui (resta il controllo dopo), 3 e 4 come firma_catalogo.
 scarica_catalogo() {
-  local tipo dove ramo
+  local tipo dove ramo sha ufficiale=0
   IFS='	' read -r tipo dove ramo <<EOF
 $(python3 -c "$LEGGI_SORGENTE" "$dest/plugins/known_marketplaces.json" "$catalogo" 2>/dev/null | tr -d '\r')
 EOF
   case "$tipo" in
     cartella) cp "$dove/.claude-plugin/marketplace.json" "$1" 2>/dev/null || return 1 ;;
     git)
+      printf '%s\n' "$dove" | grep -Eiq "$CATALOGO_UFFICIALE" && ufficiale=1
       dove="${ARTURO_REPO:-$dove}"
       git init -q "$2" >/dev/null 2>&1 || return 1
       GIT_TERMINAL_PROMPT=0 git -C "$2" fetch --quiet --depth=1 --no-tags -- "$dove" "+$ramo:refs/arturo/catalogo" \
         >/dev/null 2>&1 || return 1
-      git -C "$2" show refs/arturo/catalogo:.claude-plugin/marketplace.json >"$1" 2>/dev/null || return 1
+      sha=$(git -C "$2" rev-parse --verify --quiet 'refs/arturo/catalogo^{commit}') || return 1
+      if [ "$ufficiale" = 1 ]; then
+        firma_catalogo "$2" "$sha" "$3" || return
+        firmato=1
+      fi
+      git -C "$2" show "$sha:.claude-plugin/marketplace.json" >"$1" 2>/dev/null || return 1
       ;;
     *) return 2 ;;
   esac
@@ -601,13 +642,24 @@ main() {
   local tmp="$ARTURO_TMP"
 
   # Il catalogo si legge intero prima di darlo a Claude Code, e di nuovo sul file che Claude Code ha scaricato.
-  local letto=0 esame=""
-  scarica_catalogo "$tmp/catalogo.json" "$tmp/c" || letto=$?
+  local letto=0 esame="" firmato=0
+  # ARTURO_FIRMA_RILASCI serve solo al banco, come ARTURO_REPO più sotto.
+  printf '%s\n' "${ARTURO_FIRMA_RILASCI:-$FIRMA_RILASCI}" >"$tmp/firme"
+  scarica_catalogo "$tmp/catalogo.json" "$tmp/c" "$tmp/firme" || letto=$?
   [ "$letto" = 0 ] && esame=$(python3 -c "$ESAMINA_CATALOGO" "$tmp/catalogo.json" 2>/dev/null)
   if [ "$letto" = 1 ] || [ "$esame" = GUASTO ]; then
     pulisci_tmp
     echo "Non riesco a scaricare il catalogo di Arturo: non ho installato niente."
     echo "Controlla la connessione e rilancia lo script."
+    return 1
+  elif [ "$letto" = 3 ]; then
+    pulisci_tmp
+    echo "Non installo Arturo: il catalogo non ha la firma di Arturo. Possibile compromissione. Non ho installato niente: segnala a chi mantiene Arturo."
+    return 1
+  elif [ "$letto" = 4 ]; then
+    pulisci_tmp
+    manca_verifica
+    echo "Non ho installato niente."
     return 1
   elif [ "$letto" = 0 ] && [ "$esame" != BUONO ]; then
     pulisci_tmp
@@ -641,7 +693,17 @@ main() {
   # Da qui un errore toglie il catalogo, se l'ha aggiunto lo script.
   local togli="Ho tolto il catalogo che avevo aggiunto."
   [ "$aggiunto" = 1 ] || togli="Il catalogo di Arturo resta in Claude Code com'era."
-  esame=$(python3 -c "$ESAMINA_CATALOGO" "$dest/plugins/known_marketplaces.json" registro 2>/dev/null)
+  # Con la firma controllata il file di Claude Code deve essere proprio quello: uno diverso è arrivato dopo, senza controllo.
+  set -- "$dest/plugins/known_marketplaces.json" registro
+  [ "$firmato" = 1 ] && set -- "$@" "$tmp/catalogo.json"
+  esame=$(python3 -c "$ESAMINA_CATALOGO" "$@" 2>/dev/null)
+  if [ "$esame" = CAMBIATO ]; then
+    [ "$aggiunto" = 1 ] && claude_plugin marketplace remove "$MERCATO" >/dev/null 2>&1
+    pulisci_tmp
+    echo "Il catalogo di Arturo è cambiato mentre lo controllavo: non ho installato niente. $togli"
+    echo "Può essere un rilascio uscito adesso. Aspetta un minuto e rilancia lo script; se succede ancora, segnala a chi mantiene Arturo."
+    return 1
+  fi
   if [ "$esame" != BUONO ] && [ "$esame" != GUASTO ]; then
     [ "$aggiunto" = 1 ] && claude_plugin marketplace remove "$MERCATO" >/dev/null 2>&1
     pulisci_tmp
@@ -689,17 +751,12 @@ EOF
 
   # La firma, prima dell'installazione.
   local esito_firma=0
-  printf '%s\n' "${ARTURO_FIRMA_RILASCI:-$FIRMA_RILASCI}" >"$tmp/firme"
   verifica_rilascio "$tmp/t" "$tmp/firme" || esito_firma=$?
   if [ "$esito_firma" != 0 ]; then
     [ "$aggiunto" = 1 ] && claude_plugin marketplace remove "$MERCATO" >/dev/null 2>&1
     pulisci_tmp
     if [ "$esito_firma" = 2 ]; then
-      case "$os" in
-        mac) echo "MANCA la verifica della firma dei rilasci: servono git 2.34 e OpenSSH 8.2, o più recenti. Comando: brew install git (senza brew: xcode-select --install, poi rilancia)" ;;
-        windows) echo "MANCA la verifica della firma dei rilasci: servono git 2.34 e OpenSSH 8.2, o più recenti. Comando: winget upgrade --id Git.Git -e --source winget. $riapri" ;;
-        *) echo "MANCA la verifica della firma dei rilasci: servono git 2.34 e OpenSSH 8.2, o più recenti. Comando: lo scrive la persona, con la sua password: sudo apt install git openssh-client (su Fedora: sudo dnf install git openssh-clients)" ;;
-      esac
+      manca_verifica
       echo "Non ho installato niente. $togli"
     else
       echo "$togli"
