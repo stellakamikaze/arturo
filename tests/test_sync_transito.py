@@ -50,6 +50,8 @@ ST31 due macchine cambiano il frontmatter della stessa nota (12/12/2026): ogni c
      macchina, `metadata:` si unisce allo stesso modo, il corpo tiene le righe di tutte e due.
 ST32 una nota riscritta da un'altra sessione dopo il controllo dei segreti (revisione del 13/12/2026, M06, #7523): nel
      commit c'è il testo controllato, non quello del disco. Il testo nuovo entra col giro dopo.
+ST33 (revisione del 23/12/2026) una chiave in una nota col nome accentato, con diff.noprefix nella config di git, o
+     in una nota UTF-16: exit 7, niente commit. Le stesse note senza chiave entrano nel ramo.
 ST17 una macchina ferma riceve le note dell'altra senza spingere niente (24/11/2026): passati i 5 minuti
      dall'ultimo fetch (SYNC_TRANSITO_ENTRATA) il giro fa fetch e rebase; dentro i 5 minuti non tocca la rete.
 
@@ -203,6 +205,24 @@ def st05(tmp):
     r = m.lancia("--giro")
     if r.returncode != 7 or m.commit_sync() != n or "nota.md" not in r.stdout or TOKEN in r.stdout + r.stderr:
         return f"rc={r.returncode} commit {n}->{m.commit_sync()} {r.stdout!r}"
+
+
+def st33(tmp):
+    m = Macchina(tmp, "m", coppia(tmp))
+    m.scrivi("data/handoffs/a/HANDOFF_1.md", "uno\n")
+    m.lancia("--migra")
+    n = m.commit_sync()
+    senza = dict(m.env, GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="diff.noprefix", GIT_CONFIG_VALUE_0="true")
+    for nome, codifica, env in (("perché.md", "utf-8", m.env), ("nota.md", "utf-8", senza), ("larga.md", "utf-16", m.env)):
+        m.scrivi(f"data/memory/{nome}", "")
+        (m.cl / "data/memory" / nome).write_bytes(f"chiave {TOKEN}\n".encode(codifica))
+        r = m.lancia("--giro", env=env)
+        if r.returncode != 7 or m.commit_sync() != n or nome not in r.stdout or TOKEN in r.stdout + r.stderr:
+            return f"{nome}: rc={r.returncode} commit {n}->{m.commit_sync()} {r.stdout!r}"
+        (m.cl / "data/memory" / nome).write_bytes("una nota è qui\n".encode(codifica))
+    r = m.lancia("--giro")
+    if r.returncode != 0 or m.commit_sync() == n:
+        return f"note pulite: rc={r.returncode} {r.stdout!r}"
 
 
 def st06(tmp):
@@ -1078,7 +1098,7 @@ CASI = [("ST01", st01), ("ST02", st02), ("ST03", st03), ("ST04", st04), ("ST05",
         ("ST13", st13), ("ST14", st14), ("ST15", st15), ("ST16", st16), ("ST17", st17),
         ("ST18", st18), ("ST19", st19), ("ST20", st20), ("ST21", st21), ("ST22", st22),
         ("ST23", st23), ("ST24", st24), ("ST25", st25), ("ST26", st26), ("ST27", st27), ("ST28", st28),
-        ("ST29", st29), ("ST30", st30), ("ST31", st31), ("ST32", st32),
+        ("ST29", st29), ("ST30", st30), ("ST31", st31), ("ST32", st32), ("ST33", st33),
         ("FY01", fy01), ("FY02", fy02), ("FY03", fy03), ("FY04", fy04), ("FY05", fy05), ("FY06", fy06),
         ("FY07", fy07), ("FY08", fy08), ("FY09", fy09)]
 

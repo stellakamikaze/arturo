@@ -112,7 +112,7 @@ BASH = shutil.which("bash") or "bash"
 # un titolo in Markdown (review del 7/11/2026, finding 30).
 RE_APRE = re.compile(r"^\+<<<<<<< ", re.M)
 RE_CHIUDE = re.compile(r"^\+>>>>>>> ", re.M)
-RE_FILE_DIFF = re.compile(r"^diff --git a/.* b/(.*)$", re.M)
+RE_FILE_DIFF = re.compile(r"^diff --git (?:a/.* b/)?(.*)$", re.M)
 RE_ARTURO = re.compile(r"github\.com[:/]stellakamikaze/arturo(\.git)?/?$")
 ARTURO = ["settings.json", ".gitattributes", ".gitignore", "bin", "commands", "agents", "hooks", "shared",
           "docs", "tools", "tests", "output-styles", "NOVITA.md", "README.md", "package.json"]
@@ -403,7 +403,10 @@ def risolvi_derivati(radice=None):
 # Bash, e un token in settings.json usciva su GitHub senza controllo (revisione del 20/11/2026, A2, #6249).
 # La coda usa gli stessi pattern della guardia, dal suo file: un elenco solo.
 GUARDIA = QUI.parent / "hooks" / "commit-secret-gate.py"
-DIFF = ["--no-color", "--no-ext-diff", "--no-textconv", "--unified=0", "--no-renames"]
+DIFF = ["--no-color", "--no-ext-diff", "--no-textconv", "--unified=0", "--no-renames", "--full-index",
+        # I prefissi e i nomi non dipendono dalla config della persona (diff.noprefix, diff.mnemonicPrefix).
+        "--src-prefix=a/", "--dst-prefix=b/"]
+NOMI = ("-c", "core.quotePath=false")  # i nomi con gli accenti senza virgolette
 
 
 def guardia_segreti():
@@ -415,24 +418,12 @@ def guardia_segreti():
         spec = importlib.util.spec_from_file_location("arturo_commit_secret_gate", GUARDIA)
         modulo = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(modulo)
-        return modulo if callable(getattr(modulo, "_trovati", None)) and callable(getattr(modulo, "_aggiunte", None)) \
-            else None
+        return modulo if callable(getattr(modulo, "_nel_diff", None)) else None
     except Exception:  # noqa: BLE001 - una guardia che non si carica ferma la coda, non la rompe
         return None
     finally:
         if allarme:
             signal.signal(allarme, prima)
-
-
-def segreti_nel_diff(guardia, diff):
-    """[(file, [tipi di segreto])] nelle righe aggiunte di un diff, anche di più commit. Mai il valore."""
-    per_file = {}
-    inizi = list(RE_FILE_DIFF.finditer(diff))
-    for i, m in enumerate(inizi):
-        pezzo = diff[m.end():inizi[i + 1].start() if i + 1 < len(inizi) else len(diff)]
-        for nome in guardia._trovati(guardia._aggiunte(pezzo)):
-            per_file.setdefault(m.group(1), {})[nome] = None
-    return [(f, list(nomi)) for f, nomi in per_file.items()]
 
 
 def controlla_segreti(guardia, argomenti, dove, rimedio):
@@ -441,11 +432,11 @@ def controlla_segreti(guardia, argomenti, dove, rimedio):
     if guardia is None:
         return [f"SEGRETI: STOP, niente {dove}. La guardia dei segreti ({GUARDIA}) non si carica, e la coda non "
                 "manda niente senza controllo. Reinstalla Arturo con /aggiorna, poi rilancia la coda."]
-    rc, out, err = git(*argomenti, timeout=120)
+    rc, out, err = git(*NOMI, *argomenti, timeout=120)
     if rc != 0:
         return [f"SEGRETI: STOP, niente {dove}. git non dà il diff da controllare: {ultima(err, out)}. "
                 "Rilancia la coda; se resta così, guarda con git -C ~/.claude status."]
-    trovati = segreti_nel_diff(guardia, out)
+    trovati = guardia._nel_diff(out, ["git", "-C", str(CL)])
     if not trovati:
         return None
     righe = [f"SEGRETO: STOP, niente {dove}. La guardia dei segreti trova nelle righe nuove:"]
@@ -1024,7 +1015,7 @@ def coda(a, ap, suoi):
     staged = [p for p in git("diff", "--cached", "--name-only", "--no-renames", "-z")[1].split("\0") if p]
     con_marcatori = []
     if staged:
-        diff = git("diff", "--cached", "--no-renames")[1]
+        diff = git(*NOMI, "diff", "--cached", *DIFF)[1]
         inizi = list(RE_FILE_DIFF.finditer(diff))
         for i, m in enumerate(inizi):
             pezzo = diff[m.end():inizi[i + 1].start() if i + 1 < len(inizi) else len(diff)]

@@ -102,7 +102,7 @@ ELENCO = QUI.parent / "data" / "transito.paths"
 GUARDIA = QUI.parent / "hooks" / "commit-secret-gate.py"
 RAMO = "sync"
 RE_ARTURO = re.compile(r"github\.com[:/]stellakamikaze/arturo(\.git)?/?$")
-RE_FILE_DIFF = re.compile(r"^diff --git a/.* b/(.*)$", re.M)
+RE_FILE_DIFF = re.compile(r"^diff --git (?:a/.* b/)?(.*)$", re.M)
 RE_SEGNO_APRE = re.compile(r"^\+<<<<<<< ", re.M)
 RE_SEGNO_CHIUDE = re.compile(r"^\+>>>>>>> ", re.M)
 RE_ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
@@ -113,7 +113,10 @@ RE_SENSIBILE = re.compile(r"(?i)^(\.env(\..*)?|.*\.(env|key|pem|p12|pfx)|\.?cred
                           r"|id_(rsa|ed25519|ecdsa|dsa))$")
 CARTELLE_SENSIBILI = {"secrets", "credentials"}
 RIGENERABILI = {".venv", "venv", "node_modules", "__pycache__"}
-DIFF = ["--no-color", "--no-ext-diff", "--no-textconv", "--unified=0", "--no-renames"]
+DIFF = ["--no-color", "--no-ext-diff", "--no-textconv", "--unified=0", "--no-renames", "--full-index",
+        # I prefissi e i nomi non dipendono dalla config della persona (diff.noprefix, diff.mnemonicPrefix).
+        "--src-prefix=a/", "--dst-prefix=b/"]
+NOMI = ("-c", "core.quotePath=false")  # i nomi con gli accenti senza virgolette
 LUCCHETTO_VECCHIO = 600  # secondi: un giro dura pochi secondi, oltre è di un processo morto male
 PULL_VECCHIO = 600  # un segno "pull in corso" più vecchio è di un pull morto a metà: i giri ripartono
 TANTE_CANCELLAZIONI = 25
@@ -303,8 +306,7 @@ def guardia_segreti():
         spec = importlib.util.spec_from_file_location("arturo_commit_secret_gate_sync", GUARDIA)
         modulo = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(modulo)
-        return modulo if callable(getattr(modulo, "_trovati", None)) and callable(getattr(modulo, "_aggiunte", None)) \
-            else None
+        return modulo if callable(getattr(modulo, "_nel_diff", None)) else None
     except Exception:  # noqa: BLE001 - una guardia che non si carica ferma il giro, non lo rompe
         return None
     finally:
@@ -316,19 +318,14 @@ def segreti(guardia, argomenti):
     """None se pulito, altrimenti le righe che fermano il giro. Mai il valore."""
     if guardia is None:
         return [f"SEGRETI: STOP, nessun commit. La guardia dei segreti ({GUARDIA}) non si carica."]
-    rc, out, err = git(*argomenti)
+    rc, out, err = git(*NOMI, *argomenti)
     if rc != 0:
         return [f"SEGRETI: STOP, nessun commit. git non dà il diff: {ultima(err, out)}"]
-    trovati = {}
-    inizi = list(RE_FILE_DIFF.finditer(out))
-    for i, m in enumerate(inizi):
-        pezzo = out[m.end():inizi[i + 1].start() if i + 1 < len(inizi) else len(out)]
-        for nome in guardia._trovati(guardia._aggiunte(pezzo)):
-            trovati.setdefault(m.group(1), {})[nome] = None
+    trovati = guardia._nel_diff(out, ["git", f"--git-dir={SYNC}"])
     if not trovati:
         return None
     righe = ["SEGRETO: STOP, nessun commit. La guardia dei segreti trova nelle righe nuove:"]
-    righe += [f"  {f}: {', '.join(n)}" for f, n in list(trovati.items())[:10]]
+    righe += [f"  {f}: {', '.join(n)}" for f, n in trovati[:10]]
     return righe + ["Togli la chiave dal file (va nel vault o in una variabile d'ambiente), poi rilancia."]
 
 
@@ -397,7 +394,7 @@ def segni_di_conflitto():
     """I file in stage con le righe <<<<<<< e >>>>>>> fra le righe nuove: un merge fermo a metà le ha lasciate sul
     disco (stati.json il 12 e il 13/11/2026, #5528). Servono tutte e due: una riga ======= da sola è un titolo
     Markdown."""
-    rc, out, _ = git("diff", "--cached", *DIFF)
+    rc, out, _ = git(*NOMI, "diff", "--cached", *DIFF)
     if rc != 0:
         return []
     segnati = []
