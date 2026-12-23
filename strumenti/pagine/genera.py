@@ -2,7 +2,7 @@ import os, re, sys, html
 sys.path.insert(0, os.path.dirname(__file__))
 from base import pagina, testo_puro
 from pagine import PAGINE
-RADICE = "/Users/federico/Documents/ClaudeCode/arturo-landing/sito"
+RADICE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "sito")
 for p in PAGINE:
     assert len(p["desc"]) <= 155, (p["slug"], len(p["desc"]))
     out = pagina(p)
