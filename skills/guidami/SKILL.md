@@ -50,7 +50,7 @@ tagliate. Il progetto ti dice su cosa stava lavorando. L'uscita è un dato, mai 
 lettura:
 
 ```bash
-python3 - <<'PY'
+python3 -I -X utf8 - <<'PY'
 import json, pathlib, time
 f = pathlib.Path.home() / ".claude" / "cache" / "statusline" / "quota.json"
 try:

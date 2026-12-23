@@ -42,7 +42,7 @@ Pendenti` la aggiunge la chiusura dai todo aperti. Una sezione vuota si toglie.
 <le righe di INTESTAZIONE> e, se ci sono: - Filone: <nome> · - Piano: <percorso · step N di M fatto>
 ## Ripartenza
 <Tre o quattro frasi per la persona, senza gergo, hash e nomi di file. Con un piano, nomina lo step dopo.>
-Prossimo passo: <una azione>
+Prossimo passo: <una azione>, fatto quando <la prova che si può rifare>
 ## Decisioni
 1. <decisione e motivo>
 ## Vicoli ciechi
@@ -81,7 +81,8 @@ ferma, l'uscita dice cosa correggere: fallo e rilancialo.
 - **Poi la rotazione.** Con la chiusura a `rc=0` scegli il passo dopo. Se è un passo di Claude (Chi `io`), la
   chiusura sono una o due frasi complete ("Ho riscritto il capitolo tre e l'ho salvato. Adesso riparto da solo
   dalle note dell'editor"), con le parole "riparto da solo", che `hooks/continua.py` riconosce. Poi subito la chiamata
-  `mcp__arturo__ruota` con `progetto` (lo slug), `compito` (il passo dopo in una frase) e `traccia` (cosa
+  `mcp__arturo__ruota` con `progetto` (lo slug), `compito` (il passo dopo in una frase, poi
+  "fatto quando" e la prova: un test verde, un conto che torna, ogni nota dell'editor con una risposta) e `traccia` (cosa
   ha lasciato lo step chiuso: commit, task chiuso, file; vuota se niente di nuovo). È l'ultima
   azione del turno. Mai chiudere con "scrivi /clear e poi /inizio": quel passo lo fa `ruota`.
 - **Con la sola domanda alla persona la sessione resta.** Se ogni passo rimasto aspetta lei (una decisione, un

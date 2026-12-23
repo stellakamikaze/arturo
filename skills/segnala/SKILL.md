@@ -174,7 +174,7 @@ ritirala." Poi torna al lavoro. Altre due righe possibili, sempre con uscita 0:
 bozza e rilancia `manda`.
 
 **Uscita 4**: serve il sì della persona. La riga `DOMANDA:` dice perché: modo manuale, avviso non ancora letto,
-un nome di documento da controllare, un messaggio d'errore intero (`--errore`), tetto di dieci in un giorno. Sopra c'è l'anteprima. Vai al Passo 5.
+un nome di documento da controllare, un messaggio d'errore intero (`--errore`), una password che lo script ha tolto dal testo, la telemetria in modo log, tetto di dieci in un giorno. Sopra c'è l'anteprima. Vai al Passo 5.
 
 **Uscita 1**: il server l'ha rifiutata. Riporta l'errore e proponi il canale `web` o `email` (Passo 5).
 

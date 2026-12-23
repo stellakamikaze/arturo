@@ -97,6 +97,14 @@ SEND_BINARIES = [
     (_dopo("gws") + _dopo("gmail") + _dopo("(?:forwardingAddresses|updateAutoForwarding|delegates|filters)") +
      r"\b(create|update|patch)\b",
      "gws gmail (inoltro, delega o filtro)", "email-inoltro"),
+    # 23/12/2026: updateAutoForwarding è già il verbo, e la regola qui sopra ne aspettava un altro dopo: l'inoltro di
+    # tutta la posta partiva muto. Anche un indirizzo da cui spedire e la risposta automatica. Spegnerli tace.
+    (_dopo("gws") + _dopo("gmail") + r"\bupdateAutoForwarding\b(?![^\n]*\benabled[\"'\s:=\\]+false\b)",
+     "gws gmail (inoltro automatico di tutta la posta)", "email-inoltro"),
+    (_dopo("gws") + _dopo("gmail") + r"\bsendAs\s+(?:create|update|patch)\b",
+     "gws gmail (indirizzo da cui spedisci)", "email-inoltro"),
+    (_dopo("gws") + _dopo("gmail") + r"\bupdateVacation\b(?![^\n]*\benableAutoReply[\"'\s:=\\]+false\b)",
+     "gws gmail (risposta automatica a chi ti scrive)", "email"),
     (r"\bmail\s+\S+@\S+", "mail <indirizzo>", "email"),
     # mail e mutt come programma, anche senza -s e con l'indirizzo in una variabile.
     # Dopo il separatore gli spazi senza a capo: con `\s*` ogni a capo ripartiva e correva su tutti quelli dopo

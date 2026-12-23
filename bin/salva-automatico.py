@@ -218,10 +218,11 @@ def leggi_transcript(path: Path) -> dict:
         if e_fine(r):
             fine_visto, richieste_dopo, file_dopo, fine_completa, code = True, [], [], False, set()
         comando = nome_comando(r)
-        if comando and (comando == "fine" or f"/{comando}" not in COMANDI_MUTI):
+        # Un comando in mezzo, come /concetti, non chiude /setup: dopo si torna a parlare del ritratto (23/12/2026).
+        if comando in ("setup", "fine", "inizio"):
             in_setup = comando == "setup"
         t = SETUP if comando == "setup" else testo_utente(r)
-        if t and (not in_setup or comando):
+        if t and (not in_setup or t == SETUP):
             richieste.append(t)
             richieste_dopo.append(t)
         risposta = (not in_setup and testo_risposta(r)) or risposta
@@ -247,6 +248,8 @@ def leggi_transcript(path: Path) -> dict:
                 if nome in SCRIVE and isinstance(inp, dict) and isinstance(inp.get(SCRIVE[nome]), str):
                     if inp[SCRIVE[nome]] not in file_dopo:
                         file_dopo.append(inp[SCRIVE[nome]])
+                if in_setup and nome in ("TodoWrite", "TaskCreate"):
+                    continue
                 if nome == "TodoWrite" and isinstance(inp.get("todos"), list):
                     todo = {str(i): (str(x.get("content") or ""), str(x.get("status") or ""))
                             for i, x in enumerate(inp["todos"]) if isinstance(x, dict)}
@@ -349,15 +352,22 @@ def handoff_con_sessione(sid: str) -> list:
     return fuori
 
 
-def sicura(testo: str, scanner) -> str:
+def senza_credenziali(testo: str) -> str:
+    """Il testo senza le password che lo scanner non riconosce, come "la password è …" (bin/credenziali.py)."""
+    modulo = carica("credenziali", QUI / "credenziali.py")
+    return modulo.togli(testo)[0] if modulo is not None else testo
+
+
+def sicura(testo: str, scanner, cosa: str = "richiesta", massimo: int = MAX_RICHIESTA) -> str:
     una = " ".join(testo.split())
     if scanner is not None:
         try:
             if scanner.trova(una):
-                return "(richiesta non copiata: lo scanner della memoria vi ha trovato un possibile segreto o un'istruzione nascosta)"
+                return f"({cosa} non copiata: lo scanner della memoria vi ha trovato un possibile segreto o un'istruzione nascosta)"
         except Exception:  # noqa: BLE001
             pass
-    return una if len(una) <= MAX_RICHIESTA else una[:MAX_RICHIESTA - 1].rstrip() + "…"
+    una = senza_credenziali(una)
+    return una if len(una) <= massimo else una[:massimo - 1].rstrip() + "…"
 
 
 def risposta_sicura(testo: str, scanner) -> str:
@@ -372,6 +382,7 @@ def risposta_sicura(testo: str, scanner) -> str:
                 return "(risposta non copiata: lo scanner della memoria vi ha trovato un possibile segreto o un'istruzione nascosta)"
         except Exception:  # noqa: BLE001
             pass
+    una = senza_credenziali(una)
     if len(una) <= TESTA_RISPOSTA + CODA_RISPOSTA:
         return una
     return f"{una[:TESTA_RISPOSTA].rstrip()} […] {una[-CODA_RISPOSTA:].lstrip()}"
@@ -442,7 +453,7 @@ def componi(s: str, cartella: Path | None, sid: str, quando: dt.datetime, richie
 def scrivi(percorso: Path, testo: str) -> None:
     percorso.parent.mkdir(parents=True, exist_ok=True)
     tmp = percorso.with_name(f".{percorso.name}.tmp-{os.getpid()}")
-    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+    with open(tmp, "w", encoding="utf-8", newline="\n", opener=lambda p, f: os.open(p, f, 0o600)) as f:
         f.write(testo)
     os.replace(str(tmp), str(percorso))
 
@@ -464,7 +475,7 @@ def _prenota(nomi, p: Path) -> bool:
 
 
 def scrivi_nuovo(cartella: Path, quando: dt.datetime, testo: str) -> Path:
-    """Scrive l'handoff nel primo minuto libero, da quando in avanti, e torna il percorso.
+    """Scrive l'handoff, leggibile solo dalla persona, nel primo minuto libero, da quando in avanti, e torna il percorso.
 
     Il nome si prende e si scrive in un passo solo: il file intero nasce col collegamento (os.link), che non
     sovrascrive mai. Fino al 22/11/2026 nome_libero guardava se il nome c'era e poi scrivi() faceva os.replace:
@@ -476,7 +487,7 @@ def scrivi_nuovo(cartella: Path, quando: dt.datetime, testo: str) -> Path:
     cartella.mkdir(parents=True, exist_ok=True)
     nomi = carica("handoff_nome", QUI / "handoff-nome.py")  # i minuti che un /fine in corso si è prenotato
     tmp = cartella / f".handoff-nuovo.tmp-{os.getpid()}"
-    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+    with open(tmp, "w", encoding="utf-8", newline="\n", opener=lambda p, f: os.open(p, f, 0o600)) as f:
         f.write(testo)
     try:
         for minuti in range(24 * 60):
@@ -490,7 +501,7 @@ def scrivi_nuovo(cartella: Path, quando: dt.datetime, testo: str) -> Path:
                 continue
             except OSError:  # un disco senza collegamenti: la creazione esclusiva fa lo stesso lavoro
                 try:
-                    with open(p, "x", encoding="utf-8", newline="\n") as f:
+                    with open(p, "x", encoding="utf-8", newline="\n", opener=lambda p, f: os.open(p, f, 0o600)) as f:
                         f.write(testo)
                     return p
                 except FileExistsError:
@@ -829,7 +840,10 @@ def salva_sessione(sid: str, transcript: Path, dati: dict, quando: dt.datetime |
         cartella_h = contesto.cartella_handoff(s)  # quella che il progetto ha già, anche "abc-12.34" (#7519)
     except Exception:  # noqa: BLE001 - senza contesto.py il lavoro si salva lo stesso
         cartella_h = radice_orsa() / "data" / "handoffs" / s
-    testo = componi(s, cartella, sid, adesso, richieste, file, letto["aperti"],
+    # Anche un todo e il nome di un file sono testo della sessione: passano dallo stesso controllo (23/12/2026).
+    aperti = [sicura(a, scanner, "voce") for a in letto["aperti"]]
+    file = [sicura(f, scanner, "voce", 4096) for f in file]
+    testo = componi(s, cartella, sid, adesso, richieste, file, aperti,
                     correzioni_della_sessione(sid, scanner), dopo,
                     risposta_sicura(letto["risposta"], scanner), breve(cwd) if fuori_progetto else "")
     if gia is not None:  # l'handoff automatico della stessa sessione, a un giro dopo: si riscrive

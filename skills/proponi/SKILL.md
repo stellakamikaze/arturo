@@ -20,7 +20,7 @@ Chi ti parla **potrebbe non essere una persona tecnica**. Parla semplice, una do
 Le skill tue, cioè quelle che non arrivano con Arturo:
 
 ```bash
-python3 - <<'EOF'
+python3 -I -X utf8 - <<'EOF'
 import os, sys
 from pathlib import Path
 sys.path.insert(0, os.path.expanduser("${CLAUDE_PLUGIN_ROOT}/bin"))

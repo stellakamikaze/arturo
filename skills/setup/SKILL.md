@@ -86,7 +86,7 @@ for t in git node; do
   if command -v "$t" >/dev/null 2>&1; then echo "OK   $t → $($t --version 2>&1 | head -1)"; else echo "MANCA $t"; fi
 done
 # python3 va eseguito: su Windows può essere un rimando al Microsoft Store che non esegue niente.
-if python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)' >/dev/null 2>&1; then
+if python3 -I -c 'import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)' >/dev/null 2>&1; then
   echo "OK   python3 → $(python3 --version 2>&1)"
 else
   echo "MANCA python3 (assente, troppo vecchio, o rimando al Microsoft Store)"
@@ -119,11 +119,18 @@ done
   - **macOS**: `git` e `python3` con `xcode-select --install`: nella finestra di Apple la persona clicca "Installa". Aspetta in background con `until xcode-select -p >/dev/null 2>&1; do sleep 10; done`. Poi `node`: con Homebrew `brew install node`, senza l'ultima LTS di nodejs.org in `~/.local`:
 
     ```bash
-    v=$(curl -fsSL https://nodejs.org/dist/index.json | python3 -c 'import json,sys; print(next(r["version"] for r in json.load(sys.stdin) if r["lts"]))')
+    v=$(curl -fsSL https://nodejs.org/dist/index.json | python3 -I -X utf8 -c 'import json,sys; print(next(r["version"] for r in json.load(sys.stdin) if r["lts"]))')
     d="node-$v-darwin-$(uname -m | sed s/x86_64/x64/)"
-    mkdir -p ~/.local/bin && curl -fsSL "https://nodejs.org/dist/$v/$d.tar.gz" | tar -xz -C ~/.local
-    for b in node npm npx; do ln -sf "$HOME/.local/$d/bin/$b" ~/.local/bin/; done
+    t=$(mktemp -d) && curl -fsSL "https://nodejs.org/dist/$v/$d.tar.gz" -o "$t/$d.tar.gz" && curl -fsSL "https://nodejs.org/dist/$v/SHASUMS256.txt" -o "$t/impronte"
+    if (cd "$t" && grep "  $d.tar.gz\$" impronte | shasum -a 256 -c -); then
+      mkdir -p ~/.local/bin && tar -xzf "$t/$d.tar.gz" -C ~/.local
+      for b in node npm npx; do ln -sf "$HOME/.local/$d/bin/$b" ~/.local/bin/; done
+    else
+      echo "NODE NON INSTALLATO: il file scaricato non ha l'impronta che nodejs.org dichiara."
+    fi
     ```
+
+    Con `NODE NON INSTALLATO` rilancia il blocco una volta. Se torna, fermati e dillo alla persona: non installarlo per un'altra via.
 
     Se `~/.local/bin` non è nel PATH, la riga `export PATH="$HOME/.local/bin:$PATH"` in `~/.zshrc` sta nello stesso messaggio e nello stesso sì: vale dalla prossima finestra.
   - **Windows**: `node` con `winget install -e --id OpenJS.NodeJS.LTS`, poi la persona chiude e riapre Claude Code. Git for Windows con `winget install --id Git.Git -e --source winget`: Git Bash è obbligatorio, senza le guardie non vedono i comandi. Python: su Windows, se python3 manca, il comando lo stampa installa.sh nella riga MANCA.

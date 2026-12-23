@@ -802,6 +802,53 @@ def _aggiunte(diff: str) -> str:
                      if ln.startswith("+") and not re.match(r"^\+\+\+ (?:b/|/dev/null|\"b/)", ln))
 
 
+_TESTA_DIFF = re.compile(r"^diff --git (?:a/.* b/)?(.*)$", re.M)
+_INDICE_DIFF = re.compile(r"^index [0-9a-f]+\.\.([0-9a-f]+)", re.M)
+_BLOB_MASSIMO = 5_000_000
+
+
+def _testo_blob(dati: bytes) -> str:
+    """Il testo di un file che git tratta come binario: UTF-16 (il ">" di PowerShell 5), o testo semplice segnato
+    -diff negli attributi. Un binario vero, come un'immagine, dà ""."""
+    if dati[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return dati.decode("utf-16", "replace")
+    if b"\0" not in dati:
+        return dati.decode("utf-8", "replace")
+    inizio = dati[:4000]
+    pari, dispari = inizio[0::2].count(0), inizio[1::2].count(0)
+    for nulli, altri, codifica in ((dispari, pari, "utf-16-le"), (pari, dispari, "utf-16-be")):
+        if nulli * 2 > len(inizio) * 0.8 and altri * 2 < len(inizio) * 0.1:
+            return dati.decode(codifica, "replace")
+    return ""
+
+
+def _nel_diff(diff: str, git=()) -> list:
+    """[(file, [tipi di segreto])] nelle righe aggiunte di un diff, anche di più commit. Mai il valore. La usano
+    bin/fine-coda.py e bin/sync_transito.py.
+
+    Ogni riga aggiunta si legge, qualunque forma abbia l'intestazione del suo file: fino al 23/12/2026 un nome con gli
+    accenti (git lo scrive fra virgolette) o diff.noprefix nella config lasciavano fuori il testo, e una chiave usciva.
+    Con `git` (il comando con il suo repository) si legge anche un file di cui git non mostra le righe (_testo_blob)."""
+    per_file: dict = {}
+    inizi = list(_TESTA_DIFF.finditer(diff))
+    pezzi = [("(file senza nome nel diff)", diff[:inizi[0].start()] if inizi else diff)]
+    pezzi += [(m.group(1), diff[m.end():inizi[i + 1].start() if i + 1 < len(inizi) else len(diff)])
+              for i, m in enumerate(inizi)]
+    for nome, pezzo in pezzi:
+        testo = _aggiunte(pezzo)
+        indice = _INDICE_DIFF.search(pezzo)
+        if git and indice and set(indice.group(1)) != {"0"} and not re.search(r"^@@ ", pezzo, re.M):
+            def leggi(*argomenti):
+                r = subprocess.run([*git, "cat-file", *argomenti, indice.group(1)], capture_output=True, timeout=30,
+                                   check=False)
+                return r.stdout if r.returncode == 0 else b""
+            if int(leggi("-s") or 0) <= _BLOB_MASSIMO:
+                testo += "\n" + _testo_blob(leggi("blob"))
+        for tipo in _trovati(testo):
+            per_file.setdefault(nome, {})[tipo] = None
+    return [(f, list(tipi)) for f, tipi in per_file.items()]
+
+
 def _scansiona_commit_tree(repo: str, albero: str) -> int:
     """`git commit-tree <albero>` committa un albero costruito a mano (hash-object, mktree, write-tree): lo
     stage può essere vuoto, e il gate leggeva solo quello."""

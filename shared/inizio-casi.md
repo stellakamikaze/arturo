@@ -99,6 +99,8 @@ continua da solo.
 - Se l'handoff ha la riga `- Piano: <percorso>`, leggi il piano e prendi lo step dopo quello fatto.
 - `prompt-master` in rotazione non si carica: il brief pieno l'ha avuto lo step prima, e la skill si carica al primo
   messaggio vero della persona. La ripartenza porta solo la riga "Brief: <compito>". Poi parti subito.
+- Il compito porta "fatto quando" e una prova: prima di dirlo chiuso rifai la prova adesso e mostrane l'esito. Vale ciò
+  che vedi, non ciò che l'handoff dice già fatto. Se la prova manca, scrivila tu in una riga prima di partire.
 - A compito chiuso vale di nuovo `/fine --rotazione`, e il giro riparte; se resta solo una domanda alla persona, la
   sessione resta aperta e ruota dopo la risposta.
 - Con la riga `in attesa: <domanda>` non parti: la sessione di prima ha fatto una domanda alla persona dopo la
@@ -168,7 +170,7 @@ tutti i worktree del repository, resta sul computer e non tocca il `.gitignore` 
 sessione lavora in una copia a parte, e `/fine` riporta il lavoro nella cartella principale.
 
 Nel worktree la guardia di Claude Code rifiuta i comandi che non sa leggere: scrivi un comando per chiamata, senza
-cicli, variabili, `$(...)`, heredoc (`python3 - <<'E'`) né `cd ... &&`. Un ciclo, un heredoc o una copia di più file va
+cicli, variabili, `$(...)`, heredoc (`python3 -I - <<'E'`) né `cd ... &&`. Un ciclo, un heredoc o una copia di più file va
 in uno script nello scratchpad, lanciato con `python3 <file>` o `bash <file>` (segnalazione n. 15, 26/10/2026). I file
 nuovi nascono nel worktree, anche quelli ignorati da git, e `/fine` li riporta nella cartella principale (segnalazione
 n. 13, 26/10/2026).

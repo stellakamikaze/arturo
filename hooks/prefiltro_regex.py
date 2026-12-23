@@ -2,7 +2,7 @@
 
 Le regex Python dei pattern del pre-filtro, già tradotte. Valgono solo con l'impronta del sorgente.
 """
-IMPRONTA = '07fb38d1cce2f9a0b36df661fe55dc08f52c34ab9027319d0666a10384217211'
+IMPRONTA = 'c99a29f24f07b6cf1c9484a33def3115c7bdf94d2b75e50ad6799e4552218180'
 REGEX = {
     # PATTERN_API_GITHUB
     'E:api\\.github\\.com': [
@@ -13,11 +13,11 @@ REGEX = {
         '(^|[;\\&\\|\\(`\'"\\\n])[ \\t\\r\\f\\v]*((env|command|exec|nohup|time|xargs|sudo|then|else|elif|do|if|while|until|!|\\{)[ \\t\\r\\f\\v]+)*([A-Za-z_][A-Za-z0-9_]*=[^ \\t\\n\\r\\f\\v]*[ \\t\\r\\f\\v]+)*(([^ \\t\\n\\r\\f\\v;\\&\\|]*/)?git([ \\t\\n\\r\\f\\v]+-[^ \\t\\n\\r\\f\\v]+([ \\t\\n\\r\\f\\v]+[^\\- \\t\\n\\r\\f\\v][^ \\t\\n\\r\\f\\v]*)?)*[ \\t\\n\\r\\f\\v]+commit|gh[ \\t\\n\\r\\f\\v]+pr[ \\t\\n\\r\\f\\v]+create)',
     ],
     # PATTERN_COMMS
-    'L:(^|[[:space:];|&("\'`])(sendmail|mailx|mutt|msmtp|swaks|mail)([[:space:];|&)"\'`,]|$)|mailto:|smtps?://|gws[[:space:]].*(messages[[:space:]]+send|send[[:space:]]+message|gmail[[:space:]].*(\\+send|drafts[[:space:]]+send|forwardingAddresses|updateAutoForwarding|delegates|filters))|osascript.*(Mail|Messages)|api\\.telegram\\.org|hooks\\.slack\\.com|slack\\.com/api/chat|api\\.sendgrid|api\\.mailgun|api\\.postmarkapp|api\\.resend|api\\.mailjet|api\\.brevo|smtp2go|api\\.sparkpost|api\\.elasticemail|zeptomail|mailchannels|email[.-][a-z0-9-]*\\.amazonaws|hooks\\.zapier|hook\\.[a-z0-9.]*make\\.com|integromat|graph\\.microsoft\\.com.*sendmail|googleapis\\.com.*(messages|drafts)/send|chat\\.googleapis\\.com|discord(app)?\\.com/api/webhooks|api\\.twilio\\.com|graph\\.facebook\\.com.*messages|whatsapp[_/-]?send|telegram[_/-]?send|smtplib|SMTP_SSL|http\\.client|git[[:space:]]+(send-email|imap-send)|\\+send([[:space:]]|$)|drafts[[:space:]]+send|sendUpdates|sendNotifications|permissions[[:space:]]+(create|update)|mailgun\\.net|nodemailer|wa\\.me/|whatsapp\\.com/send|whatsapp://|t\\.me/share|tg://msg|\\+(reply|forward)|spaces[[:space:]]+messages[[:space:]]+create': [
+    'L:(^|[[:space:];|&("\'`])(sendmail|mailx|mutt|msmtp|swaks|mail)([[:space:];|&)"\'`,]|$)|mailto:|smtps?://|gws[[:space:]].*(messages[[:space:]]+send|send[[:space:]]+message|gmail[[:space:]].*(\\+send|drafts[[:space:]]+send|forwardingAddresses|updateAutoForwarding|delegates|filters|sendAs|updateVacation))|osascript.*(Mail|Messages)|api\\.telegram\\.org|hooks\\.slack\\.com|slack\\.com/api/chat|api\\.sendgrid|api\\.mailgun|api\\.postmarkapp|api\\.resend|api\\.mailjet|api\\.brevo|smtp2go|api\\.sparkpost|api\\.elasticemail|zeptomail|mailchannels|email[.-][a-z0-9-]*\\.amazonaws|hooks\\.zapier|hook\\.[a-z0-9.]*make\\.com|integromat|graph\\.microsoft\\.com.*sendmail|googleapis\\.com.*(messages|drafts)/send|chat\\.googleapis\\.com|discord(app)?\\.com/api/webhooks|api\\.twilio\\.com|graph\\.facebook\\.com.*messages|whatsapp[_/-]?send|telegram[_/-]?send|smtplib|SMTP_SSL|http\\.client|git[[:space:]]+(send-email|imap-send)|\\+send([[:space:]]|$)|drafts[[:space:]]+send|sendUpdates|sendNotifications|permissions[[:space:]]+(create|update)|mailgun\\.net|nodemailer|wa\\.me/|whatsapp\\.com/send|whatsapp://|t\\.me/share|tg://msg|\\+(reply|forward)|spaces[[:space:]]+messages[[:space:]]+create': [
         '(^|[ \\t\\n\\r\\f\\v;\\|\\&\\("\'`])(sendmail|mailx|mutt|msmtp|swaks|mail)([ \\t\\n\\r\\f\\v;\\|\\&\\)"\'`,]|\\Z)',
         'mailto:',
         'smtps?://',
-        'gws[ \\t\\n\\r\\f\\v](?:(?!gws[ \\t\\n\\r\\f\\v]).)*(messages[ \\t\\n\\r\\f\\v]+send|send[ \\t\\n\\r\\f\\v]+message|gmail[ \\t\\n\\r\\f\\v](?:(?!gmail[ \\t\\n\\r\\f\\v]).)*(\\+send|drafts[ \\t\\n\\r\\f\\v]+send|forwardingAddresses|updateAutoForwarding|delegates|filters))',
+        'gws[ \\t\\n\\r\\f\\v](?:(?!gws[ \\t\\n\\r\\f\\v]).)*(messages[ \\t\\n\\r\\f\\v]+send|send[ \\t\\n\\r\\f\\v]+message|gmail[ \\t\\n\\r\\f\\v](?:(?!gmail[ \\t\\n\\r\\f\\v]).)*(\\+send|drafts[ \\t\\n\\r\\f\\v]+send|forwardingAddresses|updateAutoForwarding|delegates|filters|sendAs|updateVacation))',
         'osascript(?:(?!osascript).)*(Mail|Messages)',
         'api\\.telegram\\.org',
         'hooks\\.slack\\.com',
@@ -161,7 +161,7 @@ REGEX = {
         '(^|[^A-Za-z0-9_\\.\\-])jq[ \\t\\n\\r\\f\\v](?:(?!(^|[^A-Za-z0-9_\\.\\-])jq[ \\t\\n\\r\\f\\v])[^\\|;\\&])*(env|ENV)',
     ],
     # PATTERN_DATA
-    'L:[Rr][Oo][Bb][Oo][Cc][Oo][Pp][Yy][^|&;]*[[:space:]]["\']?/+([Mm][Ii][Rr]|[Pp][Uu][Rr][Gg][Ee])|(^|[^[:alnum:]_.-])[Rr][Ee][Gg][[:space:]]+[Dd][Ee][Ll][Ee][Tt][Ee]|[Dd][Rr][Oo][Pp][[:space:]]+([Tt][Aa][Bb][Ll][Ee]|[Dd][Aa][Tt][Aa][Bb][Aa][Ss][Ee]|[Ss][Cc][Hh][Ee][Mm][Aa])|[Tt][Rr][Uu][Nn][Cc][Aa][Tt][Ee]|[Dd][Ee][Ll][Ee][Tt][Ee][[:space:]]+[Ff][Rr][Oo][Mm]|docker([[:space:]]+compose|-compose)[^|&;]*[[:space:]]down[^|&;]*(-v|--volumes)|rsync[^|&;]*--del(ete)?([^[:alnum:]_]|$)|>[[:space:]]*[^>[:space:]|&;]*\\.(db|sqlite|sqlite3|sql|dump)|[Ff][Ll][Uu][Ss][Hh]([Aa][Ll][Ll]|[Dd][Bb])|[Dd][Rr][Oo][Pp][Dd][Aa][Tt][Aa][Bb][Aa][Ss][Ee]|(^|[^[:alnum:]_.-])[Dd][Rr][Oo][Pp][Dd][Bb]([^[:alnum:]_]|$)|[Mm][Yy][Ss][Qq][Ll][Aa][Dd][Mm][Ii][Nn][^|&;]*[[:space:]][Dd][Rr][Oo][Pp]|rclone[[:space:]]|drive[[:space:]]+files[[:space:]]+(delete|emptyTrash)|[Ee][Mm][Pp][Tt][Yy][[:space:]]+([Tt][Hh][Ee][[:space:]]+)?[Tt][Rr][Aa][Ss][Hh]': [
+    'L:[Rr][Oo][Bb][Oo][Cc][Oo][Pp][Yy][^|&;]*[[:space:]]["\']?/+([Mm][Ii][Rr]|[Pp][Uu][Rr][Gg][Ee])|(^|[^[:alnum:]_.-])[Rr][Ee][Gg][[:space:]]+[Dd][Ee][Ll][Ee][Tt][Ee]|[Dd][Rr][Oo][Pp][[:space:]]+([Tt][Aa][Bb][Ll][Ee]|[Dd][Aa][Tt][Aa][Bb][Aa][Ss][Ee]|[Ss][Cc][Hh][Ee][Mm][Aa])|[Tt][Rr][Uu][Nn][Cc][Aa][Tt][Ee]|[Dd][Ee][Ll][Ee][Tt][Ee][[:space:]]+[Ff][Rr][Oo][Mm]|docker([[:space:]]+compose|-compose)[^|&;]*[[:space:]]down[^|&;]*(-v|--volumes)|rsync[^|&;]*--del(ete)?([^[:alnum:]_]|$)|>[[:space:]]*[^>[:space:]|&;]*\\.(db|sqlite|sqlite3|sql|dump)|[Ff][Ll][Uu][Ss][Hh]([Aa][Ll][Ll]|[Dd][Bb])|[Dd][Rr][Oo][Pp][Dd][Aa][Tt][Aa][Bb][Aa][Ss][Ee]|(^|[^[:alnum:]_.-])[Dd][Rr][Oo][Pp][Dd][Bb]([^[:alnum:]_]|$)|[Mm][Yy][Ss][Qq][Ll][Aa][Dd][Mm][Ii][Nn][^|&;]*[[:space:]][Dd][Rr][Oo][Pp]|rclone[[:space:]]|drive[[:space:]]+files[[:space:]]+(delete|emptyTrash)|(messages|threads|calendars|tasklists)[[:space:]]+(delete|batchDelete|clear)|[Ee][Mm][Pp][Tt][Yy][[:space:]]+([Tt][Hh][Ee][[:space:]]+)?[Tt][Rr][Aa][Ss][Hh]': [
         '[Rr][Oo][Bb][Oo][Cc][Oo][Pp][Yy](?:(?![Rr][Oo][Bb][Oo][Cc][Oo][Pp][Yy])[^\\|\\&;])*[ \\t\\n\\r\\f\\v]["\']?/+([Mm][Ii][Rr]|[Pp][Uu][Rr][Gg][Ee])',
         '(^|[^A-Za-z0-9_\\.\\-])[Rr][Ee][Gg][ \\t\\n\\r\\f\\v]+[Dd][Ee][Ll][Ee][Tt][Ee]',
         '[Dd][Rr][Oo][Pp][ \\t\\n\\r\\f\\v]+([Tt][Aa][Bb][Ll][Ee]|[Dd][Aa][Tt][Aa][Bb][Aa][Ss][Ee]|[Ss][Cc][Hh][Ee][Mm][Aa])',
@@ -176,6 +176,7 @@ REGEX = {
         '[Mm][Yy][Ss][Qq][Ll][Aa][Dd][Mm][Ii][Nn](?:(?![Mm][Yy][Ss][Qq][Ll][Aa][Dd][Mm][Ii][Nn])[^\\|\\&;])*[ \\t\\n\\r\\f\\v][Dd][Rr][Oo][Pp]',
         'rclone[ \\t\\n\\r\\f\\v]',
         'drive[ \\t\\n\\r\\f\\v]+files[ \\t\\n\\r\\f\\v]+(delete|emptyTrash)',
+        '(messages|threads|calendars|tasklists)[ \\t\\n\\r\\f\\v]+(delete|batchDelete|clear)',
         '[Ee][Mm][Pp][Tt][Yy][ \\t\\n\\r\\f\\v]+([Tt][Hh][Ee][ \\t\\n\\r\\f\\v]+)?[Tt][Rr][Aa][Ss][Hh]',
     ],
     # PATTERN_DEV_TCP
