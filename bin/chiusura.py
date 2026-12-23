@@ -226,15 +226,19 @@ def gia_annotato(lavoro: Path, slug: str, precedenti: list) -> list:
     note = note_native(dove) if dove else []
     if scelta:
         ieri = dt.datetime.now().timestamp() - 86400
-        note = [f for f in note if f.stat().st_mtime >= ieri]
+        # lì ci sono anche le schede, scritte da /fine: non sono fatti annotati da Claude Code
+        note = [f for f in note if f.stat().st_mtime >= ieri and not f.name.startswith("progetto-")]
     if not note:
         return []
+    # Sugli altri computer arriva solo ciò che la coda di /fine salva (PRIVATI di bin/fine-coda.py). Di una cartella scelta
+    # altrove non si sa: vale come una che non viaggia, perché un fatto scritto due volte costa meno di uno perso (#7760).
+    viaggia = scelta and any(dentro(str(dove), radice_orsa() / c) for c in ("data/memory", "personale"))
     mm = cx.memoria()
     voci = []
     for f in note[:MAX_NOTE]:
         campi = mm.frontmatter(f.read_text(encoding="utf-8", errors="replace"))[0] if mm else None
         voci.append(f"  - {f.stem}: {' '.join(str(mm.campo(campi, 'description') or '').split())[:160]}" if mm else f"  - {f.stem}")
-    if not scelta and altro_computer(precedenti):
+    if not viaggia and altro_computer(precedenti):
         regola = ("Il progetto si apre anche da un altro computer, dove queste note non arrivano: nella scheda metti anche i loro "
                   "fatti che valgono ancora.")
     else:
