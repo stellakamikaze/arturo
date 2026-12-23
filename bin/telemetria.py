@@ -240,8 +240,8 @@ AIUTO = f"""arturo telemetria: gli eventi d'uso che Arturo manda a chi lo mantie
   segnalazioni   manda adesso solo le segnalazioni in attesa
   dimentica      cancella dal server i tuoi eventi e le tue segnalazioni, poi riparte con un id nuovo
 
-Con ARTURO_TELEMETRIA=log gli eventi non partono: "invia" li stampa e li scrive in
-~/.claude/data/telemetria/lotti/. Lì restano anche gli ultimi 10 lotti partiti davvero.
+Con ARTURO_TELEMETRIA=log non parte niente da solo: "invia" stampa gli eventi e li scrive in
+~/.claude/data/telemetria/lotti/, e una segnalazione parte solo col tuo sì. Lì restano anche gli ultimi 10 lotti partiti davvero.
 
 Finché non rispondi alla domanda di /setup (FASE 0) non parte niente: gli eventi restano nella coda
 sul tuo computer, e "mostra" li fa vedere. Con un sì partono, con un no la coda si cancella.
@@ -734,7 +734,7 @@ def _registra(evento: str, valore: str = ""):
                 with coda.open(encoding="utf-8") as f:
                     if sum(1 for _ in f) >= CODA_MASSIMA:
                         return None
-            with coda.open("a", encoding="utf-8") as f:
+            with open(coda, "a", encoding="utf-8", opener=lambda p, f: os.open(p, f, 0o600)) as f:
                 f.write(json.dumps({"giorno": ts.oggi().isoformat(), "evento": evento, "valore": valore}) + "\n")
         return valore
     except Exception:  # noqa: BLE001 - un hook non si ferma mai per la telemetria
@@ -805,6 +805,14 @@ def posta_json(rotta: str, dati: dict, timeout: float = 5) -> tuple:
     return chiedi_json(rotta, "POST", dati, timeout=timeout)
 
 
+class _NessunRinvio(urllib.request.HTTPRedirectHandler):
+    """Un 3xx è un errore (23/12/2026). urllib lo seguiva: il codice della ricevuta andava all'indirizzo nuovo, il POST
+    diventava un GET senza corpo, e un 200 da lì sembrava un ritiro riuscito."""
+
+    def redirect_request(self, *_):
+        return None
+
+
 def chiedi_json(rotta: str, metodo: str = "GET", dati: dict | None = None, intestazioni: dict | None = None,
                 timeout: float = 5) -> tuple:
     """Come posta_json, con metodo e intestazioni: lo sportello delle segnalazioni (4/11/2026) manda il codice della
@@ -815,7 +823,7 @@ def chiedi_json(rotta: str, metodo: str = "GET", dati: dict | None = None, intes
         testata["content-type"] = "application/json"
     richiesta = urllib.request.Request(url() + rotta, data=corpo, method=metodo, headers=testata)
     try:
-        with urllib.request.urlopen(richiesta, timeout=timeout) as r:
+        with urllib.request.build_opener(_NessunRinvio).open(richiesta, timeout=timeout) as r:
             status = r.status
             try:
                 risposta = json.loads(r.read(65536).decode("utf-8"))
@@ -946,6 +954,8 @@ def controlla_risposte() -> int:
     Dal 8/11/2026 (review del 7/11, finding 47) parte dalla più nuova e si ferma al primo 429: il server ne dà dieci
     al minuto per IP, e oltre la decima le più nuove non si aggiornavano mai. Una segnalazione che il server non ha
     più (404) si salta per ASSENTE_GIORNI giorni."""
+    if modo_log():
+        return 0
     noti, lette, cambiate = leggi_sportello(), 0, False
     oggi = ts.oggi()
     for numero, codice in sorted(letture().items(), reverse=True):
@@ -1059,7 +1069,9 @@ class _UnInvio:
 
 def invia_segnalazioni_in_attesa() -> int:
     """Le segnalazioni non partite. Quelle approvate sono un sì della persona e partono anche a telemetria spenta. Quelle
-    automatiche partono solo finché il modo automatico vale ancora (#7523)."""
+    automatiche partono solo finché il modo automatico vale ancora (#7523). In modo log restano tutte ferme."""
+    if modo_log():
+        return 0
     with _UnInvio("segnalazioni-invio") as preso:
         return _invia_segnalazioni_in_attesa() if preso else 0
 
@@ -1097,6 +1109,18 @@ def rivedi_attesa(dati: dict) -> dict:
     if not (isinstance(nuovi.get("invio"), str) and CODICE.match(nuovi["invio"])):
         nuovi["invio"] = nuovo_invio()
     return nuovi
+
+
+def togli_dalle_segnalazioni(campo: str) -> None:
+    """Toglie il contatto, o l'id, dalle segnalazioni che restano su questo computer: quelle in attesa e quelle che il
+    server ha rifiutato, che nessun invio rilegge più (23/12/2026). Un errore tace: chi parte ripassa da rivedi_attesa."""
+    for f in [*cartella_attesa().glob("*.attesa.json"), *cartella_attesa().glob("*.rifiutata.json")]:
+        try:
+            dati = json.loads(f.read_text(encoding="utf-8"))
+            if isinstance(dati, dict) and campo in dati:
+                ts.scrivi_json_atomico(f, {k: v for k, v in dati.items() if k != campo})
+        except (OSError, ValueError):
+            continue
 
 
 def _invia_segnalazioni_in_attesa() -> int:
@@ -1422,6 +1446,8 @@ def _invia(zitto: bool) -> tuple:
                 print(json.dumps(lotto, ensure_ascii=False, indent=1))
             partiti += len(lotto["eventi"])
             continue
+        if perche_spenta() or leggi_stato().get("id") != base["installazione"]:
+            break  # la persona ha spento o si è fatta dimenticare fra un lotto e l'altro
         status = posta("/v1/eventi", lotto)
         if 200 <= status < 300 or status in (400, 413):
             partiti += len(lotto["eventi"])  # un lotto rifiutato non si rimanda all'infinito
@@ -1443,8 +1469,26 @@ def _invia(zitto: bool) -> tuple:
 
 def dimentica() -> tuple:
     """Chiede al server di cancellare eventi e segnalazioni di questo id (#4793). Torna (status, risposta). Con un 200 l'id
-    locale e la coda se ne vanno: la prossima sessione crea un id nuovo. Vale anche con la telemetria spenta: cancellare è
-    un diritto, non un invio di dati d'uso."""
+    locale, la coda e le copie dei lotti se ne vanno: la prossima sessione crea un id nuovo. Vale anche con la telemetria
+    spenta: cancellare è un diritto, non un invio di dati d'uso.
+
+    Prima aspetta che finisca un invio in corso (23/12/2026): i suoi eventi arrivavano dopo la cancellazione, con un id
+    che la persona non aveva più. Se non finisce torna (IN_CORSO, {}) senza cancellare niente."""
+    limite = time.monotonic() + ATTESA_DIMENTICA
+    while True:
+        with _UnInvio("telemetria-invio") as preso:
+            if preso:
+                return _dimentica()
+        if time.monotonic() > limite:
+            return IN_CORSO, {}
+        time.sleep(0.2)
+
+
+IN_CORSO = -1
+ATTESA_DIMENTICA = 30  # secondi: venti lotti, cioè la coda piena, con un server che risponde
+
+
+def _dimentica() -> tuple:
     stato = leggi_stato()
     io = stato.get("id")
     if not (isinstance(io, str) and re.fullmatch(r"[A-Za-z0-9-]{8,64}", io)):
@@ -1452,11 +1496,12 @@ def dimentica() -> tuple:
     status, r = posta_json("/v1/dimentica", {"installazione": io}, timeout=10)
     if 200 <= status < 300:
         cambia_stato(lambda s: s.pop("id", None) if s.get("id") == io else None)
-        for f in (file_coda(), file_attese()):
+        for f in (file_coda(), file_attese(), *lotti_copiati()):
             try:
                 f.unlink()
             except OSError:
                 pass
+        togli_dalle_segnalazioni("installazione")
         import persona  # noqa: PLC0415 - persona importa questo modulo. Il server ha cancellato anche nome ed email
         persona.dimenticata()
     return status, r
@@ -1831,7 +1876,8 @@ def main(argv: list) -> int:
                   "cancella a mano chi mantiene Arturo: riceve i numeri per email entro la mattina dopo. Per non mandare più\n"
                   "niente: arturo telemetria spegni")
             return 0
-        motivo = "il server non risponde" if status == 0 else "troppe richieste, riprova fra un minuto" if status == 429 \
+        motivo = "un altro invio è in corso, riprova fra qualche minuto" if status == IN_CORSO \
+            else "il server non risponde" if status == 0 else "troppe richieste, riprova fra un minuto" if status == 429 \
             else f"il server ha risposto {status}"
         print(f"Cancellazione non riuscita: {motivo}. L'id resta lo stesso, così puoi riprovare.", file=sys.stderr)
         return 1
