@@ -2794,7 +2794,7 @@ def _leggi_find(args):
             sotto = sotto and not (a == "-maxdepth" and v == "1")
             j += 2
         elif a == "-mtime" and re.fullmatch(r"[+-]\d+", v or ""):
-            filtri.append(f"più vecchi di {v[1:]} giorni" if v[0] == "+" else f"cambiati negli ultimi {v[1:]} giorni")
+            filtri.append(f"senza modifiche da più di {v[1:]} giorni" if v[0] == "+" else f"con modifiche negli ultimi {v[1:]} giorni")
             j += 2
         elif _FIND_ALTRE.match(a) and v is not None:
             altre, j = True, j + 2

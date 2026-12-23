@@ -489,7 +489,7 @@ def test_lp11(repo: Path) -> int:
             ("find . -type f -name '*.tmp' | xargs -I{} rm {}", "find-delete", [f'i file con nome "*.tmp" {SOTTO}.'], []),
             ("find 'Tesi di laurea' -name '*.docx' -print0 | xargs -0 -I% rm -r '%'", "rm-xargs",
              ['con nome "*.docx"', f"in {qui / 'Tesi di laurea'}, sottocartelle comprese."], []),
-            ("find . -type f -mtime +30 | xargs rm", "find-delete", ["i file più vecchi di 30 giorni"], []),
+            ("find . -type f -mtime +30 | xargs rm", "find-delete", ["i file senza modifiche da più di 30 giorni"], []),
             ("find . \\( -name '*.a' -o -name '*.b' \\) | xargs rm -r", "rm-xargs", ["scelti con più condizioni", str(qui)],
              ["tutti", '"*.a"']),
             ("find . -name '*.x' | grep -v tieni | xargs rm -r", "rm-xargs", ['"*.x"', "dopo il filtro di grep"], []),
