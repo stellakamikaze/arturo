@@ -13,6 +13,16 @@ modo di lavorare.
 
 ---
 
+## 2026-12-23 — Il passo dopo dice anche quando è finito
+
+**Cosa cambia**: quando la conversazione è piena, Claude salva e riparte da solo dal passo dopo. Ora quel passo porta con sé
+anche la prova che lo chiude: "rileggere il capitolo tre, fatto quando ogni nota dell'editor ha una risposta nel testo".
+Chi riprende il lavoro rifà la prova prima di dirti che è finito.
+
+**Il principio**: chi riprende un lavoro vede dei progressi e può crederlo finito. Una prova scritta prima toglie il dubbio.
+
+**Da sapere**: non devi fare niente. Se tieni a una condizione precisa, scrivila tu: "è finito quando…".
+
 ## 2026-12-23 — I riquadri di Arturo si leggono meglio
 
 **Cosa cambia**: il pannello `/dafare` e il riquadro delle domande hanno righe più corte, anche in una finestra larga, e uno
