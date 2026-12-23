@@ -289,6 +289,7 @@ export const LIMITI = {
 
 const FEEDBACK_TIPI = ["problema", "idea", "installazione", "altro"];
 const SITO_TIPI = ["download", "github"];
+const ROTTE_SITO = ["/v1/feedback", "/v1/sito"];
 const SITO_SISTEMI = ["mac", "win", ""];
 
 const ID = /^[A-Za-z0-9-]{8,64}$/;
@@ -1211,6 +1212,13 @@ async function spedisci(archivio, posta, messaggio, adesso) {
 export async function gestisci(request, { archivio, posta, avviso = async () => {}, adesso = new Date(), token,
   limite = async () => true, leggi = "", versione = "", dopo = null }) {
   const url = new URL(request.url);
+  // Un POST che parte da una pagina web (23/12/2026): Arturo, Volta e la pagina privata scrivono da Python e non mandano mai
+  // queste intestazioni, un browser sempre almeno una. Prima un sito qualsiasi faceva mandare ai suoi visitatori eventi e
+  // segnalazioni, ognuno col suo IP. Il modulo e i download del sito hanno la loro regola più sotto.
+  if (request.method === "POST" && !ROTTE_SITO.includes(url.pathname)
+    && (request.headers.get("origin") !== null || (request.headers.get("sec-fetch-site") || "") === "cross-site")) {
+    return risposta(403, { errore: "invio da una pagina web" });
+  }
   if (request.method === "GET" && url.pathname === "/") {
     const v = /^[0-9a-f]{7,40}$/.test(versione) ? versione : "sconosciuta";
     return new Response("Arturo: qui arrivano eventi d'uso, con un id casuale e senza contenuti, segnalazioni e feedback. Codice: https://github.com/stellakamikaze/arturo/tree/main/server\n"

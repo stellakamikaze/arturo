@@ -1539,6 +1539,32 @@ const casi = {
       arturo: "no", gesti: "0", funzioni: [] }, "2026-12-23").motivo;
     assert.deepEqual([volta("2026-11-31"), volta("2026-11-30")], ["giorno non valido", undefined], "V82 Volta salva un giorno che non esiste");
   },
+  // Una pagina web non scrive sul server al posto dei suoi visitatori (23/12/2026). Passano i client veri, che non mandano
+  // Origin, e il sito, che lo manda sulle sue due rotte.
+  async V83() {
+    const rotte = [["/v1/eventi", lotto([{ evento: "sessione" }])], ["/v1/segnalazioni", { tipo: "problema", titolo: "t", testo: "x" }],
+      ["/v1/persona", { installazione: "1b2c3d4e-aaaa-bbbb", email: "uno@example.com", consenso: 3 }],
+      ["/v1/volta", { installazione: "1b2c3d4e-aaaa-bbbb", giorno: "2026-10-13", consenso: 1, app: "1.0.0", mod: 1, sistema: "Darwin", arturo: "no", gesti: "0", funzioni: [] }],
+      ["/v1/dimentica", { installazione: "1b2c3d4e-aaaa-bbbb" }]];
+    const invia = async (f, rotta, corpo, headers) => (await gestisci(new Request(`https://arturo.example${rotta}`,
+      { method: "POST", headers: { "content-type": "text/plain", ...headers }, body: JSON.stringify(corpo) }), { ...f, adesso })).status;
+    for (const [rotta, corpo] of rotte) {
+      const f = finti();
+      for (const headers of [{ "sec-fetch-site": "cross-site" }, { origin: "https://altro.example" }, { origin: "null" }]) {
+        assert.equal(await invia(f, rotta, corpo, headers), 403, `V83 ${rotta} accetta un invio da una pagina web: ${JSON.stringify(headers)}`);
+      }
+      assert.equal(f.stato.eventi.length + f.stato.segnalazioni.length + (f.stato.persone || []).length + (f.stato.volta || []).length, 0,
+        `V83 ${rotta} salva l'invio di una pagina web`);
+      assert.ok([200, 201].includes(await invia(f, rotta, corpo, { "user-agent": "volta" })), `V83 ${rotta} rifiuta un client vero`);
+    }
+    const f = finti();
+    const m = new FormData();
+    m.append("testo", "ciao");
+    const sito = { origin: "https://sito.example", "sec-fetch-site": "same-origin" };
+    assert.equal((await gestisci(new Request("https://arturo.example/v1/feedback", { method: "POST", body: m, headers: sito }), { ...f, adesso })).status, 201,
+      "V83 il modulo del sito non passa più");
+    assert.equal(await invia(f, "/v1/sito", { tipo: "download", pagina: "/", sistema: "" }, sito), 202, "V83 i download del sito non passano più");
+  },
   // GET / dice la versione del server (revisione del 22/11/2026, A4): lo sha di server/versione.sh, che il deploy passa come
   // VERSIONE_SERVER. Senza, o con un valore che non è uno sha, dice "sconosciuta": la firma del rilascio allora si ferma.
   async V67() {
