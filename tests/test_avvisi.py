@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AV01-AV12: gli avvisi firmati di chi mantiene Arturo (bin/avvisi.py, 21/12/2026, #7712).
+"""AV01-AV13: gli avvisi firmati di chi mantiene Arturo (bin/avvisi.py, 21/12/2026, #7712).
 
 Un'email non prova chi l'ha scritta: vale un avviso firmato con la chiave dei rilasci, letto dal repository.
 Chiavi e copia del plugin sono quelle di test_fiducia_2026_11_05.py. Il repository è una cartella locale (file://).
@@ -16,6 +16,7 @@ AV09 stesso allarme, altro motivo o altra versione: l'avviso non lo riguarda, i 
 AV10 leggere un avviso non cambia lo stato dell'allarme.
 AV11 l'avvio con un allarme acceso manda ad `arturo avvisi`, e il metodo dice che un'email non basta.
 AV12 `firma` rifiuta un numero già usato, un comando fuori elenco, una durata oltre 90 giorni, una chiave d'altri.
+AV13 (23/12/2026) venticinque avvisi senza firma coi numeri più alti non nascondono quello vero, e non riempiono l'uscita.
 
 --avvelena rompe una regola alla volta su una copia: ogni veleno deve far rosso il suo caso.
 """
@@ -201,8 +202,18 @@ def av12(lab: Lab) -> None:
     assert tag == ["avviso-1"], f"restano i tag {tag}"
 
 
+def av13(lab: Lab) -> None:
+    lab.firma(avviso(1))
+    for numero in range(1001, 1026):
+        lab.tag_grezzo(f"avviso-{numero}", avviso(numero))
+    r = lab.arturo()
+    assert "AVVISO VERIFICATO n. 1" in r.stdout and "TESTO-10" not in r.stdout + r.stderr, detto(r)
+    righe = [x for x in r.stderr.splitlines() if x.startswith("AVVISO n.")]
+    assert r.returncode == 3 and len(righe) == 3 and "ALTRI 22 AVVISI" in r.stderr, f"{len(righe)} righe, {detto(r)}"
+
+
 TESTS = {"AV01": av01, "AV02": av02, "AV03": av03, "AV04": av04, "AV05": av05, "AV06": av06, "AV07": av07,
-         "AV08": av08, "AV09": av09, "AV10": av10, "AV11": av11, "AV12": av12}
+         "AV08": av08, "AV09": av09, "AV10": av10, "AV11": av11, "AV12": av12, "AV13": av13}
 
 # (caso che deve diventare rosso, file, testo giusto, testo rotto)
 VELENI = [
@@ -218,6 +229,7 @@ VELENI = [
     ("AV10", "bin/avvisi.py", "    if riguarda(dati, stato):\n",
      "    if riguarda(dati, stato):\n        ag.segna_aggiornato(ag.radice())\n"),
     ("AV11", "shared/metodo.md", "`arturo avvisi N`", "l'email"),
+    ("AV13", "bin/avvisi.py", "else numeri[-TETTO:]", "else numeri[-ULTIMI:]"),
     ("AV12", "bin/avvisi.py", "    if rc or riletto != dati:", "    if False:"),
 ]
 
