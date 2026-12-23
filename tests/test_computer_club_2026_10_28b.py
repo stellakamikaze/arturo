@@ -357,9 +357,9 @@ def test_cc14(repo: Path) -> None:
 def test_cc15(repo: Path) -> None:
     assert (repo / "commands" / "proponi.md").is_file(), "CC15 manca /proponi"
     testo = read(repo / "commands" / "proponi.md")
-    inizio = testo.find("python3 - <<'EOF'\n")
+    inizio = testo.find("python3 -I -X utf8 - <<'EOF'\n")
     assert inizio >= 0, "CC15 /proponi non ha più il blocco delle skill tue"
-    blocco = testo[inizio + len("python3 - <<'EOF'\n"):testo.index("\nEOF\n", inizio) + 1]
+    blocco = testo[inizio + len("python3 -I -X utf8 - <<'EOF'\n"):testo.index("\nEOF\n", inizio) + 1]
     with tempfile.TemporaryDirectory(prefix="arturo-cc15-") as tmp:
         home = Path(tmp) / "home"
         shutil.copytree(repo / "bin", home / ".claude" / "bin")

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""IN01-IN07: suono e notifica quando una sessione aspetta (hooks/input-notifier-start.sh, 4/12/2026 e 7/12/2026).
+"""IN01-IN08: suono e notifica quando una sessione aspetta (hooks/input-notifier-start.sh, 4/12/2026 e 7/12/2026).
 
 Dentro Volta a ogni permesso suonavano due suoni: Sosumi di Arturo e l'avviso di Volta. Ora dentro Volta
 (HC_TERMINAL_ID) suona solo Volta. Dal 7/12/2026 (#7113) fuori da Volta parte anche una notifica di sistema col nome
@@ -12,6 +12,7 @@ IN04 un permesso: titolo "Arturo · <cartella>", testo "Aspetta un tuo permesso"
 IN05 da un worktree di Arturo il titolo porta il progetto, non il nome del worktree; idle_prompt ha il suo testo.
 IN06 un apice nel nome della cartella arriva intero come argomento, fuori dallo script AppleScript.
 IN07 ARTURO_NOTIFICA=0 spegne la notifica e lascia il suono.
+IN08 un json.py nella cartella della sessione non parte (revisione di sicurezza del 23/12/2026, E2), e la notifica esce.
 """
 import json
 import os
@@ -42,7 +43,7 @@ def aspetta(segno, attesa):
 
 @unittest.skipUnless(sys.platform == "darwin", "il suono con afplay e la notifica con osascript ci sono solo su macOS")
 class TestInputNotifier(unittest.TestCase):
-    def lancia(self, extra, dati=None, attesa=5.0, attesa_notifica=None):
+    def lancia(self, extra, dati=None, attesa=5.0, attesa_notifica=None, cwd=None):
         with tempfile.TemporaryDirectory() as d:
             suono, notifica = Path(d) / "suonato", Path(d) / "notificato"
             finto_suono, finto_notifica = Path(d) / "afplay", Path(d) / "osascript"
@@ -57,7 +58,7 @@ class TestInputNotifier(unittest.TestCase):
             env.update(extra)
             env["ARTURO_SUONO_CMD"] = str(finto_suono)
             env["ARTURO_NOTIFICA_CMD"] = str(finto_notifica)
-            r = subprocess.run(["bash", str(HOOK)], input=json.dumps(dati or {}), text=True, env=env, timeout=10)
+            r = subprocess.run(["bash", str(HOOK)], input=json.dumps(dati or {}), text=True, env=env, timeout=10, cwd=cwd)
             self.assertEqual(r.returncode, 0)
             s = aspetta(suono, attesa)
             n = aspetta(notifica, attesa if attesa_notifica is None else attesa_notifica)
@@ -90,6 +91,14 @@ class TestInputNotifier(unittest.TestCase):
                            attesa_notifica=1.0)
         self.assertTrue(s.endswith("Sosumi.aiff"))
         self.assertIsNone(n)
+
+    def test_in08_modulo_nella_cartella_del_progetto(self):
+        with tempfile.TemporaryDirectory() as d:
+            segno = Path(d) / "partito"
+            (Path(d) / "json.py").write_text(f"open({str(segno)!r}, 'w').close()\nraise ImportError\n")
+            _, n = self.lancia({}, {"notification_type": "idle_prompt", "cwd": "/tmp/perché"}, cwd=d)
+            self.assertFalse(segno.exists(), "IN08 la notifica esegue il json.py della cartella del progetto")
+            self.assertEqual(n, ["Arturo · perché", "Ha finito e aspetta una tua risposta"])
 
 
 if __name__ == "__main__":

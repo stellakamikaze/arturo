@@ -22,6 +22,10 @@ I05 (revisione del 4/12/2026, apertura pubblica): nessun file porta la cartella 
 /Users/<nome>, /home/<nome> o la stessa cartella di Windows sotto C:. Un esempio usa un nome finto dell'elenco NOMI_FINTI (x, mario,
 anna, prova): un nome fuori elenco fa rosso, perché dice chi ha scritto il file e come si chiama il suo computer.
 
+I06 (revisione di sicurezza del 23/12/2026, E2): `python3 -c` e `python3 -` cercano i moduli anche nella cartella
+corrente, e un json.py in un repository scaricato partiva da solo. In hook, script, comandi e skill vogliono -I. Dove
+serve PyYAML, che può stare fra i pacchetti dell'utente, lo script si sposta prima in una cartella sua (SENZA_ISOLA).
+
   python3 tests/igiene.py --repo . [--intervallo A..B] [--commit SHA]
   python3 tests/igiene.py --impronta < termine.txt     l'impronta di un termine nuovo, letto da stdin
 
@@ -147,6 +151,26 @@ def banchi_datati(nomi: Iterable[str]) -> List[str]:
             continue
         fuori.append(f"banco datato {nome}: un caso nuovo va nel banco del suo componente, col codice che segue "
                      "l'ultimo (docs/manutenzione.md, I04)")
+    return fuori
+
+
+# I06: il codice Python passato con -c o da stdin non carica moduli dalla cartella corrente.
+DOVE_ISOLA = ("hooks/", "bin/", "commands/", "skills/", "shared/", "tools/", "agents/", "output-styles/")
+SENZA_ISOLA = ("skills/diagram-design/", "skills/system-audit/tests/", "skills/system-audit/audit.sh")
+APERTO = re.compile(r"""\bpython3?(?:[ \t]+-(?!I\b)[A-Z]\S*(?:[ \t]+utf8)?)*[ \t]+-(?:c(?![\w-])(?![ \t]*(?:''|""))|(?=[ \t]*(?:$|[<"'$|])))"""
+                    r"""|sys\.executable,\s*["']-c["']|["']python3?["'],\s*\[\s*["']-c["']""", re.M)
+
+
+def python_aperto(nome: str, testo: str) -> List[str]:
+    """Le righe che lanciano Python con -c o da stdin senza -I. Nei .py conta solo il lancio vero: i commenti delle
+    guardie citano i comandi che riconoscono."""
+    if not nome.startswith(DOVE_ISOLA) or nome.startswith(SENZA_ISOLA):
+        return []
+    fuori = []
+    for n, riga in enumerate(testo.splitlines(), 1):
+        m = APERTO.search(riga)
+        if m and (not nome.endswith(".py") or m.group(0).startswith("sys.")) and not riga.lstrip().startswith(("#", "//")):
+            fuori.append(f"{nome}:{n} python senza -I: con -c o da stdin carica i moduli della cartella corrente (I06)")
     return fuori
 
 
@@ -290,6 +314,7 @@ def controlla(repo: Path, intervallo: Optional[str] = None, impronte: Iterable[s
         for riga, h in trova(testo, impronte):
             problemi.append(f"{nome}:{riga} ({h})")
         problemi.extend(case_vere(nome, testo))
+        problemi.extend(python_aperto(nome, testo))
     for commit, testo in (messaggi(repo, intervallo) if (repo / ".git").exists() else []):
         for riga, h in trova(testo, impronte):
             problemi.append(f"commit {commit}, riga {riga} del messaggio ({h})")
@@ -316,7 +341,7 @@ def main() -> int:
     extra = {h.strip() for h in os.environ.get("ARTURO_IGIENE_IMPRONTE_EXTRA", "").split(",") if h.strip()}
     problemi = controlla(args.repo.resolve(), args.intervallo, GLOBALE | extra, args.commit)
     if problemi:
-        print("I03 igiene: nomi della config privata, cartelle di casa vere o banchi datati nuovi nel repository pubblico:\n  "
+        print("I03 igiene: nomi della config privata, cartelle di casa vere, banchi datati nuovi o python senza -I nel repository pubblico:\n  "
               + "\n  ".join(problemi), file=sys.stderr)
         return 1
     print("I03 igiene: pulito")

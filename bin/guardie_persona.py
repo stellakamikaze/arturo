@@ -96,7 +96,7 @@ def opzioni(argomenti: list, nomi: tuple) -> dict:
 def lenta(g: dict, esempi: list) -> bool:
     ingresso = json.dumps({"espressioni": [g["cerca"]] + ([g["salvo"]] if g.get("salvo") else []), "esempi": esempi})
     try:
-        return subprocess.run([sys.executable, "-c", LENTA], input=ingresso.encode("utf-8"), capture_output=True,
+        return subprocess.run([sys.executable, "-I", "-c", LENTA], input=ingresso.encode("utf-8"), capture_output=True,
                               timeout=TEMPO + 1).returncode != 0
     except subprocess.TimeoutExpired:
         return True

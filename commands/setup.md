@@ -84,7 +84,7 @@ for t in git node; do
   if command -v "$t" >/dev/null 2>&1; then echo "OK   $t → $($t --version 2>&1 | head -1)"; else echo "MANCA $t"; fi
 done
 # python3 va eseguito: su Windows può essere un rimando al Microsoft Store che non esegue niente.
-if python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)' >/dev/null 2>&1; then
+if python3 -I -c 'import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)' >/dev/null 2>&1; then
   echo "OK   python3 → $(python3 --version 2>&1)"
 else
   echo "MANCA python3 (assente, troppo vecchio, o rimando al Microsoft Store)"
@@ -117,7 +117,7 @@ done
   - **macOS**: `git` e `python3` con `xcode-select --install`: nella finestra di Apple la persona clicca "Installa". Aspetta in background con `until xcode-select -p >/dev/null 2>&1; do sleep 10; done`. Poi `node`: con Homebrew `brew install node`, senza l'ultima LTS di nodejs.org in `~/.local`:
 
     ```bash
-    v=$(curl -fsSL https://nodejs.org/dist/index.json | python3 -c 'import json,sys; print(next(r["version"] for r in json.load(sys.stdin) if r["lts"]))')
+    v=$(curl -fsSL https://nodejs.org/dist/index.json | python3 -I -X utf8 -c 'import json,sys; print(next(r["version"] for r in json.load(sys.stdin) if r["lts"]))')
     d="node-$v-darwin-$(uname -m | sed s/x86_64/x64/)"
     mkdir -p ~/.local/bin && curl -fsSL "https://nodejs.org/dist/$v/$d.tar.gz" | tar -xz -C ~/.local
     for b in node npm npx; do ln -sf "$HOME/.local/$d/bin/$b" ~/.local/bin/; done
