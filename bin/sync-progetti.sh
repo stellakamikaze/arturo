@@ -18,6 +18,9 @@ ROOT="${1:-${PROJECTS_BASE:-$HOME/Documents/ClaudeCode}}"
 case "$ROOT" in "~"*) ROOT="$HOME${ROOT#\~}" ;; esac
 # Un pull che chiede una password aspetterebbe per sempre: meglio un errore che si legge.
 export GIT_TERMINAL_PROMPT=0
+# Git senza i programmi che la configurazione di una cartella può nominare: OPZIONI_GIT di hooks/radici.py (E3 della
+# revisione di sicurezza del 23/12/2026).
+gitp() { git -c core.fsmonitor=false -c log.showSignature=false "$@"; }
 UPDATED=0
 ERRORS=0
 
@@ -34,9 +37,9 @@ echo "=== Progetti in $ROOT ==="
 # resta: allora il pop semplice rimette almeno le modifiche. Stampa l'output di git, esce come il pop.
 rimetti_stash() {
   local out
-  out=$(LC_ALL=C git -C "$1" stash pop --index 2>&1) && { printf '%s\n' "$out"; return 0; }
+  out=$(LC_ALL=C gitp -C "$1" stash pop --index 2>&1) && { printf '%s\n' "$out"; return 0; }
   case "$out" in
-    *"without --index"*|*"Conflicts in index"*) LC_ALL=C git -C "$1" stash pop 2>&1 ;;
+    *"without --index"*|*"Conflicts in index"*) LC_ALL=C gitp -C "$1" stash pop 2>&1 ;;
     *) printf '%s\n' "$out"; return 1 ;;
   esac
 }
@@ -56,11 +59,19 @@ while IFS= read -r dir <&3; do
   [ -d "$dir/.git" ] || continue
   name=$(basename "$dir")
   echo ""
-  echo "--- $name --- ($(git -C "$dir" branch --show-current 2>/dev/null))"
+  echo "--- $name --- ($(gitp -C "$dir" branch --show-current 2>/dev/null))"
 
-  LOCAL=$(git -C "$dir" status --porcelain 2>/dev/null | head -5)
-  TRACKED_DIRTY=$(git -C "$dir" diff --quiet 2>/dev/null; echo $?)
-  STAGED_DIRTY=$(git -C "$dir" diff --cached --quiet 2>/dev/null; echo $?)
+  # Questo giro entra anche in cartelle mai aperte: se git avvierebbe un programma scelto dalla cartella, si salta prima
+  # di leggerne lo stato, perché anche git status avvia i filtri.
+  PERCHE=$(python3 "$QUI/../hooks/radici.py" pull "$dir" 2>/dev/null)
+  if [ -n "$PERCHE" ]; then
+    echo "  SALTATO: ${PERCHE%$'\r'}. Se il progetto è tuo e lo riconosci, aggiornalo con /inizio $name"
+    continue
+  fi
+
+  LOCAL=$(gitp -C "$dir" status --porcelain 2>/dev/null | head -5)
+  TRACKED_DIRTY=$(gitp -C "$dir" diff --quiet 2>/dev/null; echo $?)
+  STAGED_DIRTY=$(gitp -C "$dir" diff --cached --quiet 2>/dev/null; echo $?)
   STASHED=0
   if [ -n "$LOCAL" ]; then
     echo "  Modifiche locali:"
@@ -70,7 +81,7 @@ while IFS= read -r dir <&3; do
   # Un repository senza remoto non è rotto: è solo locale. Si esce prima dello stash,
   # perché senza pull non c'è niente da proteggere. Un rosso per un motivo innocuo
   # insegnerebbe a non leggere i rossi.
-  if [ -z "$(git -C "$dir" remote 2>/dev/null)" ]; then
+  if [ -z "$(gitp -C "$dir" remote 2>/dev/null)" ]; then
     echo "  Locale: nessun remoto configurato, niente da sincronizzare"
     continue
   fi
@@ -80,7 +91,7 @@ while IFS= read -r dir <&3; do
   # e lo stash pop rimetteva nel file i marcatori sopra la risoluzione (review del 7/11, finding 24).
   IN_CORSO=""
   for voce in rebase-merge rebase-apply MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD; do
-    gp=$(git -C "$dir" rev-parse --git-path "$voce" 2>/dev/null) || continue
+    gp=$(gitp -C "$dir" rev-parse --git-path "$voce" 2>/dev/null) || continue
     case "$gp" in /*|[A-Za-z]:*) ;; *) gp="$dir/$gp" ;; esac
     [ -e "$gp" ] && { IN_CORSO="$voce"; break; }
   done
@@ -91,7 +102,7 @@ while IFS= read -r dir <&3; do
   fi
   # Un HEAD staccato (un bisect, una prova su un commit) è lavoro in corso anche lui: niente stash né pull.
   # Correzione portata dalla copia della config di chi mantiene Arturo (30/10/2026), revisione del 22/11, passo 2.
-  if ! git -C "$dir" symbolic-ref -q HEAD >/dev/null 2>&1; then
+  if ! gitp -C "$dir" symbolic-ref -q HEAD >/dev/null 2>&1; then
     echo "ERRORE: $name ha HEAD staccato: non lo tocco, rimetti un ramo con /inizio $name"
     ERRORS=$((ERRORS + 1))
     continue
@@ -100,9 +111,9 @@ while IFS= read -r dir <&3; do
   # Fetch prima dello stash: un repository sporco ma già allineato non si mette da parte. Lo stash tirava
   # indietro per qualche secondo i file di un'altra sessione al lavoro nel repository (7/11/2026, I11).
   # Con il fetch fallito, o senza upstream, si prosegue: il pull qui sotto fallisce e dice la causa.
-  if git -C "$dir" fetch -q 2>/dev/null && [ "$(git -C "$dir" rev-list --count 'HEAD..@{u}' 2>/dev/null)" = "0" ]; then
+  if gitp -C "$dir" fetch -q 2>/dev/null && [ "$(gitp -C "$dir" rev-list --count 'HEAD..@{u}' 2>/dev/null)" = "0" ]; then
     echo "  Già aggiornato"
-    CONFLICTS=$(git -C "$dir" diff --name-only --diff-filter=U 2>/dev/null)
+    CONFLICTS=$(gitp -C "$dir" diff --name-only --diff-filter=U 2>/dev/null)
     if [ -n "$CONFLICTS" ]; then
       echo "ERRORE: $name ha file in conflitto, risolvi con /inizio $name"
     echo "  CONFLITTI:"
@@ -113,15 +124,15 @@ while IFS= read -r dir <&3; do
   fi
 
   if [ "$TRACKED_DIRTY" = "1" ] || [ "$STAGED_DIRTY" = "1" ]; then
-    if git -C "$dir" stash push -m "auto-stash-sync-$(date +%s)" >/dev/null 2>&1; then
+    if gitp -C "$dir" stash push -m "auto-stash-sync-$(date +%s)" >/dev/null 2>&1; then
       STASHED=1
       echo "  Auto-stash applicato"
     fi
   fi
 
-  BEFORE=$(git -C "$dir" rev-parse HEAD 2>/dev/null)
+  BEFORE=$(gitp -C "$dir" rev-parse HEAD 2>/dev/null)
   # In inglese (LC_ALL=C): le cause qui sotto si leggono dai messaggi di git, che con git in italiano cambiano.
-  PULL_OUT=$(LC_ALL=C git -C "$dir" pull --rebase 2>&1)
+  PULL_OUT=$(LC_ALL=C gitp -C "$dir" pull --rebase 2>&1)
   PULL_RC=$?
   echo "$PULL_OUT" | tail -3
 
@@ -142,13 +153,13 @@ while IFS= read -r dir <&3; do
         echo "ERRORE: pull $name fallito - causa non riconosciuta: $(printf '%s\n' "$PULL_OUT" | grep -v '^[[:space:]]*$' | tail -1)" ;;
     esac
     # Prima del pull nessun rebase era a metà (controllo sopra): se ce n'è uno, è di questo pull.
-    git -C "$dir" rebase --abort 2>/dev/null
+    gitp -C "$dir" rebase --abort 2>/dev/null
     [ "$STASHED" = "1" ] && rimetti_stash "$dir" >/dev/null 2>&1
     ERRORS=$((ERRORS + 1))
     continue
   fi
 
-  AFTER=$(git -C "$dir" rev-parse HEAD 2>/dev/null)
+  AFTER=$(gitp -C "$dir" rev-parse HEAD 2>/dev/null)
 
   if [ "$STASHED" = "1" ]; then
     if rimetti_stash "$dir" | grep -qiE "conflitto|conflict"; then
@@ -161,12 +172,12 @@ while IFS= read -r dir <&3; do
 
   if [ "$BEFORE" != "$AFTER" ]; then
     UPDATED=$((UPDATED + 1))
-    echo "  Aggiornato: $(git -C "$dir" log --oneline "$BEFORE..$AFTER" | wc -l | tr -d ' ') commit"
+    echo "  Aggiornato: $(gitp -C "$dir" log --oneline "$BEFORE..$AFTER" | wc -l | tr -d ' ') commit"
   else
     echo "  Già aggiornato"
   fi
 
-  CONFLICTS=$(git -C "$dir" diff --name-only --diff-filter=U 2>/dev/null)
+  CONFLICTS=$(gitp -C "$dir" diff --name-only --diff-filter=U 2>/dev/null)
   if [ -n "$CONFLICTS" ]; then
     echo "ERRORE: $name ha file in conflitto, risolvi con /inizio $name"
     echo "  CONFLITTI:"

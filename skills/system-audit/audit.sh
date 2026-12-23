@@ -24,6 +24,11 @@ fi
 # Le cartelle da guardare per agenti, skill e comandi: il codice, e ~/.claude se è un'altra cartella.
 radici=("$CODICE")
 [[ -n "$PLUGIN_HOOKS" ]] && radici+=("$CLAUDE_DIR")
+# Il codice Python qui sotto arriva da stdin o con -c, e Python cerca i moduli anche nella cartella corrente: lanciato da
+# /diagnosi dentro un repository scaricato, un suo json.py partiva (revisione di sicurezza del 23/12/2026, E2). L'audit
+# gira quindi dalla cartella di Arturo. Con -I non si può: PyYAML può stare fra i pacchetti dell'utente.
+case "$CLAUDE_DIR" in /*|?:*) ;; *) CLAUDE_DIR="$PWD/$CLAUDE_DIR"; SETTINGS="$CLAUDE_DIR/settings.json" ;; esac
+cd "$CODICE" || exit 2
 pass=0
 warn=0
 fail=0

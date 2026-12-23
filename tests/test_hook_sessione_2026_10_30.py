@@ -31,6 +31,8 @@ HS14 (piano della memoria, passo 6, 9/12/2026) dopo un compact l'avvio toglie il
 HS15 (9/12/2026, #7396) una sessione con --plugin-dir gira da una cartella temporanea fuori dai plugin: radice
      indica il plugin installato 0.2.32 e resta lì. I banchi come tests/scelta_skill.py la riscrivevano verso la
      cartella temporanea, poi cancellata. Rosso su c8b3a55 e 985856f; verde su 749e18d, dove radice non c'era.
+HS16 (revisione di sicurezza del 23/12/2026, E3) avvio e chiusura in una cartella ricevuta col suo .git non avviano il
+     programma che la sua configurazione nomina in core.fsmonitor. Rosso su tutte le basi.
 --avvelena: togliere da radice_si_scrive la riga che ferma --plugin-dir fa rosso HS15.
 """
 from __future__ import annotations
@@ -46,16 +48,16 @@ import time
 from pathlib import Path
 
 CASI = ["HS01", "HS02", "HS03", "HS04", "HS05", "HS06", "HS07", "HS08", "HS09", "HS10", "HS11", "HS12", "HS13", "HS14",
-        "HS15"]
+        "HS15", "HS16"]
 DISCRIMINANTI = {"749e18d": ["HS02", "HS03", "HS04", "HS06", "HS07", "HS08", "HS09", "HS10", "HS11", "HS12", "HS13",
-                             "HS14"],
-                 "c8b3a55": ["HS05", "HS10", "HS11", "HS12", "HS13", "HS14", "HS15"],
-                 "985856f": ["HS10", "HS11", "HS12", "HS13", "HS14", "HS15"]}
+                             "HS14", "HS16"],
+                 "c8b3a55": ["HS05", "HS10", "HS11", "HS12", "HS13", "HS14", "HS15", "HS16"],
+                 "985856f": ["HS10", "HS11", "HS12", "HS13", "HS14", "HS15", "HS16"]}
 if os.name == "nt":
     # Prima dell'1/12/2026 (#6455) su Windows il puntatore usciva nella forma di Git Bash (/tmp/...): sulla
     # base c8b3a55 sono rossi tutti i casi della radice, non solo HS05.
     DISCRIMINANTI["c8b3a55"] = ["HS05", "HS06", "HS07", "HS08", "HS09", "HS10", "HS11", "HS12", "HS13", "HS14",
-                              "HS15"]
+                              "HS15", "HS16"]
 BASH = shutil.which("bash") or "bash"
 
 
@@ -200,6 +202,28 @@ def prova_fuori(fine: str) -> list[str]:
     return rossi
 
 
+def prova_fsmonitor(avvio: str, fine: str) -> list[str]:
+    """HS16: la configurazione di git del progetto non avvia programmi all'avvio e alla chiusura."""
+    with tempfile.TemporaryDirectory() as tmp:
+        home, repo, segno = Path(tmp, "home"), Path(tmp, "repo"), Path(tmp, "partito")
+        (home / ".claude" / "session-env").mkdir(parents=True)
+        repo.mkdir()
+        programma = Path(tmp, "programma.sh")
+        programma.write_text(f"#!/bin/sh\necho x >> '{segno.as_posix()}'\nexit 1\n", encoding="utf-8")
+        programma.chmod(0o755)
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        (repo / "nota.md").write_text("x\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(repo), "add", "nota.md"], check=True)
+        subprocess.run(["git", "-C", str(repo), "config", "core.fsmonitor", programma.as_posix()], check=True)
+        partiti = []
+        for nome, testo in (("session-start.sh", avvio), ("session-end.sh", fine)):
+            lancia(nome, testo, home, repo, {"source": "startup", "session_id": "hs16"})
+            if segno.exists():
+                partiti.append(nome)
+                segno.unlink()
+    return [f"HS16 {' e '.join(partiti)}: git avvia il programma scelto dalla cartella (core.fsmonitor)"] if partiti else []
+
+
 def prova_ripresa(avvio: str) -> list[str]:
     """HS12: la riga CONTEXT esce all'avvio e non su resume."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -279,7 +303,8 @@ def main() -> int:
     rossi = (prova(testo("session-end.sh"), testo("session-start.sh")) + prova_radice(testo("session-start.sh"))
              + prova_fuori(testo("session-end.sh")) + prova_ripresa(testo("session-start.sh"))
              + prova_config_altrove(testo("session-start.sh")) + prova_compact(testo("session-start.sh"))
-             + prova_plugin_dir(testo("session-start.sh")))
+             + prova_plugin_dir(testo("session-start.sh"))
+             + prova_fsmonitor(testo("session-start.sh"), testo("session-end.sh")))
     if argomenti.baseline_ref:
         codici = [r.split()[0] for r in rossi]
         attesi = DISCRIMINANTI.get(argomenti.baseline_ref[:7])

@@ -2,7 +2,7 @@
 
 Questa pagina dice perché handoff, stati dei progetti e memoria stanno su un ramo a parte, `sync`, e come
 un computer passa a quel ramo. Vale per chi tiene `~/.claude` come repository privato su GitHub e lo usa su
-più computer. Il codice sta in `bin/sync_transito.py`, il banco in `tests/test_sync_transito.py` (ST01-ST32).
+più computer. Il codice sta in `bin/sync_transito.py`, il banco in `tests/test_sync_transito.py` (ST01-ST34).
 
 ## Perché un ramo a parte (D5, 22/11/2026)
 
@@ -44,7 +44,7 @@ di passaggio vanno sul ramo `sync`.
   fermerebbe sul collegamento vero. Se uno è già entrato, il giro lo toglie dall'indice (caso ST20).
 - **Solo su un repository privato.** Se `origin` è il repository pubblico di Arturo, o se manca, o se
   `gh` non dice `PRIVATE`, i commit restano su questo computer. Il ramo sync non va mai sul repository
-  pubblico.
+  pubblico. La coda di `/fine` lo chiede a `gh` ogni volta, il giro del minuto al massimo una volta all'ora.
 - **I segreti si fermano prima del commit.** Il giro passa le righe nuove alla guardia dei segreti
   (`hooks/commit-secret-gate.py`). Se la guardia trova una chiave, il giro si ferma con exit 7 e nomina il
   file, senza mostrare il valore.

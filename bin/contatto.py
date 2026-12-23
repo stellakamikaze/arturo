@@ -149,6 +149,8 @@ def togli() -> str:
 def rifiuta() -> None:
     nuovi = {"rifiutato": ts.oggi().isoformat(), "consenso": CONSENSO}
     _cambia(lambda dati: _con_aggiornamenti(dati, nuovi))
+    import telemetria  # noqa: PLC0415 - telemetria importa questo modulo
+    telemetria.togli_dalle_segnalazioni("contatto")
 
 
 # --- il riquadro delle domande (22/12/2026, #7749): la scelta sta qui perché la legge anche riga_avvio ---

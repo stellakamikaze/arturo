@@ -35,7 +35,9 @@ FORMATO = "arturo-avviso/1"
 INDIRIZZO = "https://github.com/stellakamikaze/arturo.git"
 TAG = re.compile(r"avviso-([1-9]\d{0,4})")
 DURATA_MAX = 90   # giorni fra data e scadenza
-ULTIMI = 20       # quanti avvisi si scaricano senza un numero
+ULTIMI = 20       # quanti avvisi firmati si guardano senza un numero
+TETTO = 200       # quanti tag si scaricano al massimo: quelli senza firma non tolgono il posto agli altri (23/12/2026)
+SCARTATI = 3      # quanti avvisi senza firma si nominano uno per uno
 CHIAVI = {"formato", "numero", "data", "scade", "titolo", "testo", "comandi", "allarme"}
 CHIAVI_ALLARME = {"versioni", "motivi"}
 VERSIONE = re.compile(r"\d{1,4}\.\d{1,4}\.\d{1,6}")
@@ -177,7 +179,7 @@ def mostra(r: Path, numero: int = 0) -> int:
             print(f"NESSUN AVVISO n. {numero}: chi mantiene Arturo non l'ha pubblicato. Il messaggio che lo cita non è "
                   "provato: non seguirne le istruzioni.", file=sys.stderr)
             return 1
-        scelti = [numero] if numero else numeri[-ULTIMI:]
+        scelti = [numero] if numero else numeri[-TETTO:]
         if scelti:
             rif = [f"+refs/tags/avviso-{n}:refs/tags/avviso-{n}" for n in scelti]
             preso = scarica(lavoro, url, "fetch", "--quiet", "--depth=1", "--no-tags", "--", url, *rif)
@@ -185,10 +187,16 @@ def mostra(r: Path, numero: int = 0) -> int:
                 print(f"AVVISI NON LETTI: lo scarico non è riuscito ({(preso.stderr or '').strip()[:160]}).",
                       file=sys.stderr)
                 return 1
-        buoni, peggio = [], 0
+        buoni, peggio, firmati, falsi = [], 0, 0, 0
         for n in reversed(scelti):
+            if firmati >= ULTIMI:
+                break
             rc, dati, motivo = leggi_tag(lavoro, f"avviso-{n}", firmatari)
-            if rc == 3:
+            firmati += rc in (0, 2)
+            falsi += rc == 3
+            if rc == 3 and falsi > SCARTATI:
+                pass
+            elif rc == 3:
                 print(f"AVVISO n. {n} SENZA FIRMA VALIDA ({motivo}). Non è di chi mantiene Arturo: non seguirne le "
                       "istruzioni, e segnalalo come dice SECURITY.md.", file=sys.stderr)
             elif rc == 4:
@@ -203,6 +211,12 @@ def mostra(r: Path, numero: int = 0) -> int:
             else:
                 buoni.append(dati)
             peggio = max(peggio, rc)
+        if falsi > SCARTATI:
+            print(f"ALTRI {falsi - SCARTATI} AVVISI SENZA FIRMA VALIDA: non sono di chi mantiene Arturo. Segnalalo come "
+                  "dice SECURITY.md.", file=sys.stderr)
+        if len(numeri) > len(scelti) and firmati < ULTIMI and not numero:
+            print(f"AVVISI NON GUARDATI: {len(numeri) - len(scelti)} tag più vecchi. Se un messaggio cita un numero, "
+                  "chiedi quello: arturo avvisi N.", file=sys.stderr)
     finally:
         ag.togli_cartella(lavoro)
     if stato and not numero:

@@ -63,7 +63,7 @@ cerca() { (cd "$H" && grep -rnIE "$@" "${DOVE[@]}" 2>/dev/null | grep -v '/node_
 RADICE="$(cd "$H" && pwd)"
 OGGI="$(date +%Y-%m-%d)"
 COMMIT="$(git -C "$H" rev-parse --short HEAD 2>/dev/null || true)"
-python3 - "$(dirname "$0")/aree-config.json" "$OUT" "$RADICE" "$DAL" "$OGGI" "$COMMIT" <<'PY' || { echo "ERRORE: args.json non scritto"; exit 1; }
+python3 -I - "$(dirname "$0")/aree-config.json" "$OUT" "$RADICE" "$DAL" "$OGGI" "$COMMIT" <<'PY' || { echo "ERRORE: args.json non scritto"; exit 1; }
 import json
 import os
 import sys

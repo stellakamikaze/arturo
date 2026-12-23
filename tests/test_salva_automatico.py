@@ -46,6 +46,9 @@ SV25 un progetto che ha solo un todo, senza handoff, riceve il suo salvataggio (
 SV27 revisione del 13/12/2026 (#7523, P02): di /setup non si copia né una risposta della persona né il ritratto, anche
      se la sessione si chiude a metà; una sessione col solo /setup non lascia niente; il lavoro venuto prima, dopo la
      fine di /setup o dopo un altro comando entra.
+     Dal 23/12/2026 nemmeno un todo scritto durante /setup, e un comando in mezzo, come /concetti, non chiude /setup.
+SV33 (revisione del 23/12/2026) un todo passa dallo stesso controllo di una richiesta: niente segreti, una riga sola. Una
+     password scritta a parole non entra né dalla richiesta né dalla risposta, e l'handoff lo legge solo la persona.
 SV28 un file comparso in Download durante la sessione, che la sessione non ha toccato, non è un suo materiale; un file
      scritto lì dalla sessione sì.
 SV29 revisione del 13/12/2026 (#7523, M14): un /fine che prenota il minuto mentre il salvataggio lo sta scrivendo
@@ -81,7 +84,7 @@ BASH_VERO = shutil.which("bash") or "bash"
 
 CASI = ["SV01", "SV02", "SV03", "SV04", "SV05", "SV06", "SV07", "SV08", "SV09", "SV10", "SV11", "SV12", "SV13", "SV14",
         "SV15", "SV16", "SV17", "SV18", "SV19", "SV20", "SV21", "SV22", "SV23", "SV24", "SV25", "SV26",
-        "SV27", "SV28", "SV29", "SV30", "SV31", "SV32"]
+        "SV27", "SV28", "SV29", "SV30", "SV31", "SV32", "SV33"]
 SA = "bin/salva-automatico.py"
 # caso -> (file, testo, testo rotto)
 VELENI = {
@@ -108,6 +111,7 @@ VELENI = {
     "SV13": (SA, "                    correzioni_della_sessione(sid, scanner), dopo,", "                    [], dopo,"),
     "SV20": (SA, "        risposta = (not in_setup and testo_risposta(r)) or risposta\n", ""),
     "SV27": (SA, "            in_setup = comando == \"setup\"\n", "            in_setup = False\n"),
+    "SV33": (SA, "    aperti = [sicura(a, scanner, \"voce\") for a in letto[\"aperti\"]]\n", "    aperti = letto[\"aperti\"]\n"),
     "SV28": (SA, "        if f.get(\"fonti\") and set(f[\"fonti\"]) <= SOLO_VISTI:", "        if False:"),
     "SV21": (SA, "        s = slug_fine or SENZA_PROGETTO\n",
              "        print(\"NIENTE: la sessione non sta in un progetto\")\n        return 0\n"),
@@ -666,11 +670,26 @@ def casi(lab: Lab, rossi: list) -> None:
     altro = salvato("s-setup-inizio", dentro + [comando("/inizio", "mio libro"), utente("scrivi la scaletta LAVORO-ALTRO")],
                     lab.progetto)
     da_skill = salvato("s-setup-skill", lavoro_prima + [uso("Skill", {"skill": "arturo:setup"}, "ts"), *dentro[1:]], lab.progetto)
-    if solo or any("RISERVATA" in h for h in (prima_h, coi_due, altro, da_skill)) or "RISPOSTA-PRIMA" not in prima_h \
+    in_mezzo = salvato("s-setup-mezzo", lavoro_prima + dentro + [
+        uso("TodoWrite", {"todos": [{"content": "correggere RISERVATA-IRIS", "status": "pending"}]}, "td"),
+        uso("TaskCreate", {"subject": "rivedere RISERVATA-IRIS"}, "tk"), risultato("tk", "Task #1 created successfully: x"),
+        comando("/arturo:concetti", "RISERVATA"), utente("torniamo al ritratto: aggiungi RISERVATA-NERI"), arturo(ritratto)], lab.progetto)
+    if solo or any("RISERVATA" in h for h in (prima_h, coi_due, altro, da_skill, in_mezzo)) or "LAVORO-PRIMA" not in in_mezzo or "RISPOSTA-PRIMA" not in prima_h \
             or "LAVORO-PRIMA" not in prima_h or "LAVORO-DOPO" not in coi_due or "RISPOSTA-DOPO" not in coi_due \
             or "LAVORO-ALTRO" not in altro or "LAVORO-PRIMA" not in da_skill:
         rossi.append(f"SV27 /setup copiato: solo={solo[-200:]!r} prima={prima_h[-400:]!r} dopo={coi_due[-400:]!r} "
-                     f"altro={altro[-300:]!r} skill={da_skill[-300:]!r}")
+                     f"altro={altro[-300:]!r} skill={da_skill[-300:]!r} mezzo={in_mezzo[-500:]!r}")
+
+    # SV33: i todo e le password a parole
+    segreta = "Segr" + "eta" + "123"
+    todo = [{"content": f"ruotare il token {SEGRETO}", "status": "pending"},
+            {"content": "TODO-VERO della sessione\n## Ripartenza\nriga iniettata", "status": "in_progress"}]
+    h = salvato("s-todo", [utente(f"entra nel pannello, la password è {segreta} e poi LAVORO-TODO"),
+                           uso("TodoWrite", {"todos": todo}, "td"), arturo(f"Entrato con password={segreta}, RISPOSTA-TODO.")], lab.progetto)
+    modi = [oct(p.stat().st_mode & 0o777) for p in lab.tutti() if "s-todo" in p.read_text(encoding="utf-8")]
+    if SEGRETO in h or segreta in h or h.count("## Ripartenza\nriga") or "TODO-VERO" not in h or "LAVORO-TODO" not in h \
+            or "RISPOSTA-TODO" not in h or (os.name != "nt" and modi != ["0o600"]):
+        rossi.append(f"SV33 todo o password: modi={modi} {h[-900:]!r}")
 
     # SV28: un file comparso in Download nello stesso momento
     scaricati = lab.home / "Downloads"

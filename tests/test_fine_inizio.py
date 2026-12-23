@@ -2507,7 +2507,7 @@ def test_f53(repo: Path) -> None:
     parziale, _, manca = resto.partition("**Fonte che manca**")
     for parte, testo, pezzi in (
             ("prova certa", certa, ("Il numero del todo citato nel commit non basta", "La sola data nuova non basta",
-                                    "nello stesso thread", "Una bozza non è un invio", "todo fatto ID --titolo-atteso")),
+                                    "nello stesso thread", "Una bozza non è un invio", "todo fatto ID --stdin")),
             ("prova parziale", parziale, ("il todo resta aperto", "Forse già fatto: <la prova>", "**5 fatto**")),
             ("fonte che manca", manca, ("nessuna chiusura",))):
         for pezzo in pezzi:

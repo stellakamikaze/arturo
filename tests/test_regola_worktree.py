@@ -89,7 +89,7 @@ VELENI = [
     ("RW02", "hooks/regola-worktree.py", 'dati.get("tool_name") != "EnterWorktree"', "False"),
     ("RW03", "hooks/regola-worktree.py", "        if in_worktree(os.getcwd()):\n", "        if True:\n"),
     ("RW03", "hooks/regola-worktree.py", r'r"[/\\]\.claude[/\\]worktrees[/\\][^/\\]+"', 'r"$^"'),
-    ("RW04", "settings.json", "|Skill|EnterWorktree\"", "|Skill\""),
+    ("RW04", "settings.json", "|Skill|EnterWorktree|", "|Skill|"),
     ("RW04", "hooks/session-start.sh", "  */.claude/worktrees/*) passo", "  */.claude/worktree/*) passo"),
 ]
 

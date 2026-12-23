@@ -86,7 +86,7 @@ function lanciaStaccato(argv, uscita, suPid) {
       return;
     }
     if (uscita) fs.closeSync(fs.openSync(uscita, 'w'));  // la data del .tmp frena subito il giro dopo
-    const p = child_process.spawn('python3', ['-c', PONTE_WIN, uscita || '', ...argv],
+    const p = child_process.spawn('python3', ['-I', '-c', PONTE_WIN, uscita || '', ...argv],
       { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'], shell: false });
     let pid = '';
     p.on('error', () => {});
@@ -135,7 +135,8 @@ function gitStatoCache(root) {
 }
 
 // Un `git status` staccato che scrive direttamente nel .tmp. --no-optional-locks
-// impedisce a git di riscrivere l'index sotto le altre sessioni.
+// impedisce a git di riscrivere l'index sotto le altre sessioni. core.fsmonitor=false: la configurazione di una
+// cartella ricevuta può nominare un programma, e la barra lo avviava da sola (OPZIONI_GIT di radici.py).
 function gitRichiediRefresh(root) {
   try {
     const base = path.join(GIT_CACHE_DIR, `git-${gitChiave(root)}`);
@@ -147,7 +148,7 @@ function gitRichiediRefresh(root) {
     const pidFile = `${base}.pid`;
     if (gitVivo(pidFile)) return;
     fs.mkdirSync(GIT_CACHE_DIR, { recursive: true });
-    lanciaStaccato(['git', '-C', root, '--no-optional-locks', 'status', '--porcelain'], tmp,
+    lanciaStaccato(['git', '-c', 'core.fsmonitor=false', '-C', root, '--no-optional-locks', 'status', '--porcelain'], tmp,
       (pid) => { try { fs.writeFileSync(pidFile, String(pid)); } catch (e) {} });
   } catch (e) {}
 }
@@ -472,8 +473,13 @@ function quotaSegmento(rate) {
 // Lo slug di una cartella, come lo calcolano /inizio e /fine.
 // I tetti della riga: progetto, ramo e task lasciano posto a contesto e quota anche in un riquadro stretto.
 const PROGETTO_MAX = 24, RAMO_MAX = 16, TASK_MAX = 36;
+// Fuori i caratteri di controllo: il ramo viene da .git/HEAD, il progetto dal nome di una cartella, e una sequenza lì
+// dentro cambiava titolo o colori del terminale (revisione di sicurezza del 23/12/2026, E7).
+function senzaControlli(testo) {
+  return String(testo || '').replace(/[\x00-\x1f\x7f-\x9f]/g, '');
+}
 function accorcia(testo, max) {
-  const s = String(testo || '');
+  const s = senzaControlli(testo);
   return s.length > max ? s.slice(0, max - SEGNI.taglio.length) + SEGNI.taglio : s;
 }
 

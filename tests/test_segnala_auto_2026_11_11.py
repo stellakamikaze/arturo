@@ -14,7 +14,8 @@ SA04 la stessa segnalazione non parte due volte in 24 ore, nemmeno se il primo i
 SA05 un segreto non parte, e la riga dice perché.
 SA06 l'avviso esce una volta sola; prima dell'avviso niente parte da solo; in modo manuale l'avviso non si consuma.
 SA07 torna la domanda anche con: telemetria spenta, arturo segnala basta, un altro canale scelto, un nome di
-     documento da controllare, un messaggio d'errore intero (--errore, #7523). manda rifiuta --tieni.
+     documento da controllare, un messaggio d'errore intero (--errore, #7523), una password tolta dalla pulizia e il modo log della telemetria
+     (23/12/2026). manda rifiuta --tieni.
 SA08 con la rete giù la segnalazione va in coda, e la riga lo dice.
 SA10 una segnalazione in coda segue le scelte di adesso (#7523): l'automatica resta ferma a telemetria spenta o in
      modo manuale, e quella approvata parte senza il contatto tolto e senza l'id dimenticato.
@@ -183,6 +184,7 @@ def test_sa07(repo: Path) -> None:
     server = Server()
     for nome, prepara_lab in (
             ("telemetria spenta", lambda l: l.env.update(ARTURO_TELEMETRIA="0")),
+            ("modo log", lambda l: l.env.update(ARTURO_TELEMETRIA="log")),
             ("basta", lambda l: l.arturo("segnala", "basta")),
             ("canale gh", lambda l: l.arturo("segnala", "canale", "gh"))):
         lab = lab_con_avviso(repo, server)
@@ -197,6 +199,10 @@ def test_sa07(repo: Path) -> None:
     r = manda(lab, "Non parte.", "--errore", str(lab.bozza("KeyError: la mostra di Iris", "errore.txt")))
     assert r.returncode == 4 and "messaggio d'errore" in r.stdout and "KeyError" in r.stdout and not server.segnalazioni(), \
         f"SA07 un messaggio d'errore intero parte da solo: {r.returncode}"
+    segreta = "Segr" + "eta" + "123"
+    r = manda(lab, f"Non parte: la password è {segreta} e non entra.")
+    assert r.returncode == 4 and "ha tolto una password" in r.stdout and segreta not in r.stdout and not server.segnalazioni(), \
+        f"SA07 una segnalazione da cui la pulizia ha tolto una password parte da sola: {r.returncode} {r.stdout[-200:]!r}"
     r = manda(lab, "Non parte.", "--tieni", "web")
     assert r.returncode == 2 and "Errore: manda non accetta --tieni" in r.stderr and not server.segnalazioni(), \
         f"SA07 manda accetta --tieni o non dice perché lo rifiuta: {r.returncode} {r.stderr[:160]!r}"
@@ -250,7 +256,8 @@ def test_sa10(repo: Path) -> None:
     assert len(coda) == 1 and coda[0].get("installazione") and coda[0].get("contatto"), f"SA10 la coda non ha id e contatto: {coda}"
     tel = lab.claude / "session-env" / "telemetria.json"
     tel.write_text(json.dumps(dict(json.loads(tel.read_text(encoding="utf-8")), id="nuovo-id-dopo-dimentica")), encoding="utf-8")
-    lab.arturo("contatto", "togli")
+    # `contatto togli` pulisce già la coda (CT01): qui il file cambia senza passare di lì, e decide l'invio.
+    (lab.claude / "data" / "contatto.json").unlink()
     lab.arturo("segnalazioni", "manuali")
     con_rete(lab, server)
     lab.arturo("telemetria", "segnalazioni")
@@ -299,6 +306,7 @@ def test_sa11(repo: Path) -> None:
     assert invio not in copia.read_text(encoding="utf-8") + r.stdout + r.stderr, "SA11 il numero dell'invio esce nella copia o a schermo"
     if os.name != "nt":
         assert stat.S_IMODE(coda[0].stat().st_mode) == 0o600, "SA11 il file col numero dell'invio è leggibile da altri"
+        assert stat.S_IMODE(copia.stat().st_mode) == 0o600, "SA11 la copia della segnalazione è leggibile da altri"
     lab.arturo("telemetria", "segnalazioni")
     assert len(in_coda(lab)) == 1, "SA11 dopo un altro guasto la coda non la tiene"
     lab.arturo("telemetria", "segnalazioni")
@@ -370,6 +378,8 @@ VELENI = [
     ("SA07", "bin/segnala.py", '    if stato.get("pausa") == "sempre":\n        return "manuali"', '    if False:\n        return "manuali"'),
     ("SA07", "bin/segnala.py", '        if stato.get("canale") not in (None, "arturo"):', "        if False:"),
     ("SA07", "bin/segnala.py", '        elif "\\nDa controllare: " in "\\n" + anteprima.getvalue():', "        elif False:"),
+    ("SA07", "bin/segnala.py", '        elif FISSE["credenziali"][1] in tolto:', "        elif False:"),
+    ("SA07", "bin/segnala.py", "    if telemetria.modo_log():", "    if False:"),
     ("SA07", "bin/segnala.py", '        elif (dati.get("pacchetto") or {}).get("errore"):', "        elif False:"),
     ("SA07", "bin/segnala.py", '            if any(x == "--tieni" or x.startswith("--tieni=") for x in resto):', "            if False:"),
     ("SA08", "bin/segnala.py", "                                                  for v in _auto_recenti(s, adesso)]))",

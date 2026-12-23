@@ -72,7 +72,7 @@ git rev-parse --git-dir >/dev/null 2>&1 && python3 ~/.claude/hooks/commit-secret
 **I todo.** L'archivio deve essere leggibile:
 
 ```bash
-python3 ~/.claude/bin/arturo todo --json | PYTHONIOENCODING=utf-8 python3 -c 'import json,sys; v=json.load(sys.stdin); print("archivio leggibile, avvisi:", len(v["avvisi"])); [print("avviso:", a) for a in v["avvisi"]]'
+python3 ~/.claude/bin/arturo todo --json | python3 -I -X utf8 -c 'import json,sys; v=json.load(sys.stdin); print("archivio leggibile, avvisi:", len(v["avvisi"])); [print("avviso:", a) for a in v["avvisi"]]'
 ```
 
 Riporta ogni avviso con le sue parole: una riga illeggibile, un evento per un todo che non
@@ -83,7 +83,7 @@ resto dell'archivio funziona. Se il comando esce con un errore, riporta l'errore
 non leggono il progetto aperto):
 
 ```bash
-claude plugin list --json | python3 -c 'import json,sys; [print(("acceso " if p.get("enabled") else "SPENTO ") + p["id"]) for p in json.load(sys.stdin) if str(p.get("id","")).endswith("@skills-dir") or p.get("id") == "arturo@arturo"]'
+claude plugin list --json | python3 -I -X utf8 -c 'import json,sys; [print(("acceso " if p.get("enabled") else "SPENTO ") + p["id"]) for p in json.load(sys.stdin) if str(p.get("id","")).endswith("@skills-dir") or p.get("id") == "arturo@arturo"]'
 V=$(mktemp -d) && for m in ~/.claude/skills/*/.claude-plugin; do d=$(dirname "$m"); [ -d "$d/tests" ] || continue; (cd "$V" && claude plugin test "$d" >/dev/null 2>&1 && echo "test ok: $(basename "$d")" || echo "TEST ROSSI: $(basename "$d")"); done; rmdir "$V"
 ```
 
@@ -95,7 +95,7 @@ Claude legge in chiaro i token stampati dai comandi: è la prima cosa da riaccen
 nuovo:
 
 ```bash
-claude plugin list --json | python3 -c 'import json,sys; v=[p for p in json.load(sys.stdin) if p.get("id") in ("arturo@skills-dir", "arturo@arturo")]; print(("mod caricato: " if any(p.get("enabled") for p in v) else "mod spento: ") + v[0]["id"] if v else "mod NON caricato: né arturo@skills-dir né arturo@arturo")'
+claude plugin list --json | python3 -I -X utf8 -c 'import json,sys; v=[p for p in json.load(sys.stdin) if p.get("id") in ("arturo@skills-dir", "arturo@arturo")]; print(("mod caricato: " if any(p.get("enabled") for p in v) else "mod spento: ") + v[0]["id"] if v else "mod NON caricato: né arturo@skills-dir né arturo@arturo")'
 echo "versione di Claude Code: $(claude --version) (il pannello, la copertura dei segreti e le guardie chiedono la 2.1.314 o successiva)"
 ```
 

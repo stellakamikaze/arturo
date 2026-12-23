@@ -35,6 +35,7 @@ Sulla base 842b06f ogni controllo deve fallire con un AssertionError che cominci
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import json
 import os
 import shutil
@@ -259,6 +260,27 @@ def test_k11(repo: Path) -> None:
     for voce in p["deny"]:
         assert not (voce.startswith("Bash(") and "\\*" in voce and "*" not in voce.replace("\\*", "")), \
             f"K11 {voce} è un confronto esatto: non scatta sul comando che sembra coprire"
+    # Revisione del 23/12/2026: vitest, tsc e vue-tsc eseguono il codice del repository, uniq scrive il secondo
+    # argomento, browser_evaluate esegue codice nella pagina e browser_file_upload manda un file (GU-02, GU-08, GU-11).
+    fuori = [v for v in p["allow"] if v.startswith("Bash(npx ") or v in ("Bash(uniq:*)", "mcp__playwright__*")
+             or "evaluate" in v or "file_upload" in v]
+    assert not fuori, f"K11 voci che eseguono codice o scrivono file in allow: {fuori}"
+    assert "mcp__playwright__browser_snapshot" in p["allow"], "K11 manca la lettura della pagina con playwright"
+    chiede = [r for r in p["ask"] if r.startswith("mcp__")]
+    for strumento in ("mcp__playwright__browser_evaluate", "mcp__playwright-ff__browser_file_upload",
+                      "mcp__github__create_issue", "mcp__github__create_gist", "mcp__github__create_repository",
+                      "mcp__drive__trash_file", "mcp__slack__slack_update_canvas", "mcp__desktop__start_process",
+                      "mcp__desktop__execute_command", "mcp__filesystem__write_file", "mcp__filesystem__edit_file",
+                      "mcp__github__create_or_update_file"):
+        assert any(fnmatch.fnmatchcase(strumento, r) for r in chiede), f"K11 {strumento} non chiede conferma"
+    for strumento in ("mcp__filesystem__read_file", "mcp__filesystem__list_directory", "mcp__github__get_issue",
+                      "mcp__slack__slack_read_canvas", "mcp__playwright__browser_click"):
+        assert not any(fnmatch.fnmatchcase(strumento, r) for r in chiede), f"K11 {strumento} chiede conferma"
+    for comando in ("sort a.txt -o b.txt", "sort -o b.txt a.txt", "sort a.txt --output=b.txt"):
+        assert any(fnmatch.fnmatchcase(f"Bash({comando})", r) for r in p["ask"]), f"K11 {comando} non chiede conferma"
+    regola_ssh = " ".join((d.get("autoMode") or {}).get("allow") or [])
+    assert "still screened by the hooks" not in regola_ssh, \
+        "K11 autoMode dice che le guardie controllano ogni comando mandato con ssh: non è vero (GU-05)"
     am = d.get("autoMode") or {}
     assert any("scratchpad" in x for x in am.get("allow", [])), "K11 nessuna istruzione al classificatore sullo scratchpad"
     # Segnalazione n. 9 (20/10/2026, #3779): dopo il sì della persona lo sblocco del CLAUDE.md passa, gli altri no.
