@@ -89,7 +89,12 @@ export async function avvio($: EngineInterface, e: Evento<'session.start'>, next
       type: 'object',
       properties: {
         progetto: { type: 'string', description: 'slug del progetto per /inizio' },
-        compito: { type: 'string', description: 'il prossimo step, in una frase' },
+        compito: {
+          type: 'string',
+          description:
+            'il prossimo step in una frase, poi "fatto quando" e la prova che la sessione nuova può rifare da sola, es. ' +
+            '"rileggere il capitolo tre, fatto quando ogni nota dell\'editor ha una risposta nel testo"',
+        },
         traccia: {
           type: 'string',
           description: 'cosa ha lasciato lo step appena chiuso, es. "commit abc1234, #6334 chiuso"; vuota se niente di nuovo',

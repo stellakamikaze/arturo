@@ -155,6 +155,9 @@ VELENI = [
     (["RT17"], "shared/fine-rotazione.md", "Un messaggio della persona nel turno non ferma la rotazione.",
      "La persona ha scritto durante il turno: niente rotazione."),
     (["RT17"], "hooks/context-monitor.py", '"/inizio alla persona. Solo se il tool manca: ")', '"/inizio alla persona. Altrimenti: ")'),
+    (["RT17"], "skills/arturo/hooks/rotazione/register.ts", 'poi "fatto quando" e la prova che', "con la prova che"),
+    (["RT17"], "shared/fine-rotazione.md", "<una azione>, fatto quando <la prova che si può rifare>", "<una azione>"),
+    (["RT17"], "shared/inizio-casi.md", "prima di dirlo chiuso rifai la prova adesso", "leggi se è già chiuso"),
     (["RT18"], "hooks/context-monitor.py", "DEBOUNCE_CALLS = 15 ", "DEBOUNCE_CALLS = 5 "),
     (["RT23"], "bin/contesto.py", "            aperti = todo_in_breve(aperti, servono, s)\n", ""),
     (["RT23"], "bin/contesto.py", "        if not m or m.group(1) in servono or re.search(", "        if not m or re.search("),
@@ -586,6 +589,15 @@ def rt17(lab: Lab):
     inizio = " ".join(testo_inizio(lab.cl).split())
     if "la sessione resta aperta e ruota dopo la risposta" not in inizio:
         mancano.append("commands/inizio.md: con la sola domanda la sessione non resta aperta")
+    # Dal 23/12/2026 il compito passato alla sessione nuova dice anche quando è finito, con una prova da rifare.
+    schema = testo[testo.find("compito: {"):testo.find("traccia: {")]
+    if '"fatto quando" e la prova' not in schema:
+        mancano.append("register.ts: il parametro compito non chiede \"fatto quando\" e la prova")
+    for pezzo in ("Prossimo passo: <una azione>, fatto quando <la prova", '"fatto quando" e la prova'):
+        if pezzo not in sezione:
+            mancano.append(f"shared/fine-rotazione.md: manca {pezzo!r}")
+    if "prima di dirlo chiuso rifai la prova adesso" not in inizio:
+        mancano.append("shared/inizio-casi.md: in rotazione la prova del compito non si rifà prima di chiudere")
     comando = comando_monitor(lab)
     if comando is None:
         return "node assente: il banco prova context-monitor"
