@@ -47,6 +47,28 @@
  "blogPost": [
   {
    "@type": "BlogPosting",
+   "headline": "Gli aggiornamenti per email partono dopo una conferma",
+   "datePublished": "2026-12-23",
+   "author": {
+    "@type": "Person",
+    "name": "Federico Nejrotti"
+   },
+   "url": "https://arturo.stellakamikaze.org/novita/#2026-12-23-gli-aggiornamenti-per-email-partono-dopo-una-conferma",
+   "inLanguage": "it"
+  },
+  {
+   "@type": "BlogPosting",
+   "headline": "Arturo chiede prima che qualcosa lo spenga o parta da solo",
+   "datePublished": "2026-12-23",
+   "author": {
+    "@type": "Person",
+    "name": "Federico Nejrotti"
+   },
+   "url": "https://arturo.stellakamikaze.org/novita/#2026-12-23-arturo-chiede-prima-che-qualcosa-lo-spenga-o-parta-da-solo",
+   "inLanguage": "it"
+  },
+  {
+   "@type": "BlogPosting",
    "headline": "Una revisione di sicurezza di tutto Arturo",
    "datePublished": "2026-12-23",
    "author": {
@@ -4208,6 +4230,29 @@ ul,ol{margin:0;padding:0}
 <section class="sezione" aria-labelledby="titolo">
   <div class="dentro">
     <div class="voci" id="voci">
+
+      <article class="voce" id="2026-12-23-gli-aggiornamenti-per-email-partono-dopo-una-conferma" aria-labelledby="t-2026-12-23-gli-aggiornamenti-per-email-partono-dopo-una-conferma">
+        <p class="voce__data"><time datetime="2026-12-23">23 dicembre 2026</time></p>
+        <div class="voce__corpo">
+          <h2 id="t-2026-12-23-gli-aggiornamenti-per-email-partono-dopo-una-conferma"><a href="#2026-12-23-gli-aggiornamenti-per-email-partono-dopo-una-conferma">Gli aggiornamenti per email partono dopo una conferma</a></h2>
+          <p><strong>Cosa cambia</strong>: quando chiedi di ricevere gli aggiornamenti di Arturo per email, ti arriva prima un messaggio con un link. L'iscrizione vale da quando premi il pulsante nella pagina che si apre. Se non confermi, dopo 30 giorni il tuo indirizzo viene cancellato.</p>
+          <p>Se ti sei iscritto da più computer, <code>arturo contatto aggiornamenti no</code> toglie solo l'iscrizione del computer che stai usando. Il link in fondo a ogni email le toglie tutte.</p>
+          <p><strong>Il principio</strong>: un indirizzo lo conferma chi legge quella casella. Prima bastava conoscerlo per iscrivere o togliere un altro.</p>
+          <p><strong>Da sapere</strong>: se ricevi già gli aggiornamenti non devi fare niente.</p>
+        </div>
+      </article>
+
+      <article class="voce" id="2026-12-23-arturo-chiede-prima-che-qualcosa-lo-spenga-o-parta-da-solo" aria-labelledby="t-2026-12-23-arturo-chiede-prima-che-qualcosa-lo-spenga-o-parta-da-solo">
+        <p class="voce__data"><time datetime="2026-12-23">23 dicembre 2026</time></p>
+        <div class="voce__corpo">
+          <h2 id="t-2026-12-23-arturo-chiede-prima-che-qualcosa-lo-spenga-o-parta-da-solo"><a href="#2026-12-23-arturo-chiede-prima-che-qualcosa-lo-spenga-o-parta-da-solo">Arturo chiede prima che qualcosa lo spenga o parta da solo</a></h2>
+          <p><strong>Cosa cambia</strong>: è la seconda parte della revisione di sicurezza. Claude ti chiede il permesso in sei casi che prima passavano senza domanda:</p>
+          <ul><li><strong>Spegnere Arturo.</strong> Un comando che toglie Arturo, spegne la sua sandbox o apre Claude Code senza le sue protezioni.</li><li><strong>File che partono da soli.</strong> La configurazione di ssh, altri file del terminale, i collegamenti che un progetto avvia insieme a Claude Code e i tuoi script nella cartella <code>personale</code>.</li><li><strong>Impostazioni di un progetto.</strong> Quelle che cambiano quali programmi partono, dove vanno le richieste di Claude o cosa Claude approva da solo.</li><li><strong>Password dei progetti.</strong> I file <code>.env</code> letti in un modo indiretto, e altri file che contengono chiavi.</li><li><strong>Permessi nuovi.</strong> Quando Claude aggiunge un permesso dicendo che l'hai chiesto tu.</li><li><strong>Pagine web.</strong> Claude non le apre più sempre senza controllo: un indirizzo può portare fuori una parte dei tuoi testi. Nella modalità automatica decide il suo controllo, nelle altre vedrai la domanda.</li></ul>
+          <p>Altre tre cose succedono da sole. Arturo controlla la firma anche sull'elenco da cui Claude Code prende la versione da installare: se non è di chi lo mantiene, Claude Code non lo riceve. Aprire un progetto ricevuto da altri non fa più partire i programmi scritti nella sua configurazione di git. E se un file che Claude legge contiene una frase scritta per dargli ordini, Claude riceve un avviso.</p>
+          <p><strong>Il principio</strong>: una protezione vale se per toglierla serve il tuo sì.</p>
+          <p><strong>Da sapere</strong>: non devi fare niente. Se usi spesso uno di questi file, vedrai qualche domanda in più: se è troppa, scrivi <code>/segnala</code>.</p>
+        </div>
+      </article>
 
       <article class="voce" id="2026-12-23-una-revisione-di-sicurezza-di-tutto-arturo" aria-labelledby="t-2026-12-23-una-revisione-di-sicurezza-di-tutto-arturo">
         <p class="voce__data"><time datetime="2026-12-23">23 dicembre 2026</time></p>
