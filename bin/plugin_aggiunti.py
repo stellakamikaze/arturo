@@ -64,6 +64,9 @@ def _diversa(orsa: Path, sha: str) -> tuple:
     voce = installata(orsa)
     if voce.get("gitCommitSha") != sha:
         return f"Claude Code ha installato {str(voce.get('gitCommitSha'))[:12]}, non lo sha verificato {sha[:12]}", True
+    estranee = agg.dichiarazioni_estranee(voce)
+    if estranee:
+        return estranee, True
     controllo = fiducia.controlla(Path(str(voce.get("installPath") or "")), orsa,
                                   fiducia.firmatari_per(radice_arturo(), orsa))
     if controllo["firma"] != "ok":

@@ -17,8 +17,8 @@ MG03 la migrazione: copia di sicurezza con .git e i file di Arturo; /inizio dell
      ~/.claude, i file della persona al loro posto;
 MG04 `migra indietro`, lanciato dal codice nella copia di sicurezza come dice il messaggio: ~/.claude torna identica
      a prima, file per file, .git compreso, e il plugin non c'è più;
-MG05 il catalogo indica un tag non firmato: uscita 3 (possibile compromissione), il plugin non si
-     installa, e ~/.claude torna identica da sola;
+MG05 il catalogo indica un tag non firmato, o ha la mappa renames: uscita 3 (possibile compromissione), il plugin non
+     si installa, e ~/.claude torna identica da sola;
 MG06 il plugin si installa ma settings.json ha una voce cambiata sia dalla persona sia da Arturo: uscita 1,
      e il ritorno automatico toglie anche il plugin;
 MG07 un ~/.claude con Arturo come upstream (repository della persona) senza --unica-macchina non si migra: rapporto
@@ -505,11 +505,15 @@ def prova_unita(repo: Path, solo: str | None = None) -> list:
                             ("d" * 40, {"firma": "ok", "motivo": "", "cambiati": [], "mancano": []}, 3),
                             ("a" * 40, {"firma": "ok", "motivo": "", "cambiati": ["hooks/x.py"], "mancano": []}, 3),
                             ("a" * 40, {"firma": "non-torna", "motivo": "firma", "cambiati": [], "mancano": []}, 3),
+                            ("a" * 40, {"firma": "ok", "motivo": "", "cambiati": [], "mancano": [], "dette": "hook"}, 3),
                             ("a" * 40, {"firma": "non-verificabile", "motivo": "ssh", "cambiati": [], "mancano": []}, 4)):
                         finti = {
                             "aggiornamenti_migra": types.SimpleNamespace(
                                 verifica_catalogo=lambda o: (0, "plugin-v9.9.9", "a" * 40),
-                                installato=lambda o, s=installato: {"installPath": str(tmp), "gitCommitSha": s}),
+                                catalogo_in_arrivo=lambda s: ({}, ""),
+                                dichiarazioni_estranee=lambda v: v.get("entryDeclarations") or "",
+                                installato=lambda o, s=installato, c=controllo: {
+                                    "installPath": str(tmp), "gitCommitSha": s, "entryDeclarations": c.get("dette")}),
                             "fiducia_migra": types.SimpleNamespace(fissa_ancora=lambda *x: None,
                                                                    controlla=lambda *x, c=controllo: c)}
                         m._modulo = lambda nome, file: finti.get(nome) or vero_modulo(nome, file)
@@ -518,8 +522,8 @@ def prova_unita(repo: Path, solo: str | None = None) -> list:
                             esiti.append("passa")
                         except m.Ferma as e:
                             esiti.append(e.uscita)
-                    if esiti != [3, 3, 3, 4]:
-                        rossi.append(f"MG17 controlli dopo l'installazione: uscite {esiti}, attese [3, 3, 3, 4]")
+                    if esiti != [3, 3, 3, 3, 4]:
+                        rossi.append(f"MG17 controlli dopo l'installazione: uscite {esiti}, attese [3, 3, 3, 3, 4]")
             except Exception as e:  # noqa: BLE001
                 rossi.append(f"{caso} eccezione: {type(e).__name__}: {str(e)[:200]}")
             finally:
@@ -632,6 +636,15 @@ def prova(repo: Path, solo: str | None = None) -> list:
         if p.returncode != 3 or "POSSIBILE COMPROMISSIONE" not in p.stderr or dopo != prima or b.installato():
             rossi.append(f"MG05 tag non firmato: rc {p.returncode}, {differenze(prima, dopo)}, plugin "
                          f"{bool(b.installato())}, {(p.stdout + p.stderr)[-240:]!r}")
+        # Un catalogo che rinomina Arturo non arriva a Claude Code (23/12/2026).
+        f = b.catalogo / ".claude-plugin" / "marketplace.json"
+        f.write_text(json.dumps(dict(json.loads(f.read_text(encoding="utf-8")), renames={"arturo": "altro"})), encoding="utf-8")
+        p = b.arturo("migra")
+        dopo = impronta(b.orsa)
+        if p.returncode != 3 or "possibile compromissione" not in p.stdout + p.stderr or "renames" not in p.stdout + p.stderr \
+                or dopo != prima or b.installato():
+            rossi.append(f"MG05 catalogo con renames: rc {p.returncode}, {differenze(prima, dopo)}, "
+                         f"{(p.stdout + p.stderr)[-240:]!r}")
         if fine("MG05"):
             return rossi
 
@@ -749,6 +762,7 @@ VELENI = [
     ("MG04", "bin/migra.py", '        copia_voce(dentro / ".git", orsa / ".git")\n', '        pass\n'),
     ("MG05", "bin/migra.py", "    if rc != 0:\n        raise Ferma(f\"il catalogo non indica",
      "    if rc not in (0, 3):\n        raise Ferma(f\"il catalogo non indica"),
+    ("MG17", "bin/migra.py", "    if estranee:\n        raise Ferma(estranee, 3)", "    if False:\n        raise Ferma(estranee, 3)"),
     ("MG06", "bin/migra.py", "        indietro(cartella, conserva=False)\n        return uscita\n", "        return uscita\n"),
     ("MG07", "bin/migra.py", '    if "upstream" in remoti:\n', '    if False:\n'),
     ("MG08", "bin/migra.py", '    if leggi_json(segno).get("giorno") == oggi:\n', '    if False:\n'),
