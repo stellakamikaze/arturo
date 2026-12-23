@@ -138,8 +138,15 @@ def test_ct01(repo: Path) -> None:
     r = lab.arturo("contatto")
     assert EMAIL in r.stdout and "sviluppatori di Arturo" in r.stdout, f"CT01 mostra non dice il contatto: {r.stdout!r}"
     assert lab.arturo("contatto", "chiesto").returncode == 0, "CT01 con un contatto chiesto non esce 0"
+    ferme = [lab.claude / "data" / "segnalazioni" / f"2026-12-23_100000_problema.{x}.json" for x in ("rifiutata", "attesa")]
+    ferme[0].parent.mkdir(parents=True, exist_ok=True)
+    for ferma in ferme:
+        ferma.write_text(json.dumps({"titolo": "x", "contatto": {"nome": "", "email": EMAIL}}), encoding="utf-8")
     lab.arturo("contatto", "togli")
     assert EMAIL not in f.read_text(encoding="utf-8"), "CT01 togli lascia l'email nel file"
+    for ferma in ferme:
+        assert json.loads(ferma.read_text(encoding="utf-8")) == {"titolo": "x"}, f"CT01 togli lascia l'email in {ferma.name}"
+        ferma.unlink()
     assert lab.arturo("contatto", "chiesto").returncode == 0, "CT01 dopo togli la domanda torna"
     altro = Lab(repo)
     altro.arturo("contatto", "no")

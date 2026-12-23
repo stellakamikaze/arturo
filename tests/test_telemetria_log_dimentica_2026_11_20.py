@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
-"""SD01-SD05: il resto dello sportello lato client (20/11/2026, #4793; piano della telemetria del 24/10/2026, F3).
+"""SD01-SD07: il resto dello sportello lato client (20/11/2026, #4793; piano della telemetria del 24/10/2026, F3).
 
 La persona vede cosa partirebbe senza mandarlo (ARTURO_TELEMETRIA=log), vede gli ultimi lotti partiti davvero e
 cancella da sola i suoi dati dal server (`arturo telemetria dimentica`, POST /v1/dimentica). Il server finto risponde
 come server/logica.js; il server vero lo provano V66 (server/test.mjs) e Q25 (server/test-sql.mjs).
 
 SD01 in modo log `invia` non tocca la rete, nemmeno prima della risposta di /setup: stampa il lotto, lo scrive in
-     data/telemetria/lotti/ con inviato false e svuota la coda. `stato` dice il modo log.
+     data/telemetria/lotti/ con inviato false e svuota la coda. `stato` dice il modo log. Dal 23/12/2026 restano ferme
+     anche le segnalazioni in attesa e la lettura delle risposte.
 SD02 in modo normale ogni lotto partito lascia una copia con inviato true, e la cartella tiene solo gli ultimi 10;
      `mostra` dice dove stanno.
 SD03 `dimentica` manda l'id della installazione a /v1/dimentica, anche con la telemetria spenta; col 200 dice quanto ha
-     cancellato, toglie l'id e svuota la coda.
+     cancellato, toglie l'id, anche dalle copie dei lotti e dalle segnalazioni ferme sul computer, e svuota la coda.
 SD04 `dimentica` col server giù esce 1 e tiene l'id, così si riprova; senza un id non chiama il server.
+SD06 `dimentica` durante un invio aspetta che finisca: dopo la cancellazione non arriva nessun evento (23/12/2026).
+SD07 un rinvio (302) del server è un errore: niente va all'altro indirizzo, e dimentica non dice di aver cancellato.
 SD05 bin/arturo, docs/privacy.md e server/README.md raccontano dimentica e il modo log.
 
 Sulla base 0cc681e ogni controllo fallisce con un AssertionError che comincia con il suo codice.
@@ -29,18 +32,19 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from server_locale import ServerLocale  # noqa: E402
 
-CASI = ["SD01", "SD02", "SD03", "SD04", "SD05"]
+CASI = ["SD01", "SD02", "SD03", "SD04", "SD05", "SD06", "SD07"]
 
 
 class Server:
     """Risponde come server/logica.js a /v1/eventi e /v1/dimentica, e tiene ogni richiesta."""
 
-    def __init__(self, status_dimentica: int = 200):
+    def __init__(self, status_dimentica: int = 200, attesa: float = 0, rinvio: str = ""):
         self.richieste = []
         fuori = self
 
@@ -62,7 +66,15 @@ class Server:
                 corpo = json.loads(self.rfile.read(n) or b"{}") if n else {}
                 fuori.richieste.append({"metodo": "POST", "percorso": self.path, "corpo": corpo})
                 if self.path == "/v1/eventi":
+                    time.sleep(attesa)
+                    fuori.richieste.append({"metodo": "POST", "percorso": "eventi salvati", "corpo": {}})
                     return self._rispondi(202, {"accettati": len(corpo.get("eventi") or [])})
+                if rinvio:
+                    self.send_response(302)
+                    self.send_header("location", rinvio + self.path)
+                    self.send_header("content-length", "0")
+                    self.end_headers()
+                    return None
                 if self.path == "/v1/dimentica":
                     return self._rispondi(status_dimentica, {"eventi": 5, "segnalazioni": 1})
                 return self._rispondi(404, {})
@@ -122,7 +134,18 @@ def sd01(repo: Path) -> None:
     for _ in range(3):
         lab.tel("registra", "sessione")
     assert len(lab.coda()) == 3, f"SD01 la coda non si riempie in modo log: {lab.coda()}"
+    if os.name != "nt":
+        modo = (lab.claude / "data" / "telemetria" / "coda.jsonl").stat().st_mode & 0o777
+        assert modo == 0o600, f"SD01 la coda è leggibile da altri: {oct(modo)}"
+    ferme = lab.claude / "data" / "segnalazioni"
+    ferme.mkdir(parents=True)
+    (ferme / "2026-12-23_100000_problema.attesa.json").write_text(
+        json.dumps({"tipo": "problema", "titolo": "[problema] x", "testo": "x"}), encoding="utf-8")
+    (ferme / "ricevute.json").write_text(json.dumps({"7": "ab" * 16}), encoding="utf-8")
     r = lab.tel("invia")
+    lab.tel("segnalazioni")
+    assert not [x for x in server.richieste if x["percorso"].startswith(("/v1/segnalazioni", "/v1/contributi"))], \
+        f"SD01 in modo log parte una segnalazione o la lettura delle risposte: {server.richieste}"
     assert not server.a("/v1/eventi"), f"SD01 in modo log il lotto parte: {server.a('/v1/eventi')}"
     assert '"evento": "sessione"' in r.stdout, f"SD01 in modo log invia non stampa il lotto: {r.stdout!r}"
     lotti = lab.lotti()
@@ -157,6 +180,9 @@ def sd03(repo: Path) -> None:
     io = lab.stato().get("id")
     assert io, "SD03 l'invio non crea l'id"
     lab.tel("registra", "sessione")
+    rifiutata = lab.claude / "data" / "segnalazioni" / "2026-12-23_100000_problema.rifiutata.json"
+    rifiutata.parent.mkdir(parents=True, exist_ok=True)
+    rifiutata.write_text(json.dumps({"titolo": "x", "installazione": io}), encoding="utf-8")
     r = lab.tel("dimentica", ARTURO_TELEMETRIA="0")
     chiamate = server.a("/v1/dimentica")
     assert r.returncode == 0 and chiamate and chiamate[-1]["corpo"] == {"installazione": io}, \
@@ -165,6 +191,41 @@ def sd03(repo: Path) -> None:
     assert "per email entro la mattina dopo" in r.stdout, f"SD03 dimentica non dice quando arrivano i numeri: {r.stdout!r}"
     assert "id" not in lab.stato(), f"SD03 dopo dimentica l'id resta: {lab.stato()}"
     assert lab.coda() == [], f"SD03 dopo dimentica la coda resta: {lab.coda()}"
+    resti = [str(f) for f in lab.claude.rglob("*") if f.is_file() and io in f.read_text(encoding="utf-8", errors="replace")]
+    assert not resti, f"SD03 l'id dimenticato resta sul computer: {resti}"
+    assert json.loads(rifiutata.read_text(encoding="utf-8")) == {"titolo": "x"}, "SD03 dimentica rovina una segnalazione ferma"
+
+
+def sd06(repo: Path) -> None:
+    server = Server(attesa=1.5)
+    lab = Lab(repo, server)
+    lab.tel("accendi")
+    lab.tel("registra", "sessione")
+    coda = lab.claude / "data" / "telemetria" / "coda.jsonl"
+    coda.write_text(coda.read_text(encoding="utf-8") * 150, encoding="utf-8")  # due lotti
+    invio = subprocess.Popen([sys.executable, "-B", str(repo / "bin" / "telemetria.py"), "invia"], env=lab.env,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    fine = time.monotonic() + 30
+    while not server.a("/v1/eventi") and time.monotonic() < fine:
+        time.sleep(0.05)
+    r = lab.tel("dimentica")
+    invio.wait(timeout=60)
+    ordine = [x["percorso"] for x in server.richieste]
+    assert r.returncode == 0 and "/v1/dimentica" in ordine, f"SD06 dimentica non riesce: {r.returncode} {r.stderr!r}"
+    dopo = ordine[ordine.index("/v1/dimentica") + 1:]
+    assert not dopo, f"SD06 dopo la cancellazione arrivano ancora eventi: {ordine}"
+
+
+def sd07(repo: Path) -> None:
+    altro = Server()
+    lab = Lab(repo, Server(rinvio=altro.url))
+    lab.tel("accendi")
+    lab.tel("registra", "sessione")
+    lab.tel("invia")
+    r = lab.tel("dimentica")
+    assert not altro.richieste, f"SD07 il rinvio porta la richiesta a un altro indirizzo: {altro.richieste}"
+    assert r.returncode == 1 and "302" in r.stderr and lab.stato().get("id"), \
+        f"SD07 dopo un rinvio dimentica dice di aver cancellato: {r.returncode} {r.stdout!r} {r.stderr!r}"
 
 
 def sd04(repo: Path) -> None:
@@ -192,7 +253,7 @@ def sd05(repo: Path) -> None:
     assert "/v1/dimentica" in server, "SD05 il README del server non racconta /v1/dimentica"
 
 
-TESTS = {"SD01": sd01, "SD02": sd02, "SD03": sd03, "SD04": sd04, "SD05": sd05}
+TESTS = {"SD01": sd01, "SD02": sd02, "SD03": sd03, "SD04": sd04, "SD05": sd05, "SD06": sd06, "SD07": sd07}
 
 
 def prova(repo: Path) -> list:
@@ -210,6 +271,11 @@ def prova(repo: Path) -> list:
 # caso -> (file, testo, testo rotto, motivo atteso nel rosso)
 VELENI = (
     ("SD01", "bin/telemetria.py", "        if log:\n", "        if False:\n", "in modo log il lotto parte"),
+    ("SD01", "bin/telemetria.py", "    if modo_log():\n        return 0\n    with _UnInvio(\"segnalazioni-invio\")",
+     "    with _UnInvio(\"segnalazioni-invio\")", "parte una segnalazione"),
+    ("SD06", "bin/telemetria.py", "            if preso:\n                return _dimentica()", "            return _dimentica()",
+     "arrivano ancora eventi"),
+    ("SD07", "bin/telemetria.py", "urllib.request.build_opener(_NessunRinvio).open(", "urllib.request.urlopen(", "altro indirizzo"),
     ("SD02", "bin/telemetria.py", "        for vecchio in sorted(cartella.glob(\"*.json\"))[:-LOTTI_TENUTI]:\n",
      "        for vecchio in []:\n", "ultimi 10"),
     ("SD03", "bin/telemetria.py", "        cambia_stato(lambda s: s.pop(\"id\", None) if s.get(\"id\") == io else None)\n", "",
