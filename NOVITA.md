@@ -13,6 +13,15 @@ modo di lavorare.
 
 ---
 
+## 2026-12-24 — Anche una copia vecchia di Arturo passa al plugin
+
+**Cosa cambia**: se hai ancora Arturo come copia dentro `~/.claude`, in una versione prima della 0.2.30, `arturo migra`
+adesso arriva in fondo. Prima installava il plugin, si fermava con un errore di Python (ImportError) e rimetteva tutto
+com'era. I tuoi file non sono mai stati toccati.
+
+**A chi serve**: a chi non aggiorna da novembre. Non devi aggiornare prima: chiudi Claude Code e da un Terminale lancia
+`python3 ~/.claude/bin/arturo migra`. Per tornare indietro usa il comando che la migrazione stampa alla fine.
+
 ## 2026-12-24 — Anche le aggiunte a una segnalazione arrivano per email
 
 **Cosa cambia**: quando aggiungi qualcosa a una segnalazione già partita (`arturo segnala seguito N`), chi mantiene Arturo
