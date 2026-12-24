@@ -27,8 +27,8 @@ l'errore esatto diventa un todo.
 ## 2 · Todo e handoff
 
 **Todo**, tutti nella stessa chiamata Bash, uno per riga: `python3 ~/.claude/bin/arturo todo aggiungi "verbo e oggetto" --chi io
---priorita media --note "cosa serve per riprendere"`, `todo fatto ID`, `todo nota ID "testo"`, `todo stato "a che punto è il
-progetto, in una frase"`. Un passo di Claude piccolo e reversibile si fa e non diventa un todo. Più rilievi stanno in un solo
+--priorita media --note "cosa serve per riprendere"`, `todo fatto ID`, `todo nota ID "testo"`, `todo stato "a che punto è, in
+una frase" --progetto PROGETTO`. Un passo di Claude piccolo e reversibile si fa e non diventa un todo. Più rilievi stanno in un solo
 todo, e i todo nuovi sono al massimo 3. Con exit 4 ce n'è già uno quasi uguale: aggiungi una nota a quello. Chi vale `tu`,
 `decidi` o `io`, e non passa mai da tu a io o decidi senza un sì. Il todo di questa sessione non resta in corso, salvo se il
 giro nuovo continua quello.
