@@ -13,6 +13,19 @@ modo di lavorare.
 
 ---
 
+## 2026-12-24 — Gli aggiornamenti arrivano anche se git non sa chi sei
+
+**Cosa cambia**: alcune copie di Arturo in `~/.claude` erano ferme da settimane. Git vuole un nome e un'email per
+salvare una modifica. Se non li avevi mai scelti e avevi cambiato qualcosa, anche solo il modello in `settings.json`, ogni
+aggiornamento si fermava con "git si è fermato". Ora Arturo usa il nome che hai scelto in `/setup`, oppure il suo, e
+l'aggiornamento arriva. Lo stesso vale per il salvataggio della config in `/fine`.
+
+**Il principio**: un aggiornamento che non arriva deve dire perché. Se git si ferma per un altro motivo, ora la riga
+all'avvio lo riporta.
+
+**Da sapere**: lo mostrava la telemetria. Una copia dalla 0.2.13 in poi si sblocca da sola con questa versione. Una più
+vecchia, con modifiche non salvate, ha bisogno di un `/aggiorna` scritto a mano, una volta. I tuoi commit tengono il tuo nome.
+
 ## 2026-12-24 — Anche una copia vecchia di Arturo passa al plugin
 
 **Cosa cambia**: se hai ancora Arturo come copia dentro `~/.claude`, in una versione prima della 0.2.30, `arturo migra`
