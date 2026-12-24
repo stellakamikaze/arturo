@@ -1094,7 +1094,7 @@ Installa Arturo: https://arturo.stellakamikaze.org/inizia/
 
 Claude reads the linked page, downloads Arturo's install script, compares it with the copy on GitHub and runs it after you say yes. Then type `/exit`, `claude` and `/setup`. The [full install section](https://arturo.stellakamikaze.org/#installa) is in Italian, and the code is on [GitHub](https://github.com/stellakamikaze/arturo).
 
-Before you start: Claude Code is a paid service, and what you write goes through Anthropic's servers. Arturo sends usage events from a closed list to its maintainer only after you say yes when `/setup` asks, and never your texts or files; `python3 ~/.claude/bin/arturo telemetria spegni` turns them off.
+Before you start: Claude Code is a paid service, and what you write goes through Anthropic's servers. Arturo sends usage events from a closed list to its maintainer only after you say yes when `/setup` asks, and never your texts or files; `python3 ~/.claude/bin/arturo telemetria spegni` turns them off. Problem reports are separate: when something in Arturo breaks, Claude writes a short report about it and sends it to the maintainer, then tells you what was sent and how to withdraw it. With usage events off, or after `python3 ~/.claude/bin/arturo segnalazioni manuali`, each report waits for your yes.
 
 Arturo has limits. It is maintained by one person, Federico Nejrotti, its checks can be wrong, and Claude Code is a paid service run by a private company. I think this should be said before you install it.
 
