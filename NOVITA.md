@@ -13,6 +13,17 @@ modo di lavorare.
 
 ---
 
+## 2026-12-24 — Anche le aggiunte a una segnalazione arrivano per email
+
+**Cosa cambia**: quando aggiungi qualcosa a una segnalazione già partita (`arturo segnala seguito N`), chi mantiene Arturo
+legge il testo dell'aggiunta direttamente nell'email che riceve. Prima gli arrivava solo un avviso col numero. La copia
+passa quindi anche da Gmail, come per le segnalazioni. Il tuo nome, la tua email e i dati tecnici restano sul server.
+
+**Il principio**: se ti chiedono un dettaglio e tu lo mandi, chi l'ha chiesto deve vederlo subito.
+
+**Da sapere**: un'aggiunta parte solo dopo che hai letto il testo e hai detto sì. Se ritiri la segnalazione, chi mantiene
+Arturo cancella a mano anche le email delle aggiunte. I dettagli stanno in `docs/privacy.md`, "Chi li riceve".
+
 ## 2026-12-24 — In /inizio ogni cosa da fare ha un numero solo
 
 **Cosa cambia**: l'elenco che apre una sessione mostra un numero per riga, quello del todo, all'inizio: "#5 Mandare la

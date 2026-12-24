@@ -387,6 +387,9 @@ Arturo manda eventi d'uso dopo la risposta a `/setup` (README, Impegni), che ser
   segnalazione porta titolo e testo, senza contatto né pacchetto tecnico. L'ordine è fisso: server nuovo con la
   variabile spenta, rilascio con `docs/privacy.md` aggiornata, poi la variabile. Una segnalazione ritirata arriva la
   mattina dopo in `[Arturo] Copie di segnalazioni da cancellare`: l'email col testo si cancella a mano.
+- **Le aggiunte nelle email (24/12/2026, #7812).** `AGGIUNTE_NELLE_EMAIL = "si"` fa arrivare per email anche il testo di
+  `arturo segnala seguito N`. È una variabile a parte e segue lo stesso ordine: server, rilascio e sito con la privacy, poi la
+  variabile. Ogni aggiunta è un'email in più: quando una segnalazione è ritirata si cancellano tutte, cercando `n. N`.
 - **Le segnalazioni.** Senza quella variabile, ogni segnalazione di `/segnala` col canale `arturo` resta in D1, e arriva per
   email e su Telegram come campanello (24/10/2026): mai il testo, il titolo o l'id completo. Dal
   27/10/2026 porta numero, tipo in parole, le prime 8 cifre dell'installazione, versione e sistema, e
