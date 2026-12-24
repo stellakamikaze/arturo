@@ -43,6 +43,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 BIN = Path(os.path.realpath(__file__)).parent
@@ -431,11 +432,23 @@ def uguali(a: Path, b: Path) -> bool:
     return b.is_file() and filecmp.cmp(str(a), str(b), shallow=False)
 
 
+def nuova_cartella(orsa: Path) -> tuple:
+    """(cartella, ora). Il nome arriva al secondo: se una copia di un attimo fa lo ha già preso, aspetta il secondo
+    dopo. Fino al 24/12/2026 la seconda migrazione si fermava con "File exists"."""
+    for giro in range(25):
+        adesso = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+        cartella = orsa.parent / f"{orsa.name}{COPIA}{adesso}"
+        try:
+            cartella.mkdir()
+            return cartella, adesso
+        except FileExistsError:
+            if giro == 24:
+                raise
+            time.sleep(0.2)
+
+
 def fai_copia(a: dict) -> Path:
-    orsa = a["orsa"]
-    adesso = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
-    cartella = orsa.parent / f"{orsa.name}{COPIA}{adesso}"
-    cartella.mkdir()
+    cartella, adesso = nuova_cartella(a["orsa"])
     try:
         return _riempi_copia(a, cartella, adesso)
     except BaseException:

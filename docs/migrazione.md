@@ -31,7 +31,7 @@ arturo migra indietro  toglie plugin e catalogo messi dalla migrazione, riporta 
 - **La sessione aperta** blocca la migrazione: una sessione partita col clone ha gli hook in `$ARTURO_CODICE/hooks`, e dopo il passo 6 ogni hook mancante bloccherebbe le sue azioni.
 - Il demone fsmonitor di git tiene aperta `.git`: la migrazione lo spegne per i suoi git, e copia e confronto saltano i socket.
 - **Il CLAUDE.md** resta della persona. Le regole consigliate che `/setup` ci aveva scritto col plugin arrivano anche col metodo all'avvio: il rapporto le conta, e dopo la migrazione `arturo personale regole-doppie` le elenca e con `--togli` le toglie, con la copia in `CLAUDE.md.prima-del-plugin` (#4874, banco `tests/test_regole_doppie_2026_11_06.py`). Si toglie solo una riga uguale per intero alla regola, e senza un seguito rientrato: una riga che le somiglia si elenca e resta.
-- Il banco `tests/test_migra_2026_11_05.py` (MG01-MG21) prova tutto con la CLI vera, in un `CLAUDE_CONFIG_DIR` di prova: rapporto, sessione aperta, migrazione, ritorno identico file per file, tag non firmato, conflitto nei settings dopo l'installazione, `upstream` senza e con `--unica-macchina` (MG07, MG18).
+- Il banco `tests/test_migra_2026_11_05.py` (MG01-MG22) prova tutto con la CLI vera, in un `CLAUDE_CONFIG_DIR` di prova: rapporto, sessione aperta, migrazione, ritorno identico file per file, tag non firmato, conflitto nei settings dopo l'installazione, `upstream` senza e con `--unica-macchina` (MG07, MG18).
 
 ## Con più computer
 
