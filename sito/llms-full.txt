@@ -947,8 +947,9 @@ Il testo lo scrive Claude e racconta il guasto di Arturo, senza nomi di persone 
 
 - **Nome ed email** li dai tu, una volta, con `arturo contatto` o quando `/setup` o `/segnala` te lo chiedono. Da quel momento partono con ogni segnalazione, anche con quelle che partono da sole. Servono a chi mantiene Arturo per chiederti un dettaglio o per dirti che il problema è risolto, e li vede solo chi lo mantiene, in una pagina protetta da accesso. Non partono mai con la telemetria. Per mandare una sola segnalazione senza nome ed email, chiedilo a Claude (l'opzione è `--senza-contatto`).
 - **Il pacchetto tecnico** accompagna la segnalazione: versioni di Arturo, di Claude Code, del sistema e di Python, se le guardie funzionano quando Arturo parte, e il nome delle parti della configurazione che sono rotte. Passa dalla stessa pulizia del testo.
-- **Quanto restano:** la segnalazione e il contatto 12 mesi, il pacchetto tecnico 90 giorni.
-- **Per ritirarne una** c'è `arturo segnala ritira`, col numero: dal server spariscono titolo, testo, pacchetto tecnico e contatto, e restano numero, tipo e data.
+- **Dal 24 dicembre 2026 il titolo e il testo arrivano anche per email** a Federico, che mantiene Arturo, e quindi passano da Gmail. Il nome, l'email e il pacchetto tecnico restano sul server.
+- **Quanto restano:** la segnalazione e il contatto 12 mesi, il pacchetto tecnico 90 giorni. La copia nella casella la cancella a mano Federico: lo spiega la voce [Le copie fuori dal database](https://arturo.stellakamikaze.org/privacy/#copie).
+- **Per ritirarne una** c'è `arturo segnala ritira`, col numero: dal server spariscono titolo, testo, pacchetto tecnico e contatto, e restano numero, tipo e data. La mattina dopo il server manda il numero a Federico, che cancella anche l'email.
 - **Per cancellare il contatto** c'è `arturo contatto togli`, che lo toglie dal tuo computer: le segnalazioni successive partono senza. Dal server il contatto se ne va quando ritiri le segnalazioni che lo portano, oppure se scrivi a [federico@stellakamikaze.org](mailto:federico@stellakamikaze.org).
 - **Se le vuoi mandare solo col tuo sì**, `arturo segnalazioni manuali`: Claude prepara il testo, te lo mostra e chiede "La mando?". Succede lo stesso quando la telemetria è spenta.
 
@@ -1019,9 +1020,9 @@ Gli avvisi che arrivano a Federico restano su Telegram, in Gmail e nel suo elenc
 
 Per ogni segnalazione, feedback, installazione nuova o configurazione rotta, il server manda a Federico un avviso su Telegram o per email, e da alcune email nasce un task nel suo elenco dei task. Ogni mattina e ogni lunedì gli arriva anche un riepilogo per email, con i numeri di ogni installazione.
 
-Questi messaggi portano il numero della segnalazione, il tipo, la versione di Arturo, il sistema e le prime 8 cifre dell'id. Non portano mai il testo di una segnalazione o di un feedback, la tua email, il tuo nome o l'id completo: del contatto dicono solo che c'è.
+Questi messaggi portano il numero della segnalazione, il tipo, la versione di Arturo, il sistema e le prime 8 cifre dell'id. Dal 24 dicembre 2026 l'email di una segnalazione porta anche il titolo e il testo; Telegram e l'elenco dei task no. Nessuno di questi messaggi porta mai il testo di un feedback, la tua email, il tuo nome, il pacchetto tecnico o l'id completo: del contatto dicono solo che c'è.
 
-Siccome stanno fuori dal database, non le raggiungono né la cancellazione automatica dopo 12 mesi, né `arturo telemetria dimentica`, né il ritiro di una segnalazione. Le cancella a mano Federico nella chat, nella casella e nell'elenco dei task, entro 12 mesi dall'arrivo. Le cancella prima se lo chiedi: quando usi `dimentica` il server gli manda i numeri da togliere, e negli altri casi basta scrivergli.
+Siccome stanno fuori dal database, non le raggiungono né la cancellazione automatica dopo 12 mesi, né `arturo telemetria dimentica`, né il ritiro di una segnalazione. Le cancella a mano Federico nella chat, nella casella e nell'elenco dei task, entro 12 mesi dall'arrivo. Le cancella prima se lo chiedi: quando usi `dimentica` o ritiri una segnalazione, il server gli manda i numeri da togliere entro la mattina dopo, e negli altri casi basta scrivergli.
 
 ## Gli altri servizi
 
@@ -1029,11 +1030,11 @@ Cinque società trattano una parte dei dati, anche fuori dall'Unione Europea.
 
 - **GitHub** ospita il codice di Arturo. Quando apri il repository o scarichi Arturo, parli con GitHub.
 - **Cloudflare** consegna le pagine del sito e ospita il server e il database di Arturo. È una società degli Stati Uniti e aderisce al Data Privacy Framework fra Unione Europea e Stati Uniti, che la Commissione europea considera una garanzia adeguata.
-- **Google** riceve in Gmail le email di avviso per Federico. Anche Google aderisce al Data Privacy Framework.
+- **Google** riceve in Gmail le email di avviso per Federico, compreso il testo delle segnalazioni. Anche Google aderisce al Data Privacy Framework.
 - **Mailgun** consegna gli [aggiornamenti per email](https://arturo.stellakamikaze.org/privacy/#aggiornamenti). Fa parte del gruppo svedese Sinch. Dichiara di trattare e conservare nella regione europea i messaggi, i registri di consegna e gli elenchi di blocco. Del gruppo fa parte anche una società degli Stati Uniti, Mailgun Technologies, che dichiara di aderire al Data Privacy Framework.
 - **Telegram** riceve i messaggi di avviso per Federico. Telegram Messenger Inc. ha sede fuori dallo Spazio economico europeo, in un paese senza una decisione di adeguatezza. Dichiara di conservare nei Paesi Bassi i dati di chi si è registrato dall'Europa e di passarli alle altre società del gruppo con le clausole contrattuali standard della Commissione europea.
 
-Che cosa arriva su Gmail e su Telegram lo dice la voce [Le copie fuori dal database](https://arturo.stellakamikaze.org/privacy/#copie): mai il testo di un messaggio, la tua email o l'id completo.
+Che cosa arriva su Gmail e su Telegram lo dice la voce [Le copie fuori dal database](https://arturo.stellakamikaze.org/privacy/#copie): su Gmail anche il testo delle segnalazioni, mai il testo di un feedback, la tua email o l'id completo.
 
 ## Chi risponde
 
@@ -1043,7 +1044,7 @@ Arturo è un progetto di Federico Nejrotti, che è il titolare del trattamento d
 
 Se la risposta non ti basta, puoi rivolgerti al Garante per la protezione dei dati personali ([garanteprivacy.it](https://www.garanteprivacy.it/)).
 
-Pagina aggiornata il 23 dicembre 2026. Se cambia cosa esce, cambia anche questa pagina, e Arturo te lo dice alla prima sessione.
+Pagina aggiornata il 24 dicembre 2026. Se cambia cosa esce, cambia anche questa pagina, e Arturo te lo dice alla prima sessione.
 
 ---
 
