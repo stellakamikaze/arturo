@@ -3,6 +3,8 @@
 `/inizio` legge questo file quando la persona risponde alla ripartenza. Ogni voce è un caso:
 segui quello della sua risposta.
 
+Un numero nella risposta è sempre l'ID del todo.
+
 - **Correzioni.** "8 a te", "7 scarta" o "5 fatto" vanno subito nell'archivio, e riporti la riga di conferma:
   `python3 ~/.claude/bin/arturo todo modifica ID --chi tu|decidi|io`,
   `python3 ~/.claude/bin/arturo todo scarta ID "motivo"`, col motivo nelle sue parole, oppure
@@ -15,8 +17,8 @@ segui quello della sua risposta.
   (un invio, un pagamento, una cancellazione) ti fermi e chiedi.
 - **Un filone o dei numeri.** Parti da quei todo. Il task di sessione (`TaskCreate`) nasce solo per
   i todo scelti: due numerazioni insieme confondono i numeri.
-- **La risposta dalla checklist di Volta.** Arriva come un messaggio della persona, con i numeri della
-  ripartenza: "Lavora su 2 5. Già fatto: 3. Scartati: 4. Rimandati: 6. A Claude: 7. A me: 8. Note: 2:
+- **La risposta dalla checklist di Volta.** Arriva come un messaggio della persona, con gli ID dei
+  todo: "Lavora su 2 5. Già fatto: 3. Scartati: 4. Rimandati: 6. A Claude: 7. A me: 8. Note: 2:
   testo. Nota generale". Ogni parte vale come se la persona l'avesse scritta a parole. "Lavora su" sono
   i numeri da cui parti. "Già fatto" chiude il todo con `arturo todo fatto ID`: lo dice la persona, e
   non serve un controllo tuo. "Scartati" usa `arturo todo scarta ID "<motivo>"`, col motivo dalla sua

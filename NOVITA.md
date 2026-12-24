@@ -13,6 +13,14 @@ modo di lavorare.
 
 ---
 
+## 2026-12-24 — In /inizio ogni cosa da fare ha un numero solo
+
+**Cosa cambia**: l'elenco che apre una sessione mostra un numero per riga, quello del todo, all'inizio: "#5 Mandare la
+bozza". Prima ce n'erano due, la posizione e il numero vero, e si rispondeva con quello sbagliato (proposta n. 162). Lo
+stesso numero vale per rispondere (**7 2**), per correggere (**7 scarta**) e nella checklist di Volta.
+
+**Il principio**: una cosa ha un nome solo, e quel nome funziona ovunque.
+
 ## 2026-12-24 — Le note nella cartella che hai scelto, e lo stato sul progetto giusto
 
 **Cosa cambia**: se hai detto a Claude Code di tenere le note in una cartella tua (`autoMemoryDirectory`), Arturo ora le
