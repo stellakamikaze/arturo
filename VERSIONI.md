@@ -4,6 +4,10 @@ Una versione è uno stato consegnato e usabile. Ogni versione ha il suo tag git 
 
 Questo file parte il 30/11/2026 dagli ultimi tag; le versioni prima stanno nei tag e in `NOVITA.md`.
 
+## v0.2.51 · 24/12/2026
+Le parole che compaiono mentre Claude lavora sono quelle di Arturo, al posto di quelle inglesi; chi ne aveva scelte di sue le tiene. Due copie di sicurezza di `arturo migra` nello stesso secondo non si scontrano più.
+Dove: plugin firmato, tag v0.2.51 · grafica ferma alla v0.2.40
+
 ## v0.2.50 · 23/12/2026
 Arturo chiede il permesso prima che qualcosa lo spenga, prima dei file che partono da soli e prima di un permesso nuovo. L'elenco delle versioni deve avere la firma di chi mantiene Arturo, in `/aggiorna`, in `arturo migra` e in `installa.sh`; anche il server esce solo da un tag firmato. Gli aggiornamenti per email partono dopo una conferma.
 Dove: plugin firmato, tag v0.2.50 · grafica ferma alla v0.2.40
