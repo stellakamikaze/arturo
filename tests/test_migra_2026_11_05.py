@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MG01-MG21: arturo migra, dal clone in ~/.claude al plugin (strati F4, #4534, docs/migrazione.md).
+"""MG01-MG23: arturo migra, dal clone in ~/.claude al plugin (strati F4, #4534, docs/migrazione.md).
 
 Un clone di prova con le modifiche tipiche di chi usa Arturo da settimane: una riga aggiunta a /inizio,
 una guardia cambiata, un hook e un permesso suoi in settings.json, CLAUDE.md, todo e una skill sua.
@@ -52,6 +52,8 @@ MG20 `claude plugin install` che fallisce su SSH riprova una volta via HTTPS, co
 MG21 il blocco scritto dalla migrazione distingue le voci che la persona aveva aggiunto da quelle del settings.json
      del clone: senza, `impostazioni togli` non toglieva niente (#7523, 13/12/2026).
 MG22 due copie di sicurezza nello stesso secondo: la seconda aspetta e prende un nome suo (gate 51573979841).
+MG23 un clone di prima della 0.2.30 migra al plugin di oggi: il suo radici.py non ha in_orsa, e impostazioni.py del
+     plugin, caricato nello stesso processo, si fermava con un ImportError (24/12/2026, clone vero alla 0.2.26).
 
 Sulla base 53450c6 (il dev prima di F4) sono tutti rossi: arturo migra non c'è. Su a442b38 (prima del lotto L4)
 sono rossi MG09, MG11, MG15 e MG16. Con --avvelena una copia
@@ -72,8 +74,9 @@ import tempfile
 from pathlib import Path
 
 CASI = ["MG01", "MG02", "MG03", "MG04", "MG05", "MG06", "MG07", "MG08",
-        "MG09", "MG10", "MG11", "MG12", "MG13", "MG14", "MG15", "MG16", "MG17", "MG18", "MG19", "MG20", "MG21", "MG22"]
-UNITA = CASI[8:17] + ["MG19", "MG20", "MG21", "MG22"]
+        "MG09", "MG10", "MG11", "MG12", "MG13", "MG14", "MG15", "MG16", "MG17", "MG18", "MG19", "MG20", "MG21", "MG22",
+        "MG23"]
+UNITA = CASI[8:17] + ["MG19", "MG20", "MG21", "MG22", "MG23"]
 DISCRIMINANTI = list(CASI)
 CLAUDE = shutil.which("claude")
 RIGA_MIA = "Riga mia della prova: i miei progetti stanno in ~/lavoro.\n"
@@ -401,6 +404,26 @@ def prova_unita(repo: Path, solo: str | None = None) -> list:
                     gia = leggi(orsa / "data" / "arturo-impostazioni.lock").get("gia")
                     if gia != {"permissions": {"allow": ["Bash(mio:*)"]}}:
                         rossi.append(f"MG21 il blocco non distingue le voci della persona da quelle del clone: gia {gia}")
+                elif caso == "MG23":
+                    # Il radici.py di prima della 0.2.30, ridotto alle funzioni che migra.py usava: è quello già in
+                    # memoria quando la migrazione carica impostazioni.py del plugin.
+                    vecchio = tmp / "radici.py"
+                    vecchio.write_text("def radice_arturo(): ...\ndef radice_orsa(): ...\ndef comando_arturo(): ...\n",
+                                       encoding="utf-8")
+                    di_oggi = sys.modules["radici"]
+                    sys.modules["radici"] = m._modulo("radici", vecchio)
+                    try:
+                        impostazioni = m._modulo("impostazioni_migra", repo / "bin" / "impostazioni.py")
+                        scrittura = {"sandbox": {"filesystem": {"allowWrite": ["~/.claude/data"]}}}
+                        esito = "" if impostazioni.locale(scrittura) and impostazioni.orsa() == orsa else "Orsa sbagliata"
+                        if sys.modules["radici"].__file__ != str(vecchio):
+                            esito += " il radici del clone non è più quello in memoria"
+                    except ImportError as e:
+                        esito = str(e)
+                    finally:
+                        sys.modules["radici"] = di_oggi
+                    if esito:
+                        rossi.append(f"MG23 clone di prima della 0.2.30 col plugin di oggi: {esito}")
                 elif caso == "MG13":
                     (orsa / "settings.json").write_text(json.dumps({"cleanupPeriodDays": 30, "statusLine": {
                         "type": "command", "command": "bash ~/.claude/hooks/b.sh"}}), encoding="utf-8")
@@ -807,6 +830,7 @@ VELENI = [
     ("MG19", "bin/aggiornamenti.py", '    scelto = (shutil.which(dato) if dato else None) or shutil.which("claude")\n',
      '    scelto = None\n'),
     ("MG21", "bin/migra.py", '"migrato": True, "gia": gia})', '"migrato": True})'),
+    ("MG23", "bin/impostazioni.py", "\nexcept ImportError:\n", "\nexcept ZeroDivisionError:\n"),
     ("MG20", "bin/migra.py", 'env_extra={"ARTURO_AGGIORNAMENTI": "manuali"}', "env_extra={}"),
     ("MG20", "bin/aggiornamenti.py",
      '    if argomenti[:1] in (("install",), ("update",), ("marketplace",)) and errore_ssh(esito):\n',
