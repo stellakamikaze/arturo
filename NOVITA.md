@@ -13,6 +13,17 @@ modo di lavorare.
 
 ---
 
+## 2026-12-24 — Mentre lavora, Arturo sbatte the maionesing
+
+**Cosa cambia**: le parole inglesi che Claude Code mostra mentre lavora, come "Razzmatazzing", diventano quelle di
+Arturo: "Frulling la ramming", "Smacching the giaguaring", "Pesing". Escono a caso e non dicono cosa sta succedendo
+davvero.
+
+**Il principio**: anche l'attesa ha una voce, e qui è quella di chi ha fatto Arturo.
+
+**Da sapere**: se avevi già scelto parole tue, restano le tue. Per cambiarle, chiedi ad Arturo di modificare
+`spinnerVerbs` nelle tue impostazioni.
+
 ## 2026-12-23 — Gli aggiornamenti per email partono dopo una conferma
 
 **Cosa cambia**: quando chiedi di ricevere gli aggiornamenti di Arturo per email, ti arriva prima un messaggio con un link.

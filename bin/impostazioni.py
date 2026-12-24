@@ -254,6 +254,9 @@ def senza_ripetuti(settings: dict) -> dict:
 
 
 # Le voci dove un valore diverso non si decide da solo: lì una scelta sbagliata allarga o rompe le guardie.
+# Voci con più campi che valgono come una scelta sola: metà barra non fa niente, e una lista di parole
+# d'attesa scritta dalla persona non si mescola con quella di Arturo.
+INTERE = ("statusLine", "spinnerVerbs")
 DELICATE = ("permissions", "sandbox", "autoMode", "env", "hooks")
 DA_DECIDERE = 4  # l'uscita di `applica` quando resta almeno una voce da decidere: il resto è scritto
 
@@ -276,6 +279,10 @@ def preferenze(unisci, base, nostro: dict, loro: dict) -> tuple:
     nostro, tenute = dict(nostro), []
     for k, suo in loro.items():
         if k in DELICATE or k not in nostro:
+            continue
+        if k == "spinnerVerbs" and suo not in (nostro[k], b.get(k)) and nostro[k] != b.get(k):
+            b[k] = suo  # l'unione sommerebbe le due liste
+            tenute.append(k)
             continue
         try:
             unisci.unisci(b.get(k, unisci.MANCA), nostro[k], suo)
@@ -317,9 +324,9 @@ def _una_voce(loro: dict, voce: str) -> tuple:
 
 
 def _foglie(frammento: dict, via: tuple = ()):
-    """(via, valore) per ogni voce del frammento. La barra è una voce sola: metà barra non fa niente."""
+    """(via, valore) per ogni voce del frammento. Quelle in INTERE sono una voce sola."""
     for k, v in frammento.items():
-        if isinstance(v, dict) and via + (k,) != ("statusLine",):
+        if isinstance(v, dict) and (via or k not in INTERE):
             yield from _foglie(v, via + (k,))
         else:
             yield via + (k,), v
