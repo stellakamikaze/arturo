@@ -368,7 +368,7 @@ def prepara(argv: list) -> int:
                 if not nome:
                     righe += ["", f'TODO DI "{qui_va}", dove finiscono quelli presi in questa cartella',
                               *elenco_todo(arturo("todo", "--progetto", qui_va)[1], qui_va)]
-                righe.append(f'Da questa cartella un todo nuovo va in "{qui_va}": aggiungi --progetto {slug}. '
+                righe.append(f'Da questa cartella un todo nuovo e la riga di stato vanno in "{qui_va}": aggiungi --progetto {slug}. '
                              f"Uno già preso si sposta con: arturo todo modifica ID --progetto {slug}")
         codice, testo = corr.result()
         if codice == 0 and "Nessuna correzione" not in testo:

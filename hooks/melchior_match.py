@@ -18,7 +18,8 @@ per riga, # per i commenti).
 Dove stanno le note (radici), in quest'ordine:
   1. ~/.claude/data/memory/        la memoria curata
   2. ~/.claude/projects/*/memory/  le note che Claude Code scrive da solo
-  3. le cartelle aggiunte, chiave "cartelle" di ~/.claude/data/memoria/impostazioni.json
+  3. la cartella di autoMemoryDirectory, se la persona l'ha scelta nelle impostazioni di Claude Code
+  4. le cartelle aggiunte, chiave "cartelle" di ~/.claude/data/memoria/impostazioni.json
 Una cartella raggiunta due volte (un link simbolico verso un'altra radice) conta una volta sola:
 il confronto è sul percorso reale. Le note si distinguono per percorso, non per nome: due progetti
 possono avere lo stesso feedback_x.md. Si saltano MEMORY.md, index.md, i file e le cartelle che
@@ -193,11 +194,28 @@ def cartelle_aggiunte():
     return out
 
 
+def cartella_scelta():
+    """[la cartella di autoMemoryDirectory], dove Claude Code scrive le note di tutti i progetti di chi l'ha scelta, o []
+    (#7761). Vince settings.local.json della cartella in cui si lavora, poi settings.json della persona. Quello del
+    progetto non conta: arriva con un repository, e farebbe leggere ad Arturo una cartella decisa da altri. La HOME e
+    ciò che la contiene restano fuori: il richiamo leggerebbe ogni .md del computer a ogni messaggio."""
+    for f in (Path(".claude", "settings.local.json"), CLAUDE_DIR / "settings.json"):  # il primo vale da dove gira l'hook
+        try:
+            valore = json.loads(f.read_text(encoding="utf-8-sig")).get("autoMemoryDirectory")
+        except (OSError, ValueError, AttributeError):
+            continue
+        if isinstance(valore, str) and valore.strip():
+            d = Path(os.path.expanduser(valore.strip()))
+            vera, home = Path(os.path.realpath(str(d))), Path(os.path.realpath(str(Path.home())))
+            return [d] if d.is_absolute() and vera != home and vera not in home.parents else []
+    return []
+
+
 def radici():
-    """MEMORY_DIR, le memory/ dei progetti e le cartelle aggiunte, senza doppioni per
+    """MEMORY_DIR, le memory/ dei progetti, la cartella scelta e quelle aggiunte, senza doppioni per
     percorso reale. Nella config due projects/*/memory sono link a data/memory: contano una volta."""
     out, visti = [], set()
-    for d in [MEMORY_DIR] + cartelle_progetti() + cartelle_aggiunte():
+    for d in [MEMORY_DIR] + cartelle_progetti() + cartella_scelta() + cartelle_aggiunte():
         try:
             if not d.is_dir():
                 continue

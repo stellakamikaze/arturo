@@ -654,9 +654,14 @@ def todo(argv: list) -> int:
                 print(f"{nome}: {letto['riga']} ({locale(letto['ts'])})" if letto
                       else f"{nome}: nessuna riga di stato. Scrivila con: arturo todo stato \"a che punto è\"")
             return 0
+        prima = ts.stati().get(nome)
         letto = ts.scrivi_stato(nome, args.riga)
-        print(json.dumps({"progetto": nome, **letto}, ensure_ascii=False) if args.json
-              else f"Stato di {nome}: {letto['riga']}")
+        if args.json:
+            print(json.dumps({"progetto": nome, **letto}, ensure_ascii=False))
+            return 0
+        print(f"Stato di {nome}: {letto['riga']}")
+        if prima and prima["riga"] != letto["riga"]:  # scritta sul progetto sbagliato, la riga di prima si rimette (n. 161)
+            print(f"Prima diceva ({locale(prima['ts'])}): {prima['riga']}")
         return 0
 
     if cmd in ("su", "giu"):

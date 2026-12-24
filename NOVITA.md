@@ -13,6 +13,15 @@ modo di lavorare.
 
 ---
 
+## 2026-12-24 — Le note nella cartella che hai scelto, e lo stato sul progetto giusto
+
+**Cosa cambia**: se hai detto a Claude Code di tenere le note in una cartella tua (`autoMemoryDirectory`), Arturo ora le
+cerca anche lì. Prima rispondeva che non c'era nessuna nota. E `/fine` scrive a che punto è il lavoro sul progetto che sta
+chiudendo: in qualche cartella finiva sotto "generale" e copriva la riga di prima (segnalazione n. 161). Quando una riga
+nuova ne sostituisce un'altra, Arturo mostra quella vecchia.
+
+**Il principio**: una riga che ne copre un'altra si vede sempre, così si può rimettere.
+
 ## 2026-12-24 — Le segnalazioni si leggono dentro l'email
 
 **Cosa cambia**: quando mandi una segnalazione con `/segnala`, chi mantiene Arturo ne legge titolo e testo direttamente
