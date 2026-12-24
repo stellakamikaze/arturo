@@ -26,6 +26,16 @@ all'avvio lo riporta.
 **Da sapere**: lo mostrava la telemetria. Una copia dalla 0.2.13 in poi si sblocca da sola con questa versione. Una più
 vecchia, con modifiche non salvate, ha bisogno di un `/aggiorna` scritto a mano, una volta. I tuoi commit tengono il tuo nome.
 
+## 2026-12-24 — Anche una copia vecchia di Arturo passa al plugin
+
+**Cosa cambia**: se hai ancora Arturo come copia dentro `~/.claude`, in una versione prima della 0.2.30, `arturo migra`
+adesso arriva in fondo. Prima installava il plugin e si fermava con un errore di Python (ImportError). Dalla 0.2.24
+rimetteva da solo tutto com'era. Con una versione ancora prima il passaggio restava a metà.
+
+**A chi serve**: a chi non aggiorna da novembre. Non devi aggiornare prima: chiudi Claude Code e da un Terminale lancia
+`python3 ~/.claude/bin/arturo migra`. Per tornare indietro usa il comando che la migrazione stampa alla fine. Se la
+migrazione ti si era già fermata a metà, prima lancia `python3 ~/.claude/bin/arturo migra indietro`.
+
 ## 2026-12-24 — Anche le aggiunte a una segnalazione arrivano per email
 
 **Cosa cambia**: quando aggiungi qualcosa a una segnalazione già partita (`arturo segnala seguito N`), chi mantiene Arturo
