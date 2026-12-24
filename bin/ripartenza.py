@@ -9,10 +9,11 @@ nessuno e si cancella da solo dopo due giorni: è l'età oltre cui Volta lo igno
 
 Ingresso (stdin, JSON):
   {"progetto": "il-libro", "titolo": "Il libro · branch main · ultimo handoff 14/10",
-   "filoni": [{"nome": "Capitolo tre", "voci": [{"n": 1, "id": 5, "testo": "Mandare la bozza all'editor",
+   "filoni": [{"nome": "Capitolo tre", "voci": [{"n": 5, "id": 5, "testo": "Mandare la bozza all'editor",
                                                "marca": "Preparo io, poi tu: invio a terzi", "sotto": ""}]}],
-   "partenza": {"n": 1, "motivo": "sblocca la rilettura"}}
-Uscita: il file, con versione, sid e quando aggiunti. `n` è il numero che la persona vede nel terminale.
+   "partenza": {"n": 5, "motivo": "sblocca la rilettura"}}
+Uscita: il file, con versione, sid e quando aggiunti. `n` è il numero che la persona vede nel terminale: l'ID del todo
+(proposta n. 162, 24/12/2026).
 Tetti: FILONI filoni, VOCI voci in tutto, TESTO caratteri per campo. Un campo sconosciuto si scarta.
 Le voci oltre i tetti non entrano, e l'uscita dice quante sono: VOCI è 300 dal 25/11/2026 (#6687), perché a
 60 su 85 task di un progetto 25 non arrivavano alla checklist.
