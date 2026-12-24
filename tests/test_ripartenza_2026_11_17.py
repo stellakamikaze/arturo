@@ -145,6 +145,12 @@ def test_rp07(b: Banco) -> None:
     assert m, "RP07 /inizio non lancia il comando arturo ripartenza scrivi"
     r = b.lancia(m.group(1))
     assert r.returncode == 0 and b.file().exists(), f"RP07 il modello di /inizio non passa lo schema: {r.stderr.strip()}"
+    d = json.loads(b.file().read_text(encoding="utf-8"))
+    assert all(v["n"] == v["id"] for f in d["filoni"] for v in f["voci"] if v["id"]), \
+        "RP07 nel modello di /inizio una riga ha due numeri: n e l'ID del todo (proposta n. 162)"
+    modello = testo.split("Un buon risultato:", 1)[-1].split("Rispondi **tutto", 1)[0]
+    assert "- **#5** " in modello and not re.search(r"(?m)^\d+\. ", modello), \
+        "RP07 la ripartenza numera le righe 1, 2, 3 invece di aprirle con l'ID del todo (proposta n. 162)"
     # Dal 27/11/2026 la FASE 6 di /inizio sta in shared/inizio-risposta.md (segnalazione 109).
     fase6 = testo.split("## FASE 6", 1)[-1] + ((b.repo / "shared" / "inizio-risposta.md").read_text(encoding="utf-8") if (b.repo / "shared" / "inizio-risposta.md").exists() else "")
     for parola, gesto in (("Già fatto", "todo fatto"), ("Scartati", "todo scarta"), ("Rimandati", '--quando "più avanti"'),

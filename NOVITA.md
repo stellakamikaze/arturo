@@ -24,6 +24,14 @@ passa quindi anche da Gmail, come per le segnalazioni. Il tuo nome, la tua email
 **Da sapere**: un'aggiunta parte solo dopo che hai letto il testo e hai detto sì. Se ritiri la segnalazione, chi mantiene
 Arturo cancella a mano anche le email delle aggiunte. I dettagli stanno in `docs/privacy.md`, "Chi li riceve".
 
+## 2026-12-24 — In /inizio ogni cosa da fare ha un numero solo
+
+**Cosa cambia**: l'elenco che apre una sessione mostra un numero per riga, quello del todo, all'inizio: "#5 Mandare la
+bozza". Prima ce n'erano due, la posizione e il numero vero, e si rispondeva con quello sbagliato (proposta n. 162). Lo
+stesso numero vale per rispondere (**7 2**), per correggere (**7 scarta**) e nella checklist di Volta.
+
+**Il principio**: una cosa ha un nome solo, e quel nome funziona ovunque.
+
 ## 2026-12-24 — Le note nella cartella che hai scelto, e lo stato sul progetto giusto
 
 **Cosa cambia**: se hai detto a Claude Code di tenere le note in una cartella tua (`autoMemoryDirectory`), Arturo ora le
