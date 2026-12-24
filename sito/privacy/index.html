@@ -265,8 +265,9 @@ ul,ol{margin:0;padding:0}
           <ul>
             <li><strong>Nome ed email</strong> li dai tu, una volta, con <code>arturo contatto</code> o quando <code>/setup</code> o <code>/segnala</code> te lo chiedono. Da quel momento partono con ogni segnalazione, anche con quelle che partono da sole. Servono a chi mantiene Arturo per chiederti un dettaglio o per dirti che il problema è risolto, e li vede solo chi lo mantiene, in una pagina protetta da accesso. Non partono mai con la telemetria. Per mandare una sola segnalazione senza nome ed email, chiedilo a Claude (l'opzione è <code>--senza-contatto</code>).</li>
             <li><strong>Il pacchetto tecnico</strong> accompagna la segnalazione: versioni di Arturo, di Claude Code, del sistema e di Python, se le guardie funzionano quando Arturo parte, e il nome delle parti della configurazione che sono rotte. Passa dalla stessa pulizia del testo.</li>
-            <li><strong>Quanto restano:</strong> la segnalazione e il contatto 12 mesi, il pacchetto tecnico 90 giorni.</li>
-            <li><strong>Per ritirarne una</strong> c'è <code>arturo segnala ritira</code>, col numero: dal server spariscono titolo, testo, pacchetto tecnico e contatto, e restano numero, tipo e data.</li>
+            <li><strong>Dal 24 dicembre 2026 il titolo e il testo arrivano anche per email</strong> a Federico, che mantiene Arturo, e quindi passano da Gmail. Il nome, l'email e il pacchetto tecnico restano sul server.</li>
+            <li><strong>Quanto restano:</strong> la segnalazione e il contatto 12 mesi, il pacchetto tecnico 90 giorni. La copia nella casella la cancella a mano Federico: lo spiega la voce <a href="#copie">Le copie fuori dal database</a>.</li>
+            <li><strong>Per ritirarne una</strong> c'è <code>arturo segnala ritira</code>, col numero: dal server spariscono titolo, testo, pacchetto tecnico e contatto, e restano numero, tipo e data. La mattina dopo il server manda il numero a Federico, che cancella anche l'email.</li>
             <li><strong>Per cancellare il contatto</strong> c'è <code>arturo contatto togli</code>, che lo toglie dal tuo computer: le segnalazioni successive partono senza. Dal server il contatto se ne va quando ritiri le segnalazioni che lo portano, oppure se scrivi a <a href="mailto:federico@stellakamikaze.org">federico@stellakamikaze.org</a>.</li>
             <li><strong>Se le vuoi mandare solo col tuo sì</strong>, <code>arturo segnalazioni manuali</code>: Claude prepara il testo, te lo mostra e chiede "La mando?". Succede lo stesso quando la telemetria è spenta.</li>
           </ul>
@@ -338,8 +339,8 @@ ul,ol{margin:0;padding:0}
         <div class="voce__corpo">
           <p class="voce__attacco">Gli avvisi che arrivano a Federico restano su Telegram, in Gmail e nel suo elenco dei task.</p>
           <p>Per ogni segnalazione, feedback, installazione nuova o configurazione rotta, il server manda a Federico un avviso su Telegram o per email, e da alcune email nasce un task nel suo elenco dei task. Ogni mattina e ogni lunedì gli arriva anche un riepilogo per email, con i numeri di ogni installazione.</p>
-          <p>Questi messaggi portano il numero della segnalazione, il tipo, la versione di Arturo, il sistema e le prime 8 cifre dell'id. Non portano mai il testo di una segnalazione o di un feedback, la tua email, il tuo nome o l'id completo: del contatto dicono solo che c'è.</p>
-          <p>Siccome stanno fuori dal database, non le raggiungono né la cancellazione automatica dopo 12 mesi, né <code>arturo telemetria dimentica</code>, né il ritiro di una segnalazione. Le cancella a mano Federico nella chat, nella casella e nell'elenco dei task, entro 12 mesi dall'arrivo. Le cancella prima se lo chiedi: quando usi <code>dimentica</code> il server gli manda i numeri da togliere, e negli altri casi basta scrivergli.</p>
+          <p>Questi messaggi portano il numero della segnalazione, il tipo, la versione di Arturo, il sistema e le prime 8 cifre dell'id. Dal 24 dicembre 2026 l'email di una segnalazione porta anche il titolo e il testo; Telegram e l'elenco dei task no. Nessuno di questi messaggi porta mai il testo di un feedback, la tua email, il tuo nome, il pacchetto tecnico o l'id completo: del contatto dicono solo che c'è.</p>
+          <p>Siccome stanno fuori dal database, non le raggiungono né la cancellazione automatica dopo 12 mesi, né <code>arturo telemetria dimentica</code>, né il ritiro di una segnalazione. Le cancella a mano Federico nella chat, nella casella e nell'elenco dei task, entro 12 mesi dall'arrivo. Le cancella prima se lo chiedi: quando usi <code>dimentica</code> o ritiri una segnalazione, il server gli manda i numeri da togliere entro la mattina dopo, e negli altri casi basta scrivergli.</p>
         </div>
       </article>
 
@@ -350,11 +351,11 @@ ul,ol{margin:0;padding:0}
           <ul>
             <li><strong>GitHub</strong> ospita il codice di Arturo. Quando apri il repository o scarichi Arturo, parli con GitHub.</li>
             <li><strong>Cloudflare</strong> consegna le pagine del sito e ospita il server e il database di Arturo. È una società degli Stati Uniti e aderisce al Data Privacy Framework fra Unione Europea e Stati Uniti, che la Commissione europea considera una garanzia adeguata.</li>
-            <li><strong>Google</strong> riceve in Gmail le email di avviso per Federico. Anche Google aderisce al Data Privacy Framework.</li>
+            <li><strong>Google</strong> riceve in Gmail le email di avviso per Federico, compreso il testo delle segnalazioni. Anche Google aderisce al Data Privacy Framework.</li>
             <li><strong>Mailgun</strong> consegna gli <a href="#aggiornamenti">aggiornamenti per email</a>. Fa parte del gruppo svedese Sinch. Dichiara di trattare e conservare nella regione europea i messaggi, i registri di consegna e gli elenchi di blocco. Del gruppo fa parte anche una società degli Stati Uniti, Mailgun Technologies, che dichiara di aderire al Data Privacy Framework.</li>
             <li><strong>Telegram</strong> riceve i messaggi di avviso per Federico. Telegram Messenger Inc. ha sede fuori dallo Spazio economico europeo, in un paese senza una decisione di adeguatezza. Dichiara di conservare nei Paesi Bassi i dati di chi si è registrato dall'Europa e di passarli alle altre società del gruppo con le clausole contrattuali standard della Commissione europea.</li>
           </ul>
-          <p>Che cosa arriva su Gmail e su Telegram lo dice la voce <a href="#copie">Le copie fuori dal database</a>: mai il testo di un messaggio, la tua email o l'id completo.</p>
+          <p>Che cosa arriva su Gmail e su Telegram lo dice la voce <a href="#copie">Le copie fuori dal database</a>: su Gmail anche il testo delle segnalazioni, mai il testo di un feedback, la tua email o l'id completo.</p>
         </div>
       </article>
 
@@ -364,7 +365,7 @@ ul,ol{margin:0;padding:0}
           <p class="voce__attacco">Per vedere o far cancellare i tuoi dati, scrivi a Federico.</p>
           <p>Arturo è un progetto di Federico Nejrotti, che è il titolare del trattamento dei dati di questa pagina. Hai il diritto di vedere i tuoi dati, di farli correggere o cancellare, di chiederne la limitazione e di opporti al loro uso. Per sapere cosa c'è su di te, o per far cancellare un messaggio, il nome e l'email che hai dato per le segnalazioni, per gli aggiornamenti o per la tua installazione, gli eventi della tua installazione o una delle copie fuori dal database, scrivi a <a href="mailto:federico@stellakamikaze.org">federico@stellakamikaze.org</a>. Per gli eventi di Arturo serve l'id che ti mostra <code>arturo telemetria mostra</code>, per i dati di Volta quello che ti mostra Volta, per una segnalazione il suo numero.</p>
           <p>Se la risposta non ti basta, puoi rivolgerti al Garante per la protezione dei dati personali (<a href="https://www.garanteprivacy.it/">garanteprivacy.it</a>).</p>
-          <p>Pagina aggiornata il 23 dicembre 2026. Se cambia cosa esce, cambia anche questa pagina, e Arturo te lo dice alla prima sessione.</p>
+          <p>Pagina aggiornata il 24 dicembre 2026. Se cambia cosa esce, cambia anche questa pagina, e Arturo te lo dice alla prima sessione.</p>
         </div>
       </article>
 
