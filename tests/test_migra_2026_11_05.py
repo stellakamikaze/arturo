@@ -51,6 +51,7 @@ MG20 `claude plugin install` che fallisce su SSH riprova una volta via HTTPS, co
      migra.py aveva un _claude suo, senza il ripiego di #5880). which e run sono finti.
 MG21 il blocco scritto dalla migrazione distingue le voci che la persona aveva aggiunto da quelle del settings.json
      del clone: senza, `impostazioni togli` non toglieva niente (#7523, 13/12/2026).
+MG22 due copie di sicurezza nello stesso secondo: la seconda aspetta e prende un nome suo (gate 51573979841).
 
 Sulla base 53450c6 (il dev prima di F4) sono tutti rossi: arturo migra non c'è. Su a442b38 (prima del lotto L4)
 sono rossi MG09, MG11, MG15 e MG16. Con --avvelena una copia
@@ -71,8 +72,8 @@ import tempfile
 from pathlib import Path
 
 CASI = ["MG01", "MG02", "MG03", "MG04", "MG05", "MG06", "MG07", "MG08",
-        "MG09", "MG10", "MG11", "MG12", "MG13", "MG14", "MG15", "MG16", "MG17", "MG18", "MG19", "MG20", "MG21"]
-UNITA = CASI[8:17] + ["MG19", "MG20", "MG21"]
+        "MG09", "MG10", "MG11", "MG12", "MG13", "MG14", "MG15", "MG16", "MG17", "MG18", "MG19", "MG20", "MG21", "MG22"]
+UNITA = CASI[8:17] + ["MG19", "MG20", "MG21", "MG22"]
 DISCRIMINANTI = list(CASI)
 CLAUDE = shutil.which("claude")
 RIGA_MIA = "Riga mia della prova: i miei progetti stanno in ~/lavoro.\n"
@@ -327,6 +328,21 @@ def prova_unita(repo: Path, solo: str | None = None) -> list:
                     if errore or rimaste or rc != 1 or dopo != testa or "Nessuna copia" not in uscita.getvalue():
                         rossi.append(f"MG09 copia a metà: {errore}, copie rimaste {len(rimaste)}, indietro rc {rc}, "
                                      f"HEAD {dopo[:8]!r} invece di {testa[:8]}, {uscita.getvalue()[-160:]!r}")
+                elif caso == "MG22":
+                    vero, conta = m.dt.datetime, [0]
+
+                    class Fermo:
+                        @staticmethod
+                        def now():
+                            conta[0] += 1
+                            return vero(2026, 12, 24, 11, 38, 43 if conta[0] < 4 else 44)
+                    m.dt = type("dt", (), {"datetime": Fermo})
+                    try:
+                        nomi = [m.fai_copia(a).name[-6:] for _ in range(2)]
+                    except OSError as e:
+                        nomi = [repr(e)]
+                    if nomi != ["113843", "113844"]:
+                        rossi.append(f"MG22 due copie nello stesso secondo: {nomi}")
                 elif caso == "MG10":
                     m.uguali = lambda x, y: False
                     try:
@@ -776,6 +792,7 @@ VELENI = [
     ("MG09", "bin/migra.py", "        togli(cartella)\n        raise\n", "        raise\n"),
     ("MG09", "bin/migra.py", 'if "copia" in (leggi_json(p / "migra.json").get("passi") or [])',
      'if (p / "migra.json").is_file()'),
+    ("MG22", "bin/migra.py", "            if giro == 24:\n", "            if True:\n"),
     ("MG10", "bin/migra.py", "        if not uguali(orsa / rel, dentro / rel):\n", "        if False:\n"),
     ("MG11", "bin/migra.py", "    if manca:\n", "    if False:\n"),
     ("MG12", "bin/migra.py", '    if impostazioni.doppi(unito) or hook_di_arturo(unito, a["albero"], orsa):\n', "    if False:\n"),
