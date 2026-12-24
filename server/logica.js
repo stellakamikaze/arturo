@@ -38,6 +38,7 @@
 // Telegram è un campanello (24/10/2026): mai il testo né l'email di chi scrive. Una segnalazione porta numero, tipo, da
 // dove arriva e il link alla pagina privata (27/10/2026), un feedback numero, tipo e origine. Anche l'email è un
 // campanello, salvo con TESTO_NELLE_EMAIL = "si" (24/12/2026): allora porta titolo e testo, mai contatto né pacchetto.
+// Un'aggiunta arriva per email, col suo testo, solo con AGGIUNTE_NELLE_EMAIL = "si" (#7812).
 
 import { DATA_A_NUMERO } from "./versioni.js";
 import { pagina, sezione, scheda, codice, crudo, daMarkdown, sezioniMarkdown } from "./email.js";
@@ -266,6 +267,8 @@ export const LIMITI = {
   // Oltre, la config rotta resta nel recap del mattino.
   emailRottePerIp: 5,
   emailSegnalazioniPerGiorno: 20,
+  // Le aggiunte (24/12/2026, #7812) hanno il loro: dieci per segnalazione finirebbero le email delle segnalazioni nuove.
+  emailAggiuntePerGiorno: 20,
   // Gli avvisi su Telegram che un POST senza autenticazione può far partire: oltre il tetto il dato si salva, il
   // messaggio no (review di sicurezza del 16/10/2026).
   avvisiInstallazioniPerGiorno: 20,
@@ -847,6 +850,8 @@ const taskSegnalazione = (s, n, link) => task(`segnalazione:${n}`, `Leggere la s
   note: link ? `Leggi la segnalazione e rispondi dallo sportello: [segnalazione n. ${n}](${link})` : `GET /v1/segnalazioni/${n} col token del riepilogo.`,
 });
 
+const titoloPulito = (titolo) => titolo.replace(/^\[[a-z]+\]\s*/i, "").replace(/\s+/g, " ").trim() || titolo;
+
 const TIPO_CORTO = { problema: "Problema", proposta: "Idea", integrazione: "Integrazione" };
 export const SISTEMA_IN_PAROLE = { Darwin: "Mac", Windows: "Windows", Linux: "Linux" };
 // Le domande di /segnala parlano a chi segnala: qui le legge chi mantiene Arturo.
@@ -864,7 +869,7 @@ function emailSegnalazioneIntera(s, numero, { leggi, ricevuta }) {
   const link = linkSegnalazione(leggi, n);
   const quando = oraRoma(ricevuta);
   const tipo = TIPO_CORTO[s.tipo] || s.tipo;
-  const titolo = s.titolo.replace(/^\[[a-z]+\]\s*/i, "").replace(/\s+/g, " ").trim() || s.titolo;
+  const titolo = titoloPulito(s.titolo);
   const tutte = sezioniMarkdown(s.testo).filter((x) => x.titolo.toLowerCase() !== "ambiente");
   const breve = tutte.find((x) => x.titolo.toLowerCase() === "in breve");
   const resto = tutte.filter((x) => x !== breve).map((x) => ({ ...x, titolo: DOMANDA_IN_TITOLO[x.titolo.toLowerCase()] || x.titolo }));
@@ -887,6 +892,42 @@ function emailSegnalazioneIntera(s, numero, { leggi, ricevuta }) {
       piede: [da, contatto, come].filter(Boolean),
     }),
     task: [taskSegnalazione(s, n, link)],
+  };
+}
+
+// Le segnalazioni arrivate prima di questo giorno sono partite quando la privacy diceva che titolo e testo restano sul
+// server: l'email di una loro aggiunta porta il testo nuovo, mai il titolo vecchio.
+const TITOLO_NELLE_EMAIL_DAL = "2026-12-25";
+
+// L'email di un'aggiunta (24/12/2026, #7812): il testo che la persona ha appena mandato con `arturo segnala seguito N`.
+// `s` è la riga intera di archivio.segnalazione. Come per la segnalazione, contatto e pacchetto tecnico restano sul server.
+// Il task ha la chiave della segnalazione: chi lo legge commenta o riapre quello, e non ne crea un secondo.
+export function emailAggiunta(s, testo, { leggi = "", ricevuta = "", quante = 1, chiesta = false } = {}) {
+  const n = Number(s.id);
+  const link = linkSegnalazione(leggi, n);
+  const quando = oraRoma(ricevuta);
+  const conTitolo = String(s.ricevuta || "") >= TITOLO_NELLE_EMAIL_DAL;
+  const nome = conTitolo ? titoloPulito(s.titolo) : "";
+  const testa = `Aggiunta alla n. ${n}${quando ? ` · ${quando}` : ""}`;
+  const titolo = nome || `Aggiunta alla segnalazione n. ${n}`;
+  const parti = sezioniMarkdown(testo);
+  const piede = [chiesta ? "Avevi chiesto altre informazioni: la segnalazione torna fra quelle da guardare." : "",
+    quante > 1 ? `È l'aggiunta numero ${quante} a questa segnalazione.` : "",
+    s.contatto_email ? "Chi l'ha mandata ha lasciato un contatto: lo trovi nella pagina." : "Chi l'ha mandata non ha lasciato un contatto.",
+    link ? "" : `Si apre con GET /v1/segnalazioni/${n} e il token del riepilogo.`].filter(Boolean);
+  return {
+    oggetto: `[Arturo] Aggiunta alla n. ${n}${nome ? `: ${nome}` : ""}`,
+    testo: [testa, titolo, ...parti.map((x) => (x.titolo ? `${x.titolo.toUpperCase()}\n${x.corpo}` : x.corpo)),
+      [...piede, link ? `Per rispondere: ${link}` : ""].filter(Boolean).join("\n")].join("\n\n") + "\n",
+    html: pagina({
+      testa,
+      titolo,
+      anteprima: testo.replace(/\s+/g, " ").trim().slice(0, 160),
+      blocchi: parti.map((x) => sezione(x.titolo, daMarkdown(x.corpo))),
+      azione: link ? { href: link, etichetta: "Apri e rispondi" } : null,
+      piede,
+    }),
+    task: [{ ...taskSegnalazione(s, n, link), note: `È arrivata un'aggiunta. ${taskSegnalazione(s, n, link).note}` }],
   };
 }
 
@@ -1313,7 +1354,7 @@ async function spedisci(archivio, posta, messaggio, adesso) {
 // `dopo(promessa)` è ctx.waitUntil del Worker (24/11/2026): i campanelli del sito (feedback e download) partono
 // dopo la risposta, e chi invia non aspetta Telegram. Senza `dopo`, come nei test, il campanello si aspetta.
 export async function gestisci(request, { archivio, posta, avviso = async () => {}, adesso = new Date(), token,
-  limite = async () => true, leggi = "", testoEmail = false, versione = "", dopo = null }) {
+  limite = async () => true, leggi = "", testoEmail = false, aggiunteEmail = false, versione = "", dopo = null }) {
   const url = new URL(request.url);
   // Un POST che parte da una pagina web (23/12/2026): Arturo, Volta e la pagina privata scrivono da Python e non mandano mai
   // queste intestazioni, un browser sempre almeno una. Prima un sito qualsiasi faceva mandare ai suoi visitatori eventi e
@@ -1439,6 +1480,20 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
       const stato = riga.stato === "serve-info" ? "ricevuta" : riga.stato;
       if (!await archivio.seguitoContributo(numero, JSON.stringify(seguiti), stato, adesso.toISOString(), riga)) continue;
       await campanello(avviso, avvisoContributo(numero, "seguito"), archivio, giornoC);
+      // L'aggiunta è salva: un guasto qui non deve far rispondere un errore, che la farebbe rimandare. Se nel frattempo la
+      // segnalazione è stata ritirata o cancellata, l'email non parte.
+      try {
+        if (aggiunteEmail && await archivio.incrementa(giornoC, "email-aggiunta") <= LIMITI.emailAggiuntePerGiorno) {
+          const intera = await archivio.segnalazione(numero);
+          if (intera && intera.stato !== "ritirata") {
+            const messaggio = emailAggiunta(intera, testo, { leggi, ricevuta: adesso.toISOString(), quante: seguiti.length,
+              chiesta: riga.stato === "serve-info" });
+            await consegna(() => posta(messaggio), archivio, giornoC, "email-ko");
+          }
+        }
+      } catch (e) {
+        console.log("email dell'aggiunta non partita", e && e.message);
+      }
       return risposta(201, { numero, seguiti: seguiti.length, stato });
     }
     return risposta(503, { errore: "la segnalazione sta cambiando: riprova" });
@@ -1806,7 +1861,7 @@ export async function copieCancellate({ archivio, posta, adesso = new Date() }) 
   if (!numeri.length) return;
   const elenco = numeri.map((n) => `n. ${Number(n)}`).join(", ");
   const cosa = "Chi le ha mandate le ha ritirate o ha chiesto di essere dimenticato. Dal server il testo è già cancellato.";
-  const fare = "Togli a mano le copie: l'email nella casella, il messaggio su Telegram e il task.";
+  const fare = "Togli a mano le copie: le email nella casella, anche quelle delle aggiunte, il messaggio su Telegram e il task.";
   await spedisci(archivio, posta, {
     oggetto: "[Arturo] Copie di segnalazioni da cancellare",
     testo: `Segnalazioni da cancellare: ${elenco}.\n\n${cosa}\n${fare}\n`,

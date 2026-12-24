@@ -1178,7 +1178,8 @@ def seguito(numero: str, opz: dict) -> int:
     impronta = impronta_seguito(n, testo)
     conferma = opz.get("--conferma")
     if not conferma:
-        print(f"Si aggiunge alla segnalazione n. {n}, solo per chi mantiene Arturo:\n\n{testo}\n")
+        print(f"Si aggiunge alla segnalazione n. {n}, solo per chi mantiene Arturo, che la riceve anche per email:"
+              f"\n\n{testo}\n")
         if tolti:
             print(f"Tolto dal testo: {descrivi_tolti(tolti)}.")
         print(f"Parte con: arturo segnala seguito {n} --file {opz['--file']} --conferma {impronta}")

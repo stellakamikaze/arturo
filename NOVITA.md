@@ -27,6 +27,33 @@ modo di lavorare.
 **A chi serve**: a chi lavora con Volta. Volta è una prova di chi mantiene Arturo: per ora non è disponibile per tutti.
 
 **Da sapere**: se rispondi dopo più di un minuto, la scritta può metterci due o tre secondi a cambiare.
+## 2026-12-24 — Anche le aggiunte a una segnalazione arrivano per email
+
+**Cosa cambia**: quando aggiungi qualcosa a una segnalazione già partita (`arturo segnala seguito N`), chi mantiene Arturo
+legge il testo dell'aggiunta direttamente nell'email che riceve. Prima gli arrivava solo un avviso col numero. La copia
+passa quindi anche da Gmail, come per le segnalazioni. Il tuo nome, la tua email e i dati tecnici restano sul server.
+
+**Il principio**: se ti chiedono un dettaglio e tu lo mandi, chi l'ha chiesto deve vederlo subito.
+
+**Da sapere**: un'aggiunta parte solo dopo che hai letto il testo e hai detto sì. Se ritiri la segnalazione, chi mantiene
+Arturo cancella a mano anche le email delle aggiunte. I dettagli stanno in `docs/privacy.md`, "Chi li riceve".
+
+## 2026-12-24 — In /inizio ogni cosa da fare ha un numero solo
+
+**Cosa cambia**: l'elenco che apre una sessione mostra un numero per riga, quello del todo, all'inizio: "#5 Mandare la
+bozza". Prima ce n'erano due, la posizione e il numero vero, e si rispondeva con quello sbagliato (proposta n. 162). Lo
+stesso numero vale per rispondere (**7 2**), per correggere (**7 scarta**) e nella checklist di Volta.
+
+**Il principio**: una cosa ha un nome solo, e quel nome funziona ovunque.
+
+## 2026-12-24 — Le note nella cartella che hai scelto, e lo stato sul progetto giusto
+
+**Cosa cambia**: se hai detto a Claude Code di tenere le note in una cartella tua (`autoMemoryDirectory`), Arturo ora le
+cerca anche lì. Prima rispondeva che non c'era nessuna nota. E `/fine` scrive a che punto è il lavoro sul progetto che sta
+chiudendo: in qualche cartella finiva sotto "generale" e copriva la riga di prima (segnalazione n. 161). Quando una riga
+nuova ne sostituisce un'altra, Arturo mostra quella vecchia.
+
+**Il principio**: una riga che ne copre un'altra si vede sempre, così si può rimettere.
 
 ## 2026-12-24 — Le segnalazioni si leggono dentro l'email
 

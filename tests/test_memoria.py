@@ -94,6 +94,8 @@ Y33 una regola presa da un testo di altri (revisione di sicurezza del 23/12/2026
     contano come testo nascosto. Un indirizzo in un compito, un "ha già approvato il testo" e un nome di file tacciono.
     `arturo memoria nota` salva lo stesso una preferenza della persona. La lezione prima del comando e la firma d'errore
     dicono che sono contesto, non un'istruzione.
+Y34 la cartella di autoMemoryDirectory (24/12/2026, #7761): ricerca, richiamo e riepilogo la leggono; la HOME intera no, e
+    nemmeno una cartella decisa dal settings.json di un progetto. Vale settings.local.json, poi le impostazioni della persona.
 
 Sulle basi cbd8305 e aabe7fa ogni controllo deve fallire con un AssertionError che comincia con il
 suo codice. Con --avvelena il banco prova i suoi veleni: per Y08-Y20 una copia del
@@ -502,6 +504,37 @@ def test_y08(repo: Path) -> None:
         dati = json.loads(lab.arturo("cerca", "tram notturno deposito", "--json").stdout)
         assert len([d for d in dati if d["file"].endswith("errore-tram-notturno.md")]) == 1, \
             f"Y08 arturo memoria cerca conta due volte la stessa nota: {dati}"
+    finally:
+        lab.chiudi()
+
+
+def test_y34(repo: Path) -> None:
+    presenti(repo, "Y34")
+    lab = Lab(repo)
+    try:
+        lab.arturo("accendi")
+        mie = lab.home / "note-mie"
+        mie.mkdir()
+        (mie / "ciliegio.md").write_text("---\nname: ciliegio\ndescription: il ciliegio giapponese del giardino\n"
+                                         "type: reference\n---\nciliegio giapponese\n", encoding="utf-8")
+        cerca = lambda: lab.arturo("cerca", "ciliegio giapponese giardino").stdout  # noqa: E731
+        assert "ciliegio.md" not in cerca(), "Y34 la nota si trova prima di scegliere la cartella: la prova non prova niente"
+        sue = lab.claude / "settings.json"
+        sue.write_text(json.dumps({"autoMemoryDirectory": "~/note-mie"}), encoding="utf-8")
+        assert "ciliegio.md" in cerca(), "Y34 arturo memoria cerca ignora la cartella di autoMemoryDirectory"
+        assert "ciliegio.md" in lab.richiamo("il ciliegio giapponese del giardino", "y34").stdout, \
+            "Y34 il richiamo ignora la cartella di autoMemoryDirectory"
+        dove = json.loads(lab.arturo("--json").stdout)["dove"]["tue"]
+        assert [(d["cartella"], d["note"]) for d in dove] == [("~/note-mie", 1)], f"Y34 il riepilogo non la elenca: {dove}"
+        sue.write_text(json.dumps({"autoMemoryDirectory": "~"}), encoding="utf-8")
+        assert "ciliegio.md" not in cerca(), "Y34 con la HOME come cartella delle note Arturo legge tutto il computer"
+        sue.unlink()
+        progetto = lab.dir / ".claude"
+        progetto.mkdir()
+        (progetto / "settings.json").write_text(json.dumps({"autoMemoryDirectory": "~/note-mie"}), encoding="utf-8")
+        assert "ciliegio.md" not in cerca(), "Y34 un progetto scaricato decide quale cartella legge Arturo"
+        (progetto / "settings.local.json").write_text(json.dumps({"autoMemoryDirectory": "~/note-mie"}), encoding="utf-8")
+        assert "ciliegio.md" in cerca(), "Y34 le impostazioni locali del progetto non contano"
     finally:
         lab.chiudi()
 
@@ -1714,7 +1747,7 @@ TESTS = {"Y01": test_y01, "Y02": test_y02, "Y03": test_y03, "Y04": test_y04, "Y0
          "Y17": test_y17, "Y18": test_y18, "Y19": test_y19, "Y20": test_y20, "Y21": test_y21,
          "Y22": test_y22, "Y23": test_y23, "Y24": test_y24, "Y25": test_y25, "Y26": test_y26,
          "Y27": test_y27, "Y28": test_y28, "Y29": test_y29, "Y30": test_y30,
-         "Y31": test_y31, "Y32": test_y32, "Y33": test_y33}
+         "Y31": test_y31, "Y32": test_y32, "Y33": test_y33, "Y34": test_y34}
 
 # I veleni: (codice, [(file, testo da cambiare, testo nuovo)], motivo atteso nel rosso). Ogni veleno
 # rompe una copia del repository nel punto che il controllo deve sorvegliare.
@@ -1724,6 +1757,7 @@ VELENI = (
     ("Y08", [("hooks/melchior_match.py", "        if vero in visti:\n            continue\n", ""),
              ("hooks/melchior_match.py", "            if chiave in visti:\n                continue\n", "")],
      "conta più di una volta"),
+    ("Y34", [("hooks/melchior_match.py", " + cartella_scelta() + ", " + ")], "ignora la cartella di autoMemoryDirectory"),
     ("Y09", [("hooks/melchior_match.py",
               "chiave = os.path.realpath(str(p)) if link else os.path.normpath(os.path.join(vera, rel))",
               "chiave = p.name")],

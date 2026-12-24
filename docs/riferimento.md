@@ -190,7 +190,7 @@ accesa di default dal 14 novembre 2026: la prima sessione te lo dice, e `arturo 
 gli hook `memory-*`, `scripts/melchior_recall.py`), copiato identico. Le note di chi mantiene Arturo
 non sono nel repository: Arturo legge solo le tue. Cosa ricorda, lo schema delle note e cosa esce
 dal computer stanno in [`docs/memoria.md`](memoria.md), il contratto della memoria. Le note
-stanno in tre posti: le note di Claude Code in `~/.claude/projects/*/memory/`, la memoria curata in
+stanno in tre posti: le note di Claude Code in `~/.claude/projects/*/memory/` o nella cartella che hai scelto con `autoMemoryDirectory`, la memoria curata in
 `~/.claude/data/memory/` (fuori dal repository di Arturo, come i todo), e le cartelle che aggiungi tu. Una nota raggiunta da due posti conta
 una volta, e due note con lo stesso nome in due progetti restano due note.
 Quando è accesa:

@@ -4,6 +4,10 @@ Una versione è uno stato consegnato e usabile. Ogni versione ha il suo tag git 
 
 Questo file parte il 30/11/2026 dagli ultimi tag; le versioni prima stanno nei tag e in `NOVITA.md`.
 
+## v0.2.52 · 24/12/2026
+Chi mantiene Arturo legge titolo e testo di una segnalazione dentro l'email che riceve; nome, email e dati tecnici restano sul server. Una segnalazione ritirata gli arriva la mattina dopo fra le copie da cancellare. La pagina sulla privacy lo dice.
+Dove: plugin firmato, tag v0.2.52 · server server-7a767f60e02b · grafica ferma alla v0.2.40
+
 ## v0.2.51 · 24/12/2026
 Le parole che compaiono mentre Claude lavora sono quelle di Arturo, al posto di quelle inglesi; chi ne aveva scelte di sue le tiene. Due copie di sicurezza di `arturo migra` nello stesso secondo non si scontrano più.
 Dove: plugin firmato, tag v0.2.51 · grafica ferma alla v0.2.40
