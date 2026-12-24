@@ -35,8 +35,8 @@ deve continuare è un todo con la data o un job di `bgjob.sh`.
 ```bash
 python3 "$ARTURO_CODICE/bin/arturo" todo aggiungi "verbo e oggetto" --chi io --priorita media --note "cosa serve per riprendere"
 python3 "$ARTURO_CODICE/bin/arturo" todo fatto ID       # anche: ferma ID "motivo" · nota ID "testo" · modifica ID --chi tu
-python3 "$ARTURO_CODICE/bin/arturo" todo aggiungi "passo che viene dopo" --dopo ID
-python3 "$ARTURO_CODICE/bin/arturo" todo stato "a che punto è il progetto, in una frase"
+python3 "$ARTURO_CODICE/bin/arturo" todo aggiungi "passo dopo" --dopo ID
+python3 "$ARTURO_CODICE/bin/arturo" todo stato "a che punto è, in una frase" --progetto PROGETTO
 ```
 
 - Un passo tuo piccolo e reversibile si fa e non diventa un todo. Più rilievi stanno in uno solo, con l'elenco intero nelle

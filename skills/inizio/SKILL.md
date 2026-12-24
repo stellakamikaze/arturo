@@ -80,19 +80,19 @@ La persona guarda la lista e sceglie da dove partire. Markdown semplice, niente 
 modifiche dall'altro computer. L'indice è già fatto in una di quelle: l'ho chiuso.
 
 **Capitolo tre**
-1. Mandare la bozza all'editor · #5 · Preparo io, poi tu: invio a terzi
-2. Rileggere il capitolo con le note · #4 · Fermo: aspetta il 5
+- **#5** Mandare la bozza all'editor · Preparo io, poi tu: invio a terzi
+- **#4** Rileggere il capitolo con le note · Fermo: aspetta il #5
 
 **Copertina**
-3. Scegliere fra le due proposte della grafica · #7 · Decidi tu
-   Mi serve sapere quale delle due ti convince, poi preparo i file per la tipografia.
+- **#7** Scegliere fra le due proposte della grafica · Decidi tu
+  Mi serve sapere quale delle due ti convince, poi preparo i file per la tipografia.
 
 **Fuori dai progetti**
-4. Rinnovare l'abbonamento al dominio, scade venerdì · #2 · Tocca a te: pagamento
+- **#2** Rinnovare l'abbonamento al dominio, scade venerdì · Tocca a te: pagamento
 
 **Da dove partirei:** #5. Sblocca la rilettura, e la rilettura chiude il capitolo. Scrivimi "vai" e preparo la mail.
 
-Rispondi **tutto il delegabile**, il nome di un filone (**copertina**) o i numeri (**3 4**). Per correggere: **8 a te**,
+Rispondi **tutto il delegabile**, il nome di un filone (**copertina**) o i numeri (**7 2**). Per correggere: **2 a te**,
 **7 scarta**.
 
 ---
@@ -103,7 +103,8 @@ Rispondi **tutto il delegabile**, il nome di un filone (**copertina**) o i numer
   "riepilogo", e branch, repository e remoto non compaiono, salvo in un progetto di codice o per una decisione su quelli.
 - **Da allora** (2-4 frasi) unisce la Ripartenza degli handoff e cosa è cambiato dopo: modifiche arrivate, todo chiusi,
   scadenze. Chiude con la considerazione che ne segue.
-- **Tutti i todo aperti, per filone**, numerati, con l'ID e il verbo all'infinito. I filoni sono quelli della RIPARTENZA;
+- **Tutti i todo aperti, per filone**, col verbo all'infinito. Un numero solo per riga, l'ID del todo, all'inizio: niente
+  1, 2, 3 (proposta n. 162). Una riga senza todo non ha numero e si nomina a parole. I filoni sono quelli della RIPARTENZA;
   senza filoni un gruppo solo. In cima a un filone le scadenze passate e le bozze in attesa, con la data. I todo di
   "generale" chiudono la lista in "Fuori dai progetti". Una riga sotto solo se serve.
 - **La marca dice chi agisce.** FACCIO IO: "Faccio io". DECIDI TU, POI FACCIO IO: "Decidi tu". TOCCA A TE: "Tocca a te:

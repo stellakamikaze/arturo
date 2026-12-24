@@ -114,8 +114,8 @@ Arturo ha scartato da solo i suoi todo fermi da più di 30 giorni. Riporta nel "
 
 ## Il lunedì
 
-Mostra le DECISIONI DEL LUNEDÌ prima della ripartenza, in un solo elenco numerato: titolo, progetto, motivo. Sono i
-todo della persona da decidere, scaduti o fermi da 45 giorni. L'ultima riga chiede **tieni 1 4 · scarta 2 · rimanda il
+Mostra le DECISIONI DEL LUNEDÌ prima della ripartenza, in un solo elenco, ogni riga aperta dall'ID: titolo, progetto, motivo. Sono i
+todo della persona da decidere, scaduti o fermi da 45 giorni. L'ultima riga chiede **tieni 12 15 · scarta 13 · rimanda il
 resto**. Ogni risposta diventa `python3 "$ARTURO_CODICE/bin/arturo" todo decidi ID tieni|scarta|rimanda`. Una voce senza
 risposta resta com'è. `arturo todo su ID` riporta in "settimana" un todo passato a "più avanti".
 
@@ -203,12 +203,13 @@ Con almeno tre voci nella lista, subito dopo la ripartenza passa lo stesso elenc
 parole, a `arturo ripartenza scrivi` su stdin, in un solo comando Bash. La persona lo vede in Volta come checklist con
 una nota per riga, e la sua scelta torna qui come messaggio. Se il comando è rifiutato non riprovare: basta la lista.
 Exit 2 = schema rotto: correggi il campo che dice e rilancia. Se l'uscita dice "voci oltre il tetto", di' alla persona
-quante voci non arrivano alla checklist. `id` è il numero del todo, oppure `null` per una riga senza todo.
+quante voci non arrivano alla checklist. `n` e `id` sono tutti e due il numero del todo. Per
+una riga senza todo `id` è `null` e `n` è il primo numero libero dopo l'ID più alto.
 
 ```bash
 python3 "$ARTURO_CODICE/bin/arturo" ripartenza scrivi <<'RIPARTENZA'
 {"progetto": "<progetto>", "titolo": "<la riga del titolo>",
- "filoni": [{"nome": "<filone>", "voci": [{"n": 1, "id": 5, "testo": "<todo>", "marca": "<marca>", "sotto": "<riga sotto o vuoto>"}]}],
- "partenza": {"n": 1, "motivo": "<il motivo di Da dove partirei>"}}
+ "filoni": [{"nome": "<filone>", "voci": [{"n": 5, "id": 5, "testo": "<todo>", "marca": "<marca>", "sotto": "<riga sotto o vuoto>"}]}],
+ "partenza": {"n": 5, "motivo": "<il motivo di Da dove partirei>"}}
 RIPARTENZA
 ```

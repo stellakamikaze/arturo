@@ -82,6 +82,8 @@ a Claude "cosa ricordi di me?".
 
 - `~/.claude/projects/*/memory/`: le note che Claude Code scrive da solo, una cartella per progetto.
 - `~/.claude/data/memory/`: le note curate, divise in cartelle per tipo.
+- La cartella che hai scelto tu per le note di Claude Code (`autoMemoryDirectory`), se ce n'è una. Se è la tua
+  cartella personale intera, Arturo non la legge.
 - Le cartelle che aggiungi tu con `arturo memoria cartella aggiungi <cartella>`.
 
 Se la stessa nota si trova passando da due di queste cartelle, Arturo la conta una volta sola.

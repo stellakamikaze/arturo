@@ -106,7 +106,9 @@ def cartelle_native() -> list:
 
 
 def cartelle_mie() -> list:
-    return mm.cartelle_aggiunte()
+    """Le cartelle che ha scelto la persona: quella di autoMemoryDirectory, se non è già fra le altre, e le aggiunte."""
+    note = {os.path.realpath(str(d)) for d in [mm.MEMORY_DIR, *cartelle_native(), *mm.cartelle_aggiunte()]}
+    return [d for d in mm.cartella_scelta() if d.is_dir() and os.path.realpath(str(d)) not in note] + mm.cartelle_aggiunte()
 
 
 def cartelle() -> list:
