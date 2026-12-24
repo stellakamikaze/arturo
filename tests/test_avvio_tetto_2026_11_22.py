@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AT01-AT06: l'hook di avvio dentro il limite di Claude Code, e il suo fetch staccato (#6370, 22/11/2026).
+"""AT01-AT10: l'hook di avvio dentro il limite di Claude Code, e il suo fetch staccato (#6370, 22/11/2026).
 
 Su un computer Windows Claude Code annullava hooks/session-start.sh al timeout di 10 secondi in 10 avvii su 11 dal
 20/11: lo stesso hook dura 4 secondi a macchina ferma e 11 sotto carico. Un hook annullato perde tutto quello
@@ -17,10 +17,12 @@ AT07 dopo un compact l'avviso fa riprendere il lavoro da solo, senza chiedere co
 AT08 dopo un compact la riga LINGUA ricorda che il riassunto in inglese non cambia la lingua (segnalazione n. 137);
      si legge solo con AT07 verde;
 AT09 gli avvisi arrivati dopo il tetto escono al primo messaggio o comando della sessione giusta, una volta
-     sola, e mai a un subagent (#7469, 11/12/2026: rosso su 5ba93d6).
+     sola, e mai a un subagent (#7469, 11/12/2026: rosso su 5ba93d6);
+AT10 controlla-config.py cerca un rebase o un merge a metà con un solo git rev-parse, e li trova tutti e tre
+     (segnalazione n. 106, 24/12/2026: rosso su dev 96c1bea6, che ne lanciava quattro).
 
 Invariante (verde anche sulla base): AT02.
-Sulla base e57fe9f sono rossi AT01, AT03, AT04, AT05, AT06, AT07, AT09. AT08 lì non si legge (AT07 è rosso):
+Sulla base e57fe9f sono rossi AT01, AT03, AT04, AT05, AT06, AT07, AT09, AT10. AT08 lì non si legge (AT07 è rosso):
 non è né invariante né discriminante.
 """
 from __future__ import annotations
@@ -36,8 +38,8 @@ import tempfile
 import time
 from pathlib import Path
 
-CASI = ["AT01", "AT02", "AT03", "AT04", "AT05", "AT06", "AT07", "AT08", "AT09"]
-DISCRIMINANTI = ["AT01", "AT03", "AT04", "AT05", "AT06", "AT07", "AT09"]
+CASI = ["AT01", "AT02", "AT03", "AT04", "AT05", "AT06", "AT07", "AT08", "AT09", "AT10"]
+DISCRIMINANTI = ["AT01", "AT03", "AT04", "AT05", "AT06", "AT07", "AT09", "AT10"]
 BASH = shutil.which("bash") or "bash"
 GIT = shutil.which("git") or "git"
 WINDOWS = os.name == "nt"
@@ -361,6 +363,38 @@ def resto_con(repo: Path, bash: str) -> list:
         butta(tmp)
 
 
+def caso_un_git(repo: Path) -> list:
+    """Ogni git costa 10-70 ms: il controllo della config ne lancia uno per i tre percorsi, e non ne perde nessuno."""
+    tmp = nuova_cartella()
+    try:
+        config = tmp / "config"
+        config.mkdir()
+        subprocess.run([GIT, "init", "-q", str(config)], check=True)
+        traccia = tmp / "traccia.log"
+        env = {k: v for k, v in os.environ.items() if k not in TOGLI}
+        env.update({"GIT_TRACE": str(traccia), "PYTHONIOENCODING": "utf-8"})
+
+        def controlla() -> subprocess.CompletedProcess:
+            return subprocess.run([sys.executable, str(repo / "hooks" / "controlla-config.py"), str(config)],
+                                  capture_output=True, text=True, encoding="utf-8", env=env, timeout=60)
+
+        for nome, cosa in (("rebase-merge", "rebase"), ("rebase-apply", "rebase"), ("MERGE_HEAD", "merge")):
+            segno = config / ".git" / nome
+            segno.mkdir()
+            esito = controlla()
+            segno.rmdir()
+            if esito.returncode != 1 or f"{cosa} lasciato a metà" not in esito.stdout:
+                return [f"AT10 {nome} non dà l'avviso: {esito.stdout.strip()!r} {esito.stderr[-200:]!r}"]
+        traccia.unlink()
+        esito = controlla()
+        lanciati = traccia.read_text(encoding="utf-8", errors="replace").count("built-in: git rev-parse")
+        if esito.returncode != 0 or lanciati != 1:
+            return [f"AT10 su una config sana i git rev-parse sono {lanciati}, non 1 (uscita {esito.returncode})"]
+        return []
+    finally:
+        butta(tmp)
+
+
 def caso_descritti() -> list:
     """Ogni caso del banco ha la sua voce nella docstring (AT08 c'era nel banco ma non nella docstring)."""
     voci = {r.split()[0] for r in (__doc__ or "").splitlines() if r[:2] == "AT" and r[2:4].isdigit()}
@@ -370,7 +404,7 @@ def caso_descritti() -> list:
 def prova(repo: Path) -> list:
     rossi = []
     for caso in (caso_tetto, caso_intero, caso_staccato, caso_ritenta, caso_sette_giorni, caso_deriva, caso_compact,
-                 caso_resto):
+                 caso_resto, caso_un_git):
         rossi += caso(repo)
     return rossi
 
