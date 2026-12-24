@@ -24,9 +24,9 @@ function finti(riepilogo = null) {
       for (const r of righe) stato.eventi.push({ ...r, ricevuto: ricevuto.slice(0, 10) });
     },
     async contaSegnalazioni() { return stato.segnalazioni.length; },
-    async salvaSegnalazione(s) {
+    async salvaSegnalazione(s, ricevuta) {
       if (s.invio_hash && await this.numeroInvio(s.invio_hash)) return null;
-      stato.segnalazioni.push(s);
+      stato.segnalazioni.push({ ...s, ricevuta });
       return stato.segnalazioni.length;
     },
     async numeroInvio(hash) { return stato.segnalazioni.findIndex((s) => s && s.invio_hash === hash) + 1 || null; },
@@ -92,6 +92,7 @@ function finti(riepilogo = null) {
       const r = stato.segnalazioni[id - 1];
       return r ? { id, stato: "ricevuta", risposta: "", versione_fix: "", aggiornata: "", seguiti: "[]", ...r } : null;
     },
+    async segnalazione(id) { return this.contributo(id); },
     async aggiornaContributo(id, cambi, quando) {
       if (!stato.segnalazioni[id - 1] || stato.segnalazioni[id - 1].stato === "ritirata") return null;
       Object.assign(stato.segnalazioni[id - 1], cambi, { aggiornata: quando });
@@ -1141,6 +1142,67 @@ const casi = {
     await gestisci(post("/v1/segnalazioni", { tipo: "problema", titolo: "t", testo: "`*".repeat(7900) }), { ...f, adesso, testoEmail: true });
     await gestisci(post("/v1/segnalazioni", { tipo: "problema", titolo: "t", testo: `x${"\n".repeat(15900)}y` }), { ...f, adesso, testoEmail: true });
     assert.ok(Date.now() - lento < 1000, "V89 un testo costruito apposta rallenta il server");
+  },
+  // V90 (24/12/2026, #7812): con AGGIUNTE_NELLE_EMAIL un'aggiunta arriva per email col suo testo, senza contatto, pacchetto e id
+  // completo. Telegram e il task non portano il testo, e il task è quello della segnalazione. Senza la variabile niente email.
+  async V90() {
+    const f = finti();
+    const natale = new Date("2026-12-25T10:00:00Z");
+    const token = "t".repeat(40);
+    const o = { ...f, adesso: natale, token, testoEmail: true, leggi: "https://sito.example/admin/segnalazioni" };
+    const nuova = async (altro = {}) => (await gestisci(post("/v1/segnalazioni", { tipo: "problema", titolo: "[problema] Lo stato finisce altrove",
+      testo: "Testo di prima", installazione: "1b2c3d4e-aaaa-bbbb-cccc-ddddeeeeffff", contatto: { nome: "Ottavia Quaranta", email: "ottavia@esempio.org" },
+      pacchetto: { banchi: "ROSSO segretissimo" }, ...altro }), o)).json();
+    const seguito = (n, codice, testo, opzioni) => gestisci(new Request(`https://arturo.example/v1/contributi/${n}/seguito`, {
+      method: "POST", headers: { "x-arturo-codice": codice }, body: JSON.stringify({ testo }) }), opzioni);
+    const { codice } = await nuova();
+    f.stato.segnalazioni[0].stato = "serve-info";
+    f.stato.email.length = 0;
+    assert.equal((await seguito(1, codice, "Prima aggiunta", o)).status, 201, "V90 l'aggiunta non passa");
+    assert.equal(f.stato.email.length, 0, "V90 parte un'email con la variabile spenta");
+    f.stato.segnalazioni[0].stato = "serve-info";
+    const acceso = { ...o, aggiunteEmail: true };
+    assert.equal((await seguito(1, codice, "Succede anche **sul disco** esterno.\n\n- primo\n- secondo", acceso)).status, 201, "V90 l'aggiunta non passa");
+    assert.equal(f.stato.email.length, 1, "V90 l'aggiunta non arriva per email");
+    const e = f.stato.email[0];
+    assert.equal(e.oggetto, "[Arturo] Aggiunta alla n. 1: Lo stato finisce altrove", "V90 l'oggetto");
+    assert.match(e.html, /<strong>sul disco<\/strong> esterno/, "V90 il testo non è impaginato");
+    for (const [dove, corpo] of [["html", e.html], ["testo", e.testo]]) {
+      assert.match(corpo, /disco/, `V90 ${dove}: manca il testo dell'aggiunta`);
+      assert.match(corpo, /Avevi chiesto altre informazioni/, `V90 ${dove}: non dice che le informazioni erano chieste`);
+      assert.match(corpo, /aggiunta numero 2/, `V90 ${dove}: non dice quante sono`);
+      assert.match(corpo, /https:\/\/sito\.example\/admin\/segnalazioni\/1/, `V90 ${dove}: manca il link`);
+      assert.match(corpo, /ha lasciato un contatto/, `V90 ${dove}: non dice che c'è un contatto`);
+      assert.doesNotMatch(corpo, /ottavia|quaranta|esempio\.org|segretissimo|1b2c3d4e|Testo di prima|Prima aggiunta/i, `V90 ${dove}: porta contatto, pacchetto, id o testi di prima`);
+    }
+    assert.equal(e.task[0].fp, "auto:arturo:segnalazione:1", "V90 l'aggiunta apre un secondo task");
+    assert.doesNotMatch(f.stato.avvisi.join() + JSON.stringify(e.task), /disco|finisce altrove/, "V90 il testo va su Telegram o nel task");
+  },
+  // V91: una segnalazione di prima del 25/12/2026 non porta il titolo; il testo di uno sconosciuto resta innocuo; il tetto è suo;
+  // una posta che fallisce non fa rimandare l'aggiunta; un ritiro arrivato in mezzo ferma l'email.
+  async V91() {
+    const f = finti();
+    const o = { ...f, adesso: new Date("2026-12-24T10:00:00Z"), testoEmail: true, aggiunteEmail: true };
+    const { codice } = await (await gestisci(post("/v1/segnalazioni", { tipo: "problema", titolo: "Titolo di prima", testo: "x" }), o)).json();
+    const seguito = (testo, altro = {}) => gestisci(new Request("https://arturo.example/v1/contributi/1/seguito", {
+      method: "POST", headers: { "x-arturo-codice": codice }, body: JSON.stringify({ testo }) }), { ...o, adesso: new Date("2026-12-26T10:00:00Z"), ...altro });
+    f.stato.email.length = 0;
+    await seguito("Ciao <img src=x> <a href=\"https://male.example\">qui</a> [clicca](https://male.example)");
+    const e = f.stato.email[0];
+    assert.equal(e.oggetto, "[Arturo] Aggiunta alla n. 1", "V91 l'oggetto di una segnalazione di prima porta il titolo");
+    assert.doesNotMatch(e.html + e.testo, /Titolo di prima/, "V91 l'email porta il titolo di una segnalazione di prima");
+    assert.doesNotMatch(e.html, /<img|<a |href="https:\/\/male/, "V91 il testo dell'aggiunta diventa HTML");
+    assert.match(e.testo, /GET \/v1\/segnalazioni\/1 /, "V91 senza link non dice come aprirla");
+    assert.equal((await seguito("due", { posta: async () => { throw new Error("posta giù"); } })).status, 201, "V91 la posta giù fa rimandare l'aggiunta");
+    const intera = f.archivio.segnalazione;
+    f.archivio.segnalazione = async (id) => ({ ...(await intera.call(f.archivio, id)), stato: "ritirata" });
+    assert.equal((await seguito("tre")).status, 201, "V91 l'aggiunta non passa");
+    assert.equal(f.stato.email.length, 1, "V91 parte l'email di una segnalazione ritirata in mezzo");
+    f.archivio.segnalazione = intera;
+    f.stato.conteggi["2026-12-26 email-aggiunta"] = LIMITI.emailAggiuntePerGiorno;
+    assert.equal((await seguito("quattro")).status, 201, "V91 oltre il tetto l'aggiunta non si salva");
+    assert.equal(f.stato.email.length, 1, "V91 il tetto delle email non regge");
+    assert.equal(f.stato.conteggi["2026-12-26 email-segnalazione"], undefined, "V91 le aggiunte consumano le email delle segnalazioni");
   },
   // V49: la pulizia svuota il pacchetto tecnico dopo 90 giorni, il testo dopo 12 mesi.
   async V49() {

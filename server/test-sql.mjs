@@ -524,7 +524,8 @@ const casi = {
   async QC1() {
     const a = archivio(d1());
     const token = "t".repeat(40);
-    const opzioni = { archivio: a, posta: async () => {}, avviso: async () => {}, token, adesso: new Date("2026-11-04T10:00:00Z") };
+    const email = [];
+    const opzioni = { archivio: a, posta: async (m) => { email.push(m); }, avviso: async () => {}, token, aggiunteEmail: true, adesso: new Date("2026-11-04T10:00:00Z") };
     const r = await gestisci(new Request("https://arturo.example/v1/segnalazioni", { method: "POST", body: JSON.stringify(
       { tipo: "problema", titolo: "t", testo: "testo", origine: "avvio", pacchetto: { banchi: "ROSSO" },
         contatto: { nome: "Persona Prova", email: "prova@example.com" } }) }), opzioni);
@@ -537,6 +538,8 @@ const casi = {
     assert.deepEqual([letta.stato, letta.risposta], ["serve-info", "Su quale cartella?"], "QC1 la persona non legge la risposta");
     assert.equal((await persona(`/v1/contributi/${numero}/seguito`, { method: "POST", body: JSON.stringify({ testo: "Documenti" }) })).status, 201,
       "QC1 il seguito non si salva");
+    assert.match(email.at(-1).testo, /Documenti/, "QC1 l'aggiunta non arriva per email");
+    assert.doesNotMatch(email.at(-1).testo + email.at(-1).html, /Persona Prova|prova@example|ROSSO/, "QC1 l'email dell'aggiunta porta contatto o pacchetto");
     const intera = await a.segnalazione(numero);
     assert.deepEqual([intera.stato, JSON.parse(intera.seguiti).map((x) => x.testo), JSON.parse(intera.pacchetto), intera.origine],
       ["ricevuta", ["Documenti"], { banchi: "ROSSO" }, "avvio"], "QC1 seguito, pacchetto o origine non si leggono");

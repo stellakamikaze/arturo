@@ -19,7 +19,7 @@ function posta(env) {
 export default {
   async fetch(request, env, ctx) {
     return gestisci(request, { archivio: archivio(env), posta: posta(env), avviso: avvisoTelegram(env), token: env.RIEPILOGO_TOKEN,
-      limite: limitePerRete(env), leggi: env.LEGGI_SEGNALAZIONI || "", testoEmail: env.TESTO_NELLE_EMAIL === "si", versione: env.VERSIONE_SERVER || "", dopo: (p) => ctx.waitUntil(p) });
+      limite: limitePerRete(env), leggi: env.LEGGI_SEGNALAZIONI || "", testoEmail: env.TESTO_NELLE_EMAIL === "si", aggiunteEmail: env.AGGIUNTE_NELLE_EMAIL === "si", versione: env.VERSIONE_SERVER || "", dopo: (p) => ctx.waitUntil(p) });
   },
   async scheduled(evento, env, ctx) {
     ctx.waitUntil(programmato({ archivio: archivio(env), posta: posta(env), avviso: avvisoTelegram(env),

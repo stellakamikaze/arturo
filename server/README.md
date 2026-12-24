@@ -52,7 +52,7 @@ Un Worker Cloudflare con un database D1. Riceve queste cose e solo queste:
   Dal 27/11/2026 (#6770) la `GET` accetta anche il codice di lettura: i primi 32 caratteri dello SHA-256 di
   `lettura:` più `codice_hash`, che il client ricava dalla sua ricevuta. Il client legge sempre con questo; seguito
   e ritiro col codice di lettura danno `403` (caso V70).
-  Seguito e ritiro suonano su Telegram col solo numero.
+  Seguito e ritiro suonano su Telegram col solo numero. Con `AGGIUNTE_NELLE_EMAIL = "si"` il seguito parte anche per email.
 - `POST /v1/dimentica` (20/11/2026, #4793): la persona cancella da sola i suoi dati, con `arturo telemetria
   dimentica`. Il corpo porta solo `installazione`. Il server cancella gli eventi di quell'id, le segnalazioni
   collegate e i contatori con l'id nella chiave (`CONTATORI_CON_ID` in `archivio.js`: `rotta:`, `setup-fine:`, `segnala:`,
@@ -158,6 +158,11 @@ feedback e le segnalazioni di 12 mesi fa si cancellano ogni mattina, e così i p
   tecnico e id completo restano sul server, e il task non porta il testo (casi V88 e V89). Accendila solo quando la
   pagina sulla privacy pubblicata lo dice. Il numero di una segnalazione ritirata arriva la mattina dopo nell'email
   delle copie da cancellare, come per `dimentica` (caso QC1).
+- **L'aggiunta dentro l'email (24/12/2026, #7812).** Con `AGGIUNTE_NELLE_EMAIL = "si"` ogni seguito arriva per email col suo
+  testo, con l'oggetto `[Arturo] Aggiunta alla n. 14: <titolo>`. Valgono le regole di sopra su contatto, pacchetto e id
+  (casi V90 e V91). Il titolo c'è solo per le segnalazioni arrivate dal 25/12/2026: quelle di prima sono partite quando la
+  privacy diceva che restava sul server. Il tetto è di 20 email al giorno, separato da quello delle segnalazioni. Accendila
+  solo quando la pagina sulla privacy pubblicata lo dice.
 - **Senza quella variabile segnalazioni e feedback sono campanelli (24/10/2026).** Telegram ed email dicono solo numero, tipo
   e origine: `Arturo: feedback n. 3 · idea · sito`. Mai il titolo, il testo, l'email di chi scrive o
   l'id completo: il testo resta in D1. Dal 27/10/2026 la segnalazione si legge senza comandi:
