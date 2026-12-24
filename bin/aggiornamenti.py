@@ -2138,7 +2138,8 @@ def _applica_plugin(r: Path) -> int:
     return 1
 
 
-NOMI_TENUTE = {"statusLine": "la barra in basso", "language": "la lingua", "outputStyle": "lo stile delle risposte"}
+NOMI_TENUTE = {"statusLine": "la barra in basso", "language": "la lingua", "outputStyle": "lo stile delle risposte",
+               "spinnerVerbs": "le parole d'attesa"}
 
 
 def _tenute(uscita: str) -> str:

@@ -508,7 +508,9 @@ def casi(repo: Path, tmp: Path, pacchetto: Path, solo: str | None, rossi: list) 
         env7 = {**env, "CLAUDE_CONFIG_DIR": str(orsa7)}
         file7 = orsa7 / "settings.json"
         mia = {"type": "command", "command": "bash ~/mia-barra.sh", "padding": 0}
-        file7.write_text(json.dumps({"statusLine": mia, "language": "english", "outputStyle": "Mio"}), encoding="utf-8")
+        parole = {"mode": "replace", "verbs": ["Penso"]}
+        file7.write_text(json.dumps({"statusLine": mia, "language": "english", "outputStyle": "Mio",
+                                     "spinnerVerbs": parole}), encoding="utf-8")
         primo7 = esegui(arturo + ["applica"], env=env7)
         dati7 = json.loads(file7.read_text(encoding="utf-8"))
         # Arturo cambia la sua barra in una versione dopo: quella della persona resta.
@@ -530,6 +532,7 @@ def casi(repo: Path, tmp: Path, pacchetto: Path, solo: str | None, rossi: list) 
         controlli = {"rc": primo7.returncode == 0, "barra sua": dati7.get("statusLine") == mia,
                      "lingua sua": dati7.get("language") == "english", "stile suo": dati7.get("outputStyle") == "Mio",
                      "riga TENUTA": "TENUTA: statusLine" in primo7.stdout,
+                     "parole d'attesa sue": dati7.get("spinnerVerbs") == parole == dopo7.get("spinnerVerbs"),
                      "regole di blocco": (dati7.get("permissions") or {}).get("deny") == imp["permissions"]["deny"],
                      "versione dopo": secondo7.returncode == 0 and dopo7.get("statusLine") == mia,
                      "--di-arturo": presa7.returncode == 0 and barra7 == imp["statusLine"],
@@ -823,6 +826,7 @@ VELENI = [
     ("IP06", "bin/impostazioni.py", "    sospese = conflitti(unisci, base, nostro, loro)\n", "    sospese = []\n"),
     ("IP25", "bin/impostazioni.py", "    base, nostro, c.tenute = preferenze(unisci, base, nostro, loro)\n", "    c.tenute = []\n"),
     ("IP25", "bin/impostazioni.py", "                nostro[k] = suo\n", "                tenute.append(k)\n"),
+    ("IP25", "bin/impostazioni.py", '        if k == "spinnerVerbs" and suo', "        if False and suo"),
     ("IP07", "hooks/session-start.sh", '|| printf \'%s\' "$_codice_nativo" > "$ORSA_RADICE/arturo/radice"', "|| true"),
     ("IP08", "bin/impacchetta.py", '        dati_hooks["modules"] = [f"../skills/{NOME}/hooks/register.tsx"]', "        pass"),
     ("IP09", "hooks/metodo.sh", '[[ "$entrata" =~ \\"source\\"', '[[ "$entrata" =~ \\"nessuna\\"'),
