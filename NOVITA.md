@@ -27,6 +27,7 @@ modo di lavorare.
 **A chi serve**: a chi lavora con Volta. Volta è una prova di chi mantiene Arturo: per ora non è disponibile per tutti.
 
 **Da sapere**: se rispondi dopo più di un minuto, la scritta può metterci due o tre secondi a cambiare.
+
 ## 2026-12-24 — Anche le aggiunte a una segnalazione arrivano per email
 
 **Cosa cambia**: quando aggiungi qualcosa a una segnalazione già partita (`arturo segnala seguito N`), chi mantiene Arturo
