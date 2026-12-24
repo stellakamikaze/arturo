@@ -35,11 +35,12 @@
 // Un codice sbagliato e un numero inesistente danno lo stesso 404: il numero da solo non dice se esiste.
 // L'IP non viene mai salvato. Gli eventi hanno il solo giorno, mai l'ora. Il tetto delle segnalazioni per IP conta su
 // un'impronta del giorno (impronta salata col token, mai l'indirizzo), che il cron del mattino dopo cancella.
-// Telegram ed email sono campanelli (24/10/2026): mai il testo né l'email di chi scrive. Una segnalazione porta
-// numero, tipo, da dove arriva e il link alla pagina privata (27/10/2026), un feedback numero, tipo e origine.
+// Telegram è un campanello (24/10/2026): mai il testo né l'email di chi scrive. Una segnalazione porta numero, tipo, da
+// dove arriva e il link alla pagina privata (27/10/2026), un feedback numero, tipo e origine. Anche l'email è un
+// campanello, salvo con TESTO_NELLE_EMAIL = "si" (24/12/2026): allora porta titolo e testo, mai contatto né pacchetto.
 
 import { DATA_A_NUMERO } from "./versioni.js";
-import { pagina, sezione, scheda, codice } from "./email.js";
+import { pagina, sezione, scheda, codice, crudo, daMarkdown, sezioniMarkdown } from "./email.js";
 import { recapGiorno, recapSettimana, righeGiorno } from "./recap.js";
 
 // Le liste chiuse dei valori (24/10/2026). Prima guardia, chiede, confermata ed errore accettavano qualunque
@@ -810,7 +811,9 @@ function oraRoma(iso) {
 // fuori dalla pulizia dei 12 mesi e da ogni cancellazione. Dal 27/10/2026 il campanello si legge senza comandi:
 // tipo in parole, da dove arriva, l'ora e il link alla pagina che mostra il testo.
 // Dal 5/11/2026 anche in HTML, con il task: "Leggere la segnalazione n. N", un'idea a priorità bassa.
-export function emailSegnalazione(s, numero, { leggi = "", ricevuta = "" } = {}) {
+// Dal 24/12/2026, con `testo`, porta la segnalazione intera: vedi emailSegnalazioneIntera.
+export function emailSegnalazione(s, numero, { leggi = "", ricevuta = "", testo = false } = {}) {
+  if (testo) return emailSegnalazioneIntera(s, numero, { leggi, ricevuta });
   const n = Number(numero);
   const link = linkSegnalazione(leggi, n);
   const quando = oraRoma(ricevuta);
@@ -834,10 +837,56 @@ export function emailSegnalazione(s, numero, { leggi = "", ricevuta = "" } = {})
       (link ? `\nLeggila qui, col tuo accesso:\n${link}\n` : `\nSi legge con GET /v1/segnalazioni/${n} e il token del riepilogo.\n`) +
       `\nIl testo resta sul server e non passa da questa email.\n`,
     html,
-    task: [task(`segnalazione:${n}`, `Leggere la segnalazione n. ${n} di Arturo (${s.tipo})`, {
-      prio: s.tipo === "problema" ? "med" : "low",
-      note: link ? `Leggi la segnalazione e rispondi dallo sportello: [segnalazione n. ${n}](${link})` : `GET /v1/segnalazioni/${n} col token del riepilogo.`,
-    })],
+    task: [taskSegnalazione(s, n, link)],
+  };
+}
+
+// Il task non porta mai titolo o testo della segnalazione, neanche quando li porta l'email.
+const taskSegnalazione = (s, n, link) => task(`segnalazione:${n}`, `Leggere la segnalazione n. ${n} di Arturo (${s.tipo})`, {
+  prio: s.tipo === "problema" ? "med" : "low",
+  note: link ? `Leggi la segnalazione e rispondi dallo sportello: [segnalazione n. ${n}](${link})` : `GET /v1/segnalazioni/${n} col token del riepilogo.`,
+});
+
+const TIPO_CORTO = { problema: "Problema", proposta: "Idea", integrazione: "Integrazione" };
+export const SISTEMA_IN_PAROLE = { Darwin: "Mac", Windows: "Windows", Linux: "Linux" };
+// Le domande di /segnala parlano a chi segnala: qui le legge chi mantiene Arturo.
+const DOMANDA_IN_TITOLO = { "cosa stavi facendo?": "Cosa stava facendo", "cosa ti aspettavi che succedesse?": "Cosa si aspettava",
+  "cosa è successo invece?": "Cosa è successo", "quale problema vuoi risolvere, nel tuo lavoro?": "Il problema da risolvere",
+  "come immagini la soluzione?": "La soluzione che immagina", "quale strumento?": "Lo strumento",
+  "per fare cosa, nel tuo lavoro?": "A cosa serve", "come fai oggi, senza?": "Come fa oggi" };
+
+// L'email con la segnalazione dentro (24/12/2026, Federico: "voglio poter leggere la segnalazione direttamente dentro
+// l'email"). L'oggetto è il titolo, "In breve" apre, le altre sezioni seguono. "Ambiente" si salta: versione e sistema stanno
+// in fondo in una riga. Contatto e pacchetto tecnico restano sul server: l'email dice solo che il contatto c'è.
+// La copia nella casella resta fuori dalla pulizia: chi ritira o cancella fa partire copieCancellate col numero.
+function emailSegnalazioneIntera(s, numero, { leggi, ricevuta }) {
+  const n = Number(numero);
+  const link = linkSegnalazione(leggi, n);
+  const quando = oraRoma(ricevuta);
+  const tipo = TIPO_CORTO[s.tipo] || s.tipo;
+  const titolo = s.titolo.replace(/^\[[a-z]+\]\s*/i, "").replace(/\s+/g, " ").trim() || s.titolo;
+  const tutte = sezioniMarkdown(s.testo).filter((x) => x.titolo.toLowerCase() !== "ambiente");
+  const breve = tutte.find((x) => x.titolo.toLowerCase() === "in breve");
+  const resto = tutte.filter((x) => x !== breve).map((x) => ({ ...x, titolo: DOMANDA_IN_TITOLO[x.titolo.toLowerCase()] || x.titolo }));
+  const da = [s.versione ? `Arturo ${s.versione}` : "", SISTEMA_IN_PAROLE[s.sistema] || "", s.installazione ? `installazione ${idCorto(s.installazione)}` : ""]
+    .filter(Boolean).join(" · ");
+  const contatto = s.contatto_email ? "Chi l'ha mandata ha lasciato un contatto: lo trovi nella pagina." : "Chi l'ha mandata non ha lasciato un contatto.";
+  const come = link ? "" : `Si apre con GET /v1/segnalazioni/${n} e il token del riepilogo.`;
+  return {
+    oggetto: `[Arturo] ${tipo} n. ${n}: ${titolo}`,
+    testo: [`${tipo} n. ${n}${quando ? ` · ${quando}` : ""}`, titolo, ...(breve ? [breve.corpo] : []),
+      ...resto.map((x) => (x.titolo ? `${x.titolo.toUpperCase()}\n${x.corpo}` : x.corpo)),
+      [da, contatto, come, link ? `Per rispondere: ${link}` : ""].filter(Boolean).join("\n")].join("\n\n") + "\n",
+    html: pagina({
+      testa: `${tipo} n. ${n}${quando ? ` · ${quando}` : ""}`,
+      titolo,
+      apertura: breve ? crudo(daMarkdown(breve.corpo, { grande: true })) : "",
+      anteprima: (breve || resto[0] || { corpo: titolo }).corpo.replace(/\s+/g, " ").slice(0, 160),
+      blocchi: resto.map((x) => sezione(x.titolo, daMarkdown(x.corpo))),
+      azione: link ? { href: link, etichetta: "Apri e rispondi" } : null,
+      piede: [da, contatto, come].filter(Boolean),
+    }),
+    task: [taskSegnalazione(s, n, link)],
   };
 }
 
@@ -1264,7 +1313,7 @@ async function spedisci(archivio, posta, messaggio, adesso) {
 // `dopo(promessa)` è ctx.waitUntil del Worker (24/11/2026): i campanelli del sito (feedback e download) partono
 // dopo la risposta, e chi invia non aspetta Telegram. Senza `dopo`, come nei test, il campanello si aspetta.
 export async function gestisci(request, { archivio, posta, avviso = async () => {}, adesso = new Date(), token,
-  limite = async () => true, leggi = "", versione = "", dopo = null }) {
+  limite = async () => true, leggi = "", testoEmail = false, versione = "", dopo = null }) {
   const url = new URL(request.url);
   // Un POST che parte da una pagina web (23/12/2026): Arturo, Volta e la pagina privata scrivono da Python e non mandano mai
   // queste intestazioni, un browser sempre almeno una. Prima un sito qualsiasi faceva mandare ai suoi visitatori eventi e
@@ -1629,7 +1678,7 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     let partita = false;
     try {
       if (await archivio.incrementa(giorno, "email-segnalazione") <= LIMITI.emailSegnalazioniPerGiorno) {
-        partita = await email(emailSegnalazione(segnalazione, numero, { leggi, ricevuta: adesso.toISOString() }));
+        partita = await email(emailSegnalazione(segnalazione, numero, { leggi, ricevuta: adesso.toISOString(), testo: testoEmail }));
         if (partita) await archivio.segnaEmail(numero);
       }
     } catch (e) {
@@ -1749,14 +1798,14 @@ export async function pulizia({ archivio, adesso = new Date() }) {
   await archivio.pulisciConferme(giorniFa(adesso, LIMITI.confermaGiorni));
 }
 
-// I numeri delle segnalazioni cancellate con `arturo telemetria dimentica` (#7544, T08): chi mantiene Arturo ne toglie a
+// I numeri delle segnalazioni cancellate con `arturo telemetria dimentica` (#7544, T08) o ritirate (24/12/2026): chi mantiene Arturo ne toglie a
 // mano le copie da Gmail, Telegram e dal suo elenco dei task. Prima li portava solo Telegram, che può essere spento o oltre
 // il tetto. I numeri restano in D1 finché l'email non è partita: se la posta fallisce, riparte la mattina dopo.
 export async function copieCancellate({ archivio, posta, adesso = new Date() }) {
   const numeri = await archivio.copieDaTogliere();
   if (!numeri.length) return;
   const elenco = numeri.map((n) => `n. ${Number(n)}`).join(", ");
-  const cosa = "Chi le ha mandate ha chiesto di essere dimenticato. Dal server sono già cancellate.";
+  const cosa = "Chi le ha mandate le ha ritirate o ha chiesto di essere dimenticato. Dal server il testo è già cancellato.";
   const fare = "Togli a mano le copie: l'email nella casella, il messaggio su Telegram e il task.";
   await spedisci(archivio, posta, {
     oggetto: "[Arturo] Copie di segnalazioni da cancellare",
@@ -1764,7 +1813,7 @@ export async function copieCancellate({ archivio, posta, adesso = new Date() }) 
     html: pagina({ testa: "Arturo · cancellazione chiesta", titolo: "Ci sono copie di segnalazioni da cancellare",
       blocchi: [sezione("Cosa fare", scheda([["Segnalazioni", elenco], ["Perché", cosa], ["Adesso", fare]]))],
       piede: ["Arriva a chi mantiene Arturo, una volta per richiesta."] }),
-    task: [task(`copie:${numeri[0]}-${numeri[numeri.length - 1]}-${numeri.length}`, "Cancellare le copie delle segnalazioni dimenticate",
+    task: [task(`copie:${numeri[0]}-${numeri[numeri.length - 1]}-${numeri.length}`, "Cancellare le copie delle segnalazioni ritirate",
       { note: `${fare} Segnalazioni: ${elenco}.` })],
   }, adesso);
   await archivio.copieAvvisate(numeri);

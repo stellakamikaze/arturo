@@ -13,6 +13,18 @@ modo di lavorare.
 
 ---
 
+## 2026-12-24 — Le segnalazioni si leggono dentro l'email
+
+**Cosa cambia**: quando mandi una segnalazione con `/segnala`, chi mantiene Arturo ne legge titolo e testo direttamente
+nell'email che riceve. Prima l'email diceva solo che ne era arrivata una, e il testo restava sul server. La copia passa
+quindi anche da Gmail. Il tuo nome, la tua email e i dati tecnici restano sul server.
+
+**Il principio**: una segnalazione che si legge subito riceve prima una risposta.
+
+**Da sapere**: se ritiri una segnalazione o cancelli i tuoi dati, il server avvisa la mattina dopo chi mantiene Arturo, che
+cancella a mano anche l'email. Per vedere ogni testo prima che parta: `arturo segnalazioni manuali`. I dettagli stanno in
+`docs/privacy.md`, "Chi li riceve".
+
 ## 2026-12-24 — Mentre lavora, Arturo sbatte the maionesing
 
 **Cosa cambia**: le parole inglesi che Claude Code mostra mentre lavora, come "Razzmatazzing", diventano quelle di

@@ -154,11 +154,14 @@ export function archivio(db, { interne = [] } = {}) {
     // Ritirata: resta il numero, con tipo e data, perché NOVITA e le risposte lo citano. Restano anche le impronte del codice
     // e dell'invio: la prima fa rileggere "ritirata" a chi ha la ricevuta, la seconda ferma un secondo invio dello stesso
     // testo. Il resto si cancella, dal 14/12/2026 anche versione, sistema, origine e versione della correzione.
+    // Dal 24/12/2026 il numero va anche in "copie:<numero>", come per dimentica: l'email può portare il testo, e va tolta.
     async ritiraContributo(id, quando) {
-      await db.prepare(
+      await db.batch([db.prepare(
+        "INSERT INTO contatori (giorno, chiave, n) VALUES (?, ?, 1) ON CONFLICT (giorno, chiave) DO UPDATE SET n = n + 1")
+        .bind(quando.slice(0, 10), `copie:${Number(id)}`), db.prepare(
         `UPDATE segnalazioni SET titolo = '(ritirata)', testo = '', pacchetto = '', seguiti = '[]', installazione = '',
          contatto_nome = '', contatto_email = '', risposta = '', versione = '', sistema = '', origine = '', versione_fix = '',
-         stato = 'ritirata', aggiornata = ? WHERE id = ?`).bind(quando, id).run();
+         stato = 'ritirata', aggiornata = ? WHERE id = ?`).bind(quando, id)]);
     },
     // La cancellazione chiesta dalla persona (20/11/2026, #4793): eventi, segnalazioni collegate e i contatori con l'id
     // nella chiave (rotta:<id> del giorno, setup-fine:<id> per sempre). Torna quanti eventi e i numeri delle segnalazioni.
