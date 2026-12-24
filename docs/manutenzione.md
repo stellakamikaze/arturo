@@ -380,10 +380,14 @@ Arturo manda eventi d'uso dopo la risposta a `/setup` (README, Impegni), che ser
   stessa installazione, il segno che Arturo intralcia.
 - **La pulizia gira ogni mattina (14/12/2026, #7544).** Il Worker cancella eventi, contatori, feedback e segnalazioni
   di 12 mesi fa, e svuota i pacchetti tecnici di 90 giorni fa. Prima girava solo il lunedì.
-- **Le copie da cancellare arrivano per email (14/12/2026, #7544).** Dopo un `arturo telemetria dimentica` la mattina
+- **Le copie da cancellare arrivano per email (14/12/2026, #7544).** Dopo un `arturo telemetria dimentica` o un ritiro la mattina
   dopo arriva `[Arturo] Copie di segnalazioni da cancellare`, coi numeri e un task. Il server ha già cancellato le righe:
   a mano si tolgono l'email della segnalazione, il messaggio su Telegram e il task.
-- **Le segnalazioni.** Ogni segnalazione di `/segnala` col canale `arturo` resta in D1, e arriva per
+- **Il testo nelle email (24/12/2026).** Con `TESTO_NELLE_EMAIL = "si"` fra i valori del Worker, l'email di una
+  segnalazione porta titolo e testo, senza contatto né pacchetto tecnico. L'ordine è fisso: server nuovo con la
+  variabile spenta, rilascio con `docs/privacy.md` aggiornata, poi la variabile. Una segnalazione ritirata arriva la
+  mattina dopo in `[Arturo] Copie di segnalazioni da cancellare`: l'email col testo si cancella a mano.
+- **Le segnalazioni.** Senza quella variabile, ogni segnalazione di `/segnala` col canale `arturo` resta in D1, e arriva per
   email e su Telegram come campanello (24/10/2026): mai il testo, il titolo o l'id completo. Dal
   27/10/2026 porta numero, tipo in parole, le prime 8 cifre dell'installazione, versione e sistema, e
   il link `LEGGI_SEGNALAZIONI/<n>` alla pagina privata dell'admin, che legge il testo da D1 col token
