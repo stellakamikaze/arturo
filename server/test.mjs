@@ -1103,6 +1103,45 @@ const casi = {
     await logica.copieCancellate({ ...f, adesso });
     assert.equal(f.stato.email.length, 1, "V74 parte un'email senza numeri");
   },
+  // V88 (24/12/2026): con TESTO_NELLE_EMAIL l'email porta titolo e testo; contatto, pacchetto e id completo restano sul server,
+  // Telegram e il task restano un campanello. Senza l'interruttore vale R18.
+  async V88() {
+    const f = finti();
+    const testo = "### In breve\nLa chiusura salva nel posto sbagliato.\n\n### Cosa stavi facendo?\nChiudevo con `/fine`.\n\n" +
+      "### Cosa è successo invece?\n1. primo passo\n2. **secondo** passo\n\n```\n# non è un titolo\n```\n\n### Ambiente\nArturo: v0.1.2 · Sistema: Darwin 24\n\n---\n_Inviata con `/segnala` di Arturo._\n";
+    const s = { tipo: "proposta", titolo: "[proposta] Lo stato finisce altrove", testo, versione: "v0.1.2", sistema: "Darwin",
+      installazione: "1b2c3d4e-aaaa-bbbb-cccc-ddddeeeeffff", contatto: { nome: "Ottavia Quaranta", email: "ottavia@esempio.org" },
+      pacchetto: { banchi: "ROSSO segretissimo" } };
+    await gestisci(post("/v1/segnalazioni", s), { ...f, adesso, testoEmail: true, leggi: "https://sito.example/admin/segnalazioni" });
+    const e = f.stato.email[0];
+    assert.equal(e.oggetto, "[Arturo] Idea n. 1: Lo stato finisce altrove", "V88 l'oggetto non porta il titolo");
+    for (const [dove, corpo] of [["html", e.html], ["testo", e.testo]]) {
+      assert.match(corpo, /La chiusura salva nel posto sbagliato\./, `V88 ${dove}: manca In breve`);
+      assert.match(corpo, /cosa stava facendo/i, `V88 ${dove}: la domanda parla ancora a chi segnala`);
+      assert.match(corpo, /# non è un titolo/, `V88 ${dove}: il blocco di codice si perde`);
+      assert.match(corpo, /https:\/\/sito\.example\/admin\/segnalazioni\/1/, `V88 ${dove}: manca il link`);
+      assert.match(corpo, /ha lasciato un contatto/, `V88 ${dove}: non dice che c'è un contatto`);
+      assert.doesNotMatch(corpo, /ottavia|quaranta|esempio\.org|segretissimo|1b2c3d4e-a|Inviata con|Sistema: Darwin/i, `V88 ${dove}: porta contatto, pacchetto, id completo o firma`);
+    }
+    assert.match(e.html, /<ol [^>]*><li [^>]*>primo passo<\/li><li [^>]*><strong>secondo<\/strong> passo<\/li><\/ol>/, "V88 l'elenco non è un elenco");
+    assert.match(e.html, /<code [^>]*>\/fine<\/code>/, "V88 il codice non è codice");
+    assert.doesNotMatch(f.stato.avvisi[0] + JSON.stringify(e.task), /posto sbagliato|finisce altrove/, "V88 il testo va su Telegram o nel task");
+  },
+  // V89: il testo di uno sconosciuto non diventa HTML, link o intestazioni, e un testo senza sezioni arriva lo stesso.
+  async V89() {
+    const f = finti();
+    const testo = "Ciao <img src=x onerror=alert(1)> <a href=\"https://male.example\">qui</a> [clicca](https://male.example) `<b>` **<i>**\n```\n</div><script>x</script>";
+    await gestisci(post("/v1/segnalazioni", { tipo: "problema", titolo: "Titolo\r\nBcc: a@b.it <b>x</b>", testo }), { ...f, adesso, testoEmail: true });
+    const e = f.stato.email[0];
+    assert.doesNotMatch(e.html, /<img|<script|<a |<b>|<i>|href="https:\/\/male/, "V89 il testo di chi segnala diventa HTML");
+    assert.match(e.html, /&lt;img src=x/, "V89 il testo sparisce invece di uscire innocuo");
+    assert.doesNotMatch(e.oggetto, /[\r\n]/, "V89 l'oggetto porta un a capo");
+    assert.match(e.testo, /GET \/v1\/segnalazioni\/1 /, "V89 senza link non dice come aprirla");
+    const lento = Date.now();
+    await gestisci(post("/v1/segnalazioni", { tipo: "problema", titolo: "t", testo: "`*".repeat(7900) }), { ...f, adesso, testoEmail: true });
+    await gestisci(post("/v1/segnalazioni", { tipo: "problema", titolo: "t", testo: `x${"\n".repeat(15900)}y` }), { ...f, adesso, testoEmail: true });
+    assert.ok(Date.now() - lento < 1000, "V89 un testo costruito apposta rallenta il server");
+  },
   // V49: la pulizia svuota il pacchetto tecnico dopo 90 giorni, il testo dopo 12 mesi.
   async V49() {
     const f = finti();
@@ -1181,8 +1220,12 @@ const casi = {
       "Guardare la deriva di 1a2b3c4d: hook spenti"], "V53 i titoli dei task");
     assert.match(e.html, /Ieri una installazione ha usato Arturo|Ieri 1 installazione ha usato Arturo/, "V53 il titolo del recap");
     assert.match(e.html, /media era 1,4 installazioni e 2 sessioni/, "V53 il confronto con la settimana prima");
-    assert.match(e.html, /Niente da dire su: [^<]*guardie/, "V53 le guardie a zero non vanno nel piede");
-    assert.doesNotMatch(e.html, />Guardie</, "V53 la sezione delle guardie a zero resta");
+    assert.match(e.html, /Niente da dire su: [^<]*segnalazioni/, "V53 le segnalazioni a zero non vanno nel piede");
+    // Dal 24/12/2026 comandi, guardie e versioni stanno solo nel riepilogo del lunedì, e il mattino si legge in parole.
+    assert.doesNotMatch(e.html, />(Guardie|Comandi e skill più usati|Versioni e sistemi)</, "V53 il recap del mattino porta ancora le tabelle tecniche");
+    assert.match(e.html, /\/fine 2 volte, skill todo</, "V53 cosa ha usato non è in parole");
+    assert.match(e.html, /v0\.2\.3 · Mac</, "V53 il sistema esce ancora come Darwin");
+    assert.doesNotMatch(e.html, /Da controllare:/, "V53 i conti a zero restano nel piede");
     assert.match(e.testo, /Da fare:\n  L'installazione di 9c0d1e2f è ferma alla v0\.2\.1/, "V53 il testo non ha le righe da fare");
     assert.match(e.testo, /Installazioni attive: 1/, "V53 il testo perde il riepilogo di sempre");
   },

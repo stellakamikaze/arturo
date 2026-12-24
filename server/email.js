@@ -4,8 +4,9 @@
 // con l'azione, piede attenuato con il perché arriva. CSS in linea, larghezza massima 600 px, colori della landing.
 // Il testo semplice resta accanto, nella parte text/plain (mime in logica.js).
 //
-// Qui non entra mai il testo di chi scrive: le funzioni ricevono solo numeri, valori di elenchi chiusi e id corti.
-// esc() protegge comunque ogni valore, perché un nome di installazione arriva da una variabile del Worker.
+// Il testo di chi scrive entra solo da daMarkdown() e solo nell'email di una segnalazione (24/12/2026): esc() lo rende
+// innocuo prima di ogni altra cosa, e nessun link o immagine scritto lì dentro diventa HTML. Tutto il resto riceve
+// numeri, valori di elenchi chiusi e id corti.
 
 const INCHIOSTRO = "#0b0d10";
 const GRAFITE = "#2a2e35";
@@ -71,11 +72,67 @@ export function paragrafo(v, { attenuato = false } = {}) {
   return `<p style="margin:0;font-family:${SANS};font-size:${attenuato ? 13 : 15}px;line-height:1.5;color:${attenuato ? CENERE : INCHIOSTRO}">${cella(v)}</p>`;
 }
 
+// Il testo di una segnalazione, scritto in markdown da /segnala, in sezioni { titolo, corpo }: una per ogni riga "### ".
+// Il testo prima della prima intestazione, o un testo che non ne ha, esce con il titolo vuoto. La firma in fondo si toglie.
+export function sezioniMarkdown(testo) {
+  const righe = String(testo ?? "").replace(/\r\n?/g, "\n").replace(/\n+---\n_Inviata con [^\n]*_\s*$/, "").split("\n");
+  const fuori = [{ titolo: "", corpo: [] }];
+  let recinto = false;
+  for (const riga of righe) {
+    if (/^\s*```/.test(riga)) recinto = !recinto;
+    const testa = recinto ? null : /^#{1,6}\s+(.+?)\s*$/.exec(riga);
+    if (testa) fuori.push({ titolo: testa[1], corpo: [] });
+    else fuori[fuori.length - 1].corpo.push(riga);
+  }
+  return fuori.map((s) => ({ titolo: s.titolo, corpo: s.corpo.join("\n").trim() })).filter((s) => s.corpo);
+}
+
+// Il markdown che una segnalazione usa davvero: paragrafi, elenchi, `codice`, **grassetto** e blocchi fra ```.
+export function daMarkdown(testo, { grande = false } = {}) {
+  const stile = `font-family:${SANS};font-size:${grande ? 17 : 15}px;line-height:1.55;color:${INCHIOSTRO}`;
+  const riga = (v) => v.split(/(`[^`\n]+`)/).map((p) => (/^`[^`\n]+`$/.test(p)
+    ? `<code style="font-family:${MONO};font-size:0.88em;background:${CARTA_2};padding:1px 4px;border-radius:3px">${esc(p.slice(1, -1))}</code>`
+    : esc(p).replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>"))).join("");
+  const blocchi = [];
+  let aperto = null;
+  const chiudi = () => { if (aperto) blocchi.push(aperto); aperto = null; };
+  let recinto = null;
+  for (const r of String(testo ?? "").split("\n")) {
+    if (/^\s*```/.test(r)) {
+      if (recinto) { blocchi.push({ tipo: "pre", voci: recinto }); recinto = null; } else { chiudi(); recinto = []; }
+      continue;
+    }
+    if (recinto) { recinto.push(r); continue; }
+    if (!r.trim()) { chiudi(); continue; }
+    const punto = /^\s*(?:[-*]|(\d{1,3})[.)])\s+(.*)$/.exec(r);
+    if (punto) {
+      const tipo = punto[1] ? "ol" : "ul";
+      if (!aperto || aperto.tipo !== tipo) { chiudi(); aperto = { tipo, voci: [], da: Number(punto[1] || 1) }; }
+      aperto.voci.push(punto[2]);
+    } else if (aperto && aperto.tipo !== "p" && /^\s/.test(r)) aperto.voci[aperto.voci.length - 1] += `\n${r.trim()}`;
+    else {
+      if (!aperto || aperto.tipo !== "p") { chiudi(); aperto = { tipo: "p", voci: [] }; }
+      aperto.voci.push(r.trim());
+    }
+  }
+  if (recinto) blocchi.push({ tipo: "pre", voci: recinto });
+  chiudi();
+  const a_capo = (v) => riga(v).replace(/\n/g, "<br>");
+  return blocchi.map((b, i) => {
+    const sopra = i ? "10px" : "0";
+    if (b.tipo === "pre") return `<div style="margin:${sopra} 0 0;padding:10px 12px;background:${CARTA};border:1px solid ${FILETTO};border-radius:6px;` +
+      `font-family:${MONO};font-size:13px;line-height:1.5;color:${INCHIOSTRO};white-space:pre-wrap;word-break:break-word">${esc(b.voci.join("\n"))}</div>`;
+    if (b.tipo === "p") return `<p style="margin:${sopra} 0 0;${stile}">${a_capo(b.voci.join("\n"))}</p>`;
+    return `<${b.tipo}${b.tipo === "ol" && b.da !== 1 ? ` start="${b.da}"` : ""} style="margin:${sopra} 0 0;padding:0 0 0 22px">` +
+      `${b.voci.map((v) => `<li style="padding:2px 0;${stile}">${a_capo(v)}</li>`).join("")}</${b.tipo}>`;
+  }).join("");
+}
+
 // Una sezione: titolo, nota facoltativa, contenuto. Il riquadro "da fare" ha il fondo azzurro della landing.
 export function sezione(titolo, contenuto, { nota = "", evidenza = false } = {}) {
   const fondo = evidenza ? `background:${VELO};padding:14px 16px;border-radius:6px;` : "";
   return `<tr><td style="padding:22px 0 0"><div style="${fondo}">` +
-    `<div style="padding-bottom:${nota ? 2 : 8}px;font-family:${SANS};font-size:17px;font-weight:700;line-height:1.3;color:${INCHIOSTRO}">${esc(titolo)}</div>` +
+    (titolo ? `<div style="padding-bottom:${nota ? 2 : 8}px;font-family:${SANS};font-size:17px;font-weight:700;line-height:1.3;color:${INCHIOSTRO}">${esc(titolo)}</div>` : "") +
     (nota ? `<div style="padding-bottom:8px;font-family:${SANS};font-size:13px;line-height:1.4;color:${CENERE}">${cella(nota)}</div>` : "") +
     `${contenuto}</div></td></tr>`;
 }

@@ -553,6 +553,8 @@ const casi = {
     const ritirata = await a.segnalazione(numero);
     assert.deepEqual([ritirata.titolo, ritirata.testo, ritirata.stato], ["(ritirata)", "", "ritirata"], "QC1 il ritiro lascia il testo");
     assert.deepEqual([ritirata.contatto_nome, ritirata.contatto_email], ["", ""], "QC1 il ritiro lascia il contatto");
+    // Dal 24/12/2026 l'email può portare il testo: il numero ritirato va fra le copie da togliere.
+    assert.ok((await a.copieDaTogliere()).includes(numero), "QC1 il ritiro non chiede di togliere la copia dalla casella");
     assert.deepEqual([ritirata.seguiti, ritirata.pacchetto, ritirata.installazione, ritirata.versione, ritirata.sistema, ritirata.origine,
       ritirata.versione_fix, ritirata.risposta], ["[]", "", "", "", "", "", "", ""], "QC1 il ritiro lascia aggiunte o dati tecnici");
   },

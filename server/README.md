@@ -153,7 +153,12 @@ feedback e le segnalazioni di 12 mesi fa si cancellano ogni mattina, e così i p
   del sito, per ogni download dal sito (fino a 60 al giorno) e per il setup finito, una volta per
   installazione. Il testo porta solo quello che il server già salva, e l'id esce con 8 caratteri.
   Senza i secret non parte niente.
-- **Segnalazioni e feedback sono campanelli (24/10/2026).** Telegram ed email dicono solo numero, tipo
+- **La segnalazione dentro l'email (24/12/2026).** Con la variabile `TESTO_NELLE_EMAIL = "si"` l'email porta titolo e
+  testo: l'oggetto è `[Arturo] Idea n. 14: <titolo>`, "In breve" apre, le altre sezioni seguono. Contatto, pacchetto
+  tecnico e id completo restano sul server, e il task non porta il testo (casi V88 e V89). Accendila solo quando la
+  pagina sulla privacy pubblicata lo dice. Il numero di una segnalazione ritirata arriva la mattina dopo nell'email
+  delle copie da cancellare, come per `dimentica` (caso QC1).
+- **Senza quella variabile segnalazioni e feedback sono campanelli (24/10/2026).** Telegram ed email dicono solo numero, tipo
   e origine: `Arturo: feedback n. 3 · idea · sito`. Mai il titolo, il testo, l'email di chi scrive o
   l'id completo: il testo resta in D1. Dal 27/10/2026 la segnalazione si legge senza comandi:
   `Arturo: segnalazione n. 14, un problema · installazione 5e6f7a8b · Arturo v2026-10-21 · Darwin`,
