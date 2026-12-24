@@ -13,6 +13,21 @@ modo di lavorare.
 
 ---
 
+## 2026-12-24 — In Volta "Ti aspetta" esce solo quando la sessione aspetta te
+
+**Cosa cambia**: due casi in cui Volta diceva "Ti aspetta" mentre Claude lavorava.
+
+- Dopo il tuo sì a un permesso, spesso la scritta restava fino alla fine del comando. Ora torna "al lavoro" in circa un
+  secondo, anche quando il permesso lo chiede un agente.
+- Se Claude chiudeva il turno con un agente ancora al lavoro in background, la sessione sembrava ferma. Ora risulta al
+  lavoro finché l'agente non ha finito.
+
+**Il principio**: un avviso che sbaglia spesso smette di essere guardato.
+
+**A chi serve**: a chi lavora con Volta. Volta è una prova di chi mantiene Arturo: per ora non è disponibile per tutti.
+
+**Da sapere**: se rispondi dopo più di un minuto, la scritta può metterci due o tre secondi a cambiare.
+
 ## 2026-12-24 — Le segnalazioni si leggono dentro l'email
 
 **Cosa cambia**: quando mandi una segnalazione con `/segnala`, chi mantiene Arturo ne legge titolo e testo direttamente

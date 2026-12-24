@@ -411,12 +411,18 @@ def figli_shell() -> bool:
     return False
 
 
+INGRESSO = {}  # l'evento Stop letto da main(), per in_volo()
+
+
 def in_volo() -> bool:
     """Vero se la sessione ha ancora lavoro in background vivo allo Stop (#7037): un comando con
     run_in_background, un Monitor, un agente. Il turno finisce, ma Claude lavora ancora e tornerà da solo:
     Herdr deve sentire "working", non "done" (il falso "Aspetta un comando" di Volta del 1/12/2026).
-    Una sessione in background ha il conto in state.json del job (inFlight); le altre guardano i figli di
-    claude. Fuori da Herdr non guarda niente. Una sessione claude --bg ha solo CLAUDE_JOB_DIR (#7335)."""
+    Una sessione in background ha il conto in state.json del job (inFlight); le altre hanno l'elenco
+    background_tasks nell'evento Stop (Claude Code dalla 2.1.145), che conta anche un agente, senza shell, e una
+    shell senza snapshot (24/12/2026). Senza l'elenco si guardano i figli di claude. Un compagno di squadra
+    (teammate) non conta, come prima: può stare in elenco anche da fermo (non provato). Fuori da Herdr non guarda
+    niente. Una sessione claude --bg ha solo CLAUDE_JOB_DIR (#7335)."""
     if not (os.environ.get("HC_TERMINAL_ID") or os.environ.get("CLAUDE_JOB_DIR")):
         return False
     job = os.environ.get("CLAUDE_JOB_DIR")
@@ -427,6 +433,9 @@ def in_volo() -> bool:
                 return int(v.get("tasks") or 0) + int(v.get("queued") or 0) > 0
         except (OSError, ValueError, TypeError, AttributeError):
             pass
+    lavori = INGRESSO.get("background_tasks")
+    if isinstance(lavori, list):
+        return any(isinstance(v, dict) and v.get("type") != "teammate" for v in lavori)
     return figli_shell()
 
 
@@ -468,6 +477,7 @@ def main() -> bool:
     dati = json.loads(sys.stdin.buffer.read().decode("utf-8") or "{}")
     if not isinstance(dati, dict) or str(dati.get("hook_event_name") or "Stop") != "Stop":
         return False
+    INGRESSO.update(dati)
     return (os.environ.get("ARTURO_CONTINUA") != "0" and passo_di_claude(dati)) or guardie_persona(dati)
 
 
