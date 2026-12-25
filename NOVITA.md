@@ -13,6 +13,19 @@ modo di lavorare.
 
 ---
 
+## 2026-12-25 — Lo storico delle chat legge anche le esportazioni di oggi
+
+**Cosa cambia**: se in `/setup` porti le chat che avevi già su ChatGPT, Claude o Gemini, Arturo legge i formati con cui
+arrivano adesso. In alcuni casi trovava zero chat senza dire perché, o contava due volte la stessa. Se nella cartella non
+c'è niente da leggere, ora ti dice il motivo e cosa scaricare. Anche i passi per chiedere la copia sono quelli di oggi: per
+Gemini erano sbagliati.
+
+**A chi serve**: a chi arriva ad Arturo con mesi di chat alle spalle. Scrivi "leggi il mio storico".
+
+**Da sapere**: il link per scaricare scade, dopo 24 ore per ChatGPT e Claude e dopo 7 giorni per Google. ChatGPT può
+metterci fino a sette giorni a prepararlo. La pagina sulla privacy ora lo dice. I passi vengono dalle guide ufficiali: se nel
+tuo account una voce ha un altro nome, scrivilo con `/segnala`.
+
 ## 2026-12-25 — Le note che dicono una cosa non più vera
 
 **Cosa cambia**: una volta a settimana Arturo controlla nelle sue note i fatti che cambiano: un file che non è più lì, un
