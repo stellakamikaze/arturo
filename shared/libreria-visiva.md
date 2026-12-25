@@ -74,7 +74,7 @@ Ogni voce ha uno stato:
 |---|---|---|---|
 | [diagram-design](https://github.com/cathrynlavery/diagram-design) | oltre cinquanta tipi di diagramma in HTML e SVG; importa draw.io, Mermaid, Excalidraw e PlantUML | dentro | MIT |
 | [anatomy](https://github.com/wheresryan22/anatomy) | figure isometriche e interattive, anche in A4 | dentro | MIT |
-| [svgdiagram](https://svgdiagram.ai/templates) | 1.073 template SVG in 27 categorie, da riempire | da provare | termini del sito; la skill è MIT |
+| [svgdiagram](https://svgdiagram.ai/templates) | 1.073 template SVG in 27 categorie, da riempire | repertorio | termini del sito; la skill è MIT |
 | [Unovis](https://github.com/f5/unovis) | grafici interattivi dentro un'app, con ogni framework | repertorio | Apache-2.0 |
 
 ### Icone
@@ -93,7 +93,7 @@ Ogni voce ha uno stato:
 
 ## Scheda: svgdiagram
 
-Letta il 13/12/2026 nelle pagine [template](https://svgdiagram.ai/templates), [termini](https://svgdiagram.ai/terms) e nel [repository della skill](https://github.com/tonyzedginidze/svgdiagram-skill). Non ancora provata in un lavoro.
+Letta il 13/12/2026 nelle pagine [template](https://svgdiagram.ai/templates), [termini](https://svgdiagram.ai/terms) e nel [repository della skill](https://github.com/tonyzedginidze/svgdiagram-skill). Provata il 25/12/2026 con un testo inventato: una montagna in quattro livelli, coi colori e il carattere scelti, in mezzo secondo. L'SVG è fatto di testo e forme modificabili, col carattere dentro.
 
 - **Cosa dà**: scegli un template, scrivi il contenuto, ricevi un SVG o un PNG. Le categorie più ricche sono grafici (375), framework (244), processi (236), confronti (193), linee del tempo (87) e cicli (74).
 - **Quando sì**: per cercare una forma, e per un'infografica o una metafora da slide che `diagram-design` non ha.
@@ -102,7 +102,7 @@ Letta il 13/12/2026 nelle pagine [template](https://svgdiagram.ai/templates), [t
 - **Costo e account**: modifica, download e uso da un agente sono gratuiti e senza account. Si paga a crediti il disegno fatto dalla loro IA oltre il limite mensile.
 - **Licenza**: i diagrammi che fai si usano anche per lavoro e senza attribuzione. I termini vietano di estrarre o ridistribuire i template come raccolta: non copiarli in un repository o in un catalogo.
 - **Come si usa**: a mano nel browser; con la skill, `npx skills add tonyzedginidze/svgdiagram-skill` (Node.js 18 o successivo); oppure col server MCP `https://api.svgdiagram.ai/rest/v1/mcp`. La skill e il server si installano solo col sì della persona.
-- **Da sapere**: solo alfabeto latino. La skill aggiunge la riga "Made with svgdiagram.ai", che si toglie con `--no-caption`.
+- **Da sapere**: solo alfabeto latino. L'italiano non è fra le lingue delle etichette fisse: la montagna porta sotto "Schematic shape", da tradurre o togliere a mano nell'SVG. Lo script (180 righe, senza dipendenze) si lancia anche senza installare la skill: `node svgdiagram.mjs search | design | render`. La skill aggiunge la riga "Made with svgdiagram.ai", che si toglie con `--no-caption`.
 
 ## Spunti
 
