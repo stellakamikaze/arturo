@@ -16,6 +16,10 @@ leggi la sezione che serve prima di iniziare.
 
 - Se più tabelle o slide coprono lo stesso elenco, l'ordine che la persona dà è uno solo: continua da una tabella alla successiva. Se resta il dubbio fra un ordine unico e uno per tabella, fai una domanda prima di riordinare.
 
+## Una scelta su un elenco
+
+- Se un compito chiede alla persona di scegliere riga per riga in un elenco (file da tenere, criteri, candidati), leggi prima `$ARTURO_CODICE/shared/scelta-elenco.md`: dice dove mostrarlo e con quali parole.
+
 ## Skill e attrezzi
 
 - Una skill con la sezione "Finito quando" si chiude con quella lista: controlli ogni riga prima di consegnare e dici l'esito.
