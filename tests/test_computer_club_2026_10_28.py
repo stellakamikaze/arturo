@@ -22,6 +22,8 @@ CC07 la procedura guidata dello stile Conciso: lo script salva la chiave senza m
 CC08 lo stile Conciso rispiega da capo quando la persona scrive "non ho capito".
 CC10 lo stile Conciso non accorcia spiegazioni e consigli: il tetto di righe vale solo per la chiusura di un lavoro
      (25/12/2026: "ci parliamo a monosillabi").
+CC11 una scelta su un elenco, per chi ha Volta, passa da un pannello fatto per il compito e non dalla checklist dei
+     todo; il metodo rimanda alla regola, e senza Volta la regola non vale (24/12/2026, #7809).
 
 Sulla base 443b191 ogni controllo deve fallire con un AssertionError che comincia con il suo codice.
 """
@@ -267,9 +269,21 @@ def test_cc10(repo: Path) -> None:
         assert pezzo in sezione, f"CC10 la sezione delle domande non dice {pezzo!r}"
 
 
+def test_cc11(repo: Path) -> None:
+    casi = read(repo / "shared" / "metodo-casi.md")
+    titolo = "## Una scelta su un elenco\n"
+    assert titolo in casi, "CC11 il metodo non dice come chiedere una scelta su un elenco"
+    sezione = casi[casi.index(titolo) + len(titolo):].split("\n## ")[0]
+    for pezzo in ("Vale solo se esiste `~/.config/herdr-app/mods/arturo/volta_scheda.py`", "volta_scheda.py apri FILE.json`",
+                  "le parole del compito", "`arturo ripartenza scrivi`) resta per i soli todo", "non esegue niente"):
+        assert pezzo in sezione, f"CC11 la regola del pannello non dice {pezzo!r}"
+    assert "una scelta da chiedere su un elenco" in read(repo / "shared" / "metodo.md"), \
+        "CC11 il metodo non rimanda alla regola: nessuno la leggerebbe"
+
+
 TESTS = {"CC01": test_cc01, "CC02": test_cc02, "CC03": test_cc03, "CC04": test_cc04, "CC05": test_cc05,
          "CC06": test_cc06, "CC07": test_cc07, "CC08": test_cc08, "CC09": test_cc09,
-         "CC10": test_cc10}
+         "CC10": test_cc10, "CC11": test_cc11}
 
 
 def main() -> int:
