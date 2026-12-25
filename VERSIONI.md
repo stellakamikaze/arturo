@@ -4,6 +4,10 @@ Una versione è uno stato consegnato e usabile. Ogni versione ha il suo tag git 
 
 Questo file parte il 30/11/2026 dagli ultimi tag; le versioni prima stanno nei tag e in `NOVITA.md`.
 
+## v0.2.54 · 25/12/2026
+Le copie di Arturo ferme da settimane tornano a ricevere gli aggiornamenti: quando git non conosce il nome di chi salva, Arturo usa quello scelto in `/setup`, oppure il suo. Se git si ferma per un altro motivo, la riga all'avvio lo riporta. `arturo migra` arriva in fondo anche da una versione prima della 0.2.30.
+Dove: plugin firmato, tag v0.2.54 · grafica ferma alla v0.2.40
+
 ## v0.2.53 · 25/12/2026
 Chi mantiene Arturo legge nell'email anche il testo che una persona aggiunge a una segnalazione già partita; nome, email e dati tecnici restano sul server. In `/inizio` ogni cosa da fare ha un numero solo, quello del todo. Arturo cerca le note anche nella cartella scelta dalla persona, e `/fine` scrive lo stato sul progetto giusto.
 Dove: plugin firmato, tag v0.2.53 · server server-3b271b9a5177 · grafica ferma alla v0.2.40
