@@ -443,6 +443,21 @@ def spiegazione(perche: str) -> list:
     return ["", f"ISTRUZIONI: {perche}", testo_di("fine-coda-casi.md")]
 
 
+def da_cestinare(handoff: Path) -> list:
+    """I file delle righe "- Cestino, aspetta il sì: PERCORSO" ancora sul disco, di questo handoff e degli ultimi del
+    progetto (#7652)."""
+    fuori = []
+    for f in [handoff] + sorted(handoff.parent.glob("HANDOFF_*.md"), reverse=True)[:10]:
+        try:
+            testo = f.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        for v in re.findall(r"(?m)^- Cestino, aspetta il sì:[ \t]*`?([^`\n]+?)`?[ \t]*$", testo):
+            if v not in fuori and os.path.lexists(os.path.expanduser(v)):
+                fuori.append(v)
+    return fuori
+
+
 def chiudi(argv: list) -> int:
     suoi = argv[argv.index("--"):] if "--" in argv else []
     propri = argv[:argv.index("--")] if "--" in argv else list(argv)
@@ -485,6 +500,10 @@ def chiudi(argv: list) -> int:
         fatto, detto = arturo("memoria", "ricordate", "--annuncia")
         if fatto == 0:
             stampa(["DA METTERE NELLA CHIUSURA, com'è, prima della riga finale:", detto])
+        scarti = da_cestinare(Path(liberi[0]).expanduser())
+        if scarti:
+            stampa(["DOMANDA, ultima riga della chiusura: l'elenco qui sotto e \"Li metto nel Cestino? **sì**\". Un sì solo vale per "
+                    "tutto il gruppo: poi `arturo versioni cestina FILE...`.", *("- " + v for v in scarti)])
         fatto, detto = arturo("segnala", "chiedi")
         if fatto == 0:
             stampa(["DOMANDA DELLA SETTIMANA, in fondo alla chiusura: \"In questi giorni Arturo ti ha fatto perdere tempo, o c'è una "
