@@ -4,6 +4,10 @@ Una versione è uno stato consegnato e usabile. Ogni versione ha il suo tag git 
 
 Questo file parte il 30/11/2026 dagli ultimi tag; le versioni prima stanno nei tag e in `NOVITA.md`.
 
+## v0.2.53 · 25/12/2026
+Chi mantiene Arturo legge nell'email anche il testo che una persona aggiunge a una segnalazione già partita; nome, email e dati tecnici restano sul server. In `/inizio` ogni cosa da fare ha un numero solo, quello del todo. Arturo cerca le note anche nella cartella scelta dalla persona, e `/fine` scrive lo stato sul progetto giusto.
+Dove: plugin firmato, tag v0.2.53 · server server-3b271b9a5177 · grafica ferma alla v0.2.40
+
 ## v0.2.52 · 24/12/2026
 Chi mantiene Arturo legge titolo e testo di una segnalazione dentro l'email che riceve; nome, email e dati tecnici restano sul server. Una segnalazione ritirata gli arriva la mattina dopo fra le copie da cancellare. La pagina sulla privacy lo dice.
 Dove: plugin firmato, tag v0.2.52 · server server-7a767f60e02b · grafica ferma alla v0.2.40

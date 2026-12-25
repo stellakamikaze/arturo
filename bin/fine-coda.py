@@ -251,6 +251,19 @@ def git(*a, timeout=120):
     return run(["git", "-C", str(CL), *a], timeout, env=ENV_GIT)
 
 
+def identita_di_riserva():
+    """Senza un nome e un'email di git il commit della config falliva a ogni /fine, i file restavano non salvati e gli
+    aggiornamenti si fermavano lì (24/12/2026, #7749). Come bin/aggiorna-applica.sh: l'identità scelta in /setup, poi
+    quella di Arturo, solo per questo processo e i suoi figli."""
+    if all(git("var", v)[0] == 0 for v in ("GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT")):
+        return
+    scelta = {k: run(["git", "config", "--file", str(CL / "arturo" / "git-identita"), f"user.{k}"], 30)[1].strip()
+              for k in ("name", "email")}
+    for ruolo in ("AUTHOR", "COMMITTER"):
+        os.environ[f"GIT_{ruolo}_NAME"] = scelta["name"] or "Arturo"
+        os.environ[f"GIT_{ruolo}_EMAIL"] = scelta["email"] or "arturo@localhost"
+
+
 def ultima(*testi):
     righe = [r.strip() for t in testi for r in (t or "").splitlines() if r.strip()]
     return righe[-1][:160] if righe else "nessun messaggio"
@@ -1079,6 +1092,7 @@ def coda(a, ap, suoi):
         esiti.append("segreti: nessuno nello stage")
 
     # 9. commit: la memoria a parte, così si annulla da sola
+    identita_di_riserva()
     trailer = "".join(f"\n{t}" for t in a.trailer)
     # Un log o una cache di Melchior messi in stage dall'aggancio non sono memoria applicata: vanno nel sync.
     memoria = [p for p in staged if p.startswith("data/memory/") and not escluso(p)]
