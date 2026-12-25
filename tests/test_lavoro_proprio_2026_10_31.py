@@ -285,6 +285,21 @@ def test_lp03(repo: Path) -> int:
             ("w dopo un indirizzo /re/", "sed -n '/x/w out.txt' f.txt", "ask"),
             ("w dopo un indirizzo numerico", "sed '1w out.txt' f.txt", "ask"),
             ("w dentro bash -c", "bash -c \"sed -n 'w /tmp/out' a.md\"", "ask"),
+            # Segnalazione n. 166 (25/12/2026): la -W del programma dopo sed, dentro xargs sh -c.
+            ("-W di pdftoppm dopo sed in xargs sh -c", "ls *.pdf | xargs -I{} sh -c 'n=$(echo {} | sed \"s/a.pdf//\"); "
+             "pdftoppm -r 110 -W 800 -png {} pp_$n'", "silent"),
+            ("-w di un programma dopo sed in bash -c", "bash -c 'sed -n 1,5p a.md; fold -w 80 a.md'", "silent"),
+            ("-w dopo sed su un'altra riga", "bash -c 'sed -n 1,5p a.md\nfold -w 80 a.md'", "silent"),
+            ("w di sed in xargs sh -c", "ls | xargs -I{} sh -c 'echo {}; sed -n \"w /tmp/out\" {}'", "ask"),
+            ("w dopo ; nello script di sed in sh -c", "sh -c 'sed -n \"p;w /tmp/out\" a.md'", "ask"),
+            ("w di sed in una $( ) di sh -c", "sh -c 'n=$(sed -n \"w /tmp/out\" a.md); echo $n'", "ask"),
+            ("w di sed dopo then in sh -c", "sh -c 'if true; then sed -n \"w /tmp/out\" a.md; fi'", "ask"),
+            ("w di sed lanciato da xargs", "ls | xargs sed -n 'p;w /tmp/out'", "ask"),
+            ("w di sed lanciato da xargs, col nome sed nel file", "ls | xargs sed -n 'p;w /tmp/sed out'", "ask"),
+            ("w di sed via ssh", "ssh host \"sed -n 'w /tmp/out' a.md\"", "ask"),
+            ("w di sed via ssh senza virgolette esterne", "ssh host sed -n 'p;w /tmp/out' a.md", "ask"),
+            ("w di sed in una shell dentro ssh", "ssh host \"bash -c 'ls; sed -n \\\"w /tmp/out\\\" a.md'\"", "ask"),
+            ("w di sed con eval", "eval \"sed -n 'w /tmp/out' a.md\"", "ask"),
         ]
         return verifica("LP03", casi, lambda c: hook(repo, "block-dangerous.py", c, progetto, home, temp))
 
