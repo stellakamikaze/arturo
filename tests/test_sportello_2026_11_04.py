@@ -20,6 +20,8 @@ SP09 le liste scritte due volte coincidono: voci del pacchetto, origini e stati 
      bin/telemetria.py e server/logica.js.
 SP10 il codice di lettura (27/11/2026, #6770, rilievo S12): stato e controllo in background leggono col codice di
      lettura, mai col codice intero; si ricava come in server/logica.js (lo stesso vettore di V70).
+SP13 il limite del server, dieci richieste al minuto (#7819, 25/12/2026): stato legge dalla più nuova, salta quelle
+     chiuse e si ferma a otto, così un seguito subito dopo parte; un 429 dice di riprovare fra un minuto.
 SP12 revisione del 13/12/2026 (#7523, T01): escono DB_PASSWORD=, dbPassword:, le cartelle sotto la home, il progetto in
      data/handoffs e in projects, un documento tutto maiuscolo; restano ~/.claude, CLAUDE.md e i file di Arturo;
      ripulire due volte non cambia niente; la versione è quella di Arturo, non un tag v* del repository della persona.
@@ -57,6 +59,7 @@ class Server:
     def __init__(self):
         self.richieste = []
         self.giu = False
+        self.massimo = 0  # come LIMITE_MODULI: oltre questo numero di richieste risponde 429; 0 = senza limite
         fuori = self
 
         class Gestore(http.server.BaseHTTPRequestHandler):
@@ -75,8 +78,13 @@ class Server:
                                         "codice": self.headers.get("x-arturo-codice", "")})
                 return corpo
 
+            def _oltre(self):
+                return bool(fuori.massimo) and len(fuori.richieste) > fuori.massimo
+
             def do_GET(self):  # noqa: N802
                 self._registra()
+                if self._oltre():
+                    return self._rispondi(429, {"errore": "troppe richieste"})
                 if self.path == f"/v1/contributi/{NUMERO}" and self.headers.get("x-arturo-codice") in (CODICE, LETTURA):
                     return self._rispondi(200, {"numero": NUMERO, "stato": "serve-info", "risposta": "Su quale cartella succede?",
                                                 "versione_fix": "", "aggiornata": "2026-11-05T09:00:00Z", "seguiti": 0})
@@ -84,6 +92,8 @@ class Server:
 
             def do_POST(self):  # noqa: N802
                 self._registra()
+                if self._oltre():
+                    return self._rispondi(429, {"errore": "troppe richieste"})
                 if self.path == "/v1/segnalazioni":
                     return self._rispondi(201, {"numero": NUMERO, "email": True, "codice": CODICE})
                 if self.path.startswith(f"/v1/contributi/{NUMERO}/") and self.headers.get("x-arturo-codice") == CODICE:
@@ -388,6 +398,42 @@ PULITI = ("~/.claude/hooks/hub.py riga 3", "il file CLAUDE.md", "bypass: 3", "ma
           "~/Library/Application Support/Claude/config.json")
 
 
+def test_sp13(repo: Path) -> None:
+    server = Server()
+    lab = Lab(repo, server)
+    copie = lab.claude / "data" / "segnalazioni"
+    copie.mkdir(parents=True)
+    for n in range(1, 16):
+        (copie / f"2026-11-{n:02d}_100000_problema.md").write_text(
+            f"# [problema] Caso {n}\n\nData: 2026-11-{n:02d} 10:00\nCanale: arturo\n"
+            f"Esito: arrivata a chi mantiene Arturo: è la segnalazione n. {n}\nPacchetto: nessuno\n\nTesto.", encoding="utf-8")
+    (copie / "ricevute.json").write_text(json.dumps({str(n): CODICE for n in range(1, 16)}), encoding="utf-8")
+    (lab.claude / "cache").mkdir()
+    (lab.claude / "cache" / "sportello.json").write_text(json.dumps(
+        {"15": {"stato": "chiusa", "risposta": "Corretta ieri.", "versione_fix": "", "aggiornata": "a", "vista": ""},
+         "1": {"stato": "in-lavoro", "risposta": "", "versione_fix": "", "aggiornata": "b", "vista": "b"}}), encoding="utf-8")
+    server.massimo = 10
+    r = lab.arturo("segnala", "stato")
+    lette = [int(x["percorso"].rsplit("/", 1)[-1]) for x in server.richieste]
+    assert lette == list(range(14, 6, -1)), f"SP13 stato non legge le otto più nuove ancora aperte: {lette}"
+    assert "Corretta ieri." in r.stdout and "Su quale cartella succede?" in r.stdout and "poche richieste" in r.stdout, \
+        f"SP13 stato perde una risposta o non dice che si è fermato: {r.stdout[-400:]!r}"
+    noti = json.loads((lab.claude / "cache" / "sportello.json").read_text(encoding="utf-8"))
+    assert noti["15"]["vista"] == "a", "SP13 una risposta chiusa e mostrata resta da vedere"
+    aggiunta = lab.bozza("Succede ancora.", "aggiunta.md")
+    impronta = lab.arturo("segnala", "seguito", str(NUMERO), "--file", str(aggiunta)).stdout.rsplit("--conferma ", 1)[-1].split()[0]
+    r = lab.arturo("segnala", "seguito", str(NUMERO), "--file", str(aggiunta), "--conferma", impronta)
+    assert r.returncode == 0, f"SP13 il seguito subito dopo stato non parte: {r.stderr!r}"
+    server.massimo = 1
+    for comando in (("seguito", str(NUMERO), "--file", str(aggiunta), "--conferma", impronta), ("ritira", str(NUMERO), "--conferma")):
+        r = lab.arturo("segnala", *comando)
+        assert r.returncode == 1 and "Riprova fra un minuto" in r.stderr and "429" not in r.stderr, \
+            f"SP13 {comando[0]} non spiega il limite: {r.returncode} {r.stderr!r}"
+    prima = len(server.richieste)
+    r = lab.arturo("segnala", "stato")
+    assert len(server.richieste) == prima + 1 and "poche richieste" in r.stdout, f"SP13 stato insiste dopo un 429: {r.stdout[-300:]!r}"
+
+
 def test_sp12(repo: Path) -> None:
     lab = Lab(repo)
     errore = lab.bozza("\n".join(x for x, _ in SPORCHI), "errore.txt")
@@ -420,7 +466,7 @@ def test_sp12(repo: Path) -> None:
 
 TESTS = {"SP01": test_sp01, "SP02": test_sp02, "SP03": test_sp03, "SP04": test_sp04, "SP05": test_sp05,
          "SP06": test_sp06, "SP07": test_sp07, "SP08": test_sp08, "SP09": test_sp09, "SP10": test_sp10, "SP11": test_sp11,
-         "SP12": test_sp12}
+         "SP12": test_sp12, "SP13": test_sp13}
 
 
 def main() -> int:

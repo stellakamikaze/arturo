@@ -13,6 +13,26 @@ modo di lavorare.
 
 ---
 
+## 2026-12-25 — Una conferma in meno mentre dormi
+
+**Cosa cambia**: se un comando usa `sed`, che sostituisce parole in un testo, e subito dopo un altro programma con
+l'opzione `-W` o `-w`, Arturo non chiede più conferma. Prima prendeva quella lettera, per esempio la larghezza di
+un'immagine, per l'ordine di scrivere su un file, e un lavoro lasciato di notte restava fermo fino al mattino
+(segnalazione n. 166).
+
+**Il principio**: una conferma ha senso solo se c'è qualcosa da decidere.
+
+**Da sapere**: quando `sed` scrive davvero su un file, Arturo chiede come prima. Ora se ne accorge anche in un caso che gli
+sfuggiva, dentro una sostituzione `$( )`.
+
+## 2026-12-25 — Dopo "a che punto è?" puoi aggiungere subito un dettaglio
+
+**Cosa cambia**: se chiedevi lo stato delle tue segnalazioni e subito dopo aggiungevi un dettaglio, l'aggiunta non partiva e
+leggevi solo "il server risponde 429". Ora Arturo chiede al server solo le segnalazioni ancora aperte, al massimo otto, e
+l'aggiunta parte. Se le richieste sono comunque troppe, ti dice di riprovare fra un minuto.
+
+**A chi serve**: a chi ha mandato molte segnalazioni con `/segnala`.
+
 ## 2026-12-25 — Lo storico delle chat legge anche le esportazioni di oggi
 
 **Cosa cambia**: se in `/setup` porti le chat che avevi già su ChatGPT, Claude o Gemini, Arturo legge i formati con cui
