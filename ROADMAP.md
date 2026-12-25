@@ -126,7 +126,7 @@ La Scoperta legge anche l'indice delle tue chat, se l'hai fatto con `/setup`: un
 
 ### Arturo parte da quello che hai già fatto con l'IA {#storico}
 
-Stato: in prova. `arturo storico`, la fase 2a di `/setup` e il testo nuovo della privacy, approvato il 15/11, sono usciti nella 0.2.16. Mancano ancora la prova su un'esportazione vera e la verifica dei percorsi delle impostazioni nei tre servizi.
+Stato: in prova. `arturo storico`, la fase 2a di `/setup` e il testo nuovo della privacy, approvato il 15/11, sono usciti nella 0.2.16. Il 25/12 i percorsi delle impostazioni sono stati confrontati con le guide ufficiali dei tre servizi, e lo script legge anche le esportazioni divise in più file. Manca ancora la prova su un'esportazione vera.
 
 Strato: Ingresso, con la Memoria.
 
