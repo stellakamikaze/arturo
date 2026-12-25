@@ -137,8 +137,14 @@ def ve06(m, d):
         m.cestino_unix = lambda _f: [sys.executable, "-c", "pass"]
         assert "è ancora lì" in frase(m.cestina, f), "un comando che non fa niente passa per fatto"
         m.cestino_unix = vero
-    piattaforma, trova, c_e = sys.platform, m.shutil.which, m.os.path.exists
+    piattaforma, trova, c_e, vero = sys.platform, m.shutil.which, m.os.path.exists, m.subprocess
     try:
+        # Windows, imitato ovunque: PowerShell che fallisce, o che dice sì e lascia il file, non passa per fatto.
+        sys.platform = "win32"
+        for esito, atteso in ((1, "non è andato nel Cestino"), (0, "è ancora lì")):
+            m.subprocess = type("Finto", (), {"run": staticmethod(lambda c, esito=esito, **_: subprocess.CompletedProcess(c, esito, "", ""))})
+            assert atteso in frase(m.cestina, f) and f.exists(), f"Windows, uscita {esito}: passa per fatto"
+        m.subprocess = vero
         sys.platform = "linux"
         for ha, atteso in (({"gio", "trash-put"}, ["gio", "trash", "--", "x"]), ({"trash-put"}, ["trash-put", "--", "x"]), (set(), None)):
             m.shutil.which = lambda n, ha=ha: n if n in ha else None
@@ -147,7 +153,7 @@ def ve06(m, d):
         m.os.path.exists = lambda _p: False
         assert m.cestino_unix("x")[0].endswith("osascript") and m.cestino_unix("x")[-1] == "x"
     finally:
-        sys.platform, m.shutil.which, m.os.path.exists = piattaforma, trova, c_e
+        sys.platform, m.shutil.which, m.os.path.exists, m.subprocess = piattaforma, trova, c_e, vero
 
 
 def ve07(m, d):
