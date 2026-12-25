@@ -13,6 +13,20 @@ modo di lavorare.
 
 ---
 
+## 2026-12-25 — Le tue chat e le tue catture dello schermo restano chiuse
+
+**Cosa cambia**: se chiedi ad Arturo un elenco di file da buttare, guarda nome, data e peso, e non apre le immagini. Prima
+poteva aprire anche la cattura di una chat privata e riportarne le parole in un testo (segnalazione n. 165). Ora chat, posta
+e catture si aprono solo se lo chiedi tu, o con un comando che le legge, come `/monitor`. Se Arturo si trova davanti a una
+cosa privata che non gli hai chiesto di leggere, si ferma e te lo dice.
+
+**Il principio**: quello che Claude legge passa dai server di Anthropic. Per le cose private la scelta è tua.
+
+**A chi serve**: a tutti, e soprattutto a chi lascia un lavoro da fare mentre non c'è.
+
+**Da sapere**: è un'istruzione che Claude segue, non un blocco. Se vedi che apre lo stesso una cosa privata, scrivi
+`/segnala`.
+
 ## 2026-12-25 — Se usi ancora la vecchia cartella di Claude Code, Arturo te lo dice
 
 **Cosa cambia**: chi teneva Arturo in una cartella a parte e poi è passato a quella normale, `~/.claude`, poteva restare
