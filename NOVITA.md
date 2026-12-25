@@ -13,6 +13,18 @@ modo di lavorare.
 
 ---
 
+## 2026-12-25 — Prima di eliminare un controllo automatico di GitHub, Claude chiede
+
+**Cosa cambia**: GitHub tiene per ogni controllo automatico di un progetto (Actions) una pagina con l'esito e i messaggi.
+Claude poteva eliminarla senza chiedere. Ora si ferma e aspetta il tuo sì. Guardare i controlli resta libero.
+
+**Il principio**: ciò che non si può recuperare si elimina solo con un sì. Con la pagina sparisce anche la prova di cosa
+non aveva funzionato.
+
+**A chi serve**: a chi usa Claude su un progetto con le automazioni di GitHub accese.
+
+**Da sapere**: vale per il comando `gh run delete`. Rilanciare un controllo chiedeva già conferma.
+
 ## 2026-12-25 — Se chiedi un consiglio, Arturo ti spiega anche il perché
 
 **Cosa cambia**: alle domande Arturo rispondeva troppo in breve, perché usava lo stesso limite di righe dei messaggi di

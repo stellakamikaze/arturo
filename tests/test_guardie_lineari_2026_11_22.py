@@ -223,7 +223,9 @@ def test_lg03(repo: Path) -> None:
 # --- LG04 ---
 VECCHIE_GH = {
     "eliminazione di un repository GitHub via GraphQL": r'\bgh\s+api\b[^|]*\bdeleteRepository\b',
-    "esposizione token / logout gh": r'\bgh\s+auth\s+status\b[^|;&\n]*\s(?:--show-token\b|-[a-zA-Z]*t\b)',
+    # Lo stesso motivo ha due regole: la prima non è stata riscritta, e i pezzi qui sotto non la fanno scattare.
+    "esposizione token / logout gh": (r'\bgh\s+auth\s+(token|logout)\b',
+                                      r'\bgh\s+auth\s+status\b[^|;&\n]*\s(?:--show-token\b|-[a-zA-Z]*t\b)'),
     "chiamata API GitHub mutante (DELETE/PUT/PATCH)": r'\bgh\s+api\b[^|]*(-X|--method)\s*=?\s*(DELETE|PUT|PATCH)\b',
     "cambio di visibilità di un repository": r'\bgh\s+repo\s+edit\b[^|;&\n]*--visibility\b',
     "creazione di un repository pubblico": r'\bgh\s+repo\s+create\b[^|;&\n]*--public\b',
@@ -251,10 +253,6 @@ def test_lg04(repo: Path) -> None:
             vecchie = vecchie if isinstance(vecchie, tuple) else (vecchie,)
             atteso = any(re.search(v, s, re.IGNORECASE) for v in vecchie)
             trovato = any(re.search(p, s, re.IGNORECASE) for p in nuove[motivo])
-            if motivo == "esposizione token / logout gh":
-                # Lo stesso motivo ha anche `gh auth token|logout`, che la riscrittura non tocca.
-                trovato = bool(re.search(gh._dopo(r'gh\s+auth\s+status') + r'\s(?:--show-token\b|-[a-zA-Z]*t\b)', s,
-                                         re.IGNORECASE))
             assert trovato == atteso, f"LG04 {s!r}: la regola {motivo!r} dà {trovato}, non {atteso}"
     assert tratti >= 300, f"LG04 solo {tratti} tratti verso api.github.com"
 
