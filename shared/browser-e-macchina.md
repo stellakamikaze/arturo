@@ -39,8 +39,10 @@ nel Chrome giusto.
 Con più Chrome collegati, o dopo un account sbagliato, lancia `arturo browser`: è la mappa dei profili che la
 persona ha già confermato, e dice da quale Chrome cominciare. L'account lo controlli lo stesso, ogni volta.
 Quando trovi il Chrome giusto e la mappa non lo dice, chiedi una volta se ricordarlo. Scrivi solo dopo il suo
-sì: `arturo browser ricorda "Lavoro" --dominio lavoro.it --per "fogli e Drive"`, col nome del profilo e il
-dominio dell'account, mai l'indirizzo intero (proposta n. 75).
+sì: `arturo browser ricorda "Lavoro" --dominio lavoro.it --per "fogli e Drive" --device ID`, col nome del
+profilo e il dominio dell'account, mai l'indirizzo intero (proposta n. 75). `ID` è il `deviceId` che
+`list_connected_browsers` dà per quel Chrome: la volta dopo provi quello per primo. Può cambiare fra una
+sessione e l'altra: se non c'è più, cerca l'account negli altri e riscrivi la riga.
 
 Prima della prima scrittura su un sito con più account o più spazi (canali YouTube, spazi di lavoro,
 profili), apri il menu dell'account e confronta il nome con quello atteso. Una pagina quasi vuota,
