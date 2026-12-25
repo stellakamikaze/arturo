@@ -345,7 +345,7 @@ def casi(repo: Path, tmp: Path, pacchetto: Path, solo: str | None, rossi: list) 
         regole = {f: (repo / f).read_text(encoding="utf-8") for f in
                   ("shared/metodo.md", "shared/setup-claude-md.md")}
         regole = {f: " ".join(x.split()) for f, x in regole.items()}
-        if any(eccezione not in testo or "cerca un'altra via" not in testo for testo in regole.values()):
+        if any(eccezione not in testo or "cerca un'altra via" not in testo.lower() for testo in regole.values()):
             rossi.append(f"IP19 regola del passo bloccato diversa: {[f for f, x in regole.items() if eccezione not in x]}")
         # Lo stile Conciso rimanda al metodo e non ne tiene una copia (revisione del 4/12/2026, doppione 6).
         conciso = " ".join((repo / "output-styles" / "conciso.md").read_text(encoding="utf-8").split())

@@ -323,7 +323,7 @@ def test_tp21(repo: Path) -> None:
     # (clone) tengono la lingua del campo language.
     metodo = read(repo / "shared" / "metodo.md")
     regola = next((r for r in read(repo / "shared" / "setup-claude-md.md").splitlines() if r.startswith("3. la forma delle risposte")), "")
-    assert "non cambiano la lingua della risposta" in metodo, "TP21 il metodo non tiene la lingua dopo un avviso in inglese"
+    assert "gli avvisi di sistema di Claude Code non cambiano la lingua" in metodo, "TP21 il metodo non tiene la lingua dopo un avviso in inglese"
     assert "anche dopo un avviso di sistema in inglese" in regola, \
         "TP21 la regola 3 di /setup non tiene la lingua dopo un avviso in inglese"
 
@@ -338,8 +338,10 @@ def test_tp22(repo: Path) -> None:
     # 11/12/2026 (#7479): "in italiano" fisso portava all'italiano anche chi scrive in inglese.
     assert "nella lingua in cui ti scrive (di solito l'italiano)" in testo, \
         "TP22 settings.json non sostituisce l'avviso inglese di Claude Code, o impone una lingua"
-    for rel in ("shared/metodo.md", "hooks/inject-now.py", "hooks/session-start.sh"):
-        assert "nella lingua in cui ti" in read(repo / rel), f"TP22 l'avviso inglese: {rel} non segue la lingua della persona"
+    # 25/12/2026 (#6331): il metodo lo dice con parole misurate su Sonnet, che col testo di prima seguiva il campo language.
+    for rel, frase in (("shared/metodo.md", "nella lingua dell'ultimo messaggio della persona"),
+                       ("hooks/inject-now.py", "nella lingua in cui ti"), ("hooks/session-start.sh", "nella lingua in cui ti")):
+        assert frase in read(repo / rel), f"TP22 l'avviso inglese: {rel} non segue la lingua della persona"
     assert "chiedi quale vuole per le risposte" in read(repo / "commands" / "setup.md"), \
         "TP22 l'avviso inglese: /setup non chiede la lingua a chi scrive in un'altra"
 
