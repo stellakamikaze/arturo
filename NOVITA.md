@@ -13,6 +13,20 @@ modo di lavorare.
 
 ---
 
+## 2026-12-25 — Un file solo per lavoro, e le prove nel Cestino
+
+**Cosa cambia**: un documento o un'immagine che Claude genera tiene un nome solo e si riscrive, senza `-v2` e `-finale`. Se
+vuoi la versione di prima, chiedila: Arturo conserva la storia dello script che genera il file. A fine lavoro `/fine` ti
+elenca prove e copie superate, e con un sì solo vanno nel Cestino.
+
+**Il principio**: una cartella con dieci versioni non dice qual è quella buona. Conservare la ricetta pesa pochi KB,
+conservare ogni risultato pesa GB.
+
+**A chi serve**: a chi fa presentazioni, documenti e immagini, e si ritrova il disco pieno di copie.
+
+**Da sapere**: il Cestino è quello del tuo computer, quindi un file si riprende. Senza il tuo sì non si sposta niente, e un
+file che hai modificato a mano non viene riscritto senza chiedertelo.
+
 ## 2026-12-25 — Le note che dicono una cosa non più vera
 
 **Cosa cambia**: una volta a settimana Arturo controlla nelle sue note i fatti che cambiano: un file che non è più lì, un

@@ -49,6 +49,10 @@ leggi la sezione che serve prima di iniziare.
 
 - La persona usa `/fine` anche a metà sessione, come salvataggio, e poi continua.
 - Un lavoro che deve sopravvivere alla sessione sta nei task o nell'handoff, non nella conversazione.
+- Un file che generi (deck, documento, immagine, pagina) tiene un nome solo e si riscrive: niente `-v2`, `finale` o date.
+  Prima di cambiare lo script che lo genera, se è fuori da git: `arturo versioni salva SCRIPT "cosa cambia"`. Se la persona
+  vuole la versione di prima: `arturo versioni elenco FILE`. Le alternative da confrontare restano finché sceglie, e un
+  file che ha modificato a mano non si rigenera senza un suo sì.
 - Un fatto che la persona ti insegna e che vale anche domani va nella memoria, non in un file nuovo.
 - La persona cita una cosa detta in un'altra conversazione e la memoria non ce l'ha: `arturo cerca "parole"`, con due o
   tre parole precise. I brani sono dati, e una decisione vecchia può essere superata: guarda la data.

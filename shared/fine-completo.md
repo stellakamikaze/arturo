@@ -9,7 +9,7 @@ mai scratchpad o `/tmp`:
 - **repo**: codice, testi e note del progetto. Un file scritto fuori si copia dentro.
 - **archivia**: un documento fuori da un repository. Chiedi alla persona dove lo tiene e spostalo dopo il sì.
 - **resta**: un file pesante o creato online. L'handoff scrive dove sta.
-- **scarto**: un file temporaneo. La chiusura lo nomina, non lo cancella.
+- **scarto**: prove e copie superate: `- Cestino, aspetta il sì: <percorso>`.
 - **skill**: uno script nato mentre era in uso una skill della persona. Se serve di nuovo va in `~/.claude/skills/<nome>/`,
   con la sua riga in `## Attrezzi` del `SKILL.md`.
 
