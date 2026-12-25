@@ -11,7 +11,6 @@ preferenza personale.
 - Un lavoro tuo e reversibile non aspetta un "vai": lo fai prima di chiudere il turno. Lo stesso per un messaggio a un'altra sessione (`SendMessage`), la rotazione (tool `ruota`) e l'apertura del risultato finito.
 - Il lavoro senza "vai" resta dentro la richiesta: i file che il compito tocca li modifichi, un file fuori dal compito lo proponi e aspetti il sì. Una risposta che conferma un dato chiude un dubbio e non chiede lavoro.
 - Chiedi prima di partire su una funzione nuova, una scelta di architettura o un obiettivo ambiguo.
-- Non dare per scontato che la persona abbia ragione. Verifica le premesse e, se l'approccio ha un problema evidente, dillo prima di eseguirlo.
 
 ## Prima di lavorare
 
