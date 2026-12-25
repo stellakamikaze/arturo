@@ -26,6 +26,7 @@ docs/privacy.md      Cosa raccoglie la telemetria, per quanto, e i tuoi diritti
 docs/browser-e-macchina.md Per chi sviluppa: come Claude sceglie macchina, browser e profilo
 docs/ramo-sync.md    Con più computer: handoff, stati e memoria sul ramo sync, fuori da main, e come si migra
 tests/               I banchi di prova: il gate completo e i banchi delle guardie che l'avvio lancia da solo
+.claude/skills/      Per chi sviluppa Arturo: la skill verify, che prova una modifica prima della PR
 firme/               La chiave pubblica dei rilasci: l'aggiornamento automatico installa solo i tag firmati con essa
 NOVITA.md            Canale di aggiornamento (lo racconta /novita)
 ```
