@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PR01-PR07: arturo profili avvisa quando una config di Claude Code usa file di un'altra config (2/12/2026, #7120).
+"""PR01-PR09: arturo profili avvisa quando una config di Claude Code usa file di un'altra config (2/12/2026, #7120).
 
 Ogni caso costruisce una HOME finta con la config predefinita (~/.claude, con projects/ e settings.json, e
 ~/.claude.json nella home come la crea Claude Code) e una seconda config "azienda" puntata da CLAUDE_CONFIG_DIR.
@@ -13,6 +13,10 @@ PR04 un percorso in arturo/collegamenti-ammessi.txt, scritto con ~, toglie l'avv
 PR05 un collegamento in fondo a skills/ e uno su data/ intera: tutti e due trovati, data/memory non due volte.
 PR06 controlla con argomenti sbagliati esce 2.
 PR07 il repository: session-start.sh chiama profili.py riga e bin/arturo ha il comando profili.
+PR08 (25/12/2026, #7821) la vecchia CLAUDE_CONFIG_DIR rimasta dopo il passaggio a ~/.claude: riga dice quale
+     cartella è in uso e dove sta la variabile (file di avvio del terminale o env dei settings), senza il testo
+     della riga, e una volta sola. Una sessione senza persona non consuma la volta.
+PR09 la stessa riga tace con un profilo, senza Arturo in ~/.claude, e se la variabile indica ~/.claude.
 
 --avvelena fa girare una copia dello script dove nessuna cartella è riconosciuta come config: PR02 deve
 diventare rosso. Esce 0 se il veleno attacca.
@@ -49,10 +53,11 @@ class Scena:
         (self.azienda / ".claude.json").write_text("{}\n", encoding="utf-8")
         (self.home / ".claude.json").write_text("{}\n", encoding="utf-8")
 
-    def lancia(self, *args: str) -> subprocess.CompletedProcess:
-        env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_CONFIG_DIR",)}
+    def lancia(self, *args: str, **altre: str) -> subprocess.CompletedProcess:
+        env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_CONFIG_DIR", "CLAUDE_CODE_ENTRYPOINT")}
         env.update(HOME=str(self.home), USERPROFILE=str(self.home), CLAUDE_CONFIG_DIR=str(self.azienda),
                    PYTHONIOENCODING="utf-8")
+        env.update(altre)
         return subprocess.run([sys.executable, "-B", str(self.script), *args], capture_output=True, text=True,
                               encoding="utf-8", env=env, timeout=60)
 
@@ -137,7 +142,49 @@ def pr07(s: Scena, repo: Path) -> None:
         "PR07 bin/arturo senza il comando profili"
 
 
-TESTS = {"PR01": pr01, "PR02": pr02, "PR03": pr03, "PR04": pr04, "PR05": pr05, "PR06": pr06, "PR07": pr07}
+def passata(s: Scena) -> None:
+    """Arturo è anche in ~/.claude: la persona ci è passata."""
+    (s.personale / "data" / "setup-fatto").write_text("2026-12-24\n", encoding="utf-8")
+
+
+def pr08(s: Scena, repo: Path) -> None:
+    passata(s)
+    (s.home / ".zshrc").write_text(
+        "# export CLAUDE_CONFIG_DIR=~/.claude-prima\nunset CLAUDE_CONFIG_DIR\nexport CHIAVE=segretissima "
+        "CLAUDE_CONFIG_DIR=~/.claude-azienda\n", encoding="utf-8")
+    pesce = s.home / ".config" / "fish"
+    pesce.mkdir(parents=True)
+    (pesce / "config.fish").write_text("set -gx CLAUDE_CONFIG_DIR ~/.claude-azienda\n", encoding="utf-8")
+    (s.personale / "settings.json").write_text(
+        json.dumps({"env": {"CLAUDE_CONFIG_DIR": str(s.azienda)}}), encoding="utf-8")
+    r = s.lancia("riga", CLAUDE_CODE_ENTRYPOINT="sdk-cli")
+    assert r.returncode == 0 and not r.stdout.strip(), f"PR08 l'avviso esce dove nessuno lo legge: {r.stdout!r}"
+    r = s.lancia("riga")
+    assert r.returncode == 0 and r.stdout.startswith("CONFIG VECCHIA:") and "~/.claude-azienda" in r.stdout, \
+        f"PR08 la config vecchia resta in uso e l'avvio non lo dice: {r.stdout!r} {r.stderr[-300:]}"
+    for posto in ("~/.zshrc alla riga 3", "~/.config/fish/config.fish alla riga 1", "~/.claude/settings.json alla voce env"):
+        assert posto in r.stdout, f"PR08 manca dove sta la variabile, {posto}: {r.stdout!r}"
+    assert "alla riga 1;" not in r.stdout.split("config.fish")[0] and "alla riga 2" not in r.stdout, \
+        f"PR08 un commento o un unset contano come variabile: {r.stdout!r}"
+    assert "segretissima" not in r.stdout, f"PR08 l'avviso porta il testo del file: {r.stdout!r}"
+    r = s.lancia("riga")
+    assert not r.stdout.strip(), f"PR08 l'avviso torna a ogni avvio: {r.stdout!r}"
+
+
+def pr09(s: Scena, repo: Path) -> None:
+    r = s.lancia("riga")
+    assert not r.stdout.strip(), f"PR09 senza Arturo in ~/.claude non c'è stato un passaggio: {r.stdout!r}"
+    passata(s)
+    r = s.lancia("riga", CLAUDE_CONFIG_DIR=str(s.personale))
+    assert not r.stdout.strip(), f"PR09 la variabile indica già ~/.claude: {r.stdout!r}"
+    (s.azienda / "arturo").mkdir()
+    (s.azienda / "arturo" / "profilo.json").write_text('{"committente": "Azienda"}', encoding="utf-8")
+    r = s.lancia("riga")
+    assert not r.stdout.strip(), f"PR09 due config tenute apposta, con un profilo: {r.stdout!r}"
+
+
+TESTS = {"PR01": pr01, "PR02": pr02, "PR03": pr03, "PR04": pr04, "PR05": pr05, "PR06": pr06, "PR07": pr07,
+         "PR08": pr08, "PR09": pr09}
 
 
 def prova(script: Path, repo: Path) -> list:
