@@ -47,6 +47,28 @@
  "blogPost": [
   {
    "@type": "BlogPosting",
+   "headline": "Gli aggiornamenti arrivano anche se git non sa chi sei",
+   "datePublished": "2026-12-24",
+   "author": {
+    "@type": "Person",
+    "name": "Federico Nejrotti"
+   },
+   "url": "https://arturo.stellakamikaze.org/novita/#2026-12-24-gli-aggiornamenti-arrivano-anche-se-git-non-sa-chi-sei",
+   "inLanguage": "it"
+  },
+  {
+   "@type": "BlogPosting",
+   "headline": "Anche una copia vecchia di Arturo passa al plugin",
+   "datePublished": "2026-12-24",
+   "author": {
+    "@type": "Person",
+    "name": "Federico Nejrotti"
+   },
+   "url": "https://arturo.stellakamikaze.org/novita/#2026-12-24-anche-una-copia-vecchia-di-arturo-passa-al-plugin",
+   "inLanguage": "it"
+  },
+  {
+   "@type": "BlogPosting",
    "headline": "Anche le aggiunte a una segnalazione arrivano per email",
    "datePublished": "2026-12-24",
    "author": {
@@ -4285,6 +4307,25 @@ ul,ol{margin:0;padding:0}
 <section class="sezione" aria-labelledby="titolo">
   <div class="dentro">
     <div class="voci" id="voci">
+
+      <article class="voce" id="2026-12-24-gli-aggiornamenti-arrivano-anche-se-git-non-sa-chi-sei" aria-labelledby="t-2026-12-24-gli-aggiornamenti-arrivano-anche-se-git-non-sa-chi-sei">
+        <p class="voce__data"><time datetime="2026-12-24">24 dicembre 2026</time></p>
+        <div class="voce__corpo">
+          <h2 id="t-2026-12-24-gli-aggiornamenti-arrivano-anche-se-git-non-sa-chi-sei"><a href="#2026-12-24-gli-aggiornamenti-arrivano-anche-se-git-non-sa-chi-sei">Gli aggiornamenti arrivano anche se git non sa chi sei</a></h2>
+          <p><strong>Cosa cambia</strong>: alcune copie di Arturo in <code>~/.claude</code> erano ferme da settimane. Git vuole un nome e un'email per salvare una modifica. Se non li avevi mai scelti e avevi cambiato qualcosa, anche solo il modello in <code>settings.json</code>, ogni aggiornamento si fermava con "git si è fermato". Ora Arturo usa il nome che hai scelto in <code>/setup</code>, oppure il suo, e l'aggiornamento arriva. Lo stesso vale per il salvataggio della config in <code>/fine</code>.</p>
+          <p><strong>Il principio</strong>: un aggiornamento che non arriva deve dire perché. Se git si ferma per un altro motivo, ora la riga all'avvio lo riporta.</p>
+          <p><strong>Da sapere</strong>: lo mostrava la telemetria. Una copia dalla 0.2.13 in poi si sblocca da sola con questa versione. Una più vecchia, con modifiche non salvate, ha bisogno di un <code>/aggiorna</code> scritto a mano, una volta. I tuoi commit tengono il tuo nome.</p>
+        </div>
+      </article>
+
+      <article class="voce" id="2026-12-24-anche-una-copia-vecchia-di-arturo-passa-al-plugin" aria-labelledby="t-2026-12-24-anche-una-copia-vecchia-di-arturo-passa-al-plugin">
+        <p class="voce__data"><time datetime="2026-12-24">24 dicembre 2026</time></p>
+        <div class="voce__corpo">
+          <h2 id="t-2026-12-24-anche-una-copia-vecchia-di-arturo-passa-al-plugin"><a href="#2026-12-24-anche-una-copia-vecchia-di-arturo-passa-al-plugin">Anche una copia vecchia di Arturo passa al plugin</a></h2>
+          <p><strong>Cosa cambia</strong>: se hai ancora Arturo come copia dentro <code>~/.claude</code>, in una versione prima della 0.2.30, <code>arturo migra</code> adesso arriva in fondo. Prima installava il plugin e si fermava con un errore di Python (ImportError). Dalla 0.2.24 rimetteva da solo tutto com'era. Con una versione ancora prima il passaggio restava a metà.</p>
+          <p><strong>A chi serve</strong>: a chi non aggiorna da novembre. Non devi aggiornare prima: chiudi Claude Code e da un Terminale lancia <code>python3 ~/.claude/bin/arturo migra</code>. Per tornare indietro usa il comando che la migrazione stampa alla fine. Se la migrazione ti si era già fermata a metà, prima lancia <code>python3 ~/.claude/bin/arturo migra indietro</code>.</p>
+        </div>
+      </article>
 
       <article class="voce" id="2026-12-24-anche-le-aggiunte-a-una-segnalazione-arrivano-per-email" aria-labelledby="t-2026-12-24-anche-le-aggiunte-a-una-segnalazione-arrivano-per-email">
         <p class="voce__data"><time datetime="2026-12-24">24 dicembre 2026</time></p>
