@@ -13,6 +13,18 @@ modo di lavorare.
 
 ---
 
+## 2026-12-25 — Le note che dicono una cosa non più vera
+
+**Cosa cambia**: una volta a settimana Arturo controlla nelle sue note i fatti che cambiano: un file che non è più lì, un
+comando tolto, un todo chiuso che la nota dice ancora aperto. Se il file è solo stato spostato, dice dove. Prima una nota
+diventava vecchia solo per età.
+
+**Il principio**: una nota sbagliata fa più danno di una nota che manca, perché Claude le crede.
+
+**A chi serve**: a chi riordina le cartelle o tiene note da mesi.
+
+**Da sapere**: il controllo non cambia le note da solo. Scelte, date e prezzi non si possono verificare così, e restano a te.
+
 ## 2026-12-25 — Arturo cerca nelle conversazioni passate
 
 **Cosa cambia**: chiedi "cosa avevamo deciso sulla copertina?", e Claude può cercare le parole nelle conversazioni passate

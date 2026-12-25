@@ -37,7 +37,7 @@ telemetria, che ne conta solo il numero in fasce (docs/memoria.md, "Cosa esce da
   togli N | NOME                 archivia la nota N dell'ultimo annuncio (o per nome), senza cancellarla
   igiene [--prova] [--se-dovuta] [--json]
                                  note dormienti (mai proposte da 90 giorni), coppie quasi uguali,
-                                 link rotti; --se-dovuta gira una volta a settimana (/fine completo)
+                                 link rotti, fatti non più veri (percorsi, comandi, todo); --se-dovuta gira una volta a settimana (/fine completo)
 
 L'interruttore sta in ~/.claude/data/memoria/impostazioni.json, fuori da git. La variabile
 ARTURO_MEMORIA=1 o ARTURO_MEMORIA=0 (nell'ambiente o in "env" di settings.json) vince sul file.
@@ -938,6 +938,30 @@ def _parole_titolo(p: Path, fm) -> set:
     return set(mr.tokenize(nome + " " + str(campo(fm, "description") or "")))
 
 
+def fatti_cambiati() -> list:
+    """Le note con un percorso, un comando o un todo non più vero (bin/fatti_note.py, #7530), le più colpite prima."""
+    import fatti_note
+    casa = Path.home()
+    try:
+        chiusi = {str(t.get("id")) for t in ts.carica()[0].values() if t.get("stato") in ("fatto", "scartato")}
+    except Exception:  # noqa: BLE001 - i todo illeggibili non fermano l'igiene delle note
+        chiusi = set()
+    testo_cli = leggi(Path(os.path.realpath(__file__)).parent / "arturo")
+    comandi = set(re.findall(r'^    "([a-z]+)": \(', testo_cli.partition("\nCOMANDI = {")[2], re.M))
+    fuori = []
+    for _d, p in file_note(cartelle()):
+        testo = leggi(p)
+        fm, _ = frontmatter(testo)
+        if a_riposo(p, fm if isinstance(fm, dict) else {}):
+            continue
+        trovati = fatti_note.fatti(testo, casa, comandi, chiusi)
+        if trovati:
+            fuori.append({"nota": breve(p), "sessione": fatti_note.origine(testo), "fatti": [
+                {"riga": n, "tipo": tipo, "cosa": cosa, "forse": fatti_note.forse(cosa, casa) if tipo == "percorso" else ""}
+                for n, tipo, cosa in trovati]})
+    return sorted(fuori, key=lambda x: (-len(x["fatti"]), x["nota"]))
+
+
 def igiene(prova: bool = False) -> dict:
     from datetime import datetime, timedelta
     ora = datetime.now()
@@ -1007,7 +1031,7 @@ def igiene(prova: bool = False) -> dict:
     return {"copertura_giorni": copertura, "dormienti": dormienti, "sveglie": sveglie,
             "coppie": coppie[:MAX_COPPIE], "coppie_totali": len(coppie), "link_rotti": rotti,
             "voce_altrui": [{"nota": n, "nomi": v} for n, v in altrui], "prova": prova,
-            "precisione": precisione_richiamo(ora), "pesanti": note_pesanti()}
+            "precisione": precisione_richiamo(ora), "pesanti": note_pesanti(), "fatti": fatti_cambiati()}
 
 
 def precisione_richiamo(ora=None) -> dict | None:
@@ -1103,6 +1127,19 @@ def comando_igiene(argv: list) -> int:
             print(f"    {n} ({kib} KiB)")
         if len(e["pesanti"]) > 10:
             print(f"    e altre {len(e['pesanti']) - 10}")
+    if e["fatti"]:
+        print(f"- Note con un fatto che non risulta più: {len(e['fatti'])}. Apri la nota e controlla. Se il dubbio resta, guarda "
+              "com'è nata con `arturo cerca \"parole\" --sessione ID`. Correggi da solo un percorso spostato; "
+              "per il resto proponi alla persona: tieni, aggiorna, unisci o archivia.")
+        detto = {"percorso": "non esiste", "comando": "non è un comando di Arturo", "todo": "è chiuso, la nota lo dice aperto"}
+        for v in e["fatti"][:10]:
+            print(f"    {v['nota']}" + (f" (sessione {v['sessione']})" if v["sessione"] else ""))
+            for f in v["fatti"][:3]:
+                print(f"      riga {f['riga']}: {f['cosa']} {detto[f['tipo']]}" + (f", forse è {f['forse']}" if f["forse"] else ""))
+            if len(v["fatti"]) > 3:
+                print(f"      e altri {len(v['fatti']) - 3}")
+        if len(e["fatti"]) > 10:
+            print(f"    e altre {len(e['fatti']) - 10}: `arturo memoria igiene --prova --json`")
     if e["voce_altrui"]:
         print(f"- Note che prendono un'altra persona come modello di stile: {len(e['voce_altrui'])}. Mostrale "
               "alla persona: col suo sì togli la riga o la nota. La sua voce va in ~/.claude/personale/humanizer.md.")
