@@ -397,7 +397,7 @@ def casi(repo: Path, tmp: Path, pacchetto: Path, solo: str | None, rossi: list) 
         nel_clone = any("metodo.sh" in c for c in comandi_hook(settings.get("hooks", {})))
         if sum("hooks/metodo.sh" in c for c in avvii) != 1 or nel_clone or metodo.returncode != 0 \
                 or "# Il metodo di Arturo" not in metodo.stdout or "$ARTURO_CODICE" in metodo.stdout \
-                or f"{visto}/shared/lavori-lunghi.md" not in metodo.stdout or len(metodo.stdout) > 9000:
+                or f"{visto}/shared/metodo-casi.md" not in metodo.stdout or len(metodo.stdout) > 9000:
             rossi.append(f"IP09 metodo all'avvio: {sum('hooks/metodo.sh' in c for c in avvii)} hook, nel clone "
                          f"{nel_clone}, {len(metodo.stdout)} caratteri, {metodo.stdout[:80]!r}")
 
