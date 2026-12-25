@@ -10,8 +10,8 @@
 //   POST /v1/sito          un download dal sito (/api/sito): il comando copiato o il repository aperto
 //   POST /v1/iscritti       un'email per gli aggiornamenti di Arturo (14/12/2026, #7547), col codice creato dal computer
 //                          della persona nell'header x-arturo-codice. POST /v1/iscritti/togli la cancella
-//   POST /v1/iscritti/sito  il modulo della landing (25/12/2026, #7673): la stessa riga, con un codice creato qui e subito
-//                          dimenticato. Ci si toglie dal link in fondo a un'email
+//   POST /v1/iscritti/sito  il modulo della landing (25/12/2026, #7673): la stessa riga, con un codice che si ricava
+//                          dall'indirizzo e non arriva a nessuno. Ci si toglie dal link in fondo a un'email
 //   GET  /v1/iscritti/conferma  la pagina del link ricevuto per email (23/12/2026, #7780): il suo pulsante, in POST, conferma
 //   POST /v1/persona        il nome e l'email che la persona lega alla sua installazione (22/12/2026, #7749), dopo un sì
 //                          suo. POST /v1/persona/togli li cancella, e lo fa anche /v1/dimentica
