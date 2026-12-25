@@ -1343,9 +1343,24 @@ def _sed_scrive(command: str) -> bool:
             script = _senza_corpi_sed(" ".join(toks[i + 1:]))
             if _SED_SCRIPT_W.search(script) or _SED_FLAG_W.search(script) or _SED_ADDR_W.search(script):
                 return True
-        if binario in _SHELLS | {"ssh", "eval", "xargs"} and SED_WRITE_RE.search(" ".join(toks)):
+        if binario in _SHELLS | {"ssh", "eval", "xargs"} and any(SED_WRITE_RE.search(t) for t in _pezzi_sed(toks)):
             return True
     return False
+
+
+def _pezzi_sed(toks: list) -> list:
+    """I pezzi di un comando annidato dove cercare il `w` di sed (segnalazione n. 166, 25/12/2026).
+
+    In `xargs sh -c 'n=$(… | sed "s/x//"); pdftoppm -W 800 …'` la `-W` è del programma dopo il `;`, non di sed.
+    Lo script tra virgolette si divide nei suoi comandi, che rispettano le virgolette: `sed "p;w f"` resta intero.
+    Dopo un `sed` scritto fuori dalle virgolette (`xargs sed -n 'p;w f'`) le parole sono sue, e non si dividono."""
+    fuori, pezzi = [], []
+    for i, tok in enumerate(toks):
+        if re.search(r"\bsed\s", tok, _RE_NOMI) and not any(_fc._nome(t) == "sed" for t in toks[:i]):
+            pezzi += [" ".join(seg) for seg in _segmenti_parole(tok)]
+        else:
+            fuori.append(tok)
+    return [" ".join(fuori), *pezzi]
 
 # Cartelle che uno strumento ricrea da solo: cancellarle non perde lavoro.
 RIGENERABILI = {

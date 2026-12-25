@@ -247,7 +247,7 @@ BANCHI=(
   test_humanizer_origine.py
   # diagram-design e anatomy agganciate all'origine (2/12/2026, #4684): UP01-UP06.
   test_skill_origine.py
-  # Una config che usa file di un'altra config (2/12/2026, #7120): PR01-PR07.
+  # Una config che usa file di un'altra config (2/12/2026, #7120), o la config vecchia rimasta in uso (#7821): PR01-PR09.
   test_profili.py
   # Il profilo lega una config a un committente (11/12/2026, #7123): PF01-PF13.
   test_profilo_config.py
