@@ -13,6 +13,19 @@ modo di lavorare.
 
 ---
 
+## 2026-12-25 — Arturo non riparte più dopo /fine o mentre un lavoro gira
+
+**Cosa cambia**: quando Claude chiude il turno con "il prossimo passo è mio", Arturo lo fa continuare. Ora non lo fa più
+in due casi in cui sbagliava: hai appena chiuso con `/fine`, oppure un comando o un agente lavora ancora in background, e
+la sessione riparte da sola quando finisce.
+
+**Il principio**: una guardia che sbaglia spesso va corretta prima di allargarla. In due settimane di prova, su
+17 interventi riletti solo due erano giusti.
+
+**A chi serve**: a chi chiude le sessioni con `/fine` e a chi fa girare lavori lunghi.
+
+**Da sapere**: se Claude passa a te un passo suo, per esempio "scrivi /clear", Arturo lo ferma anche in questi casi.
+
 ## 2026-12-25 — In Volta "Ti aspetta" esce solo quando la sessione aspetta te
 
 **Cosa cambia**: due casi in cui Volta diceva "Ti aspetta" mentre Claude lavorava.
