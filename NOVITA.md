@@ -27,6 +27,20 @@ cosa privata che non gli hai chiesto di leggere, si ferma e te lo dice.
 **Da sapere**: è un'istruzione che Claude segue, non un blocco. Se vedi che apre lo stesso una cosa privata, scrivi
 `/segnala`.
 
+## 2026-12-25 — Un file solo per lavoro, e le prove nel Cestino
+
+**Cosa cambia**: un documento o un'immagine che Claude genera tiene un nome solo e si riscrive, senza `-v2` e `-finale`. Se
+vuoi la versione di prima, chiedila: Arturo conserva la storia dello script che genera il file. A fine lavoro `/fine` ti
+elenca prove e copie superate, e con un sì solo vanno nel Cestino.
+
+**Il principio**: una cartella con dieci versioni non dice qual è quella buona. Conservare la ricetta pesa pochi KB,
+conservare ogni risultato pesa GB.
+
+**A chi serve**: a chi fa presentazioni, documenti e immagini, e si ritrova il disco pieno di copie.
+
+**Da sapere**: il Cestino è quello del tuo computer, quindi un file si riprende. Senza il tuo sì non si sposta niente, e un
+file che hai modificato a mano non viene riscritto senza chiedertelo.
+
 ## 2026-12-25 — Se usi ancora la vecchia cartella di Claude Code, Arturo te lo dice
 
 **Cosa cambia**: chi teneva Arturo in una cartella a parte e poi è passato a quella normale, `~/.claude`, poteva restare
