@@ -777,7 +777,14 @@ def prova(repo: Path, solo: str | None = None) -> list:
         (b.orsa / "session-env" / "migra-avviso.json").unlink(missing_ok=True)
         if su_linux.strip():
             rossi.append(f"MG08 avviso su Linux, dove il passaggio non è provato: {su_linux[:80]!r}")
-        if sys.platform != "darwin":  # qui l'avviso non parte: il resto di MG08 vale solo dove il passaggio è provato
+        # Windows (#5093): il comando parte dal Python in uso, con le barre dritte, mai da "python3".
+        su_windows = esegui([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); import migra; "
+                             "sys.platform = 'win32'; sys.executable = 'C:' + chr(92) + 'Py thon' + chr(92) + 'python.exe'; "
+                             "print(migra.avviso())", b.orsa / "bin"], env=b.env).stdout
+        (b.orsa / "session-env" / "migra-avviso.json").unlink(missing_ok=True)
+        if '`"C:/Py thon/python.exe" ' not in su_windows or "`python3 " in su_windows:
+            rossi.append(f"MG08 avviso su Windows: {su_windows[250:480]!r}")
+        if sys.platform not in ("darwin", "win32"):  # qui l'avviso non parte: il resto vale dove il passaggio è provato
             return rossi
         avvio = (repo / "hooks" / "session-start.sh").read_text(encoding="utf-8")
         if 'passo "$ARTURO_CODICE/bin/migra.py" avviso' not in avvio:
@@ -810,7 +817,8 @@ VELENI = [
     ("MG18", "bin/migra.py", '        problemi += ritorno_upstream(orsa, registro.get("commit") or "", list(registro.get("toccati") or {}))\n',
      '        pass\n'),
     ("MG08", "bin/migra.py", "    if sys.platform not in SISTEMI_PROVATI:\n        return \"\"\n", ""),
-    ("MG08", "bin/migra.py", 'SISTEMI_PROVATI = ("darwin",)\n', 'SISTEMI_PROVATI = ("darwin", "linux")\n'),
+    ("MG08", "bin/migra.py", "    comando = comando_avviso()\n    testa", "    comando = comando_arturo()\n    testa"),
+    ("MG08", "bin/migra.py", 'SISTEMI_PROVATI = ("darwin", "win32")\n', 'SISTEMI_PROVATI = ("darwin", "win32", "linux")\n'),
     ("MG08", "hooks/session-start.sh", 'passo "$ARTURO_CODICE/bin/migra.py" avviso', 'true'),
     ("MG09", "bin/migra.py", "        togli(cartella)\n        raise\n", "        raise\n"),
     ("MG09", "bin/migra.py", 'if "copia" in (leggi_json(p / "migra.json").get("passi") or [])',
@@ -851,7 +859,7 @@ SOLO_WINDOWS = {
 def veleno_uno(repo: Path, i: int) -> "tuple[str, str, bool]":
     """Il veleno i: (caso, riga, morde), con riga vuota se qui non ha cosa rompere. Gira in un processo suo."""
     caso, rel, giusto, rotto = VELENI[i]
-    if (sys.platform != "darwin" and caso == "MG08" and "SISTEMI_PROVATI" not in giusto) or \
+    if (sys.platform not in ("darwin", "win32") and caso == "MG08" and "SISTEMI_PROVATI" not in giusto) or \
             (os.name != "nt" and giusto in SOLO_WINDOWS):
         return caso, "", True
     with tempfile.TemporaryDirectory() as tmp:
@@ -873,10 +881,10 @@ def avvelena(repo: Path) -> int:
     from salti_windows import dichiara  # noqa: PLC0415
     from veleni_paralleli import in_parallelo  # noqa: PLC0415 - le copie rotte in più processi (1/12/2026)
     for i, (caso, rel, giusto, rotto) in enumerate(VELENI):
-        if sys.platform != "darwin" and caso == "MG08" and "SISTEMI_PROVATI" not in giusto:
+        if sys.platform not in ("darwin", "win32") and caso == "MG08" and "SISTEMI_PROVATI" not in giusto:
             # Fuori da macOS l'avviso non parte e MG08 si ferma al controllo del sistema non provato: questi due
             # veleni rompono la parte che lì non gira.
-            dichiara(f"veleno MG08 ({rel})", "l'avviso dell'avvio fuori da macOS è spento, il veleno non ha cosa rompere")
+            dichiara(f"veleno MG08 ({rel})", "l'avviso dell'avvio su Linux è spento, il veleno non ha cosa rompere")
         elif os.name != "nt" and giusto in SOLO_WINDOWS:
             dichiara(f"veleno {caso} ({giusto[:40]})", "le barre rovesciate ci sono solo su Windows, il veleno non ha cosa rompere")
     for caso, riga, morde in in_parallelo(functools.partial(veleno_uno, repo), len(VELENI)):

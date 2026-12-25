@@ -27,6 +27,32 @@ riga, e la toglie dopo il tuo sì.
 **Da sapere**: l'avviso esce una volta sola. Se tieni due cartelle apposta, per esempio una personale e una
 dell'azienda, non devi fare niente. La cartella vecchia non viene cancellata.
 
+## 2026-12-25 — Cosa Claude legge di un progetto che ti passa un altro
+
+**Cosa cambia**: se importi il fascicolo di un collega con `arturo fascicolo importa`, Claude legge da solo la scheda, i
+todo e i riepiloghi del progetto. Prima di aprire un altro testo arrivato col fascicolo ti chiede un sì.
+
+Cambia anche la convivenza con altri plugin: se uno detta la forma delle risposte, per esempio ponytail, forma e chiusura
+restano quelle di Arturo (segnalazione n. 145). Una regola tua nel `CLAUDE.md` vince su tutti.
+
+**Il principio**: quello che Claude legge passa dai server di Anthropic. Per i testi di un'altra persona la scelta è tua.
+
+**A chi serve**: a chi si passa i progetti fra colleghi, e a chi usa Arturo insieme ad altri plugin.
+
+**Da sapere**: l'intervista di `/inizio` resta di sei settimane, una domanda al giorno al massimo.
+
+## 2026-12-25 — Il passaggio al plugin si propone anche su Windows
+
+**Cosa cambia**: se usi Arturo su Windows come copia dentro `~/.claude`, all'avvio ti propone di passare al plugin, come su
+Mac. Il comando proposto parte dal Python che hai davvero.
+
+**Il principio**: un consiglio che non funziona sul tuo computer è peggio del silenzio. Prima abbiamo corretto il comando,
+poi acceso l'avviso.
+
+**A chi serve**: a chi ha installato Arturo su Windows prima del plugin.
+
+**Da sapere**: la prova non cambia niente, e `migra indietro` rimette tutto com'era.
+
 ## 2026-12-25 — Una conferma in meno mentre dormi
 
 **Cosa cambia**: se un comando usa `sed`, che sostituisce parole in un testo, e subito dopo un altro programma con
