@@ -13,6 +13,18 @@ modo di lavorare.
 
 ---
 
+## 2026-12-25 — Il passaggio al plugin si propone anche su Windows
+
+**Cosa cambia**: se usi Arturo su Windows come copia dentro `~/.claude`, all'avvio ti propone di passare al plugin, come su
+Mac. Il comando proposto parte dal Python che hai davvero.
+
+**Il principio**: un consiglio che non funziona sul tuo computer è peggio del silenzio. Prima abbiamo corretto il comando,
+poi acceso l'avviso.
+
+**A chi serve**: a chi ha installato Arturo su Windows prima del plugin.
+
+**Da sapere**: la prova non cambia niente, e `migra indietro` rimette tutto com'era.
+
 ## 2026-12-25 — Lo storico delle chat legge anche le esportazioni di oggi
 
 **Cosa cambia**: se in `/setup` porti le chat che avevi già su ChatGPT, Claude o Gemini, Arturo legge i formati con cui
