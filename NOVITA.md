@@ -13,6 +13,20 @@ modo di lavorare.
 
 ---
 
+## 2026-12-25 — Se chiedi un consiglio, Arturo ti spiega anche il perché
+
+**Cosa cambia**: alle domande Arturo rispondeva troppo in breve, perché usava lo stesso limite di righe dei messaggi di
+fine lavoro. Ora, se chiedi un consiglio o una spiegazione, trovi la risposta, il perché, un esempio preso dal tuo caso e
+che cosa gli farebbe cambiare idea. I messaggi di fine lavoro restano corti. In più, se chiedi "cos'è Volta?", Arturo te
+lo sa dire.
+
+**Il principio**: un lavoro finito si racconta in poche righe. Un consiglio serve solo se capisci da dove viene.
+
+**A chi serve**: a chi usa Arturo anche per ragionare su una scelta, non solo per far fare le cose.
+
+**Da sapere**: nella prova, su quattro domande e due modelli, le risposte si sono allungate del 40-50%. Se le vuoi più
+corte, scrivilo nella richiesta.
+
 ## 2026-12-25 — Le tue chat e le tue catture dello schermo restano chiuse
 
 **Cosa cambia**: se chiedi ad Arturo un elenco di file da buttare, guarda nome, data e peso, e non apre le immagini. Prima
