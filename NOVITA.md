@@ -13,6 +13,173 @@ modo di lavorare.
 
 ---
 
+## 2026-12-25 — Le tue chat e le tue catture dello schermo restano chiuse
+
+**Cosa cambia**: se chiedi ad Arturo un elenco di file da buttare, guarda nome, data e peso, e non apre le immagini. Prima
+poteva aprire anche la cattura di una chat privata e riportarne le parole in un testo (segnalazione n. 165). Ora chat, posta
+e catture si aprono solo se lo chiedi tu, o con un comando che le legge, come `/monitor`. Se Arturo si trova davanti a una
+cosa privata che non gli hai chiesto di leggere, si ferma e te lo dice.
+
+**Il principio**: quello che Claude legge passa dai server di Anthropic. Per le cose private la scelta è tua.
+
+**A chi serve**: a tutti, e soprattutto a chi lascia un lavoro da fare mentre non c'è.
+
+**Da sapere**: è un'istruzione che Claude segue, non un blocco. Se vedi che apre lo stesso una cosa privata, scrivi
+`/segnala`.
+
+## 2026-12-25 — Un file solo per lavoro, e le prove nel Cestino
+
+**Cosa cambia**: un documento o un'immagine che Claude genera tiene un nome solo e si riscrive, senza `-v2` e `-finale`. Se
+vuoi la versione di prima, chiedila: Arturo conserva la storia dello script che genera il file. A fine lavoro `/fine` ti
+elenca prove e copie superate, e con un sì solo vanno nel Cestino.
+
+**Il principio**: una cartella con dieci versioni non dice qual è quella buona. Conservare la ricetta pesa pochi KB,
+conservare ogni risultato pesa GB.
+
+**A chi serve**: a chi fa presentazioni, documenti e immagini, e si ritrova il disco pieno di copie.
+
+**Da sapere**: il Cestino è quello del tuo computer, quindi un file si riprende. Senza il tuo sì non si sposta niente, e un
+file che hai modificato a mano non viene riscritto senza chiedertelo.
+
+## 2026-12-25 — Se usi ancora la vecchia cartella di Claude Code, Arturo te lo dice
+
+**Cosa cambia**: chi teneva Arturo in una cartella a parte e poi è passato a quella normale, `~/.claude`, poteva restare
+nella vecchia senza accorgersene. Bastava una riga dimenticata nelle impostazioni del terminale: memoria, todo e
+impostazioni nuove finivano ancora lì. Ora all'avvio Arturo ti dice quale cartella sta usando e dove si trova quella
+riga, e la toglie dopo il tuo sì.
+
+**Il principio**: se il lavoro finisce in un posto diverso da quello che pensi, devi saperlo subito.
+
+**A chi serve**: a chi ha provato Arturo in una cartella separata e poi l'ha spostato.
+
+**Da sapere**: l'avviso esce una volta sola. Se tieni due cartelle apposta, per esempio una personale e una
+dell'azienda, non devi fare niente. La cartella vecchia non viene cancellata.
+
+## 2026-12-25 — Gli aggiornamenti di Arturo si chiedono anche dal sito
+
+**Cosa cambia**: per ricevere l'email settimanale con le novità serviva Arturo installato. Ora il server accetta anche il
+modulo del sito: lasci l'email, ricevi un messaggio di Arturo e confermi con un pulsante.
+
+**Il principio**: un indirizzo vale solo se lo conferma chi lo legge, da qualunque parte arrivi.
+
+**A chi serve**: a chi vuole seguire Arturo prima di installarlo.
+
+**Da sapere**: se non confermi, l'indirizzo si cancella dopo 30 giorni. Ci si toglie dal link in fondo a ogni email. La
+pagina arriva sul sito dopo questa versione. I dettagli sono in [`docs/privacy.md`](docs/privacy.md).
+
+## 2026-12-25 — Cosa Claude legge di un progetto che ti passa un altro
+
+**Cosa cambia**: se importi il fascicolo di un collega con `arturo fascicolo importa`, Claude legge da solo la scheda, i
+todo e i riepiloghi del progetto. Prima di aprire un altro testo arrivato col fascicolo ti chiede un sì.
+
+Cambia anche la convivenza con altri plugin: se uno detta la forma delle risposte, per esempio ponytail, forma e chiusura
+restano quelle di Arturo (segnalazione n. 145). Una regola tua nel `CLAUDE.md` vince su tutti.
+
+**Il principio**: quello che Claude legge passa dai server di Anthropic. Per i testi di un'altra persona la scelta è tua.
+
+**A chi serve**: a chi si passa i progetti fra colleghi, e a chi usa Arturo insieme ad altri plugin.
+
+**Da sapere**: l'intervista di `/inizio` resta di sei settimane, una domanda al giorno al massimo.
+
+## 2026-12-25 — Il passaggio al plugin si propone anche su Windows
+
+**Cosa cambia**: se usi Arturo su Windows come copia dentro `~/.claude`, all'avvio ti propone di passare al plugin, come su
+Mac. Il comando proposto parte dal Python che hai davvero.
+
+**Il principio**: un consiglio che non funziona sul tuo computer è peggio del silenzio. Prima abbiamo corretto il comando,
+poi acceso l'avviso.
+
+**A chi serve**: a chi ha installato Arturo su Windows prima del plugin.
+
+**Da sapere**: la prova non cambia niente, e `migra indietro` rimette tutto com'era.
+
+## 2026-12-25 — Una conferma in meno mentre dormi
+
+**Cosa cambia**: se un comando usa `sed`, che sostituisce parole in un testo, e subito dopo un altro programma con
+l'opzione `-W` o `-w`, Arturo non chiede più conferma. Prima prendeva quella lettera, per esempio la larghezza di
+un'immagine, per l'ordine di scrivere su un file, e un lavoro lasciato di notte restava fermo fino al mattino
+(segnalazione n. 166).
+
+**Il principio**: una conferma ha senso solo se c'è qualcosa da decidere.
+
+**Da sapere**: quando `sed` scrive davvero su un file, Arturo chiede come prima. Ora se ne accorge anche in un caso che gli
+sfuggiva, dentro una sostituzione `$( )`.
+
+## 2026-12-25 — Dopo "a che punto è?" puoi aggiungere subito un dettaglio
+
+**Cosa cambia**: se chiedevi lo stato delle tue segnalazioni e subito dopo aggiungevi un dettaglio, l'aggiunta non partiva e
+leggevi solo "il server risponde 429". Ora Arturo chiede al server solo le segnalazioni ancora aperte, al massimo otto, e
+l'aggiunta parte. Se le richieste sono comunque troppe, ti dice di riprovare fra un minuto.
+
+**A chi serve**: a chi ha mandato molte segnalazioni con `/segnala`.
+
+## 2026-12-25 — Lo storico delle chat legge anche le esportazioni di oggi
+
+**Cosa cambia**: se in `/setup` porti le chat che avevi già su ChatGPT, Claude o Gemini, Arturo legge i formati con cui
+arrivano adesso. In alcuni casi trovava zero chat senza dire perché, o contava due volte la stessa. Se nella cartella non
+c'è niente da leggere, ora ti dice il motivo e cosa scaricare. Anche i passi per chiedere la copia sono quelli di oggi: per
+Gemini erano sbagliati.
+
+**A chi serve**: a chi arriva ad Arturo con mesi di chat alle spalle. Scrivi "leggi il mio storico".
+
+**Da sapere**: il link per scaricare scade, dopo 24 ore per ChatGPT e Claude e dopo 7 giorni per Google. ChatGPT può
+metterci fino a sette giorni a prepararlo. La pagina sulla privacy ora lo dice. I passi vengono dalle guide ufficiali: se nel
+tuo account una voce ha un altro nome, scrivilo con `/segnala`.
+
+## 2026-12-25 — Le note che dicono una cosa non più vera
+
+**Cosa cambia**: una volta a settimana Arturo controlla nelle sue note i fatti che cambiano: un file che non è più lì, un
+comando tolto, un todo chiuso che la nota dice ancora aperto. Se il file è solo stato spostato, dice dove. Prima una nota
+diventava vecchia solo per età.
+
+**Il principio**: una nota sbagliata fa più danno di una nota che manca, perché Claude le crede.
+
+**A chi serve**: a chi riordina le cartelle o tiene note da mesi.
+
+**Da sapere**: il controllo non cambia le note da solo. Scelte, date e prezzi non si possono verificare così, e restano a te.
+
+## 2026-12-25 — Arturo cerca nelle conversazioni passate
+
+**Cosa cambia**: chiedi "cosa avevamo deciso sulla copertina?", e Claude può cercare le parole nelle conversazioni passate
+di questo computer. Trova brani corti, con la data e la sessione. Puoi lanciare la ricerca anche tu: `arturo cerca
+"copertina catalogo"`.
+
+**Il principio**: la memoria tiene i fatti che servono ancora, e il resto si ritrova dove è stato detto. Non c'è un indice
+da tenere aggiornato: Arturo legge i file sul momento.
+
+**A chi serve**: a chi lavora in molte sessioni e ricorda di aver già parlato di una cosa, ma non quando.
+
+**Da sapere**: Claude Code cancella da solo le conversazioni vecchie, di solito dopo 30 giorni. Un messaggio con una password
+o un token non esce. I dettagli sono in [`docs/privacy.md`](docs/privacy.md), "La ricerca nelle sessioni passate".
+
+## 2026-12-25 — Arturo non riparte più dopo /fine o mentre un lavoro gira
+
+**Cosa cambia**: quando Claude chiude il turno con "il prossimo passo è mio", Arturo lo fa continuare. Ora non lo fa più
+in due casi in cui sbagliava: hai appena chiuso con `/fine`, oppure un comando o un agente lavora ancora in background, e
+la sessione riparte da sola quando finisce.
+
+**Il principio**: una guardia che sbaglia spesso va corretta prima di allargarla. In due settimane di prova, su
+17 interventi riletti solo due erano giusti.
+
+**A chi serve**: a chi chiude le sessioni con `/fine` e a chi fa girare lavori lunghi.
+
+**Da sapere**: se Claude passa a te un passo suo, per esempio "scrivi /clear", Arturo lo ferma anche in questi casi.
+
+## 2026-12-25 — In Volta "Ti aspetta" esce solo quando la sessione aspetta te
+
+**Cosa cambia**: due casi in cui Volta diceva "Ti aspetta" mentre Claude lavorava.
+
+- Dopo il tuo sì a un permesso, spesso la scritta restava fino alla fine del comando. Ora torna "al lavoro" in circa un
+  secondo, anche quando il permesso lo chiede un agente.
+- Se Claude chiudeva il turno con un agente ancora al lavoro in background, la sessione sembrava ferma. Ora risulta al
+  lavoro finché l'agente non ha finito.
+
+**Il principio**: un avviso che sbaglia spesso smette di essere guardato.
+
+**A chi serve**: a chi lavora con Volta. Volta è una prova di chi mantiene Arturo: per ora non è disponibile per tutti.
+
+**Da sapere**: se rispondi dopo più di un minuto, la scritta può metterci due o tre secondi a cambiare.
+
 ## 2026-12-24 — Gli aggiornamenti arrivano anche se git non sa chi sei
 
 **Cosa cambia**: alcune copie di Arturo in `~/.claude` erano ferme da settimane. Git vuole un nome e un'email per

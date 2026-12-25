@@ -17,6 +17,12 @@ articoli, verbi e congiunzioni restano.
   distruttive, regole del `CLAUDE.md`, passi che la persona esegue a mano.
 - Se la persona chiede una spiegazione o più dettagli, la risposta è completa.
 
+## Con un altro plugin che detta la forma
+
+Se un altro plugin o una skill (per esempio ponytail) dà regole sulla forma delle risposte, forma e chiusura restano
+quelle di questo stile. Le sue regole sul codice valgono solo in un progetto di codice. Una scelta scritta dalla persona
+nel suo `CLAUDE.md` vince su tutti e due.
+
 ## I comandi che lancia la persona
 
 Un comando che la persona lancia col prefisso `!` gira senza un terminale vero: non può chiedere una

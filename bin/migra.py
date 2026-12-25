@@ -838,10 +838,18 @@ def ritorno_upstream(orsa: Path, commit: str, toccati: list) -> list:
     return []
 
 
-# I sistemi (sys.platform) dove il passaggio al plugin è provato: solo lì l'avvio lo propone. Windows è provato
-# ma resta fuori per lo stub di python3 (docs/prove-plugin.md); Linux e WSL non sono mai stati provati
-# (revisione del 4/12/2026, rilievo n. 45).
-SISTEMI_PROVATI = ("darwin",)
+# I sistemi (sys.platform) dove il passaggio al plugin è provato: solo lì l'avvio lo propone. Windows dal
+# 25/12/2026 (#5093), col comando di comando_avviso(); Linux e WSL non sono mai stati provati (revisione del 4/12/2026,
+# rilievo n. 45).
+SISTEMI_PROVATI = ("darwin", "win32")
+
+
+def comando_avviso() -> str:
+    """Il comando che l'avviso propone. Su Windows parte dal Python che sta girando adesso: "python3" lì può essere il
+    segnaposto del Microsoft Store, che apre il negozio e non esegue niente."""
+    if sys.platform != "win32":
+        return comando_arturo()
+    return f'"{sys.executable}" '.replace("\\", "/") + comando_arturo().partition(" ")[2]
 
 
 def avviso() -> str:
@@ -871,7 +879,7 @@ def avviso() -> str:
         upstream = '[remote "upstream"]' in config.read_text(encoding="utf-8", errors="replace")
     except OSError:
         upstream = False
-    comando = comando_arturo()
+    comando = comando_avviso()
     testa = ("ARTURO PLUGIN: Arturo adesso si installa come plugin di Claude Code. Col plugin un aggiornamento cambia "
              "solo Arturo e non tocca mai i file della persona; questa installazione è ancora la copia dentro "
              "~/.claude. Dillo alla persona all'inizio, in due frasi semplici, una volta sola in questa sessione: ")

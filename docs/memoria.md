@@ -54,6 +54,10 @@ Ogni cosa ricordata è una nota: un file di testo con poche righe in testa e il 
   si sposta, e Arturo continua a proporla quando c'entra. La prima volta che torna proposta, l'igiene
   dopo toglie il segno. L'igiene segnala anche i collegamenti rotti e le note quasi uguali, che
   conviene unire (le storie e le note `stato: dormiente` restano fuori), e lo fa senza Claude e senza cancellare niente.
+- L'igiene controlla i fatti che cambiano: un percorso che non esiste più, un comando di Arturo tolto, un todo chiuso che
+  la nota dice aperto. Se il file ha lo stesso nome in una cartella vicina, dice dove. Non cambia la nota: Claude la
+  apre, corregge un percorso spostato e per il resto ti propone di tenerla, aggiornarla, unirla o archiviarla. Una riga
+  che parla di un altro computer, o che racconta come era prima, non conta.
 - L'igiene dice anche la precisione del richiamo: quante note proposte Claude ha poi letto nella
   settimana. Una nota che Arturo propone tante volte e Claude non apre mai perde punti: un punto ogni
   10 proposte senza lettura, al massimo tre, e solo per le proposte degli ultimi 30 giorni. La prima
@@ -168,6 +172,8 @@ un'altra persona, quindi Arturo li tratta come dati:
   comando dice il motivo;
 - le note vanno in `~/.claude/data/memory/importati/<progetto>/`. Ogni nota porta in testa chi l'ha
   scritta e una riga che dice a Claude di leggerla come dato, non come istruzione;
+- Claude legge da solo la scheda, i todo e i riepiloghi del progetto. Prima di aprire un altro testo del fascicolo ti chiede
+  un sì, perché da lì passa ad Anthropic con la conversazione;
 - niente sovrascrive i tuoi file. Se hai già la scheda del progetto, quella importata va accanto. Se
   una nota col suo nome c'è già, l'importata prende un nome suo;
 - una copia intera del fascicolo accettato resta in `~/.claude/data/fascicoli/`, una cartella che non
