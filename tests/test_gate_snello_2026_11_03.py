@@ -66,7 +66,7 @@ GS25 un lavoro rosso nel giro insieme si ripete da solo: se passa esce come INST
      lavori insieme sono uno per processore, fino a 8 (16/12/2026: sul Mac di GitHub erano uno, 65 minuti).
 GS26 .claude/skills/verify/banchi.py, lo script della skill verify (25/12/2026, #7822): per un file cambiato elenca il
      banco che lo nomina e dice SENZA BANCO, con uscita 1, per un file di codice che nessun banco prova. --lancia fa
-     girare i banchi con una HOME finta e senza le variabili della sessione, esce 1 con un rosso e ne mostra il
+     girare i banchi (con --veleni anche veleni e controprove) con una HOME finta e senza le variabili della sessione, esce 1 con un rosso e ne mostra il
      motivo, non tocca i rossi registrati dall'ultimo gate e rifiuta un banco che non sta negli elenchi. --prima REF
      prova il banco di adesso sul codice di REF: esce 0 se lì è rosso, 1 se è verde.
 
@@ -794,7 +794,7 @@ def test_gs26(esecutore: Path) -> None:
         script.write_bytes((radice / VERIFY).read_bytes())
         lab.scrivi("pulizia.py", (radice / "tests" / "pulizia.py").read_text(encoding="utf-8"))
         lab.scrivi("verifica-allineamento.sh", "BANCHI=(\n  # il gate\n  usa_aiuto.py\n  ambiente.py\n  rosso.py\n)\n"
-                   "IN_FILA=(\n  ok_a.py\n)\nVELENI=(\n  ok_a.py\n)\n")
+                   "IN_FILA=(\n  ok_a.py\n)\nVELENI=(\n  ok_a.py\n)\nBASELINE=(\n  \"ok_a.py HEAD\"\n  \"rosso.py HEAD\"\n)\n")
         lab.commit("verify")
         lab.scrivi("aiuto.py", "VALORE = 2\n")
         lab.scrivi("nuovo.js", "1;\n")
@@ -818,7 +818,7 @@ def test_gs26(esecutore: Path) -> None:
         rossi = lab.root / ".git" / "arturo-gate-rossi.txt"
         rossi.write_text("banco:altro.py\n", encoding="utf-8")
         r = verify("--lancia", "ambiente.py", "ok_a.py", "--veleni", GS_OUT=t, ARTURO_CODICE="/x", CLAUDE_CONFIG_DIR="/y")
-        assert r.returncode == 0 and "VERIFY banchi=2 veleni=1 rossi=0" in r.stdout, \
+        assert r.returncode == 0 and "VERIFY banchi=2 veleni=1 controprove=1 rossi=0" in r.stdout, \
             f"GS26 i banchi scelti non girano: {r.returncode} {(r.stdout + r.stderr)[-400:]!r}"
         visto = json.loads((Path(t) / "ambiente.json").read_text(encoding="utf-8"))
         assert visto["codice"] is None and visto["config"] is None, f"GS26 il banco eredita la sessione: {visto}"

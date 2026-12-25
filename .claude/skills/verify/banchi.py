@@ -14,7 +14,7 @@ codice cambiato non ha nessun banco.
 
 --lancia fa girare i banchi coi lavoratori di tests/esegui_gate.py, in una cartella temporanea fuori da ogni repository:
 HOME finta, telemetria spenta, niente variabili della sessione. Quelli in fila girano dopo gli altri, uno alla volta.
---veleni aggiunge i veleni dei banchi che li hanno. Esce 1 con un rosso.
+--veleni aggiunge i veleni e le controprove dei banchi che li hanno: servono quando cambia il banco. Esce 1 con un rosso.
 --prima REF fa girare i banchi di adesso sul codice di REF, per esempio origin/dev: lì il caso nuovo deve essere rosso.
 Esce 0 se ogni banco è rosso, 1 se uno è verde, perché allora il caso nuovo non prova niente.
 Solo libreria standard, Python 3.8.
@@ -44,14 +44,23 @@ A_PARTE = (("skills/arturo/", "python3 tests/mod_versioni.py --strict"),
            ("server/", "node server/test.mjs && node --no-warnings server/test-sql.mjs"))
 
 
-def lista(nome: str) -> Set[str]:
-    """I banchi di una lista di tests/verifica-allineamento.sh, senza i commenti."""
+def blocco(nome: str) -> str:
+    """Una lista di tests/verifica-allineamento.sh, senza i commenti."""
     testo = (RADICE / "tests" / "verifica-allineamento.sh").read_text(encoding="utf-8")
     m = re.search(rf"^{nome}=\((.*?)^\)", testo, re.M | re.S)
     if not m:
         raise SystemExit(f"FAIL: lista {nome} non trovata in tests/verifica-allineamento.sh: la forma è cambiata")
-    righe = "\n".join(r.split("#")[0] for r in m.group(1).splitlines())
-    return set(re.findall(r"[\w.\-]+\.(?:py|sh)", righe))
+    return "\n".join(r.split("#")[0] for r in m.group(1).splitlines())
+
+
+def lista(nome: str) -> Set[str]:
+    return set(re.findall(r"[\w.\-]+\.(?:py|sh)", blocco(nome)))
+
+
+def controprove(scelti: List[str]) -> List[esegui_gate.Lavoro]:
+    """Le righe "banco ref [radice]" di BASELINE per i banchi scelti."""
+    righe = [r.split() for r in re.findall(r'"([^"]+)"', blocco("BASELINE"))]
+    return [esegui_gate.Lavoro("controprova", r[0], r[1], r[2] if len(r) > 2 else "") for r in righe if r[0] in scelti]
 
 
 def elenca(file: List[str], tutti: bool, banchi: Set[str], in_fila: Set[str], veleni: Set[str]) -> int:
@@ -116,7 +125,7 @@ def lancia(scelti: List[str], con_veleni: bool, quanti: int, prima: str, banchi:
         raise SystemExit(f"FAIL: non è in nessun elenco del gate: {', '.join(ignoti)}")
     insieme = [esegui_gate.Lavoro("banco", b) for b in scelti if b not in in_fila]
     if con_veleni:
-        insieme += [esegui_gate.Lavoro("veleno", b) for b in scelti if b in veleni]
+        insieme += [esegui_gate.Lavoro("veleno", b) for b in scelti if b in veleni] + controprove(scelti)
     dopo = [esegui_gate.Lavoro("banco", b) for b in scelti if b in in_fila]
     if prima:
         insieme, dopo = [], [Prima(b, prima) for b in scelti]
@@ -164,7 +173,8 @@ def lancia(scelti: List[str], con_veleni: bool, quanti: int, prima: str, banchi:
                      else "un banco è verde anche sul codice di prima, il caso nuovo non prova niente"))
             return 0 if rossi == len(dopo) else 1
         print(f"\nVERIFY banchi={sum(x.tipo == 'banco' for x in insieme + dopo)} "
-              f"veleni={sum(x.tipo == 'veleno' for x in insieme)} rossi={rossi} salti={len(salti)}")
+              f"veleni={sum(x.tipo == 'veleno' for x in insieme)} "
+              f"controprove={sum(x.tipo == 'controprova' for x in insieme)} rossi={rossi} salti={len(salti)}")
         for r in salti:
             print(f"  salto: {r}")
         return 1 if rossi else 0
@@ -177,7 +187,7 @@ def main() -> int:
     p.add_argument("--base", default="", help="il commit da cui partono i cambi (di serie: merge-base con origin/dev)")
     p.add_argument("--tutti", action="store_true", help="ogni banco, anche a catena")
     p.add_argument("--lancia", action="store_true", help="lancia i banchi nominati")
-    p.add_argument("--veleni", action="store_true", help="con --lancia, anche i veleni")
+    p.add_argument("--veleni", action="store_true", help="con --lancia, anche veleni e controprove")
     p.add_argument("--prima", default="", metavar="REF", help="con --lancia, i banchi di adesso sul codice di REF")
     p.add_argument("--lavori", type=int, default=4, help="con --lancia, quanti insieme (di serie 4)")
     p.add_argument("nomi", nargs="*", metavar="FILE|BANCO")

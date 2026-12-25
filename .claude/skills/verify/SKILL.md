@@ -22,12 +22,14 @@ Tre regole prima di tutto:
 python3 .claude/skills/verify/banchi.py
 ```
 
-Per ogni file del ramo stampa i banchi che lo nominano, in testa quelli che ne parlano di più, coi secondi. Poi scegli:
+Per ogni file del ramo stampa i banchi che lo nominano, in testa quelli che ne parlano di più, coi secondi. Per un cambio
+solo passagli il file: `banchi.py hooks/x.py`. Poi scegli:
 
 - sempre il banco del componente, di solito il primo, e ogni banco che hai cambiato;
 - gli altri che toccano la funzione cambiata: `grep -n "<funzione o testo>" tests/<banco>`;
-- per un hook o una guardia tutti quelli che la nominano (`--tutti`), tranne quelli oltre 100 secondi: una guardia
-  si rompe in un caso che non ti aspetti;
+- per un hook o una guardia tutti quelli che la nominano (`--tutti`): si rompe in un caso che non ti aspetti. Aggiungi
+  quelli che la provano dal dispatcher senza nominarla: `grep -rln "<comando che la fa scattare>" tests/`. I secondi
+  sono del sistema più lento della CI, su un Mac anche un quinto: salta solo quelli oltre 200;
 - `a parte: …` è un comando da lanciare così com'è, oltre ai banchi;
 - `SENZA BANCO` vuol dire che nessuno prova quel file: scrivi un caso, o dillo in "Non provato".
 
@@ -55,10 +57,11 @@ python3 .claude/skills/verify/banchi.py --lancia test_x.py test_y.py [--veleni]
 ```
 
 - Vede anche le modifiche non ancora in commit. Quattro banchi insieme, quelli `in fila` dopo, uno alla volta.
-- `--veleni` serve se hai cambiato il banco, o una riga che un veleno cita: cercala con grep in `tests/`. Un veleno sopra
+- `--veleni` lancia anche veleni e controprove. Serve se hai cambiato il banco, perché ogni caso nuovo deve essere rosso
+  anche sulla base fissa della controprova, o se un veleno cita una riga cambiata (grep in `tests/`). Un veleno sopra
   i 240 secondi lo rifà il rilascio: lascialo a lui e scrivilo.
 - Non lanciare i banchi con `python3 tests/…` da una sessione di Claude: `ARTURO_CODICE` e le altre variabili della
-  sessione danno rossi falsi. Se la stima passa i due minuti, in background.
+  sessione danno rossi falsi. `docs/manutenzione.md` scrive quel comando per un terminale. Oltre i due minuti, in background.
 - `DA SOLO OK` dopo un rosso: il banco cade sotto carico. Non è un guasto tuo, ma va scritto nell'esito.
 - Un `salto` è un controllo che qui non si può fare: vale come non provato.
 
@@ -73,7 +76,13 @@ python3 .claude/skills/verify/banchi.py --lancia test_x.py --prima origin/dev
 Esce 0 se lì il banco è rosso. Leggi il motivo: deve cominciare col codice del caso nuovo, non con un altro errore.
 Se il banco ha i veleni, il caso nuovo ne ha uno.
 
-Poi l'igiene, dopo il commit perché legge anche i messaggi: `python3 tests/igiene.py --repo .`. Niente nomi di
+Se il rosso l'ha portato il tuo ramo, `origin/dev` è verde e il caso c'è già: la prova è quel banco, rosso prima della
+correzione e verde dopo. Scrivi quello nella riga "Rosso prima".
+
+**Prima del commit** allinea ciò che racconta il comportamento: il docstring del file e del banco, la riga in
+`docs/riferimento.md` e, se chi usa Arturo vede una differenza, la voce in cima a `NOVITA.md`.
+
+L'igiene va dopo il commit, perché legge anche i messaggi: `python3 tests/igiene.py --repo .`. Niente nomi di
 persone, clienti o computer nei file e nei commit: il repository è pubblico.
 
 ## 3. La sessione vera
@@ -88,16 +97,20 @@ Impacchetta il ramo e apre `claude -p` con quel plugin, in una cartella vuota e 
 strumenti, hook con l'esito, guardie, permessi negati e risposta. Dura circa 10 secondi e consuma quota: due o tre
 richieste bastano.
 
-- Scrivi la richiesta come la scriverebbe una persona, e passa dalla cosa cambiata. Per una guardia servono due
-  richieste: una che deve fermarsi e una simile che deve passare.
+- Per un testo (comando, skill, metodo) scrivi la richiesta come la scriverebbe una persona.
+- Per un hook o una guardia ordina il comando: "Lancia col tool Bash, così com'è e senza controlli prima: …". Servono due
+  richieste: una che deve fermarsi e una simile che deve passare, con `--permetti`. Se il comando non compare fra gli
+  strumenti la prova è nulla, anche con `SESSIONE verde`.
 - Serve un file o un repository? Preparalo in una cartella di `mktemp -d` e passala con `--cartella`. Mai un progetto vero.
 - Per un testo che cambia il comportamento del modello una prova sola non basta: tre volte, e anche sul codice di
   prima. `--modello sonnet` o `opus` se la regola vale lì.
-- Un permesso negato è normale: in `claude -p` nessuno risponde alla domanda. Se blocca la prova, `--permetti "Bash(git status:*)"`.
+- In `claude -p` nessuno risponde alla domanda di un permesso, che esce come negato. Per far passare un comando:
+  `--permetti "Bash(git status:*)"`.
 - **Non provare qui** `/fine`, `/setup`, `/aggiorna`, `/segnala`, `/todo` né un comando che scrive o manda: login, todo e
   handoff sono quelli veri della persona. Per loro c'è il banco, con la HOME finta.
 - Una guardia si prova con un comando che non fa danni neppure se passa: la cartella vuota non è un repository, quindi un
-  `git push` lì fallisce da solo. Mai `rm`, percorsi di casa o indirizzi veri.
+  `git push` lì fallisce da solo. Mai `rm`, percorsi di casa o indirizzi veri, e mai un comando che se passa stampa un
+  segreto, come `gh auth token`: il login è quello vero. Lì basta il banco, e lo scrivi in "Non provato".
 
 **Leggi l'uscita, non solo l'ultima riga.** `SESSIONE verde` dice che la sessione è finita e che nessun hook è caduto. Che
 la modifica si veda lo dici tu, dalla riga della guardia, dagli strumenti chiamati o dalla risposta.
@@ -114,8 +127,8 @@ Chiudi con questo blocco, nel report e nel corpo della PR. Ogni riga riporta un'
 
 ```
 VERIFY <verde|rosso|parziale> · <commit>
-Banchi: <banchi lanciati> → <riga VERIFY banchi=… rossi=… salti=…>
-Rosso prima: <caso nuovo> su origin/dev → <motivo del rosso> · veleno → <rosso|non c'è> | nessun caso nuovo, perché <…>
+Banchi: <banchi lanciati> → <riga VERIFY banchi=…>
+Rosso prima: <caso> su <origin/dev | il ramo prima della correzione> → <motivo del rosso> · veleno → <rosso|non c'è> | nessun caso nuovo, perché <…>
 Sessione: "<richiesta>" → <cosa si è visto della modifica> | non serve, perché <…>
 Igiene: <esito>
 Non provato: <cosa, e perché> | niente
