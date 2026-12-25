@@ -169,6 +169,14 @@ Quando vede un segnale nel tuo lavoro, `/inizio` ti propone uno spazio: Melchior
 
 Il nome che scegli con `arturo nome` sta in `~/.claude/personale/nome.txt` e resta sul tuo computer. All'avvio di ogni sessione Arturo lo passa a Claude, quindi il nome passa dalla conversazione con Anthropic, come il tuo CLAUDE.md.
 
+## La ricerca nelle sessioni passate
+
+Quando chiedi "cosa avevamo deciso su…", Claude può cercare le parole nelle conversazioni passate con `arturo cerca`. Puoi lanciarlo anche tu.
+
+- **Cosa legge.** Le sessioni di Claude Code salvate sul tuo computer, in `~/.claude/projects/`. Uno script sul tuo computer, `bin/cerca_sessioni.py`, legge i messaggi che hai scritto tu e le risposte di Claude. Lascia fuori l'uscita dei comandi e il contenuto dei file letti. Non usa un modello e non va in rete.
+- **Dove va.** Se la ricerca la lancia Claude, i brani trovati passano dalla conversazione con Anthropic: al massimo due per sessione, di circa 260 caratteri, da sei sessioni. Se chiede una sessione sola, arriva a dodici brani. Un messaggio in cui il controllo trova un possibile segreto non esce, e una password scritta a parole viene tolta. A chi mantiene Arturo non arriva niente, e la ricerca non entra nella telemetria.
+- **Cosa resta.** Niente: non c'è un indice e lo script non scrive file. Claude Code cancella da solo le sessioni vecchie, di solito dopo 30 giorni, e da lì la ricerca non le trova più.
+
 ## La revisione
 
 Con `/revisione` chiedi ad Arturo di rileggere come lo hai usato e di proporti cosa migliorare. Parte solo quando la lanci tu.

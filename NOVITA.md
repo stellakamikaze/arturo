@@ -13,6 +13,45 @@ modo di lavorare.
 
 ---
 
+## 2026-12-25 — Le note che dicono una cosa non più vera
+
+**Cosa cambia**: una volta a settimana Arturo controlla nelle sue note i fatti che cambiano: un file che non è più lì, un
+comando tolto, un todo chiuso che la nota dice ancora aperto. Se il file è solo stato spostato, dice dove. Prima una nota
+diventava vecchia solo per età.
+
+**Il principio**: una nota sbagliata fa più danno di una nota che manca, perché Claude le crede.
+
+**A chi serve**: a chi riordina le cartelle o tiene note da mesi.
+
+**Da sapere**: il controllo non cambia le note da solo. Scelte, date e prezzi non si possono verificare così, e restano a te.
+
+## 2026-12-25 — Arturo cerca nelle conversazioni passate
+
+**Cosa cambia**: chiedi "cosa avevamo deciso sulla copertina?", e Claude può cercare le parole nelle conversazioni passate
+di questo computer. Trova brani corti, con la data e la sessione. Puoi lanciare la ricerca anche tu: `arturo cerca
+"copertina catalogo"`.
+
+**Il principio**: la memoria tiene i fatti che servono ancora, e il resto si ritrova dove è stato detto. Non c'è un indice
+da tenere aggiornato: Arturo legge i file sul momento.
+
+**A chi serve**: a chi lavora in molte sessioni e ricorda di aver già parlato di una cosa, ma non quando.
+
+**Da sapere**: Claude Code cancella da solo le conversazioni vecchie, di solito dopo 30 giorni. Un messaggio con una password
+o un token non esce. I dettagli sono in [`docs/privacy.md`](docs/privacy.md), "La ricerca nelle sessioni passate".
+
+## 2026-12-25 — Arturo non riparte più dopo /fine o mentre un lavoro gira
+
+**Cosa cambia**: quando Claude chiude il turno con "il prossimo passo è mio", Arturo lo fa continuare. Ora non lo fa più
+in due casi in cui sbagliava: hai appena chiuso con `/fine`, oppure un comando o un agente lavora ancora in background, e
+la sessione riparte da sola quando finisce.
+
+**Il principio**: una guardia che sbaglia spesso va corretta prima di allargarla. In due settimane di prova, su
+17 interventi riletti solo due erano giusti.
+
+**A chi serve**: a chi chiude le sessioni con `/fine` e a chi fa girare lavori lunghi.
+
+**Da sapere**: se Claude passa a te un passo suo, per esempio "scrivi /clear", Arturo lo ferma anche in questi casi.
+
 ## 2026-12-25 — In Volta "Ti aspetta" esce solo quando la sessione aspetta te
 
 **Cosa cambia**: due casi in cui Volta diceva "Ti aspetta" mentre Claude lavorava.
