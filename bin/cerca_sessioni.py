@@ -36,6 +36,12 @@ import credenziali  # noqa: E402
 import fascicolo  # noqa: E402
 from revisione import RUMORE, ora_locale, testo_di  # noqa: E402
 
+for _flusso in (sys.stdout, sys.stderr):  # su Windows una pipe è cp1252, e un accento o "…" uscirebbe rotto
+    try:
+        _flusso.reconfigure(encoding="utf-8")
+    except (AttributeError, ValueError):
+        pass
+
 BRANO = 260      # caratteri di un brano
 BRANI = 2        # brani per sessione
 BRANI_UNA = 12   # brani con --sessione
