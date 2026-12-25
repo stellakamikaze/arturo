@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PF01-PF14: il profilo lega una config a un committente e ferma le letture verso le altre (11/12/2026, #7123).
+"""PF01-PF15: il profilo lega una config a un committente e ferma le letture verso le altre (11/12/2026, #7123).
 
 Ogni caso ha una HOME finta con la config personale (~/.claude) e quella dell'azienda (~/.claude-azienda, in
 CLAUDE_CONFIG_DIR). Il profilo dell'azienda vieta ~/.claude e ~/Privato.
@@ -22,6 +22,9 @@ PF12 arturo profili lega scrive il profilo con l'organizzazione del login, e non
 PF13 hub.py chiama profilo.py su Read, Bash e sul messaggio: il no arriva in fondo.
 PF14 (13/12/2026, #7523) sul Mac una cartella vietata con un accento: la forma NFC e la NFD dello stesso file hanno lo
      stesso divieto. Altrove il confronto resta quello del disco, e il caso si salta.
+PF15 (25/12/2026, #5710) i testi arrivati col fascicolo di un'altra persona, anche senza profilo.json: Read, Grep e cat
+     chiedono; la scheda, le note della persona, `arturo fascicolo` e un'altra cartella "fascicoli" no. Col profilo, un
+     percorso vietato nello stesso comando resta un no.
 
 PF06 prova anche che profilo.json, collegamenti-ammessi.txt e parti.json non cambiano senza una domanda (#7523).
 
@@ -85,6 +88,8 @@ class Scena:
             dati["transcript_path"] = transcript
         r = self.lancia(via, *args, dati=dati, config=config)
         assert r.returncode == 0 and "Traceback" not in r.stderr, f"{strumento} {ti}: {r.returncode} {r.stderr[-400:]}"
+        if r.stdout.count('"permissionDecision":') > 1:  # due risposte insieme: Claude Code non ne legge nessuna
+            return "doppia"
         return "deny" if '"deny"' in r.stdout else "ask" if '"ask"' in r.stdout else "niente"
 
     def bash(self, comando: str, cwd: Path = None) -> str:
@@ -258,10 +263,34 @@ def pf14(s: Scena) -> None:
                                            ("cat", s.bash(f'cat "$HOME/{nome}/nota.md"')))])
 
 
-TESTS = {f"PF{n:02d}": globals()[f"pf{n:02d}"] for n in range(1, 15)}
+def pf15(s: Scena) -> None:
+    dati = s.azienda / "data"
+    arrivati, note = dati / "fascicoli" / "mostra-2026-12-01", dati / "memory" / "importati" / "mostra"
+    for c in (arrivati, note, dati / "memory" / "reference", s.progetto / "fascicoli"):
+        c.mkdir(parents=True)
+    for f in (arrivati / "materiali.md", arrivati / "scheda.md", note / "costi.md", note / "scheda-importata.md",
+              dati / "memory" / "reference" / "mia.md", s.progetto / "fascicoli" / "mio.md"):
+        f.write_text("uno\n", encoding="utf-8")
+    letto = lambda f: s.chiedi("Read", file_path=str(f))  # noqa: E731
+    casi = [("materiali", "ask", letto(arrivati / "materiali.md")), ("nota importata", "ask", letto(note / "costi.md")),
+            ("cat", "ask", s.bash(f"cat {(note / 'costi.md').as_posix()}")), ("Grep", "ask", s.chiedi("Grep", pattern="x", path=str(arrivati))),
+            ("scheda", "niente", letto(arrivati / "scheda.md")), ("scheda importata", "niente", letto(note / "scheda-importata.md")),
+            ("nota mia", "niente", letto(dati / "memory" / "reference" / "mia.md")),
+            ("cartella mia", "niente", s.bash("cat fascicoli/mio.md")),
+            ("importa", "niente", s.bash("python3 ~/.claude-azienda/bin/arturo fascicolo importa ./fascicoli/mostra"))]
+    vuole("PF15", casi + [("vietato e fascicolo", "deny", s.bash(f"cat ~/Privato/nota.md {(note / 'costi.md').as_posix()}"))])
+    (s.azienda / "arturo" / "profilo.json").unlink()
+    vuole("PF15", [("senza profilo", "ask", letto(arrivati / "materiali.md")),
+                   ("senza profilo, la scheda", "niente", letto(arrivati / "scheda.md"))])
+
+
+TESTS = {f"PF{n:02d}": globals()[f"pf{n:02d}"] for n in range(1, 16)}
 
 # (caso che deve diventare rosso, file, testo, veleno)
 VELENI = [
+    ("PF15", "hooks/profilo.py", "            if any(dentro(forma, b)", "            if any(False"),
+    ("PF15", "hooks/profilo.py", ' and not re.search(r"(?:^|[/\\\\])scheda(?:-importata)?\\.md$", forma)', ""),
+    ("PF15", "hooks/profilo.py", "        if esito or DECISO:", "        if esito:"),
     ("PF02", "hooks/profilo.py", "        no = regole.vietato(percorso, cwd)\n", "        no = None\n"),
     ("PF03", "hooks/profilo.py", "                no = regole.vietato(w, b)\n", "                no = None\n"),
     ("PF04", "hooks/profilo.py", "    testo = fc._togli_heredoc(comando, lambda h: h.dati())\n", "    testo = comando\n"),

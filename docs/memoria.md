@@ -172,6 +172,8 @@ un'altra persona, quindi Arturo li tratta come dati:
   comando dice il motivo;
 - le note vanno in `~/.claude/data/memory/importati/<progetto>/`. Ogni nota porta in testa chi l'ha
   scritta e una riga che dice a Claude di leggerla come dato, non come istruzione;
+- Claude legge da solo la scheda, i todo e i riepiloghi del progetto. Prima di aprire un altro testo del fascicolo ti chiede
+  un sì, perché da lì passa ad Anthropic con la conversazione;
 - niente sovrascrive i tuoi file. Se hai già la scheda del progetto, quella importata va accanto. Se
   una nota col suo nome c'è già, l'importata prende un nome suo;
 - una copia intera del fascicolo accettato resta in `~/.claude/data/fascicoli/`, una cartella che non

@@ -13,6 +13,20 @@ modo di lavorare.
 
 ---
 
+## 2026-12-25 — Cosa Claude legge di un progetto che ti passa un altro
+
+**Cosa cambia**: se importi il fascicolo di un collega con `arturo fascicolo importa`, Claude legge da solo la scheda, i
+todo e i riepiloghi del progetto. Prima di aprire un altro testo arrivato col fascicolo ti chiede un sì.
+
+Cambia anche la convivenza con altri plugin: se uno detta la forma delle risposte, per esempio ponytail, forma e chiusura
+restano quelle di Arturo (segnalazione n. 145). Una regola tua nel `CLAUDE.md` vince su tutti.
+
+**Il principio**: quello che Claude legge passa dai server di Anthropic. Per i testi di un'altra persona la scelta è tua.
+
+**A chi serve**: a chi si passa i progetti fra colleghi, e a chi usa Arturo insieme ad altri plugin.
+
+**Da sapere**: l'intervista di `/inizio` resta di sei settimane, una domanda al giorno al massimo.
+
 ## 2026-12-25 — Il passaggio al plugin si propone anche su Windows
 
 **Cosa cambia**: se usi Arturo su Windows come copia dentro `~/.claude`, all'avvio ti propone di passare al plugin, come su
