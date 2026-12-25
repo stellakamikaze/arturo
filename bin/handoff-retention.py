@@ -6,8 +6,9 @@ non hanno decisioni né vicoli ciechi, e cinque di fila lo spingevano fuori (#75
 
 Uso: handoff-retention.py <slug> [--keep 5] [--dry-run | --applica] [--radice DIR] [--elenco PATH]
 La chiave del filone è quella di index-rigenera.py (la stessa funzione, importata).
-L'ordine viene dalla data nel nome del file, mai dalla data del file: dopo un pull o un
-ripristino le date dei file sono tutte fresche. Per ogni file in uscita stampa i Vicoli
+L'ordine viene dalla data nel nome del file o, se è più recente, da quella del titolo, che /fine --rotazione
+aggiorna quando riscrive lo stesso file: il 23/12/2026 stava per uscire un handoff che una sessione viva
+riscriveva ancora (#7760). Mai dalla data del file: dopo un pull o un ripristino sono tutte fresche. Per ogni file in uscita stampa i Vicoli
 ciechi e le righe di Task Pendenti senza #ID, per decidere cosa salvare prima che esca.
 Di default non tocca niente. Con --applica sposta i file in uscita nel cestino dello store,
 <radice>/.cestino/<slug>/, e toglie dal cestino quelli che ci stanno da più di 30 giorni,
@@ -71,7 +72,7 @@ def percorso_elenco(slug, esplicito=None):
 
 def cartelle_sandbox():
     """Cartelle temporanee della sandbox di Claude Code ($TMPDIR = /tmp/claude-<uid>), viste da fuori.
-    Il dry-run della FASE 6 gira nella sandbox, la coda di /fine fuori: senza questa ricerca --applica
+    Il dry-run di arturo chiusura prepara gira nella sandbox, la coda di /fine fuori: senza questa ricerca --applica
     non trova l'elenco (segnalazione n. 135, 8/12/2026)."""
     uid = getattr(os, "getuid", lambda: None)()
     if uid is None:
@@ -110,6 +111,12 @@ def task_senza_id(corpo, celle, colonna="id"):
     return out
 
 
+def scritto(h):
+    """"AAAA-MM-GG HH:MM" dell'ultima scrittura: la più recente fra il nome del file e il titolo."""
+    m = re.match(r"# Session Handoff - (\d{4}-\d\d-\d\d \d\d:\d\d)\s*$", h["testo"].split("\n", 1)[0])
+    return max(f"{h['data']} {h['ora'].replace('-', ':')}", m.group(1) if m else "")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Retention degli handoff per filone.")
     ap.add_argument("slug")
@@ -134,7 +141,7 @@ def main(argv=None):
     print(f"RETENTION {a.slug} · keep {a.keep} per filone · {'applica' if a.applica else 'dry-run'}")
     uscita = []
     for k in sorted(gruppi):
-        g = gruppi[k]
+        g = sorted(gruppi[k], key=scritto, reverse=True)
         vero = next((h for h in g if SALVATO_AUTO not in h["testo"].splitlines()), None)
         escono = [h for h in g[a.keep:] if h is not vero]
         coda = f", escono {len(escono)}" if escono else ""
@@ -175,6 +182,15 @@ def main(argv=None):
             if h["rel"] not in letti:
                 print(f"RESTA {h['rel']} (filone {k}): oltre il keep, ma il dry-run non l'ha mostrato")
         uscita = [(k, h) for k, h in uscita if h["rel"] in letti]
+        # Riscritto dopo il dry-run: nessuno ha letto quel testo, e resta (#7760).
+        try:
+            letto_il = elenco.stat().st_mtime if elenco else 0
+        except OSError:
+            letto_il = 0
+        for k, h in uscita:
+            if os.path.getmtime(radice / h["rel"]) > letto_il:
+                print(f"RESTA {h['rel']} (filone {k}): riscritto dopo il dry-run")
+        uscita = [(k, h) for k, h in uscita if os.path.getmtime(radice / h["rel"]) <= letto_il]
     elif elenco is None:
         print("AVVISO: manca CLAUDE_CODE_SESSION_ID: elenco del dry-run non scritto, --applica non sposterà "
               "niente. Passa --elenco PATH.", file=sys.stderr)

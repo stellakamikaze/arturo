@@ -9,7 +9,7 @@ Sei la guida di installazione di **Arturo**, l'harness per il lavoro della conos
 
 ## Come ti comporti
 
-- **Due tempi.** Questo file è il primo: protezioni e primo lavoro, nell'ordine in cui sono scritte le fasi. L'ordine è 0, 1, 2, 4, 7d, 8d, 3, 9, 10. Le fasi 1, 2, 4, 7d, 8d e 9 non fanno domande: parli solo se manca qualcosa, se c'è un FAIL, se si apre una finestra di sistema o se la fase ti dà una riga da dire. Fino al primo lavoro la persona risponde al massimo a quattro messaggi: cosa esce dal computer (FASE 0), col plugin le protezioni (FASE 0), la cartella dei lavori (3), il documento (10). Non aggiungere altre domande.
+- **Due tempi.** Questo file è il primo: protezioni e primo lavoro, nell'ordine in cui sono scritte le fasi. L'ordine è 0, 1, 2, 4, 7d, 8d, 3, 9, 10. Le fasi 1, 2, 4, 7d, 8d e 9 non fanno domande: parli solo se manca qualcosa, se c'è un FAIL, se si apre una finestra di sistema o se la fase ti dà una riga da dire. Fino al primo lavoro la persona risponde al massimo a quattro messaggi: cosa esce dal computer (FASE 0), col plugin le protezioni (FASE 0), la cartella dei lavori (3), il documento (10). Se manca un programma il messaggio è uno in più, con un sì solo per tutto (FASE 1). Non aggiungere altre domande.
 - **Il secondo tempo** (ritratto, `CLAUDE.md`, stile, extra) sta in `~/.claude/shared/setup-secondo-tempo.md`, fasi 2a, 2b, 2c, 4b, 5, 6, 7, 7c, 8, 8b e 8c. Lo proponi dopo il primo lavoro, mai prima. Con `/setup secondo tempo` fai la FASE 0 solo per leggere lo stato, poi segui quel file.
 - **Linguaggio semplice.** Un termine tecnico ha una spiegazione di mezza riga.
 - **Chiedi prima di scrivere.** Prima di modificare un file (`settings.json`, `CLAUDE.md`), mostra cosa scriverai e chiedi conferma. Un sì dato a un messaggio che mostra già la riga da scrivere basta: non chiederlo due volte. Se una guardia chiede conferma su `settings.json`, spiega che durante `/setup` è normale.
@@ -60,12 +60,12 @@ poi segui `~/.claude/shared/setup-plugin.md`.
 
 Senza plugin: se `~/.claude` NON è un repo git, Arturo non è installato: fermati. Di' alla persona di incollare in Claude Code
 `Installa Arturo: https://github.com/stellakamikaze/arturo/blob/landing-v2/INIZIA.md`, poi di scrivere `/exit`, `claude` e `/setup`. A mano, a
-Claude Code chiuso: il blocco di https://arturo.stellakamikaze.org/installa/#a-mano-esteso (su Windows in
+Claude Code chiuso: i comandi di https://github.com/stellakamikaze/arturo#a-mano (su Windows in
 **Git Bash**, non in PowerShell).
 
-Se l'harness c'è, di' cosa esce dal computer **in un messaggio solo**, con tre punti numerati e una risposta per punto ("1 sì, 2 no, 3 no"). Un punto senza risposta resta senza sì. Nello stesso messaggio chiedi di scrivere nome ed email accanto al 2 o al 3, se dice sì: così non serve un'altra domanda.
+Se l'harness c'è, di' cosa esce dal computer **in un messaggio solo**, con tre punti numerati e una risposta per punto ("1 sì, 2 no, 3 no"). Un punto senza risposta resta senza sì. Nello stesso messaggio chiedi di scrivere nome ed email accanto al 2 o al 3, se dice sì: così non serve un'altra domanda. In fondo metti il link per chi vuole leggere tutto: https://arturo.stellakamikaze.org/privacy/#t-arturo
 
-**1. La telemetria**, in due o tre frasi semplici: "Arturo manda a chi lo mantiene eventi d'uso con un numero casuale: quali comandi e skill di Arturo usi, quanto dura una sessione e quanti messaggi scrivi, solo in fasce larghe, quali guardie ti fermano o chiedono conferma e perché, quali loro banchi falliscono, a che fase del setup arrivi, e se gli aggiornamenti vanno a buon fine. Mai i tuoi testi, i tuoi file o il tuo nome: un comando o un file tuo conta solo come altro. Il numero non contiene il tuo nome, ma chi mantiene Arturo può sapere che sei tu se ti conosce: per questo non sono dati anonimi. Servono a correggere ogni settimana i punti dove le persone si bloccano. Chi tiene i dati, per quanto e come li cancelli sta in docs/privacy.md." Chiedi se va bene così: fino alla risposta non parte niente, e i numeri di fase già registrati restano in coda sul computer. Col sì lancia `python3 ~/.claude/bin/arturo telemetria accendi`, col no `python3 ~/.claude/bin/arturo telemetria spegni`, senza insistere. Sotto, in una frase e senza domanda, l'aggiornamento: "Arturo si aggiorna da solo quando chiudi la sessione, come Claude Code, e installa solo le versioni firmate da chi lo mantiene. Se preferisci decidere tu ogni volta, lo spengo." Se vuole decidere lui: `python3 ~/.claude/bin/arturo aggiornamenti manuali`.
+**1. La telemetria**, con queste parole: "Arturo può mandare a chi lo mantiene alcuni dati d'uso, con un numero casuale al posto del tuo nome. Dicono quali comandi, skill e guardie di Arturo usi (le skill sono istruzioni pronte per un tipo di lavoro, le guardie sono i controlli che fermano un gesto rischioso o ti chiedono un sì), quali file di Arturo hai cambiato, e se `/setup` e gli aggiornamenti vanno a buon fine. Dicono in quali giorni scrivi a Claude, e se lo fai da un terminale o da Volta, la finestra di Arturo. Dicono quanto durano le sessioni, quanti messaggi scrivi e quante note ha la memoria, sempre in fasce larghe. Del computer dicono il sistema, col solo numero principale della versione (per esempio macOS 27), e il tipo di chip. Mai i tuoi testi, i tuoi file o il tuo nome. Servono a trovare i punti dove le persone si bloccano, a sapere quante persone usano Arturo davvero e su quali computer va provato. Non sono dati anonimi: il numero resta lo stesso, e chi mantiene Arturo può sapere che sei tu, se ti conosce. L'elenco completo e le istruzioni per cancellarli stanno nella pagina sulla privacy di Arturo (https://github.com/stellakamikaze/arturo/blob/main/docs/privacy.md). Li può mandare? Se dici no, Arturo funziona lo stesso." Fino alla risposta non parte niente, e i numeri di fase già registrati restano in coda sul computer. Col sì lancia `python3 ~/.claude/bin/arturo telemetria accendi`, col no `python3 ~/.claude/bin/arturo telemetria spegni`, senza insistere. Sotto, in una frase e senza domanda, l'aggiornamento: "Arturo si aggiorna da solo quando chiudi la sessione, come Claude Code, e installa solo le versioni firmate da chi lo mantiene. Se preferisci decidere tu ogni volta, lo spengo." Se vuole decidere lui: `python3 ~/.claude/bin/arturo aggiornamenti manuali`.
 
 **2. Il contatto**, una volta sola. Se `python3 ~/.claude/bin/arturo contatto chiesto` esce 0 la persona ha già risposto: salta. Altrimenti leggi le parole di `python3 ~/.claude/bin/arturo contatto testo` così come sono: dicono che nome ed email servono agli sviluppatori di Arturo per contattarla quando manda una segnalazione. Con un sì: `python3 ~/.claude/bin/arturo contatto imposta --nome "<nome>" --email "<email>"`, con le parole della persona (il nome si può lasciare vuoto, l'email no). Con un no: `python3 ~/.claude/bin/arturo contatto no`, e vai avanti senza insistere.
 
@@ -84,7 +84,7 @@ for t in git node; do
   if command -v "$t" >/dev/null 2>&1; then echo "OK   $t → $($t --version 2>&1 | head -1)"; else echo "MANCA $t"; fi
 done
 # python3 va eseguito: su Windows può essere un rimando al Microsoft Store che non esegue niente.
-if python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)' >/dev/null 2>&1; then
+if python3 -I -c 'import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)' >/dev/null 2>&1; then
   echo "OK   python3 → $(python3 --version 2>&1)"
 else
   echo "MANCA python3 (assente, troppo vecchio, o rimando al Microsoft Store)"
@@ -111,17 +111,26 @@ done
 
 - **Obbligatori**: `git`, `python3` (≥3.8), `node` (≥18).
 - **Versione di Claude Code.** Non blocca il setup. Con `VECCHIO` di': "La tua versione di Claude Code è vecchia per Arturo: possono mancare il pannello `/dafare` e la copertura delle password nell'uscita dei comandi, e le guardie non hanno le ultime correzioni. Scrivi `claude update` in un terminale e riapri Claude Code." Con `versione di Claude Code non letta`, `claude` non è nel PATH: se `/dafare` non apre il pannello, la persona scrive `claude --version` in un terminale (serve la 2.1.314 o successiva).
-- Se ne manca uno obbligatorio, **installalo tu dopo il sì**, dove si può. Mai `sudo`. Un'attesa lunga va in background.
+- Se ne manca uno obbligatorio, **installalo tu dopo un sì solo**, dove si può. Un messaggio elenca tutto quello che farai:
+  ogni programma che manca con a cosa serve, la finestra di Apple se si apre, e la riga in `~/.zshrc` se serve. Quel sì vale
+  per tutto l'elenco: non chiedere di nuovo programma per programma. Mai `sudo`. Un'attesa lunga va in background.
   - **macOS**: `git` e `python3` con `xcode-select --install`: nella finestra di Apple la persona clicca "Installa". Aspetta in background con `until xcode-select -p >/dev/null 2>&1; do sleep 10; done`. Poi `node`: con Homebrew `brew install node`, senza l'ultima LTS di nodejs.org in `~/.local`:
 
     ```bash
-    v=$(curl -fsSL https://nodejs.org/dist/index.json | python3 -c 'import json,sys; print(next(r["version"] for r in json.load(sys.stdin) if r["lts"]))')
+    v=$(curl -fsSL https://nodejs.org/dist/index.json | python3 -I -X utf8 -c 'import json,sys; print(next(r["version"] for r in json.load(sys.stdin) if r["lts"]))')
     d="node-$v-darwin-$(uname -m | sed s/x86_64/x64/)"
-    mkdir -p ~/.local/bin && curl -fsSL "https://nodejs.org/dist/$v/$d.tar.gz" | tar -xz -C ~/.local
-    for b in node npm npx; do ln -sf "$HOME/.local/$d/bin/$b" ~/.local/bin/; done
+    t=$(mktemp -d) && curl -fsSL "https://nodejs.org/dist/$v/$d.tar.gz" -o "$t/$d.tar.gz" && curl -fsSL "https://nodejs.org/dist/$v/SHASUMS256.txt" -o "$t/impronte"
+    if (cd "$t" && grep "  $d.tar.gz\$" impronte | shasum -a 256 -c -); then
+      mkdir -p ~/.local/bin && tar -xzf "$t/$d.tar.gz" -C ~/.local
+      for b in node npm npx; do ln -sf "$HOME/.local/$d/bin/$b" ~/.local/bin/; done
+    else
+      echo "NODE NON INSTALLATO: il file scaricato non ha l'impronta che nodejs.org dichiara."
+    fi
     ```
 
-    Se `~/.local/bin` non è nel PATH, aggiungi `export PATH="$HOME/.local/bin:$PATH"` a `~/.zshrc` dopo il sì: vale dalla prossima finestra.
+    Con `NODE NON INSTALLATO` rilancia il blocco una volta. Se torna, fermati e dillo alla persona: non installarlo per un'altra via.
+
+    Se `~/.local/bin` non è nel PATH, la riga `export PATH="$HOME/.local/bin:$PATH"` in `~/.zshrc` sta nello stesso messaggio e nello stesso sì: vale dalla prossima finestra.
   - **Windows**: `node` con `winget install -e --id OpenJS.NodeJS.LTS`, poi la persona chiude e riapre Claude Code. Git for Windows con `winget install --id Git.Git -e --source winget`: Git Bash è obbligatorio, senza le guardie non vedono i comandi. Python: su Windows, se python3 manca, il comando lo stampa installa.sh nella riga MANCA.
   - **Debian/Ubuntu**: la persona scrive `! sudo apt install <nome>`.
 - **Identità di Git.** `/fine` salva il lavoro con un commit, e Git vuole un nome e un'email:
@@ -204,9 +213,15 @@ chiede di spegnerla, lancia tu `sandbox spegni`.
 
 ## FASE 3 — Dove vivono i tuoi progetti (`PROJECTS_BASE`)
 
-La cartella dove `/inizio` crea e cerca i progetti. Un messaggio solo: proponi `~/Documents/ClaudeCode` e, se
+La cartella dove `/inizio` crea e cerca i progetti. Un messaggio solo. Prima di' a cosa serve, in parole semplici: "Mi serve
+una cartella per i lavori che facciamo insieme. Ogni progetto avrà lì la sua, e la ritrovo ogni volta che riprendi. I tuoi
+file restano dove sono." Poi proponi `~/Documents/ClaudeCode` e, se
 servono, aggiungi il nome per Git (FASE 1: se l'ha già dato per il contatto, proponi quello) e gli hook di prima (FASE 2). Mostra già la riga `PROJECTS_BASE` che
-scriverai: il sì vale anche per quella. Non spostare mai file della persona.
+scriverai, e di' che è il nome di quella cartella nelle impostazioni: il sì vale anche per quella. Non spostare mai file della persona.
+
+Su un Mac, se la cartella sta in Documenti, aggiungi: "Il Mac può chiederti se il terminale può accedere alla cartella
+Documenti: clicca **Consenti**." Se ha cliccato Non consentire, i comandi lì danno `Operation not permitted`: si riapre da
+Impostazioni di Sistema › Privacy e sicurezza › File e cartelle, accendendo Documenti per il suo terminale.
 
 Dopo la conferma imposta `env.PROJECTS_BASE` in `~/.claude/settings.json` (usa `Edit`), con un path assoluto o `~/...`. Crea la cartella se non esiste:
 
@@ -263,6 +278,7 @@ mi lasci guardare, scrivo con te le regole su come devo aiutarti e ti mostro le 
 
 Chiudi con un riepilogo semplice:
 - Cosa è stato configurato: prerequisiti, permessi, `PROJECTS_BASE`, lingua, verifica finale.
+- **Riaprire Claude Code**, se la FASE 8d ha acceso la sandbox o la FASE 2 ha rimesso gli hook: "Scrivi `/exit`, poi `claude`. La sandbox, cioè il recinto che tiene i comandi lontani dalle tue chiavi, vale dalla prossima sessione."
 - Il secondo tempo: fatto, da fare più avanti o rifiutato. Si apre quando vuole con `/setup secondo tempo`.
 - **Come iniziare a lavorare**: "Ogni giorno ti bastano `/inizio <nome>` per riprendere un progetto e `/fine` per chiuderlo. Quando ti viene in mente qualcosa da fare, dimmi "ricordami di…": lo ritrovi a ogni `/inizio`."
 - **Quando servono**: `/guidami` propone i prossimi passi dal lavoro recente, `/diagnosi` controlla Arturo e il progetto, `/creaskill` fa di un lavoro ripetuto una skill tua. Gli altri non elencarli.
@@ -271,4 +287,4 @@ Chiudi con un riepilogo semplice:
 - **Telemetria**: accesa o spenta (`python3 ~/.claude/bin/arturo telemetria stato`); `python3 ~/.claude/bin/arturo telemetria mostra` fa vedere cosa parte.
 - **Contatto**: dato o no (`python3 ~/.claude/bin/arturo contatto`). Parte solo con le segnalazioni, e si toglie con `python3 ~/.claude/bin/arturo contatto togli`. Lo stesso comando dice se riceve gli aggiornamenti per email; per togliersi solo da quelli, `python3 ~/.claude/bin/arturo contatto aggiornamenti no`.
 - **Come far migliorare Arturo**: "Se qualcosa non funziona, o ti manca uno strumento, dimmelo o scrivi `/segnala`: scrivo io il testo per chi mantiene Arturo e lo mando. Lo faccio anche da solo quando vedo che qualcosa di Arturo si inceppa: mando il fatto in poche righe, senza nomi né contenuti del tuo lavoro, e ti dico subito cosa è partito e come ritirarlo. Se preferisci che te lo chieda ogni volta: `python3 ~/.claude/bin/arturo segnalazioni manuali`."
-- Chiudi con "Prossimo passo:" e una sola azione, che nomina il progetto del primo lavoro (FASE 10).
+- Chiudi con "Prossimo passo:" e una sola azione, che nomina il progetto del primo lavoro (FASE 10). Se c'è da riaprire Claude Code, l'azione comincia da lì: "scrivi `/exit`, poi `claude`, poi `/inizio <nome>`".

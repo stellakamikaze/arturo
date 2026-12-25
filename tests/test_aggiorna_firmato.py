@@ -43,6 +43,8 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from inizio_testo import blocco_sync  # noqa: E402
 from typing import List
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -235,7 +237,7 @@ def test_af04(repo: Path) -> None:
         barra = subprocess.run([NODE, str(repo / "hooks" / "statusline.js")], input=entrata, env=lab.env,
                                capture_output=True, text=True, encoding="utf-8", timeout=30).stdout
         assert FRASE in barra.lower() and "serve /aggiorna" not in barra, f"AF04 la barra manda a /aggiorna: {barra!r}"
-        inizio = lab.lancia(blocchi(read(repo / "commands" / "inizio.md"), "## FASE 0", "AF04")[0])
+        inizio = lab.lancia(blocco_sync(repo))
         assert FRASE in inizio.lower() and "subito con /aggiorna" not in inizio, \
             f"AF04 /inizio manda a /aggiorna un rilascio senza firma: {inizio[-400:]!r}"
         novita = lab.lancia(blocchi(read(repo / "commands" / "novita.md"), "## Passo 0", "AF04")[0])
@@ -294,11 +296,12 @@ def test_af08(repo: Path) -> None:
         lab.tagga("v2026-02-01")
         lab.pubblica()
         # Dopo la firma: un ssh-keygen prima della 8.2, senza -Y, come il macOS di sistema fino a Big Sur.
-        vecchio = lab.base / "ssh-keygen-vecchio"
+        # Sta davanti nel PATH: gpg.ssh.program della config non decide più chi verifica (23/12/2026).
+        vecchio = lab.base / "vecchio" / "ssh-keygen"
+        vecchio.parent.mkdir()
         vecchio.write_text("#!/bin/sh\necho 'unknown option -- Y' >&2\nexit 1\n", encoding="utf-8")
         vecchio.chmod(0o755)
-        with open(lab.base / "gitconfig", "a", encoding="utf-8") as f:
-            f.write(f"[gpg \"ssh\"]\n\tprogram = {vecchio.as_posix()}\n")
+        lab.env["PATH"] = f"{vecchio.parent}{os.pathsep}{lab.env['PATH']}"
         lab.git(lab.utente, "fetch", "-q", "--tags", "origin", "main")
         r = firmato(lab)
         assert r.returncode == 4 and "FIRMA NON VERIFICABILE" in r.stderr and "COMPROMISSIONE" not in r.stderr, \
@@ -323,7 +326,7 @@ def test_af09(repo: Path) -> None:
         r = firmato(lab)
         assert r.returncode == 0 and r.stdout.strip() == "v2026-02-01" and "COMPROMISSIONE" not in r.stderr, \
             f"AF09 un rilascio già installato dà l'allarme: rc={r.returncode} {r.stderr!r}"
-        inizio = lab.lancia(blocchi(read(repo / "commands" / "inizio.md"), "## FASE 0", "AF09")[0])
+        inizio = lab.lancia(blocco_sync(repo))
         assert FRASE not in inizio.lower(), f"AF09 /inizio dà l'allarme su un rilascio già installato: {inizio[-300:]!r}"
     con_lab(repo, prova)
 

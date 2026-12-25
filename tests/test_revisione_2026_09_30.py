@@ -30,7 +30,8 @@ import firme_prova  # dal 17/10/2026 /aggiorna applica solo l'ultimo tag firmato
 
 from leggi_testi import testo_aggiorna  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fine_testo import testo_fine  # noqa: E402
+from fine_testo import sorgente_chiusura, testo_fine  # noqa: E402
+from inizio_testo import testo_inizio  # noqa: E402
 
 BASH = shutil.which("bash") or "bash"
 GIT_ENV = {
@@ -312,8 +313,10 @@ def test_r05(repo: Path) -> None:
         r = subprocess.run([sys.executable, str(controllo), "--quiet", str(cartella)], capture_output=True, text=True)
         assert r.returncode == 0 and not r.stdout, "R05 config sana segnalata"
     # Dal 2/12/2026 /inizio controlla la config dentro bin/sync-config.sh (INI-4).
-    for comando in ("../bin/sync-config.sh", "fine.md", "aggiorna.md"):
-        testo = {"aggiorna.md": testo_aggiorna, "fine.md": testo_fine}.get(comando, lambda r: read(r / "commands" / comando))(repo)
+    # Dal 22/12/2026 (#7750) /fine lo fa in bin/fine-coda.py, che bin/chiusura.py lancia per ultima.
+    assert '"fine-coda.py", *coda' in sorgente_chiusura(repo, "R05"), "R05 /fine non salva più la config con bin/fine-coda.py"
+    for comando in ("../bin/sync-config.sh", "../bin/fine-coda.py", "aggiorna.md"):
+        testo = testo_aggiorna(repo) if comando == "aggiorna.md" else read(repo / "commands" / comando)
         assert "controlla-config.py" in testo, f"R05 {comando} non controlla la config"
     assert "controlla-config.py" in read(repo / "hooks" / "session-start.sh"), "R05 l'avvio non controlla la config"
     # Dal 2/12/2026 il sync della FASE 0 sta in bin/sync-config.sh (INI-4).
@@ -330,10 +333,13 @@ def test_r06(repo: Path) -> None:
 
 
 def test_r07(repo: Path) -> None:
-    inizio = read(repo / "commands" / "inizio.md")
+    inizio = testo_inizio(repo)
     fine = testo_fine(repo)
     regola = "tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g'"
-    assert regola in inizio and regola in fine, "R07 /inizio e /fine calcolano lo slug dell'handoff in modi diversi"
+    # Dal 22/12/2026 (#7750) /fine non calcola più lo slug in bash: lo prende da contesto.py, come arturo avvio.
+    slug_fine = sorgente_chiusura(repo, "R07")
+    assert regola in inizio and "cx.identifica(nome)" in slug_fine and "cx.cartella_handoff(slug)" in slug_fine \
+        and "s, cartella = identifica(nome)[:2]" in read(repo / "bin" / "contesto.py") and "sed -E" not in fine, "R07 /inizio e /fine calcolano lo slug dell'handoff in modi diversi"
     assert "ls -t" not in fine and "ls -t" not in inizio, "R07 handoff ordinati per data del file"
 
 

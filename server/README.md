@@ -1,6 +1,6 @@
 # Il server di Arturo
 
-Un Worker Cloudflare con un database D1. Riceve cinque cose e solo quelle:
+Un Worker Cloudflare con un database D1. Riceve queste cose e solo queste:
 
 - `POST /v1/eventi`: un lotto di eventi d'uso con un id di installazione casuale, dall'elenco chiuso in
   `logica.js` (`sessione`, `comando`, `guardia`, `aggiorna`, `segnalazione`, `deriva`, `config`, `setup`,
@@ -8,7 +8,8 @@ Un Worker Cloudflare con un database D1. Riceve cinque cose e solo quelle:
   registra alla chiusura della sessione: le prime due solo in fasce, la terza solo coi nomi di `SKILL` o
   `altro`; dal 23/11/2026 `giudicata`, una conferma a cui ha detto sì il giudice dei permessi della persona e
   non lei: le tabelle delle guardie la contano nella colonna "Giudice", e la quota di sì guarda solo le
-  conferme arrivate alla persona). Ogni evento ha il giorno e mai l'ora. `config`
+  conferme arrivate alla persona; dal 13/12/2026 `attiva`, un giorno in cui la persona ha scritto almeno un messaggio,
+  e `macchina`, il sistema con la versione maggiore e il chip: il client li registra solo dopo un sì alla promessa 14). Ogni evento ha il giorno e mai l'ora. `config`
   (config rotta) manda subito un'email, una al giorno per installazione. Il server accetta ancora
   `tappa`, che il client non manda più dal 16/10/2026, per non perdere i dati dei client non
   aggiornati: in coda all'elenco, si toglie dopo qualche settimana.
@@ -19,13 +20,15 @@ Un Worker Cloudflare con un database D1. Riceve cinque cose e solo quelle:
   `commands/` (`COMANDI`) e `altro`. Il lotto passa in parte: la risposta è `200 {accettati, scartati}`,
   gli eventi fuori elenco non si salvano e si contano nel contatore `scartati` del giorno, senza id.
   Dal 12/12/2026 un evento con una data di oltre 60 giorni fa (`LIMITI.giorniIndietro`) si scarta e va nel contatore
-  `vecchi`: prima, oltre i 7 giorni, prendeva la data di arrivo.
+  `vecchi`: prima, oltre i 7 giorni, prendeva la data di arrivo. Un giorno futuro, malformato o che non esiste
+  (`2026-12-00`, dal 23/12/2026) diventa quello di arrivo; le righe salvate prima con un giorno così restano fuori da
+  `/v1/uso`, dalla ritenzione e dal primo `/fine` (casi V82 e QU8).
   Il `400` resta per il lotto malformato (installazione, versione o sistema storti, JSON rotto).
   Di `deriva` si salvano solo i nomi di Arturo dove la persona crea cose sue: i file della radice, le
   voci di `skills/`, `agents/`, `commands/` e `hooks/` e gli hook di `settings.json` (`DERIVA_NOMI` e `DERIVA_HOOK`).
   Un altro nome si salva come `file:altro` o `hook:altro`; delle altre radici (`bin`, `docs`, `tools`...) dal
   8/11/2026 resta solo la radice, `file:docs/altro`.
-  Un id mai visto conta fra le installazioni nuove del giorno: oltre 50 il lotto riceve `429` e riparte domani. Della versione si salva solo il rilascio
+  Un id mai visto conta fra le installazioni nuove del giorno: oltre 50, o 10 dalla stessa rete, il lotto riceve `429` e riparte domani. Della versione si salva solo il rilascio
   (`v2026-10-19.2`), senza i commit della persona; un tag della persona diventa `sconosciuta`.
 - `POST /v1/segnalazioni`: una segnalazione di `/segnala`. Dall'11/11/2026 Claude la scrive e la manda da solo, poi
   dice alla persona cosa è partito e come ritirarla; con `arturo segnalazioni manuali` parte solo dopo che la
@@ -49,17 +52,18 @@ Un Worker Cloudflare con un database D1. Riceve cinque cose e solo quelle:
   Dal 27/11/2026 (#6770) la `GET` accetta anche il codice di lettura: i primi 32 caratteri dello SHA-256 di
   `lettura:` più `codice_hash`, che il client ricava dalla sua ricevuta. Il client legge sempre con questo; seguito
   e ritiro col codice di lettura danno `403` (caso V70).
-  Seguito e ritiro suonano su Telegram col solo numero.
+  Seguito e ritiro suonano su Telegram col solo numero. Con `AGGIUNTE_NELLE_EMAIL = "si"` il seguito parte anche per email.
 - `POST /v1/dimentica` (20/11/2026, #4793): la persona cancella da sola i suoi dati, con `arturo telemetria
   dimentica`. Il corpo porta solo `installazione`. Il server cancella gli eventi di quell'id, le segnalazioni
-  collegate e i contatori con l'id nella chiave (`rotta:<id>`, `setup-fine:<id>`), e risponde `200` con quanti
+  collegate e i contatori con l'id nella chiave (`CONTATORI_CON_ID` in `archivio.js`: `rotta:`, `setup-fine:`, `segnala:`,
+  `indietro:`), e risponde `200` con quanti
   eventi e quante segnalazioni. Un id mai visto ha la stessa risposta, con zero: non dice se un'installazione
   esiste. Telegram avvisa coi primi 8 caratteri dell'id e i numeri delle segnalazioni, perché chi mantiene Arturo
   tolga a mano le copie su Telegram e Gmail. Dal 14/12/2026 i numeri restano nei contatori `copie:<numero>`, senza
   l'id: il cron della mattina dopo li manda per email con un task, poi li toglie. Stesso limite per IP dei moduli (casi V66 e Q25).
 - `POST /v1/feedback`: il modulo di feedback del sito, che la landing serve come `/api/feedback`.
   Il testo, il tipo e l'email facoltativa restano nella tabella `feedback`. Solo testo scritto: un modulo
-  con il campo `voce` torna `400` con il motivo, un corpo oltre 64 KB torna `413`. Al massimo 100 al
+  con il campo `voce` torna `400` con il motivo, un corpo oltre 64 KB torna `413`. Al massimo 300 al giorno, e 100 per rete: il modulo arriva tutto con l'IP del server della landing e tiene i suoi 100 (caso V86). Prima 100 al
   giorno. Cosa ne sa chi usa il sito sta in `docs/privacy.md`, l'unica fonte delle frasi sui dati.
 - `POST /v1/sito`: un download dal sito, servito come `/api/sito`: il comando di installazione
   copiato o il repository aperto. Non si salva niente oltre al contatore del giorno, e Telegram
@@ -67,12 +71,38 @@ Un Worker Cloudflare con un database D1. Riceve cinque cose e solo quelle:
 - `POST /v1/iscritti` (14/12/2026, #7547): l'email di chi vuole gli aggiornamenti di Arturo, con nome facoltativo e
   `consenso`, la versione del testo letto (da 2: il consenso 1 vale solo per le segnalazioni). Il codice, 32 caratteri
   esadecimali nell'header `x-arturo-codice`, lo crea il computer della persona e il server ne tiene l'hash: lo stesso
-  codice due volte aggiorna la riga. `POST /v1/iscritti/togli` con quel codice cancella l'indirizzo, anche dalle
-  iscrizioni fatte da altri computer. Al giorno 10 iscrizioni per rete e 200 in tutto. Non parte nessuna email e nessun
-  avviso, perché chiunque può scrivere l'indirizzo di un altro: ogni email agli iscritti dice come togliersi. La riga
-  non ha l'id dell'installazione e non scade (casi V75, V76, QT6).
-  Con il token, `GET /v1/iscritti` dà l'elenco, una riga per email, e `POST /v1/iscritti/togli` con `{"email": "…"}`
+  codice due volte aggiorna la riga. `POST /v1/iscritti/togli` con quel codice cancella la riga di quel codice e nessun'altra:
+  il codice prova chi l'ha scritta, non di chi è l'indirizzo. Al giorno 10 iscrizioni per rete e 200 in tutto. La riga
+  non ha l'id dell'installazione, e una volta confermata non scade (casi V75, V76, QT6).
+- `GET /v1/iscritti/conferma?g=<gettone>` (23/12/2026, #7780): chiunque può scrivere l'indirizzo di un altro, quindi un
+  indirizzo entra nella newsletter solo dopo il sì dato dal link ricevuto lì. Aprire la pagina non conferma, perché i filtri
+  della posta aprono i link da soli: conferma il pulsante, con un `POST` allo stesso indirizzo. La richiesta la manda chi mantiene
+  Arturo, che prima la segna con `POST /v1/iscritti/chiesta` e il token: `{"email": "…", "gettone_hash": "<sha256>"}`, con
+  `"annulla": true` se l'email non è partita. Risponde `{"chiesta": false}` se per quell'indirizzo ce n'è già una. Il link vale 30
+  giorni. Poi la pulizia del mattino toglie la richiesta e l'iscrizione mai confermata. La tabella `conferme` tiene l'impronta
+  dell'indirizzo, non l'indirizzo (casi V87, QT7).
+  Dal 23/12/2026 un'email con parentesi, virgolette o caratteri invisibili, o con un dominio malformato, non entra: `400` qui e
+  in `/v1/persona`, contatto scartato nelle segnalazioni (`emailValida`, caso V84).
+  Con il token, `GET /v1/iscritti` dà l'elenco, una riga per email con `confermato` e il giorno `chiesta`, e `POST /v1/iscritti/togli` con `{"email": "…"}`
   toglie chi lo chiede rispondendo a un'email.
+- `POST /v1/persona` (22/12/2026, #7749): nome facoltativo ed email che la persona lega alla sua installazione, con l'id e `consenso` (da 3: i
+  consensi 1 e 2 sono delle segnalazioni e degli aggiornamenti). È la sola tabella che unisce un indirizzo agli eventi d'uso. Una riga per id: un secondo
+  invio la aggiorna. `POST /v1/persona/togli` con l'id la cancella, e lo fa anche `POST /v1/dimentica`; la pulizia la toglie con l'ultimo evento
+  dell'installazione. Al giorno 10 per rete e 200 in tutto. Nome ed email si leggono solo col token, in `GET /v1/uso` (campo `persona`): il recap, le
+  email e Telegram non li portano (casi V78, V79, QN1).
+- `POST /v1/volta` (22/12/2026, #7503): un giorno d'uso di Volta, la finestra che sta in un altro repository, con un id suo e dopo un sì suo
+  (`consenso`, da 1). Porta `installazione`, `giorno`, `app` e `mod` (le due versioni), `sistema`, `arturo` (se sullo stesso computer
+  c'è Arturo e se manda i suoi dati: `no`, `manda`, `tace`, `non-so`), `gesti` in fasce (`0`, `1-5`, `6-20`, `21+`) e `funzioni`, nomi
+  dell'elenco chiuso `VOLTA_FUNZIONI`. Un campo fuori elenco dà `400`; una funzione che il server non conosce si scarta e si conta. Un
+  giorno di oltre 60 giorni fa riceve `200 {accettato: false}`, così il mod lo toglie dalla coda. La tabella è `volta_giorni`, con una
+  riga per installazione e giorno: un reinvio la riscrive. Gli eventi di Arturo stanno altrove, perché lì chi ha solo Volta sembrerebbe
+  un'installazione di Arturo rimasta indietro. I tetti del giorno (50 installazioni nuove, 5000 righe) e il limite al minuto sono suoi.
+  Nessuna email e nessun avviso. `POST /v1/dimentica` con l'id di Volta cancella i suoi giorni, la risposta li conta in `volta`, e la pulizia
+  li toglie dopo 12 mesi (casi V80, V81, QW1).
+  Col token, `GET /v1/volta/uso` dà i soli conteggi: attive a 7 e a 28 giorni, vive alla quarta settimana, sull'ultima versione, con e senza
+  Arturo, sistemi e funzioni. Mai un id e mai un incrocio, e un sistema o una funzione con meno di 5 installazioni non esce per nome. Le
+  installazioni viste in un giorno solo e quelle di `INSTALLAZIONI_INTERNE` restano fuori e si contano a parte (caso QW2). Sono installazioni
+  che hanno detto sì, non persone. In pubblico niente finché le attive a 28 giorni sono meno di 10.
 
 E dà tre cose, a chi ha il token. La prima: `GET /v1/segnalazioni`, le ultime 50 segnalazioni senza testo, e
 `GET /v1/segnalazioni/<n>`, una segnalazione intera (27/10/2026): le legge la pagina privata di chi mantiene
@@ -88,7 +118,8 @@ spostare quei numeri. **Una guardia non si allenta sulla sola base della telemet
 routine che propone correzioni lo tratta come un indizio da verificare, mai come la prova. La terza: `GET /v1/uso`
 (2/11/2026), chi usa Arturo, quanto e come: una riga per installazione vista, con prima e ultima giornata,
 giorni attivi e sessioni nella finestra (di default gli ultimi 30 giorni, oppure `dal` e `al`), sessioni per
-giorno, comandi contati, esiti degli aggiornamenti, versione e sistema dell'ultimo evento, `/setup` finito e
+giorno, comandi contati, esiti degli aggiornamenti, giorni attivi per settimana nelle ultime 26 (`settimane`), da dove scrive
+la persona (`dove`), sistema e chip dichiarati (`macchina`), versione e sistema dell'ultimo evento, `/setup` finito e
 segnalazioni. La legge la pagina privata dell'admin, che sola conosce i nomi delle persone. L'email del lunedì
 ne porta la sezione "Chi lo usa", con il solo id corto.
 
@@ -107,7 +138,7 @@ feedback e le segnalazioni di 12 mesi fa si cancellano ogni mattina, e così i p
 | `versioni.js` | La tabella che traduce i rilasci a data (12/10-3/11/2026) nel loro numero. |
 | `archivio.js` | Le query su D1, compresa "Dove migliorare Arturo". |
 | `worker.js` | Collega `logica.js` e `archivio.js` a D1 (`env.DB`), all'invio email (`env.POSTA`) e a Telegram. |
-| `schema.sql` | Le cinque tabelle: `eventi`, `segnalazioni`, `contatori`, `feedback`, `iscritti`. |
+| `schema.sql` | Le nove tabelle: `eventi`, `segnalazioni`, `contatori`, `feedback`, `iscritti`, `conferme`, `persone`, `volta_giorni`, `viste` (gli id visti in almeno due giorni, che il Worker ricava da `eventi`). |
 | `migrazioni/` | Le modifiche allo schema di un archivio già in uso, una per file con la data. Dal 23/11/2026 le applica `wrangler d1 migrations apply`. |
 | `segna-migrazioni.sql` | Segna come fatte tutte le migrazioni, per un D1 nuovo creato con `schema.sql`. Ogni migrazione nuova entra anche qui (caso QM2). |
 | `versione.sh` | La versione del codice del server: lo sha dell'ultimo commit che tocca i `.js`, `schema.sql` o `migrazioni/`. Il deploy la passa come `VERSIONE_SERVER`. |
@@ -122,7 +153,17 @@ feedback e le segnalazioni di 12 mesi fa si cancellano ogni mattina, e così i p
   del sito, per ogni download dal sito (fino a 60 al giorno) e per il setup finito, una volta per
   installazione. Il testo porta solo quello che il server già salva, e l'id esce con 8 caratteri.
   Senza i secret non parte niente.
-- **Segnalazioni e feedback sono campanelli (24/10/2026).** Telegram ed email dicono solo numero, tipo
+- **La segnalazione dentro l'email (24/12/2026).** Con la variabile `TESTO_NELLE_EMAIL = "si"` l'email porta titolo e
+  testo: l'oggetto è `[Arturo] Idea n. 14: <titolo>`, "In breve" apre, le altre sezioni seguono. Contatto, pacchetto
+  tecnico e id completo restano sul server, e il task non porta il testo (casi V88 e V89). Accendila solo quando la
+  pagina sulla privacy pubblicata lo dice. Il numero di una segnalazione ritirata arriva la mattina dopo nell'email
+  delle copie da cancellare, come per `dimentica` (caso QC1).
+- **L'aggiunta dentro l'email (24/12/2026, #7812).** Con `AGGIUNTE_NELLE_EMAIL = "si"` ogni seguito arriva per email col suo
+  testo, con l'oggetto `[Arturo] Aggiunta alla n. 14: <titolo>`. Valgono le regole di sopra su contatto, pacchetto e id
+  (casi V90 e V91). Il titolo c'è solo per le segnalazioni arrivate dal 25/12/2026: quelle di prima sono partite quando la
+  privacy diceva che restava sul server. Il tetto è di 20 email al giorno, separato da quello delle segnalazioni. Accendila
+  solo quando la pagina sulla privacy pubblicata lo dice.
+- **Senza quella variabile segnalazioni e feedback sono campanelli (24/10/2026).** Telegram ed email dicono solo numero, tipo
   e origine: `Arturo: feedback n. 3 · idea · sito`. Mai il titolo, il testo, l'email di chi scrive o
   l'id completo: il testo resta in D1. Dal 27/10/2026 la segnalazione si legge senza comandi:
   `Arturo: segnalazione n. 14, un problema · installazione 5e6f7a8b · Arturo v2026-10-21 · Darwin`,
@@ -138,11 +179,13 @@ feedback e le segnalazioni di 12 mesi fa si cancellano ogni mattina, e così i p
   20 installazioni nuove, 20 setup finiti, 30 segnalazioni, che comprendono seguiti e ritiri (un ritiro ripetuto
   non suona, dal 8/11/2026). Gli eventi hanno 50 installazioni nuove al giorno, e l'email di una config rotta
   parte prima del tetto totale degli eventi. Oltre, il dato si salva e il messaggio
-  no. Il limite per IP sta nei binding `LIMITE_EVENTI` (60 al minuto) e `LIMITE_MODULI` (10 al
+  no. Dal 23/12/2026 una rete sola fa entrare al massimo 10 installazioni nuove e partire 5 email di config rotta al giorno (caso
+  V86): la config rotta oltre il tetto resta nel recap. Il limite al minuto conta la rete, come sotto (caso V85), e sta nei binding `LIMITE_EVENTI` (60 al minuto) e `LIMITE_MODULI` (10 al
   minuto) di `wrangler.toml`, con `LIMITE_SITO` (30 al minuto) per i soli download dal sito; l'IP non si salva. Il modulo e i download rifiutano un invio da un
-  altro sito (`Sec-Fetch-Site: cross-site`).
+  altro sito (`Sec-Fetch-Site: cross-site`). Dal 23/12/2026 ogni altro `POST` con `Origin`, o con `Sec-Fetch-Site: cross-site`,
+  riceve `403`: Arturo, Volta e la pagina privata scrivono da Python e non mandano quelle intestazioni (caso V83).
 - **Le segnalazioni hanno un tetto per mittente (5/12/2026).** Al giorno 20 per rete (un IPv4, o un /64 di IPv6) e 10
-  per installazione. Chi non ha un'installazione già vista dal server ne usa al massimo 150 delle 200 del giorno: le
+  per installazione. Chi non ha un'installazione vista dal server in due giorni diversi (dal 23/12/2026: prima bastava un evento) ne usa al massimo 150 delle 200 del giorno: le
   altre 50 restano a chi Arturo lo usa. Prima un solo IP riempiva le 200 in 20 minuti. La rete si conta su
   un'impronta del giorno salata con `RIEPILOGO_TOKEN`, mai sull'indirizzo, e il cron del mattino dopo la cancella
   (casi V71 e QP1). Senza `RIEPILOGO_TOKEN` l'impronta non ha sale.
@@ -278,6 +321,7 @@ migrazioni nuove, da `~/arturo-deploy` dopo il passo 3: `npx wrangler@4 d1 migra
 Wrangler applica in ordine di nome solo quelle che `d1_migrations` non ha ancora, e le segna. Il passo 2 crea solo
 le tabelle che mancano e non aggiunge colonne. Un D1 creato prima del 23/11/2026 riceve una volta sola
 `segna-migrazioni.sql`, perché le migrazioni di allora erano già applicate a mano con `d1 execute`.
+Sul server di Arturo il deploy parte solo da un tag `server-<versione>` firmato (`docs/manutenzione.md`).
 L'ordine è sempre migrazione, Worker, client: `firma-rilascio-arturo.sh` di chi mantiene Arturo legge la versione
 in `GET /` e non firma un rilascio che porta un `server/` più nuovo del Worker. Senza `migrazioni/2026-11-04-sportello.sql` il Worker dello sportello non salva più nessuna
 segnalazione: l'INSERT cerca colonne che non ci sono. Lo stesso vale per `migrazioni/2026-12-14-invio.sql` (la colonna

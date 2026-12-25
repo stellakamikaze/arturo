@@ -100,7 +100,8 @@ TABELLA = {
         (EDIT + "|Bash|WebFetch|WebSearch|mcp__.*|Monitor", None, "bin/telemetria.py", ["esito"], 10,
          "telemetria-attese"),
         # Su Bash solo coi programmi che leggono fonti esterne (#5601): gli stessi nomi di FONTI_ESTERNE nello scanner.
-        ("WebFetch|WebSearch|mcp__.*|Bash", "gws|curl|wget|scrape|gh|yt-dlp|gallery-dl",
+        # Dal 23/12/2026 anche Read (fuori dalla config) e il resoconto di un agente.
+        ("WebFetch|WebSearch|mcp__.*|Read|Agent|Task|Bash", "gws|curl|wget|scrape|gh|yt-dlp|gallery-dl",
          "hooks/prompt-injection-scanner.py", [], 10, None),
         ("Bash|WebFetch|WebSearch|mcp__.*", None, "hooks/credential-leak-scanner.py", [], 10, None),
         ("Skill", None, "hooks/estensione-skill.py", [], 5, None),

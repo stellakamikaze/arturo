@@ -10,7 +10,7 @@ deve essere sempre uguale:
 - manda (11/11/2026): prepara e invia in un passo, senza la domanda "La mando?", solo sul canale arturo. È il
   modo di default. Torna alla domanda (uscita 4) se la persona ha scelto le segnalazioni a mano, se ha detto basta,
   se ha spento la telemetria, se ha scelto un altro canale, se non ha ancora letto l'avviso, se l'anteprima ha un
-  nome di documento da controllare, se c'è un messaggio d'errore intero (--errore) o oltre il tetto di un giorno. La stessa segnalazione non parte due volte in 24 ore;
+  nome di documento da controllare, se la pulizia ha tolto una password, se c'è un messaggio d'errore intero (--errore) o oltre il tetto di un giorno. La stessa segnalazione non parte due volte in 24 ore;
 - modo: `arturo segnalazioni automatiche|manuali`, l'interruttore. Vale anche ARTURO_SEGNALAZIONI=manuali;
 - avviso: la riga che l'avvio della sessione dice una volta sola, quando le segnalazioni diventano automatiche;
 - invia: il passo verso fuori di una segnalazione preparata. A mano parte solo dopo il sì della persona. Quattro canali:
@@ -59,6 +59,7 @@ sys.path.insert(0, str(Path(os.path.realpath(__file__)).parent))
 import todo_store as ts  # noqa: E402
 import telemetria  # noqa: E402
 import contatto as contatti  # noqa: E402
+import credenziali  # noqa: E402
 from disegno import a_capo  # noqa: E402
 sys.path.append(str(Path(os.path.realpath(__file__)).parent.parent / "hooks"))
 from radici import comando_arturo, radice_arturo, radice_orsa  # noqa: E402
@@ -113,49 +114,42 @@ REDAZIONE = {
 # Le categorie che escono sempre, anche con --tieni (27/11/2026, #6260, rilievo S11 della revisione del 20/11):
 # una password, un IBAN o un codice fiscale non servono mai a capire un guasto.
 FISSE = {
-    "credenziali": ("[credenziale]", "password e credenziali"),
+    "credenziali": (credenziali.SEGNO, "password e credenziali"),
+    "carte": ("[numero di carta]", "numeri di carta"),
     "iban": ("[IBAN]", "IBAN"),
     "fiscale": ("[codice fiscale]", "codici fiscali"),
 }
 CATEGORIE = {**REDAZIONE, **FISSE}
 # Gli stessi limiti di validaSegnalazione e del seguito in server/logica.js (SEG-4): oltre, il server rifiuta.
 LIMITE_TITOLO, LIMITE_TESTO, LIMITE_SEGUITO = 200, 16000, 8000
-_VALORE = r"(\"[^\"\n]*\"|'[^'\n]*'|(?!\[)[^\s\"'`,;&]+)"
-# password=…, "token": "…", api_key: …; curl -u utente:parola; sshpass -p …; Authorization: Bearer …; utente:parola@ di
-# un indirizzo. Del valore resta il segnaposto, della chiave il nome: dice dove stava il segreto. Il nome può avere un
-# prefisso, DB_PASSWORD= o dbPassword: (#7523, T01); "bypass: 3" resta.
-RE_CREDENZIALI = (
-    re.compile(r"(?i)(?<![\w-])((?:[a-z0-9]{1,40}[_.-]{1,2}){0,6}_{0,2}(?:(?-i:[a-z0-9]{1,40}(?=[A-Z])))?(?:password|passwd|passphrase|pwd|pass|secret|client[_-]?secret|token|access[_-]?token|"
-               r"api[_-]?key|apikey|secret[_-]?key|access[_-]?key|private[_-]?key)[\"']?\s*[=:]\s*)" + _VALORE),
-    re.compile(r"(?<!\S)((?:-u|--user|--proxy-user)(?:\s+|=))(\"[^\"\n]*:[^\"\n]*\"|'[^'\n]*:[^'\n]*'|(?!\[)[^\s\"']*:[^\s\"']*)"),
-    re.compile(r"(?<!\S)(sshpass\s+-p\s*)" + _VALORE),
-    re.compile(r"(?i)((?:proxy-)?authorization\s*:\s*(?:(?:bearer|basic|token|digest)\s+)?)(?!(?i:bearer|basic|token|digest)\b)" + _VALORE),
-    re.compile(r"(?i)(\b[a-z][a-z0-9+.-]*://)(?!\[)[^\s/@:\"'<>]+:[^\s/@\"'<>]+@"),
-)
-RE_IBAN = re.compile(r"(?<![A-Za-z0-9])[A-Z]{2}\d{2}(?: ?[A-Z0-9]){11,30}")
+RE_IBAN = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]{2}\d{2}(?:[ -]?[A-Za-z0-9]){11,30}")
+# Quindici o sedici cifre, attaccate o a gruppi come sulla carta: conta solo col controllo di Luhn.
+RE_CARTA = re.compile(r"(?<![\w.-])(?:[2-6]\d{3}([ -]?)\d{4}\1\d{4}\1\d{4}|3[47]\d{2}([ -]?)\d{6}\2\d{5})(?![\w-])")
 _CF_ALT = "[0-9LMNP-Vlmnp-v]"
 RE_FISCALE = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]{6}" + _CF_ALT + "{2}[ABCDEHLMPRSTabcdehlmprst]" + _CF_ALT + "{2}[A-Za-z]"
                         + _CF_ALT + "{3}[A-Za-z](?![A-Za-z0-9])")
 # Cellulari italiani (3xx e 6-7 cifre), fissi (0 e 5-10 cifre), numeri col prefisso internazionale. Non dentro un
-# numero di versione, un percorso o una parola.
-RE_TELEFONO = re.compile(r"(?<![\w.+/:-])(?:(?:\+|00)[1-9]\d{0,2}[ -]?\d(?:[ -]?\d){5,12}|3\d\d(?:[ -]?\d){6,7}|"
-                         r"0\d(?:[ -]?\d){4,9})(?![\w.:/])")
+# numero di versione, un percorso o una parola. Il punto dopo può essere quello della frase.
+RE_TELEFONO = re.compile(r"(?:(?<![\w.+/:-])|(?<=\btel:))(?:(?:\+|00)[1-9]\d{0,2}[ .-]?\d(?:[ .-]?\d){5,12}|3\d\d(?:[ .-]?\d){6,7}|"
+                         r"0\d{1,3}/\d{5,8}|0\d(?:[ -]?\d){4,9})(?![\w:/-]|\.\w)")
 # Dischi esterni, unità di rete e cloud (Google Drive G:, /Volumes, ~/Library/CloudStorage): le cartelle dopo la radice
 # portano spesso il nome del cliente. Resta la radice, e l'estensione dell'ultimo file.
 _SEP = r"(?:\\\\|\\|/)"
 RE_PERCORSO = re.compile(r"((?<![\w\\/~])(?:/Volumes/|/media/|/run/media/|/mnt/|/srv/|/net/|~/Library/CloudStorage/|"
+                         r"~/Library/Mobile Documents/|/opt/(?!homebrew/|local/)|(?:/private)?/var/www/|"
+                         r"/[c-zC-Z]/(?!(?i:Windows|Program Files|ProgramData)\b)(?=[^\s/]+/)|"
                          r"(?i:[A-Z]):" + _SEP + r"(?!(?i:Windows|Program Files|ProgramData)\b)|\\\\(?=\w)))"
                          r"(?=[^\s\[])((?:[^\\/\"'`\r\n<>|*?:\[\]]{1,64}" + _SEP + r")*[^\s\\/\"'`<>|*?:\[\]]*)")
 # Gli indirizzi web pubblici che servono a capire il problema: restano.
 WEB_PUBBLICI = re.compile(r"^https?://(?:github\.com/stellakamikaze/arturo(?:[/?#]|$)|(?:[a-z0-9-]+\.)*stellakamikaze\.org(?:[/:?#]|$)|"
                           r"(?:docs|code|support)\.(?:claude\.com|anthropic\.com)(?:[/?#]|$)|(?:www\.)?anthropic\.com(?:[/?#]|$)|"
-                          r"127\.0\.0\.1|localhost)", re.I)
+                          r"(?:127\.0\.0\.1|localhost)(?![\w-]|\.\w))", re.I)
 # Anche ftp, ssh e le cartelle di rete, e gli indirizzi senza schema: www.… e dominio/percorso (review del 7/11/2026,
 # finding 103). Un dominio senza schema conta solo con la barra dopo, e mai coi pacchetti del Mac (Arturo.app/Contents).
 RE_WEB = re.compile(r"(?:\b(?:https?|s?ftp|ssh|smb|afp|git)://|\bwww\.|(?<![/\w.~@-])(?=(?:[a-z0-9-]+\.)+"
                     r"(?!(?:app|framework|bundle|plugin|kext|appex|xpc|lproj|xcodeproj|git|d)/)[a-z]{2,24}/))"
                     r"[^\s<>\"'`)\]]+", re.I)
-RE_EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
+RE_EMAIL = re.compile(r"(?<![\w.%+-])(?:[\w.%+-]+@|[\w.+-]+%40)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
 RE_COMPUTER = re.compile(r"\b[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.(?:local|lan|internal|home\.arpa|ts\.net)\b", re.I)
 RE_IP = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")
 # IPv6 (SEG-1, revisione del 10/11/2026): il controllo vero lo fa ipaddress, così un orario 12:30:45 resta.
@@ -186,7 +180,7 @@ RE_FILE_DI_ARTURO = re.compile(r"(?:^|(?<=[\s\"'`(])|(?<=\.claude[/\\])|(?<=artu
 # nascoste (~/.claude, ~/.config) restano: dicono dove sta il guasto, e i nomi dei progetti li toglie RE_PROGETTO.
 CARTELLE_COMUNI = r"(?:Documents|Documenti|Desktop|Scrivania|Downloads|Download|Library|Libreria|Applications|Applicazioni)"
 # Non si toccano le cartelle dei programmi (~/Library/Caches, ~/AppData) e i dischi nel cloud, che ha già RE_PERCORSO.
-_FERMA = (r"(?![\[.]|" + CARTELLE_COMUNI + r"(?!\w| [A-ZÀ-Ý0-9])|AppData\b|CloudStorage[\\/]|"
+_FERMA = (r"(?![\[.]|" + CARTELLE_COMUNI + r"(?!\w| [A-ZÀ-Ý0-9])|AppData\b|CloudStorage[\\/]|Mobile Documents[\\/]|"
           r"(?:Application Support|Caches|Logs|LaunchAgents|Preferences)[\\/])")
 _NOME = r"[^\s\\/\"'`<>|*?:\[\]~]*"
 RE_CARTELLE = re.compile(r"(?<![\w~])(~" + _SEP + r"(?:" + CARTELLE_COMUNI + _SEP + r")?)" + _FERMA +
@@ -197,7 +191,7 @@ RE_CODA_ARTURO = re.compile(r"(?:^|[\\/])(arturo[\\/](?:commands|agents|hooks|bi
                             r"tests|server|_landing)[\\/].+)$")
 # Il nome di un progetto dentro ~/.claude: data/handoffs/<progetto>/ e projects/-Users-mario-Clienti-Rossi.
 RE_PROGETTO = re.compile(r"((?<![\w-])handoffs" + _SEP + r")(?!arturo\b|senza-progetto\b|\[|\.)[^\s\\/\"'`<>|*?:\[\]]+(?=[\\/])")
-RE_TRASCRIZIONI = re.compile(r"(?<![\w-])(?:[A-Za-z]-)?-(?:Users|home)-[\w.-]+")
+RE_TRASCRIZIONI = re.compile(r"(?<![\w-])(?:[A-Za-z]-)?-(?:Users|home|Volumes|mnt)-[\w.-]+")
 
 # /segnala precedenti: quante copie e quanto del loro "In breve" legge Claude prima dell'anteprima.
 PRECEDENTI_MASSIMO = 30
@@ -354,12 +348,18 @@ def _iban(m) -> str:
     grezzo = m.group(0)
     for fine in range(len(grezzo), 14, -1):
         pezzo, resto = grezzo[:fine], grezzo[fine:]
-        if resto[:1] not in ("", " ") or pezzo.endswith(" "):
+        if resto[:1] not in ("", " ", "-") or pezzo.endswith((" ", "-")):
             continue
-        compatto = pezzo.replace(" ", "")
+        compatto = pezzo.replace(" ", "").replace("-", "")
         if 15 <= len(compatto) <= 34 and int("".join(str(int(c, 36)) for c in compatto[4:] + compatto[:4])) % 97 == 1:
             return FISSE["iban"][0] + resto
     return grezzo
+
+
+def _carta_vera(valore: str) -> bool:
+    """Il controllo di Luhn: la cifra finale di una carta di pagamento si ricava dalle altre."""
+    cifre = [int(c) for c in valore if c.isdigit()][::-1]
+    return sum(c if i % 2 == 0 else (c * 2 - 9 if c > 4 else c * 2) for i, c in enumerate(cifre)) % 10 == 0
 
 
 _CF_DISPARI = dict(zip("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",
@@ -435,9 +435,9 @@ def redigi(testo: str, tieni=()) -> tuple:
         testo = regex.sub(cambia, testo)
 
     # Prima i segreti e i dati fiscali: un IBAN non deve finire spezzato in un telefono.
-    # Di utente:parola@ in un indirizzo non resta niente: un segnaposto fra quadre spezzerebbe l'indirizzo dopo.
-    for regex in RE_CREDENZIALI:
-        via("credenziali", regex, forma=lambda m: m.group(1) + ("" if m.group(0).endswith("@") else FISSE["credenziali"][0]))
+    for regex in credenziali.FORME:
+        via("credenziali", regex, forma=credenziali.al_posto)
+    via("carte", RE_CARTA, _carta_vera)
     via("iban", RE_IBAN, forma=_iban)
     via("fiscale", RE_FISCALE, _fiscale_vero)
     via("web", RE_WEB, lambda u: not WEB_PUBBLICI.match(u if "://" in u else "https://" + u))
@@ -839,7 +839,7 @@ def invia(opz: dict, riporta: dict | None = None, automatica: bool = False) -> i
             return 1
         else:
             attesa = telemetria.cartella_attesa()
-            attesa.mkdir(parents=True, exist_ok=True)
+            attesa.mkdir(mode=0o700, parents=True, exist_ok=True)
             ts.scrivi_json_atomico(attesa / f"{nome}.attesa.json",
                                    dict(dati_server, **{telemetria.AUTOMATICA: True}) if automatica else dati_server)
             # Il codice dice a chi mantiene Arturo dove guardare: rete o server (segnalazione del 27/10/2026).
@@ -873,11 +873,12 @@ def invia(opz: dict, riporta: dict | None = None, automatica: bool = False) -> i
         esito = f"email pronta per {EMAIL}: la persona la invia"
 
     cartella = cartella_copie()
-    cartella.mkdir(parents=True, exist_ok=True)
+    cartella.mkdir(mode=0o700, parents=True, exist_ok=True)
     copia = cartella / f"{nome}.md"
     partito = ", ".join(sorted(contenuto)) if canale == "arturo" and contenuto else "nessuno"
-    copia.write_text(f"# {titolo}\n\nData: {adesso:%Y-%m-%d %H:%M}\nCanale: {canale}\nEsito: {esito}\n"
-                     f"Pacchetto: {partito}\n\n{testo}", encoding="utf-8")
+    with open(copia, "w", encoding="utf-8", opener=lambda p, f: os.open(p, f, 0o600)) as f:
+        f.write(f"# {titolo}\n\nData: {adesso:%Y-%m-%d %H:%M}\nCanale: {canale}\nEsito: {esito}\n"
+                f"Pacchetto: {partito}\n\n{testo}")
     oggi = ts.oggi().isoformat()
     cambia_stato(lambda s: s.update({"inviata": oggi, "canale": canale}))
     telemetria.registra("segnalazione", tipo)
@@ -907,6 +908,8 @@ def modo_segnalazioni() -> tuple:
     spenta = telemetria.perche_spenta()
     if spenta:
         return "manuali", f"la telemetria è spenta ({spenta}): da qui niente parte da solo"
+    if telemetria.modo_log():
+        return "manuali", "la telemetria è in modo log (ARTURO_TELEMETRIA=log): da qui niente parte da solo"
     return "automatiche", ""
 
 
@@ -954,6 +957,7 @@ def manda(opz: dict) -> int:
     recenti, impronta = _auto_recenti(stato, adesso), impronta_testo(dati)
 
     modo, perche = modo_segnalazioni()
+    tolto = "".join(r for r in anteprima.getvalue().splitlines() if r.startswith("Tolto dal testo: "))
     if modo == "automatiche":
         if stato.get("canale") not in (None, "arturo"):
             perche = f"hai scelto il canale {stato['canale']}: da solo parte solo il canale arturo"
@@ -966,6 +970,9 @@ def manda(opz: dict) -> int:
         elif (dati.get("pacchetto") or {}).get("errore"):
             # Un messaggio d'errore è testo libero: la pulizia non riconosce un nome o un contenuto (#7523, T01).
             perche = "porta un messaggio d'errore intero, che può contenere nomi e contenuti tuoi"
+        elif FISSE["credenziali"][1] in tolto:
+            # Dove c'era una password può essercene un'altra scritta in una forma che la pulizia non conosce.
+            perche = "la pulizia ha tolto una password o una chiave dal testo: guarda che non ne resti un'altra"
         elif len(recenti) >= AUTO_AL_GIORNO:
             perche = (f"oggi sono già partite da sole {len(recenti)} segnalazioni, il tetto di {AUTO_ORE} ore: "
                       "troppe insieme fanno pensare a un ciclo")
@@ -1171,7 +1178,8 @@ def seguito(numero: str, opz: dict) -> int:
     impronta = impronta_seguito(n, testo)
     conferma = opz.get("--conferma")
     if not conferma:
-        print(f"Si aggiunge alla segnalazione n. {n}, solo per chi mantiene Arturo:\n\n{testo}\n")
+        print(f"Si aggiunge alla segnalazione n. {n}, solo per chi mantiene Arturo, che la riceve anche per email:"
+              f"\n\n{testo}\n")
         if tolti:
             print(f"Tolto dal testo: {descrivi_tolti(tolti)}.")
         print(f"Parte con: arturo segnala seguito {n} --file {opz['--file']} --conferma {impronta}")

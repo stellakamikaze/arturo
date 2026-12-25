@@ -26,6 +26,11 @@ una PR lasciati alla persona senza un motivo. Per ora si misurano e basta: una r
 mai un block, qualunque sia ARTURO_CONTINUA (con 0 l'hook è spento). Un permesso negato nel turno, un blocco nominato
 nel testo, un freno o una domanda non sono una delega.
 
+Due silenzi (#7535, 25/12/2026), misurati su 17 turni che in ombra avrebbe fermato, dal 9 al 24/12: due erano giusti.
+Il passo mio, il via e il rinvio tacciono se la persona ha chiuso la sessione con /fine nel turno (chiusa_con_fine()): il
+passo è della sessione dopo. Tacciono anche se un comando o un agente in background è ancora vivo (lavoro_vivo()): il
+turno riparte da solo quando finisce. Un passo passato alla persona blocca lo stesso.
+
 Un commit o un push che il CLAUDE.md della persona o del progetto vuole dopo un ok (commit_a_richiesta(), 11/12/2026,
 segnalazione n. 141) è un freno: né il passo mio né il via chiesto danno un block.
 
@@ -62,7 +67,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-from fine_turno import CODA, chiede, testo_del_turno, testo_di  # noqa: E402
+from fine_turno import CODA, busta, chiede, testo_del_turno, testo_di  # noqa: E402
 from radici import radice_orsa  # noqa: E402
 
 FINESTRA = 300       # battute dal fondo del testo
@@ -95,6 +100,8 @@ RINVIO = re.compile(r"\bquando\b|\bappena\b|\balla\s+prossima\b|\bla\s+prossima\
 RUOTO = re.compile(r"^\s*(?:\W\s*)?ruoto:|\bruot(?:o|a|are|iamo)\b|\brotazion[ei]\b|\bripart[eo]\s+da\s+sol[ao]\b"
                    r"|\bcontesto\s+pulito\b", re.I | re.M)
 TOOL_RUOTA = re.compile(r"(?:^|__)ruota$")
+FINE_SKILL = re.compile(r"(?:arturo:)?fine$")
+FINE_COMANDO = re.compile(r"<command-name>\s*/(?:arturo:)?fine\s*</command-name>|^\s*/(?:arturo:)?fine\b")
 
 # La chiusura del turno (#6403, 26/11/2026). Tre forme dello stesso difetto, misurate sui transcript del 16-26/11
 # (3000 chiusure): un passo di Claude passato alla persona (4), il via chiesto per un lavoro di Claude (8), un
@@ -293,6 +300,26 @@ def strumenti_del_turno(trascrizione: str) -> list:
     return visti
 
 
+def chiusa_con_fine(trascrizione: str, strumenti: list) -> bool:
+    """Vero se il turno in corso è la chiusura della sessione: la persona ha lanciato /fine, o Claude la skill fine.
+    Con --rotazione il lavoro continua, e non è una chiusura."""
+    if any(nome == "Skill" and FINE_SKILL.match(str(inp.get("skill") or "")) and "--rotazione" not in str(inp.get("args"))
+           for nome, inp in strumenti):
+        return True
+    chiusa = False
+    for r in righe_di(trascrizione):
+        try:
+            d = json.loads(r)
+        except ValueError:
+            continue
+        # Il testo del comando (isMeta) e una notifica di Claude Code non sono un messaggio nuovo della persona.
+        if isinstance(d, dict) and not d.get("isSidechain") and prompt_vero(d):
+            testo = testo_di((d.get("message") or {}).get("content"))
+            if not busta(testo):
+                chiusa = bool(FINE_COMANDO.search(testo)) and "--rotazione" not in testo
+    return chiusa
+
+
 def ruota_nel_turno(strumenti: list) -> bool:
     """Vero se nel turno in corso Claude ha chiamato il tool ruota."""
     return any(TOOL_RUOTA.search(nome) for nome, _ in strumenti)
@@ -411,14 +438,25 @@ def figli_shell() -> bool:
     return False
 
 
+INGRESSO = {}  # l'evento Stop letto da main(), per in_volo()
+
+
 def in_volo() -> bool:
     """Vero se la sessione ha ancora lavoro in background vivo allo Stop (#7037): un comando con
     run_in_background, un Monitor, un agente. Il turno finisce, ma Claude lavora ancora e tornerà da solo:
     Herdr deve sentire "working", non "done" (il falso "Aspetta un comando" di Volta del 1/12/2026).
-    Una sessione in background ha il conto in state.json del job (inFlight); le altre guardano i figli di
-    claude. Fuori da Herdr non guarda niente. Una sessione claude --bg ha solo CLAUDE_JOB_DIR (#7335)."""
+    Una sessione in background ha il conto in state.json del job (inFlight); le altre hanno l'elenco
+    background_tasks nell'evento Stop (Claude Code dalla 2.1.145), che conta anche un agente, senza shell, e una
+    shell senza snapshot (24/12/2026). Senza l'elenco si guardano i figli di claude. Un compagno di squadra
+    (teammate) non conta, come prima: può stare in elenco anche da fermo (non provato). Fuori da Herdr non guarda
+    niente. Una sessione claude --bg ha solo CLAUDE_JOB_DIR (#7335)."""
     if not (os.environ.get("HC_TERMINAL_ID") or os.environ.get("CLAUDE_JOB_DIR")):
         return False
+    return lavoro_vivo()
+
+
+def lavoro_vivo() -> bool:
+    """Il conto di in_volo(), anche fuori da Herdr: lo usa pure passo_di_claude()."""
     job = os.environ.get("CLAUDE_JOB_DIR")
     if job:
         try:
@@ -427,6 +465,9 @@ def in_volo() -> bool:
                 return int(v.get("tasks") or 0) + int(v.get("queued") or 0) > 0
         except (OSError, ValueError, TypeError, AttributeError):
             pass
+    lavori = INGRESSO.get("background_tasks")
+    if isinstance(lavori, list):
+        return any(isinstance(v, dict) and v.get("type") != "teammate" for v in lavori)
     return figli_shell()
 
 
@@ -468,6 +509,7 @@ def main() -> bool:
     dati = json.loads(sys.stdin.buffer.read().decode("utf-8") or "{}")
     if not isinstance(dati, dict) or str(dati.get("hook_event_name") or "Stop") != "Stop":
         return False
+    INGRESSO.update(dati)
     return (os.environ.get("ARTURO_CONTINUA") != "0" and passo_di_claude(dati)) or guardie_persona(dati)
 
 
@@ -490,6 +532,8 @@ def passo_di_claude(dati: dict) -> bool:
                 registra("ombra-delega-" + forma, sessione, 0, attivo)
             return False
         esito, motivo = difetto, {"passato": MOTIVO_PASSATO, "via": MOTIVO_VIA, "rinvio": MOTIVO_RINVIO}[difetto]
+    if esito != "passato" and (chiusa_con_fine(str(dati.get("transcript_path") or ""), strumenti) or lavoro_vivo()):
+        return False
     if os.environ.get("ARTURO_CONTINUA") == "ombra":
         # Prova di una settimana (snellimento, fase 5, 9/12/2026): niente block, il registro conta i casi.
         registra("ombra-" + esito, sessione, 0, attivo)

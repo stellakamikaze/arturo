@@ -15,6 +15,8 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
+import { LARGHEZZA } from '../domande/domande'
+import { riquadro } from '../domande/register'
 import { type Avanti, type Evento, parteSpenta, radiceCodice } from '../parti'
 import type { Annullabile, Esito, Parola, Progetto, Schermata, TodoVoce, Vista } from '../../types'
 import { titolo, VERBI } from './verbi.mjs'
@@ -32,19 +34,21 @@ const POCHI_PROGETTI = 3
 const STELLA = '★'
 const CANDIDATI_PYTHON: string[][] = [['python3'], ['python'], ['py', '-3']]
 
-// La palette di Arturo su fondo chiaro. Il pannello porta il suo fondo: i colori non dipendono dal
-// tema del terminale. Gli esiti sono testo o bordo, mai un fondo pieno.
-// Anche le etichette dei Button: senza un Text colorato prendono il colore del tema e, col tema scuro,
-// sono bianche sul fondo chiaro.
-const C = {
-  tela: '#fefffc',
-  inchiostro: '#171717',
-  cenere: '#646464',
-  sera: '#2b6f9e',
-  passa: '#2f7a4f',
-  blocca: '#b2392b',
+// I colori del pannello. Di serie sono nomi del tema di Claude Code: il pannello segue il terminale, chiaro o scuro, e il
+// tasto accanto a ogni pulsante, che Claude Code colora col tema, si legge. Fino al 23/12/2026 il fondo era sempre bianco,
+// e in un terminale scuro quel tasto quasi spariva. Le etichette dei Button tengono un Text colorato: un colore scelto
+// dalla persona vale anche lì.
+const C: Record<'inchiostro' | 'cenere' | 'sera' | 'passa' | 'blocca' | 'arturo', string> & { tela?: string } = {
+  inchiostro: 'text',
+  cenere: 'inactive',
+  sera: 'suggestion',
+  passa: 'success',
+  blocca: 'error',
   arturo: '#f2a24a',
 }
+// La palette di Arturo su fondo chiaro: la base di chi sceglie un fondo suo ("tela") senza scegliere tutti gli altri colori.
+const CON_TELA = { inchiostro: '#171717', cenere: '#646464', sera: '#2b6f9e', passa: '#2f7a4f', blocca: '#b2392b' }
+const NOMI = ['tela', 'inchiostro', 'cenere', 'sera', 'passa', 'blocca', 'arturo']
 
 // I colori scelti dalla persona in ~/.claude/personale/aspetto.json (proposta n. 73, 18/11/2026) si fondono
 // sopra C alla prima lettura, da `arturo aspetto mostra dafare`: il mod parla solo con la CLI (banco U02).
@@ -57,8 +61,9 @@ async function leggiPalette($: EngineInterface): Promise<void> {
   if (!r.ok) return
   try {
     const colori = (JSON.parse(r.stdout) as { colori?: Record<string, unknown> }).colori ?? {}
+    if (typeof colori.tela === 'string') Object.assign(C, CON_TELA)
     for (const [nome, valore] of Object.entries(colori)) {
-      if (Object.hasOwn(C, nome) && typeof valore === 'string' && /^#[0-9a-f]{6}$/i.test(valore)) {
+      if (NOMI.includes(nome) && typeof valore === 'string' && /^#[0-9a-f]{6}$/i.test(valore)) {
         (C as Record<string, string>)[nome] = valore
       }
     }
@@ -111,7 +116,7 @@ async function python($: EngineInterface): Promise<string[] | null> {
   return null
 }
 
-async function cli($: EngineInterface, argomenti: string[], comando = 'todo'): Promise<Risposta> {
+export async function cli($: EngineInterface, argomenti: string[], comando = 'todo'): Promise<Risposta> {
   const py = await python($)
   if (!py) return { ok: false, testo: 'Non trovo Python: scrivi a Claude "lancia /setup".' }
   try {
@@ -356,7 +361,7 @@ async function vaiA($: EngineInterface, dove: Schermata): Promise<void> {
 
 async function apri($: EngineInterface): Promise<void> {
   try {
-    await $.ui.open({ id: PANE, title: 'Le tue cose da fare', focus: true, closeOnEscape: true, holdToasts: true, rows: 30 })
+    await $.ui.open({ id: PANE, title: 'Le tue cose da fare', focus: true, closeOnEscape: true, holdToasts: true, rows: 36 })
   } catch {
     // Senza una superficie (claude -p) il pannello non si apre: la risposta del comando basta.
   }
@@ -622,9 +627,11 @@ export const register: Register = on => {
           {chiedono.length === 0 ? (
             <Text color={C.inchiostro} wrap="wrap">Nessun progetto chiede te, e nessuno è a rischio. Premi v per vederli tutti.</Text>
           ) : (
-            <Box flexDirection="column">
-              <Text bold color={C.sera} wrap="wrap">CHIEDONO TE O SONO A RISCHIO ({chiedono.length})</Text>
-              {stretto ? null : <Text color={C.cenere} wrap="wrap">Il numero apre il progetto sul todo da cui partire.</Text>}
+            <Box flexDirection="column" gap={1}>
+              <Box flexDirection="column">
+                <Text bold color={C.sera} wrap="wrap">CHIEDONO TE O SONO A RISCHIO ({chiedono.length})</Text>
+                {stretto ? null : <Text color={C.cenere} wrap="wrap">Il numero apre il progetto sul todo da cui partire.</Text>}
+              </Box>
               {chiedono.map((x, i) => rigaLista(
                 { chiave: `adesso-${x.nome}`, progetto: x.nome, todo: x.da_dove?.id ?? null }, i, x.parola, coloreParola(x.parola),
                 [fraseDi(x), x.da_dove ? `parti da #${x.da_dove.id} ${titoloDi(x.da_dove.id)}${x.da_dove.motivo ? `: ${x.da_dove.motivo}` : ''}` : ''],
@@ -632,7 +639,7 @@ export const register: Register = on => {
             </Box>
           )}
           {scad.length > 0 ? (
-            <Box flexDirection="column">
+            <Box flexDirection="column" gap={1}>
               <Text bold color={C.blocca} wrap="wrap">SCADUTE ({scad.length})</Text>
               {scad.slice(0, MAX_SCADUTE).map((t, i) => rigaLista(
                 { chiave: `scaduta-${t.id}`, progetto: t.progetto, todo: t.id }, chiedono.length + i,
@@ -646,7 +653,7 @@ export const register: Register = on => {
     }
 
     const progetti = () => (
-      <Box flexDirection="column">
+      <Box flexDirection="column" gap={1}>
         {ps.map((x, i) => rigaLista(
           { chiave: `progetto-${x.nome}`, progetto: x.nome, todo: x.da_dove?.id ?? null }, i,
           `${x.parola} · ${quante(x.aperti)}`, coloreParola(x.parola), [fraseDi(x)],
@@ -697,9 +704,11 @@ export const register: Register = on => {
             <Text color={C.cenere} wrap="wrap">Nessuna cosa da fare in {nome}. Premi p per la lista dei progetti.</Text>
           ) : null}
           {nellaCatena.length > 0 ? (
-            <Box flexDirection="column">
-              <Text bold color={C.sera} wrap="wrap">LA CATENA ({nellaCatena.length})</Text>
-              {stretto ? null : <Text color={C.cenere} wrap="wrap">I passi legati da "dopo", nell'ordine in cui si fanno.</Text>}
+            <Box flexDirection="column" gap={1}>
+              <Box flexDirection="column">
+                <Text bold color={C.sera} wrap="wrap">LA CATENA ({nellaCatena.length})</Text>
+                {stretto ? null : <Text color={C.cenere} wrap="wrap">I passi legati da "dopo", nell'ordine in cui si fanno.</Text>}
+              </Box>
               {nellaCatena.map((r, i) => rigaTodo(r, `${i + 1}.`))}
             </Box>
           ) : null}
@@ -709,9 +718,11 @@ export const register: Register = on => {
                 if (dentro.length === 0) return null
                 const colore = coloreGruppo(g.tipo) ?? C.inchiostro
                 return (
-                  <Box flexDirection="column">
-                    <Text bold color={colore} wrap="wrap">{g.titolo} ({dentro.length})</Text>
-                    {stretto ? null : <Text color={C.cenere} wrap="wrap">{g.descrizione}</Text>}
+                  <Box flexDirection="column" gap={1}>
+                    <Box flexDirection="column">
+                      <Text bold color={colore} wrap="wrap">{g.titolo} ({dentro.length})</Text>
+                      {stretto ? null : <Text color={C.cenere} wrap="wrap">{g.descrizione}</Text>}
+                    </Box>
                     {dentro.map(r => rigaTodo(r, ''))}
                   </Box>
                 )
@@ -726,14 +737,14 @@ export const register: Register = on => {
         {v ? (
           <Box flexDirection="column">
             {tutte.length > 0 ? (
-              <Box gap={2} flexWrap="wrap">
+              <Box columnGap={2} flexWrap="wrap">
                 {(Object.keys(VERBI) as Verbo[]).map(verbo => (
                   <Button key={verbo} plain hotkey={VERBI[verbo]!.tasto} onPress={() => agisci($, verbo)}><Text color={C.inchiostro}>{VERBI[verbo]!.etichetta}</Text></Button>
                 ))}
                 <Button key="sessione" plain hotkey="o" onPress={() => apriSessione($)}><Text color={C.inchiostro}>apri sessione</Text></Button>
               </Box>
             ) : null}
-            <Box gap={2} flexWrap="wrap">
+            <Box columnGap={2} flexWrap="wrap">
               <Button key="annulla" plain hotkey="u" onPress={() => annulla($)}><Text color={C.inchiostro}>annulla</Text></Button>
               <Button key="vista" plain hotkey="v" onPress={() => vaiA($, dove === 'adesso' ? 'progetti' : 'adesso')}><Text color={C.inchiostro}>{dove === 'adesso' ? 'progetti' : 'adesso'}</Text></Button>
               {dove !== 'progetti' ? <Button key="progetti" plain hotkey="p" onPress={() => vaiA($, 'progetti')}><Text color={C.inchiostro}>lista dei progetti</Text></Button> : null}
@@ -747,48 +758,55 @@ export const register: Register = on => {
       </Box>
     )
 
+    // L'eventuale tela copre tutto il pannello, il testo si ferma a LARGHEZZA: in un terminale largo le righe non si seguivano.
+    const lato = stretto ? 1 : 2
     return (
-      <Box flexDirection="column" gap={1} backgroundColor={C.tela} paddingX={stretto ? 1 : 2} paddingY={1} flexGrow={1}>
-        <Box flexDirection="column">
-          <Text bold color={C.inchiostro} wrap="wrap">{intestazione}</Text>
-          {testa ? <Text color={C.cenere} wrap="wrap">{testa}</Text> : null}
+      <Box flexDirection="column" {...(C.tela ? { backgroundColor: C.tela } : {})} flexGrow={1}>
+        <Box flexDirection="column" gap={1} paddingX={lato} paddingY={1} width={Math.min(LARGHEZZA + 2 * lato, e.props.bodyColumns)}>
+          <Box flexDirection="column">
+            <Text bold color={C.inchiostro} wrap="wrap">{intestazione}</Text>
+            {testa ? <Text color={C.cenere} wrap="wrap">{testa}</Text> : null}
+          </Box>
+          {problema ? (
+            <Box borderStyle="round" borderColor={C.blocca} paddingX={1}>
+              <Text color={C.blocca} wrap="wrap">{problema}</Text>
+            </Box>
+          ) : null}
+          {ultimo ? (
+            <Box borderStyle="round" borderColor={ultimo.ok ? C.passa : C.blocca} paddingX={1}>
+              <Text color={ultimo.ok ? C.passa : C.blocca} wrap="wrap">{ultimo.testo}</Text>
+            </Box>
+          ) : null}
+          {v ? v.avvisi.map(a => <Text color={C.blocca} wrap="wrap">Attenzione: {a}</Text>) : null}
+          {v && tutti.length === 0 ? (
+            <Box flexDirection="column">
+              <Text color={C.inchiostro} wrap="wrap">Non hai cose da fare segnate.</Text>
+              <Text color={C.cenere} wrap="wrap">Di' a Claude: ricordami di…</Text>
+            </Box>
+          ) : null}
+          {v && tutti.length > 0 ? (dove === 'adesso' ? adesso() : dove === 'progetti' ? progetti() : progetto()) : null}
+          {chiusi.length > 0 ? (
+            <Box flexDirection="column">
+              <Text bold color={C.cenere}>CHIUSI ORA ({chiusi.length})</Text>
+              {chiusi.map(t => (
+                <Box paddingLeft={3}>
+                  <Text color={C.cenere} wrap="wrap">#{t.id} {t.titolo} · fatto</Text>
+                </Box>
+              ))}
+            </Box>
+          ) : null}
+          {piede}
         </Box>
-        {problema ? (
-          <Box borderStyle="round" borderColor={C.blocca} paddingX={1}>
-            <Text color={C.blocca} wrap="wrap">{problema}</Text>
-          </Box>
-        ) : null}
-        {ultimo ? (
-          <Box borderStyle="round" borderColor={ultimo.ok ? C.passa : C.blocca} paddingX={1}>
-            <Text color={ultimo.ok ? C.passa : C.blocca} wrap="wrap">{ultimo.testo}</Text>
-          </Box>
-        ) : null}
-        {v ? v.avvisi.map(a => <Text color={C.blocca} wrap="wrap">Attenzione: {a}</Text>) : null}
-        {v && tutti.length === 0 ? (
-          <Box flexDirection="column">
-            <Text color={C.inchiostro} wrap="wrap">Non hai cose da fare segnate.</Text>
-            <Text color={C.cenere} wrap="wrap">Di' a Claude: ricordami di…</Text>
-          </Box>
-        ) : null}
-        {v && tutti.length > 0 ? (dove === 'adesso' ? adesso() : dove === 'progetti' ? progetti() : progetto()) : null}
-        {chiusi.length > 0 ? (
-          <Box flexDirection="column">
-            <Text bold color={C.cenere}>CHIUSI ORA ({chiusi.length})</Text>
-            {chiusi.map(t => (
-              <Box paddingLeft={3}>
-                <Text color={C.cenere} wrap="wrap">#{t.id} {t.titolo} · fatto</Text>
-              </Box>
-            ))}
-          </Box>
-        ) : null}
-        {piede}
       </Box>
     )
   })
 
   // La barra conta le cose da fare di tutti i progetti, e dice quando la fonte non risponde: la
   // vista resta quella dell'ultima lettura buona.
+  // Il riquadro delle domande (hooks/domande) passa davanti: la fascia è una per mod.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    const domande = await riquadro($, e)
+    if (domande !== null) return domande
     if (await parteSpenta($, 'dafare')) return next(e)
     const v = await read($, vista)
     const lista = aperti(v)
@@ -801,7 +819,7 @@ export const register: Register = on => {
       : [quante(lista.length), quanteScadute(lista), muta ? 'non riesco a rileggerle' : '', '/dafare per vederle']
           .filter(x => x !== '').join(' · ')
     return (
-      <Box gap={1} backgroundColor={C.tela} paddingX={1}>
+      <Box gap={1} {...(C.tela ? { backgroundColor: C.tela } : {})} paddingX={1}>
         <Text color={C.arturo}>{STELLA}</Text>
         <Text color={C.inchiostro}>{testo}</Text>
         {corto ? null : <Button key="apri" plain onPress={() => apri($)}><Text color={C.inchiostro}>apri</Text></Button>}

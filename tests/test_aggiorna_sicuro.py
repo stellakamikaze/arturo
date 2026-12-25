@@ -16,7 +16,7 @@ A06 lo fa andare in conflitto li', A07 rompe la config dopo il reset che porta d
 ripristino non registra l'aggiornamento. A10 i comandi a mano del README non lasciano conflitti in
 settings.json. A11 nessun blocco di /aggiorna, /inizio e /novita usa una variabile nata in un
 altro blocco. A13 (2/12/2026, INI-5) senza origin la FASE 0 dice "sync saltato", senza errore di git
-e senza dare la colpa alla rete. A14 (INI-4) la FASE 0 di /inizio e' una riga che lancia bin/sync-config.sh.
+e senza dare la colpa alla rete. A14 (INI-4) la FASE 0 di /inizio e' il solo lancio di arturo avvio.
 A13 e A14 sono rossi su 21e4851, la base prima dello script. A15 (4/12/2026, segnalazione n. 127) un fetch
 che non puo' scrivere in .git, come nella sandbox dei comandi, non da' la colpa alla rete e nomina la sandbox.
 
@@ -39,8 +39,11 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from inizio_testo import blocco_sync, testo_inizio  # noqa: E402
 from typing import Callable, Dict, List
 
 import firme_prova  # dal 17/10/2026 /aggiorna applica solo l'ultimo tag firmato (#3504)
@@ -219,7 +222,7 @@ def aggiorna(repo: Path) -> str:
 
 
 def fase0(repo: Path) -> str:
-    return blocco(read(repo / "commands" / "inizio.md"), "## FASE 0", "A05")
+    return blocco_sync(repo)
 
 
 # --- A01-A03: da dove arrivano gli aggiornamenti, in ogni blocco ---------------------------------
@@ -423,7 +426,7 @@ def variabili_orfane(script: str) -> List[str]:
 def test_a11(repo: Path) -> None:
     orfane = []
     for comando in ("aggiorna.md", "inizio.md", "novita.md"):
-        testo = testo_aggiorna(repo) if comando == "aggiorna.md" else read(repo / "commands" / comando)
+        testo = testo_aggiorna(repo) if comando == "aggiorna.md" else testo_inizio(repo) if comando == "inizio.md" else read(repo / "commands" / comando)
         for numero, script in enumerate(re.findall(r"```bash\n(.*?)```", testo, re.S), 1):
             for nome in variabili_orfane(script):
                 orfane.append(f"{comando} blocco {numero}: ${nome}")
@@ -444,9 +447,12 @@ def test_a13(repo: Path) -> None:
 def test_a14(repo: Path) -> None:
     testo = read(repo / "commands" / "inizio.md")
     sezione = testo[testo.index("## FASE 0"):testo.index("## FASE 1")]
-    righe = [r for r in fase0(repo).splitlines() if r.strip() and not r.lstrip().startswith("#")]
-    assert righe == ["bash ~/.claude/bin/sync-config.sh"] and len(sezione.encode("utf-8")) <= 3000, \
-        f"A14 la FASE 0 di /inizio non e' una riga che lancia bin/sync-config.sh: {righe[:3]} {len(sezione.encode())} byte"
+    righe = [r for r in blocco(testo, "## FASE 0", "A14").splitlines() if r.strip() and not r.lstrip().startswith("#")]
+    # Dal 22/12/2026 (#7750) la FASE 0 lancia arturo avvio, e il sync e' il suo primo passo.
+    assert righe == ["python3 ~/.claude/bin/arturo avvio --stdin <<'ARGOMENTI'", "$ARGUMENTS", "ARGOMENTI"] \
+        and len(sezione.encode("utf-8")) <= 3000, \
+        f"A14 la FASE 0 di /inizio non e' il solo lancio di arturo avvio: {righe[:3]} {len(sezione.encode())} byte"
+    assert '"sync-config.sh"' in read(repo / "bin" / "avvio.py"), "A14 arturo avvio non lancia bin/sync-config.sh"
 
 
 # --- A15 (4/12/2026, segnalazione n. 127): la sandbox dei comandi non è la rete -------------------

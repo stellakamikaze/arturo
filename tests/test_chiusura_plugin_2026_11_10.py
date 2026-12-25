@@ -57,6 +57,8 @@ PC31 (13/12/2026, #7523, M17 e P08) la verifica di /aggiorna non scrive niente: 
 PC32 (16/12/2026, #7598) `claude plugin update` che esce con un errore: prima di dire com'è andata si guarda cosa c'è.
      Niente di cambiato: resta la versione di prima. La versione nuova intera e firmata: è applicata. Una copia nuova a
      metà: torna la voce di prima, senza l'allarme della firma. La copia di prima rovinata: lo dice.
+PC33 (21/12/2026, segnalazione n. 160) Arturo installato per l'utente e per un progetto: `claude plugin update` senza
+     --scope aggiorna quella di progetto. /aggiorna applica senza allarme, e tutte e due arrivano al rilascio nuovo.
 
 Rilasci, catalogo, chiavi e CLI finta sono quelli di test_fiducia_2026_11_05.py: niente rete, niente CLI vera.
 Sulla base 62786fd sono tutti rossi. --avvelena: ogni copia rotta fa rosso il caso suo.
@@ -80,7 +82,7 @@ from salti_windows import attesi_senza_salti, dichiara  # noqa: E402
 
 CASI = ["PC01", "PC02", "PC03", "PC04", "PC05", "PC06", "PC07", "PC08", "PC09", "PC10", "PC11", "PC12", "PC13",
         "PC14", "PC15", "PC16", "PC17", "PC18", "PC19", "PC20", "PC21", "PC22", "PC23", "PC24", "PC25", "PC26", "PC27",
-        "PC28", "PC29", "PC30", "PC31", "PC32"]
+        "PC28", "PC29", "PC30", "PC31", "PC32", "PC33"]
 DISCRIMINANTI = list(CASI)
 BASH = shutil.which("bash") or "bash"
 
@@ -227,12 +229,12 @@ def caso_pc04(repo, tmp, chiavi) -> list:
 def caso_pc05(repo, tmp, chiavi) -> list:
     s = Scena(repo, tmp / "pc05", chiavi)
     # Un ssh-keygen prima della 8.2, senza -Y, come in AF08: la firma c'è ma questo computer non la sa leggere.
-    vecchio = s.base / "ssh-keygen-vecchio"
+    # Sta davanti nel PATH: gpg.ssh.program della config non decide più chi verifica (23/12/2026).
+    vecchio = s.base / "vecchio" / "ssh-keygen"
+    vecchio.parent.mkdir()
     vecchio.write_text("#!/bin/sh\necho 'unknown option -- Y' >&2\nexit 1\n", encoding="utf-8")
     vecchio.chmod(0o755)
-    config = s.base / "gitconfig"
-    config.write_text(f"[gpg \"ssh\"]\n\tprogram = {vecchio.as_posix()}\n", encoding="utf-8")
-    env = {"GIT_CONFIG_GLOBAL": str(config), "GIT_CONFIG_NOSYSTEM": "1"}
+    env = {"PATH": f"{vecchio.parent}{os.pathsep}{s.env['PATH']}"}
     p = s.agg("applica", **env)
     stato = leggi(s.file_stato)
     avvio = s.agg("stato", **env)
@@ -358,7 +360,17 @@ def caso_pc13(repo, tmp, chiavi) -> list:
     esito = s.aspetta_esito()
     if not fermo or esito.get("esito") != "APPLICATO":
         return [f"PC13 checkout di sviluppo: fermo {fermo}, poi la copia del plugin {esito}"]
-    return []
+    # Nella cache dei plugin una cartella .git non è un checkout: bastava crearla per fermare gli aggiornamenti (#7775).
+    finta = tmp / "pc13-cache" / "plugins" / "cache" / "arturo" / "arturo" / "0.3.0"
+    shutil.copytree(s.prima, finta)
+    (finta / ".git").mkdir()
+    s.log.unlink()
+    s.chiusura(copia=finta)
+    limite = time.time() + 10
+    while not s.log.exists() and time.time() < limite:
+        time.sleep(0.1)
+    time.sleep(1)
+    return [] if s.log.exists() else ["PC13 una cartella .git nella cache dei plugin ferma gli aggiornamenti"]
 
 
 def _deny(s) -> list:
@@ -798,7 +810,39 @@ def caso_pc32(repo, tmp, chiavi) -> list:
     return rossi
 
 
-GRUPPI = [(("PC32",), caso_pc32), (("PC31",), caso_pc31), (("PC30",), caso_pc30), (("PC29",), caso_pc29), (("PC28",), caso_pc28), (("PC27",), caso_pc27), (("PC26",), caso_pc26), (("PC24",), caso_pc24), (("PC25",), caso_pc25), (("PC23",), caso_pc23), (("PC01", "PC02"), caso_pc01_pc02), (("PC03",), caso_pc03), (("PC04",), caso_pc04), (("PC05",), caso_pc05),
+# La CLI con più installazioni, come quella vera (provata con la 2.1.353): senza --scope vince quella di progetto.
+FINTO_AMBITI = r"""
+import json, os, sys
+from pathlib import Path
+if sys.argv[1:3] == ["plugin", "update"]:
+    scelta = json.loads(os.environ["FINTO_INSTALLA"])
+    f = Path(os.environ["CLAUDE_CONFIG_DIR"]) / "plugins" / "installed_plugins.json"
+    dati = json.loads(f.read_text())
+    ambito = sys.argv[sys.argv.index("--scope") + 1] if "--scope" in sys.argv else "project"
+    for voce in dati["plugins"]["arturo@arturo"]:
+        if voce["scope"] == ambito:
+            voce.update(installPath=scelta["path"], version=scelta["version"], gitCommitSha=scelta["sha"])
+    f.write_text(json.dumps(dati))
+"""
+
+
+def caso_pc33(repo, tmp, chiavi) -> list:
+    s = Scena(repo, tmp / "pc33", chiavi)
+    registro = s.orsa / "plugins" / "installed_plugins.json"
+    dati = leggi(registro)
+    voci = dati["plugins"]["arturo@arturo"]
+    voci.append(dict(voci[0], scope="project", projectPath=str(s.casa)))
+    registro.write_text(json.dumps(dati), encoding="utf-8")
+    (s.base / "ambiti").mkdir()
+    p = s.agg("plugin", ARTURO_CLAUDE=str(fd.cli_finta(s.base / "ambiti", FINTO_AMBITI)))
+    dopo = {v["scope"]: v["gitCommitSha"] for v in leggi(registro)["plugins"]["arturo@arturo"]}
+    if p.returncode != 0 or "APPLICATO: plugin-v0.4.0" not in p.stdout or "COMPROMISSIONE" in p.stdout + p.stderr \
+            or dopo != {"user": s.sha, "project": s.sha}:
+        return [f"PC33 due installazioni: rc {p.returncode}, {dopo}, {p.stdout[-200:]!r} {p.stderr[-260:]!r}"]
+    return []
+
+
+GRUPPI = [(("PC33",), caso_pc33), (("PC32",), caso_pc32), (("PC31",), caso_pc31), (("PC30",), caso_pc30), (("PC29",), caso_pc29), (("PC28",), caso_pc28), (("PC27",), caso_pc27), (("PC26",), caso_pc26), (("PC24",), caso_pc24), (("PC25",), caso_pc25), (("PC23",), caso_pc23), (("PC01", "PC02"), caso_pc01_pc02), (("PC03",), caso_pc03), (("PC04",), caso_pc04), (("PC05",), caso_pc05),
           (("PC06",), caso_pc06), (("PC07",), caso_pc07), (("PC08",), caso_pc08), (("PC09",), caso_pc09),
           (("PC10",), caso_pc10), (("PC11",), caso_pc11), (("PC12",), caso_pc12), (("PC13",), caso_pc13),
           (("PC14",), caso_pc14), (("PC15",), caso_pc15), (("PC16",), caso_pc16), (("PC17",), caso_pc17),
@@ -830,8 +874,7 @@ VELENI = [
     ("PC29", AGG, '(f" {riga}" if riga else "")', '""'),
     ("PC01", AGG, '"manuale" if manuali(r) else "pronto"', '"manuale"'),
     ("PC02", AGG, 'and stato.get("stato") == "pronto" and fallito != nuova', 'and False and fallito != nuova'),
-    ("PC03", "hooks/session-end.sh", 'elif [ -f "$ARTURO_CODICE/.claude-plugin/plugin.json" ] && [ ! -e "$ARTURO_CODICE/.git" ]; then',
-     'elif false; then'),
+    ("PC03", "hooks/session-end.sh", 'elif [ -f "$ARTURO_CODICE/.claude-plugin/plugin.json" ]', 'elif false'),
     ("PC03", AGG, '                return cmd_applica(r, fare=_applica_plugin)\n', '                return 0\n'),
     ("PC04", AGG, '    elif sospetta or (nuova and vecchio.get("chiusura") and vecchio.get("versione") == nuova):',
      '    elif sospetta:'),
@@ -846,8 +889,8 @@ VELENI = [
     ("PC10", AGG, '    while prima > 0 and processi_claude() >= prima and time.time() < limite:', '    while False:'),
     ("PC11", AGG, '            if (cartella / nome).is_file():', '            if False:'),
     ("PC12", AGG, '    if parola == "APPLICATO" and numero(in_uso) < numero(versione):', '    if False:'),
-    ("PC13", "hooks/session-end.sh", '[ -f "$ARTURO_CODICE/.claude-plugin/plugin.json" ] && [ ! -e "$ARTURO_CODICE/.git" ]; then',
-     '[ -f "$ARTURO_CODICE/.claude-plugin/plugin.json" ]; then'),
+    ("PC13", "hooks/session-end.sh", '{ [ ! -e "$ARTURO_CODICE/.git" ] || [[', '{ true || [['),
+    ("PC13", "hooks/session-end.sh", '|| [[ "$ARTURO_CODICE" == */plugins/cache/*/*/* ]]; }', '|| false; }'),
     ("PC14", AGG, '        if vecchio.get("chiusura") and vecchio.get("compromesso") and not installata_pulita(orsa):',
      '        if False:'),
     ("PC14", AGG, '        if stato.get("disattivato") and plugin_acceso(orsa):', '        if False:'),
@@ -870,7 +913,7 @@ VELENI = [
     ("PC23", AGG, '        _barra_ferma(orsa, stato["versione"])\n', ''),
     ("PC23", AGG, '            _barra_ferma(orsa, togli=True)\n', ''),
     ("PC23", "bin/impacchetta.py", '        linea["command"] = SENZA_CODICE + linea["command"]\n', ''),
-    ("PC24", AGG, '    if catalogo.returncode == 0:\n        stato["riuscito"] = time.time()\n    else:',
+    ("PC24", AGG, '    if catalogo.returncode == 0 or estranea:\n        stato["riuscito"] = time.time()\n    else:',
      '    if True:\n        stato["riuscito"] = time.time()\n    else:'),
     ("PC24", AGG, 'and time.time() - riuscito > SENZA_CONTROLLO:', 'and False:'),
     ("PC25", "hooks/statusline.js", "  const riapri = daRiaprire(sessione);", "  const riapri = '';"),
@@ -886,6 +929,8 @@ VELENI = [
     ("PC30", AGG, '    if (orsa / "data" / "arturo-impostazioni.lock").is_file():\n        impostazioni', "    if True:\n        impostazioni"),
     ("PC32", AGG, "        return _update_fallito(orsa, prima, tag, sha, (aggiorna.stderr or aggiorna.stdout).strip()[:200])\n",
      '        print("APPLICAZIONE NON PARTITA. Non ho toccato niente.")\n        return 1\n'),
+    ("PC33", AGG, 'aggiorna = _claude("update", NOME_PLUGIN, *ambito)', 'aggiorna = _claude("update", NOME_PLUGIN)'),
+    ("PC33", AGG, "        print(impostazioni)\n    _allinea_copie(orsa, sha)\n", "        print(impostazioni)\n"),
     ("PC28", AGG, "            funzione(percorso)\n        except (OSError, TypeError):", "            pass\n        except (OSError, TypeError):"),
 ]
 

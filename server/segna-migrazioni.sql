@@ -18,4 +18,8 @@ INSERT OR IGNORE INTO d1_migrations (name) VALUES
   ('2026-11-10-contatto.sql'),
   ('2026-12-07-indice-evento.sql'),
   ('2026-12-14-invio.sql'),
-  ('2026-12-14-iscritti.sql');
+  ('2026-12-14-iscritti.sql'),
+  ('2026-12-22-persone.sql'),
+  ('2026-12-22-volta.sql'),
+  ('2026-12-23-conferme.sql'),
+  ('2026-12-23-viste.sql');

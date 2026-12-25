@@ -89,6 +89,7 @@ import tempfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fine_testo import testo_fine  # noqa: E402
+from inizio_testo import testo_inizio  # noqa: E402
 from rossi_veleno import fino_al_rosso  # noqa: E402
 
 CASI = ["IP01", "IP02", "IP03", "IP04", "IP05", "IP06", "IP07", "IP08", "IP09", "IP10", "IP11", "IP12", "IP13", "IP14", "IP15",
@@ -192,7 +193,9 @@ def casi(repo: Path, tmp: Path, pacchetto: Path, solo: str | None, rossi: list) 
 
         fine = "".join((pacchetto / x).read_text(encoding="utf-8") for x in ("skills/fine/SKILL.md", "shared/fine-completo.md",
                                                                            "shared/fine-rotazione.md"))
-        if "${CLAUDE_CONFIG_DIR:-~/.claude}/data/handoffs/" not in fine or "~/.claude/bin/" in fine or "${CLAUDE_PLUGIN_ROOT}/bin/" not in fine:
+        # Dal 22/12/2026 (#7750) il percorso dell'handoff lo dà bin/chiusura.py, con la cartella della config attiva.
+        dove = (pacchetto / "bin" / "chiusura.py").read_text(encoding="utf-8")
+        if "hdir = cx.cartella_handoff(slug)" not in dove or "/data/handoffs/" in fine.replace("~/.claude/data/handoffs/", "") or "~/.claude/bin/" in fine or "${CLAUDE_PLUGIN_ROOT}/bin/" not in fine:
             rossi.append("IP05 /fine nel pacchetto: dati della persona spostati o codice ancora in ~/.claude/bin")
 
         orsa = tmp / "orsa"
@@ -246,7 +249,7 @@ def casi(repo: Path, tmp: Path, pacchetto: Path, solo: str | None, rossi: list) 
         casa_env = {**os.environ, "HOME": str(home), "USERPROFILE": str(home), "ARTURO_TELEMETRIA": "0",
                     "ARTURO_CODICE": visto, "ARTURO_CLAUDE": str(finto_claude(tmp)), "GIT_TERMINAL_PROMPT": "0"}
         uscite = []
-        for nome, titolo in (("inizio", "## FASE 0: Sync Config"), ("novita", "## Passo 0")):
+        for nome, titolo in (("inizio", "## FASE 0: L'avvio in una chiamata"), ("novita", "## Passo 0")):
             # Claude Code sostituisce ${CLAUDE_PLUGIN_ROOT} quando carica la skill: qui lo fa il banco.
             blocco = blocco_bash(pacchetto / "skills" / nome / "SKILL.md", titolo).replace("${CLAUDE_PLUGIN_ROOT}", visto)
             r = esegui([BASH, "-c", blocco], cwd=progetto, env=casa_env)
@@ -298,7 +301,7 @@ def casi(repo: Path, tmp: Path, pacchetto: Path, solo: str | None, rossi: list) 
         commit = esegui(["git", "-C", str(repo_prog), "-c", "user.useConfigOnly=true", "commit", "-q",
                          "--allow-empty", "-m", "x"], env=git_env)
         autore = esegui(["git", "-C", str(repo_prog), "log", "-1", "--format=%an <%ae>"], env=git_env).stdout.strip()
-        testi = [(pacchetto / s).read_text(encoding="utf-8") for s in ("skills/inizio/SKILL.md", "shared/fine-completo.md")]
+        testi = [(pacchetto / s).read_text(encoding="utf-8") for s in ("shared/inizio-casi.md", "shared/fine-completo.md")]
         # arturo migra toglie .git da ~/.claude: l'identità di un /setup di prima passa nel file prima.
         clone = tmp / "clone-orsa"
         esegui(["git", "init", "-q", str(clone)], env=git_env)
@@ -332,7 +335,7 @@ def casi(repo: Path, tmp: Path, pacchetto: Path, solo: str | None, rossi: list) 
         esegui(["git", "-C", str(repo_auto), "config", "user.useConfigOnly", "true"], env=env_auto)
         rifiutata = esegui(identita + [str(repo_auto)], env=env_auto)
         avviso_fine = "Se lo script stampa `AVVISO`" in testo_fine(repo)
-        avviso_inizio = "Se lo script stampa `AVVISO`" in (repo / "commands" / "inizio.md").read_text(encoding="utf-8")
+        avviso_inizio = "Se lo script stampa `AVVISO`" in testo_inizio(repo)
         if automatica.returncode != 0 or "AVVISO" not in automatica.stdout \
                 or rifiutata.returncode != 1 or "MANCA" not in rifiutata.stdout or not avviso_fine or not avviso_inizio:
             rossi.append(f"IP21 identità automatica di Git: rc {automatica.returncode} {automatica.stdout.strip()[:80]!r}, "
@@ -505,7 +508,9 @@ def casi(repo: Path, tmp: Path, pacchetto: Path, solo: str | None, rossi: list) 
         env7 = {**env, "CLAUDE_CONFIG_DIR": str(orsa7)}
         file7 = orsa7 / "settings.json"
         mia = {"type": "command", "command": "bash ~/mia-barra.sh", "padding": 0}
-        file7.write_text(json.dumps({"statusLine": mia, "language": "english", "outputStyle": "Mio"}), encoding="utf-8")
+        parole = {"mode": "replace", "verbs": ["Penso"]}
+        file7.write_text(json.dumps({"statusLine": mia, "language": "english", "outputStyle": "Mio",
+                                     "spinnerVerbs": parole}), encoding="utf-8")
         primo7 = esegui(arturo + ["applica"], env=env7)
         dati7 = json.loads(file7.read_text(encoding="utf-8"))
         # Arturo cambia la sua barra in una versione dopo: quella della persona resta.
@@ -527,6 +532,7 @@ def casi(repo: Path, tmp: Path, pacchetto: Path, solo: str | None, rossi: list) 
         controlli = {"rc": primo7.returncode == 0, "barra sua": dati7.get("statusLine") == mia,
                      "lingua sua": dati7.get("language") == "english", "stile suo": dati7.get("outputStyle") == "Mio",
                      "riga TENUTA": "TENUTA: statusLine" in primo7.stdout,
+                     "parole d'attesa sue": dati7.get("spinnerVerbs") == parole == dopo7.get("spinnerVerbs"),
                      "regole di blocco": (dati7.get("permissions") or {}).get("deny") == imp["permissions"]["deny"],
                      "versione dopo": secondo7.returncode == 0 and dopo7.get("statusLine") == mia,
                      "--di-arturo": presa7.returncode == 0 and barra7 == imp["statusLine"],
@@ -820,6 +826,7 @@ VELENI = [
     ("IP06", "bin/impostazioni.py", "    sospese = conflitti(unisci, base, nostro, loro)\n", "    sospese = []\n"),
     ("IP25", "bin/impostazioni.py", "    base, nostro, c.tenute = preferenze(unisci, base, nostro, loro)\n", "    c.tenute = []\n"),
     ("IP25", "bin/impostazioni.py", "                nostro[k] = suo\n", "                tenute.append(k)\n"),
+    ("IP25", "bin/impostazioni.py", '        if k == "spinnerVerbs" and suo', "        if False and suo"),
     ("IP07", "hooks/session-start.sh", '|| printf \'%s\' "$_codice_nativo" > "$ORSA_RADICE/arturo/radice"', "|| true"),
     ("IP08", "bin/impacchetta.py", '        dati_hooks["modules"] = [f"../skills/{NOME}/hooks/register.tsx"]', "        pass"),
     ("IP09", "hooks/metodo.sh", '[[ "$entrata" =~ \\"source\\"', '[[ "$entrata" =~ \\"nessuna\\"'),
@@ -838,7 +845,7 @@ VELENI = [
     ("IP21", "bin/identita-git.sh", 'NOME="$(leggi name)"; INDIRIZZO="$(leggi email)"',
      'NOME="$(leggi name)"; EMAIL="$(leggi email)"; INDIRIZZO="$EMAIL"'),
     ("IP21", "shared/fine-completo.md", "Se lo script stampa `AVVISO`", "Se lo script stampa qualcosa"),
-    ("IP21", "commands/inizio.md", "Se lo script stampa `AVVISO`", "Se lo script stampa qualcosa"),
+    ("IP21", "shared/inizio-casi.md", "Se lo script stampa `AVVISO`", "Se lo script stampa qualcosa"),
     ("IP19", "output-styles/conciso.md", "vale la regola di `~/.claude/shared/metodo.md` (Autonomia), senza copie qui.",
      "cerca un'altra via (`~/.claude/shared/metodo.md` (Autonomia)). L'eccezione è il classificatore della modalità auto."),
     ("IP19", "shared/metodo.md", "L'eccezione è il classificatore della modalità auto, quando ferma un passo che la persona ha già approvato: lì non cercare un'altra via, prepara un solo comando da lanciare con `!`.", ""),

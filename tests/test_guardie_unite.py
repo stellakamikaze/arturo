@@ -749,10 +749,11 @@ def test_g212(repo: Path) -> None:
         if os.name == "nt":  # un .cmd parte solo con cmd.exe, che li cerca
             env.update(SYSTEMROOT=os.environ.get("SYSTEMROOT", r"C:\Windows"), COMSPEC=os.environ.get("COMSPEC", "cmd.exe"))
 
-        def dopo(path: Path) -> subprocess.CompletedProcess:
+        def dopo(path: Path, sessione: Path = progetto) -> subprocess.CompletedProcess:
             return subprocess.run([sys.executable, "-B", str(hook_path)], text=True, encoding="utf-8", errors="replace",
-                                  capture_output=True, timeout=60, env=env,
-                                  input=json.dumps({"tool_name": "Edit", "tool_input": {"file_path": str(path)}}))
+                                  capture_output=True, timeout=60, env=dict(env, CLAUDE_PROJECT_DIR=str(sessione)),
+                                  input=json.dumps({"tool_name": "Edit", "tool_input": {"file_path": str(path)},
+                                                    "session_id": "g212", "cwd": str(progetto)}))
 
         sorgente.write_text("const x: number = 'ROTTO'\n", encoding="utf-8")
         p = dopo(sorgente)
@@ -761,6 +762,39 @@ def test_g212(repo: Path) -> None:
         sorgente.write_text("const x: number = 1\n", encoding="utf-8")
         p = dopo(sorgente)
         assert p.returncode == 0 and not p.stderr.strip(), f"G212 type-check verde che parla: {p.stderr!r}"
+        # Il tsc arriva col repository: parte solo dove la persona si è fidata (revisione di sicurezza del 23/12/2026, E1).
+        def git(*argomenti: str) -> None:
+            subprocess.run(["git", "-c", "user.name=x", "-c", "user.email=x@example.invalid", *argomenti], check=True,
+                           capture_output=True, timeout=60, env=dict(env, PATH=os.environ.get("PATH", "")))
+
+        def muto(p: subprocess.CompletedProcess) -> bool:
+            return p.returncode == 0 and "ROSSO" not in p.stderr
+
+        sorgente.write_text("const x: number = 'ROTTO'\n", encoding="utf-8")
+        madre = Path(d) / "progetti"
+        madre.mkdir()
+        git("init", "-q", str(progetto))
+        assert dopo(sorgente).returncode == 2, "G212 nel repository della sessione il type-check non gira più"
+        p = dopo(sorgente, madre)
+        assert muto(p) and "TYPECHECK SALTATO" in p.stdout and "si fida" in p.stdout, \
+            f"G212 il tsc di un repository mai fidato parte, o il salto non si dice: rc={p.returncode} {p.stdout!r} {p.stderr!r}"
+        assert not dopo(sorgente, madre).stdout, "G212 il salto si ripete a ogni modifica"
+        config = Path(d) / ".claude.json"
+        for fidate, atteso in (({str(madre): True}, False), ({str(progetto): False}, False), ({str(progetto): True}, True)):
+            config.write_text(json.dumps({"projects": {k: {"hasTrustDialogAccepted": v} for k, v in fidate.items()}}),
+                              encoding="utf-8")
+            assert (dopo(sorgente, madre).returncode == 2) is atteso, f"G212 con la fiducia {fidate} il type-check {'non ' if atteso else ''}gira"
+        config.unlink()
+        git("-C", str(progetto), "add", "src", "package.json", "tsconfig.json")
+        git("-C", str(progetto), "commit", "-qm", "uno")
+        copia = Path(d) / "copia"
+        git("-C", str(progetto), "worktree", "add", "-q", "-b", "copia", str(copia))
+        assert dopo(sorgente, copia).returncode == 2, "G212 da un worktree dello stesso repository il type-check non gira"
+        # Una cartella ricevuta col suo .git che dice di essere un worktree del progetto fidato: il progetto non la conosce.
+        falsa = Path(d) / "falsa"
+        shutil.copytree(progetto, falsa, ignore=shutil.ignore_patterns(".git"), symlinks=True)
+        shutil.copy(copia / ".git", falsa / ".git")
+        assert muto(dopo(falsa / "src" / "a.ts")), "G212 un .git scritto a mano fa passare una cartella per il progetto fidato"
         nota = progetto / "README.md"
         nota.write_text("ROTTO\n", encoding="utf-8")
         sorgente.write_text("ROTTO\n", encoding="utf-8")

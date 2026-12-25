@@ -34,7 +34,8 @@ ORSA="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"   # la cartella della persona (#7416)
 ORSA_AGG="$ORSA"
 if [ -f "$ORSA/bin/aggiornamenti.py" ]; then
   AGGIORNA="$ORSA/bin/aggiornamenti.py"
-elif [ -f "$ARTURO_CODICE/.claude-plugin/plugin.json" ] && [ ! -e "$ARTURO_CODICE/.git" ]; then
+elif [ -f "$ARTURO_CODICE/.claude-plugin/plugin.json" ] \
+    && { [ ! -e "$ARTURO_CODICE/.git" ] || [[ "$ARTURO_CODICE" == */plugins/cache/*/*/* ]]; }; then  # come fiducia.py
   AGGIORNA="$ARTURO_CODICE/bin/aggiornamenti.py"
   ORSA_AGG="${ARTURO_RADICE:-$ORSA}"
 fi
@@ -99,7 +100,13 @@ fi
 # cambia file, ma produce cose da ricordare. Cambia solo il testo.
 SOLO_LETTURA=0
 if [ -e "$PROJECT_ROOT/.git" ]; then
-    CHANGES=$(git -C "$PROJECT_ROOT" status --porcelain 2>/dev/null)
+    # Senza fsmonitor né filtri, come in session-start.sh: la configurazione del progetto non avvia programmi.
+    _rc=0; git -C "$PROJECT_ROOT" config --includes --get-regexp '^filter\.' >/dev/null 2>&1 || _rc=$?
+    if [ "$_rc" = 1 ]; then
+        CHANGES=$(git -C "$PROJECT_ROOT" -c core.fsmonitor=false status --porcelain --ignore-submodules=dirty 2>/dev/null)
+    else
+        CHANGES=$(python3 "$ARTURO_CODICE/hooks/radici.py" stato "$PROJECT_ROOT" 2>/dev/null)
+    fi
     [ -z "$CHANGES" ] && SOLO_LETTURA=1
 fi
 

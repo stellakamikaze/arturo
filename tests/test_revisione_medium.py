@@ -17,7 +17,7 @@ import tempfile
 from pathlib import Path
 from typing import Callable
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fine_testo import testo_fine  # noqa: E402
+from fine_testo import sezione_fine, sorgente_chiusura, testo_fine  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from leggi_testi import testo_setup  # noqa: E402
@@ -152,9 +152,10 @@ def test_m07(repo: Path) -> None:
 
 def test_m08(repo: Path) -> None:
     fine = testo_fine(repo)
-    # 20/10/2026: il validate sta nella FASE 3, insieme a completezza e commit, come nella config dell'autore.
-    validate = fine[fine.find("## FASE 3"):fine.find("## FASE 4")]
-    assert "non committare" in validate.lower(), "M08 /fine arriva al commit anche con il validate rosso"
+    # Dal 22/12/2026 (#7750) il validate lo lancia arturo chiusura prepara, e il commit sta nella FASE 2.
+    commit = sezione_fine(repo, "FASE 2 · Commit")
+    assert "Con ROSSO o INCONCLUSIVO sul codice, il codice toccato resta fuori" in commit \
+        and "pool.submit(validate, lavoro, file)" in sorgente_chiusura(repo, "M08"), "M08 /fine arriva al commit anche con il validate rosso"
 
 
 def test_m10(repo: Path) -> None:

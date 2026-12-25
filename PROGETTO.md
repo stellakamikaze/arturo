@@ -64,7 +64,7 @@ Con: Chi usa, Claude Code, GitHub, Prodotto
 Fonte: `README.md` (Installazione, Con Claude Code)
 
 ### Prima configurazione
-Cosa: `/setup` configura Arturo con la persona, una domanda per volta: permessi, regole di blocco, barra in basso, e Herdr col suo sì.
+Cosa: `/setup` configura Arturo con la persona in due tempi: prima cosa esce dal computer, permessi, cartella dei lavori e un primo documento; poi, se vuole, ritratto, `CLAUDE.md` e aggiunte.
 Con: Chi usa, Claude in sessione, Orsa, Herdr
 Fonte: `commands/setup.md`, `README.md`, `docs/volta.md`
 
@@ -138,7 +138,7 @@ Con: Orsa
 Fonte: `docs/fonte-task.md`
 
 ## Stato
-in costruzione · versione in uso: v0.2.41 · dove: plugin firmato su GitHub, sito arturo.stellakamikaze.org · blocca: niente · aggiornato il 18/12/2026
+in costruzione · versione in uso: v0.2.53 · dove: plugin firmato su GitHub, sito arturo.stellakamikaze.org · blocca: niente · aggiornato il 25/12/2026
 
 ## Tappe
 - versione 0.3: Arturo diventa un plugin separato dalle modifiche della persona, con le correzioni della revisione di novembre

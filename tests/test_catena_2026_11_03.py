@@ -97,7 +97,8 @@ def test_ca03(repo: Path) -> None:
         r = c.cli("stato", "--progetto", "libro")
         assert "nessuna riga di stato" in r.stdout, f"CA03 lettura senza stato: {r.stdout}"
         c.cli("stato", "--progetto", "libro", "La bozza è a metà")
-        c.cli("stato", "--progetto", "libro", "Manca  la rilettura\tdel capitolo 3")
+        dopo = c.cli("stato", "--progetto", "libro", "Manca  la rilettura\tdel capitolo 3").stdout
+        assert "Prima diceva" in dopo and "La bozza è a metà" in dopo, f"CA03 la riga sostituita non si vede: {dopo}"
         letto = json.loads(c.cli("stato", "--progetto", "libro", "--json").stdout)
         assert letto["riga"] == "Manca la rilettura del capitolo 3", f"CA03 vale l'ultima riga, a spazi semplici: {letto}"
         vuota = c.cli("stato", "--progetto", "libro", "   ", ok=False)
@@ -166,6 +167,9 @@ def test_ca06(repo: Path) -> None:
     fine = testo_fine(repo)
     fonte = (repo / "docs" / "fonte-task.md").read_text(encoding="utf-8")
     assert "--dopo" in fine and "arturo todo stato" in fine, "CA06 /fine non nomina --dopo e arturo todo stato"
+    for nome in ("fine-completo.md", "fine-rotazione.md"):  # segnalazione n. 161: senza, lo stato finiva su "generale"
+        testo = " ".join((repo / "shared" / nome).read_text(encoding="utf-8").split())
+        assert 'in una frase" --progetto PROGETTO' in testo, f"CA06 {nome}: lo stato senza progetto"
     assert "--dopo" in fonte and "`stato [--progetto" in fonte, "CA06 il contratto della fonte non ha --dopo e stato"
 
 

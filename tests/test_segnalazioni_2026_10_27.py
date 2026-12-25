@@ -23,6 +23,8 @@ import argparse
 import importlib.util
 import sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from inizio_testo import sezione_inizio  # noqa: E402
 
 
 def read(path: Path) -> str:
@@ -30,10 +32,8 @@ def read(path: Path) -> str:
 
 
 def test_sn01(repo: Path) -> None:
-    inizio = read(repo / "commands" / "inizio.md")
-    voce = "**Worktree, solo se c'è quella sessione.**"
-    assert voce in inizio and "## FASE 2" in inizio, "SN01 /inizio non ha la voce del worktree"
-    voce = inizio[inizio.index(voce):inizio.index("## FASE 2")]
+    voce = sezione_inizio(repo, "Altra sessione sul progetto")
+    assert "**Worktree.**" in voce, "SN01 /inizio non ha la voce del worktree"
     assert "heredoc" in voce and "<<" in voce, \
         "SN01 la voce del worktree di /inizio non dice che la guardia rifiuta anche un heredoc"
     assert "scratchpad" in voce and voce.index("heredoc") < voce.index("scratchpad"), \

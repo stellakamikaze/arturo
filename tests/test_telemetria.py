@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""M01-M20, M26-M32: la telemetria di Arturo (bin/telemetria.py) e il canale diretto di /segnala.
+"""M01-M20, M26-M39: la telemetria di Arturo (bin/telemetria.py) e il canale diretto di /segnala.
 
 Ogni caso gira con una HOME finta e un server HTTP finto su 127.0.0.1 (ARTURO_TELEMETRIA_URL):
 niente parte mai verso il server vero. Sulla base db96709, prima della telemetria, ogni controllo
@@ -13,8 +13,8 @@ non ferma quella dopo; un lotto di eventi rifiutato esce dalla coda.
 
 M29 (18/11/2026, #6090): prima della risposta alla domanda della FASE 0 di /setup non parte niente. Gli eventi
 restano in coda, il sì (accendi) li manda, il no (spegni) li cancella; le segnalazioni in attesa partono come prima.
-Le installazioni di prima (setup finito o a metà, una scelta di accendi o spegni, un clone nato prima del 16/10)
-continuano a mandare, e si riconoscono una volta sola.
+Le installazioni di prima si riconoscono una volta sola. Dal 22/12/2026 continua a mandare solo chi aveva scelto con
+accendi: dagli altri segni (setup finito o a metà, un clone nato prima del 16/10) un sì non si deduce più (M37).
 
 M31 (12/12/2026, #7503): col plugin un ~/.claude già sotto git è il repository della persona, non il clone di Arturo: la
 sua età non vale come risposta. Una risposta dedotta così si toglie una volta e la domanda torna; resta a chi è passato
@@ -24,6 +24,8 @@ M32 (12/12/2026, #7503): l'avvio che dice cosa esce non manda gli eventi, quello
 (claude -p, SDK) non stampa l'avviso, non lo consuma e, finché nessuno l'ha letto, non manda.
 
 M30 (revisione del 22/11/2026, A6): il sì del giudice dei permessi su una conferma di una guardia diventa `giudicata`.
+
+M39 (22/12/2026, #7503): `stato --json` dice a Volta se gli eventi partono, in sola lettura.
 
 M26 e M27 (review del 7/11/2026, finding 43 e 47): un invio alla volta, senza eventi doppi né persi; lo sportello parte
 dalla segnalazione più nuova, si ferma al 429 e salta per qualche giorno quelle che il server non ha più.
@@ -281,7 +283,17 @@ def test_m08(repo: Path) -> None:
 
 # Gli eventi che il client non manda più e il server accetta ancora, per non rifiutare i lotti dei
 # client non aggiornati. In coda all'elenco del server; si tolgono da qui e da logica.js insieme.
+# Gli eventi che il client conosce e non registra ancora: chiedono una promessa più alta di PROMESSA (#7503).
+EVENTI_NUOVI: list = []
+# Gli eventi della promessa 14: nascono solo dopo un sì a quella promessa.
+EVENTI_14: list = ["attiva", "macchina"]
 EVENTI_VECCHI: list = []  # tappa tolta anche dal server il 18/11/2026 (#3435)
+
+
+def sezione_eventi(repo: Path) -> str:
+    """La tabella degli eventi di docs/privacy.md, l'elenco che la persona legge (13/12/2026: prima stava nel README)."""
+    testo = read(repo / "docs" / "privacy.md")
+    return testo.split("\n## Gli eventi d'uso, uno per uno\n", 1)[-1].split("\n## ", 1)[0]
 
 
 def test_m09(repo: Path) -> None:
@@ -291,11 +303,14 @@ def test_m09(repo: Path) -> None:
     nomi_js = re.findall(r"^\s+([a-z]+):", js.group(1), re.M)
     assert nomi_js == nomi_py + EVENTI_VECCHI, \
         f"M09 il server non è il client più gli eventi vecchi dichiarati: {nomi_py} + {EVENTI_VECCHI} != {nomi_js}"
-    impegno = next(r for r in read(repo / "README.md").splitlines() if r.startswith("3. **Telemetria accesa di default"))
-    for nome in nomi_py:
-        assert f"`{nome}`" in impegno, f"M09 l'Impegno 3 del README non nomina {nome}"
-    for nome in EVENTI_VECCHI:
-        assert f"`{nome}`" not in impegno, f"M09 l'Impegno 3 del README promette ancora {nome}, che non esce più"
+    tabella = re.findall(r"^\| `([a-z]+)` \|", sezione_eventi(repo), re.M)
+    testo = read(repo / "bin" / "telemetria.py")
+    promessa = int(re.search(r"^PROMESSA = (\d+)$", testo, re.M).group(1))
+    dalla = {n: int(v) for n, v in re.findall(r'"([a-z]+)": (\d+)', re.search(r"^DALLA_PROMESSA = \{(.*?)\}", testo, re.M | re.S).group(1))}
+    assert [n for n in nomi_py if dalla.get(n, 0) > promessa] == EVENTI_NUOVI, f"M09 gli eventi fermi non sono quelli dichiarati: {dalla}"
+    attesi = [n for n in nomi_py if n not in EVENTI_NUOVI]
+    assert tabella == attesi, f"M09 la tabella di docs/privacy.md non è l'elenco degli eventi che escono: {tabella} != {attesi}"
+    assert "docs/privacy.md#gli-eventi-duso-uno-per-uno" in read(repo / "README.md"), "M09 il README non rimanda alla tabella degli eventi"
     assert "Niente telemetria" not in read(repo / "README.md").split("## Indice")[0], "M09 il README promette ancora niente telemetria"
 
 
@@ -744,8 +759,8 @@ def test_m29(repo: Path) -> None:
     no.arturo("telemetria", "spegni")
     no.arturo("telemetria", "invia")
     assert no.coda() == [] and _eventi_partiti(srv) == [], f"M29 dopo il no qualcosa parte o resta: {no.coda()} {srv.richieste}"
-    # Le installazioni di prima, che hanno già avuto la domanda, continuano a mandare: setup finito, setup a metà,
-    # una scelta di accendi o spegni, un clone nato prima del 16/10/2026, quando il segno di setup non c'era.
+    # Le installazioni di prima: chi aveva scelto con accendi continua a mandare. Setup finito, setup a metà e un clone nato
+    # prima del 16/10/2026 non sono un sì scritto: dal 22/12/2026 la coda aspetta la risposta (M37).
     for nome, prepara in (
             ("data/setup-fatto", lambda lab: ((lab.home / ".claude" / "data").mkdir(),
                                               (lab.home / ".claude" / "data" / "setup-fatto").write_text("2026-11-02\n"))),
@@ -760,8 +775,13 @@ def test_m29(repo: Path) -> None:
         prepara(vecchia)
         vecchia.arturo("telemetria", "avvio")  # dice cosa esce (M32)
         vecchia.arturo("telemetria", "avvio")
-        assert ("sessione", "clone") in _aspetta_eventi(srv, 30), \
-            f"M29 un'installazione di prima ({nome}) smette di mandare: {_eventi_partiti(srv)} {vecchia.stato()}"
+        if nome == "accendi di prima":
+            assert ("sessione", "clone") in _aspetta_eventi(srv, 30), \
+                f"M29 un'installazione di prima ({nome}) smette di mandare: {_eventi_partiti(srv)} {vecchia.stato()}"
+        else:
+            vecchia.arturo("telemetria", "invia")
+            assert "dedotta da" in vecchia.stato().get("risposta", "") and _eventi_partiti(srv) == [] and vecchia.coda(), \
+                f"M29 un'installazione di prima ({nome}) manda senza un sì scritto: {_eventi_partiti(srv)} {vecchia.stato()}"
     # Il riconoscimento vale una volta sola: il reflog di un clone nuovo che scade non lo fa diventare di prima.
     srv.richieste.clear()
     recente = Lab(repo, srv, risposta=False)
@@ -851,12 +871,212 @@ def test_m32(repo: Path) -> None:
     assert "TELEMETRIA" not in r.stdout and _aspetta_eventi(srv, 30), f"M32 all'avvio dopo gli eventi non partono: {r.stdout!r} {lab.stato()}"
 
 
+def _messaggio(lab: Lab, prompt: str, **altro) -> list:
+    """Un messaggio passato dall'hook vero. Torna gli eventi attiva in coda."""
+    lab.hook("inject-now.sh", json.dumps({"hook_event_name": "UserPromptSubmit", "session_id": "s", "prompt": prompt, **altro}))
+    return [e["valore"] for e in lab.coda() if e["evento"] == "attiva"]
+
+
+def test_m33(repo: Path) -> None:
+    # #7503: attiva e macchina nascono solo dopo un sì alla promessa che li comprende. Il sì di prima non basta.
+    srv = Server()
+    for detto in ({}, {"promessa_accettata": 13}, {"promessa_accettata": "14"}, {"promessa_accettata": True}):
+        lab = Lab(repo, srv, CLAUDE_CODE_ENTRYPOINT="cli")
+        _scrivi_stato(lab, **SI, **detto)
+        assert _messaggio(lab, "ciao") == [], f"M33 attiva nasce con {detto}"
+        lab.arturo("telemetria", "registra", "attiva", "terminale")
+        lab.arturo("telemetria", "invia", "--zitto")
+        nuovi = [e for e in _eventi_partiti(srv) if e[0] in EVENTI_14] + [e for e in lab.coda() if e["evento"] in EVENTI_14]
+        assert nuovi == [], f"M33 con {detto} nascono o partono {nuovi}"
+        lab.arturo("telemetria", "registra", "comando", "fine")
+        assert [e["evento"] for e in lab.coda()] == ["comando"], f"M33 con {detto} si fermano anche gli eventi di prima: {lab.coda()}"
+    promessa = int(re.search(r"^PROMESSA = (\d+)$", read(repo / "bin" / "telemetria.py"), re.M).group(1))
+    lab.arturo("telemetria", "accendi")
+    assert lab.stato().get("promessa_accettata") == promessa and "attiva_giorno" not in lab.stato(), f"M33 accendi non segna la promessa: {lab.stato()}"
+    _messaggio(lab, "ciao")
+    assert [e["evento"] for e in lab.coda() if e["evento"] in EVENTI_14] == ["attiva"], f"M33 dopo il sì nuovo attiva non nasce: {lab.coda()}"
+    lab.arturo("telemetria", "spegni")
+    assert "promessa_accettata" not in lab.stato(), f"M33 dopo spegni resta la promessa accettata: {lab.stato()}"
+
+
+def test_m34(repo: Path) -> None:
+    # Con la promessa accettata: un evento al giorno, al primo messaggio scritto dalla persona.
+    def nuovo(**env) -> Lab:
+        lab = Lab(repo, **{"CLAUDE_CODE_ENTRYPOINT": "cli", **env})
+        for chiave in ("HC_TERMINAL_ID", "CLAUDE_JOB_DIR", "HERDR_APP_HOME"):
+            if chiave not in env:
+                lab.env.pop(chiave, None)
+        _scrivi_stato(lab, **SI, promessa_accettata=14)
+        return lab
+    lab = nuovo()
+    for nome, prompt, altro in (("la rotazione", "/arturo:inizio sito -- --rotazione il passo 2", {}),
+                                ("una notifica", "<task-notification>finito</task-notification>", {}),
+                                ("un subagent", "ciao", {"agent_id": "a1"})):
+        assert _messaggio(lab, prompt, **altro) == [], f"M34 {nome} vale come messaggio della persona"
+    assert _messaggio(lab, "ciao") == ["terminale"] and _messaggio(lab, "ancora") == ["terminale"], f"M34 due messaggi non fanno un evento: {lab.coda()}"
+    _scrivi_stato(lab, **{**lab.stato(), "attiva_giorno": "2026-01-01"})
+    assert _messaggio(lab, "/fine") == ["terminale"] * 2, f"M34 il giorno dopo non conta: {lab.coda()}"
+    assert _messaggio(nuovo(CLAUDE_CODE_ENTRYPOINT="sdk-cli"), "ciao") == [], "M34 un claude -p vale come la persona"
+    assert _messaggio(nuovo(ARTURO_TELEMETRIA="0"), "ciao") == [], "M34 a telemetria spenta attiva nasce lo stesso"
+    for env, atteso in (({"HC_TERMINAL_ID": "t1"}, "altro"), ({"CLAUDE_CODE_ENTRYPOINT": "claude-vscode"}, "altro")):
+        assert _messaggio(nuovo(**env), "ciao") == [atteso], f"M34 con {env} non dice {atteso}"
+    lab = nuovo(HC_TERMINAL_ID="t1")
+    _metti_volta(lab)
+    assert _messaggio(lab, "ciao") == ["volta"], f"M34 una scheda di Volta non dice volta: {lab.coda()}"
+
+
+def _metti_volta(lab: Lab) -> None:
+    mod = lab.home / ".config" / "herdr-app" / "mods" / "arturo"
+    mod.mkdir(parents=True)
+    (mod / "volta_sonda.py").write_text("", encoding="utf-8")
+
+
+def test_m38(repo: Path) -> None:
+    # #7503: una sessione in background non ha i segni di Volta nel suo ambiente. Li ha il processo `claude attach` che la
+    # tiene aperta, letto con un ps finto: la prima chiamata elenca i processi, la seconda dà l'ambiente di quelli trovati.
+    casi = (  # il nome, l'aggancio, il suo ambiente, Volta su questo computer, il valore atteso
+        ("una scheda di Volta", "claude attach ab12cd34", "PATH=/bin HC_TERMINAL_ID=t1", True, "volta"),
+        ("la Volta di un altro computer", "claude attach ab12cd34", "PATH=/bin VOLTA_DA=portatile", False, "volta"),
+        ("Herdr senza Volta", "claude attach ab12cd34", "PATH=/bin HC_TERMINAL_ID=t1", False, "altro"),
+        ("un terminale, con Volta installata", "/usr/local/bin/claude attach ab12cd34", "PATH=/bin", True, "terminale"),
+        ("un ambiente che non si legge", "claude attach ab12cd34", "", True, "altro"),
+        ("l'aggancio di un'altra sessione", "claude attach ab12cd3499", "PATH=/bin HC_TERMINAL_ID=t1", True, "altro"),
+        ("nessun aggancio", "vim appunti.txt", "PATH=/bin HC_TERMINAL_ID=t1", True, "altro"),
+    )
+    def nuovo(aggancio: str, ambiente: str, volta: bool, **stato) -> tuple:
+        lab = Lab(repo, CLAUDE_CODE_ENTRYPOINT="cli", CLAUDE_JOB_DIR="/x/jobs/ab12cd34")
+        for chiave in ("HC_TERMINAL_ID", "HERDR_APP_HOME"):
+            lab.env.pop(chiave, None)
+        _scrivi_stato(lab, **{**SI, "promessa_accettata": 14, **stato})
+        if volta:
+            _metti_volta(lab)
+        finti, chiamate = lab.dir / "finti", lab.dir / "chiamate"
+        finti.mkdir()
+        ps = finti / "ps"
+        ps.write_text(f"""#!/bin/sh
+echo "$*" >> '{chiamate}'
+case "$1" in
+  eww) echo '{aggancio} {ambiente}' ;;
+  *) echo '  1 /sbin/launchd'; echo ' 77 {aggancio}' ;;
+esac
+""", encoding="utf-8")
+        ps.chmod(0o755)
+        lab.env["PATH"] = f"{finti}{os.pathsep}{lab.env['PATH']}"
+        return lab, chiamate
+    if os.name == "nt":  # lì ps non c'è: anche una scheda di Volta resta altro
+        lab, _ = nuovo(*casi[0][1:4])
+        assert _messaggio(lab, "ciao") == ["altro"], f"M38 su Windows una sessione in background non dice altro: {lab.coda()}"
+        return
+    for nome, aggancio, ambiente, volta, atteso in casi:
+        lab, chiamate = nuovo(aggancio, ambiente, volta)
+        assert _messaggio(lab, "ciao") == [atteso], f"M38 {nome} non dice {atteso}: {lab.coda()}"
+        assert chiamate.exists(), f"M38 {nome}: il ps finto non è stato chiamato"
+        assert "portatile" not in json.dumps(lab.coda()) + json.dumps(lab.stato()), f"M38 {nome}: esce il nome del computer"
+    # Senza un sì, o a telemetria spenta, i processi non si guardano.
+    for stato in ({"promessa_accettata": 13}, {"spenta": True}):
+        lab, chiamate = nuovo(*casi[0][1:4], **stato)
+        assert _messaggio(lab, "ciao") == [], f"M38 attiva nasce con {stato}"
+        lanci = chiamate.read_text(encoding="utf-8") if chiamate.exists() else ""
+        assert "command=" not in lanci, f"M38 con {stato} Arturo guarda i processi lo stesso: {lanci}"
+
+
+def test_m35(repo: Path) -> None:
+    # macchina: sistema e chip una volta sola, e di nuovo solo la voce che cambia.
+    srv = Server()
+    lab = Lab(repo, srv)
+    _scrivi_stato(lab, **SI, promessa_accettata=14)
+    lab.arturo("telemetria", "invia", "--zitto")
+    visti = [v for e, v in _eventi_partiti(srv) if e == "macchina"]
+    assert len(visti) == 2 and re.fullmatch(r"so:(mac-\d{2}|win-1[01]|linux)", visti[0]) and re.fullmatch(r"chip:(arm64|x64)", visti[1]), \
+        f"M35 sistema e chip non partono: {visti}"
+    srv.richieste.clear()
+    lab.arturo("telemetria", "invia", "--zitto")
+    assert [v for e, v in _eventi_partiti(srv) if e == "macchina"] == [], "M35 macchina parte a ogni invio"
+    _scrivi_stato(lab, **{**lab.stato(), "macchina": {**lab.stato()["macchina"], "so": "mac-10"}})
+    lab.arturo("telemetria", "invia", "--zitto")
+    assert [v for e, v in _eventi_partiti(srv) if e == "macchina"] == visti[:1], "M35 un sistema aggiornato non parte, o parte anche il chip"
+
+
+def test_m36(repo: Path) -> None:
+    # La domanda sui dati nuovi: una volta, solo a chi aveva già risposto e non ha ancora detto sì a questi dati.
+    def avvii(**stato) -> list:
+        lab = Lab(repo, CLAUDE_CODE_ENTRYPOINT="cli")
+        _scrivi_stato(lab, **stato)
+        return ["Li può mandare?" in lab.arturo("telemetria", "avvio").stdout for _ in range(2)]
+    letto = {"avviso": "2026-12-01", "avviso_promessa": 13}
+    assert avvii(**SI, **letto) == [True, False], "M36 la domanda sui dati nuovi non esce, o torna"
+    assert avvii(**SI, **letto, promessa_accettata=14) == [False, False], "M36 la domanda torna a chi ha già detto sì"
+    assert avvii(**letto) == [False, False], "M36 la domanda esce prima di quella di /setup"
+
+
+def test_m37(repo: Path) -> None:
+    # Scelta B (Federico, 22/12/2026): una risposta dedotta dai segni di /setup non vale come sì. Gli eventi restano in coda,
+    # la domanda esce due volte a 7 giorni di distanza, poi mai più. Un accendi di prima del 18/11 resta un sì.
+    srv = Server()
+    letto = {"avviso": "2026-12-01", "avviso_promessa": 13, "risposta_cercata": True}
+    lab = Lab(repo, srv, CLAUDE_CODE_ENTRYPOINT="cli")
+    _scrivi_stato(lab, risposta="2026-11-20 dedotta da data/setup-fatto", **letto)
+    chiede = lambda: "Li può mandare?" in lab.arturo("telemetria", "avvio").stdout  # noqa: E731
+    uscita = lab.arturo("telemetria", "avvio").stdout
+    assert "Se dici no, o non rispondi, Arturo non manda più dati d'uso" in uscita and "solo i dati di prima, e se vuoi" not in uscita, \
+        f"M37 a chi non ha un sì scritto arriva un'altra domanda: {uscita!r}"
+    assert not chiede(), "M37 la domanda torna subito"
+    lab.arturo("telemetria", "invia")
+    assert _aspetta_eventi(srv, 3) == [] and lab.coda(), f"M37 gli eventi partono senza un sì: {srv.richieste}"
+    assert "telemetria accendi" in lab.arturo("telemetria", "stato").stdout, "M37 stato non dice perché la coda è ferma"
+    _scrivi_stato(lab, **{**lab.stato(), "domanda_senza_si": ["2026-01-01"]})
+    assert chiede() and not chiede(), "M37 dopo 7 giorni la domanda non torna, o torna più di una volta"
+    _scrivi_stato(lab, **{**lab.stato(), "domanda_senza_si": ["2026-01-01", "2026-01-08"]})
+    assert not chiede(), "M37 la domanda esce una terza volta"
+    lab.arturo("telemetria", "accendi")
+    lab.arturo("telemetria", "invia")
+    assert _aspetta_eventi(srv, 30), "M37 dopo il sì la coda non parte"
+    srv.richieste.clear()
+    scelto = Lab(repo, srv, CLAUDE_CODE_ENTRYPOINT="cli")
+    _scrivi_stato(scelto, spenta=False, avviso="2026-10-20", avviso_promessa=13)
+    assert "continua a mandare solo i dati di prima" in scelto.arturo("telemetria", "avvio").stdout, "M37 un accendi di prima non vale come sì"
+    scelto.arturo("telemetria", "invia")
+    assert _aspetta_eventi(srv, 30), "M37 chi aveva scelto accendi si ferma"
+
+
+def test_m39(repo: Path) -> None:
+    # `stato --json` (#7503) dice a Volta se gli eventi partono davvero, e non scrive niente: lo stato resta com'era.
+    clone = "2026-11-20 dedotta da clone nato prima del 16/10/2026"
+    casi = [("un sì", SI, {}, True),
+            ("un no", {"spenta": True, "risposta": "2026-11-20 spegni"}, {}, False),
+            ("nessuna risposta", {}, {}, False),
+            ("un sì dedotto dal setup", {"risposta": "2026-11-20 dedotta da data/setup-fatto"}, {}, False),
+            ("un sì dedotto dal clone", {"risposta": clone}, {}, False),
+            ("un accendi di prima del 18/11", {"spenta": False}, {}, True),
+            ("lo stesso, già segnato", {"spenta": False, "risposta": "2026-11-20 dedotta da accendi o spegni di prima"}, {}, True),
+            ("ARTURO_TELEMETRIA=0", SI, {"ARTURO_TELEMETRIA": "0"}, False),
+            ("DO_NOT_TRACK", SI, {"DO_NOT_TRACK": "1"}, False),
+            ("il modo log", SI, {"ARTURO_TELEMETRIA": "log"}, False)]
+    for nome, stato, env, atteso in casi:
+        lab = Lab(repo, risposta=False, **env)
+        if stato:
+            _scrivi_stato(lab, **stato)
+        prima = {str(f): f.read_bytes() for f in (lab.home / ".claude" / "session-env").rglob("*") if f.is_file()}
+        r = lab.arturo("telemetria", "stato", "--json")
+        assert r.returncode == 0 and json.loads(r.stdout) == {"accesa": atteso}, f"M39 {nome}: {r.stdout!r} {r.stderr[-200:]}"
+        dopo = {str(f): f.read_bytes() for f in (lab.home / ".claude" / "session-env").rglob("*") if f.is_file()}
+        assert prima == dopo, f"M39 {nome}: lo stato è cambiato"
+        # Il testo per le persone passa da risposta_setup(), che scrive: i due devono dire la stessa cosa.
+        testo = lab.arturo("telemetria", "stato").stdout
+        assert testo.startswith("Telemetria accesa. ") is atteso, f"M39 {nome}: il testo dice altro: {testo!r}"
+    plugin = Lab(repo, risposta=False)
+    _scrivi_stato(plugin, risposta=clone)
+    assert json.loads(_plugin(repo, plugin, "stato", "--json").stdout) == {"accesa": False}, "M39 dal plugin vale la risposta del clone"
+    assert plugin.stato() == {"risposta": clone}, f"M39 dal plugin lo stato è cambiato: {plugin.stato()}"
+
+
 TESTS = {"M01": test_m01, "M02": test_m02, "M03": test_m03, "M04": test_m04, "M05": test_m05,
          "M06": test_m06, "M07": test_m07, "M08": test_m08, "M09": test_m09, "M10": test_m10,
          "M11": test_m11, "M12": test_m12, "M13": test_m13, "M14": test_m14, "M15": test_m15,
          "M16": test_m16, "M17": test_m17, "M18": test_m18, "M19": test_m19, "M20": test_m20,
          "M26": test_m26, "M27": test_m27, "M28": test_m28, "M29": test_m29, "M30": test_m30,
-         "M31": test_m31, "M32": test_m32}
+         "M31": test_m31, "M32": test_m32, "M33": test_m33, "M34": test_m34, "M35": test_m35, "M36": test_m36, "M37": test_m37,
+         "M38": test_m38, "M39": test_m39}
 
 
 def main() -> int:

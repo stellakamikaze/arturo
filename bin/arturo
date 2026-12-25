@@ -84,6 +84,9 @@ progetto della cartella in cui sei.
 Chi indica un todo con un numero letto prima (un handoff, il pannello) può dire cosa si aspetta:
 --titolo-atteso=TESTO e --atteso=CAMPO=VALORE (stato, motivo, chi, quando…). Se il todo è cambiato,
 per esempio dopo un merge che lo ha rinumerato, il comando non scrive niente ed esce con 2.
+--stdin prende il testo dallo stdin e non dalla riga di comando: il titolo di aggiungi, il testo di
+nota e deciso, il motivo di ferma e scarta, il titolo atteso per gli altri. Serve con un testo che
+arriva da fuori: fra virgolette la shell eseguirebbe $(...) e gli apici rovesciati.
 --annullo vale per modifica, su, giu, inizia, fatto, riprendi, ferma e scarta: segna il passo
 come annullo di uno precedente. Lo usano pannello e pagina web. ripristina lo mette da solo.
 """
@@ -288,6 +291,27 @@ SCRIVONO = ("modifica", "fatto", "riprendi", "inizia", "su", "giu", "ferma", "sc
             "nota", "dopo")
 
 
+# I verbi il cui testo libero è l'ultimo argomento: con --stdin arriva da lì. Per gli altri --stdin è il titolo atteso.
+CON_TESTO = ("aggiungi", "nota", "deciso", "ferma", "scarta")
+
+
+def testo_da_stdin(argv: list) -> list:
+    """Con `--stdin` il testo libero arriva dallo stdin e non dalla riga di comando.
+
+    Un titolo nato da un'email può contenere `$(...)` o apici rovesciati: fra virgolette doppie la shell li esegue prima
+    ancora di chiamare arturo (revisione di sicurezza del 23/12/2026, E4). Da un heredoc col nome quotato arrivano com'erano."""
+    fine = argv.index("--") if "--" in argv else len(argv)
+    if "--stdin" not in argv[:fine]:
+        return argv
+    argv = [x for x in argv[:fine] if x != "--stdin"] + argv[fine:]
+    testo = sys.stdin.buffer.read().decode("utf-8", "replace").strip()
+    if not argv or (argv[0] not in SCRIVONO and argv[0] != "aggiungi") or not testo:
+        raise ts.ErroreTodo("--stdin vuole un comando che scrive un todo e il testo sullo stdin")
+    if argv[0] in CON_TESTO:
+        return [*argv, *([] if "--" in argv else ["--"]), testo]
+    return [argv[0], f"--titolo-atteso={testo}", *argv[1:]]
+
+
 def motivo_esatto(argv: list) -> tuple:
     """Toglie `--motivo=TESTO` da argv prima di argparse e ritorna (argv, TESTO o None).
 
@@ -351,6 +375,11 @@ def stato_e_motivo(resto: list, motivo=None) -> tuple:
 
 
 def todo(argv: list) -> int:
+    try:
+        argv = testo_da_stdin(argv)
+    except ts.ErroreTodo as e:
+        print(f"Errore: {e}", file=sys.stderr)
+        return 2
     # Con ~/.claude/arturo/fonte-task.local i task stanno in un altro strumento: stessi argomenti, stesso codice d'uscita.
     esterna = ts.comando_fonte()
     if esterna:
@@ -625,9 +654,14 @@ def todo(argv: list) -> int:
                 print(f"{nome}: {letto['riga']} ({locale(letto['ts'])})" if letto
                       else f"{nome}: nessuna riga di stato. Scrivila con: arturo todo stato \"a che punto è\"")
             return 0
+        prima = ts.stati().get(nome)
         letto = ts.scrivi_stato(nome, args.riga)
-        print(json.dumps({"progetto": nome, **letto}, ensure_ascii=False) if args.json
-              else f"Stato di {nome}: {letto['riga']}")
+        if args.json:
+            print(json.dumps({"progetto": nome, **letto}, ensure_ascii=False))
+            return 0
+        print(f"Stato di {nome}: {letto['riga']}")
+        if prima and prima["riga"] != letto["riga"]:  # scritta sul progetto sbagliato, la riga di prima si rimette (n. 161)
+            print(f"Prima diceva ({locale(prima['ts'])}): {prima['riga']}")
         return 0
 
     if cmd in ("su", "giu"):
@@ -682,6 +716,8 @@ COMANDI = {
     "segnala": ("segnala", "un problema, un'idea o un'integrazione per chi mantiene Arturo"),
     "segnalazioni": (segnalazioni, "le segnalazioni partono da sole o solo dopo il tuo sì: automatiche, manuali; senza parole dice il modo"),
     "contatto": ("contatto", "il nome e l'email che dai agli sviluppatori di Arturo per ricontattarti sulle segnalazioni, e gli aggiornamenti per email: imposta, togli, no, aggiornamenti"),
+    "persona": ("persona", "il nome e l'email legati a questa installazione, così chi mantiene Arturo può scriverti se smette di aggiornarsi: si, no, testo"),
+    "domande": ("domande", "le domande di Arturo rimaste senza risposta, quelle del riquadro sopra il prompt: rispondi, dopo, mai, mostra"),
     "telemetria": ("telemetria", "gli eventi d'uso che Arturo manda, con un id casuale: stato, mostra, spegni, accendi, invia, dimentica"),
     "scoperta": ("scoperta", "le automazioni, sintesi e pagine che Arturo ti propone dai file che cambi e dallo storico: stato, analizza, mappa, rispondi, annulla, escludi"),
     "correzione": ("correzioni", "le correzioni della persona, scritte una volta e valide per tutta la sessione: aggiungi, elenco, togli; per /fine ripetute, regola, torna, risposta"),
@@ -694,6 +730,7 @@ COMANDI = {
     "orsa": ("orsa", "cosa Arturo sa di te e cosa c'è di tuo, in una pagina: regole, voce, skill, memoria, automazioni, todo"),
     "storico": ("storico", "lo storico delle chat che avevi prima di Arturo, come indice dei lavori: leggi, approva, copia, mostra, togli, cancella, sincronizza"),
     "memoria": ("memoria", "la memoria dei progetti, accesa di default: senza parole dice cosa ricorda; stato, accendi, spegni, cerca, controlla, scheda, nota, togli, igiene"),
+    "cerca": ("cerca_sessioni", "ritrova una cosa detta in una sessione passata: cerca \"parole\" [--giorni N] [--progetto NOME] [--sessione ID]"),
     "intervista": ("intervista", "l'intervista che continua dopo /setup, una domanda al giorno da /inizio: stato, proponi, risposta, salta, famiglia, spegni, accendi"),
     "spazi": ("spazi", "gli spazi che Arturo ti propone quando vede un segnale (Melchior, l'Orsa), una volta sola: stato, proponi, si, no, spegni, accendi"),
     "rotazione": ("rotazione", "a che percento di contesto usato Claude salva e riparte pulito (50 di default): senza parole la dice; N da 30 a 70, togli"),
@@ -701,8 +738,10 @@ COMANDI = {
     "revisione": ("revisione", "la revisione di come usi Arturo, per /revisione: estrai, sintesi, igiene, registro, bozza, salva"),
     "fascicolo": ("fascicolo", "il contesto di un progetto in una cartella di file di testo, per un collega o un'altra IA: esporta, importa (con le guardie sui testi altrui)"),
     "riporto": ("riporti", "i rami che /fine ha chiuso da dentro un worktree e che /inizio riporta: segna RAMO, elenco"),
+    "avvio": ("avvio", "tutto l'avvio di /inizio in una chiamata: sync, contesto, pull, altre sessioni, ultimo handoff, istruzioni del caso"),
+    "chiusura": ("chiusura", "/fine in due chiamate: prepara (file, git, todo, proposte, istruzioni del caso) e chiudi HANDOFF (gate, avvisi, salvataggio)"),
     "contesto": ("contesto", "il contesto di un progetto in una chiamata: git, handoff, todo, scadenze (/inizio)"),
-    "apertura": ("apertura", "le letture della FASE 4 di /inizio insieme: todo di generale, git log, pannello"),
+    "apertura": ("apertura", "le letture di contorno dell'avvio insieme: todo di generale, git log, pannello"),
     "ripartenza": ("ripartenza", "la ripartenza di /inizio come dati, per la checklist di Volta: scrivi (JSON su stdin)"),
     "progetti": ("progetti", "tutti i progetti che segui, letti dalla memoria che c'è già: cartelle, handoff, stato, fonte dei task (Volta); rinomina VECCHIO NUOVO"),
     "diagnosi": ("diagnosi", "percorsi spariti e file sparsi di un progetto, in sola lettura (/diagnosi)"),
@@ -712,6 +751,7 @@ COMANDI = {
     "impostazioni": ("impostazioni","col plugin, le voci di Arturo in settings.json (permessi, barra, stile): stato, applica, adotta, togli"),
     "lascia": ("lascia", "toglie Arturo da questo computer e lascia i tuoi file: --prova (cosa farebbe), --dati-server (anche i dati mandati)"),
     "migra": ("migra", "porta Arturo dal clone in ~/.claude al plugin: --prova (il rapporto), la migrazione, indietro"),
+    "avvisi": ("avvisi", "i messaggi di chi mantiene Arturo, provati dalla firma: un'email che cita l'avviso N si controlla con avvisi N"),
     "aggiornamenti": ("aggiornamenti", "Arturo si aggiorna da solo alla chiusura, solo coi rilasci firmati: stato, controlla, applica, manuali, automatici"),
 }
 

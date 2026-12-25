@@ -86,7 +86,7 @@ function lanciaStaccato(argv, uscita, suPid) {
       return;
     }
     if (uscita) fs.closeSync(fs.openSync(uscita, 'w'));  // la data del .tmp frena subito il giro dopo
-    const p = child_process.spawn('python3', ['-c', PONTE_WIN, uscita || '', ...argv],
+    const p = child_process.spawn('python3', ['-I', '-c', PONTE_WIN, uscita || '', ...argv],
       { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'], shell: false });
     let pid = '';
     p.on('error', () => {});
@@ -135,8 +135,23 @@ function gitStatoCache(root) {
 }
 
 // Un `git status` staccato che scrive direttamente nel .tmp. --no-optional-locks
-// impedisce a git di riscrivere l'index sotto le altre sessioni.
-function gitRichiediRefresh(root) {
+// impedisce a git di riscrivere l'index sotto le altre sessioni. core.fsmonitor=false: la configurazione di una
+// cartella ricevuta può nominare un programma, e la barra lo avviava da sola (OPZIONI_GIT di radici.py).
+// Un filtro (clean, process) nella configurazione della cartella è un altro programma che git status avvia: con un
+// filtro o un file incluso il comando lo prepara radici.py, che li spegne. Senza, la strada diretta costa meno.
+function gitStatoArgv(root, gitDir) {
+  let comune = gitDir;
+  try { comune = path.resolve(gitDir, fs.readFileSync(path.join(gitDir, 'commondir'), 'utf8').trim()); } catch (e) {}
+  for (const f of [path.join(comune, 'config'), path.join(gitDir, 'config.worktree')]) {
+    let testo = '';
+    try { testo = fs.readFileSync(f, 'utf8'); } catch (e) { if (e.code !== 'ENOENT') testo = 'filter'; }
+    if (/filter|include/i.test(testo)) return ['python3', path.join(__dirname, 'radici.py'), 'stato', root];
+  }
+  return ['git', '-c', 'core.fsmonitor=false', '-C', root, '--no-optional-locks', 'status', '--porcelain',
+    '--ignore-submodules=dirty'];
+}
+
+function gitRichiediRefresh(root, gitDir) {
   try {
     const base = path.join(GIT_CACHE_DIR, `git-${gitChiave(root)}`);
     const tmp = `${base}.tmp`;
@@ -147,7 +162,7 @@ function gitRichiediRefresh(root) {
     const pidFile = `${base}.pid`;
     if (gitVivo(pidFile)) return;
     fs.mkdirSync(GIT_CACHE_DIR, { recursive: true });
-    lanciaStaccato(['git', '-C', root, '--no-optional-locks', 'status', '--porcelain'], tmp,
+    lanciaStaccato(gitStatoArgv(root, gitDir), tmp,
       (pid) => { try { fs.writeFileSync(pidFile, String(pid)); } catch (e) {} });
   } catch (e) {}
 }
@@ -197,7 +212,7 @@ function gitInfo(dir) {
           gitDir = path.resolve(cur, m[1].trim());
         }
         const stato = gitStatoCache(cur);
-        gitRichiediRefresh(cur);
+        gitRichiediRefresh(cur, gitDir);
         // principale: il repository vero anche da un worktree (<repo>/.git/worktrees/<nome>), come la scheda
         const wt = gitDir.match(/^(.*)[\\/]\.git[\\/]worktrees[\\/][^\\/]+$/);
         return { root: cur, principale: wt ? wt[1] : cur, ramo: gitRamo(gitDir), sporco: stato.fresca && stato.sporco };
@@ -264,7 +279,8 @@ function aggiornamentoSegmento(sessione) {
     const AGG_SCRIPT = path.join(CODICE_AGG, 'bin', 'aggiornamenti.py');
     let vero = '';
     try { vero = fs.realpathSync(CODICE_AGG) === fs.realpathSync(CLAUDE_DIR) ? 'clone' : ''; } catch (e) {}
-    if (!vero && fs.existsSync(path.join(CODICE_AGG, '.claude-plugin', 'plugin.json')) && !fs.existsSync(path.join(CODICE_AGG, '.git'))) vero = 'plugin';
+    if (!vero && fs.existsSync(path.join(CODICE_AGG, '.claude-plugin', 'plugin.json'))
+      && (!fs.existsSync(path.join(CODICE_AGG, '.git')) || /[\\/]plugins[\\/]cache[\\/][^\\/]+[\\/][^\\/]+[\\/][^\\/]+$/.test(path.resolve(CODICE_AGG)))) vero = 'plugin'; // come fiducia.py
     if (vero && fs.existsSync(AGG_SCRIPT) && Date.now() - controllato > AGG_ORA_S * 1000 && (!tentato || Date.now() - tentato > AGG_ORA_S * 1000)) {
       fs.mkdirSync(path.dirname(AGG_TENTATIVO), { recursive: true });
       fs.writeFileSync(AGG_TENTATIVO, '');
@@ -472,8 +488,13 @@ function quotaSegmento(rate) {
 // Lo slug di una cartella, come lo calcolano /inizio e /fine.
 // I tetti della riga: progetto, ramo e task lasciano posto a contesto e quota anche in un riquadro stretto.
 const PROGETTO_MAX = 24, RAMO_MAX = 16, TASK_MAX = 36;
+// Fuori i caratteri di controllo: il ramo viene da .git/HEAD, il progetto dal nome di una cartella, e una sequenza lì
+// dentro cambiava titolo o colori del terminale (revisione di sicurezza del 23/12/2026, E7).
+function senzaControlli(testo) {
+  return String(testo || '').replace(/[\x00-\x1f\x7f-\x9f]/g, '');
+}
 function accorcia(testo, max) {
-  const s = String(testo || '');
+  const s = senzaControlli(testo);
   return s.length > max ? s.slice(0, max - SEGNI.taglio.length) + SEGNI.taglio : s;
 }
 

@@ -161,6 +161,8 @@ ORA_CHIEDE = frozenset((
     "x>>file attaccato", "cartella/>file", "1<>file", "cp in zona e poi x>file", "cp da tmp e poi x>file",
     "a->file", ">&file", "&>file attaccato", "env -C dopo il cd", "mv dei Documenti", "mv della zona intera",
     "maggiore fra apici come argomento",
+    # 23/12/2026 (GU-02): `sort -uo.zshrc` scrive il file della shell, e la guardia ora lo legge.
+    "sort -o in un gruppo corto",
 ))
 
 @gruppo

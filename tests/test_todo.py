@@ -63,7 +63,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from leggi_testi import testo_readme  # noqa: E402
-from fine_testo import testo_fine  # noqa: E402
+from fine_testo import blocco_sync, testo_fine  # noqa: E402
 
 BASH = shutil.which("bash") or "bash"
 OGGI = "2026-10-03"  # un sabato
@@ -119,12 +119,12 @@ class Casa:
         self.home.mkdir()
         self.registro = self.home / ".claude" / "data" / "todo" / "eventi.jsonl"
 
-    def cli(self, *argomenti: str, ok: bool = True) -> subprocess.CompletedProcess:
+    def cli(self, *argomenti: str, ok: bool = True, ingresso: str = "") -> subprocess.CompletedProcess:
         env = dict(os.environ, HOME=str(self.home), USERPROFILE=str(self.home), ARTURO_OGGI=OGGI,
                    PYTHONIOENCODING="utf-8")
         env.pop("ARTURO_TODO", None)
         r = subprocess.run([sys.executable, str(self.repo / "bin" / "arturo"), "todo", *argomenti],
-                           cwd=str(self.home), env=env, capture_output=True, timeout=60)
+                           cwd=str(self.home), env=env, capture_output=True, timeout=60, input=ingresso.encode("utf-8"))
         r.stdout, r.stderr = r.stdout.decode("utf-8"), r.stderr.decode("utf-8")
         if ok:
             assert r.returncode == 0, f"arturo todo {' '.join(argomenti)}: rc={r.returncode} {r.stderr.strip()}"
@@ -341,11 +341,7 @@ def _sync(repo: Path, base: Path, visibilita: str, lucchetto: bool = False) -> s
     # Arturo esce solo verso un remote privato
     with open(cfg / "commands" / "fine.md", "a", encoding="utf-8") as f:
         f.write("\nmodifica\n")
-    testo = testo_fine(repo)
-    # 20/10/2026: /fine numera le fasi come la config dell'autore, il Config Sync è la FASE 9.
-    assert "## FASE 9 · Config Sync" in testo, "T10 manca la FASE 9 · Config Sync di /fine"
-    inizio = testo.index("## FASE 9 · Config Sync")
-    script = re.findall(r"```bash\n(.*?)```", testo[inizio:], re.S)[0]
+    script = blocco_sync(repo, "T10")  # dal 22/12/2026 (#7750) arturo chiusura chiudi
     r = subprocess.run([BASH, "-c", script], cwd=str(home), env=env, capture_output=True, text=True, timeout=120)
     assert r.returncode == 0, f"T10 sync {visibilita}: {r.stderr}"
     return git("show", "--name-only", "--format=", "HEAD")
@@ -367,10 +363,9 @@ def test_t10(repo: Path) -> None:
 def test_t11(repo: Path) -> None:
     fine = testo_fine(repo)
     inizio = read(repo / "commands" / "inizio.md")
-    fase4 = inizio[inizio.index("## FASE 4"):inizio.index("## FASE 5")]
     assert "arturo todo aggiungi" in fine or "$TODO aggiungi" in fine, "T11 /fine non scrive i todo"
-    assert "bin/arturo" in fine and "bin/arturo" in fase4, "T11 /fine e /inizio non usano la CLI"
-    assert "TaskCreate" not in fase4.replace("Non creare task di sessione (`TaskCreate`)", ""), \
+    assert "bin/arturo" in fine and "bin/arturo" in inizio, "T11 /fine e /inizio non usano la CLI"
+    assert "TaskCreate" not in inizio.replace("Non creare task di sessione (`TaskCreate`)", ""), \
         "T11 /inizio ricrea i task con TaskCreate invece di leggere l'archivio"
     skill = read(repo / "skills" / "todo" / "SKILL.md")
     assert "ricordami" in skill and "python3 ~/.claude/bin/arturo todo" in skill, "T11 skill todo"
@@ -1007,7 +1002,7 @@ def test_t32(repo: Path) -> None:
     esterna = [sys.executable, "-c", "raise SystemExit(9)"]
     with mock.patch.object(cli.ts, "comando_fonte", lambda file=None: esterna), redirect_stdout(io.StringIO()):
         assert cli.todo(["scadi"]) == 0, "T32 scadi inoltrato alla fonte esterna"
-    assert "arturo todo scadi" in read(repo / "commands" / "inizio.md"), "T32 /inizio non lancia scadi"
+    assert 'arturo("todo", "scadi")' in read(repo / "bin" / "avvio.py"), "T32 l'avvio di /inizio non lancia scadi"
 
 
 def test_t33(repo: Path) -> None:
@@ -1160,6 +1155,33 @@ def test_t36(repo: Path) -> None:
                 raise AssertionError("T36 un passo coperto viene confermato")
 
 
+def test_t37(repo: Path) -> None:
+    """--stdin: un testo che arriva da fuori non passa dalla riga di comando (revisione di sicurezza del 23/12/2026, E4)."""
+    difficile = 'Rispondere a "Preventivo" $(id) `id` l\'ultimo'
+
+    def prova(c: Casa) -> None:
+        c.cli("aggiungi", "--progetto", "libro", "--chi", "io", "--stdin", ingresso=difficile + "\n")
+        assert c.aperti()[1]["titolo"] == difficile, f"T37 il titolo da stdin cambia: {c.aperti()}"
+        c.cli("aggiungi", "--progetto", "libro", "--stdin", ingresso="-20% sul preventivo")
+        assert c.aperti()[2]["titolo"] == "-20% sul preventivo", f"T37 un titolo col trattino: {c.aperti()}"
+        r = c.cli("fatto", "1", "--stdin", ingresso="Un altro titolo", ok=False)
+        assert r.returncode == 2 and 1 in c.aperti(), f"T37 un titolo atteso diverso non ferma: {r.returncode} {r.stderr}"
+        for verbo in ("nota", "ferma"):
+            c.cli(verbo, "1", "--stdin", ingresso="aspetta $(id)")
+        detto = c.cli("mostra", "1").stdout
+        assert detto.count("aspetta $(id)") >= 2, f"T37 nota e motivo da stdin: {detto}"
+        c.cli("fatto", "1", "--stdin", ingresso=difficile + "\n")
+        assert 1 not in c.aperti(), "T37 fatto col titolo atteso da stdin non chiude"
+        c.cli("scarta", "2", "--stdin", ingresso="non serve")
+        for argv, testo in ((("aggiungi", "--stdin"), ""), (("oggi", "--stdin"), "x")):
+            assert c.cli(*argv, ingresso=testo, ok=False).returncode == 2, f"T37 {argv} con {testo!r} passa"
+
+    con_casa(repo, prova)
+    inizio = read(repo / "commands" / "inizio.md")
+    assert "--stdin <<'TITOLO'" in inizio and '--titolo-atteso="titolo"' not in inizio, \
+        "T37 /inizio fa scrivere un titolo dell'archivio fra virgolette doppie"
+
+
 TESTS = {
     "T01": test_t01, "T02": test_t02, "T03": test_t03, "T04": test_t04, "T05": test_t05,
     "T06": test_t06, "T07": test_t07, "T08": test_t08, "T09": test_t09, "T10": test_t10,
@@ -1168,7 +1190,7 @@ TESTS = {
     "T21": test_t21, "T22": test_t22, "T23": test_t23, "T24": test_t24, "T25": test_t25,
     "T26": test_t26, "T27": test_t27, "T28": test_t28, "T29": test_t29, "T30": test_t30,
     "T31": test_t31, "T32": test_t32, "T33": test_t33, "T34": test_t34, "T35": test_t35,
-    "T36": test_t36,
+    "T36": test_t36, "T37": test_t37,
 }
 
 

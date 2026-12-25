@@ -44,8 +44,8 @@ commit e il worktree finché non è unito; /inizio lo mette in cima, /fine contr
 riportato con un cherry-pick non compare, e /fine lo controlla con lo stesso git cherry (#4175).
 F20 il blocco di /inizio per un progetto nuovo espande la tilde di PROJECTS_BASE (segnalazione n. 19).
 F21 arturo contesto trova "mio_progetto" anche scritto come slug (segnalazione n. 21).
-F22 /fine a sessione vuota (proposta n. 29, #4190): dopo la FASE 1, senza file, modifiche, todo e
-cartella, salta le fasi 2-8 e 10 e lancia solo la coda. Ogni file shared/ che /fine fa leggere esiste.
+F22 /fine a sessione vuota (proposta n. 29, #4190): senza file, modifiche, todo e commit la prima chiamata dice
+SESSIONE VUOTA e il comando della sola coda; con un file scritto no. Ogni file shared/ che /fine fa leggere esiste.
 F23 i todo di Claude fermi (proposta n. 52, #4769): arturo contesto elenca i todo "io", da fare o in
 corso, senza un passo da più di 3 giorni. Una nota non è un passo; restano fuori i fermi, chi aspetta un
 altro todo aperto, gli altri progetti e chi agisce "tu". /inizio li dice anche con un compito e in rotazione.
@@ -110,24 +110,25 @@ F43 revisione del 4/12/2026, rilievi n. 19 e 20: in rotazione /inizio non carica
 la description di /fine lega --rotazione all'avviso del contesto e non dice più "a ogni passo chiuso", e così
 README e il commento del mod.
 F44 revisione del 4/12/2026, rilievo n. 56: il Modo rotazione sta in shared/fine-rotazione.md, che /fine fa leggere
-solo con --rotazione, e commands/fine.md resta sotto il tetto di 30 KB dell'audit.
+solo con --rotazione, e commands/fine.md resta sotto il tetto di 30 KB dell'audit. Dal 22/12/2026 (#7750) il testo giusto,
+completo o leggero, lo stampa arturo chiusura prepara.
 F45 revisione del 4/12/2026, rilievo n. 27 e doppione 4: /fine fa suo un salvataggio automatico solo se è di questa
 sessione, o della sessione chiusa prima di questa nello stesso progetto. Uno scritto a sessione aperta, di un
 altro progetto o senza la trascrizione di questa sessione si legge e basta. La regola sta solo in
-bin/fine-assorbi.py, che il blocco di "Dove va l'handoff" lancia. Dal 12/12/2026 (#7504) con --verso lo
+bin/fine-assorbi.py, che la prima chiamata di /fine lancia. Dal 12/12/2026 (#7504) con --verso lo
 spostamento lo fa lo script: riesce a una sessione sola e non sovrascrive un handoff che esiste.
 F46 revisione del 4/12/2026, rilievo n. 35: con CLAUDE_CONFIG_DIR bin/inventario-sessione.py cerca la trascrizione
 nella cartella di Claude Code, non in ~/.claude/projects.
-F47 revisione del 4/12/2026, mossa 5: commands/fine.md resta sotto i 20 KB (20000 byte). Le parti lette in un
-caso solo stanno in shared/ e /fine le fa leggere solo in quel caso: la sessione senza progetto
+F47 revisione del 4/12/2026, mossa 5: il testo di /fine resta sotto i 9.000 byte (erano 20.000 prima di #7750). Le parti lette in un
+caso solo stanno in shared/ e bin/chiusura.py le stampa solo in quel caso: la sessione senza progetto
 (fine-senza-progetto.md), la Scoperta da proporre (fine-scoperta.md), le uscite della coda (fine-coda-casi.md).
-Le regole dei todo stanno in fine-handoff.md, che la FASE 4 fa leggere sempre. Nessuna di queste parti resta
+I casi rari dei todo stanno in fine-handoff.md, che la FASE 3 nomina. Nessuna di queste parti resta
 copiata in commands/fine.md.
 F48 segnalazioni n. 122 e 132 (#7162, #7230, 7/12/2026): due /fine nello stesso minuto non scelgono lo stesso
 handoff, perché bin/handoff-nome.py salta al minuto libero; un /fine rilanciato riprende il suo. /fine fa leggere
 con Read l'handoff che esiste già prima di riscriverlo. Dal 12/12/2026 (#7504) il nome si prenota: vale anche
 nei minuti in cui il file non è ancora scritto.
-F49 segnalazione n. 136 (#7378, 9/12/2026): con CLAUDE_CONFIG_DIR il blocco di "Dove va l'handoff" crea l'handoff
+F49 segnalazione n. 136 (#7378, 9/12/2026): con CLAUDE_CONFIG_DIR la prima chiamata di /fine mette l'handoff
 in <config>/data/handoffs/<slug>, dove fine-coda.py trova l'handoff della sessione e handoff-retention.py lavora;
 in ~/.claude non nasce niente.
 F50 revisione del 12/12/2026 (#7503): la rotazione riscrive l'handoff di oggi solo se è di questa sessione, o dello
@@ -144,15 +145,15 @@ progetto per handoff, todo, riga di stato e scheda; /fine e il salvataggio autom
 che c'è già, e la rinomina porta via anche quella.
 F55 cp e mv di una cartella (segnalazione n. 151, #7502): verso un nome nuovo l'inventario elenca quel nome, verso
 una cartella che c'era già cerca la copia dentro, anche se un comando dopo l'ha tolta.
-F56 un giro della rotazione carica solo lo smistatore e shared/fine-rotazione.md, sotto i 14 KB (#7608, 16/12/2026:
-erano 32), e quel testo basta da solo: inventario, commit, todo, tabella, gate, memoria, coda e ruota. Il modello
+F56 un giro della rotazione carica solo commands/fine.md e shared/fine-rotazione.md, sotto i 10 KB (#7608 e #7750: erano
+32), e quel testo con bin/chiusura.py basta da solo: inventario, commit, todo, tabella, gate, memoria, coda e ruota. Il modello
 dell'handoff che porta passa il gate.
 F57 segnalazione n. 159 (#7661, 19/12/2026): dopo la rotazione lo schermo è pulito e la persona crede perse le
 richieste di prima. /inizio in rotazione dice in una frase quali sono fatte e quali restano, senza percorsi.
 
 Dal 3/11/2026 (#4190) /fine tiene in shared/ i blocchi di un caso solo: il modello dell'handoff
-(shared/fine-handoff.md) e il passo del worktree (shared/fine-worktree.md). F08, F13, F16 e F19 leggono
-fine.md più il file che fine.md fa leggere in quel punto.
+(shared/fine-handoff.md) e il passo del worktree (shared/fine-worktree.md). Dal 22/12/2026 (#7750) i passi senza
+giudizio li fa bin/chiusura.py: i controlli su quei passi guardano o lanciano lo script (tests/fine_testo.py).
 
 Sulla base cbd8305 ogni controllo deve fallire con un AssertionError che comincia con il suo codice.
 Lì F15 e F17 falliscono perché manca la FASE 9 di /fine: la loro controprova vera è sulla base prima
@@ -176,7 +177,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import igiene  # noqa: E402  i nomi della config dell'autore, solo come impronte (#3505)
 
 from leggi_testi import testo_aggiorna, testo_readme  # noqa: E402
-from fine_testo import testo_fine  # noqa: E402
+from fine_testo import (blocco_prepara, blocco_sync, piatto_fine, sezione_fine, sorgente_chiusura,  # noqa: E402
+                        testo_caso, testo_fine)
+from inizio_testo import sezione_inizio, testo_inizio  # noqa: E402
 
 # Su Windows "bash" per nome è quello di WSL: si prende il bash del PATH (Git Bash).
 BASH = shutil.which("bash") or "bash"
@@ -207,18 +210,18 @@ def con_condiviso(repo: Path, testo: str, nome: str, codice: str) -> str:
     return testo + "\n" + read(serve(repo, f"shared/{nome}", codice))
 
 
-def modo_rotazione(repo: Path, fine: str, codice: str) -> str:
-    """Il Modo rotazione di /fine: il rimando in commands/fine.md più shared/fine-rotazione.md, che dal 4/12/2026
-    tiene il corpo (revisione del 4/12/2026, rilievo n. 56)."""
-    assert "## Modo rotazione" in fine and "## FASE 0" in fine, f"{codice} /fine non ha il Modo rotazione"
-    sezione = fine[fine.index("## Modo rotazione"):fine.index("## FASE 0")]
-    return con_condiviso(repo, sezione, "fine-rotazione.md", codice)
-
-
-def passo_worktree(repo: Path, fine: str, codice: str) -> str:
-    """Il passo "Sessione in un worktree" di /fine fino alla FASE 4, più shared/fine-worktree.md che fa leggere."""
-    passo = fine[fine.index("**Sessione in un worktree**"):fine.index("## FASE 4")]
-    return con_condiviso(repo, passo, "fine-worktree.md", codice)
+def prepara_fine(lab: "Lab", cartella: Path, *argomenti: str, codice: str, **env) -> str:
+    """L'uscita di `arturo chiusura prepara` in una sessione s-mia che ha solo parlato: la trascrizione non ha file."""
+    trascrizione = lab.home / ".claude" / "projects" / "-prova" / "s-mia.jsonl"
+    if not trascrizione.exists():
+        trascrizione.parent.mkdir(parents=True, exist_ok=True)
+        trascrizione.write_text(json.dumps({"type": "user", "timestamp": "2026-10-15T09:00:00.000Z", "cwd": str(cartella),
+                                            "message": {"content": "riprendi"}}) + "\n", encoding="utf-8")
+    r = lab.run([sys.executable, "-B", str(lab.repo / "bin" / "arturo"), "chiusura", "prepara", *argomenti], cwd=cartella,
+                CLAUDE_CODE_SESSION_ID="s-mia", **env)
+    assert r.returncode == 0 and "ISTRUZIONI PER QUESTA CHIUSURA" in r.stdout, \
+        f"{codice} arturo chiusura prepara: exit {r.returncode} {r.stdout[-300:]!r} {r.stderr[-300:]!r}"
+    return r.stdout
 
 
 class Lab:
@@ -427,6 +430,16 @@ def test_f03(repo: Path) -> None:
         for i, f in enumerate(sorted((radice / "libro").glob("HANDOFF_*.md"))):
             os.utime(str(f), (adesso - i * 3600, adesso - i * 3600))
 
+        # Riscritto dopo l'ultimo, come fa /fine --rotazione: il più vecchio per nome resta, esce il secondo (#7760).
+        primo = radice / "libro" / f"HANDOFF_{date[0]}.md"
+        testo = primo.read_text(encoding="utf-8")
+        primo.write_text(testo.replace("# Session Handoff", "# Session Handoff - 2026-09-26 09:00", 1), encoding="utf-8")
+        r = subprocess.run([sys.executable, "-B", str(script), "libro", "--radice", str(radice), "--elenco", str(radice / "e.txt")],
+                           capture_output=True, text=True, encoding="utf-8", timeout=60)
+        assert f"IN USCITA libro/HANDOFF_{date[1]}" in r.stdout and f"IN USCITA libro/HANDOFF_{date[0]}" not in r.stdout, \
+            f"F03 esce l'handoff appena riscritto: {r.stdout}"
+        primo.write_text(testo, encoding="utf-8")
+
         # L'elenco del dry-run è per sessione: --applica sposta solo ciò che il dry-run ha mostrato.
         temp = Path(tmp) / ".tmp"
         temp.mkdir()
@@ -457,6 +470,12 @@ def test_f03(repo: Path) -> None:
             for nome, giorni in ((sorted(p.name for p in cartella.iterdir())[0], 31),
                                  (sorted(p.name for p in cartella.iterdir())[1], 29)):
                 os.utime(str(cartella / nome), (adesso - giorni * 86400, adesso - giorni * 86400))
+        # Riscritto fra il dry-run e --applica, senza toccare il titolo: resta (#7760).
+        os.utime(str(primo), (time.time() + 60, time.time() + 60))
+        r = lancia("libro", "--applica")
+        assert primo.exists() and "riscritto dopo il dry-run" in r.stdout, f"F03 esce un testo che nessuno ha letto: {r.stdout}"
+        os.utime(str(primo), (adesso - 3600, adesso - 3600))
+        lancia("libro")
         r = lancia("libro", "--applica")
         assert r.returncode == 0 and not (radice / "libro" / f"HANDOFF_{date[0]}.md").exists(), \
             f"F03 --applica non toglie il file in uscita: {r.stdout} {r.stderr}"
@@ -680,11 +699,8 @@ def test_f11(repo: Path) -> None:
 
 
 def test_f12(repo: Path) -> None:
-    fine = testo_fine(serve(repo, "commands/fine.md", "F12").parents[1])
-    # 20/10/2026: /fine numera le fasi come la config dell'autore, il Config Sync è la FASE 9.
-    assert "## FASE 9 · Config Sync" in fine, "F12 manca la FASE 9 · Config Sync di /fine"
-    inizio = fine.index("## FASE 9 · Config Sync")
-    blocco = fine[fine.index("```bash\n", inizio) + 8:fine.index("\n```", fine.index("```bash\n", inizio))]
+    serve(repo, "commands/fine.md", "F12")
+    blocco = blocco_sync(repo, "F12")
 
     def sync(visibilita: str) -> tuple:
         with tempfile.TemporaryDirectory(prefix="arturo-f12-") as tmp:
@@ -719,10 +735,8 @@ def test_f12(repo: Path) -> None:
 
 def test_f15(repo: Path) -> None:
     """Un progetto che la persona toglie dal sync con una riga sua nel .gitignore resta fuori (segnalazione n. 12)."""
-    fine = testo_fine(serve(repo, "commands/fine.md", "F15").parents[1])
-    assert "## FASE 9 · Config Sync" in fine, "F15 manca la FASE 9 · Config Sync di /fine"
-    inizio = fine.index("## FASE 9 · Config Sync")
-    blocco = fine[fine.index("```bash\n", inizio) + 8:fine.index("\n```", fine.index("```bash\n", inizio))]
+    serve(repo, "commands/fine.md", "F15")
+    blocco = blocco_sync(repo, "F15")
     with tempfile.TemporaryDirectory(prefix="arturo-f15-") as tmp:
         lab = Lab(repo, Path(tmp))
         config = lab.home / ".claude"
@@ -920,8 +934,12 @@ def variabili_orfane(script: str) -> list:
 
 def test_f08(repo: Path) -> None:
     fine = testo_fine(repo)
-    for pezzo in ("bin/inventario-sessione.py", "bin/handoff-gate.sh", "bin/handoff-retention.py", "bin/fine-coda.py"):
-        assert pezzo in fine, f"F08 /fine non usa {pezzo}"
+    # Dal 22/12/2026 (#7750) li lancia bin/chiusura.py, in due chiamate (tests/test_chiusura.py).
+    chiusura = sorgente_chiusura(repo, "F08")
+    for pezzo in ("inventario-sessione.py", "handoff-gate.sh", "handoff-retention.py", "fine-coda.py"):
+        assert f'"{pezzo}"' in chiusura, f"F08 /fine non usa {pezzo}"
+    assert "arturo chiusura prepara" in blocco_prepara(repo, "F08") and "`PER CHIUDERE`" in fine, \
+        "F08 /fine non fa lanciare le due chiamate"
     # dal 30/10/2026 retention con --applica e indice li lancia la coda (#4291)
     coda = read(repo / "bin" / "fine-coda.py")
     assert '"index-rigenera.py"), "--scrivi"' in coda, "F08 la coda di /fine non rigenera l'indice"
@@ -952,53 +970,45 @@ def test_f08(repo: Path) -> None:
 
 
 def test_f09(repo: Path) -> None:
-    fine = testo_fine(repo)
-    assert "**Dove va l'handoff.**" in fine, "F09 manca la sezione dell'handoff"
-    codice = blocchi(fine.split("**Dove va l'handoff.**", 1)[1])[0]
+    codice = blocco_prepara(repo, "F09")
     # Dal 12/12/2026 (#7504) l'id della sessione lo legge bin/handoff-nome.py, non più il blocco.
-    assert "handoff-nome.py --prenota" in codice, "F09 /fine rilanciato crea un secondo handoff della stessa sessione"
+    assert '"handoff-nome.py", "--prenota"' in sorgente_chiusura(repo, "F09"), \
+        "F09 /fine rilanciato crea un secondo handoff della stessa sessione"
 
     def prova(lab: Lab) -> None:
-        for cartella in ("bin", "hooks"):
+        for cartella in ("bin", "hooks", "shared"):
             shutil.copytree(repo / cartella, lab.home / ".claude" / cartella, ignore=shutil.ignore_patterns("__pycache__"))
         progetto = lab.progetti / "Il Libro"
         progetto.mkdir()
         lab.git(progetto, "init", "-q")
         r = lab.run([BASH, "-c", codice], cwd=progetto, CLAUDE_CODE_SESSION_ID="sess-1")
-        m = re.search(r"Handoff: (.+)", r.stdout)
-        assert r.returncode == 0 and m and "/handoffs/il-libro/HANDOFF_" in m.group(1), f"F09 percorso: {r.stdout} {r.stderr}"
-        # Il percorso come lo stampa bash. Su Windows è in forma msys (/tmp/...): per Python lo traduce cygpath.
-        vecchio = m.group(1).strip().rsplit("/", 1)[0] + "/HANDOFF_2026-10-14_09-00.md"
-        su_disco = vecchio
-        if os.name == "nt" and shutil.which("cygpath"):
-            su_disco = subprocess.run(["cygpath", "-w", vecchio], capture_output=True, text=True, check=True).stdout.strip()
-        Path(su_disco).write_text("# x\n## Progetto\n- Sessione: sess-1\n", encoding="utf-8")
+        m = re.search(r"HANDOFF: (.+)", r.stdout)
+        assert r.returncode == 0 and m and Path(m.group(1)).parent == lab.handoffs / "il-libro", f"F09 percorso: {r.stdout} {r.stderr}"
+        vecchio = Path(m.group(1)).parent / "HANDOFF_2026-10-14_09-00.md"
+        vecchio.write_text("# x\n## Progetto\n- Sessione: sess-1\n", encoding="utf-8")
         r = lab.run([BASH, "-c", codice], cwd=progetto, CLAUDE_CODE_SESSION_ID="sess-1")
-        assert f"Handoff: {vecchio}" in r.stdout, f"F09 il secondo /fine non ritrova l'handoff della sessione: {r.stdout}"
+        assert f"HANDOFF: {vecchio}" in r.stdout, f"F09 il secondo /fine non ritrova l'handoff della sessione: {r.stdout}"
         r = lab.run([BASH, "-c", codice], cwd=progetto, CLAUDE_CODE_SESSION_ID="sess-2")
-        assert f"Handoff: {vecchio}" not in r.stdout, "F09 una sessione nuova riscrive l'handoff di un'altra"
+        assert f"HANDOFF: {vecchio}" not in r.stdout, "F09 una sessione nuova riscrive l'handoff di un'altra"
     con_lab(repo, prova)
 
 
 def test_f10(repo: Path) -> None:
     inizio = read(repo / "commands" / "inizio.md")
-    fase0 = inizio[inizio.index("## FASE 0"):inizio.index("## FASE 1")]
-    assert "--tutti" in fase0 and "bin/sync-progetti.sh" in fase0, "F10 /inizio --tutti non aggiorna i progetti"
-    fase1 = inizio[inizio.index("## FASE 1"):inizio.index("## FASE 2")]
+    # Dal 22/12/2026 (#7750) l'avvio è una chiamata sola, arturo avvio: sync, --tutti, contesto, pull e il resto.
+    fase0 = sezione_inizio(repo, "FASE 0")
     # Dal 30/10/2026 gli argomenti passano su stdin (#4291): "$ARGUMENTS" nella riga di comando eseguiva un $(...)
     # scritto nel compito.
-    assert "arturo contesto --stdin <<'ARGOMENTI'" in fase1, "F10 /inizio non prende il contesto in una chiamata, su stdin"
+    assert "arturo avvio --stdin <<'ARGOMENTI'" in fase0, "F10 /inizio non fa l'avvio in una chiamata, su stdin"
     # Un altro comando sulla riga dell'heredoc ("<<'ARGOMENTI'; echo") lo rifiuta la guardia del worktree (#6505).
-    assert any(r.rstrip().endswith("<<'ARGOMENTI'") for r in fase1.splitlines() if "arturo contesto --stdin" in r), \
+    assert any(r.rstrip().endswith("<<'ARGOMENTI'") for r in fase0.splitlines() if "arturo avvio --stdin" in r), \
         "F10 la riga dell'heredoc di /inizio ha un altro comando dopo: nel worktree la guardia la rifiuta"
     assert "[--tutti]" in inizio.split("---", 2)[1], "F10 l'aiuto di /inizio non mostra --tutti"
-    codice = blocchi(fase1)[0]
+    codice = blocchi(fase0)[0]
 
     def prova(lab: Lab) -> None:
-        shutil.copytree(str(repo / "bin"), str(lab.home / ".claude" / "bin"))
-        (lab.home / ".claude" / "hooks").mkdir(exist_ok=True)
-        if (repo / "hooks" / "radici.py").exists():  # strati F1: una base vecchia non ce l'ha
-            shutil.copy2(str(repo / "hooks" / "radici.py"), str(lab.home / ".claude" / "hooks" / "radici.py"))
+        for parte in ("bin", "hooks", "shared"):
+            shutil.copytree(str(repo / parte), str(lab.home / ".claude" / parte), dirs_exist_ok=True)
         progetto = lab.progetti / "libro"
         progetto.mkdir()
         lab.git(progetto, "init", "-q")
@@ -1006,7 +1016,9 @@ def test_f10(repo: Path) -> None:
         # Claude Code sostituisce $ARGUMENTS nel testo del comando prima che il modello lo legga.
         r = lab.run([BASH, "-c", codice.replace("$ARGUMENTS", "libro --tutti")], cwd=lab.home)
         assert "PROGETTO libro" in r.stdout and "#1 Rileggere il capitolo" in r.stdout and r.returncode == 0, \
-            f"F10 il blocco della FASE 1 non stampa il contesto: {r.stdout} {r.stderr}"
+            f"F10 il blocco della FASE 0 non stampa il contesto: {r.stdout} {r.stderr}"
+        assert "TUTTI I PROGETTI" in r.stdout and "=== Progetti in" in r.stdout, \
+            f"F10 /inizio --tutti non aggiorna i progetti: {r.stdout}"
         trappola = lab.home / "ESEGUITO"
         compito = f'libro -- prova "virgolette" $(touch {trappola.as_posix()}) `touch {trappola.as_posix()}` # fine'
         r = lab.run([BASH, "-c", codice.replace("$ARGUMENTS", compito)], cwd=lab.home)
@@ -1018,12 +1030,9 @@ def test_f10(repo: Path) -> None:
 def test_f13(repo: Path) -> None:
     fine = testo_fine(repo)
     inizio = read(repo / "commands" / "inizio.md")
-    passo = "**Sessione in un worktree**"
-    assert all(t in fine for t in ("## FASE 4", passo)) and all(t in inizio for t in ("## FASE 4", "## FASE 5")), \
-        "F13 /fine o /inizio non hanno le fasi che girano dentro un worktree"
-    passo = passo_worktree(repo, fine, "F13")
-    dentro = (blocchi(fine[:fine.index("## FASE 4")]) + blocchi(passo)
-              + blocchi(inizio[inizio.index("## FASE 4"):inizio.index("## FASE 5")]))
+    assert all(t in inizio for t in ("## FASE 0", "## FASE 1")), "F13 /inizio non ha le fasi che girano dentro un worktree"
+    passo = testo_caso(repo, "fine-worktree.md", "F13")
+    dentro = blocchi(fine) + blocchi(passo) + blocchi(inizio)
     rifiutati = [b.strip().splitlines()[0] for b in dentro if '"$HOME' in b or "$(" in b]
     assert dentro and not rifiutati, f"F13 blocchi che in un worktree la guardia di Claude Code rifiuta: {rifiutati}"
     assert "ExitWorktree" in passo and passo.index("ExitWorktree") < passo.index("merge --ff-only"), \
@@ -1036,7 +1045,7 @@ def test_f14(repo: Path) -> None:
     for nome in ("diagnosi", "segnala", "aggiorna", "novita", "setup", "creaskill", "inizio"):  # gli ultimi due dal 23/10 (#3826)
         if not (repo / "commands" / f"{nome}.md").exists():
             continue  # una base vecchia può non avere ancora il comando (/creaskill nasce il 16/10)
-        for b in blocchi(read(repo / "commands" / f"{nome}.md")):
+        for b in blocchi(testo_inizio(repo) if nome == "inizio" else read(repo / "commands" / f"{nome}.md")):
             if b.startswith('B="$HOME/.claude-backup'):
                 continue  # l'installazione gira nel Terminale, ed è uguale a README e landing (LT06)
             rifiutati += [f"{nome}: {r.strip()}" for r in b.splitlines()
@@ -1048,17 +1057,12 @@ def test_f16(repo: Path) -> None:
     """In un worktree (segnalazione n. 13, 26/10/2026): /fine riporta nel tree principale i file ignorati
     prima di `git worktree remove`, che li cancella senza avviso; /inizio dice che cicli e variabili
     vanno in uno script, perché la guardia di Claude Code li rifiuta."""
-    fine = testo_fine(repo)
-    inizio = read(repo / "commands" / "inizio.md")
-    passo = "**Sessione in un worktree**"
-    assert passo in fine and "## FASE 4" in fine, "F16 /fine non ha il passo del worktree"
-    passo = passo_worktree(repo, fine, "F16")
+    passo = testo_caso(repo, "fine-worktree.md", "F16")
     comando = re.search(r"`(git status --short --ignored)`", passo)
     assert comando and "worktree remove" in passo and passo.index(comando.group(1)) < passo.index("worktree remove"), \
         "F16 /fine rimuove il worktree senza aver guardato i file ignorati, che la rimozione cancella"
-    voce = "**Worktree, solo se c'è quella sessione.**"
-    assert voce in inizio, "F16 /inizio non ha la voce del worktree"
-    voce = inizio[inizio.index(voce):].split("\n\n")[0]
+    voce = sezione_inizio(repo, "Altra sessione sul progetto")
+    assert "**Worktree.**" in voce, "F16 /inizio non ha la voce del worktree"
     assert "script" in voce and "cicli" in voce, \
         "F16 /inizio non dice che nel worktree cicli e variabili vanno in uno script"
 
@@ -1083,10 +1087,8 @@ def test_f17(repo: Path) -> None:
     """Con Arturo come origin un archivio già tracciato esce dal tracciamento (segnalazione n. 14, 26/10/2026):
     la retention ne toglie un handoff e riscrive INDEX.md, e dopo il sync git non ha più modifiche non
     salvate. I file restano su disco come la persona li ha lasciati."""
-    fine = testo_fine(serve(repo, "commands/fine.md", "F17").parents[1])
-    assert "## FASE 9 · Config Sync" in fine, "F17 manca la FASE 9 · Config Sync di /fine"
-    inizio = fine.index("## FASE 9 · Config Sync")
-    blocco = fine[fine.index("```bash\n", inizio) + 8:fine.index("\n```", fine.index("```bash\n", inizio))]
+    serve(repo, "commands/fine.md", "F17")
+    blocco = blocco_sync(repo, "F17")
     with tempfile.TemporaryDirectory(prefix="arturo-f17-") as tmp:
         lab = Lab(repo, Path(tmp))
         config = lab.home / ".claude"
@@ -1174,11 +1176,8 @@ def test_f19(repo: Path) -> None:
         piu = [c for c in lab.git(progetto, "cherry", "HEAD", "il-libro-20261027-0935").splitlines() if c.startswith("+")]
         assert not piu, f"F19 git cherry segna commit mancanti su un ramo riportato con cherry-pick: {piu}"
     con_lab(repo, prova)
-    inizio = read(repo / "commands" / "inizio.md")
-    fine = testo_fine(repo)
-    if "**Sessione in un worktree**" in fine and "## FASE 4" in fine:
-        fine = passo_worktree(repo, fine, "F19")  # dal 3/11/2026 il controllo sta in shared/fine-worktree.md
-    assert "**Rami non riportati.**" in inizio and "--abort" in inizio, "F19 /inizio non dice cosa fare di un ramo non riportato"
+    fine = testo_caso(repo, "fine-worktree.md", "F19")
+    assert "--abort" in sezione_inizio(repo, "Rami non riportati"), "F19 /inizio non dice cosa fare di un ramo non riportato"
     assert "merge --no-edit" in fine, "F19 /fine non prova il merge quando il fast-forward non basta"
     assert re.search(r"cherry (HEAD|<branch principale>)\s+<branch>", fine) and "righe con `+`" in fine, \
         "F19 /fine controlla il ramo con branch --no-merged e non con git cherry, come arturo contesto"
@@ -1187,7 +1186,7 @@ def test_f19(repo: Path) -> None:
 def test_f20(repo: Path) -> None:
     """Il blocco di /inizio che crea un progetto nuovo espande la tilde di PROJECTS_BASE (segnalazione n. 19,
     27/10/2026): con PROJECTS_BASE="~/Progetti" nasceva una cartella chiamata ~ dentro quella corrente."""
-    inizio = read(repo / "commands" / "inizio.md")
+    inizio = testo_inizio(repo)
     blocchi = [b for b in re.findall(r"```bash\n(.*?)```", inizio, re.DOTALL) if 'mkdir -p "$BASE/$NOME"' in b]
     assert blocchi, "F20 /inizio non ha il blocco che crea un progetto nuovo"
     blocco = blocchi[0]
@@ -1223,21 +1222,29 @@ def test_f22(repo: Path) -> None:
     """/fine a sessione vuota esce dopo la FASE 1 con la sola coda (proposta n. 29, #4190), e ogni file
     shared/ che /fine fa leggere esiste: un rimando a un file assente toglierebbe un passo senza avviso."""
     fine = testo_fine(repo)
-    voce = "**Uscita breve a sessione vuota.**"
-    assert voce in fine and "## FASE 2" in fine, "F22 /fine non ha l'uscita breve a sessione vuota"
-    uscita = fine[fine.index(voce):fine.index("## FASE 2")]
-    assert "## FASE 1" in fine and fine.index("## FASE 1") < fine.index(voce), "F22 l'uscita breve non sta nella FASE 1"
-    for pezzo in ("fasi 2-8 e 10", "bin/fine-coda.py", "cartella: nessuna", "NON TROVATO", "git status", "todo"):
-        assert pezzo in uscita, f"F22 l'uscita breve non nomina {pezzo!r}"
+    regola = sorgente_chiusura(repo, "F22")
+    for pezzo in ("SESSIONE VUOTA?", "non ha todo nuovi né punti", "non ha aperto un lavoro che riprende nei giorni dopo",
+                  "chiusura chiudi --vuota", "Non c\\'era niente da salvare"):
+        assert pezzo in regola, f"F22 l'uscita breve non dice {pezzo!r}"
     citati = sorted(set(re.findall(r"~/\.claude/shared/([A-Za-z0-9_.-]+\.md)", fine)))
+    citati = sorted({*citati, *re.findall(r'"(fine-[a-z-]+\.md)"', regola)})
     assert {"fine-handoff.md", "fine-worktree.md"} <= set(citati), f"F22 /fine non fa leggere i suoi file shared/: {citati}"
     mancanti = [n for n in citati if not (repo / "shared" / n).is_file()]
     assert not mancanti, f"F22 /fine fa leggere file shared/ che non esistono: {mancanti}"
 
+    def prova(lab: Lab) -> None:
+        assert "SESSIONE VUOTA?" in prepara_fine(lab, lab.home, codice="F22"), "F22 una sessione vuota nella home fa tutte le fasi"
+        (lab.home / "nota.md").write_text("nota\n", encoding="utf-8")
+        with open(lab.home / ".claude" / "projects" / "-prova" / "s-mia.jsonl", "a", encoding="utf-8") as f:
+            f.write(json.dumps({"timestamp": "2026-10-15T09:01:00.000Z", "cwd": str(lab.home), "message": {"content": [
+                {"type": "tool_use", "id": "t1", "name": "Write", "input": {"file_path": str(lab.home / "nota.md")}}]}}) + "\n")
+        assert "SESSIONE VUOTA?" not in prepara_fine(lab, lab.home, codice="F22"), "F22 una sessione che ha scritto un file esce subito"
+    con_lab(repo, prova)
+
 
 def test_f23(repo: Path) -> None:
     """I todo di Claude fermi da più di 3 giorni tornano in vista (proposta n. 52, #4769, 4/11/2026)."""
-    inizio = read(repo / "commands" / "inizio.md")
+    inizio = testo_inizio(repo)
     for sezione in ("## Con un compito", "## Modo rotazione"):
         assert sezione in inizio, f"F23 /inizio non ha la sezione {sezione!r}"
         corpo = inizio[inizio.index(sezione):].split("\n## ", 1)[0]
@@ -1286,12 +1293,10 @@ def test_f23(repo: Path) -> None:
 
 def test_f24(repo: Path) -> None:
     """Avviso alla terza sessione aperta, con la quota vista dalla barra (proposta n. 54, #4771, 4/11/2026)."""
-    inizio = read(repo / "commands" / "inizio.md")
-    assert "**Terza sessione aperta.**" in inizio, "F24 /inizio non ha la regola della terza sessione aperta"
-    regola = inizio[inizio.index("**Terza sessione aperta.**"):].split("\n- **", 1)[0]
-    for atteso in ("ListAgents", "offline", "2 o più", "quota:", "In rotazione"):
-        assert atteso in regola, f"F24 la regola della terza sessione non dice {atteso!r}: {regola}"
-    rotazione = inizio[inizio.index("## Modo rotazione"):].split("\n## ", 1)[0]
+    # Dal 22/12/2026 (#7750) il conto delle sessioni e la frase li fa arturo avvio: li prova AV04 di
+    # test_avvio.py. Qui restano la riga della quota e il silenzio in rotazione.
+    serve(repo, "bin/avvio.py", "F24")
+    rotazione = sezione_inizio(repo, "Modo rotazione")
     assert "terza sessione" in rotazione, "F24 il modo rotazione non dice che l'avviso della terza sessione tace"
     import datetime as dt
     adesso = dt.datetime.now().timestamp()
@@ -1336,22 +1341,27 @@ def test_f25(repo: Path) -> None:
     """La sessione senza progetto che continua lascia un handoff breve che /inizio ritrova (proposta n. 23,
     #4071, 4/11/2026). Prima lo slug usciva dalla cartella corrente, cioè la home o la cartella dei progetti,
     e l'uscita breve poteva saltare l'handoff."""
-    fine = testo_fine(repo)
-    voce = "**Uscita breve a sessione vuota.**"
-    assert voce in fine and "## FASE 2" in fine, "F25 /fine non ha l'uscita breve"
-    uscita = fine[fine.index(voce):fine.index("## FASE 2")]
-    assert "riprende nei giorni dopo" in uscita, "F25 l'uscita breve chiude anche una sessione senza progetto che continua"
-    voce = "**Sessione senza progetto**"
-    assert voce in fine and "## FASE 5" in fine, "F25 /fine non dice dove va l'handoff di una sessione senza progetto"
-    regola = con_condiviso(repo, fine[fine.index(voce):fine.index("## FASE 5")], "fine-senza-progetto.md", "F25")
-    for pezzo in ("non dalla cartella corrente", 'SLUG="<nome>"', "Cartella: nessuna", "## File e materiali",
-                  "--progetto <slug>", "/inizio <slug>", "dopo un sì", "arturo contesto <nome>"):
+    assert "non ha aperto un lavoro che riprende nei giorni dopo" in sorgente_chiusura(repo, "F25"), \
+        "F25 l'uscita breve chiude anche una sessione senza progetto che continua"
+    regola = testo_caso(repo, "fine-senza-progetto.md", "F25")
+    for pezzo in ("Se il lavoro riprende nei giorni dopo", "non dalla cartella corrente", "arturo chiusura prepara <nome>",
+                  "Cartella: nessuna", "## File e materiali", "--progetto <slug>", "/inizio <slug>", "dopo un sì",
+                  "arturo contesto <nome>"):
         assert pezzo in regola, f"F25 la regola della sessione senza progetto non nomina {pezzo!r}"
-    fase6 = fine[fine.index("## FASE 6"):fine.index("## FASE 7")]
-    assert 'SLUG="<slug della FASE 4>"' in fase6, "F25 la retention della FASE 6 prende lo slug dalla cartella corrente"
     serve(repo, "bin/contesto.py", "F25")
 
     def prova(lab: Lab) -> None:
+        # Dalla home, senza nome: niente handoff e la regola a video. Col nome del lavoro: l'handoff e l'uscita di
+        # quelli vecchi stanno sotto quel nome, non sotto la cartella corrente.
+        out = prepara_fine(lab, lab.home, codice="F25")
+        assert "PROGETTO nessuno" in out and "\nHANDOFF: " not in out and "# /fine: la sessione senza progetto" in out, \
+            f"F25 dalla home /fine sceglie da sé un progetto: {out[:400]}"
+        cartella = lab.handoffs / "preventivo-cucina"
+        scrivi(lab.handoffs, {f"preventivo-cucina/HANDOFF_2026-10-0{g}_18-00.md": documento("preventivo-cucina") for g in range(1, 7)})
+        out = prepara_fine(lab, lab.home, "preventivo-cucina", codice="F25")
+        assert f"HANDOFF: {cartella}" in out and "=== IN USCITA" in out and "HANDOFF_2026-10-01_18-00.md" in out, \
+            f"F25 l'handoff o la retention prendono lo slug dalla cartella corrente: {out[:900]}"
+        shutil.rmtree(cartella)
         scrivi(lab.handoffs, {"preventivo-cucina/HANDOFF_2026-11-04_18-00.md":
                               documento("preventivo-cucina", ripartenza="chiedere il secondo preventivo")})
         r = lab.arturo("contesto", "preventivo-cucina", cwd=lab.home)
@@ -1422,15 +1432,14 @@ def test_f28(repo: Path) -> None:
     memoria scheda, /inizio la rilegge con arturo contesto anche aperto dalla home, per un progetto fuori
     dalla base dei progetti. Una seconda scrittura non ripete le voci e tiene le righe scritte a mano.
     Memoria spenta: niente scheda, né scritta né stampata. Un segreto non entra."""
-    fine = testo_fine(repo)
-    assert "## FASE 7 · CLAUDE.md e scheda del progetto" in fine and "## FASE 8" in fine, \
-        "F28 /fine non ha la scheda del progetto nella FASE 7"
-    fase7 = fine[fine.index("## FASE 7"):fine.index("## FASE 8")]
-    for pezzo in ("arturo memoria scheda <slug>", "--cosa", "--decisione", "--errore", "Exit 4", "Memoria applicata"):
-        assert pezzo in fase7, f"F28 la FASE 7 di /fine non nomina {pezzo!r}"
-    assert "non ha ancora la scheda" in modo_rotazione(repo, fine, "F28"), \
-        "F28 il fine leggero salta la FASE 7 anche quando il progetto non ha la scheda"
-    inizio = read(repo / "commands" / "inizio.md")
+    memoria = sezione_fine(repo, "FASE 4 · Memoria")
+    for pezzo in ("arturo memoria scheda <slug>", "--cosa", "--decisione", "--errore", "Exit 4", "Senza chiedere"):
+        assert pezzo in memoria, f"F28 la memoria di /fine non nomina {pezzo!r}"
+    assert "**Memoria applicata**" in sezione_fine(repo, "Chiusura"), "F28 la chiusura di /fine tace la scheda scritta"
+    leggero = " ".join(read(serve(repo, "shared/fine-rotazione.md", "F28")).split())
+    assert "arturo memoria scheda <slug>" in leggero and "o se manca" in leggero, \
+        "F28 il fine leggero salta la scheda anche quando il progetto non ce l'ha"
+    inizio = testo_inizio(repo)
     assert "SCHEDA DEL PROGETTO" in inizio, "F28 /inizio non dice di leggere la scheda del progetto"
     serve(repo, "bin/memoria.py", "F28")
 
@@ -1509,22 +1518,23 @@ def test_f28(repo: Path) -> None:
 
 def test_f29(repo: Path) -> None:
     """Note salvate e annunciate (M5 del piano della memoria, 15/11/2026, #5672)."""
-    fine = testo_fine(repo)
-    for titolo in ("## Modo rotazione", "## FASE 1", "## FASE 8", "## FASE 9", "## Chiusura"):
-        assert titolo in fine, f"F29 /fine non ha la sezione {titolo!r}"
-    fase8 = fine[fine.index("## FASE 8"):fine.index("## FASE 9")]
-    for pezzo in ("arturo memoria nota --tipo", "Una nota nuova la salva senza chiedere", "Exit 6",
-                  "arturo memoria igiene", "--se-dovuta", "solo nel fine completo"):
-        assert pezzo in fase8, f"F29 la FASE 8 di /fine non dice {pezzo!r}"
-    assert "Chiede il sì** per una nota nuova" not in fine, "F29 /fine chiede ancora il sì per una nota nuova"
+    fase8 = sezione_fine(repo, "FASE 4 · Memoria")
+    for pezzo in ("arturo memoria nota --tipo", "La salvi senza chiedere", "6: la nota c'è già"):
+        assert pezzo in fase8, f"F29 la memoria di /fine non dice {pezzo!r}"
     assert "<<'NOTA'" not in fase8 and '--testo "' in fase8, "F29 la nota torna a un heredoc, che chiede il permesso (#7589)"
+    chiusura_py = sorgente_chiusura(repo, "F29")
+    igiene_in = chiusura_py.find('"memoria", "igiene", "--se-dovuta"')
+    assert -1 < chiusura_py.find("if not completo:\n        return") < igiene_in, "F29 l'igiene della memoria parte anche nel fine leggero"
     aggiorna = (repo / "commands" / "aggiorna.md").read_text(encoding="utf-8")
     assert "plugin --verifica\n```" in aggiorna, "F29 /aggiorna accoda altro alla verifica, che resta nel sandbox (#7591)"
-    chiusura = fine[fine.index("## Chiusura"):]
-    for pezzo in ("arturo memoria ricordate --annuncia", "togli N", "arturo memoria togli N", "non nel giro che ruota"):
+    chiusura = sezione_fine(repo, "Chiusura")
+    for pezzo in ("togli N", "arturo memoria togli N"):
         assert pezzo in chiusura, f"F29 la Chiusura di /fine non dice {pezzo!r}"
-    rotazione = modo_rotazione(repo, fine, "F29")
-    assert "non lancia `ricordate --annuncia`" in rotazione, "F29 il fine leggero annuncia le note a nessuno"
+    # L'annuncio lo stampa la chiamata che chiude, solo nel fine completo (tests/test_chiusura.py, CH08).
+    assert "if completo and codice in" in chiusura_py and '"memoria", "ricordate", "--annuncia"' in chiusura_py, \
+        "F29 la chiusura non annuncia le note, o le annuncia nel giro che ruota"
+    leggero = " ".join(read(serve(repo, "shared/fine-rotazione.md", "F29")).split())
+    assert "le annuncia la prima chiusura che la persona legge" in leggero, "F29 il fine leggero annuncia le note a nessuno"
     serve(repo, "bin/memoria.py", "F29")
 
     def prova(lab: Lab) -> None:
@@ -1573,10 +1583,8 @@ def test_f29(repo: Path) -> None:
 def test_f30(repo: Path) -> None:
     """Il riporto differito (#4007, 19/11/2026): una sessione che non può uscire dal worktree segna il
     ramo da dentro, e /inizio lo riporta dal tree principale."""
-    fine = testo_fine(repo)
-    inizio = read(repo / "commands" / "inizio.md")
-    assert "**Sessione in un worktree**" in fine and "## FASE 4" in fine, "F30 /fine non ha il passo del worktree"
-    passo = passo_worktree(repo, fine, "F30")
+    inizio = testo_inizio(repo)
+    passo = testo_caso(repo, "fine-worktree.md", "F30")
     assert "## Riporto differito" in passo, "F30 /fine non dice cosa fare se la sessione non può uscire dal worktree"
     assert "arturo riporto segna <branch>" in passo, "F30 /fine non segna il ramo chiuso da dentro il worktree"
     assert "git config branch" not in passo, \
@@ -1690,24 +1698,20 @@ def test_f31(repo: Path) -> None:
     verificato = metodo[metodo.index("## Skill e attrezzi"):metodo.index("## Errori e correzioni")]
     for pezzo in ('"Finito quando"', '"Attrezzi"', "Prima di costruirne uno, guarda lì", "/creaskill"):
         assert pezzo in verificato, f"F31 il metodo non dice {pezzo!r}"
-    fine = testo_fine(repo)
-    fase8 = fine[fine.index("## FASE 8"):fine.index("## FASE 9")]
-    for pezzo in ("~/.claude/skills/<nome>/", "non in memoria", "scrivila dopo il sì",
+    fase8 = sezione_fine(repo, "FASE 4 · Memoria")
+    for pezzo in ("~/.claude/skills/<nome>/", "e non in memoria", "scrivila dopo il sì",
                   "Una skill di Arturo non si tocca", "/segnala"):
-        assert pezzo in fase8, f"F31 la FASE 8 di /fine non dice {pezzo!r}"
+        assert pezzo in fase8, f"F31 la memoria di /fine non dice {pezzo!r}"
 
 
 def test_f32(repo: Path) -> None:
     """La skill della correzione nella FASE 8, e la skill modificata che resta fuori da un remote non privato."""
-    fine = testo_fine(serve(repo, "commands/fine.md", "F32").parents[1])
-    assert "## FASE 8" in fine and "## FASE 9 · Config Sync" in fine, "F32 mancano le fasi 8 e 9 di /fine"
-    fase8 = fine[fine.index("## FASE 8"):fine.index("## FASE 9")]
+    memoria = sezione_fine(repo, "FASE 4 · Memoria")
     for pezzo in ("[skill: <nome>]", "mentre quella skill era in uso"):
-        assert pezzo in fase8, f"F32 la FASE 8 di /fine non dice {pezzo!r}"
+        assert pezzo in memoria, f"F32 la memoria di /fine non dice {pezzo!r}"
     casi = read(serve(repo, "shared/fine-coda-casi.md", "F32"))
     assert "già salvate" in casi and "modificato" in casi, "F32 fine-coda-casi.md non parla delle skill modificate"
-    inizio = fine.index("## FASE 9 · Config Sync")
-    blocco = fine[fine.index("```bash\n", inizio) + 8:fine.index("\n```", fine.index("```bash\n", inizio))]
+    blocco = blocco_sync(repo, "F32")
     assert (repo / "skills" / "todo" / "SKILL.md").is_file(), "F32 manca skills/todo/SKILL.md"
 
     def sync(visibilita: str) -> tuple:
@@ -1753,11 +1757,10 @@ def test_f32(repo: Path) -> None:
 
 def test_f33(repo: Path) -> None:
     """Il destino "skill": lo script riusabile di una sessione che ha usato una skill della persona."""
-    fine = testo_fine(serve(repo, "commands/fine.md", "F33").parents[1])
-    assert "## FASE 2" in fine and "## FASE 3" in fine, "F33 mancano le fasi 2 e 3 di /fine"
-    fase2 = fine[fine.index("## FASE 2"):fine.index("## FASE 3")]
+    serve(repo, "commands/fine.md", "F33")
+    destini = sezione_fine(repo, "FASE 1")
     for pezzo in ("- **skill**:", "~/.claude/skills/<nome>/", "## Attrezzi"):
-        assert pezzo in fase2, f"F33 la FASE 2 di /fine non dice {pezzo!r}"
+        assert pezzo in destini, f"F33 il destino dei file di /fine non dice {pezzo!r}"
     script = serve(repo, "bin/inventario-sessione.py", "F33")
 
     def prova(lab: Lab) -> None:
@@ -1886,9 +1889,8 @@ def test_f35(repo: Path) -> None:
     for pezzo in ("rifai solo quel pezzo", "scrivi il confine", "l'atteso contro l'ottenuto",
                   "i file che puoi toccare", "I pezzi verdi restano come sono"):
         assert pezzo in errori, f"F35 il metodo non dice {pezzo!r}"
-    fine = testo_fine(repo)
-    fase5 = fine[fine.index("## FASE 5"):fine.index("## FASE 6")]
-    assert "Correggi solo le righe che il gate nomina" in fase5 and "il resto resta com'è" in fase5, \
+    assert "correggi solo le righe nominate" in sorgente_chiusura(repo, "F35") \
+        and "correggi solo quello e rilancialo" in sezione_fine(repo, "FASE 5"), \
         "F35 il gate dell'handoff fa riscrivere l'handoff intero"
     assert (repo / "shared" / "setup-ritratto.md").is_file(), "F35 manca shared/setup-ritratto.md"
     ritratto = read(repo / "shared" / "setup-ritratto.md")
@@ -1933,7 +1935,7 @@ def test_f37(repo: Path) -> None:
     chiusura = parti[1].split("\n## ", 1)[0]
     assert "```" not in chiusura, "F37 la chiusura di /fine ha ancora un blocco tecnico"
     for pezzo in ("frasi complete", "cosa è salvato e dove", "cosa resta da fare e a chi tocca", "come si riprende"):
-        assert pezzo in chiusura, f"F37 la chiusura di /fine non chiede {pezzo!r}"
+        assert pezzo in " ".join(chiusura.split()), f"F37 la chiusura di /fine non chiede {pezzo!r}"
     esempio = " ".join(r[2:] for r in chiusura.splitlines() if r.startswith("> "))
     assert esempio, "F37 la chiusura di /fine non ha un esempio da seguire"
     for pezzo in ("Ho salvato", "Resta da", "Per riprendere scrivi `/inizio"):
@@ -2040,41 +2042,46 @@ def test_f40(repo: Path) -> None:
 
 def test_f41(repo: Path) -> None:
     """L'uscita breve a sessione vuota vale anche dentro un progetto senza commit della sessione (FIN-4)."""
-    fine = testo_fine(repo)
-    voce = "**Uscita breve a sessione vuota.**"
-    assert voce in fine and "## FASE 2" in fine, "F41 /fine non ha l'uscita breve"
-    uscita = fine[fine.index(voce):fine.index("## FASE 2")]
-    condizioni = [r for r in uscita.splitlines() if r.startswith("- ")]
-    assert len(condizioni) == 4, f"F41 le condizioni dell'uscita breve non sono quattro: {condizioni}"
-    ultima = uscita[uscita.index(condizioni[3]):]
-    assert "commit dopo l'ultimo handoff" in ultima and "zero" in ultima, \
-        f"F41 dentro un progetto l'uscita breve non vale mai: {condizioni[3]!r}"
+    serve(repo, "bin/chiusura.py", "F41")
+
+    def prova(lab: Lab) -> None:
+        progetto = lab.progetti / "libro"
+        progetto.mkdir()
+        lab.git(progetto, "init", "-q", "-b", "main")
+        r = lab.run(["git", "-C", str(progetto), "commit", "-q", "--allow-empty", "-m", "primo"], GIT_COMMITTER_DATE="2026-10-01T09:00:00")
+        assert r.returncode == 0, f"preparazione: {r.stderr}"
+        scrivi(lab.handoffs, {"libro/HANDOFF_2026-10-02_10-00.md": documento("libro")})
+        assert "SESSIONE VUOTA?" in prepara_fine(lab, progetto, codice="F41"), "F41 dentro un progetto l'uscita breve non vale mai"
+        lab.git(progetto, "commit", "-q", "--allow-empty", "-m", "capitolo due")
+        assert "SESSIONE VUOTA?" not in prepara_fine(lab, progetto, codice="F41"), \
+            "F41 l'uscita breve vale anche con un commit dopo l'ultimo handoff"
+        (progetto / "bozza.md").write_text("bozza\n", encoding="utf-8")
+        lab.run(["git", "-C", str(progetto), "reset", "-q", "HEAD~1"])
+        assert "SESSIONE VUOTA?" not in prepara_fine(lab, progetto, codice="F41"), "F41 l'uscita breve lascia fuori un file da salvare"
+    con_lab(repo, prova)
 
 
 def test_f42(repo: Path) -> None:
     """Il controllo dei marcatori di conflitto di /fine (FIN-5): un titolo sottolineato passa, un conflitto no."""
-    fine = testo_fine(repo)
-    riga = next((x for x in fine.splitlines() if x.startswith("git diff --cached | grep") and "MARCATORE" in x), "")
-    assert riga, "F42 /fine non controlla più i marcatori di conflitto"
+    serve(repo, "bin/chiusura.py", "F42")
 
     def prova(lab: Lab) -> None:
         progetto = lab.progetti / "libro"
         progetto.mkdir()
         lab.git(progetto, "init", "-q")
         (progetto / "capitolo.md").write_text("Capitolo uno\n=======\n\nIl testo.\n", encoding="utf-8")
-        lab.git(progetto, "add", "capitolo.md")
-        r = lab.run([BASH, "-c", riga], cwd=progetto)
-        assert "MARCATORE" not in r.stdout, f"F42 un titolo sottolineato con ======= ferma il commit: {r.stdout!r}"
+        out = prepara_fine(lab, progetto, codice="F42")
+        assert "capitolo.md" in out and "MARCATORI" not in out, f"F42 un titolo sottolineato con ======= ferma il commit: {out[:600]!r}"
         (progetto / "nota.txt").write_text("<<<<<<< HEAD\na\n=======\nb\n>>>>>>> altro\n", encoding="utf-8")
         lab.git(progetto, "add", "nota.txt")
-        r = lab.run([BASH, "-c", riga], cwd=progetto)
-        assert "MARCATORE DI CONFLITTO" in r.stdout, f"F42 un conflitto vero non ferma il commit: {r.stdout!r}"
+        out = prepara_fine(lab, progetto, codice="F42")
+        assert "MARCATORI DI CONFLITTO in nota.txt: risolvi prima del commit" in out, f"F42 un conflitto vero non ferma il commit: {out[:600]!r}"
     con_lab(repo, prova)
 
 
 def test_f43(repo: Path) -> None:
     """Rotazione: niente prompt-master in /inizio, description di /fine giusta (rilievi n. 19 e 20)."""
-    inizio = " ".join(read(repo / "commands" / "inizio.md").split())
+    inizio = " ".join(testo_inizio(repo).split())
     assert "## Modo rotazione" in inizio, "F43 /inizio non ha il Modo rotazione"
     rotazione = inizio[inizio.index("## Modo rotazione"):].split(" ## ", 1)[0]
     assert "`prompt-master` in rotazione non si carica" in rotazione, \
@@ -2101,34 +2108,36 @@ def test_f44(repo: Path) -> None:
     fine = testo_fine(repo)
     peso = len(fine.encode("utf-8"))
     assert peso < 30000, f"F44 commands/fine.md pesa {peso} byte, oltre il tetto di 30 KB dell'audit"
-    assert "## Modo rotazione" in fine and "## FASE 0" in fine, "F44 /fine non ha più il rimando al Modo rotazione"
-    rimando = " ".join(fine[fine.index("## Modo rotazione"):fine.index("## FASE 0")].split())
-    assert "~/.claude/shared/fine-rotazione.md" in rimando and "Senza `--rotazione` non leggerlo" in rimando, \
-        f"F44 il rimando non fa leggere shared/fine-rotazione.md solo con --rotazione: {rimando!r}"
+    assert "Aggiungi `--rotazione`" in fine, "F44 /fine non dice di passare --rotazione alla prima chiamata"
     assert "**Fasi del fine leggero:**" not in fine, "F44 commands/fine.md tiene ancora una copia del Modo rotazione"
     corpo = read(serve(repo, "shared/fine-rotazione.md", "F44"))
     for pezzo in ("**Fasi del fine leggero:**", "**Poi la rotazione.**", "mcp__arturo__ruota", "aggiornamenti riapri"):
         assert pezzo in corpo, f"F44 shared/fine-rotazione.md non dice {pezzo!r}"
 
+    def prova(lab: Lab) -> None:
+        progetto = lab.progetti / "libro"
+        progetto.mkdir()
+        # Il fine completo di oggi c'è già: dalle 18 la rotazione resta leggera (tests/test_chiusura.py, CH05).
+        scrivi(lab.handoffs, {"libro/.ultimo-fine-completo": time.strftime("%Y-%m-%d")})
+        for argomenti, atteso, vietato in (((), "# /fine completo", "# /fine leggero"), (("--rotazione",), "# /fine leggero", "# /fine completo")):
+            out = prepara_fine(lab, progetto, *argomenti, codice="F44")
+            assert f"\n{atteso}" in out and f"\n{vietato}" not in out, f"F44 con {argomenti} /fine non stampa solo {atteso!r}: {out[-300:]!r}"
+    con_lab(repo, prova)
+
 
 def test_f45(repo: Path) -> None:
     """Il salvataggio automatico di un'altra sessione non diventa l'handoff di questa (rilievo n. 27)."""
-    fine = testo_fine(repo)
-    assert "**Dove va l'handoff.**" in fine, "F45 manca la sezione dell'handoff"
-    codice = blocchi(fine.split("**Dove va l'handoff.**", 1)[1])[0]
-    assert "bin/fine-assorbi.py" in codice, "F45 il blocco dell'handoff non chiede a fine-assorbi.py se assorbire"
-    regola = " ".join(fine[fine.index("**Salvato in automatico.**"):].split("\n\n", 1)[0].split()) \
-        if "**Salvato in automatico.**" in fine else ""
-    assert "Con `ASSORBITO:`" in regola and "Con `SOLO LETTURA:` il file resta com'è" in regola, \
-        f"F45 /fine non distingue il salvataggio suo da quello di un'altra sessione: {regola[:300]!r}"
-    assert '--verso "$HANDOFF_FILE"' in codice and "`mv" not in regola, \
-        "F45 lo spostamento lo fa ancora Claude con un mv, minuti dopo la decisione (#7504)"
+    codice = blocco_prepara(repo, "F45")
+    chiusura = sorgente_chiusura(repo, "F45")
+    assert '"fine-assorbi.py", "--handoff"' in chiusura and '"--verso", str(f)' in chiusura, \
+        "F45 l'handoff non lo assorbe bin/fine-assorbi.py, in un passo solo (#7504)"
+    assert "Quel file resta com'è" in chiusura, "F45 /fine non distingue il salvataggio suo da quello di un'altra sessione"
     script = serve(repo, "bin/fine-assorbi.py", "F45")
     import time as _time
 
     def prova(lab: Lab) -> None:
         cl = lab.home / ".claude"
-        for cartella in ("bin", "hooks"):
+        for cartella in ("bin", "hooks", "shared"):
             shutil.copytree(repo / cartella, cl / cartella, ignore=shutil.ignore_patterns("__pycache__"))
         hdir = lab.handoffs / "libro"
         hdir.mkdir()
@@ -2199,20 +2208,20 @@ def test_f45(repo: Path) -> None:
         # Il blocco di /fine: l'ultimo salvataggio è di una sessione parallela, quindi solo lettura.
         automatico("HANDOFF_2026-12-01_09-05.md", "s-altra", ora - 60)
         r = lab.run([BASH, "-c", codice], cwd=progetto, CLAUDE_CODE_SESSION_ID="s-mia")
-        assert "SOLO LETTURA:" in r.stdout and "ASSORBI" not in r.stdout, \
+        assert "SOLO LETTURA:" in r.stdout and "Quel file resta com'è" in r.stdout and "ASSORBI" not in r.stdout, \
             f"F45 il blocco di /fine propone di assorbire il salvataggio di un'altra sessione: {r.stdout!r} {r.stderr!r}"
         automatico("HANDOFF_2026-12-01_09-06.md", "s-mia", ora - 60)
         r = lab.run([BASH, "-c", codice], cwd=progetto, CLAUDE_CODE_SESSION_ID="s-mia")
-        assert "Handoff:" in r.stdout and "HANDOFF_2026-12-01_09-06.md" in r.stdout, \
+        assert "HANDOFF:" in r.stdout and "HANDOFF_2026-12-01_09-06.md" in r.stdout, \
             f"F45 il blocco di /fine non ritrova il salvataggio della sessione: {r.stdout!r}"
-        # Il blocco con un salvataggio da assorbire: il file stampato dopo "Handoff:" è già il salvataggio.
+        # Il blocco con un salvataggio da assorbire: il file della riga HANDOFF: è già il salvataggio.
         for f in hdir.iterdir():
             f.unlink()
         vecchio = automatico("HANDOFF_2026-12-01_09-07.md", "s-prima", ora - 3600)
         r = lab.run([BASH, "-c", codice], cwd=progetto, CLAUDE_CODE_SESSION_ID="s-mia")
         rimasti = list(hdir.glob("HANDOFF_*.md"))
         assert "ASSORBITO:" in r.stdout and not vecchio.exists() and len(rimasti) == 1 \
-            and "Handoff: " in r.stdout and rimasti[0].name in r.stdout.split("Handoff: ", 1)[1], \
+            and rimasti[0].name in r.stdout.partition("\nHANDOFF: ")[2].partition("\n")[0], \
             f"F45 il blocco di /fine non assorbe il salvataggio della sessione di prima: {r.stdout!r} {r.stderr[-300:]!r}"
     con_lab(repo, prova)
 
@@ -2239,24 +2248,24 @@ def test_f47(repo: Path) -> None:
     """/fine sotto i 20 KB, con le parti di un caso solo in shared/ (revisione del 4/12/2026, mossa 5)."""
     fine = testo_fine(repo)
     peso = len(fine.encode("utf-8"))
-    assert peso < 20000, f"F47 commands/fine.md pesa {peso} byte, oltre i 20 KB"
-    piatto = " ".join(fine.split())
-    # Ogni parte spostata: il file che la tiene, la frase che /fine usa per farla leggere, un pezzo del corpo
+    assert peso < 9000, f"F47 il testo di /fine pesa {peso} byte, oltre i 9.000: un caso raro lo stampa bin/chiusura.py"
+    script = sorgente_chiusura(repo, "F47")
+    # Ogni parte spostata: il file che la tiene, il punto di /fine o di bin/chiusura.py che la fa leggere, un pezzo del corpo
     # che non deve più stare in fine.md, e i pezzi che il file deve dire.
     parti = (
-        ("fine-senza-progetto.md", "se il lavoro riprende nei giorni dopo, leggi `~/.claude/shared/fine-senza-progetto.md`",
-         "Scegli un nome di due o tre parole", ('SLUG="<nome>"', "Cartella: nessuna", "dopo un sì")),
-        ("fine-scoperta.md", "Con exit 0 leggi `~/.claude/shared/fine-scoperta.md`",
+        ("fine-senza-progetto.md", 'casi.append("fine-senza-progetto.md")',
+         "Scegli un nome di due o tre parole", ("arturo chiusura prepara <nome>", "Cartella: nessuna", "dopo un sì")),
+        ("fine-scoperta.md", 'casi.append("fine-scoperta.md")',
          "scoperta rispondi <ID> si", ("riga `Forma:`", "/creaskill", "scoperta rispondi <ID> no")),
-        ("fine-coda-casi.md", "Con un `rc=` diverso da 0", "**rc=8**",
+        ("fine-coda-casi.md", 'testo_di("fine-coda-casi.md")', "**rc=8**",
          ("**rc=1**", "**rc=4**", "**rc=5**", "**rc=6**", "**rc=3**", "**rc=7**", "**rc=8**", "**rc=9**",
           "Operation not permitted")),
-        ("fine-handoff.md", "Poi leggi `~/.claude/shared/fine-handoff.md`", "Lavoraci",
+        ("fine-handoff.md", "Gli altri casi: `~/.claude/shared/fine-handoff.md`", "Lavoraci",
          ("## Le regole dei todo", "`tu`, `decidi` o `io`", "parole sue", "--titolo-atteso", "--dopo ID")),
     )
     for nome, rimando, vecchio, pezzi in parti:
         corpo = read(serve(repo, f"shared/{nome}", "F47"))
-        assert rimando in piatto, f"F47 /fine non fa leggere shared/{nome} nel suo caso: manca {rimando!r}"
+        assert rimando in script or rimando in fine, f"F47 /fine non fa leggere shared/{nome} nel suo caso: manca {rimando!r}"
         assert vecchio not in fine, f"F47 commands/fine.md tiene ancora una copia di shared/{nome}: {vecchio!r}"
         for pezzo in pezzi:
             assert pezzo in corpo, f"F47 shared/{nome} non dice {pezzo!r}"
@@ -2264,17 +2273,15 @@ def test_f47(repo: Path) -> None:
 
 def test_f48(repo: Path) -> None:
     """Due /fine nello stesso minuto non scrivono lo stesso handoff (segnalazione n. 122, #7162)."""
-    fine = testo_fine(repo)
-    assert "**Dove va l'handoff.**" in fine, "F48 manca la sezione dell'handoff"
-    codice = blocchi(fine.split("**Dove va l'handoff.**", 1)[1])[0]
-    assert "bin/handoff-nome.py" in codice, "F48 il blocco dell'handoff calcola il nome senza guardare i file che ci sono"
-    piatto = " ".join(fine.split())
-    assert "leggilo con Read prima" in piatto, "F48 /fine non fa leggere l'handoff che esiste già prima del Write (#7230)"
+    codice = blocco_prepara(repo, "F48")
+    chiusura = sorgente_chiusura(repo, "F48")
+    assert '"handoff-nome.py", "--prenota"' in chiusura, "F48 /fine calcola il nome dell'handoff senza guardare i file che ci sono"
+    assert "leggilo con Read, poi riscrivilo" in chiusura, "F48 /fine non fa leggere l'handoff che esiste già prima del Write (#7230)"
     serve(repo, "bin/handoff-nome.py", "F48")
 
     def prova(lab: Lab) -> None:
         cl = lab.home / ".claude"
-        for cartella in ("bin", "hooks"):
+        for cartella in ("bin", "hooks", "shared"):
             shutil.copytree(repo / cartella, cl / cartella, ignore=shutil.ignore_patterns("__pycache__"))
         hdir = lab.handoffs / "libro"
         hdir.mkdir()
@@ -2286,16 +2293,9 @@ def test_f48(repo: Path) -> None:
         for f in altri:
             f.write_text("# Session Handoff\n- Sessione: s-altra\n## Ripartenza\nprima\n", encoding="utf-8")
         r = lab.run([BASH, "-c", codice], cwd=progetto, CLAUDE_CODE_SESSION_ID="s-mia")
-        m = re.search(r"Handoff: (\S+)", r.stdout)
+        m = re.search(r"HANDOFF: (.+)", r.stdout)
         assert m, f"F48 il blocco di /fine non stampa l'handoff: {r.stdout!r} {r.stderr[-300:]!r}"
-        # Bash su Windows stampa il percorso in forma msys (/tmp/...), e la HOME può avere il nome corto
-        # (RUNNER~1): per Python lo traduce cygpath, e la cartella si confronta con samefile.
-        def su_disco(stampato: str) -> Path:
-            if os.name == "nt" and shutil.which("cygpath"):
-                stampato = subprocess.run(["cygpath", "-w", stampato], capture_output=True, text=True,
-                                          check=True).stdout.strip()
-            return Path(stampato)
-        scelto = su_disco(m.group(1))
+        scelto = Path(m.group(1))
         assert os.path.samefile(scelto.parent, hdir) and re.fullmatch(r"HANDOFF_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}\.md", scelto.name), \
             f"F48 nome dell'handoff fuori formato: {scelto}"
         assert scelto.name not in {f.name for f in altri} and not scelto.exists(), \
@@ -2303,8 +2303,8 @@ def test_f48(repo: Path) -> None:
         mio = hdir / "HANDOFF_2026-12-01_09-00.md"
         mio.write_text("# Session Handoff\n- Sessione: s-mia\n", encoding="utf-8")
         r = lab.run([BASH, "-c", codice], cwd=progetto, CLAUDE_CODE_SESSION_ID="s-mia")
-        m = re.search(r"Handoff: (\S+)", r.stdout)
-        assert m and su_disco(m.group(1)).exists() and os.path.samefile(su_disco(m.group(1)), mio), \
+        m = re.search(r"HANDOFF: (.+)", r.stdout)
+        assert m and Path(m.group(1)).exists() and os.path.samefile(m.group(1), mio) and "leggilo con Read" in r.stdout, \
             f"F48 un /fine rilanciato non riprende il suo handoff: {r.stdout!r}"
 
         # La prenotazione (#7504): il file nasce minuti dopo il nome, e fino ad allora il minuto risultava libero.
@@ -2335,22 +2335,17 @@ def test_f48(repo: Path) -> None:
 
 def test_f49(repo: Path) -> None:
     """Con CLAUDE_CONFIG_DIR l'handoff nasce nella config attiva, dove fine-coda e retention lo cercano (n. 136)."""
-    fine = testo_fine(repo)
-    assert "**Dove va l'handoff.**" in fine, "F49 manca la sezione dell'handoff"
-    codice = blocchi(fine.split("**Dove va l'handoff.**", 1)[1])[0]
+    serve(repo, "bin/chiusura.py", "F49")
 
     def prova(lab: Lab) -> None:
         config = lab.tmp / "altra config"
         progetto = lab.progetti / "libro"
         progetto.mkdir()
         lab.git(progetto, "init", "-q")
-        r = lab.run([BASH, "-c", codice], cwd=progetto, CLAUDE_CODE_SESSION_ID="s-mia", CLAUDE_CONFIG_DIR=str(config))
-        m = re.search(r"Handoff: (.+)", r.stdout)
-        assert m, f"F49 il blocco di /fine non stampa l'handoff: {r.stdout!r} {r.stderr[-300:]!r}"
+        out = prepara_fine(lab, progetto, codice="F49", CLAUDE_CONFIG_DIR=str(config))
+        m = re.search(r"HANDOFF: (.+)", out)
+        assert m, f"F49 /fine non stampa l'handoff: {out[:600]!r}"
         stampato = m.group(1).strip()
-        if os.name == "nt" and shutil.which("cygpath"):
-            stampato = subprocess.run(["cygpath", "-w", stampato], capture_output=True, text=True,
-                                      check=True).stdout.strip()
         hdir = config / "data" / "handoffs" / "libro"
         assert hdir.is_dir() and os.path.samefile(Path(stampato).parent, hdir), \
             f"F49 con CLAUDE_CONFIG_DIR l'handoff nasce fuori dalla config attiva: {stampato}"
@@ -2376,7 +2371,8 @@ def test_f50(repo: Path) -> None:
     """La rotazione riscrive solo l'handoff di oggi del suo filo, mai quello di un altro filone (#7503)."""
     corpo = read(serve(repo, "shared/fine-rotazione.md", "F50"))
     voce = " ".join(corpo[corpo.index("**Un handoff per giornata"):].split("\n- **", 1)[0].split())
-    assert "fine-assorbi.py --rotazione" in voce and "`NUOVO`" in voce and "--filone" in voce, \
+    assert "nel file della riga `HANDOFF:`" in voce and '"fine-assorbi.py", "--rotazione"' in sorgente_chiusura(repo, "F50") \
+        and '`--filone "<nome>"` in rotazione' in piatto_fine(repo), \
         f"F50 la rotazione sceglie ancora a occhio l'handoff da riscrivere: {voce!r}"
     script = serve(repo, "bin/fine-assorbi.py", "F50")
     import time as _time
@@ -2503,15 +2499,15 @@ def test_f52(repo: Path) -> None:
 
 def test_f53(repo: Path) -> None:
     """/inizio cerca la prova che un todo sia già fatto, e chiude solo con una prova certa (#7533)."""
-    inizio = read(repo / "commands" / "inizio.md")
+    inizio = sezione_inizio(repo, "FASE 1")
     assert "**È già fatto?**" in inizio, "F53 /inizio presenta i todo senza cercare se sono già fatti"
-    punto = inizio[inizio.index("**È già fatto?**"):inizio.index("## FASE 5")]
+    punto = inizio[inizio.index("**È già fatto?**"):]
     punto = " ".join(punto[:punto.index("\n2. ")].split())
     certa, _, resto = punto.partition("**Prova parziale**")
     parziale, _, manca = resto.partition("**Fonte che manca**")
     for parte, testo, pezzi in (
             ("prova certa", certa, ("Il numero del todo citato nel commit non basta", "La sola data nuova non basta",
-                                    "nello stesso thread", "Una bozza non è un invio", "todo fatto ID --titolo-atteso")),
+                                    "nello stesso thread", "Una bozza non è un invio", "todo fatto ID --stdin")),
             ("prova parziale", parziale, ("il todo resta aperto", "Forse già fatto: <la prova>", "**5 fatto**")),
             ("fonte che manca", manca, ("nessuna chiusura",))):
         for pezzo in pezzi:
@@ -2592,28 +2588,34 @@ def test_f56(repo: Path) -> None:
     leggero = read(serve(repo, "shared/fine-rotazione.md", "F56"))
     caricati = {"commands/fine.md", "shared/fine-rotazione.md"}
     peso = sum(len(read(repo / f).encode("utf-8")) for f in caricati)
-    assert peso < 14000, f"F56 un giro della rotazione carica {peso} byte, oltre i 14000"
+    assert peso < 10000, f"F56 un giro della rotazione carica {peso} byte, oltre i 10000"
     assert "## FASE 1" not in fine, "F56 lo smistatore di /fine porta ancora le fasi"
-    for modo, file in (("senza `--rotazione`", "fine-completo.md"), ("con `--rotazione`", "fine-rotazione.md")):
-        assert f"- {modo}: `~/.claude/shared/{file}`" in fine, f"F56 /fine {modo} non fa leggere shared/{file}"
-    for pezzo in ("inventario-sessione.py", "mode=quick", "git diff --cached --stat", "`.env`", "arturo todo --progetto .",
-                  "fine-assorbi.py --rotazione", "handoff-nome.py --prenota", "handoff-gate.sh", "Nessun task pendente",
-                  "arturo memoria scheda", "arturo memoria nota", "fine-coda.py --avvisi", "fine-coda.py --leggero",
-                  "fine-coda-casi.md", "fine-worktree.md", "fine-senza-progetto.md", "mcp__arturo__ruota"):
+    # Dal 22/12/2026 (#7750) una parte la fa bin/chiusura.py: il resto lo dice il testo del fine leggero.
+    script = sorgente_chiusura(repo, "F56")
+    for pezzo in ('"inventario-sessione.py"', '"--mode", "quick"', '"todo", "--progetto", slug', '"fine-assorbi.py", "--rotazione"',
+                  '"handoff-nome.py", "--prenota"', '"handoff-gate.sh"', "Nessun task pendente", '"fine-coda.py", "--avvisi"',
+                  '" --leggero"', '"fine-coda-casi.md"', '"fine-worktree.md"', '"fine-senza-progetto.md"', 'testo_di("fine-rotazione.md")'):
+        assert pezzo in script, f"F56 bin/chiusura.py non fa più {pezzo!r}"
+    for pezzo in ("Ogni file dell'INVENTARIO", "VALIDATE", "git show --stat", "`.env`", "arturo todo aggiungi", "`HANDOFF:`",
+                  "arturo memoria scheda", "arturo memoria nota", "`PER CHIUDERE`", "mcp__arturo__ruota"):
         assert pezzo in " ".join(leggero.split()), f"F56 il fine leggero non dice {pezzo!r}"
     assert "fine-handoff.md" not in leggero, "F56 il fine leggero fa ancora leggere il modello lungo"
     modello = leggero.split("```markdown\n", 1)[1].split("```", 1)[0]
     with tempfile.TemporaryDirectory() as tmp:
         f = Path(tmp) / "HANDOFF_2026-12-16_10-00.md"
-        f.write_text(re.sub(r"<[^>\n]*>", "compilato", modello.replace("#4", "#1")), encoding="utf-8")
+        testo = modello.replace("<le righe di INTESTAZIONE>", "- Nome: libro / Branch: main / Status: in progress")
+        f.write_text(re.sub(r"<[^>\n]*>", "compilato", testo), encoding="utf-8")
         # Una casa vuota: il profilo della persona (colonne sue) non entra nella prova.
         casa = {k: x for k, x in os.environ.items() if k != "CLAUDE_CONFIG_DIR"}
         casa.update(HOME=tmp, USERPROFILE=tmp, ARTURO_TODO=str(Path(tmp) / "eventi.jsonl"), ARTURO_TELEMETRIA="0")
         subprocess.run([sys.executable, "-B", str(repo / "bin" / "arturo"), "todo", "aggiungi", "Rileggere il capitolo tre",
                         "--progetto", "libro", "--chi", "io"], env=casa, capture_output=True, check=True)
-        r = subprocess.run([BASH, str(repo / "bin" / "handoff-gate.sh"), str(f)], capture_output=True, text=True,
-                           encoding="utf-8", errors="replace", env=casa)
-        assert r.returncode == 0, f"F56 il modello del fine leggero non passa il gate: {r.stdout[-400:]!r} {r.stderr[-200:]!r}"
+        r = subprocess.run([sys.executable, "-B", str(repo / "bin" / "arturo"), "chiusura", "chiudi", str(f), "--leggero"], env=casa,
+                           capture_output=True, text=True, encoding="utf-8", errors="replace")
+        scritto = f.read_text(encoding="utf-8")
+        assert "| #1 | libro | media | Rileggere il capitolo tre |" in scritto, f"F56 la chiusura non aggiunge la tabella dei todo: {scritto[-400:]!r}"
+        assert "GATE HANDOFF: rosso" not in r.stdout and "rc della coda:" in r.stdout, \
+            f"F56 il modello del fine leggero non passa il gate: {r.stdout[-400:]!r} {r.stderr[-200:]!r}"
 
 
 def test_f55(repo: Path) -> None:
@@ -2666,7 +2668,7 @@ def test_f55(repo: Path) -> None:
 
 
 def test_f57(repo: Path) -> None:
-    inizio = read(repo / "commands" / "inizio.md")
+    inizio = testo_inizio(repo)
     assert "## Modo rotazione" in inizio, "F57 /inizio non ha il Modo rotazione"
     rotazione = " ".join(inizio[inizio.index("## Modo rotazione"):].split("\n## ", 1)[0].split())
     for pezzo in ("le sue richieste di prima non sono perse", "segnalazione n. 159", "Una frase sola",

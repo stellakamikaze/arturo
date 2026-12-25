@@ -4,6 +4,54 @@ Una versione è uno stato consegnato e usabile. Ogni versione ha il suo tag git 
 
 Questo file parte il 30/11/2026 dagli ultimi tag; le versioni prima stanno nei tag e in `NOVITA.md`.
 
+## v0.2.53 · 25/12/2026
+Chi mantiene Arturo legge nell'email anche il testo che una persona aggiunge a una segnalazione già partita; nome, email e dati tecnici restano sul server. In `/inizio` ogni cosa da fare ha un numero solo, quello del todo. Arturo cerca le note anche nella cartella scelta dalla persona, e `/fine` scrive lo stato sul progetto giusto.
+Dove: plugin firmato, tag v0.2.53 · server server-3b271b9a5177 · grafica ferma alla v0.2.40
+
+## v0.2.52 · 24/12/2026
+Chi mantiene Arturo legge titolo e testo di una segnalazione dentro l'email che riceve; nome, email e dati tecnici restano sul server. Una segnalazione ritirata gli arriva la mattina dopo fra le copie da cancellare. La pagina sulla privacy lo dice.
+Dove: plugin firmato, tag v0.2.52 · server server-7a767f60e02b · grafica ferma alla v0.2.40
+
+## v0.2.51 · 24/12/2026
+Le parole che compaiono mentre Claude lavora sono quelle di Arturo, al posto di quelle inglesi; chi ne aveva scelte di sue le tiene. Due copie di sicurezza di `arturo migra` nello stesso secondo non si scontrano più.
+Dove: plugin firmato, tag v0.2.51 · grafica ferma alla v0.2.40
+
+## v0.2.50 · 23/12/2026
+Arturo chiede il permesso prima che qualcosa lo spenga, prima dei file che partono da soli e prima di un permesso nuovo. L'elenco delle versioni deve avere la firma di chi mantiene Arturo, in `/aggiorna`, in `arturo migra` e in `installa.sh`; anche il server esce solo da un tag firmato. Gli aggiornamenti per email partono dopo una conferma.
+Dove: plugin firmato, tag v0.2.50 · grafica ferma alla v0.2.40
+
+## v0.2.49 · 23/12/2026
+Una revisione di sicurezza di tutto Arturo: il catalogo si controlla intero prima di darlo a Claude Code, un progetto ricevuto da altri non fa partire programmi suoi, il controllo delle password legge ogni file. La conferma di una cancellazione dice quali file e in quale cartella, e il passo lasciato alla sessione dopo porta la prova che lo chiude.
+Dove: plugin firmato, tag v0.2.49 · grafica ferma alla v0.2.40
+
+## v0.2.48 · 23/12/2026
+Aprire e chiudere una sessione costa circa la metà dei token: ciò che non chiede un giudizio lo fanno due script. I riquadri di Arturo si leggono meglio.
+Dove: plugin firmato, tag v0.2.48 · grafica ferma alla v0.2.40
+
+## v0.2.47 · 22/12/2026
+Un riquadro sopra la riga dove si scrive ricorda le domande di Arturo rimaste senza risposta: si risponde, si rimanda di 7 giorni o si toglie per sempre. Una domanda nuova, "chi sei", lega nome ed email all'installazione, solo con un sì. Alla ripartenza /inizio non usa più parole da programmatore, e /voce si propone una volta per sessione.
+Dove: plugin firmato, tag v0.2.47 · grafica ferma alla v0.2.40
+
+## v0.2.46 · 22/12/2026
+I dati d'uso partono solo con un sì scritto: chi non ne ha uno riceve la domanda al massimo due volte, e fino alla risposta non parte nessun evento. Due dati nuovi, dopo un sì: i giorni di uso e il tipo di computer. La privacy dice che gli aggiornamenti per email passano da Ghost e Mailgun. /setup chiede un sì solo per i programmi che mancano.
+Dove: plugin firmato, tag v0.2.46 · grafica ferma alla v0.2.40
+
+## v0.2.45 · 21/12/2026
+Un messaggio di chi mantiene Arturo si riconosce dalla firma, non dal mittente: `arturo avvisi N` scarica l'avviso citato in un'email e ne controlla la firma. Davanti a un allarme di compromissione, Arturo cerca prima un avviso firmato che lo riguardi.
+Dove: plugin firmato, tag v0.2.45 · grafica ferma alla v0.2.40
+
+## v0.2.44 · 21/12/2026
+Con Arturo installato due volte, per la persona e per una cartella, l'aggiornamento non dà più un falso avviso di "possibile compromissione": controlla la copia che ha aggiornato e porta anche l'altra allo stesso rilascio.
+Dove: plugin firmato, tag v0.2.44 · grafica ferma alla v0.2.40
+
+## v0.2.43 · 20/12/2026
+Il blocco col logo e i link di Arturo compare solo nelle sessioni nuove, non in quelle riprese o riaccese in background.
+Dove: plugin firmato, tag v0.2.43 · grafica ferma alla v0.2.40
+
+## v0.2.42 · 19/12/2026
+Arturo trova i progetti anche dentro le aree, cioè cartelle che li raggruppano, scritte in `data/progetti/cartelle.json`. Due workflow pronti rivedono e correggono a più agenti: `arturo:revisione-aree` e `arturo:correzione-rilievi`. La procedura guidata si scrive in una cartella permessa, e dopo una rotazione /inizio dice che fine hanno fatto le richieste di prima.
+Dove: plugin firmato, tag v0.2.42 · grafica ferma alla v0.2.40
+
 ## v0.2.41 · 18/12/2026
 Dopo un aggiornamento una sessione in background installa la versione nuova, si riavvia da sola e riprende dal passo dopo, su Mac e Linux. Se una regola accettata non basta, /fine lo dice e propone un testo più chiaro o una guardia, cioè un controllo che all'inizio avvisa soltanto; `arturo guardia` le elenca.
 Dove: plugin firmato, tag v0.2.41 · grafica ferma alla v0.2.40

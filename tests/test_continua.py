@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CN01-CN14: hooks/continua.py, la sessione continua da sola quando il passo dopo è di Claude (24/11/2026).
+"""CN01-CN16: hooks/continua.py, la sessione continua da sola quando il passo dopo è di Claude (24/11/2026).
 
 Su Stop l'hook legge l'ultimo testo di Claude (hooks/fine_turno.py, comune con carta-sessione.py) e, se la
 fine dice che il passo è di Claude e non chiede niente alla persona, risponde decision "block". Ogni caso
@@ -40,11 +40,16 @@ CN13 il commit a richiesta (11/12/2026, segnalazione n. 141): se il CLAUDE.md de
 CN14 le deleghe (#7535): un comando, una sessione o una PR lasciati alla persona senza un motivo scrivono una riga
      "ombra-delega-<forma>" nel registro e non bloccano mai. Non scrivono niente un blocco nominato nel testo, un permesso
      negato nel turno, un login, una cancellazione, una pubblicazione, una domanda, un comando che lancia un altro.
+CN15 l'elenco background_tasks dell'evento Stop (#7037, 24/12/2026): un agente o una shell senza snapshot in volo mandano
+     a Herdr "working"; l'elenco vuoto, un compagno di squadra fermo o un elenco rotto "done". Senza l'elenco vale CN10.
+CN16 i due silenzi (#7535, 25/12/2026): dopo /fine nel turno, o con un comando o un agente in background vivo, il passo
+     mio e il rinvio tacciono. Una notifica dopo /fine non riapre il turno, un messaggio nuovo della persona sì. Un passo
+     passato alla persona blocca lo stesso.
 
 --avvelena rompe ogni regola su una copia di hooks/ ed esce 0 solo se ogni rottura fa rosso i suoi casi.
 Il primo veleno è PASSO_MIO sempre vero e nessun filtro (decidi dà sempre "continua"): CN01-CN04 rossi.
 Sulla base 067606f (il ramo di hub prima di continua.py) sono tutti rossi: l'hook non c'è. Sulla base be7c688
-(il dev prima della revisione del 4/12/2026) sono rossi CN11, CN12, CN13 e CN14.
+(il dev prima della revisione del 4/12/2026) sono rossi CN11, CN12, CN13, CN14, CN15 e CN16.
 Solo libreria standard. Nessun modello.
 """
 from __future__ import annotations
@@ -60,8 +65,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from salti_windows import dichiara  # noqa: E402
 
-CASI = ["CN01", "CN02", "CN03", "CN04", "CN05", "CN06", "CN07", "CN08", "CN09", "CN10", "CN11", "CN12", "CN13", "CN14"]
-DISCRIMINANTI = {"067606f": list(CASI), "be7c688": ["CN01", "CN09", "CN11", "CN12", "CN13", "CN14"]}
+CASI = ["CN01", "CN02", "CN03", "CN04", "CN05", "CN06", "CN07", "CN08", "CN09", "CN10", "CN11", "CN12", "CN13", "CN14", "CN15", "CN16"]
+DISCRIMINANTI = {"067606f": list(CASI), "be7c688": ["CN01", "CN09", "CN11", "CN12", "CN13", "CN14", "CN15", "CN16"]}
 MOTIVO = ("Il passo dopo è tuo e reversibile: eseguilo ora, nello stesso turno. "
           "Se tocca un freno, fermati e dillo.")
 FILE_VELENO = ("continua.py", "fine_turno.py", "hub.py")  # i file che i veleni rompono
@@ -443,6 +448,66 @@ def cn12(lab: Lab) -> str | None:
     return None
 
 
+def cn15(lab: Lab) -> str | None:
+    """L'elenco background_tasks dell'evento Stop dice cosa è in volo, anche senza una shell figlia di claude."""
+    copia = lab.casa / "hooks"
+    shutil.copytree(str(lab.hooks), str(copia), ignore=shutil.ignore_patterns("__pycache__"))
+    (copia / "herdr-stato.sh").write_text(FINTO, encoding="utf-8")
+    lab.hooks = copia
+    stati = lab.casa / "herdr.txt"
+    env = {"HC_TERMINAL_ID": "t-cn15", "HERDR_FINTO": str(stati)}
+    agente = {"id": "a1", "type": "subagent", "status": "running", "description": "x", "agent_type": "general-purpose"}
+    for nome, lavori, atteso in (
+            ("un agente", [agente], "working"),
+            ("una shell", [{"id": "b1", "type": "shell", "status": "running", "command": "npm test"}], "working"),
+            ("elenco vuoto", [], "done"),
+            ("un compagno di squadra", [{"id": "c1", "type": "teammate", "status": "running"}], "done"),
+            ("un compagno e un agente", [{"id": "c1", "type": "teammate"}, agente], "working"),
+            ("elenco rotto", [None, "x"], "done")):
+        evento = {"hook_event_name": "Stop", "session_id": "e1", "last_assistant_message": NIENTE[0], "background_tasks": lavori}
+        prima = len(stati.read_text(encoding="utf-8").split()) if stati.is_file() else 0
+        r = lab.stop("e1", grezzo=json.dumps(evento).encode("utf-8"), extra_env=env)
+        nuovi = (stati.read_text(encoding="utf-8").split() if stati.is_file() else [])[prima:]
+        if not tace(r) or nuovi != [atteso]:
+            return f"CN15 ROSSO: in volo {nome}: Herdr riceve {nuovi}, atteso ['{atteso}']"
+    return None
+
+
+def cn16(lab: Lab) -> str | None:
+    """Il passo mio tace dopo /fine e con un lavoro in background vivo; un passo passato alla persona no."""
+    fine = "<command-message>fine</command-message>\n<command-name>/fine</command-name>"
+    notifica = "<task-notification><task-id>b1</task-id></task-notification>"
+    skill = json.dumps({"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "id": "t1", "name": "Skill", "input": {"skill": "arturo:fine"}}]}})
+    domani = "Lavoro salvato.\n\nDomattina controllo io l'esito del giro notturno."
+    passato = "Ho salvato tutto.\n\nProssimo passo: scrivi `/clear`."
+    tr = lab.casa / "t16.jsonl"
+    for nome, righe, testo, zitto in (
+            ("/fine", [riga("user", "vai"), riga("user", fine)], PASSO_MIO[0], True),
+            ("/arturo:fine", [riga("user", fine.replace("/fine<", "/arturo:fine<"))], PASSO_MIO[0], True),
+            ("la skill fine", [riga("user", "chiudi"), skill], PASSO_MIO[0], True),
+            ("/fine e poi una notifica", [riga("user", fine), riga("user", notifica)], PASSO_MIO[0], True),
+            ("/fine e un controllo per domani", [riga("user", fine)], domani, True),
+            ("/fine del turno prima", [riga("user", fine), riga("user", "ora altro")], PASSO_MIO[0], False),
+            ("/fine --rotazione", [riga("user", fine + "\n<command-args>--rotazione</command-args>")], PASSO_MIO[0], False),
+            ("/fine nominato", [riga("user", "hai fatto /fine?")], PASSO_MIO[0], False),
+            ("/fine e un passo passato", [riga("user", fine)], passato, False)):
+        tr.write_text("\n".join(righe + [riga("assistant", testo)]) + "\n", encoding="utf-8")
+        if tace(lab.stop("f16", testo, trascrizione=tr)) != zitto:
+            return f"CN16 ROSSO: {nome}: atteso {'silenzio' if zitto else 'un block'}"
+        lab.prompt("f16")
+    agente = {"id": "a1", "type": "subagent", "status": "running"}
+    for nome, lavori, testo, zitto in (
+            ("un agente vivo", [agente], PASSO_MIO[0], True), ("nessun lavoro", [], PASSO_MIO[0], False),
+            ("un compagno fermo", [{"id": "c1", "type": "teammate"}], PASSO_MIO[0], False),
+            ("un agente vivo e un passo passato", [agente], passato, False)):
+        evento = {"hook_event_name": "Stop", "session_id": "g16", "last_assistant_message": testo, "background_tasks": lavori}
+        if tace(lab.stop("g16", grezzo=json.dumps(evento).encode("utf-8"))) != zitto:
+            return f"CN16 ROSSO: {nome}: atteso {'silenzio' if zitto else 'un block'}"
+        lab.prompt("g16")
+    return None
+
+
 MOTIVI_CHIUSURA = {
     "passato": "La chiusura passa alla persona un passo tuo",
     "via": "La chiusura chiede il via per un lavoro tuo",
@@ -608,7 +673,8 @@ def cn14(lab: Lab) -> str | None:
 
 
 FUNZIONI = {"CN01": cn01, "CN02": cn02, "CN03": cn03, "CN04": cn04, "CN05": cn05, "CN06": cn06, "CN07": cn07,
-            "CN08": cn08, "CN09": cn09, "CN10": cn10, "CN11": cn11, "CN12": cn12, "CN13": cn13, "CN14": cn14}
+            "CN08": cn08, "CN09": cn09, "CN10": cn10, "CN11": cn11, "CN12": cn12, "CN13": cn13, "CN14": cn14,
+            "CN15": cn15, "CN16": cn16}
 
 
 def prova(hooks: Path, solo: "set | None" = None) -> list:
@@ -696,6 +762,16 @@ VELENI = [
      "                return False\n"),
     ({"CN10"}, "continua.py", '            return any(f not in antenati and "shell-snapshots" in c for f, c in figli.get(pid, []))\n',
      "            return False\n"),
+    # L'elenco background_tasks: ignorato, o contato anche il compagno di squadra fermo.
+    ({"CN15"}, "continua.py", "    if isinstance(lavori, list):\n", "    if False:\n"),
+    ({"CN15"}, "continua.py", ' and v.get("type") != "teammate"', ""),
+    ({"CN16"}, "continua.py", '    if esito != "passato" and (', '    if False and ('),
+    ({"CN16"}, "continua.py", '    if esito != "passato" and (', '    if ('),
+    ({"CN16"}, "continua.py", ' or lavoro_vivo()):\n', '):\n'),
+    ({"CN16"}, "continua.py", '            if not busta(testo):\n                chiusa =', '            if True:\n                chiusa ='),
+    ({"CN16"}, "continua.py", '                chiusa = bool(FINE_COMANDO.search(testo)) and',
+     '                chiusa = chiusa or bool(FINE_COMANDO.search(testo)) and'),
+    ({"CN16"}, "continua.py", ' and "--rotazione" not in testo\n', '\n'),
 ]
 
 

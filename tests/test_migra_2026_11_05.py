@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MG01-MG21: arturo migra, dal clone in ~/.claude al plugin (strati F4, #4534, docs/migrazione.md).
+"""MG01-MG23: arturo migra, dal clone in ~/.claude al plugin (strati F4, #4534, docs/migrazione.md).
 
 Un clone di prova con le modifiche tipiche di chi usa Arturo da settimane: una riga aggiunta a /inizio,
 una guardia cambiata, un hook e un permesso suoi in settings.json, CLAUDE.md, todo e una skill sua.
@@ -17,8 +17,8 @@ MG03 la migrazione: copia di sicurezza con .git e i file di Arturo; /inizio dell
      ~/.claude, i file della persona al loro posto;
 MG04 `migra indietro`, lanciato dal codice nella copia di sicurezza come dice il messaggio: ~/.claude torna identica
      a prima, file per file, .git compreso, e il plugin non c'è più;
-MG05 il catalogo indica un tag non firmato: uscita 3 (possibile compromissione), il plugin non si
-     installa, e ~/.claude torna identica da sola;
+MG05 il catalogo indica un tag non firmato, o ha la mappa renames: uscita 3 (possibile compromissione), il plugin non
+     si installa, e ~/.claude torna identica da sola;
 MG06 il plugin si installa ma settings.json ha una voce cambiata sia dalla persona sia da Arturo: uscita 1,
      e il ritorno automatico toglie anche il plugin;
 MG07 un ~/.claude con Arturo come upstream (repository della persona) senza --unica-macchina non si migra: rapporto
@@ -51,6 +51,9 @@ MG20 `claude plugin install` che fallisce su SSH riprova una volta via HTTPS, co
      migra.py aveva un _claude suo, senza il ripiego di #5880). which e run sono finti.
 MG21 il blocco scritto dalla migrazione distingue le voci che la persona aveva aggiunto da quelle del settings.json
      del clone: senza, `impostazioni togli` non toglieva niente (#7523, 13/12/2026).
+MG22 due copie di sicurezza nello stesso secondo: la seconda aspetta e prende un nome suo (gate 51573979841).
+MG23 un clone di prima della 0.2.30 migra al plugin di oggi: il suo radici.py non ha in_orsa, e impostazioni.py del
+     plugin, caricato nello stesso processo, si fermava con un ImportError (24/12/2026, clone vero alla 0.2.26).
 
 Sulla base 53450c6 (il dev prima di F4) sono tutti rossi: arturo migra non c'è. Su a442b38 (prima del lotto L4)
 sono rossi MG09, MG11, MG15 e MG16. Con --avvelena una copia
@@ -71,8 +74,9 @@ import tempfile
 from pathlib import Path
 
 CASI = ["MG01", "MG02", "MG03", "MG04", "MG05", "MG06", "MG07", "MG08",
-        "MG09", "MG10", "MG11", "MG12", "MG13", "MG14", "MG15", "MG16", "MG17", "MG18", "MG19", "MG20", "MG21"]
-UNITA = CASI[8:17] + ["MG19", "MG20", "MG21"]
+        "MG09", "MG10", "MG11", "MG12", "MG13", "MG14", "MG15", "MG16", "MG17", "MG18", "MG19", "MG20", "MG21", "MG22",
+        "MG23"]
+UNITA = CASI[8:17] + ["MG19", "MG20", "MG21", "MG22", "MG23"]
 DISCRIMINANTI = list(CASI)
 CLAUDE = shutil.which("claude")
 RIGA_MIA = "Riga mia della prova: i miei progetti stanno in ~/lavoro.\n"
@@ -327,6 +331,21 @@ def prova_unita(repo: Path, solo: str | None = None) -> list:
                     if errore or rimaste or rc != 1 or dopo != testa or "Nessuna copia" not in uscita.getvalue():
                         rossi.append(f"MG09 copia a metà: {errore}, copie rimaste {len(rimaste)}, indietro rc {rc}, "
                                      f"HEAD {dopo[:8]!r} invece di {testa[:8]}, {uscita.getvalue()[-160:]!r}")
+                elif caso == "MG22":
+                    vero, conta = m.dt.datetime, [0]
+
+                    class Fermo:
+                        @staticmethod
+                        def now():
+                            conta[0] += 1
+                            return vero(2026, 12, 24, 11, 38, 43 if conta[0] < 4 else 44)
+                    m.dt = type("dt", (), {"datetime": Fermo})
+                    try:
+                        nomi = [m.fai_copia(a).name[-6:] for _ in range(2)]
+                    except OSError as e:
+                        nomi = [repr(e)]
+                    if nomi != ["113843", "113844"]:
+                        rossi.append(f"MG22 due copie nello stesso secondo: {nomi}")
                 elif caso == "MG10":
                     m.uguali = lambda x, y: False
                     try:
@@ -385,6 +404,26 @@ def prova_unita(repo: Path, solo: str | None = None) -> list:
                     gia = leggi(orsa / "data" / "arturo-impostazioni.lock").get("gia")
                     if gia != {"permissions": {"allow": ["Bash(mio:*)"]}}:
                         rossi.append(f"MG21 il blocco non distingue le voci della persona da quelle del clone: gia {gia}")
+                elif caso == "MG23":
+                    # Il radici.py di prima della 0.2.30, ridotto alle funzioni che migra.py usava: è quello già in
+                    # memoria quando la migrazione carica impostazioni.py del plugin.
+                    vecchio = tmp / "radici.py"
+                    vecchio.write_text("def radice_arturo(): ...\ndef radice_orsa(): ...\ndef comando_arturo(): ...\n",
+                                       encoding="utf-8")
+                    di_oggi = sys.modules["radici"]
+                    sys.modules["radici"] = m._modulo("radici", vecchio)
+                    try:
+                        impostazioni = m._modulo("impostazioni_migra", repo / "bin" / "impostazioni.py")
+                        scrittura = {"sandbox": {"filesystem": {"allowWrite": ["~/.claude/data"]}}}
+                        esito = "" if impostazioni.locale(scrittura) and impostazioni.orsa() == orsa else "Orsa sbagliata"
+                        if sys.modules["radici"].__file__ != str(vecchio):
+                            esito += " il radici del clone non è più quello in memoria"
+                    except ImportError as e:
+                        esito = str(e)
+                    finally:
+                        sys.modules["radici"] = di_oggi
+                    if esito:
+                        rossi.append(f"MG23 clone di prima della 0.2.30 col plugin di oggi: {esito}")
                 elif caso == "MG13":
                     (orsa / "settings.json").write_text(json.dumps({"cleanupPeriodDays": 30, "statusLine": {
                         "type": "command", "command": "bash ~/.claude/hooks/b.sh"}}), encoding="utf-8")
@@ -505,11 +544,15 @@ def prova_unita(repo: Path, solo: str | None = None) -> list:
                             ("d" * 40, {"firma": "ok", "motivo": "", "cambiati": [], "mancano": []}, 3),
                             ("a" * 40, {"firma": "ok", "motivo": "", "cambiati": ["hooks/x.py"], "mancano": []}, 3),
                             ("a" * 40, {"firma": "non-torna", "motivo": "firma", "cambiati": [], "mancano": []}, 3),
+                            ("a" * 40, {"firma": "ok", "motivo": "", "cambiati": [], "mancano": [], "dette": "hook"}, 3),
                             ("a" * 40, {"firma": "non-verificabile", "motivo": "ssh", "cambiati": [], "mancano": []}, 4)):
                         finti = {
                             "aggiornamenti_migra": types.SimpleNamespace(
                                 verifica_catalogo=lambda o: (0, "plugin-v9.9.9", "a" * 40),
-                                installato=lambda o, s=installato: {"installPath": str(tmp), "gitCommitSha": s}),
+                                catalogo_in_arrivo=lambda s, o: ({}, "", ""),
+                                dichiarazioni_estranee=lambda v: v.get("entryDeclarations") or "",
+                                installato=lambda o, s=installato, c=controllo: {
+                                    "installPath": str(tmp), "gitCommitSha": s, "entryDeclarations": c.get("dette")}),
                             "fiducia_migra": types.SimpleNamespace(fissa_ancora=lambda *x: None,
                                                                    controlla=lambda *x, c=controllo: c)}
                         m._modulo = lambda nome, file: finti.get(nome) or vero_modulo(nome, file)
@@ -518,8 +561,8 @@ def prova_unita(repo: Path, solo: str | None = None) -> list:
                             esiti.append("passa")
                         except m.Ferma as e:
                             esiti.append(e.uscita)
-                    if esiti != [3, 3, 3, 4]:
-                        rossi.append(f"MG17 controlli dopo l'installazione: uscite {esiti}, attese [3, 3, 3, 4]")
+                    if esiti != [3, 3, 3, 3, 4]:
+                        rossi.append(f"MG17 controlli dopo l'installazione: uscite {esiti}, attese [3, 3, 3, 3, 4]")
             except Exception as e:  # noqa: BLE001
                 rossi.append(f"{caso} eccezione: {type(e).__name__}: {str(e)[:200]}")
             finally:
@@ -632,6 +675,15 @@ def prova(repo: Path, solo: str | None = None) -> list:
         if p.returncode != 3 or "POSSIBILE COMPROMISSIONE" not in p.stderr or dopo != prima or b.installato():
             rossi.append(f"MG05 tag non firmato: rc {p.returncode}, {differenze(prima, dopo)}, plugin "
                          f"{bool(b.installato())}, {(p.stdout + p.stderr)[-240:]!r}")
+        # Un catalogo che rinomina Arturo non arriva a Claude Code (23/12/2026).
+        f = b.catalogo / ".claude-plugin" / "marketplace.json"
+        f.write_text(json.dumps(dict(json.loads(f.read_text(encoding="utf-8")), renames={"arturo": "altro"})), encoding="utf-8")
+        p = b.arturo("migra")
+        dopo = impronta(b.orsa)
+        if p.returncode != 3 or "possibile compromissione" not in p.stdout + p.stderr or "renames" not in p.stdout + p.stderr \
+                or dopo != prima or b.installato():
+            rossi.append(f"MG05 catalogo con renames: rc {p.returncode}, {differenze(prima, dopo)}, "
+                         f"{(p.stdout + p.stderr)[-240:]!r}")
         if fine("MG05"):
             return rossi
 
@@ -749,6 +801,7 @@ VELENI = [
     ("MG04", "bin/migra.py", '        copia_voce(dentro / ".git", orsa / ".git")\n', '        pass\n'),
     ("MG05", "bin/migra.py", "    if rc != 0:\n        raise Ferma(f\"il catalogo non indica",
      "    if rc not in (0, 3):\n        raise Ferma(f\"il catalogo non indica"),
+    ("MG17", "bin/migra.py", "    if estranee:\n        raise Ferma(estranee, 3)", "    if False:\n        raise Ferma(estranee, 3)"),
     ("MG06", "bin/migra.py", "        indietro(cartella, conserva=False)\n        return uscita\n", "        return uscita\n"),
     ("MG07", "bin/migra.py", '    if "upstream" in remoti:\n', '    if False:\n'),
     ("MG08", "bin/migra.py", '    if leggi_json(segno).get("giorno") == oggi:\n', '    if False:\n'),
@@ -762,6 +815,7 @@ VELENI = [
     ("MG09", "bin/migra.py", "        togli(cartella)\n        raise\n", "        raise\n"),
     ("MG09", "bin/migra.py", 'if "copia" in (leggi_json(p / "migra.json").get("passi") or [])',
      'if (p / "migra.json").is_file()'),
+    ("MG22", "bin/migra.py", "            if giro == 24:\n", "            if True:\n"),
     ("MG10", "bin/migra.py", "        if not uguali(orsa / rel, dentro / rel):\n", "        if False:\n"),
     ("MG11", "bin/migra.py", "    if manca:\n", "    if False:\n"),
     ("MG12", "bin/migra.py", '    if impostazioni.doppi(unito) or hook_di_arturo(unito, a["albero"], orsa):\n', "    if False:\n"),
@@ -776,6 +830,7 @@ VELENI = [
     ("MG19", "bin/aggiornamenti.py", '    scelto = (shutil.which(dato) if dato else None) or shutil.which("claude")\n',
      '    scelto = None\n'),
     ("MG21", "bin/migra.py", '"migrato": True, "gia": gia})', '"migrato": True})'),
+    ("MG23", "bin/impostazioni.py", "\nexcept ImportError:\n", "\nexcept ZeroDivisionError:\n"),
     ("MG20", "bin/migra.py", 'env_extra={"ARTURO_AGGIORNAMENTI": "manuali"}', "env_extra={}"),
     ("MG20", "bin/aggiornamenti.py",
      '    if argomenti[:1] in (("install",), ("update",), ("marketplace",)) and errore_ssh(esito):\n',
@@ -840,9 +895,11 @@ def main() -> int:
     parser.add_argument("--baseline-ref")
     parser.add_argument("--avvelena", action="store_true")
     argomenti = parser.parse_args()
+    # Assoluto: con `--repo .` il link di MG12 puntava a "bin", cioè a se stesso (ELOOP, #7711).
+    repo = Path(argomenti.repo).resolve()
     if argomenti.avvelena:
-        return avvelena(Path(argomenti.repo))
-    rossi = prova(Path(argomenti.repo))
+        return avvelena(repo)
+    rossi = prova(repo)
     if argomenti.baseline_ref:
         codici = sorted({r.split()[0] for r in rossi})
         assert codici == DISCRIMINANTI, f"baseline non discriminante: rossi {codici}, attesi {DISCRIMINANTI}"

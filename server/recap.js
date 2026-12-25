@@ -2,7 +2,7 @@
 // Federico: il recap "deve far capire quanto e come Arturo è usato". Prima era il muro di testo di testoRiepilogo, con
 // le righe a zero ("nessuna") più numerose di quelle piene. Qui una riga a zero sparisce, e il suo nome va nel piede.
 // Il testo semplice resta in logica.js (testoRiepilogo), con in testa le righe di righeGiorno.
-import { LIMITI, task, idCorto, derivaPubblica, derivaInBreve, misureMemoria, senzaInterne } from "./logica.js";
+import { LIMITI, task, idCorto, derivaPubblica, derivaInBreve, misureMemoria, senzaInterne, SISTEMA_IN_PAROLE } from "./logica.js";
 import { pagina, sezione, tabella, cifre, elenco, paragrafo, codice, crudo, esc } from "./email.js";
 
 const corto = (id) => (id || "").slice(0, 8);
@@ -10,6 +10,9 @@ const per = (a, b) => (b ? `${Math.round((100 * a) / b)}%` : "-");
 const uno = (n, singolare, plurale) => `${n} ${n === 1 ? singolare : plurale}`;
 const media = (x) => (Math.round(x * 10) / 10).toString().replace(".", ",");
 const DIECI = 10;
+const TIPO = { problema: "Problema", proposta: "Idea", integrazione: "Integrazione" };
+const STATO = { ricevuta: "da leggere", "serve-info": "aspetta una risposta di chi l'ha mandata", "in-lavoro": "in lavorazione", chiusa: "chiusa",
+  rifiutata: "rifiutata", ritirata: "ritirata" };
 // Il recap conta gli eventi arrivati prima del cron delle 6 UTC (finding 46): il client li manda alla sessione dopo, al
 // massimo ogni 6 ore, e le sessioni della sera di solito arrivano il mattino dopo, a recap partito. Il lunedì le conta.
 const ARRIVATI = "Conta gli eventi arrivati prima delle 7 (le 8 con l'ora legale): le sessioni della sera spesso arrivano dopo, e le conta il riepilogo del lunedì.";
@@ -58,10 +61,14 @@ function daFare({ indietro = [], banchi = [], deriva = [], config = [] }, giorno
   const righe = [];
   for (const x of indietro) {
     const giorni = giorno && x.dal ? Math.max(0, Math.round((Date.parse(`${giorno}T12:00:00Z`) - Date.parse(`${x.dal}T12:00:00Z`)) / 86400000)) : null;
+    // L'ultimo evento è di prima del rilascio che le manca: la macchina tace, e che sia ferma non si sa (22/12/2026, #7382).
+    const muta = Boolean(x.ultima && x.dal && x.ultima < x.dal);
     righe.push({ testo: `L'installazione di ${idCorto(x.installazione)} è ferma alla ${x.rilascio} dal ${breve(x.dal)}: serve un /aggiorna a mano per la ${x.nuovo}.`,
       task: task(chiaveIndietro(x.installazione), `Sbloccare l'aggiornamento di ${idCorto(x.installazione)}`,
-        { chi: "invio a terzi", note: `Ferma alla ${x.rilascio} dal ${x.dal}${giorni === null ? "" : ` (${giorni} giorni)`}, c'è la ${x.nuovo}, `
-          + `attiva il ${x.ultima}. Il primo passo è scrivere alla persona di lanciare /aggiorna a mano.` }) });
+        { chi: x.interna ? "Claude" : "invio a terzi", note: `Ferma alla ${x.rilascio} dal ${x.dal}${giorni === null ? "" : ` (${giorni} giorni)`}, c'è la ${x.nuovo}, `
+          + `attiva il ${x.ultima}. ${muta ? "Da allora non manda dati: può essersi aggiornata lo stesso. " : ""}${x.interna
+            ? "È una macchina di chi mantiene Arturo: il primo passo è leggere lì la versione installata e telemetria.py stato."
+            : "Il primo passo è scrivere alla persona di lanciare /aggiorna a mano."}` }) });
   }
   for (const x of banchi) {
     righe.push({ testo: `Il banco ${x.valore} è rosso su ${idCorto(x.installazione)} (${x.versione}), dal ${breve(x.dal)}.`,
@@ -90,43 +97,22 @@ function daFare({ indietro = [], banchi = [], deriva = [], config = [] }, giorno
   return righe;
 }
 
-// Comandi, skill, durata e messaggi sommati su tutte le installazioni del giorno.
-function somma(uso, campo) {
-  const m = new Map();
-  for (const x of uso) for (const v of x[campo] || []) m.set(v.valore, (m.get(v.valore) || 0) + v.n);
-  return [...m].map(([valore, n]) => ({ valore, n })).sort((a, b) => b.n - a.n || (a.valore < b.valore ? -1 : 1));
-}
 const lista = (voci, prefisso = "") => voci.map((v) => `${prefisso}${v.valore} ${v.n}`).join(", ");
 
+// I tre comandi più usati e i nomi delle skill. "altro" è il valore di chi sta fuori dall'elenco chiuso: a chi legge non dice
+// niente, e diventa "altri comandi" (24/12/2026).
 function cosaHaUsato(x) {
-  const parti = [lista(x.comandi || [], "/"), (x.skill || []).length ? `skill ${lista(x.skill)}` : ""].filter(Boolean);
-  const fasce = [(x.durata || []).length ? `durata ${lista(x.durata)}` : "", (x.turni || []).length ? `messaggi ${lista(x.turni)}` : ""].filter(Boolean);
-  return `${esc(parti.join(" · ") || "solo sessioni")}${fasce.length ? `<br><span style="color:#59606a;font-size:13px">${esc(fasce.join(" · "))}</span>` : ""}`;
+  const noti = (voci) => (voci || []).filter((v) => v.valore !== "altro");
+  const comandi = noti(x.comandi).slice(0, 3).map((v) => `/${v.valore} ${v.n === 1 ? "una volta" : `${v.n} volte`}`);
+  const skill = noti(x.skill).slice(0, 3).map((v) => v.valore);
+  const altro = noti(x.comandi).length > 3 || (x.comandi || []).length > noti(x.comandi).length;
+  const parti = [...comandi, ...(skill.length ? [`skill ${skill.join(", ")}`] : []), ...(altro ? ["altri comandi"] : [])];
+  return esc(parti.join(", ") || "ha solo aperto sessioni");
 }
-
-// Le guardie in una tabella: bloccate e conferme chieste, le prime dieci, il resto in una riga.
-function guardie(bloccate, chieste) {
-  const m = new Map();
-  for (const x of bloccate || []) m.set(x.valore, { valore: x.valore, bloccato: x.n, chiede: 0, confermata: 0, giudicata: 0 });
-  for (const x of chieste || []) {
-    const r = m.get(x.valore) || { valore: x.valore, bloccato: 0, chiede: 0, confermata: 0, giudicata: 0 };
-    r.chiede += Number(x.chiede) || 0;
-    r.confermata += Number(x.confermata) || 0;
-    r.giudicata += Number(x.giudicata) || 0;
-    m.set(x.valore, r);
-  }
-  const righe = [...m.values()].sort((a, b) => b.bloccato + b.chiede - (a.bloccato + a.chiede));
-  return { righe: righe.slice(0, DIECI), resto: righe.length - Math.min(righe.length, DIECI) };
-}
-
-function tabellaGuardie(g) {
-  return tabella(["Guardia", "Bloccato", "Chiesto", "Giudice", "Sì"], g.righe.map((x) => [codice(x.valore), x.bloccato, x.chiede, x.giudicata,
-    x.chiede ? `${x.confermata} (${per(x.confermata, x.chiede - x.giudicata)})` : "-"]), { numeriche: [1, 2, 3, 4] }) +
-    (g.resto ? paragrafo(`E altre ${g.resto} con meno volte.`, { attenuato: true }) : "");
-}
+const sistema = (v) => SISTEMA_IN_PAROLE[v] || v;
 
 const sezioneDaFare = (righe) => sezione("Da fare", elenco(righe.map((r) => r.testo)),
-  { evidenza: true, nota: "Ogni riga è già un task, tranne le config rotte, che lo hanno dalla loro email, e la riga della deriva senza task." });
+  { evidenza: true, nota: "Ogni riga è già fra i tuoi task, salvo dove dice il contrario." });
 
 // Le righe di testo che il recap del mattino mette in testa, sotto il titolo.
 export function righeGiorno(r, g, { giorno } = {}) {
@@ -155,46 +141,35 @@ export function recapGiorno(r, g, { giorno, leggi = "" } = {}) {
   const vuote = [];
   const se = (cond, nome, fai) => (cond ? fai() : (vuote.push(nome), ""));
 
-  const comandi = g ? [...somma(usate, "comandi").map((x) => ({ ...x, valore: `/${x.valore}` })),
-    ...somma(usate, "skill").map((x) => ({ ...x, valore: `skill ${x.valore}` }))].sort((a, b) => b.n - a.n)
-    : (r.comandi || []).map((x) => ({ ...x, valore: `/${x.valore}` }));
-  const fasce = g ? [somma(usate, "durata").length ? `Durata delle sessioni: ${lista(somma(usate, "durata"))}.` : "",
-    somma(usate, "turni").length ? `Messaggi per sessione: ${lista(somma(usate, "turni"))}.` : ""].filter(Boolean) : [];
-  const gu = guardie(r.guardie, g ? g.chiede : []);
   const segn = g ? g.segnalazioni : [];
   const link = (n) => (leggi ? `${leggi.replace(/\/+$/, "")}/${Number(n)}` : "");
   const sito = g ? [g.feedback ? uno(g.feedback, "feedback dal modulo", "feedback dal modulo") : "",
     g.download ? uno(g.download, "comando di installazione copiato", "comandi di installazione copiati") : "",
     g.github ? uno(g.github, "visita al repository", "visite al repository") : ""].filter(Boolean) : [];
   const setup = g && (g.setupIniziati || g.setupFiniti);
-  const versioni = [(r.versioni || []).map((x) => `${x.valore} (${x.n})`).join(", "), (r.sistemi || []).map((x) => `${x.valore} ${x.n}`).join(", ")]
-    .filter(Boolean).join(" · ");
 
   const blocchi = [
     sezione("In cifre", cifre([{ valore: quante, etichetta: quante === 1 ? "installazione attiva" : "installazioni attive" },
       { valore: r.sessioni, etichetta: r.sessioni === 1 ? "sessione" : "sessioni" },
       { valore: r.segnalazioni, etichetta: r.segnalazioni === 1 ? "segnalazione" : "segnalazioni" }])),
     fare.length ? sezioneDaFare(fare) : "",
+    se(segn.length || r.segnalazioni, "segnalazioni", () => sezione("Segnalazioni", segn.length
+      ? elenco(segn.map((x) => crudo(`${link(x.id) ? `<a href="${esc(link(x.id))}" style="color:#0b5fff">${esc(TIPO[x.tipo] || x.tipo)} n. ${Number(x.id)}</a>`
+        : `${esc(TIPO[x.tipo] || x.tipo)} n. ${Number(x.id)}`}, ${esc(STATO[x.stato || "ricevuta"] || x.stato)}`)))
+      : paragrafo(`${uno(r.segnalazioni, "segnalazione arrivata", "segnalazioni arrivate")}.`))),
     se(usate.length, "chi l'ha usato", () => sezione("Chi l'ha usato", tabella(["Chi", "Sessioni", "Giorni su 7", "Cosa ha usato"],
-      usate.map((x) => [crudo(`${chi(x.installazione).html}<br><span style="color:#59606a;font-size:13px">${esc(x.versione)} · ${esc(x.sistema)}</span>`),
+      usate.map((x) => [crudo(`${chi(x.installazione).html}<br><span style="color:#59606a;font-size:13px">${esc(x.versione)} · ${esc(sistema(x.sistema))}</span>`),
         x.sessioni, sette.get(x.installazione) || 1, crudo(cosaHaUsato(x))]), { numeriche: [1, 2] }))),
-    se(comandi.length, "comandi e skill", () => sezione("Comandi e skill più usati", tabella(["Cosa", "Volte"],
-      comandi.slice(0, DIECI).map((x) => [codice(x.valore), x.n]), { numeriche: [1] }) + fasce.map((f) => paragrafo(f, { attenuato: true })).join(""))),
     se(setup, "setup", () => sezione("Setup", paragrafo(`${uno(g && g.setupIniziati || 0, "installazione ha", "installazioni hanno")} lanciato /setup, ` +
       `${g && g.setupFiniti || 0} ${g && g.setupFiniti === 1 ? "è arrivata" : "sono arrivate"} in fondo.`))),
-    se(gu.righe.length, "guardie", () => sezione("Guardie", tabellaGuardie(gu),
-      { nota: `"Bloccato" conta solo le installazioni viste in almeno ${LIMITI.giorniGuardie} giorni; "Sì" è quante volte la persona ha confermato.` })),
-    se(segn.length || r.segnalazioni, "segnalazioni", () => sezione("Segnalazioni", segn.length
-      ? tabella(["Numero", "Tipo", "Stato"], segn.map((x) => [link(x.id) ? crudo(`<a href="${esc(link(x.id))}" style="color:#0b5fff">n. ${Number(x.id)}</a>`) : `n. ${x.id}`,
-        x.tipo, x.stato || "ricevuta"]))
-      : paragrafo(`${uno(r.segnalazioni, "segnalazione arrivata", "segnalazioni arrivate")}.`))),
     se(sito.length, "sito", () => sezione("Dal sito", paragrafo(`${sito.join(", ")}.`))),
     se((r.aggiorna || []).length, "aggiornamenti", () => sezione("Aggiornamenti", paragrafo((r.aggiorna || []).map((x) => `${x.valore} ${x.n}`).join(", ")))),
     se((r.banchi || []).length, "banchi rossi", () => sezione("Banchi delle guardie rossi", tabella(["Banco", "Dove", "Dal"],
       r.banchi.map((x) => [codice(x.valore), `${idCorto(x.installazione)} · ${x.versione}`, breve(x.dal)])))),
-    se(versioni, "versioni", () => sezione("Versioni e sistemi", paragrafo(versioni))),
   ];
-  const conti = `Eventi scartati perché fuori elenco: ${r.scartati || 0}, troppo vecchi: ${r.vecchi || 0} · avvisi non partiti: Telegram ${r.telegramKo || 0}, email ${r.emailKo || 0}.`;
+  // Una riga di zeri non dice niente: questi conti compaiono solo quando qualcosa si è perso.
+  const conti = [[r.scartati, "eventi scartati perché fuori elenco"], [r.vecchi, "eventi troppo vecchi"], [r.telegramKo, "avvisi Telegram non partiti"],
+    [r.emailKo, "email non partite"]].filter(([n]) => n).map(([n, cosa]) => `${cosa}: ${n}`).join(", ");
   if (!(r.deriva || []).length) vuote.push("deriva");
   if (!(r.config || []).length) vuote.push("config rotte");
   return {
@@ -204,7 +179,8 @@ export function recapGiorno(r, g, { giorno, leggi = "" } = {}) {
         : `Il giorno ${breve(giorno)}: ${uno(r.installazioni, "installazione attiva", "installazioni attive")}`,
       apertura: g ? `Nei sette giorni prima la media era ${media(g.media.installazioni)} installazioni e ${media(g.media.sessioni)} sessioni al giorno.` : "",
       blocchi,
-      piede: [vuote.length ? `Niente da dire su: ${vuote.join(", ")}.` : "", conti, ARRIVATI,
+      piede: [vuote.length ? `Niente da dire su: ${vuote.join(", ")}.` : "", conti ? `Da controllare: ${conti}.` : "",
+        "Comandi, guardie e versioni stanno nel riepilogo del lunedì.", ARRIVATI,
         "Arriva ogni mattina alle 8, se il giorno prima è successo qualcosa."].filter(Boolean),
     }),
     task: [...fare.map((x) => x.task).filter(Boolean), ...chiusure(g ? g.sbloccate : [])],
@@ -232,7 +208,7 @@ export function recapSettimana(r, { lunedi, domenica } = {}) {
   const setupTesto = `${uno(m.setupIniziati || 0, "installazione ha", "installazioni hanno")} iniziato /setup, ` +
     `${m.setupFiniti || 0} ${m.setupFiniti === 1 ? "è arrivata" : "sono arrivate"} in fondo, ` +
     `${m.setupMai || 0} nuove non l'hanno mai lanciato.`;
-  const versioni = [(r.versioni || []).map((x) => `${x.valore} (${x.n})`).join(", "), (r.sistemi || []).map((x) => `${x.valore} ${x.n}`).join(", ")]
+  const versioni = [(r.versioni || []).map((x) => `${x.valore} (${x.n})`).join(", "), (r.sistemi || []).map((x) => `${sistema(x.valore)} ${x.n}`).join(", ")]
     .filter(Boolean).join(" · ");
 
   const blocchi = [
@@ -249,6 +225,12 @@ export function recapSettimana(r, { lunedi, domenica } = {}) {
       ((m.setupFermi || []).length ? paragrafo(`Fermi da più di 3 giorni: ${m.setupFermi.map((x) => `${x.valore} (${x.n})`).join(", ")}.`, { attenuato: true }) : ""),
     { nota: `Ultimi 30 giorni, numeri e non verdetti. Contano le installazioni viste in almeno ${LIMITI.giorniGuardie} giorni, salvo la ritenzione.`
       + (m.interne ? ` Senza le ${m.interne} installazioni di chi mantiene Arturo, salvo le rimaste indietro.` : "") }),
+    se(rit.soglie.length, "ritenzione", () => sezione("Chi continua a usarlo", tabella(["Dopo", "Lo usano ancora", "Su", "Quota"],
+      rit.soglie.map((s) => [`${s.giorni} giorni`, s.vive, s.idonee, per(s.vive, s.idonee)]), { numeriche: [1, 2, 3] }),
+    { nota: `${uno(rit.nuove, "installazione nuova", "installazioni nuove")} negli ultimi 7 giorni. "Dopo 30 giorni" vuol dire usato almeno una volta fra il giorno 30 e il 36.` })),
+    se((r.comandi || []).length, "comandi", () => sezione("Comandi della settimana", tabella(["Comando", "Volte"],
+      r.comandi.slice(0, DIECI).map((x) => [codice(`/${x.valore}`), x.n]), { numeriche: [1] }))),
+    sezione("Per la manutenzione", paragrafo("Da qui in giù ci sono i numeri tecnici: guardie, aggiornamenti, memoria e versioni.", { attenuato: true })),
     se((m.confermeGuardie || m.conferme || []).length, "conferme delle guardie", () => sezione("Guardie che chiedono conferma",
       conferme(m.confermeGuardie || m.conferme, "Guardia") + (regole.length ? `<div style="height:12px"></div>${conferme(regole, "Regola")}` : ""),
       { nota: "\"Dove\" è il numero di installazioni. Una guardia non si allenta sulla sola base di questi numeri." })),
@@ -256,9 +238,6 @@ export function recapSettimana(r, { lunedi, domenica } = {}) {
       (m.errori || []).slice(0, DIECI).map((x) => [codice(x.valore), x.n, x.installazioni]), { numeriche: [1, 2] }))),
     se((m.aggiornaStorti || []).length, "aggiornamenti non applicati", () => sezione("Aggiornamenti non applicati", tabella(["Versione", "Esito", "Volte"],
       (m.aggiornaStorti || []).slice(0, DIECI).map((x) => [x.versione, x.valore, x.n]), { numeriche: [2] }))),
-    se(rit.soglie.length, "ritenzione", () => sezione("Ritenzione", tabella(["Viva dopo", "Vive", "Su", "Quota"],
-      rit.soglie.map((s) => [`${s.giorni} giorni`, s.vive, s.idonee, per(s.vive, s.idonee)]), { numeriche: [1, 2, 3] }),
-    { nota: `${uno(rit.nuove, "installazione nuova", "installazioni nuove")} negli ultimi 7 giorni. Viva dopo N giorni: la persona l'ha usata almeno un giorno fra N e N+6.` })),
     se(m.memoria, "memoria", () => {
       // M7 della memoria (15/11/2026): le due misure del piano in cima, poi stato, richiamo e salvataggi.
       const x = misureMemoria(m.memoria);
@@ -277,8 +256,6 @@ export function recapSettimana(r, { lunedi, domenica } = {}) {
       });
     }),
     se((m.claude || []).length, "versioni di Claude Code", () => sezione("Versioni di Claude Code", paragrafo((m.claude || []).map((x) => `${x.valore} (${x.n})`).join(", ")))),
-    se((r.comandi || []).length, "comandi", () => sezione("Comandi della settimana", tabella(["Comando", "Volte"],
-      r.comandi.slice(0, DIECI).map((x) => [codice(`/${x.valore}`), x.n]), { numeriche: [1] }))),
     se((r.guardie || []).length, "guardie che hanno bloccato", () => sezione("Guardie che hanno bloccato", tabella(["Guardia", "Volte", "Dove"],
       r.guardie.slice(0, DIECI).map((x) => [codice(x.valore), x.n, x.installazioni]), { numeriche: [1, 2] }))),
     se((r.guardieFrequenti || []).length, "guardie frequenti", () => sezione("Guardie frequenti", tabella(["Guardia", "Dove", "Volte"],

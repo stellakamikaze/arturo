@@ -5,7 +5,7 @@ Il nome è HANDOFF_<data>_<ora-minuto>.md. Due sessioni dello stesso progetto ch
 calcolavano lo stesso nome, e la seconda sovrascriveva l'handoff della prima senza avviso. Il formato resta quello
 che leggono contesto.py, unisci.py e index-rigenera.py: niente secondi nel nome.
 
-Con --prenota (commands/fine.md, FASE 4) il nome resta della sessione (#7504, 12/12/2026). Il file nasce minuti
+Con --prenota (bin/chiusura.py) il nome resta della sessione (#7504, 12/12/2026). Il file nasce minuti
 dopo, quando Claude lo scrive, e fino ad allora un'altra sessione trovava lo stesso minuto ancora libero. La
 prenotazione è un file nascosto accanto, .HANDOFF_<...>.md.lock, creato in modo esclusivo, con dentro l'id della
 sessione. Il .lock resta fuori dal ramo sync e da git. Nell'ordine:

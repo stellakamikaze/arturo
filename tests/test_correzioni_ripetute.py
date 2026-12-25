@@ -33,7 +33,7 @@ import sys
 import tempfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fine_testo import testo_fine  # noqa: E402
+from fine_testo import sorgente_chiusura  # noqa: E402
 
 # La stessa regola ("prova tu, non darmi il comando") detta con parole diverse, e due correzioni che non c'entrano.
 UGUALI = ("Il riavvio del server lo lanci tu, senza darmi istruzioni da incollare",
@@ -184,9 +184,9 @@ def test_cr07(b: Banco) -> None:
 
 
 def test_cr08(b: Banco) -> None:
-    fine = " ".join(testo_fine(b.repo).split())
-    passo = fine.partition("Fuori dal Modo rotazione lancia poi")[2][:400]
-    assert "arturo correzione ripetute`" in passo and "`~/.claude/shared/fine-correzioni.md`" in passo, \
+    # Dal 22/12/2026 (#7750) lo lancia bin/chiusura.py, solo nel fine completo, e stampa la guida se c'è un gruppo.
+    passo = sorgente_chiusura(b.repo, "CR08").partition("if not completo:")[2][:700]
+    assert 'arturo("correzione", "ripetute"' in passo and 'casi.append("fine-correzioni.md")' in passo, \
         f"CR08 /fine non fa leggere le correzioni ripetute: {passo[:200]}"
     guida = b.repo / "shared" / "fine-correzioni.md"
     testo = guida.read_text(encoding="utf-8") if guida.is_file() else ""
@@ -214,7 +214,7 @@ VELENI = (
     ("CR06", MODULO, "PER_SETTIMANA = 2", "PER_SETTIMANA = 9", "una settimana"),
     ("CR06", MODULO, "if spazi.spente(spazi.leggi_stato()):", "if False:", "spente"),
     ("CR07", MODULO, "2 * len(per_skill[nome]) > len(sessioni) and ", "False and ", "va nel CLAUDE.md"),
-    ("CR08", "shared/fine-completo.md", "arturo correzione\nripetute", "arturo correzione\nelenco", "non fa leggere"),
+    ("CR08", "bin/chiusura.py", '"correzione", "ripetute"', '"correzione", "elenco"', "non fa leggere"),
 )
 
 

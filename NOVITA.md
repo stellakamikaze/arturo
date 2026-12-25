@@ -13,6 +13,349 @@ modo di lavorare.
 
 ---
 
+## 2026-12-25 — Lo storico delle chat legge anche le esportazioni di oggi
+
+**Cosa cambia**: se in `/setup` porti le chat che avevi già su ChatGPT, Claude o Gemini, Arturo legge i formati con cui
+arrivano adesso. In alcuni casi trovava zero chat senza dire perché, o contava due volte la stessa. Se nella cartella non
+c'è niente da leggere, ora ti dice il motivo e cosa scaricare. Anche i passi per chiedere la copia sono quelli di oggi: per
+Gemini erano sbagliati.
+
+**A chi serve**: a chi arriva ad Arturo con mesi di chat alle spalle. Scrivi "leggi il mio storico".
+
+**Da sapere**: il link per scaricare scade, dopo 24 ore per ChatGPT e Claude e dopo 7 giorni per Google. ChatGPT può
+metterci fino a sette giorni a prepararlo. La pagina sulla privacy ora lo dice. I passi vengono dalle guide ufficiali: se nel
+tuo account una voce ha un altro nome, scrivilo con `/segnala`.
+
+## 2026-12-25 — Le note che dicono una cosa non più vera
+
+**Cosa cambia**: una volta a settimana Arturo controlla nelle sue note i fatti che cambiano: un file che non è più lì, un
+comando tolto, un todo chiuso che la nota dice ancora aperto. Se il file è solo stato spostato, dice dove. Prima una nota
+diventava vecchia solo per età.
+
+**Il principio**: una nota sbagliata fa più danno di una nota che manca, perché Claude le crede.
+
+**A chi serve**: a chi riordina le cartelle o tiene note da mesi.
+
+**Da sapere**: il controllo non cambia le note da solo. Scelte, date e prezzi non si possono verificare così, e restano a te.
+
+## 2026-12-25 — Arturo cerca nelle conversazioni passate
+
+**Cosa cambia**: chiedi "cosa avevamo deciso sulla copertina?", e Claude può cercare le parole nelle conversazioni passate
+di questo computer. Trova brani corti, con la data e la sessione. Puoi lanciare la ricerca anche tu: `arturo cerca
+"copertina catalogo"`.
+
+**Il principio**: la memoria tiene i fatti che servono ancora, e il resto si ritrova dove è stato detto. Non c'è un indice
+da tenere aggiornato: Arturo legge i file sul momento.
+
+**A chi serve**: a chi lavora in molte sessioni e ricorda di aver già parlato di una cosa, ma non quando.
+
+**Da sapere**: Claude Code cancella da solo le conversazioni vecchie, di solito dopo 30 giorni. Un messaggio con una password
+o un token non esce. I dettagli sono in [`docs/privacy.md`](docs/privacy.md), "La ricerca nelle sessioni passate".
+
+## 2026-12-25 — Arturo non riparte più dopo /fine o mentre un lavoro gira
+
+**Cosa cambia**: quando Claude chiude il turno con "il prossimo passo è mio", Arturo lo fa continuare. Ora non lo fa più
+in due casi in cui sbagliava: hai appena chiuso con `/fine`, oppure un comando o un agente lavora ancora in background, e
+la sessione riparte da sola quando finisce.
+
+**Il principio**: una guardia che sbaglia spesso va corretta prima di allargarla. In due settimane di prova, su
+17 interventi riletti solo due erano giusti.
+
+**A chi serve**: a chi chiude le sessioni con `/fine` e a chi fa girare lavori lunghi.
+
+**Da sapere**: se Claude passa a te un passo suo, per esempio "scrivi /clear", Arturo lo ferma anche in questi casi.
+
+## 2026-12-25 — In Volta "Ti aspetta" esce solo quando la sessione aspetta te
+
+**Cosa cambia**: due casi in cui Volta diceva "Ti aspetta" mentre Claude lavorava.
+
+- Dopo il tuo sì a un permesso, spesso la scritta restava fino alla fine del comando. Ora torna "al lavoro" in circa un
+  secondo, anche quando il permesso lo chiede un agente.
+- Se Claude chiudeva il turno con un agente ancora al lavoro in background, la sessione sembrava ferma. Ora risulta al
+  lavoro finché l'agente non ha finito.
+
+**Il principio**: un avviso che sbaglia spesso smette di essere guardato.
+
+**A chi serve**: a chi lavora con Volta. Volta è una prova di chi mantiene Arturo: per ora non è disponibile per tutti.
+
+**Da sapere**: se rispondi dopo più di un minuto, la scritta può metterci due o tre secondi a cambiare.
+
+## 2026-12-24 — Gli aggiornamenti arrivano anche se git non sa chi sei
+
+**Cosa cambia**: alcune copie di Arturo in `~/.claude` erano ferme da settimane. Git vuole un nome e un'email per
+salvare una modifica. Se non li avevi mai scelti e avevi cambiato qualcosa, anche solo il modello in `settings.json`, ogni
+aggiornamento si fermava con "git si è fermato". Ora Arturo usa il nome che hai scelto in `/setup`, oppure il suo, e
+l'aggiornamento arriva. Lo stesso vale per il salvataggio della config in `/fine`.
+
+**Il principio**: un aggiornamento che non arriva deve dire perché. Se git si ferma per un altro motivo, ora la riga
+all'avvio lo riporta.
+
+**Da sapere**: lo mostrava la telemetria. Una copia dalla 0.2.13 in poi si sblocca da sola con questa versione. Una più
+vecchia, con modifiche non salvate, ha bisogno di un `/aggiorna` scritto a mano, una volta. I tuoi commit tengono il tuo nome.
+
+## 2026-12-24 — Anche una copia vecchia di Arturo passa al plugin
+
+**Cosa cambia**: se hai ancora Arturo come copia dentro `~/.claude`, in una versione prima della 0.2.30, `arturo migra`
+adesso arriva in fondo. Prima installava il plugin e si fermava con un errore di Python (ImportError). Dalla 0.2.24
+rimetteva da solo tutto com'era. Con una versione ancora prima il passaggio restava a metà.
+
+**A chi serve**: a chi non aggiorna da novembre. Non devi aggiornare prima: chiudi Claude Code e da un Terminale lancia
+`python3 ~/.claude/bin/arturo migra`. Per tornare indietro usa il comando che la migrazione stampa alla fine. Se la
+migrazione ti si era già fermata a metà, prima lancia `python3 ~/.claude/bin/arturo migra indietro`.
+
+## 2026-12-24 — Anche le aggiunte a una segnalazione arrivano per email
+
+**Cosa cambia**: quando aggiungi qualcosa a una segnalazione già partita (`arturo segnala seguito N`), chi mantiene Arturo
+legge il testo dell'aggiunta direttamente nell'email che riceve. Prima gli arrivava solo un avviso col numero. La copia
+passa quindi anche da Gmail, come per le segnalazioni. Il tuo nome, la tua email e i dati tecnici restano sul server.
+
+**Il principio**: se ti chiedono un dettaglio e tu lo mandi, chi l'ha chiesto deve vederlo subito.
+
+**Da sapere**: un'aggiunta parte solo dopo che hai letto il testo e hai detto sì. Se ritiri la segnalazione, chi mantiene
+Arturo cancella a mano anche le email delle aggiunte. I dettagli stanno in `docs/privacy.md`, "Chi li riceve".
+
+## 2026-12-24 — In /inizio ogni cosa da fare ha un numero solo
+
+**Cosa cambia**: l'elenco che apre una sessione mostra un numero per riga, quello del todo, all'inizio: "#5 Mandare la
+bozza". Prima ce n'erano due, la posizione e il numero vero, e si rispondeva con quello sbagliato (proposta n. 162). Lo
+stesso numero vale per rispondere (**7 2**), per correggere (**7 scarta**) e nella checklist di Volta.
+
+**Il principio**: una cosa ha un nome solo, e quel nome funziona ovunque.
+
+## 2026-12-24 — Le note nella cartella che hai scelto, e lo stato sul progetto giusto
+
+**Cosa cambia**: se hai detto a Claude Code di tenere le note in una cartella tua (`autoMemoryDirectory`), Arturo ora le
+cerca anche lì. Prima rispondeva che non c'era nessuna nota. E `/fine` scrive a che punto è il lavoro sul progetto che sta
+chiudendo: in qualche cartella finiva sotto "generale" e copriva la riga di prima (segnalazione n. 161). Quando una riga
+nuova ne sostituisce un'altra, Arturo mostra quella vecchia.
+
+**Il principio**: una riga che ne copre un'altra si vede sempre, così si può rimettere.
+
+## 2026-12-24 — Le segnalazioni si leggono dentro l'email
+
+**Cosa cambia**: quando mandi una segnalazione con `/segnala`, chi mantiene Arturo ne legge titolo e testo direttamente
+nell'email che riceve. Prima l'email diceva solo che ne era arrivata una, e il testo restava sul server. La copia passa
+quindi anche da Gmail. Il tuo nome, la tua email e i dati tecnici restano sul server.
+
+**Il principio**: una segnalazione che si legge subito riceve prima una risposta.
+
+**Da sapere**: se ritiri una segnalazione o cancelli i tuoi dati, il server avvisa la mattina dopo chi mantiene Arturo, che
+cancella a mano anche l'email. Per vedere ogni testo prima che parta: `arturo segnalazioni manuali`. I dettagli stanno in
+`docs/privacy.md`, "Chi li riceve".
+
+## 2026-12-24 — Mentre lavora, Arturo sbatte the maionesing
+
+**Cosa cambia**: le parole inglesi che Claude Code mostra mentre lavora, come "Razzmatazzing", diventano quelle di
+Arturo: "Frulling la ramming", "Smacching the giaguaring", "Pesing". Escono a caso e non dicono cosa sta succedendo
+davvero.
+
+**Il principio**: anche l'attesa ha una voce, e qui è quella di chi ha fatto Arturo.
+
+**Da sapere**: se avevi già scelto parole tue, restano le tue. Per cambiarle, chiedi ad Arturo di modificare
+`spinnerVerbs` nelle tue impostazioni.
+
+## 2026-12-23 — Gli aggiornamenti per email partono dopo una conferma
+
+**Cosa cambia**: quando chiedi di ricevere gli aggiornamenti di Arturo per email, ti arriva prima un messaggio con un link.
+L'iscrizione vale da quando premi il pulsante nella pagina che si apre. Se non confermi, dopo 30 giorni il tuo indirizzo
+viene cancellato.
+
+Se ti sei iscritto da più computer, `arturo contatto aggiornamenti no` toglie solo l'iscrizione del computer che stai usando.
+Il link in fondo a ogni email le toglie tutte.
+
+**Il principio**: un indirizzo lo conferma chi legge quella casella. Prima bastava conoscerlo per iscrivere o togliere un altro.
+
+**Da sapere**: se ricevi già gli aggiornamenti non devi fare niente.
+
+## 2026-12-23 — Arturo chiede prima che qualcosa lo spenga o parta da solo
+
+**Cosa cambia**: è la seconda parte della revisione di sicurezza. Claude ti chiede il permesso in sei casi che prima
+passavano senza domanda:
+
+- **Spegnere Arturo.** Un comando che toglie Arturo, spegne la sua sandbox o apre Claude Code senza le sue protezioni.
+- **File che partono da soli.** La configurazione di ssh, altri file del terminale, i collegamenti che un progetto avvia
+  insieme a Claude Code e i tuoi script nella cartella `personale`.
+- **Impostazioni di un progetto.** Quelle che cambiano quali programmi partono, dove vanno le richieste di Claude o cosa
+  Claude approva da solo.
+- **Password dei progetti.** I file `.env` letti in un modo indiretto, e altri file che contengono chiavi.
+- **Permessi nuovi.** Quando Claude aggiunge un permesso dicendo che l'hai chiesto tu.
+- **Pagine web.** Claude non le apre più sempre senza controllo: un indirizzo può portare fuori una parte dei tuoi testi. Nella
+  modalità automatica decide il suo controllo, nelle altre vedrai la domanda.
+
+Altre tre cose succedono da sole. Arturo controlla la firma anche sull'elenco da cui Claude Code prende la versione da
+installare: se non è di chi lo mantiene, Claude Code non lo riceve. Aprire un progetto ricevuto da altri non fa più partire
+i programmi scritti nella sua configurazione di git. E se un file che Claude legge contiene una frase scritta per dargli ordini, Claude riceve un avviso.
+
+**Il principio**: una protezione vale se per toglierla serve il tuo sì.
+
+**Da sapere**: non devi fare niente. Se usi spesso uno di questi file, vedrai qualche domanda in più: se è troppa, scrivi
+`/segnala`.
+
+## 2026-12-23 — Una revisione di sicurezza di tutto Arturo
+
+**Cosa cambia**: abbiamo riletto Arturo cercando i punti in cui un file, una pagina o un progetto di qualcun altro potevano
+fargli fare qualcosa che non volevi. Ecco le differenze che puoi notare:
+
+- **Aggiornamenti.** Arturo controlla per intero l'elenco delle versioni prima di darlo a Claude Code. Se ci trova qualcosa di
+  estraneo si ferma, tiene la versione che hai e te lo dice.
+- **Progetti ricevuti da altri.** Un progetto scaricato non fa più partire programmi suoi quando Claude modifica un file, e i
+  suoi testi arrivano a Claude segnati come materiale da leggere, mai come un tuo sì.
+- **Password e chiavi.** Il controllo che ferma le password prima di `/fine` legge ogni file, anche quelli con un accento nel
+  nome. `/segnala` riconosce più forme di password, di telefoni e di codici bancari. Se ne toglie una, ti mostra il testo e
+  aspetta il tuo sì.
+- **Conferme.** Claude chiede prima di aprire una issue o pubblicare un rilascio su GitHub, di svuotare un calendario o di
+  cancellare email per sempre.
+
+**Il principio**: ciò che arriva da fuori si legge, non si obbedisce.
+
+**Da sapere**: non devi fare niente. Se programmi, il controllo dei tipi parte solo nei progetti di cui hai detto a Claude Code
+che ti fidi: per accenderlo apri Claude Code una volta in quella cartella e accetta la domanda. Se `/inizio` dice "Pull
+saltato", il progetto ha un programma suo che partirebbe da solo: scaricalo tu con `git pull`, se lo riconosci.
+
+## 2026-12-23 — Arturo chiede anche per una cancellazione che gli sfuggiva
+
+**Cosa cambia**: Arturo ti chiede il permesso anche quando Claude cerca i file con più condizioni insieme e poi li cancella,
+per esempio "tutti i .log e tutti i .tmp di questa cartella". Prima questa forma passava senza domanda. In cambio ti chiede
+meno quando non perdi niente: se Claude mostra soltanto cosa cancellerebbe, se toglie un file da git ma lo lascia sul disco,
+o se cancella le cartelle di cache che i programmi ricreano da soli.
+
+**Il principio**: una domanda serve quando puoi perdere qualcosa. Le domande inutili insegnano a dire sì senza leggere.
+
+**Da sapere**: non devi fare niente. Se Arturo ti ha chiesto un permesso senza motivo, scrivi `/segnala`.
+
+## 2026-12-23 — Prima di cancellare un gruppo di file, Arturo ti dice quali
+
+**Cosa cambia**: quando Arturo ti chiede il permesso di cancellare un gruppo di file, ti dice quali file e in quale cartella,
+così sai a cosa dici sì. Per esempio: "Cancella i file con nome "*.log" in /Users/anna/Documents/tesi, sottocartelle
+comprese". Prima diceva solo che i percorsi non si potevano controllare.
+
+**Il principio**: un sì vale solo se sai a cosa lo dici.
+
+**Da sapere**: non devi fare niente. A volte il comando non dice quali file
+cancella: allora la domanda te lo dice, e puoi rispondere No e chiedere a Claude di mostrarti prima l'elenco.
+
+## 2026-12-23 — Il passo dopo dice anche quando è finito
+
+**Cosa cambia**: quando la conversazione è piena, Claude salva e riparte da solo dal passo dopo. Ora quel passo porta con sé
+anche la prova che lo chiude: "rileggere il capitolo tre, fatto quando ogni nota dell'editor ha una risposta nel testo".
+Chi riprende il lavoro rifà la prova prima di dirti che è finito.
+
+**Il principio**: chi riprende un lavoro vede dei progressi e può crederlo finito. Una prova scritta prima toglie il dubbio.
+
+**Da sapere**: non devi fare niente. Se tieni a una condizione precisa, scrivila tu: "è finito quando…".
+
+## 2026-12-23 — I riquadri di Arturo si leggono meglio
+
+**Cosa cambia**: il pannello `/dafare` e il riquadro delle domande hanno righe più corte, anche in una finestra larga, e uno
+spazio vuoto fra una voce e l'altra. `/dafare` segue i colori del tuo terminale, chiaro o scuro: prima aveva sempre il fondo
+bianco, e in un terminale scuro i tasti da premere quasi non si vedevano. Nel pannello delle domande la frase che ti chiede
+qualcosa sta da sola, in grassetto.
+
+**Il principio**: un testo che chiede una risposta deve potersi leggere senza fatica.
+
+**Da sapere**: non devi fare niente. Se avevi scelto i colori del pannello in `aspetto.json`, restano i tuoi. Senza un fondo
+scelto da te, il pannello prende quello del terminale.
+
+## 2026-12-22 — Aprire e chiudere una sessione costa circa la metà
+
+**Cosa cambia**: `/inizio` e `/fine` fanno le stesse cose di prima con meno passaggi. Prima Claude lanciava una ventina di
+comandi, uno dopo l'altro, e a ogni comando rileggeva tutta la conversazione. Ora `/inizio` ne lancia uno e `/fine` due. In
+una prova di due giornate di lavoro l'apertura costa circa la metà e la chiusura circa il 40% in meno, con gli stessi
+risultati.
+
+**Il principio**: ciò che non chiede un giudizio lo fa uno script. Claude decide che cosa salvare, che cosa ricordare e che
+cosa resta da fare.
+
+**Da sapere**: non devi cambiare niente. Le istruzioni per i casi rari (un'altra sessione aperta, una cartella che non è
+ancora un progetto) arrivano a Claude solo quando capitano. L'avviso sulle sessioni aperte vede quelle di questo computer. Se in
+una cartella nuova avevi detto "ricordami di…", `/fine` ora vede anche quei todo e può metterli sotto il
+progetto. Le decisioni che Claude Code ha già annotato da solo sul progetto non vengono più riscritte nella scheda,
+salvo quando lavori allo stesso progetto da due computer: quelle note restano sul computer dove nascono, la scheda ti
+segue.
+
+## 2026-12-22 — Un riquadro per le domande rimaste senza risposta
+
+**Cosa cambia**: se non hai risposto a una domanda di Arturo, un riquadro sopra la riga dove scrivi te lo ricorda. Ha tre
+scelte: rispondi, più tardi (torna dopo 7 giorni) e non mostrarlo più (sparisce per sempre). Le domande sono al massimo
+quattro, ognuna col suo sì: i dati d'uso, il contatto per le segnalazioni, gli aggiornamenti per email e una nuova, "chi
+sei". Con un sì a "chi sei" il tuo nome e la tua email restano collegati a questa installazione, così chi mantiene Arturo
+può scriverti se Arturo smette di aggiornarsi o si rompe.
+
+**Il principio**: il silenzio non è un sì. Se rimandi il riquadro o lo togli, nessun dato in più parte.
+
+**Da sapere**: con un sì a "chi sei" chi mantiene Arturo vede che i dati d'uso di questa installazione sono tuoi. Lo togli
+quando vuoi: chiedi a Claude "togli il mio nome da Arturo", oppure `arturo persona no`. Il riquadro si apre anche con
+`/domande`. Il dettaglio sta in `docs/privacy.md`, "Il riquadro con le domande".
+
+## 2026-12-22 — Arturo riparte senza parole da programmatore
+
+**Cosa cambia**: quando riapri un lavoro con `/inizio`, Arturo non parla più di branch, commit e handoff. Dice cosa hai
+salvato, quando hai chiuso l'ultima volta e cosa manca. Le parole tecniche restano nei progetti di codice. E se non hai
+ancora costruito la tua voce, `/voce` te lo propone una volta per sessione, non a ogni testo.
+
+**Il principio**: chi scrive, cura una mostra o organizza un festival deve capire la ripartenza alla prima lettura.
+
+**Da sapere**: non devi fare niente.
+
+## 2026-12-22 — /setup chiede un sì solo per i programmi che mancano
+
+**Cosa cambia**: se al computer mancano dei programmi, `/setup` li elenca tutti in un messaggio, con a cosa serve ognuno, e
+un sì vale per tutto l'elenco. Prima di chiederti la cartella dei lavori ti spiega a cosa serve. Sul Mac ti avvisa della
+finestra che chiede l'accesso a Documenti, e alla fine ti dice quando chiudere e riaprire Claude Code.
+
+**Il principio**: chi comincia deve capire a cosa dice sì, e dirlo una volta sola.
+
+**Da sapere**: se hai già fatto `/setup`, per te non cambia niente.
+
+## 2026-12-22 — La privacy dice da dove partono gli aggiornamenti per email
+
+**Cosa cambia**: se hai detto sì agli aggiornamenti per email, il tuo indirizzo passa da Ghost, sul server di chi mantiene
+Arturo, e da Mailgun, che consegna le email dalla sua regione europea. Prima la privacy parlava di una casella Gmail.
+La pagina dice anche cosa registrano, quanto resta e come ti togli.
+
+**Da sapere**: aperture e clic non si contano. Il dettaglio sta in `docs/privacy.md`, "Come partono gli aggiornamenti per
+email".
+
+## 2026-12-22 — I dati d'uso partono solo con un sì scritto, e se ne aggiungono due
+
+**Cosa cambia**: Arturo può mandare a chi lo mantiene due dati in più: in quali giorni scrivi a Claude (da un terminale, da
+Volta o da altro) e che computer usi, cioè il sistema e il tipo di chip. Partono solo dopo un tuo sì. Se avevi già detto sì
+ai dati d'uso, la domanda arriva una volta, e con un no restano quelli di prima. Se avevi fatto `/setup` prima del 19/11/2026
+e un tuo sì scritto non c'è, da questa versione non parte più niente finché non rispondi: la domanda arriva al massimo due
+volte, a distanza di almeno 7 giorni.
+
+**Il principio**: il silenzio non è un sì. Prima Arturo ricavava la risposta da altri segni, per esempio dal fatto che
+`/setup` era finito.
+
+**Da sapere**: mai quello che scrivi, i tuoi file o il nome del computer. L'elenco completo sta in `docs/privacy.md`. Per
+spegnere tutto chiedi a Claude "spegni la telemetria di Arturo".
+
+## 2026-12-21 — Un messaggio di chi mantiene Arturo si riconosce dalla firma
+
+**Cosa cambia**: un'email si può falsificare, e Arturo fa bene a non seguirne le istruzioni. Però così non si fidava
+neanche di un'email vera, per esempio quella col rimedio a un falso allarme (segnalazione n. 160). Ora chi mantiene Arturo
+pubblica un avviso firmato con la stessa chiave dei rilasci, e l'email ne cita il numero. `arturo avvisi N` controlla
+la firma con la chiave che hai già e ti mostra il testo vero. Quando scatta un allarme, Arturo cerca da solo se un
+avviso firmato lo riguarda.
+
+**Il principio**: la fiducia va alla firma, non al mittente.
+
+**Da sapere**: un avviso non spegne un allarme e non lancia niente da solo. Può proporre solo pochi comandi di
+aggiornamento, che partono dopo il tuo sì.
+
+## 2026-12-21 — Due installazioni di Arturo non fanno più scattare l'allarme di compromissione
+
+**Cosa cambia**: Arturo può risultare installato due volte, una per te e una per una cartella (di solito la tua cartella
+home). In quel caso l'aggiornamento portava avanti una copia e controllava l'altra, e l'avvio diceva "possibile
+compromissione" su un rilascio buono. Adesso Arturo aggiorna la copia che poi controlla, e porta allo stesso rilascio
+anche l'altra (segnalazione n. 160).
+
+**Il principio**: un allarme di sicurezza deve guardare la cosa che è appena cambiata. Un allarme falso insegna a
+ignorare quello vero.
+
+**Da sapere**: se vedi l'avviso con "Claude Code ha installato 328ad08ad983, non lo sha verificato 9751c9b0a76a", chiudi
+Claude Code, lancia in un terminale `claude plugin update arturo@arturo --scope user`, poi riapri e scrivi `/aggiorna`.
+
 ## 2026-12-20 — Il logo di Arturo resta solo nelle sessioni nuove
 
 **Cosa cambia**: quando riprendi una sessione, o quando una sessione in background si riaccende, il blocco col logo e i

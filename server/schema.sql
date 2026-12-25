@@ -77,5 +77,48 @@ CREATE TABLE IF NOT EXISTS iscritti (
   codice_hash TEXT NOT NULL UNIQUE
 );
 
+-- La conferma per email di un iscritto (23/12/2026, #7780). Vale per l'indirizzo, non per il codice di chi l'ha scritto. Una richiesta
+-- senza risposta dura 30 giorni e tiene il posto anche se l'iscrizione se ne va: togliersi e rimettersi non fa partire altre email.
+CREATE TABLE IF NOT EXISTS conferme (
+  email_hash TEXT PRIMARY KEY,    -- l'impronta dell'indirizzo in minuscolo, mai l'indirizzo
+  chiesta TEXT NOT NULL,          -- il giorno in cui è partita la richiesta
+  gettone_hash TEXT NOT NULL UNIQUE,
+  confermata TEXT NOT NULL DEFAULT ''  -- il giorno della conferma, vuoto finché manca
+);
+
+-- Il nome e l'email che la persona lega alla sua installazione con `arturo persona si` (22/12/2026, #7749). È la sola tabella
+-- che unisce un indirizzo agli eventi d'uso, e ci entra solo chi ha detto sì a quel testo. La riga se ne va quando la persona la
+-- toglie, con `dimentica`, o con l'ultimo evento dell'installazione, dopo 12 mesi.
+CREATE TABLE IF NOT EXISTS persone (
+  installazione TEXT PRIMARY KEY, -- lo stesso id di eventi
+  giorno TEXT NOT NULL,           -- il giorno del consenso, mai l'ora
+  consenso INTEGER NOT NULL,      -- la versione del testo a cui la persona ha detto sì (bin/persona.py)
+  nome TEXT NOT NULL DEFAULT '',
+  email TEXT NOT NULL
+);
+
+-- Le installazioni viste dal server in almeno due giorni diversi (23/12/2026): la scrive il Worker prima delle statistiche, che
+-- contano solo queste. Si ricava da eventi e non contiene altro che l'id. `dimentica` toglie la riga, la pulizia svuota la tabella.
+CREATE TABLE IF NOT EXISTS viste (
+  installazione TEXT PRIMARY KEY  -- lo stesso id di eventi
+);
+
+-- I giorni d'uso di Volta (22/12/2026, #7503): una riga per installazione e giorno, e un secondo invio la riscrive. L'id è di
+-- Volta, non quello di Arturo: le due tabelle non si uniscono mai, e Volta non entra nei numeri di Arturo.
+CREATE TABLE IF NOT EXISTS volta_giorni (
+  installazione TEXT NOT NULL,    -- id casuale creato da Volta dopo il sì, diverso da quello di Arturo
+  giorno TEXT NOT NULL,           -- il giorno d'uso sul computer della persona, mai l'ora
+  ricevuto_giorno TEXT NOT NULL,  -- il primo giorno in cui il server l'ha ricevuto
+  consenso INTEGER NOT NULL,      -- la versione del testo a cui la persona ha detto sì
+  app TEXT NOT NULL,
+  mod INTEGER NOT NULL,
+  sistema TEXT NOT NULL,
+  arturo TEXT NOT NULL,           -- no, manda, tace, non-so
+  gesti TEXT NOT NULL,            -- in fasce: 0, 1-5, 6-20, 21+
+  funzioni TEXT NOT NULL DEFAULT '',  -- nomi dell'elenco chiuso, separati da virgole
+  PRIMARY KEY (installazione, giorno)
+);
+CREATE INDEX IF NOT EXISTS volta_giorni_giorno ON volta_giorni (giorno);
+
 -- Lancillotto è dismesso dal 14/11/2026 (#5617): il Worker non crea né legge più eventi_lancillotto, e la tabella
 -- è stata cancellata dal database remoto lo stesso giorno.

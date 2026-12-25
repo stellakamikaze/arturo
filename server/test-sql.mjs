@@ -5,19 +5,23 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { archivio } from "./archivio.js";
+import * as moduloArchivio from "./archivio.js";
 import { recapSettimana } from "./recap.js";
 import { settimanale, giornaliero, programmato, pulizia, gestisci, avvisoTelegram, testoUso, testoMigliorare, testoRiepilogo } from "./logica.js";
 
+const { archivio } = moduloArchivio;
+
+// Una query oltre 100.000 byte D1 la rifiuta (developers.cloudflare.com/d1/platform/limits): il banco fa lo stesso.
 function d1(sql = readFileSync(new URL("./schema.sql", import.meta.url), "utf8")) {
   const db = new DatabaseSync(":memory:");
   db.exec(sql);
+  const corta = (sql) => { if (Buffer.byteLength(sql) > 100000) throw new Error("D1_ERROR: statement too long: SQLITE_TOOBIG"); return sql; };
   const preparata = (sql, valori = []) => ({
     bind: (...v) => preparata(sql, v),
     // D1 restituisce oggetti normali, node:sqlite oggetti senza prototipo: si copiano.
-    all: async () => ({ results: db.prepare(sql).all(...valori).map((r) => ({ ...r })) }),
-    first: async () => { const r = db.prepare(sql).get(...valori); return r ? { ...r } : null; },
-    run: async () => db.prepare(sql).run(...valori),
+    all: async () => ({ results: db.prepare(corta(sql)).all(...valori).map((r) => ({ ...r })) }),
+    first: async () => { const r = db.prepare(corta(sql)).get(...valori); return r ? { ...r } : null; },
+    run: async () => db.prepare(corta(sql)).run(...valori),
   });
   return { prepare: (sql) => preparata(sql), batch: async (lista) => { for (const p of lista) await p.run(); }, db };
 }
@@ -228,10 +232,43 @@ const casi = {
     assert.ok(testo.includes("clone, ultimo esito bloccato-modifiche"), `Q23 il riepilogo non dice perché è ferma: ${testo}`);
   },
   // Installazione nuova: vera solo finché dall'id non è arrivato niente (l'avviso Telegram parte una volta).
+  // Chi si aggiorna da solo e apre ogni 3 giorni è indietro di poco e non è fermo (22/12/2026, #6849): niente avviso. Dopo
+  // fermaAutomaticoGiorni senza installare, sì.
+  async Q27() {
+    const righe = [
+      ["2026-12-17", "anna0000", "sessione", "plugin", "v0.2.40"], ["2026-12-18", "anna0000", "sessione", "plugin", "v0.2.41"],
+      ["2026-12-18", "bice0000", "sessione", "plugin", "v0.2.41"], ["2026-12-19", "bice0000", "sessione", "plugin", "v0.2.41"],
+      ["2026-12-16", "sola0000", "aggiorna", "automatico", "v0.2.32"],
+      ["2026-12-18", "sola0000", "sessione", "plugin", "v0.2.40"], ["2026-12-21", "sola0000", "sessione", "plugin", "v0.2.40"],
+    ];
+    assert.deepEqual(await (await con(righe)).indietro("2026-12-21"), [], "Q27 chi si aggiorna da solo risulta fermo");
+    const dopo = await con([...righe, ["2027-01-02", "sola0000", "sessione", "plugin", "v0.2.40"]]);
+    assert.deepEqual((await dopo.indietro("2027-01-02")).map((x) => x.installazione), ["sola0000"], "Q27 un fermo vero dopo un automatico non si vede");
+  },
+  // Una macchina di chi mantiene Arturo (INSTALLAZIONI_INTERNE) resta fra le ferme, ed è segnata (22/12/2026, #7382).
+  async Q28() {
+    const a = archivio(d1(), { interne: ["faaa0000"] });
+    for (const [giorno, installazione, versione] of [["2026-12-12", "anna0000", "v0.2.33"], ["2026-12-13", "anna0000", "v0.2.33"],
+      ["2026-12-12", "bice0000", "v0.2.33"], ["2026-12-13", "bice0000", "v0.2.33"], ["2026-12-10", "faaa0000", "v0.2.32"],
+      ["2026-12-11", "faaa0000", "v0.2.32"], ["2026-12-10", "altr0000", "v0.2.32"], ["2026-12-11", "altr0000", "v0.2.32"]])
+      await a.scriviEventi([{ giorno, installazione, versione, sistema: "Darwin", evento: "sessione", valore: "plugin" }], `${giorno}T10:00:00Z`);
+    const fuori = await a.indietro("2026-12-21", 30);
+    assert.deepEqual(fuori.map((x) => [x.installazione, x.interna === true]).sort(), [["altr0000", false], ["faaa0000", true]],
+      "Q28 una macchina interna ferma non è segnata, o lo è una esterna");
+  },
   async Q06() {
     const a = await con([["2026-10-12", "aaaaaaaa", "sessione"]]);
     assert.equal(await a.installazioneNuova("aaaaaaaa"), false, "Q06 un'installazione già vista risulta nuova");
     assert.equal(await a.installazioneNuova("bbbbbbbb"), true, "Q06 un'installazione mai vista non risulta nuova");
+    // Vista in più giorni: conta il giorno di arrivo, che il client non sceglie, e legge dall'indice.
+    const base = d1();
+    const p = archivio(base);
+    const arriva = (giorno, ricevuto) => p.scriviEventi([{ giorno, installazione: "cccccccc", versione: "v1", sistema: "Darwin", evento: "sessione", valore: "" }], `${ricevuto}T10:00:00Z`);
+    await arriva("2026-10-01", "2026-10-12");
+    await arriva("2026-10-12", "2026-10-12");
+    assert.equal(await p.vistaInPiuGiorni("cccccccc"), false, "Q06 bastano due giorni dichiarati dal client");
+    await arriva("2026-10-12", "2026-10-13");
+    assert.deepEqual([await p.vistaInPiuGiorni("cccccccc"), await p.vistaInPiuGiorni("dddddddd")], [true, false], "Q06 vista in due giorni di arrivo");
   },
   // Il riepilogo del lunedì sulle query vere: conta il lunedì della settimana prima, non il lunedì di oggi (24/10/2026).
   async Q14() {
@@ -362,7 +399,7 @@ const casi = {
     await a.primaVolta(AL, `rotta:${io}`);
     await a.primaVolta("sempre", `setup-fine:${altro}`);
     await a.incrementa(AL, "eventi", 3);
-    assert.deepEqual(await a.dimentica(io, AL), { eventi: 2, segnalazioni: [mia] }, "Q25 dimentica non conta i dati dell'id");
+    assert.deepEqual(await a.dimentica(io, AL), { eventi: 2, segnalazioni: [mia], volta: 0 }, "Q25 dimentica non conta i dati dell'id");
     const conta = async (sql, ...v) => (await db.prepare(sql).bind(...v).first()).n;
     assert.equal(await conta("SELECT COUNT(*) AS n FROM eventi WHERE installazione = ?", io), 0, "Q25 restano eventi");
     assert.equal(await conta("SELECT COUNT(*) AS n FROM segnalazioni WHERE installazione = ?", io), 0, "Q25 restano segnalazioni");
@@ -371,6 +408,25 @@ const casi = {
     assert.equal(await conta("SELECT COUNT(*) AS n FROM segnalazioni WHERE installazione = ?", altro), 1, "Q25 via la segnalazione di un altro");
     assert.equal(await conta("SELECT COUNT(*) AS n FROM contatori WHERE chiave = ? OR chiave = 'eventi'", `setup-fine:${altro}`), 2,
       "Q25 via i contatori di un altro o i totali del giorno");
+  },
+  // dimentica() toglie solo i contatori con l'id, in ogni giorno (23/12/2026): "download" ha la forma di un id, e azzerava
+  // "sito:download". Ogni contatore che logica.js compone con un id di installazione sta nell'elenco.
+  async Q29() {
+    const db = d1();
+    const a = archivio(db);
+    const io = "aaaaaaaa-1111";
+    await a.incrementa("2026-10-12", "sito:download", 7);
+    await a.incrementa(AL, "sito:download", 3);
+    for (const c of ["rotta", "setup-fine", "segnala", "indietro"]) for (const giorno of ["2026-10-12", AL]) await a.incrementa(giorno, `${c}:${io}`);
+    const resto = async () => (await db.prepare("SELECT giorno || ' ' || chiave || ' ' || n AS k FROM contatori ORDER BY 1").all()).results.map((r) => r.k);
+    await a.dimentica("download", AL);
+    assert.ok((await resto()).includes("2026-10-12 sito:download 7"), "Q29 l'id inventato \"download\" azzera i download del sito");
+    await a.dimentica(io, AL);
+    assert.deepEqual(await resto(), ["2026-10-12 sito:download 7", `${AL} sito:download 3`], "Q29 restano contatori con l'id, o se ne va un altro");
+    const logica = readFileSync(new URL("./logica.js", import.meta.url), "utf8");
+    const conId = [...logica.matchAll(/`([a-z-]+):\$\{(?:[a-z]+\.installazione|installazione|inst)\}`/g)].map((m) => m[1]);
+    assert.ok(conId.length >= 4, "Q29 non trova i contatori con l'id in logica.js");
+    assert.deepEqual(conId.filter((c) => !moduloArchivio.CONTATORI_CON_ID.includes(c)), [], "Q29 un contatore con l'id non si cancella con dimentica");
   },
   // Lancillotto è dismesso dal 14/11/2026 (#5617). Il Worker non crea più la sua tabella e il riepilogo non la
   // legge. La tabella è cancellata da D1: una copia rimasta in un database vecchio non rompe la pulizia.
@@ -468,7 +524,8 @@ const casi = {
   async QC1() {
     const a = archivio(d1());
     const token = "t".repeat(40);
-    const opzioni = { archivio: a, posta: async () => {}, avviso: async () => {}, token, adesso: new Date("2026-11-04T10:00:00Z") };
+    const email = [];
+    const opzioni = { archivio: a, posta: async (m) => { email.push(m); }, avviso: async () => {}, token, aggiunteEmail: true, adesso: new Date("2026-11-04T10:00:00Z") };
     const r = await gestisci(new Request("https://arturo.example/v1/segnalazioni", { method: "POST", body: JSON.stringify(
       { tipo: "problema", titolo: "t", testo: "testo", origine: "avvio", pacchetto: { banchi: "ROSSO" },
         contatto: { nome: "Persona Prova", email: "prova@example.com" } }) }), opzioni);
@@ -481,6 +538,8 @@ const casi = {
     assert.deepEqual([letta.stato, letta.risposta], ["serve-info", "Su quale cartella?"], "QC1 la persona non legge la risposta");
     assert.equal((await persona(`/v1/contributi/${numero}/seguito`, { method: "POST", body: JSON.stringify({ testo: "Documenti" }) })).status, 201,
       "QC1 il seguito non si salva");
+    assert.match(email.at(-1).testo, /Documenti/, "QC1 l'aggiunta non arriva per email");
+    assert.doesNotMatch(email.at(-1).testo + email.at(-1).html, /Persona Prova|prova@example|ROSSO/, "QC1 l'email dell'aggiunta porta contatto o pacchetto");
     const intera = await a.segnalazione(numero);
     assert.deepEqual([intera.stato, JSON.parse(intera.seguiti).map((x) => x.testo), JSON.parse(intera.pacchetto), intera.origine],
       ["ricevuta", ["Documenti"], { banchi: "ROSSO" }, "avvio"], "QC1 seguito, pacchetto o origine non si leggono");
@@ -497,6 +556,8 @@ const casi = {
     const ritirata = await a.segnalazione(numero);
     assert.deepEqual([ritirata.titolo, ritirata.testo, ritirata.stato], ["(ritirata)", "", "ritirata"], "QC1 il ritiro lascia il testo");
     assert.deepEqual([ritirata.contatto_nome, ritirata.contatto_email], ["", ""], "QC1 il ritiro lascia il contatto");
+    // Dal 24/12/2026 l'email può portare il testo: il numero ritirato va fra le copie da togliere.
+    assert.ok((await a.copieDaTogliere()).includes(numero), "QC1 il ritiro non chiede di togliere la copia dalla casella");
     assert.deepEqual([ritirata.seguiti, ritirata.pacchetto, ritirata.installazione, ritirata.versione, ritirata.sistema, ritirata.origine,
       ritirata.versione_fix, ritirata.risposta], ["[]", "", "", "", "", "", "", ""], "QC1 il ritiro lascia aggiunte o dati tecnici");
   },
@@ -569,7 +630,7 @@ const casi = {
     const manda = (percorso, corpo) => gestisci(new Request(`https://arturo.example/v1/${percorso}`, { method: "POST", body: JSON.stringify(corpo) }), opzioni);
     for (const installazione of [io, "bbbbbbbb-1", io]) await manda("segnalazioni", { tipo: "problema", titolo: "t", testo: "x", installazione });
     email.length = 0;
-    assert.deepEqual(await (await manda("dimentica", { installazione: io })).json(), { eventi: 0, segnalazioni: 2 }, "QT4 dimentica non cancella");
+    assert.deepEqual(await (await manda("dimentica", { installazione: io })).json(), { eventi: 0, segnalazioni: 2, volta: 0 }, "QT4 dimentica non cancella");
     const mattina = { ...opzioni, adesso: new Date("2026-12-15T06:00:00Z") };
     await programmato(mattina);
     const copie = email.filter((m) => /Copie/.test(m.oggetto));
@@ -725,14 +786,156 @@ const casi = {
     assert.match(testo, /Versione sconosciuta[^\n]*\n {2}cccc3333 {2}sconosciuta, attiva il 2026-10-12/, "QU2 il riepilogo non mostra le sconosciute");
     assert.match(testo, /Installazioni che mandano gli eventi della memoria, le sole che contano qui: 1\./, "QU2 il riepilogo non dice su quante");
   },
+  // La conferma per email (23/12/2026, #7780): migrazione e schema uguali; nella tabella non c'è l'indirizzo; vale per l'indirizzo e
+  // non per il codice; un estraneo non la toglie e non la eredita; le richieste senza risposta se ne vanno con la loro iscrizione.
+  async QT7() {
+    const colonne = (x) => x.db.prepare("SELECT sql FROM sqlite_master WHERE name = 'conferme'").get().sql;
+    const vecchia = d1("SELECT 1");
+    vecchia.db.exec(readFileSync(new URL("./migrazioni/2026-12-23-conferme.sql", import.meta.url), "utf8"));
+    const base = d1();
+    assert.equal(colonne(vecchia), colonne(base), "QT7 la migrazione e schema.sql non danno la stessa tabella conferme");
+    const a = archivio(base);
+    const iscrivi = (email, codice_hash, giorno) => a.salvaIscritto({ nome: "", email, consenso: 2, codice_hash }, giorno);
+    const stato = async () => (await a.iscritti()).map((x) => [x.email, x.confermato, x.chiesta]);
+    const quante = async () => (await base.prepare("SELECT COUNT(*) AS n FROM conferme").first()).n;
+    assert.equal(await a.chiediConferma("nessuno@example.com", "g0", "2026-10-01"), false, "QT7 si chiede a chi non è iscritto");
+    await iscrivi("Vera@example.com", "h1", "2026-10-01");
+    assert.deepEqual(await stato(), [["Vera@example.com", false, ""]], "QT7 un iscritto nuovo è già confermato");
+    assert.equal(await a.chiediConferma("vera@example.com", "g1", "2026-10-01"), true, "QT7 la richiesta non si segna");
+    assert.equal(await a.chiediConferma("VERA@example.com", "g2", "2026-10-02"), false, "QT7 parte una seconda richiesta");
+    assert.ok(!/vera/i.test(JSON.stringify(await base.prepare("SELECT * FROM conferme").first())), "QT7 la tabella tiene l'indirizzo");
+    await a.annullaConferma("vera@example.com", "g2");
+    assert.equal(await quante(), 1, "QT7 un gettone sbagliato annulla la richiesta");
+    assert.equal(await a.conferma("g1", "2026-10-31", "2026-10-01"), false, "QT7 un link scaduto conferma");
+    assert.equal(await a.conferma("g2", "2026-10-02", "2026-09-02"), false, "QT7 un gettone sconosciuto conferma");
+    assert.equal(await a.conferma("g1", "2026-10-02", "2026-09-02"), true, "QT7 il link buono non conferma");
+    assert.equal(await a.conferma("g1", "2027-10-02", "2027-09-02"), true, "QT7 il secondo clic dice che il link non vale");
+    await iscrivi("vera@example.com", "estraneo", "2026-10-03");
+    await a.togliIscritto("estraneo");
+    assert.deepEqual(await stato(), [["Vera@example.com", true, "2026-10-01"]], "QT7 un estraneo toglie l'iscrizione o la conferma");
+    await a.annullaConferma("vera@example.com", "g1");
+    assert.equal(await quante(), 1, "QT7 si annulla una conferma già data");
+    await a.togliIscritto("h1");
+    await iscrivi("vera@example.com", "estraneo", "2026-10-04");
+    assert.deepEqual(await stato(), [["vera@example.com", false, ""]], "QT7 chi riscrive l'indirizzo eredita la conferma");
+    // Togliersi e rimettersi prima della risposta non fa partire un'altra email.
+    await a.chiediConferma("vera@example.com", "g3", "2026-10-04");
+    await a.togliIscritto("estraneo");
+    assert.equal(await a.conferma("g3", "2026-10-05", "2026-09-05"), false, "QT7 conferma un'iscrizione che non c'è più");
+    await iscrivi("vera@example.com", "estraneo", "2026-10-04");
+    assert.equal(await a.chiediConferma("vera@example.com", "g4", "2026-10-05"), false, "QT7 togliersi e rimettersi fa partire un'altra email");
+    // Un codice che cambia indirizzo lascia andare la conferma di quello di prima.
+    await iscrivi("prima@example.com", "h5", "2026-10-04");
+    await a.chiediConferma("prima@example.com", "g5", "2026-10-04");
+    await a.conferma("g5", "2026-10-04", "2026-09-04");
+    await iscrivi("dopo@example.com", "h5", "2026-10-05");
+    assert.equal(await quante(), 1, "QT7 resta la conferma di un indirizzo che non c'è più");
+    // Il sì ridato dopo la richiesta resta alla scadenza, quello di prima se ne va.
+    await a.chiediConferma("dopo@example.com", "g6", "2026-10-04");
+    await a.pulisciConferme("2026-10-03");
+    assert.equal(await quante(), 2, "QT7 la pulizia toglie una richiesta ancora buona");
+    await a.pulisciConferme("2026-10-04");
+    assert.deepEqual([await stato(), await quante()], [[["dopo@example.com", false, ""]], 0], "QT7 la pulizia delle richieste scadute è sbagliata");
+    await a.chiediConferma("dopo@example.com", "g7", "2026-10-05");
+    await a.conferma("g7", "2026-10-05", "2026-09-05");
+    await a.pulisciConferme("2027-10-05");
+    assert.deepEqual(await stato(), [["dopo@example.com", true, "2026-10-05"]], "QT7 la pulizia toglie chi ha confermato");
+    await a.togliEmail("DOPO@example.com");
+    assert.equal(await quante(), 0, "QT7 chi esce dal link dell'email lascia la conferma");
+  },
   async QM3() {
     const colonne = (x) => x.db.prepare("SELECT sql FROM sqlite_master WHERE name = 'iscritti'").get().sql;
     const vecchia = d1("SELECT 1");
     vecchia.db.exec(readFileSync(new URL("./migrazioni/2026-12-14-iscritti.sql", import.meta.url), "utf8"));
     assert.equal(colonne(vecchia), colonne(d1()), "QM3 la migrazione e schema.sql non danno la stessa tabella iscritti");
   },
+  // Il nome legato all'installazione (22/12/2026, #7749): migrazione e schema uguali; una riga per id; se ne va col ritiro,
+  // con `dimentica` e con l'ultimo evento, mai prima; nel riepilogo che va per email non c'è.
+  async QN1() {
+    const colonne = (x) => x.db.prepare("SELECT sql FROM sqlite_master WHERE name = 'persone'").get().sql;
+    const vecchia = d1("SELECT 1");
+    vecchia.db.exec(readFileSync(new URL("./migrazioni/2026-12-22-persone.sql", import.meta.url), "utf8"));
+    const base = d1();
+    assert.equal(colonne(vecchia), colonne(base), "QN1 la migrazione e schema.sql non danno la stessa tabella persone");
+    const a = archivio(base);
+    const persona = (installazione, email) => ({ installazione, email, nome: "Persona Prova", consenso: 3 });
+    const chi = async () => (await a.persone()).map((x) => x.email).sort();
+    await a.salvaPersona(persona("aaaaaaaa-1", "vecchia@example.com"), "2026-10-01");
+    await a.salvaPersona(persona("aaaaaaaa-1", "uno@example.com"), "2026-10-02");
+    await a.salvaPersona(persona("bbbbbbbb-2", "due@example.com"), "2026-10-02");
+    await a.salvaPersona(persona("cccccccc-3", "tre@example.com"), "2026-10-02");
+    assert.deepEqual(await chi(), ["due@example.com", "tre@example.com", "uno@example.com"], "QN1 un secondo invio non aggiorna la riga");
+    await a.scriviEventi([{ giorno: "2026-10-12", installazione: "aaaaaaaa-1", versione: "v0.2.47", sistema: "Darwin", evento: "sessione", valore: "" },
+      { giorno: "2026-10-12", installazione: "bbbbbbbb-2", versione: "v0.2.47", sistema: "Darwin", evento: "sessione", valore: "" }], "2026-10-12T10:00:00Z");
+    assert.ok(!JSON.stringify(await a.riepilogo("2026-10-06", "2026-10-13", { settimana: true })).includes("example.com"), "QN1 il riepilogo porta un'email");
+    await a.pulisci("2026-10-05");
+    assert.deepEqual(await chi(), ["due@example.com", "uno@example.com"], "QN1 la pulizia toglie chi ha eventi, o lascia chi non ne ha più");
+    await a.dimentica("aaaaaaaa-1", "2026-10-13");
+    assert.deepEqual(await chi(), ["due@example.com"], "QN1 dimentica lascia il nome");
+    await a.togliPersona("bbbbbbbb-2");
+    assert.deepEqual(await chi(), [], "QN1 il ritiro lascia il nome");
+    await a.incrementa("2026-10-12", "persona-ip:abc");
+    await a.dimenticaMittenti("2026-10-13");
+    assert.equal((await base.prepare("SELECT COUNT(*) AS n FROM contatori WHERE chiave LIKE 'persona-ip:%'").first()).n, 0, "QN1 l'impronta della rete resta oltre il giorno");
+  },
+  // Volta (22/12/2026, #7503): migrazione e schema uguali; un reinvio riscrive la riga; i numeri di Arturo restano identici
+  // prima e dopo l'arrivo dei giorni di Volta; `dimentica` e la pulizia dei 12 mesi la raggiungono.
+  async QW1() {
+    const colonne = (x) => x.db.prepare("SELECT sql FROM sqlite_master WHERE name LIKE 'volta_giorni%' ORDER BY name").all().map((r) => r.sql);
+    const vecchia = d1("SELECT 1");
+    vecchia.db.exec(readFileSync(new URL("./migrazioni/2026-12-22-volta.sql", import.meta.url), "utf8"));
+    const base = d1();
+    assert.deepEqual(colonne(vecchia), colonne(base), "QW1 la migrazione e schema.sql non danno la stessa tabella");
+    const a = archivio(base);
+    for (const g of ["2026-10-11", "2026-10-12"]) {
+      await a.scriviEventi([{ giorno: g, installazione: "aaaaaaaa-1", versione: "v0.2.47", sistema: "Darwin", evento: "comando", valore: "fine" }], `${g}T10:00:00Z`);
+    }
+    const numeri = async () => JSON.stringify([await a.uso("2026-09-13", AL, { settimane: 26 }), await a.quante(AL), await a.miglioramento(AL),
+      await a.riepilogo("2026-10-06", AL, { settimana: true }), await a.indietro(AL)]);
+    const prima = await numeri();
+    const giorno = (installazione, g, gesti = "1-5") => ({ installazione, giorno: g, consenso: 1, app: "0.1.20.1824", mod: 100, sistema: "Darwin",
+      arturo: "no", gesti, funzioni: "sessione" });
+    await a.scriviVolta(giorno("eeeeeeee-1", "2026-10-11"), "2026-10-12");
+    await a.scriviVolta(giorno("eeeeeeee-1", "2026-10-11", "21+"), "2026-10-13");
+    await a.scriviVolta(giorno("eeeeeeee-1", "2026-10-12"), "2026-10-13");
+    await a.scriviVolta(giorno("ffffffff-2", "2025-10-13"), "2026-10-13");
+    assert.equal(await numeri(), prima, "QW1 i giorni di Volta spostano i numeri di Arturo");
+    const righe = () => base.db.prepare("SELECT installazione, giorno, ricevuto_giorno, gesti FROM volta_giorni ORDER BY installazione, giorno").all().map((r) => Object.values(r).join(" "));
+    assert.deepEqual(await righe(), ["eeeeeeee-1 2026-10-11 2026-10-12 21+", "eeeeeeee-1 2026-10-12 2026-10-13 1-5", "ffffffff-2 2025-10-13 2026-10-13 1-5"],
+      "QW1 un reinvio raddoppia la riga o cambia il giorno di arrivo");
+    assert.deepEqual([await a.voltaNuova("eeeeeeee-1"), await a.voltaNuova("aaaaaaaa-1")], [false, true], "QW1 un id di Arturo vale per Volta");
+    await pulizia({ archivio: a, adesso: new Date(`${AL}T06:00:00Z`) });
+    assert.equal(righe().length, 2, "QW1 la pulizia dei 12 mesi non tocca Volta");
+    assert.equal((await a.dimentica("aaaaaaaa-1", AL)).volta, 0, "QW1 dimentica di Arturo conta righe di Volta");
+    assert.equal(righe().length, 2, "QW1 dimentica di Arturo cancella Volta");
+    const r = await gestisci(new Request("https://arturo.example/v1/dimentica", { method: "POST", body: JSON.stringify({ installazione: "eeeeeeee-1" }) }),
+      { archivio: a, posta: async () => {}, avviso: async () => { throw new Error("QW1 il campanello suona per Volta"); } });
+    assert.deepEqual([r.status, await r.json()], [200, { eventi: 0, segnalazioni: 0, volta: 2 }], "QW1 dimentica non risponde coi giorni di Volta");
+    assert.deepEqual(righe(), [], "QW1 dimentica lascia i giorni di Volta");
+  },
+  // I numeri di Volta: attive a 7 e 28 giorni, quarta settimana, con e senza Arturo. Fuori gli id visti un giorno solo e le
+  // macchine di chi la mantiene. Un gruppo sotto 5 non esce per nome, e nessun id esce mai.
+  async QW2() {
+    const a = archivio(d1(), { interne: "99999999" });
+    const manda = (installazione, giorni, altro = {}) => Promise.all(giorni.map((g) => a.scriviVolta({ installazione, giorno: g, consenso: 1,
+      app: "0.1.20.1824", mod: 99, sistema: "Darwin", arturo: "manda", gesti: "1-5", funzioni: "sessione", ...altro }, g)));
+    for (let i = 0; i < 5; i++) await manda(`aaaaaaa${i}-v`, ["2026-10-09", "2026-10-12"]);
+    await manda("bbbbbbbb-v", ["2026-09-20", "2026-10-01"], { arturo: "no", sistema: "Windows", funzioni: "coda,sessione", app: "0.1.20.924" });
+    await manda("cccccccc-v", ["2026-08-20", "2026-09-12"], { arturo: "tace" });            // viva alla quarta settimana, ferma da 31 giorni
+    await manda("dddddddd-v", ["2026-08-20", "2026-08-21"]);                                 // idonea, non viva
+    await manda("dddddddd-w", ["2026-10-12"], { arturo: "non-so", mod: 99999 });             // un giorno solo
+    await manda("99999999-v", ["2026-10-10", "2026-10-12"], { arturo: "no", mod: 100 });     // di chi la mantiene
+    const token = "t".repeat(40);
+    const r = await gestisci(new Request(`https://arturo.example/v1/volta/uso?al=${AL}`, { headers: { authorization: `Bearer ${token}` } }),
+      { archivio: a, posta: async () => {}, token });
+    const dati = await r.json();
+    assert.deepEqual(dati, { al: AL, attive7: 5, attive28: 6, quartaSettimana: { vive: 1, su: 2 }, ultima: { app: "0.1.20.1824", conApp: 5, mod: 99, conMod: 6 },
+      arturo: { no: 1, manda: 5, tace: 0, "non-so": 0 }, sistemi: [{ valore: "Darwin", n: 5 }, { valore: "altro", n: 1 }],
+      funzioni: [{ valore: "sessione", n: 6 }], funzioniPoche: 1, unGiornoSolo: 1, interne: 1 }, "QW2 i numeri di Volta non tornano");
+    assert.ok(!/-v|bbbbbbbb/.test(JSON.stringify(dati)), "QW2 esce un id");
+  },
   // Gli iscritti agli aggiornamenti (14/12/2026, #7547): stesso codice, riga aggiornata; due computer, una riga in elenco;
-  // chi si toglie sparisce da tutti e due; la pulizia e `dimentica` non li toccano.
+  // un codice toglie solo la sua (23/12/2026, #7780); la pulizia e `dimentica` non li toccano.
   async QT6() {
     const base = d1();
     const a = archivio(base);
@@ -747,7 +950,9 @@ const casi = {
     await a.togliIscritto("sconosciuto");
     assert.equal((await a.iscritti()).length, 2, "QT6 un codice sconosciuto cancella qualcuno");
     await a.togliIscritto("h1");
-    assert.deepEqual((await a.iscritti()).map((x) => x.email), ["due@example.com"], "QT6 chi si toglie resta iscritto dall'altro computer");
+    assert.deepEqual((await a.iscritti()).map((x) => x.email), ["UNO@example.com", "due@example.com"], "QT6 un codice toglie la riga di un altro");
+    await a.togliIscritto("h2");
+    assert.deepEqual((await a.iscritti()).map((x) => x.email), ["due@example.com"], "QT6 il codice non toglie la sua riga");
     assert.equal(await a.togliEmail("DUE@example.com"), 1, "QT6 togliEmail non trova l'indirizzo");
     assert.equal((await a.iscritti()).length, 0, "QT6 togliEmail non cancella");
     await a.incrementa("2026-10-12", "iscrivi-ip:abc");
@@ -788,6 +993,49 @@ const casi = {
     assert.deepEqual((await a.miglioramento(AL)).claude, [{ valore: "2.1.290", n: 2 }], "QV1 dopo una scrittura il filtro resta quello vecchio");
     assert.equal(letture, 2, "QV1 la scrittura non fa rileggere le installazioni viste");
   },
+  // Tremila installazioni con l'id lungo (23/12/2026): recap, riepilogo e cron passano, e ognuna conta. L'elenco nel testo delle
+  // query le portava oltre il limite di D1. dimentica() toglie la riga, e dopo la pulizia l'elenco si rifà da capo.
+  async QV3() {
+    const base = d1();
+    const id = (i) => `lunga-${i}-`.padEnd(64, "z");
+    const metti = base.db.prepare("INSERT INTO eventi (giorno, ricevuto_giorno, installazione, versione, sistema, evento, valore) VALUES (?, ?, ?, 'v0.2.47', 'Darwin', 'claude', '2.1.290')");
+    base.db.exec("BEGIN");
+    for (let i = 0; i < 3000; i++) for (const g of ["2026-10-10", "2026-10-12"]) metti.run(g, g, id(i));
+    metti.run("2026-10-12", "2026-10-12", "un-giorno-solo");
+    metti.run("2025-10-01", "2025-10-01", "scade-con-la-pulizia");
+    metti.run("2026-10-12", "2026-10-12", "scade-con-la-pulizia");
+    base.db.exec("COMMIT");
+    const a = archivio(base);
+    assert.deepEqual((await a.miglioramento(AL)).claude, [{ valore: "2.1.290", n: 3001 }], "QV3 le installazioni viste non contano tutte, o conta chi è stato visto un giorno solo");
+    const token = "t".repeat(40);
+    assert.equal((await gestisci(new Request("https://arturo.example/v1/riepilogo", { headers: { authorization: `Bearer ${token}` } }),
+      { archivio: archivio(base), posta: async () => {}, adesso: new Date(`${AL}T10:00:00Z`), token })).status, 200, "QV3 il riepilogo cade con tante installazioni");
+    const viste = () => base.db.prepare("SELECT COUNT(*) AS n FROM viste").get().n;
+    await a.dimentica(id(0), AL);
+    assert.equal(base.db.prepare("SELECT COUNT(*) AS n FROM viste WHERE installazione = ?").get(id(0)).n, 0, "QV3 dimentica lascia l'id fra le viste");
+    await programmato({ archivio: archivio(base), posta: async () => {}, adesso: new Date(`${AL}T06:00:00Z`) });
+    assert.equal(viste(), 0, "QV3 la pulizia non fa rifare l'elenco");
+    assert.deepEqual((await a.miglioramento(AL)).claude, [{ valore: "2.1.290", n: 2999 }], "QV3 dopo la pulizia conta ancora chi è rimasto con un giorno solo");
+  },
+  // Le query cercano fra le viste con l'indice, e nessuna rilegge tutti gli eventi per rifare l'elenco: è il costo che #7284 aveva
+  // tolto. La migrazione e schema.sql danno la stessa tabella.
+  async QV4() {
+    const base = d1();
+    const lette = [];
+    const a = archivio({ ...base, prepare: (sql) => { lette.push(sql); return base.prepare(sql); } });
+    await a.riepilogo("2026-10-06", AL, { settimana: true });
+    const conViste = lette.filter((sql) => sql.includes("FROM viste)"));
+    assert.ok(conViste.length >= 15, `QV4 le query filtrate sono solo ${conViste.length}`);
+    assert.equal(lette.filter((sql) => sql.includes("INTO viste")).length, 1, "QV4 l'elenco delle viste si rifà più volte in una richiesta");
+    for (const sql of conViste) {
+      const piano = base.db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...Array((sql.match(/\?/g) || []).length).fill(AL)).map((r) => r.detail);
+      assert.ok(!piano.some((x) => /^SCAN viste/.test(x)), `QV4 una query scorre tutte le viste: ${piano.join(" | ")}`);
+    }
+    const tabella = (x) => x.db.prepare("SELECT sql FROM sqlite_master WHERE name = 'viste'").get().sql;
+    const vecchia = d1("SELECT 1");
+    vecchia.db.exec(readFileSync(new URL("./migrazioni/2026-12-23-viste.sql", import.meta.url), "utf8"));
+    assert.equal(tabella(vecchia), tabella(base), "QV4 la migrazione e schema.sql non danno la stessa tabella viste");
+  },
   // Il tetto per IP delle segnalazioni (revisione di sicurezza del 5/12/2026): le impronte dei giorni passati se ne vanno
   // col cron del mattino, quelle di oggi restano, e gli altri contatori non si toccano.
   async QP1() {
@@ -795,6 +1043,7 @@ const casi = {
     const a = archivio(base);
     await a.incrementa("2026-10-12", "segnala-ip:abc");
     await a.incrementa(AL, "segnala-ip:def");
+    for (const cosa of ["nuove", "rotta", "feedback", "iscrivi", "persona"]) await a.incrementa("2026-10-12", `${cosa}-ip:abc`);
     await a.incrementa("2026-10-12", "segnala:1b2c3d4e-aaaa-bbbb");
     await a.incrementa("2026-10-12", "eventi");
     await a.dimenticaMittenti(AL);
@@ -827,6 +1076,72 @@ const casi = {
     assert.deepEqual((await solo.riepilogo("2026-10-06", AL)).comandi, [], "QU3 un comando a zero resta nell'elenco");
     const g = await a.giorno("2026-10-08");
     assert.deepEqual([g.uso.length, g.media.installazioni], [0, 0], "QU3 il recap del giorno conta la rotazione come uso");
+  },
+  // `attiva` fa un giorno della persona anche senza turni, cioè con la sessione ancora aperta, e non conta due volte con
+  // gli altri segni. `macchina` non dice niente su chi c'era (#7503).
+  async QU6() {
+    const io = "aaaaaaaa-1";
+    const a = await con([
+      ["2026-10-08", io, "sessione"], ["2026-10-08", io, "attiva", "terminale"],
+      ["2026-10-09", io, "attiva", "volta"],  // la stessa sessione, il giorno dopo
+      ["2026-10-10", io, "sessione"], ["2026-10-10", io, "macchina", "so:mac-27"], ["2026-10-10", io, "macchina", "chip:arm64"],
+      ["2026-10-11", io, "comando", "inizio"], ["2026-10-11", io, "inizio", "rotazione"], ["2026-10-11", io, "turni", "1"],  // solo la rotazione
+      ["2026-10-12", io, "attiva", "altro"], ["2026-10-12", io, "comando", "fine"], ["2026-10-12", io, "turni", "2-5"],
+    ]);
+    const uso = (await a.uso("2026-10-06", AL))[0];
+    assert.deepEqual(uso.perGiorno.map((g) => [g.giorno.slice(8), g.persona]),
+      [["08", true], ["09", true], ["10", false], ["11", false], ["12", true]], "QU6 attiva non fa un giorno della persona, o lo fa macchina");
+    assert.equal(uso.giorniAttivi, 3, "QU6 un giorno con attiva e turni conta due volte, o non conta");
+  },
+  // Le settimane, il posto da cui si scrive e la macchina, per la pagina privata (22/12/2026, #7503).
+  async QU7() {
+    const a = await con([
+      ["2026-04-19", "aaaaaaaa-1", "comando", "fine"], ["2026-04-20", "aaaaaaaa-1", "comando", "fine"],
+      ["2026-09-28", "aaaaaaaa-1", "attiva", "terminale"], ["2026-10-04", "aaaaaaaa-1", "attiva", "volta"],
+      ["2026-10-05", "aaaaaaaa-1", "sessione", ""], ["2026-10-09", "aaaaaaaa-1", "attiva", "volta"],
+      ["2026-10-12", "aaaaaaaa-1", "attiva", "volta"], ["2026-10-12", "aaaaaaaa-1", "attiva", "terminale"],
+      ["2026-10-08", "aaaaaaaa-1", "macchina", "so:mac-26"], ["2026-10-08", "aaaaaaaa-1", "macchina", "chip:arm64"],
+      ["2026-10-12", "aaaaaaaa-1", "macchina", "so:mac-27"], ["2026-10-12", "bbbbbbbb-2", "sessione", ""],
+    ]);
+    const token = "t".repeat(40);
+    const json = await (await gestisci(new Request("https://arturo.example/v1/uso?dal=2026-10-06&al=2026-10-12", { headers: { authorization: "Bearer " + token } }),
+      { archivio: a, posta: async () => {}, adesso: new Date("2026-10-13T10:00:00Z"), token })).json();
+    const di = Object.fromEntries(json.installazioni.map((x) => [x.installazione, x]));
+    const io = di["aaaaaaaa-1"], altra = di["bbbbbbbb-2"];
+    // 26 settimane dal lunedì 20/4: il 19/4 resta fuori. Il 5/10 ha solo una sessione, e non è un giorno della persona.
+    assert.deepEqual(io.settimane, [{ settimana: "2026-04-20", giorni: 1 }, { settimana: "2026-09-28", giorni: 2 },
+      { settimana: "2026-10-05", giorni: 1 }, { settimana: "2026-10-12", giorni: 1 }], "QU7 i giorni per settimana");
+    assert.deepEqual([io.giorniAttivi, io.perGiorno.map((g) => g.giorno)], [2, ["2026-10-08", "2026-10-09", "2026-10-12"]],
+      "QU7 le settimane allargano la finestra dei giorni");
+    assert.deepEqual(io.dove, [{ valore: "volta", n: 2 }, { valore: "terminale", n: 1 }], "QU7 da dove scrive, nella finestra");
+    assert.deepEqual(io.macchina, { so: "mac-27", chip: "arm64" }, "QU7 l'ultima macchina per chiave");
+    assert.deepEqual([altra.settimane, altra.dove, altra.macchina], [[], [], {}], "QU7 chi non manda i dati nuovi");
+    assert.equal("settimane" in (await a.uso("2026-10-06", AL))[0], false, "QU7 il recap calcola le settimane che non mostra");
+  },
+  // Una riga con un giorno che non esiste, salvata prima del 23/12/2026, non fa cadere /v1/uso né entra nei suoi conti: la
+  // stessa installazione tiene i giorni veri, e chi ha solo giorni falsi non esce. Il cron e il riepilogo passano.
+  async QU8() {
+    const base = d1();
+    const a = archivio(base);
+    const riga = (giorno, installazione, evento, valore = "") => a.scriviEventi([{ giorno, installazione, versione: "v0.2.47", sistema: "Darwin", evento, valore }],
+      "2026-12-20T10:00:00Z");
+    for (const [evento, valore] of [["comando", "fine"], ["sessione", "plugin"], ["setup", "fase:2"], ["attiva", "volta"], ["config", "rotta-hook"],
+      ["banchi", "test_x.py"], ["deriva", "insieme:0"]]) {
+      for (const giorno of ["2026-12-00", "2026-11-31"]) await riga(giorno, "solofalsi-1", evento, valore);
+    }
+    await riga("2026-12-00", "aaaaaaaa-1", "comando", "fine");
+    await riga("2026-12-18", "aaaaaaaa-1", "comando", "fine");
+    const token = "t".repeat(40);
+    const adesso = new Date("2026-12-21T06:00:00Z");  // un lunedì
+    const chiedi = (via) => gestisci(new Request(`https://arturo.example${via}`, { headers: { authorization: "Bearer " + token } }),
+      { archivio: archivio(base), posta: async () => {}, adesso, token });
+    const r = await (await chiedi("/v1/uso")).json();
+    assert.deepEqual(r.installazioni.map((x) => [x.installazione, x.prima, x.giorniAttivi, x.settimane]),
+      [["aaaaaaaa-1", "2026-12-18", 1, [{ settimana: "2026-12-14", giorni: 1 }]]], "QU8 un giorno che non esiste entra in /v1/uso");
+    assert.equal(r.tagliate, 0, "QU8 le righe con un giorno falso risultano tagliate dal tetto");
+    assert.equal((await chiedi("/v1/uso?al=2026-12-00&dal=2026-11-31")).status, 200, "QU8 un giorno falso nell'indirizzo fa cadere /v1/uso");
+    assert.equal((await chiedi("/v1/riepilogo")).status, 200, "QU8 il riepilogo cade");
+    await programmato({ archivio: archivio(base), posta: async () => {}, adesso });
   },
   // Il tetto di 200 righe di uso(): prima le installazioni viste in più giorni, e la rotta dice quante ne taglia.
   async QU4() {

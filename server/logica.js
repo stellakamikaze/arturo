@@ -10,11 +10,18 @@
 //   POST /v1/sito          un download dal sito (/api/sito): il comando copiato o il repository aperto
 //   POST /v1/iscritti       un'email per gli aggiornamenti di Arturo (14/12/2026, #7547), col codice creato dal computer
 //                          della persona nell'header x-arturo-codice. POST /v1/iscritti/togli la cancella
+//   GET  /v1/iscritti/conferma  la pagina del link ricevuto per email (23/12/2026, #7780): il suo pulsante, in POST, conferma
+//   POST /v1/persona        il nome e l'email che la persona lega alla sua installazione (22/12/2026, #7749), dopo un sì
+//                          suo. POST /v1/persona/togli li cancella, e lo fa anche /v1/dimentica
+//   POST /v1/volta          un giorno d'uso di Volta (22/12/2026, #7503), con un id suo, dopo un sì suo. Tabella a parte
 // Cosa dà, solo a chi ha il token (secret RIEPILOGO_TOKEN):
+//   GET  /v1/volta/uso     quante installazioni usano Volta, e quante senza Arturo: solo conteggi, mai un id
 //   GET  /v1/riepilogo     il riepilogo della settimana in JSON, con "Dove migliorare Arturo"
 //   GET  /v1/segnalazioni  le ultime 50 segnalazioni, senza testo; /v1/segnalazioni/<n> una intera (27/10/2026)
-//   GET  /v1/uso           chi usa Arturo, quanto e come: una riga per installazione, ultimi 30 giorni (2/11/2026)
+//   GET  /v1/uso           chi usa Arturo, quanto e come: una riga per installazione, ultimi 30 giorni (2/11/2026),
+//                          con nome ed email di chi li ha legati alla sua (22/12/2026). Il recap e le email non li portano
 //   GET  /v1/iscritti      gli indirizzi da avvisare, uno per email; POST /v1/iscritti/togli toglie quello nel corpo
+//   POST /v1/iscritti/chiesta  segna che a un indirizzo parte la richiesta di conferma (23/12/2026, #7780)
 //   POST /v1/contributi/<n> lo stato e la risposta di una segnalazione, scritti da chi mantiene Arturo (4/11/2026)
 // Lo sportello (4/11/2026, #3925): chi segnala riceve col numero un codice, che il server tiene solo come hash.
 // Col codice nell'header x-arturo-codice la persona legge lo stato e la risposta, aggiunge un seguito o la ritira.
@@ -23,16 +30,18 @@
 //   POST /v1/contributi/<n>/seguito  un'aggiunta alla segnalazione (le informazioni che chi la mantiene ha chiesto)
 //   POST /v1/contributi/<n>/ritira   titolo, testo, pacchetto e seguiti cancellati, resta il numero
 // La cancellazione (20/11/2026, #4793): la persona cancella da sola i suoi dati dal server, con l'id della sua installazione.
-//   POST /v1/dimentica      eventi, segnalazioni collegate e contatori di quell'id cancellati; il campanello dice i
+//   POST /v1/dimentica      eventi, segnalazioni collegate, contatori e giorni di Volta di quell'id cancellati; il campanello dice i
 //                           numeri delle segnalazioni, perché chi mantiene Arturo tolga a mano le copie su Telegram e Gmail
 // Un codice sbagliato e un numero inesistente danno lo stesso 404: il numero da solo non dice se esiste.
 // L'IP non viene mai salvato. Gli eventi hanno il solo giorno, mai l'ora. Il tetto delle segnalazioni per IP conta su
 // un'impronta del giorno (impronta salata col token, mai l'indirizzo), che il cron del mattino dopo cancella.
-// Telegram ed email sono campanelli (24/10/2026): mai il testo né l'email di chi scrive. Una segnalazione porta
-// numero, tipo, da dove arriva e il link alla pagina privata (27/10/2026), un feedback numero, tipo e origine.
+// Telegram è un campanello (24/10/2026): mai il testo né l'email di chi scrive. Una segnalazione porta numero, tipo, da
+// dove arriva e il link alla pagina privata (27/10/2026), un feedback numero, tipo e origine. Anche l'email è un
+// campanello, salvo con TESTO_NELLE_EMAIL = "si" (24/12/2026): allora porta titolo e testo, mai contatto né pacchetto.
+// Un'aggiunta arriva per email, col suo testo, solo con AGGIUNTE_NELLE_EMAIL = "si" (#7812).
 
 import { DATA_A_NUMERO } from "./versioni.js";
-import { pagina, sezione, scheda, codice } from "./email.js";
+import { pagina, sezione, scheda, codice, crudo, daMarkdown, sezioniMarkdown } from "./email.js";
 import { recapGiorno, recapSettimana, righeGiorno } from "./recap.js";
 
 // Le liste chiuse dei valori (24/10/2026). Prima guardia, chiede, confermata ed errore accettavano qualunque
@@ -183,6 +192,12 @@ export const EVENTI = {
   // Dal 23/11/2026 (revisione del 22/11, A6): una conferma chiesta da una guardia a cui ha detto sì il giudice dei permessi,
   // non la persona. Prima contava come `confermata`, e una guardia sembrava chiedere a vuoto.
   giudicata: GUARDIA_E_REGOLA,
+  // Dal 13/12/2026 (#7503). Il server li accetta prima del client, perché un evento che non conosce lo scarta e il dato si
+  // perde. `attiva`: un giorno in cui la persona ha scritto almeno un messaggio, e da dove. `macchina`: una riga per
+  // chiave, il sistema con la sua versione maggiore e il chip. Niente RAM, modello o nome del computer: con poche
+  // installazioni, insieme indicano una persona. Il client non li manda finché la persona non ha detto sì alla privacy nuova.
+  attiva: /^(terminale|volta|altro)$/,
+  macchina: /^(so:(mac-\d{2}|win-\d{2}|linux|altro)|chip:(arm64|x64|altro))$/,
 };
 // Le soglie della ritenzione: installazioni ancora vive dopo 7, 30 e 60 giorni dalla prima volta.
 // Sessanta giorni è il criterio di successo di Arturo (uso vivo dopo due mesi).
@@ -212,6 +227,9 @@ export const LIMITI = {
   // Le installazioni nuove accettate in un giorno (8/11/2026, review del 7/11, finding 40): il tetto per installazione
   // si aggirava con un id nuovo a ogni POST, e da un solo IP 200 lotti riempivano il server per il giorno.
   installazioniNuovePerGiorno: 50,
+  // Lo stesso tetto per rete (23/12/2026): prima un solo IP riempiva le 50 in un minuto. Chi è oltre aspetta domani, e non perde
+  // niente: gli eventi restano in coda sul suo computer.
+  installazioniNuovePerIp: 10,
   // La deriva (finding 37 e 41): al massimo tanti task per email, il resto in una riga; al massimo tante installazioni
   // lette, prima quelle viste in più giorni.
   taskDerivaPerEmail: 10,
@@ -219,7 +237,7 @@ export const LIMITI = {
   segnalazioniPerGiorno: 200,
   // I tetti per mittente (revisione di sicurezza del 5/12/2026): prima un solo IP, al ritmo del limite di Cloudflare
   // (10 al minuto), riempiva in 20 minuti le 200 del giorno e nessuno poteva più segnalare. Un IPv6 conta per il
-  // suo /64. Chi non ha un'installazione già vista dal server usa al massimo le "sconosciute": il resto delle 200
+  // suo /64. Chi non ha un'installazione vista dal server in due giorni diversi usa al massimo le "sconosciute": il resto delle 200
   // resta a chi Arturo lo usa. /segnala da solo ne manda al massimo 10 al giorno (docs/privacy.md).
   segnalazioniPerIp: 20,
   segnalazioniPerInstallazione: 10,
@@ -232,10 +250,25 @@ export const LIMITI = {
   // uno per giorno. Togliersi non ha un tetto del giorno: resta il solo limite al minuto.
   iscrittiPerIp: 10,
   iscrittiPerGiorno: 200,
+  // La conferma per email (23/12/2026, #7780): il link vale 30 giorni, e per 30 giorni allo stesso indirizzo non ne parte un'altra.
+  confermaGiorni: 30,
+  // Il nome legato all'installazione (22/12/2026, #7749): gli stessi tetti degli iscritti, per lo stesso motivo.
+  personePerIp: 10,
+  personePerGiorno: 200,
+  // Volta (22/12/2026, #7503): contatori suoi, così non consuma i tetti di Arturo. Una riga per giorno e installazione.
+  voltaNuovePerGiorno: 50,
+  voltaTotaliPerGiorno: 5000,
+  // Un sistema o una funzione con meno installazioni di così non esce per nome: con pochi tester indicherebbe una persona.
+  voltaGruppoMinimo: 5,
   // Due tetti separati (16/10/2026): le segnalazioni, che chiunque può mandare, non consumano le
   // email delle config rotte.
   emailRottePerGiorno: 20,
+  // Per rete (23/12/2026): prima 20 lotti finti da un IP spegnevano per il giorno l'email che dice che le guardie non girano.
+  // Oltre, la config rotta resta nel recap del mattino.
+  emailRottePerIp: 5,
   emailSegnalazioniPerGiorno: 20,
+  // Le aggiunte (24/12/2026, #7812) hanno il loro: dieci per segnalazione finirebbero le email delle segnalazioni nuove.
+  emailAggiuntePerGiorno: 20,
   // Gli avvisi su Telegram che un POST senza autenticazione può far partire: oltre il tetto il dato si salva, il
   // messaggio no (review di sicurezza del 16/10/2026).
   avvisiInstallazioniPerGiorno: 20,
@@ -251,7 +284,10 @@ export const LIMITI = {
   // Il sito (16/10/2026): il modulo di feedback e i download. Il vocale non si accetta più dal 24/10/2026, e
   // dal 25/10/2026 il tetto del corpo è quello di un messaggio scritto (Federico: "voglio solo messaggi
   // scritti"): 4000 caratteri ed email stanno larghi in 64 KB, un vocale vero non entra e torna 413.
-  feedbackPerGiorno: 100,
+  // Il modulo del sito arriva tutto con l'IP del server della landing: per lui il tetto per rete è il totale di prima, 100. Il
+  // totale è salito a 300 (23/12/2026), così chi scrive al Worker da un altro IP non toglie posto a chi usa il modulo.
+  feedbackPerGiorno: 300,
+  feedbackPerIp: 100,
   feedbackTesto: 4000,
   feedbackCorpo: 64 * 1024,
   // Installazioni rimaste indietro (23/10/2026): attive negli ultimi `fermaGiorni` giorni, senza un rilascio
@@ -261,12 +297,16 @@ export const LIMITI = {
   // Il riepilogo del lunedì guarda più indietro (#5640, 1/12/2026): un'installazione ferma che non lavora da più di
   // `fermaGiorni` giorni usciva dal riepilogo, e il ciclo del lunedì non la segnalava proprio quando serviva.
   fermaSettimanaGiorni: 30,
+  // Chi si aggiorna da solo ma apre Claude Code ogni 3-4 giorni resta sempre un rilascio indietro: il nuovo arriva alla
+  // chiusura, e si vede alla sessione dopo (22/12/2026, #6849). Se l'ultimo esito è "automatico" conta solo oltre tanti giorni.
+  fermaAutomaticoGiorni: 14,
   avvisoIndietroOgni: 7,
   avvisiIndietroPerGiorno: 5,
 };
 
 const FEEDBACK_TIPI = ["problema", "idea", "installazione", "altro"];
 const SITO_TIPI = ["download", "github"];
+const ROTTE_SITO = ["/v1/feedback", "/v1/sito"];
 const SITO_SISTEMI = ["mac", "win", ""];
 
 const ID = /^[A-Za-z0-9-]{8,64}$/;
@@ -281,7 +321,14 @@ export function oggi(adesso = new Date()) {
   return adesso.toISOString().slice(0, 10);
 }
 
-const giornoMeno = (giorno, n) => oggi(new Date(Date.parse(`${giorno}T00:00:00Z`) - n * 86400000));
+// Un giorno che esiste (23/12/2026): GIORNO guarda solo la forma, e "2026-12-00" passava. Una data così faceva cadere GET /v1/uso.
+export function giornoVero(giorno) {
+  if (typeof giorno !== "string" || !GIORNO.test(giorno)) return false;
+  const quando = new Date(`${giorno}T00:00:00Z`);
+  return !Number.isNaN(quando.getTime()) && oggi(quando) === giorno;
+}
+
+export const giornoMeno = (giorno, n) => oggi(new Date(Date.parse(`${giorno}T00:00:00Z`) - n * 86400000));
 
 // Il rilascio di una versione, senza i commit della persona: "v0.2.0-1-gdf1c2d0" -> "v0.2.0". Dal 3/11/2026 la versione
 // è un numero. Una copia installata prima manda ancora la data del rilascio ("v2026-10-19.2"), e qui diventa il suo
@@ -341,6 +388,20 @@ export function sconosciute(attive) {
 
 // nosniff e no-store su ogni risposta (revisione siti del 19/11/2026, #6124): sono dati di una persona o
 // di un modulo, non pagine da tenere in cache.
+// La pagina della conferma: niente script, niente risorse da fuori, e il gettone non esce nel referrer.
+const ROTTA_CONFERMA = "/v1/iscritti/conferma";
+function paginaConferma(status, titolo, testo, gettone = "") {
+  const modulo = gettone ? `<form method="post" action="${ROTTA_CONFERMA}?g=${gettone}"><button>Confermo l'iscrizione</button></form>` : "";
+  return new Response(`<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<meta name="robots" content="noindex"><title>${titolo} · Arturo</title><style>
+:root{color-scheme:light dark}body{font:1.125rem/1.5 system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1.5rem}
+h1{font-size:1.75rem;line-height:1.2}button{font:inherit;font-weight:600;padding:.75rem 1.25rem;border:0;border-radius:.5rem;background:#1a4fd6;color:#fff;cursor:pointer}
+button:focus-visible{outline:3px solid currentColor;outline-offset:3px}</style></head>
+<body><main><h1>${titolo}</h1><p>${testo}</p>${modulo}</main></body></html>`,
+  { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "same-origin",
+    "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'" } });
+}
+
 function risposta(status, dati) {
   return new Response(JSON.stringify(dati), {
     status,
@@ -387,8 +448,8 @@ export function validaLotto(dati, giornoServer) {
       scartati++;
       continue;
     }
-    // Un giorno nel futuro o malformato diventa il giorno del server; uno troppo vecchio si scarta e si conta.
-    const giorno = typeof e.giorno === "string" && GIORNO.test(e.giorno) && e.giorno <= giornoServer ? e.giorno : giornoServer;
+    // Un giorno nel futuro, malformato o che non esiste diventa il giorno del server; uno troppo vecchio si scarta e si conta.
+    const giorno = giornoVero(e.giorno) && e.giorno <= giornoServer ? e.giorno : giornoServer;
     if (giorno < minimo) {
       vecchi++;
       continue;
@@ -403,6 +464,16 @@ export function validaLotto(dati, giornoServer) {
 // per essere ricontattata sulle sue segnalazioni. Facoltativo. Un contatto malformato non ferma la segnalazione:
 // si scarta, e la risposta lo dice. Non va mai nei campanelli, nel recap o nella telemetria (R18, V60).
 export const RE_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// RE_EMAIL guarda solo la forma ed è la stessa di bin/contatto.py (banco CT09). Il server ci aggiunge i segni che un indirizzo vero
+// non porta (23/12/2026): parentesi, virgolette e caratteri invisibili prima passavano, e il programma della newsletter si
+// fermava lì. Le lettere accentate restano buone, anche nel dominio.
+const EMAIL_NOME_FUORI = /[<>()[\]\\,;:"`\u0000-\u001f\u007f-\u009f\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]|^\.|\.$|\.\./;
+const EMAIL_DOMINIO = /^[\p{L}\p{N}]([\p{L}\p{M}\p{N}-]*[\p{L}\p{M}\p{N}])?(\.[\p{L}\p{N}]([\p{L}\p{M}\p{N}-]*[\p{L}\p{M}\p{N}])?)*\.[\p{L}\p{M}\p{N}-]*[\p{L}\p{M}\p{N}]{2}$/u;
+export function emailValida(email) {
+  if (typeof email !== "string" || !RE_EMAIL.test(email)) return false;
+  const [nome, dominio] = email.split("@");
+  return nome.length <= 64 && !EMAIL_NOME_FUORI.test(nome) && EMAIL_DOMINIO.test(dominio);
+}
 export function validaContatto(c) {
   if (c === undefined || c === null) return { contatto: null };
   if (typeof c !== "object" || Array.isArray(c)) return { contatto: null, scartato: true };
@@ -410,7 +481,7 @@ export function validaContatto(c) {
   const email = typeof c.email === "string" ? c.email.trim() : "";
   if (!nome && !email) return { contatto: null };
   if (nome.length > LIMITI.contattoNome || /[\u0000-\u001f\u007f]/.test(nome)) return { contatto: null, scartato: true };
-  if (!email || email.length > LIMITI.contattoEmail || !RE_EMAIL.test(email)) return { contatto: null, scartato: true };
+  if (!email || email.length > LIMITI.contattoEmail || !emailValida(email)) return { contatto: null, scartato: true };
   return { contatto: { nome, email } };
 }
 
@@ -423,6 +494,93 @@ export function validaIscritto(dati) {
   if (!contatto) return { motivo: "email o nome non validi" };
   if (!Number.isInteger(dati.consenso) || dati.consenso < CONSENSO_AGGIORNAMENTI || dati.consenso > 99) return { motivo: "consenso mancante" };
   return { iscritto: { ...contatto, consenso: dati.consenso } };
+}
+
+// Il nome legato all'installazione (22/12/2026, #7749): il solo dato che unisce un indirizzo agli eventi d'uso. Il consenso
+// parte da 3: quello delle segnalazioni (1) e quello degli aggiornamenti (2) qui non valgono.
+export const CONSENSO_PERSONA = 3;
+export function validaPersona(dati) {
+  if (!dati || typeof dati !== "object" || Array.isArray(dati)) return { motivo: "corpo mancante" };
+  if (typeof dati.installazione !== "string" || !ID.test(dati.installazione)) return { motivo: "installazione non valida" };
+  const { contatto } = validaContatto(dati);
+  if (!contatto) return { motivo: "email o nome non validi" };
+  if (!Number.isInteger(dati.consenso) || dati.consenso < CONSENSO_PERSONA || dati.consenso > 99) return { motivo: "consenso mancante" };
+  return { persona: { ...contatto, installazione: dati.installazione, consenso: dati.consenso } };
+}
+
+// Un giorno d'uso di Volta (22/12/2026, #7503). Ogni campo viene da un elenco chiuso o è un numero di versione: niente nomi
+// di progetti, macchine o schede, niente testi, mai l'ora. Gli stessi elenchi stanno nel mod di Volta
+// (arturo/mods/arturo/volta_telemetria.py). `arturo` dice se sullo stesso computer c'è Arturo e se manda i suoi dati: serve a
+// non contare due volte chi usa tutti e due, senza unire i due id.
+export const CONSENSO_VOLTA = 1;
+export const VOLTA_ARTURO = ["no", "manda", "tace", "non-so"];
+export const VOLTA_GESTI = ["0", "1-5", "6-20", "21+"];
+export const VOLTA_FUNZIONI = ["checklist", "coda", "compito", "guida", "note", "progetti", "sessione", "settimana", "skill", "sposta",
+  "suggerimenti", "unisci"];
+const VOLTA_APP = /^(\d{1,3}\.\d{1,3}\.\d{1,4}(\.\d{1,6})?|sconosciuta)$/;
+export function validaVolta(dati, giornoServer) {
+  if (!dati || typeof dati !== "object" || Array.isArray(dati)) return { motivo: "corpo mancante" };
+  const { installazione, giorno, consenso, app, mod, sistema, arturo, gesti, funzioni } = dati;
+  if (typeof installazione !== "string" || !ID.test(installazione)) return { motivo: "installazione non valida" };
+  if (!Number.isInteger(consenso) || consenso < CONSENSO_VOLTA || consenso > 99) return { motivo: "consenso mancante" };
+  // Un giorno storto o futuro non diventa quello del server, come per Arturo: riscriverebbe la riga di un altro giorno.
+  if (!giornoVero(giorno) || giorno > giornoServer) return { motivo: "giorno non valido" };
+  if (typeof app !== "string" || !VOLTA_APP.test(app)) return { motivo: "app non valida" };
+  if (!Number.isInteger(mod) || mod < 0 || mod > 99999) return { motivo: "mod non valido" };
+  if (!SISTEMI.includes(sistema)) return { motivo: "sistema non valido" };
+  if (!VOLTA_ARTURO.includes(arturo)) return { motivo: "arturo non valido" };
+  if (!VOLTA_GESTI.includes(gesti)) return { motivo: "gesti non validi" };
+  if (!Array.isArray(funzioni) || funzioni.length > 50) return { motivo: "funzioni non valide" };
+  // Una funzione fuori elenco si scarta e si conta: un mod più nuovo del server non perde il giorno.
+  const buone = VOLTA_FUNZIONI.filter((f) => funzioni.includes(f));
+  return { riga: { installazione, giorno, consenso, app, mod, sistema, arturo, gesti, funzioni: buone.join(",") },
+    scartate: funzioni.filter((f) => !VOLTA_FUNZIONI.includes(f)).length, vecchio: giorno < giornoMeno(giornoServer, LIMITI.giorniIndietro) };
+}
+
+// I numeri di Volta per la pagina privata (#7503). `nate`: { installazione, prima, ricevuti } di tutte; `righe`: i giorni degli
+// ultimi 58, dal più vecchio. Solo conteggi e mai un incrocio, come sistema per versione: con pochi tester indicherebbe una
+// persona. Restano fuori le installazioni viste in un giorno solo, perché chiunque può mandare un id nuovo, e quelle di chi
+// mantiene Volta. Contano le installazioni che hanno detto sì, non le persone.
+export function contaVolta({ nate, righe, al, interne = [] }) {
+  const interna = (x) => interne.includes(x.installazione.slice(0, 8));
+  const viste = nate.filter((x) => x.ricevuti >= LIMITI.giorniGuardie);
+  const fuori = viste.filter((x) => !interna(x));
+  const giorni = new Map(fuori.map((x) => [x.installazione, []]));
+  for (const r of righe) giorni.get(r.installazione)?.push(r);
+  const dal28 = giornoMeno(al, 28);
+  const recenti = [...giorni.values()].map((g) => g.filter((r) => r.giorno > dal28)).filter((g) => g.length);
+  const ultime = recenti.map((g) => g[g.length - 1]);
+  // La quarta settimana dopo la nascita: i giorni da 21 a 27. Conta chi l'ha già finita ed è nato negli ultimi due mesi.
+  const idonee = fuori.filter((x) => x.prima <= dal28 && x.prima > giornoMeno(al, 58));
+  const vive = idonee.filter((x) => giorni.get(x.installazione).some((r) => r.giorno >= giornoMeno(x.prima, -21) && r.giorno <= giornoMeno(x.prima, -27)));
+  const numeri = (app) => app.split(".").map(Number);
+  const piuNuova = (a, b) => {
+    const [x, y] = [numeri(a), numeri(b)];
+    for (let i = 0; i < 4; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0);
+    return 0;
+  };
+  const app = ultime.map((r) => r.app).filter((v) => v !== "sconosciuta").sort(piuNuova).pop() || "";
+  const mod = Math.max(0, ...ultime.map((r) => r.mod));
+  const conta = (valori) => {
+    const n = new Map();
+    for (const v of valori) n.set(v, (n.get(v) || 0) + 1);
+    return [...n].map(([valore, quante]) => ({ valore, n: quante })).sort((a, b) => b.n - a.n || (a.valore < b.valore ? -1 : 1));
+  };
+  const grande = (x) => x.n >= LIMITI.voltaGruppoMinimo;
+  const sistemi = conta(ultime.map((r) => r.sistema));
+  const altri = sistemi.filter((x) => !grande(x) || x.valore === "altro").reduce((s, x) => s + x.n, 0);
+  const funzioni = conta(recenti.flatMap((g) => [...new Set(g.flatMap((r) => r.funzioni.split(",").filter(Boolean)))]));
+  return {
+    attive7: recenti.filter((g) => g[g.length - 1].giorno > giornoMeno(al, 7)).length,
+    attive28: recenti.length,
+    quartaSettimana: { vive: vive.length, su: idonee.length },
+    ultima: { app, conApp: ultime.filter((r) => r.app === app).length, mod, conMod: ultime.filter((r) => r.mod === mod).length },
+    // "no" è chi usa Volta senza Arturo. "non-so" resta a parte: un Arturo troppo vecchio per dire se manda i suoi dati.
+    arturo: Object.fromEntries(VOLTA_ARTURO.map((v) => [v, ultime.filter((r) => r.arturo === v).length])),
+    sistemi: [...sistemi.filter((x) => grande(x) && x.valore !== "altro"), ...(altri ? [{ valore: "altro", n: altri }] : [])],
+    funzioni: funzioni.filter(grande), funzioniPoche: funzioni.filter((x) => !grande(x)).length,
+    unGiornoSolo: nate.length - viste.length, interne: viste.length - fuori.length,
+  };
 }
 
 export function validaSegnalazione(dati) {
@@ -481,10 +639,27 @@ export async function improntaMittente(ip, giorno, sale = "") {
   return (await hashCodice(`mittente:${sale}:${giorno}:${reteDi(ip)}`)).slice(0, 24);
 }
 
+// Il limite al minuto (Rate Limiting dei Workers): binding LIMITE_EVENTI, LIMITE_MODULI e LIMITE_SITO di wrangler.toml. La chiave è
+// la rete di chi chiama, che il Worker non salva. Dal 23/12/2026 è reteDi: con l'IP intero un solo /64 di IPv6 aveva un limite
+// nuovo a ogni indirizzo. Senza binding lascia passare; senza LIMITE_SITO i download usano LIMITE_MODULI. Volta usa il binding
+// degli eventi con una chiave sua: non consuma il limite di Arturo sulla stessa rete (#7503). Sta qui e non in worker.js, che
+// node non carica: così lo prova V85.
+export function limitePerRete(env) {
+  return async (tipo, request) => {
+    const binding = tipo === "eventi" || tipo === "volta" ? env.LIMITE_EVENTI : tipo === "sito" ? (env.LIMITE_SITO || env.LIMITE_MODULI) : env.LIMITE_MODULI;
+    if (!binding) return true;
+    const rete = reteDi(request.headers.get("cf-connecting-ip"));
+    const { success } = await binding.limit({ key: tipo === "volta" ? `volta:${rete}` : rete });
+    return success;
+  };
+}
+
 export function nuovoCodice() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+// L'impronta di un indirizzo nella tabella delle conferme (23/12/2026, #7780): maiuscole e minuscole sono la stessa casella.
+export const improntaEmail = (email) => hashCodice(`conferma:${email.toLowerCase()}`);
 export async function hashCodice(codice) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(codice));
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
@@ -639,7 +814,9 @@ function oraRoma(iso) {
 // fuori dalla pulizia dei 12 mesi e da ogni cancellazione. Dal 27/10/2026 il campanello si legge senza comandi:
 // tipo in parole, da dove arriva, l'ora e il link alla pagina che mostra il testo.
 // Dal 5/11/2026 anche in HTML, con il task: "Leggere la segnalazione n. N", un'idea a priorità bassa.
-export function emailSegnalazione(s, numero, { leggi = "", ricevuta = "" } = {}) {
+// Dal 24/12/2026, con `testo`, porta la segnalazione intera: vedi emailSegnalazioneIntera.
+export function emailSegnalazione(s, numero, { leggi = "", ricevuta = "", testo = false } = {}) {
+  if (testo) return emailSegnalazioneIntera(s, numero, { leggi, ricevuta });
   const n = Number(numero);
   const link = linkSegnalazione(leggi, n);
   const quando = oraRoma(ricevuta);
@@ -663,10 +840,94 @@ export function emailSegnalazione(s, numero, { leggi = "", ricevuta = "" } = {})
       (link ? `\nLeggila qui, col tuo accesso:\n${link}\n` : `\nSi legge con GET /v1/segnalazioni/${n} e il token del riepilogo.\n`) +
       `\nIl testo resta sul server e non passa da questa email.\n`,
     html,
-    task: [task(`segnalazione:${n}`, `Leggere la segnalazione n. ${n} di Arturo (${s.tipo})`, {
-      prio: s.tipo === "problema" ? "med" : "low",
-      note: link ? `Leggi la segnalazione e rispondi dallo sportello: [segnalazione n. ${n}](${link})` : `GET /v1/segnalazioni/${n} col token del riepilogo.`,
-    })],
+    task: [taskSegnalazione(s, n, link)],
+  };
+}
+
+// Il task non porta mai titolo o testo della segnalazione, neanche quando li porta l'email.
+const taskSegnalazione = (s, n, link) => task(`segnalazione:${n}`, `Leggere la segnalazione n. ${n} di Arturo (${s.tipo})`, {
+  prio: s.tipo === "problema" ? "med" : "low",
+  note: link ? `Leggi la segnalazione e rispondi dallo sportello: [segnalazione n. ${n}](${link})` : `GET /v1/segnalazioni/${n} col token del riepilogo.`,
+});
+
+const titoloPulito = (titolo) => titolo.replace(/^\[[a-z]+\]\s*/i, "").replace(/\s+/g, " ").trim() || titolo;
+
+const TIPO_CORTO = { problema: "Problema", proposta: "Idea", integrazione: "Integrazione" };
+export const SISTEMA_IN_PAROLE = { Darwin: "Mac", Windows: "Windows", Linux: "Linux" };
+// Le domande di /segnala parlano a chi segnala: qui le legge chi mantiene Arturo.
+const DOMANDA_IN_TITOLO = { "cosa stavi facendo?": "Cosa stava facendo", "cosa ti aspettavi che succedesse?": "Cosa si aspettava",
+  "cosa è successo invece?": "Cosa è successo", "quale problema vuoi risolvere, nel tuo lavoro?": "Il problema da risolvere",
+  "come immagini la soluzione?": "La soluzione che immagina", "quale strumento?": "Lo strumento",
+  "per fare cosa, nel tuo lavoro?": "A cosa serve", "come fai oggi, senza?": "Come fa oggi" };
+
+// L'email con la segnalazione dentro (24/12/2026, Federico: "voglio poter leggere la segnalazione direttamente dentro
+// l'email"). L'oggetto è il titolo, "In breve" apre, le altre sezioni seguono. "Ambiente" si salta: versione e sistema stanno
+// in fondo in una riga. Contatto e pacchetto tecnico restano sul server: l'email dice solo che il contatto c'è.
+// La copia nella casella resta fuori dalla pulizia: chi ritira o cancella fa partire copieCancellate col numero.
+function emailSegnalazioneIntera(s, numero, { leggi, ricevuta }) {
+  const n = Number(numero);
+  const link = linkSegnalazione(leggi, n);
+  const quando = oraRoma(ricevuta);
+  const tipo = TIPO_CORTO[s.tipo] || s.tipo;
+  const titolo = titoloPulito(s.titolo);
+  const tutte = sezioniMarkdown(s.testo).filter((x) => x.titolo.toLowerCase() !== "ambiente");
+  const breve = tutte.find((x) => x.titolo.toLowerCase() === "in breve");
+  const resto = tutte.filter((x) => x !== breve).map((x) => ({ ...x, titolo: DOMANDA_IN_TITOLO[x.titolo.toLowerCase()] || x.titolo }));
+  const da = [s.versione ? `Arturo ${s.versione}` : "", SISTEMA_IN_PAROLE[s.sistema] || "", s.installazione ? `installazione ${idCorto(s.installazione)}` : ""]
+    .filter(Boolean).join(" · ");
+  const contatto = s.contatto_email ? "Chi l'ha mandata ha lasciato un contatto: lo trovi nella pagina." : "Chi l'ha mandata non ha lasciato un contatto.";
+  const come = link ? "" : `Si apre con GET /v1/segnalazioni/${n} e il token del riepilogo.`;
+  return {
+    oggetto: `[Arturo] ${tipo} n. ${n}: ${titolo}`,
+    testo: [`${tipo} n. ${n}${quando ? ` · ${quando}` : ""}`, titolo, ...(breve ? [breve.corpo] : []),
+      ...resto.map((x) => (x.titolo ? `${x.titolo.toUpperCase()}\n${x.corpo}` : x.corpo)),
+      [da, contatto, come, link ? `Per rispondere: ${link}` : ""].filter(Boolean).join("\n")].join("\n\n") + "\n",
+    html: pagina({
+      testa: `${tipo} n. ${n}${quando ? ` · ${quando}` : ""}`,
+      titolo,
+      apertura: breve ? crudo(daMarkdown(breve.corpo, { grande: true })) : "",
+      anteprima: (breve || resto[0] || { corpo: titolo }).corpo.replace(/\s+/g, " ").slice(0, 160),
+      blocchi: resto.map((x) => sezione(x.titolo, daMarkdown(x.corpo))),
+      azione: link ? { href: link, etichetta: "Apri e rispondi" } : null,
+      piede: [da, contatto, come].filter(Boolean),
+    }),
+    task: [taskSegnalazione(s, n, link)],
+  };
+}
+
+// Le segnalazioni arrivate prima di questo giorno sono partite quando la privacy diceva che titolo e testo restano sul
+// server: l'email di una loro aggiunta porta il testo nuovo, mai il titolo vecchio.
+const TITOLO_NELLE_EMAIL_DAL = "2026-12-25";
+
+// L'email di un'aggiunta (24/12/2026, #7812): il testo che la persona ha appena mandato con `arturo segnala seguito N`.
+// `s` è la riga intera di archivio.segnalazione. Come per la segnalazione, contatto e pacchetto tecnico restano sul server.
+// Il task ha la chiave della segnalazione: chi lo legge commenta o riapre quello, e non ne crea un secondo.
+export function emailAggiunta(s, testo, { leggi = "", ricevuta = "", quante = 1, chiesta = false } = {}) {
+  const n = Number(s.id);
+  const link = linkSegnalazione(leggi, n);
+  const quando = oraRoma(ricevuta);
+  const conTitolo = String(s.ricevuta || "") >= TITOLO_NELLE_EMAIL_DAL;
+  const nome = conTitolo ? titoloPulito(s.titolo) : "";
+  const testa = `Aggiunta alla n. ${n}${quando ? ` · ${quando}` : ""}`;
+  const titolo = nome || `Aggiunta alla segnalazione n. ${n}`;
+  const parti = sezioniMarkdown(testo);
+  const piede = [chiesta ? "Avevi chiesto altre informazioni: la segnalazione torna fra quelle da guardare." : "",
+    quante > 1 ? `È l'aggiunta numero ${quante} a questa segnalazione.` : "",
+    s.contatto_email ? "Chi l'ha mandata ha lasciato un contatto: lo trovi nella pagina." : "Chi l'ha mandata non ha lasciato un contatto.",
+    link ? "" : `Si apre con GET /v1/segnalazioni/${n} e il token del riepilogo.`].filter(Boolean);
+  return {
+    oggetto: `[Arturo] Aggiunta alla n. ${n}${nome ? `: ${nome}` : ""}`,
+    testo: [testa, titolo, ...parti.map((x) => (x.titolo ? `${x.titolo.toUpperCase()}\n${x.corpo}` : x.corpo)),
+      [...piede, link ? `Per rispondere: ${link}` : ""].filter(Boolean).join("\n")].join("\n\n") + "\n",
+    html: pagina({
+      testa,
+      titolo,
+      anteprima: testo.replace(/\s+/g, " ").trim().slice(0, 160),
+      blocchi: parti.map((x) => sezione(x.titolo, daMarkdown(x.corpo))),
+      azione: link ? { href: link, etichetta: "Apri e rispondi" } : null,
+      piede,
+    }),
+    task: [{ ...taskSegnalazione(s, n, link), note: `È arrivata un'aggiunta. ${taskSegnalazione(s, n, link).note}` }],
   };
 }
 
@@ -747,6 +1008,9 @@ export function misureMemoria(mem) {
     salvataggi: m.salvataggi || { n: 0, installazioni: 0 },
   };
 }
+
+// Le settimane della pagina privata "Quando si usa" (22/12/2026, #7503): mezzo anno.
+const SETTIMANE_USO = 26;
 
 // Viaggia col riepilogo in JSON: la routine che propone correzioni la legge insieme ai numeri (#3507).
 export const REGOLA_GUARDIE = "Una guardia non si allenta sulla sola base della telemetria: gli id sono casuali e " +
@@ -1090,8 +1354,15 @@ async function spedisci(archivio, posta, messaggio, adesso) {
 // `dopo(promessa)` è ctx.waitUntil del Worker (24/11/2026): i campanelli del sito (feedback e download) partono
 // dopo la risposta, e chi invia non aspetta Telegram. Senza `dopo`, come nei test, il campanello si aspetta.
 export async function gestisci(request, { archivio, posta, avviso = async () => {}, adesso = new Date(), token,
-  limite = async () => true, leggi = "", versione = "", dopo = null }) {
+  limite = async () => true, leggi = "", testoEmail = false, aggiunteEmail = false, versione = "", dopo = null }) {
   const url = new URL(request.url);
+  // Un POST che parte da una pagina web (23/12/2026): Arturo, Volta e la pagina privata scrivono da Python e non mandano mai
+  // queste intestazioni, un browser sempre almeno una. Prima un sito qualsiasi faceva mandare ai suoi visitatori eventi e
+  // segnalazioni, ognuno col suo IP. Il modulo e i download del sito hanno la loro regola più sotto.
+  if (request.method === "POST" && !ROTTE_SITO.includes(url.pathname) && url.pathname !== ROTTA_CONFERMA
+    && (request.headers.get("origin") !== null || (request.headers.get("sec-fetch-site") || "") === "cross-site")) {
+    return risposta(403, { errore: "invio da una pagina web" });
+  }
   if (request.method === "GET" && url.pathname === "/") {
     const v = /^[0-9a-f]{7,40}$/.test(versione) ? versione : "sconosciuta";
     return new Response("Arturo: qui arrivano eventi d'uso, con un id casuale e senza contenuti, segnalazioni e feedback. Codice: https://github.com/stellakamikaze/arturo/tree/main/server\n"
@@ -1105,8 +1376,8 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     // Senza date, la stessa settimana dell'email del lunedì (26/10/2026, #3892). dal è escluso, come in settimanale.
     const chiesti = { dal: url.searchParams.get("dal") || "", al: url.searchParams.get("al") || "" };
     const settimana = settimanaPrima(adesso);
-    let al = GIORNO.test(chiesti.al) ? chiesti.al : null;
-    let dal = GIORNO.test(chiesti.dal) ? chiesti.dal : null;
+    let al = giornoVero(chiesti.al) ? chiesti.al : null;
+    let dal = giornoVero(chiesti.dal) ? chiesti.dal : null;
     if (!al && !dal) [dal, al] = [giornoMeno(settimana.lunedi, 1), settimana.domenica];
     al = al || oggi(adesso);
     dal = dal || giorniFa(new Date(`${al}T12:00:00Z`), 7);
@@ -1117,11 +1388,23 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     const dato = (request.headers.get("authorization") || "").replace(/^Bearer /, "");
     if (!stessoToken(dato, token)) return risposta(401, { errore: "token mancante o sbagliato" });
     const chiesto = url.searchParams.get("al") || "";
-    const al = GIORNO.test(chiesto) ? chiesto : oggi(adesso);
+    const al = giornoVero(chiesto) ? chiesto : oggi(adesso);
     const da = url.searchParams.get("dal") || "";
-    const dal = GIORNO.test(da) && da < al ? da : giorniFa(new Date(`${al}T12:00:00Z`), 30);
-    const installazioni = await archivio.uso(dal, al);
+    const dal = giornoVero(da) && da < al ? da : giorniFa(new Date(`${al}T12:00:00Z`), 30);
+    // I nomi si aggiungono qui e non in archivio.uso, che serve anche al recap e all'email del lunedì (22/12/2026, #7749).
+    const persone = new Map((await archivio.persone()).map(({ installazione, ...p }) => [installazione, p]));
+    const installazioni = (await archivio.uso(dal, al, { settimane: SETTIMANE_USO }))
+      .map((x) => (persone.has(x.installazione) ? { ...x, persona: persone.get(x.installazione) } : x));
     return risposta(200, { dal, al, installazioni, tagliate: Math.max(await archivio.quante(al) - installazioni.length, 0) });
+  }
+  // Volta, per la stessa pagina privata (22/12/2026, #7503): solo conteggi. Il totale senza doppioni con Arturo è una stima:
+  // le attive di /v1/uso più `no` e `tace` di qui. Chi ha `manda` ma nel periodo usa solo Volta resta fuori.
+  if (request.method === "GET" && url.pathname === "/v1/volta/uso") {
+    const dato = (request.headers.get("authorization") || "").replace(/^Bearer /, "");
+    if (!stessoToken(dato, token)) return risposta(401, { errore: "token mancante o sbagliato" });
+    const chiesto = url.searchParams.get("al") || "";
+    const al = giornoVero(chiesto) ? chiesto : oggi(adesso);
+    return risposta(200, { al, ...contaVolta(await archivio.usoVolta(al)) });
   }
   // Le segnalazioni, per la pagina privata di chi mantiene Arturo (27/10/2026): l'elenco senza testo, oppure una
   // segnalazione intera. Stesso token del riepilogo: senza, le email restavano l'unica traccia, e il testo si
@@ -1197,14 +1480,62 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
       const stato = riga.stato === "serve-info" ? "ricevuta" : riga.stato;
       if (!await archivio.seguitoContributo(numero, JSON.stringify(seguiti), stato, adesso.toISOString(), riga)) continue;
       await campanello(avviso, avvisoContributo(numero, "seguito"), archivio, giornoC);
+      // L'aggiunta è salva: un guasto qui non deve far rispondere un errore, che la farebbe rimandare. Se nel frattempo la
+      // segnalazione è stata ritirata o cancellata, l'email non parte.
+      try {
+        if (aggiunteEmail && await archivio.incrementa(giornoC, "email-aggiunta") <= LIMITI.emailAggiuntePerGiorno) {
+          const intera = await archivio.segnalazione(numero);
+          if (intera && intera.stato !== "ritirata") {
+            const messaggio = emailAggiunta(intera, testo, { leggi, ricevuta: adesso.toISOString(), quante: seguiti.length,
+              chiesta: riga.stato === "serve-info" });
+            await consegna(() => posta(messaggio), archivio, giornoC, "email-ko");
+          }
+        }
+      } catch (e) {
+        console.log("email dell'aggiunta non partita", e && e.message);
+      }
       return risposta(201, { numero, seguiti: seguiti.length, stato });
     }
     return risposta(503, { errore: "la segnalazione sta cambiando: riprova" });
   }
+  // La pagina del link ricevuto per email (23/12/2026, #7780). Aprirla non conferma niente, perché i filtri della posta aprono i link
+  // da soli: conferma il pulsante. Il gettone è il solo segreto, quindi qui un POST da una pagina web è buono.
+  if (url.pathname === ROTTA_CONFERMA) {
+    if (request.method !== "GET" && request.method !== "POST") return risposta(405, { errore: "metodo non ammesso" });
+    if (!await limite("moduli", request)) return paginaConferma(429, "Riprova fra un minuto", "Sono arrivate troppe richieste da questa rete.");
+    const gettone = url.searchParams.get("g") || "";
+    if (!CODICE.test(gettone)) return paginaConferma(400, "Il link non è completo", "Aprilo di nuovo dall'email, oppure copialo per intero.");
+    if (request.method === "GET") {
+      return paginaConferma(200, "Vuoi ricevere gli aggiornamenti di Arturo?",
+        "Un'email breve a settimana con le novità. Ti togli quando vuoi, dal link in fondo a ogni email.", gettone);
+    }
+    if (await archivio.conferma(await hashCodice(gettone), oggi(adesso), giorniFa(adesso, LIMITI.confermaGiorni))) {
+      return paginaConferma(200, "Iscrizione confermata", "Da adesso ricevi gli aggiornamenti di Arturo. Puoi chiudere questa pagina.");
+    }
+    return paginaConferma(410, "Questo link non vale più",
+      `Sono passati più di ${LIMITI.confermaGiorni} giorni, oppure l'iscrizione è stata tolta. Per iscriverti di nuovo: arturo contatto aggiornamenti si`);
+  }
+  // La richiesta di conferma la manda newsletter.py di chi mantiene Arturo: qui arriva solo l'hash del gettone. `annulla` la
+  // rimette da fare quando l'email non è partita.
+  if (url.pathname === "/v1/iscritti/chiesta") {
+    if (!stessoToken((request.headers.get("authorization") || "").replace(/^Bearer /, ""), token)) return risposta(401, { errore: "token mancante o sbagliato" });
+    if (request.method !== "POST") return risposta(405, { errore: "solo POST" });
+    const { dati, errore } = await leggiJson(request, 2048);
+    if (errore) return errore;
+    const email = dati && typeof dati.email === "string" ? dati.email.trim() : "";
+    const hash = dati && typeof dati.gettone_hash === "string" ? dati.gettone_hash : "";
+    if (!emailValida(email) || !/^[0-9a-f]{64}$/.test(hash)) return risposta(400, { errore: "email o gettone non validi" });
+    if (dati.annulla === true) {
+      await archivio.annullaConferma(email, hash);
+      return risposta(200, { chiesta: false });
+    }
+    return risposta(200, { chiesta: await archivio.chiediConferma(email, hash, oggi(adesso)) });
+  }
   // Gli iscritti agli aggiornamenti (14/12/2026, #7547). Con il token: l'elenco da avvisare, e un indirizzo da togliere per
   // chi lo chiede rispondendo a un'email. Senza: la persona si iscrive o si toglie col codice creato dal suo computer, di cui
   // qui resta l'hash. Lo stesso codice due volte aggiorna la riga: un invio ripetuto dopo un guasto non fa doppioni.
-  // Nessuna email e nessun avviso Telegram: chiunque può scrivere qui l'indirizzo di un altro. Nessun id d'installazione.
+  // Nessuna email e nessun avviso Telegram da qui: chiunque può scrivere l'indirizzo di un altro, e l'indirizzo vale solo dopo la
+  // conferma (#7780). Nessun id d'installazione.
   if (url.pathname === "/v1/iscritti" || url.pathname === "/v1/iscritti/togli") {
     const togli = url.pathname.endsWith("/togli");
     const autorizzazione = (request.headers.get("authorization") || "").replace(/^Bearer /, "");
@@ -1214,9 +1545,10 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
       if (request.method !== "POST" || !togli) return risposta(405, { errore: "metodo non ammesso" });
       const { dati, errore } = await leggiJson(request, 2048);
       if (errore) return errore;
-      const { contatto } = validaContatto(dati && { email: dati.email });
-      if (!contatto) return risposta(400, { errore: "email non valida" });
-      return risposta(200, { tolti: await archivio.togliEmail(contatto.email) });
+      // Qui basta la forma: un indirizzo salvato prima di emailValida deve potersene andare.
+      const email = dati && typeof dati.email === "string" ? dati.email.trim() : "";
+      if (email.length > LIMITI.contattoEmail || !RE_EMAIL.test(email)) return risposta(400, { errore: "email non valida" });
+      return risposta(200, { tolti: await archivio.togliEmail(email) });
     }
     if (request.method !== "POST") return risposta(405, { errore: "solo POST" });
     if (!await limite("moduli", request)) return risposta(429, { errore: "troppe richieste" });
@@ -1247,6 +1579,10 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
   const daFuori = (request.headers.get("sec-fetch-site") || "") === "cross-site";
   const telegram = (testo) => consegna(() => avviso(testo), archivio, giorno, "telegram-ko");
   const email = (messaggio) => consegna(() => posta(messaggio), archivio, giorno, "email-ko");
+  // Vero se la rete di chi chiama è ancora sotto il suo tetto del giorno per questa cosa (23/12/2026). La chiave finisce in "-ip"
+  // e porta un'impronta, mai l'indirizzo: il cron del mattino la cancella (dimenticaMittenti).
+  const sottoTettoRete = async (cosa, tetto) => await archivio.incrementa(giorno,
+    `${cosa}-ip:${await improntaMittente(request.headers.get("cf-connecting-ip"), giorno, token || "")}`) <= tetto;
 
   if (url.pathname === "/v1/eventi") {
     if (!await limite("eventi", request)) return risposta(429, { errore: "troppe richieste" });
@@ -1258,6 +1594,10 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     if (gia + righe.length > LIMITI.eventiPerGiorno) return risposta(429, { errore: "troppi eventi oggi" });
     const nuova = righe.length > 0 && await archivio.installazioneNuova(installazione);
     // Un id mai visto conta fra le installazioni nuove del giorno (finding 40): oltre il tetto il lotto aspetta domani.
+    // Prima il tetto della sua rete, così un solo mittente non consuma quello di tutti.
+    if (nuova && !await sottoTettoRete("nuove", LIMITI.installazioniNuovePerIp)) {
+      return risposta(429, { errore: "troppe installazioni nuove da questa rete oggi" });
+    }
     if (nuova && await archivio.incrementa(giorno, "installazioni-nuove") > LIMITI.installazioniNuovePerGiorno) {
       return risposta(429, { errore: "troppe installazioni nuove oggi" });
     }
@@ -1265,6 +1605,7 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     // (finding 40): un server pieno di eventi finti non spegne l'avviso che dice che le guardie non girano.
     const rotta = righe.find((x) => x.evento === "config");
     if (rotta && await archivio.primaVolta(giorno, `rotta:${rotta.installazione}`)
+      && await sottoTettoRete("rotta", LIMITI.emailRottePerIp)
       && await archivio.incrementa(giorno, "email-rotta") <= LIMITI.emailRottePerGiorno) {
       await email(emailConfigRotta(rotta.installazione, rotta.valore, rotta.versione, { adesso }));
     }
@@ -1290,6 +1631,52 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     return risposta(200, { accettati: righe.length, scartati });
   }
 
+  // Un giorno d'uso di Volta (22/12/2026, #7503). Rotta e tabella sue: fra gli eventi, chi ha solo Volta sembrerebbe
+  // un'installazione di Arturo ferma a una versione vecchia. Nessun avviso e nessuna email: i dati restano in D1.
+  if (url.pathname === "/v1/volta") {
+    if (!await limite("volta", request)) return risposta(429, { errore: "troppe richieste" });
+    const { dati, errore } = await leggiJson(request, 2048);
+    if (errore) return errore;
+    const { riga, scartate, vecchio, motivo } = validaVolta(dati, giorno);
+    if (motivo) return risposta(400, { errore: motivo });
+    // Un giorno troppo vecchio riceve 200, così il mod lo toglie dalla coda invece di riprovare per sempre.
+    if (vecchio) {
+      await archivio.incrementa(giorno, "volta-vecchi");
+      return risposta(200, { accettato: false, scartate });
+    }
+    if (await archivio.voltaNuova(riga.installazione) && await archivio.incrementa(giorno, "volta-nuove") > LIMITI.voltaNuovePerGiorno) {
+      return risposta(429, { errore: "troppe installazioni nuove oggi" });
+    }
+    if (await archivio.incrementa(giorno, "volta") > LIMITI.voltaTotaliPerGiorno) return risposta(429, { errore: "server pieno per oggi" });
+    if (scartate) await archivio.incrementa(giorno, "volta-scartate", scartate);
+    await archivio.scriviVolta(riga, giorno);
+    return risposta(200, { accettato: true, scartate });
+  }
+
+  // La persona dice chi è, o ritira quello che ha detto (22/12/2026, #7749). Basta l'id, come per gli eventi e per
+  // /v1/dimentica: lo conoscono solo lei e chi mantiene Arturo. Un secondo invio aggiorna la riga. La risposta al ritiro è
+  // la stessa anche per un id mai visto. Nessuna email e nessun avviso: nome ed email si leggono solo col token, in /v1/uso.
+  if (url.pathname === "/v1/persona" || url.pathname === "/v1/persona/togli") {
+    if (!await limite("moduli", request)) return risposta(429, { errore: "troppe richieste" });
+    const { dati, errore } = await leggiJson(request, 2048);
+    if (errore) return errore;
+    if (url.pathname.endsWith("/togli")) {
+      const id = dati && typeof dati.installazione === "string" ? dati.installazione : "";
+      if (!ID.test(id)) return risposta(400, { errore: "installazione non valida" });
+      await archivio.togliPersona(id);
+      return risposta(200, { collegata: false });
+    }
+    const { persona, motivo } = validaPersona(dati);
+    if (motivo) return risposta(400, { errore: motivo });
+    const impronta = await improntaMittente(request.headers.get("cf-connecting-ip"), giorno, token || "");
+    if (await archivio.incrementa(giorno, `persona-ip:${impronta}`) > LIMITI.personePerIp) {
+      return risposta(429, { errore: "troppe richieste da questa rete oggi" });
+    }
+    if (await archivio.incrementa(giorno, "persone") > LIMITI.personePerGiorno) return risposta(429, { errore: "troppe richieste oggi" });
+    await archivio.salvaPersona(persona, giorno);
+    return risposta(200, { collegata: true });
+  }
+
   // La persona cancella i suoi dati (20/11/2026, #4793): prima scriveva all'indirizzo della privacy e aspettava chi
   // mantiene Arturo. Basta l'id, che conoscono solo lei e chi mantiene Arturo: chi lo indovina cancella e basta, non legge
   // niente. La risposta ha la stessa forma anche per un id mai visto, così non dice se un'installazione esiste.
@@ -1300,9 +1687,10 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     const installazione = dati && typeof dati.installazione === "string" ? dati.installazione : "";
     if (!ID.test(installazione)) return risposta(400, { errore: "installazione non valida" });
     // I numeri arrivano di sicuro con l'email del mattino dopo (copieCancellate): il campanello può essere spento o oltre il tetto.
-    const { eventi, segnalazioni } = await archivio.dimentica(installazione, giorno);
+    // Volta usa la stessa rotta col suo id (#7503). Per lei niente campanello: i suoi giorni non escono mai dal server.
+    const { eventi, segnalazioni, volta = 0 } = await archivio.dimentica(installazione, giorno);
     if (eventi || segnalazioni.length) await campanello(avviso, avvisoDimentica(installazione, eventi, segnalazioni), archivio, giorno);
-    return risposta(200, { eventi, segnalazioni: segnalazioni.length });
+    return risposta(200, { eventi, segnalazioni: segnalazioni.length, volta });
   }
 
   if (url.pathname === "/v1/segnalazioni") {
@@ -1330,7 +1718,9 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     if (await archivio.contaSegnalazioni(giorno) >= LIMITI.segnalazioniPerGiorno) {
       return risposta(429, { errore: "troppe segnalazioni oggi" });
     }
-    const conosciuta = Boolean(inst) && !(await archivio.installazioneNuova(inst));
+    // "Già vista" vuol dire in due giorni di arrivo diversi (23/12/2026): prima bastava un evento mandato un attimo prima, e la
+    // parte riservata a chi usa Arturo si riempiva come il resto.
+    const conosciuta = Boolean(inst) && await archivio.vistaInPiuGiorni(inst);
     if (!conosciuta && await archivio.incrementa(giorno, "segnalazioni-sconosciute") > LIMITI.segnalazioniSconosciutePerGiorno) {
       return risposta(429, { errore: "troppe segnalazioni oggi" });
     }
@@ -1343,7 +1733,7 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     let partita = false;
     try {
       if (await archivio.incrementa(giorno, "email-segnalazione") <= LIMITI.emailSegnalazioniPerGiorno) {
-        partita = await email(emailSegnalazione(segnalazione, numero, { leggi, ricevuta: adesso.toISOString() }));
+        partita = await email(emailSegnalazione(segnalazione, numero, { leggi, ricevuta: adesso.toISOString(), testo: testoEmail }));
         if (partita) await archivio.segnaEmail(numero);
       }
     } catch (e) {
@@ -1378,6 +1768,7 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     const { feedback, motivo, trappola } = validaFeedback(modulo);
     if (trappola) return fine(202, { ricevuto: true }, "inviato");
     if (motivo) return fine(400, { errore: motivo }, "errore");
+    if (!await sottoTettoRete("feedback", LIMITI.feedbackPerIp)) return fine(429, { errore: "troppi messaggi oggi" }, "troppi");
     if (await archivio.incrementa(giorno, "feedback") > LIMITI.feedbackPerGiorno) {
       return fine(429, { errore: "troppi messaggi oggi" }, "troppi");
     }
@@ -1459,24 +1850,25 @@ export async function settimanale({ archivio, posta, adesso = new Date() }) {
 export async function pulizia({ archivio, adesso = new Date() }) {
   await archivio.pulisci(giorniFa(adesso, LIMITI.conservazioneGiorni));
   await archivio.svuotaPacchetti(giorniFa(adesso, LIMITI.pacchettoGiorni));
+  await archivio.pulisciConferme(giorniFa(adesso, LIMITI.confermaGiorni));
 }
 
-// I numeri delle segnalazioni cancellate con `arturo telemetria dimentica` (#7544, T08): chi mantiene Arturo ne toglie a
+// I numeri delle segnalazioni cancellate con `arturo telemetria dimentica` (#7544, T08) o ritirate (24/12/2026): chi mantiene Arturo ne toglie a
 // mano le copie da Gmail, Telegram e dal suo elenco dei task. Prima li portava solo Telegram, che può essere spento o oltre
 // il tetto. I numeri restano in D1 finché l'email non è partita: se la posta fallisce, riparte la mattina dopo.
 export async function copieCancellate({ archivio, posta, adesso = new Date() }) {
   const numeri = await archivio.copieDaTogliere();
   if (!numeri.length) return;
   const elenco = numeri.map((n) => `n. ${Number(n)}`).join(", ");
-  const cosa = "Chi le ha mandate ha chiesto di essere dimenticato. Dal server sono già cancellate.";
-  const fare = "Togli a mano le copie: l'email nella casella, il messaggio su Telegram e il task.";
+  const cosa = "Chi le ha mandate le ha ritirate o ha chiesto di essere dimenticato. Dal server il testo è già cancellato.";
+  const fare = "Togli a mano le copie: le email nella casella, anche quelle delle aggiunte, il messaggio su Telegram e il task.";
   await spedisci(archivio, posta, {
     oggetto: "[Arturo] Copie di segnalazioni da cancellare",
     testo: `Segnalazioni da cancellare: ${elenco}.\n\n${cosa}\n${fare}\n`,
     html: pagina({ testa: "Arturo · cancellazione chiesta", titolo: "Ci sono copie di segnalazioni da cancellare",
       blocchi: [sezione("Cosa fare", scheda([["Segnalazioni", elenco], ["Perché", cosa], ["Adesso", fare]]))],
       piede: ["Arriva a chi mantiene Arturo, una volta per richiesta."] }),
-    task: [task(`copie:${numeri[0]}-${numeri[numeri.length - 1]}-${numeri.length}`, "Cancellare le copie delle segnalazioni dimenticate",
+    task: [task(`copie:${numeri[0]}-${numeri[numeri.length - 1]}-${numeri.length}`, "Cancellare le copie delle segnalazioni ritirate",
       { note: `${fare} Segnalazioni: ${elenco}.` })],
   }, adesso);
   await archivio.copieAvvisate(numeri);

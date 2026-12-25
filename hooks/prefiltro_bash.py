@@ -344,7 +344,7 @@ PATTERN_GIT_TEXT = Pattern(
 PATTERN_COMMS = Pattern(
     r"""(^|[[:space:];|&("'`])(sendmail|mailx|mutt|msmtp|swaks|mail)([[:space:];|&)"'`,]|$)|mailto:|smtps?://"""
     r"|gws[[:space:]].*(messages[[:space:]]+send|send[[:space:]]+message|gmail[[:space:]].*(\+send"
-    r"|drafts[[:space:]]+send|forwardingAddresses|updateAutoForwarding|delegates|filters))|osascript.*(Mail|Messages)"
+    r"|drafts[[:space:]]+send|forwardingAddresses|updateAutoForwarding|delegates|filters|sendAs|updateVacation))|osascript.*(Mail|Messages)"
     r"|api\.telegram\.org|hooks\.slack\.com|slack\.com/api/chat|api\.sendgrid|api\.mailgun|api\.postmarkapp"
     r"|api\.resend|api\.mailjet|api\.brevo|smtp2go|api\.sparkpost|api\.elasticemail|zeptomail|mailchannels"
     r"|email[.-][a-z0-9-]*\.amazonaws|hooks\.zapier|hook\.[a-z0-9.]*make\.com|integromat"
@@ -435,6 +435,13 @@ PATTERN_DANGER = Pattern(
     r"|(^|[^[:alnum:]_.-])(rm|unlink)[[:space:]]|rimraf|del-cli"
     # 13/12/2026 (#7523, G10): python che cancella file uno a uno, che block-dangerous conta come rm.
     r"|\.unlink[[:space:]]*\(|os\.remove[[:space:]]*\("
+    # 23/12/2026 (revisione di sicurezza, GU-01, GU-02, GU-04, GU-06, GU-07): i file che partono da soli scritti da un
+    # programma che non sta in PATTERN_SCRIVE (`curl -o ~/.zshrc`, `python3 -c "open('.git/config', 'a')…"`), i
+    # comandi che spengono Arturo, .envrc, .dev.vars, .pgpass e il token di Codex. Banco: GS15, GS17, GS18, GS19.
+    r"|\.(zshrc|zshenv|zprofile|zlogin|zlogout|bashrc|bash_profile|bash_login|bash_logout|bash_aliases|profile|gitconfig"
+    r"|mcp\.json|husky|pgpass|envrc|dev\.vars)|\.git/config|git/config|config/fish|\.codex/|volta-(claude|nascita)|ponti\.json"
+    r"|(^|[^[:alnum:]_.-])claude[[:space:]]([^|;&]*[[:space:]])?(plugins?[[:space:]]|--settings?|--bare|--safe-mode)"
+    r"|(^|[^[:alnum:]_.-])(arturo[[:space:]]+)?(lascia|sandbox|impostazioni|permessi)(\.py)?([[:space:]]|$)"
     r"|\$\{?[A-Za-z0-9_]*(TOKEN|KEY|SECRET|PASSWORD|PASSWD|SESSION)|(^|[^[:alnum:]_.-])jq[[:space:]][^|;&]*(env|ENV)",
     lineare=True)
 
@@ -503,6 +510,8 @@ PATTERN_GIT_AMEND = Pattern(r"(^|[^[:alnum:]_.-])git[[:space:]]([^|;&]*[[:space:
 PATTERN_GIT_ALTRI = Pattern(
     r"(^|[^[:alnum:]_.-])git[[:space:]]([^|;&]*[[:space:]])?(config|reset|checkout|restore|switch|credential(-[a-z]+)?)"
     r"([[:space:]]|$)|(^|[^[:alnum:]_.-])git[[:space:]]([^|;&]*[[:space:]])?(-c[[:space:]]|--config-env)"
+    # 23/12/2026 (GU-07): `git show HEAD:.env` stampa il file come cat, e uno show da solo non arrivava alla guardia.
+    r"|(^|[^[:alnum:]_.-])git[[:space:]]([^|;&]*[[:space:]])?(show|cat-file)[[:space:]][^|;&]*:"
     # 4/12/2026 (revisione, rilievo 4): --upload-pack, --receive-pack, --exec e `clone -u` eseguono un comando.
     # Basta l'inizio dell'opzione, come la accetta git (`--upl=`, `-qu`): block-dangerous legge il sottocomando.
     r"|(^|[^[:alnum:]_.-])git[[:space:]][^|;&]*[[:space:]]-(-u|-r|-e|[[:alpha:]]*u)", lineare=True)
@@ -528,6 +537,8 @@ PATTERN_DATA = Pattern(
     r"|[Mm][Yy][Ss][Qq][Ll][Aa][Dd][Mm][Ii][Nn][^|&;]*[[:space:]][Dd][Rr][Oo][Pp]"
     # 12/12/2026 (#7503): cancellare nel cloud con rclone e gws, svuotare il Cestino con osascript.
     r"|rclone[[:space:]]|drive[[:space:]]+files[[:space:]]+(delete|emptyTrash)"
+    # 23/12/2026: con gws anche la posta tolta senza cestino, un calendario svuotato, un elenco di attività intero.
+    r"|(messages|threads|calendars|tasklists)[[:space:]]+(delete|batchDelete|clear)"
     r"|[Ee][Mm][Pp][Tt][Yy][[:space:]]+([Tt][Hh][Ee][[:space:]]+)?[Tt][Rr][Aa][Ss][Hh]", lineare=True)
 
 
@@ -591,7 +602,7 @@ for _p, _parole in (
         (PATTERN_GIT_OPZIONI, ("--", "-c", ">")), (PATTERN_GIT_INVIA, ("send-email", "imap-send")),
         (RE_CWD_CLAUDE, ('"cwd"',)), (RE_CWD_GIT, ('"cwd"',)), (RE_CWD_SEGRETI, ('"cwd"',)),
         (PATTERN_DATA, ("robocopy", "reg", "drop", "truncate", "delete", "docker", "rsync", ">", "flush", "rclone",
-                        "drive", "trash")),
+                        "drive", "trash", "clear")),
         (PATTERN_PAROLA_PERICOLOSA, ("rm", "unlink", "shred", "push", "reset", "clean", "curl", "wget", "bw", "gh"))):
     _p.serve = _parole
 

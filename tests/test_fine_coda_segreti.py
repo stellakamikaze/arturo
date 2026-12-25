@@ -13,6 +13,11 @@ FS04 la guardia dei segreti non c'è: exit 7, niente commit. La coda non manda n
 FS05 (A3) verso un remote pubblico i file nuovi in commands/ e hooks/ restano fuori, e la riga FILE TUOI NON
      SALVATI li nomina; un file già tracciato e modificato in bin/ entra. Verso un remote privato il file nuovo
      entra.
+FS06 (revisione del 23/12/2026) la chiave si trova anche con un nome di file accentato o con le virgolette, con
+     diff.noprefix o diff.mnemonicPrefix nella config di git, e in una nota UTF-16: exit 7, niente commit, file
+     nominato. Una nota accentata, una UTF-16 e un'immagine senza chiavi escono come prima.
+FS07 (23/12/2026) origin è privato ma remote.origin.pushurl porta altrove, a un repository che non lo è: handoff e memoria
+     restano su questa macchina.
 
 Sulla base 6132caf la coda committa e spinge tutto: rossi tutti i casi.
 """
@@ -20,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import os
 import subprocess
 import sys
 import tempfile
@@ -30,7 +36,7 @@ _spec = importlib.util.spec_from_file_location("banco_fine_coda", QUI / "test_fi
 fc = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(fc)
 
-CASI = ["FS01", "FS02", "FS03", "FS04", "FS05"]
+CASI = ["FS01", "FS02", "FS03", "FS04", "FS05", "FS06", "FS07"]
 # Le chiavi finte si compongono a pezzi: questo file non deve far parlare la guardia.
 TOKEN = "gh" + "p_" + "A1b2C3d4" * 5
 AWS = "AK" + "IA" + "ABCDEFGHIJKLMNOP"
@@ -120,11 +126,57 @@ def fs05_privato(lab):
         return f"privato rc={r.returncode} {r.stdout.strip()[-200:]!r}"
 
 
+def fs06(nome, config="", codifica="utf-8"):
+    def passo(lab):
+        if config:
+            lab.git(lab.cl, "config", config, "true")
+        f = lab.scrivi(nome, "")
+        f.write_bytes(f"chiave {TOKEN}\n".encode(codifica))
+        prima = lab.commit()
+        r = subprocess.run([sys.executable, "-B", str(lab.cl / "bin" / "fine-coda.py")], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", env=lab.ambiente, timeout=300)
+        # Senza handoff il file è il primo del diff: è il caso che passava.
+        if r.returncode != 7 or lab.commit() != prima or Path(nome).stem.split('"')[0] not in r.stdout or TOKEN in r.stdout + r.stderr:
+            return f"{nome} {config or codifica}: rc={r.returncode} commit {prima}->{lab.commit()} {r.stdout.strip()[-200:]!r}"
+    return passo
+
+
+def fs06_puliti(lab):
+    lab.scrivi("data/memory/città.md", "una nota\n")
+    lab.scrivi("data/memory/larga.md", "").write_bytes("una nota è qui\n".encode("utf-16"))
+    lab.scrivi("data/memory/foto.png", "").write_bytes(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR" + bytes(range(256)) * 20)
+    r = lab.coda(lab.handoff())
+    usciti = lab.git(lab.remoto, "ls-tree", "-r", "-z", "--name-only", "main").split("\0")
+    if r.returncode != 0 or not {"data/memory/città.md", "data/memory/larga.md", "data/memory/foto.png"} <= set(usciti):
+        return f"puliti rc={r.returncode} {r.stdout.strip()[-200:]!r}"
+
+
+FS06 = [fs06("data/memory/nota-città.md"), fs06("bin/avvio.sh", "diff.noprefix"),
+        fs06("bin/avvio.sh", "diff.mnemonicPrefix"), fs06("data/memory/larga.md", codifica="utf-16"), fs06_puliti]
+if os.name != "nt":  # Windows non ammette le virgolette in un nome di file
+    FS06.append(fs06('data/memory/la "nota".md'))
+
+
+def fs07(lab):
+    altrove = lab.tmp / "altrove.git"
+    lab.git(lab.tmp, "init", "-q", "--bare", "-b", "main", str(altrove))
+    lab.git(lab.cl, "config", "remote.origin.pushurl", str(altrove))
+    (lab.tmp / "finti" / "gh").write_text(
+        '#!/bin/sh\ncase "$*" in *altrove*) echo PUBLIC ;; *) echo PRIVATE ;; esac\n', encoding="utf-8")
+    lab.scrivi("data/memory/nota.md", "una nota\n")
+    r = lab.coda(lab.handoff())
+    usciti = [x for x in lab.git(altrove, "ls-tree", "-r", "--name-only", "main").split() if x.startswith("data/")] \
+        if lab.git(altrove, "branch", "--list", "main").strip() else []
+    if r.returncode != 0 or usciti or "PUBLIC" not in r.stdout:
+        return f"rc={r.returncode} usciti {usciti} {r.stdout.strip()[-300:]!r}"
+
+
 def prova(repo: Path, ref: str | None) -> list:
     rossi = []
     for codice, passi in (("FS01", [(fs01, {})]), ("FS02", [(fs02, {})]), ("FS03", [(fs03, {})]),
                           ("FS04", [(fs04, {})]),
-                          ("FS05", [(fs05, {"visibilita": "PUBLIC"}), (fs05_privato, {})])):
+                          ("FS05", [(fs05, {"visibilita": "PUBLIC"}), (fs05_privato, {})]),
+                          ("FS06", [(fn, {}) for fn in FS06]), ("FS07", [(fs07, {})])):
         esiti = [e for e in (con_lab(repo, ref, fn, **k) for fn, k in passi) if e]
         if esiti:
             rossi.append(f"{codice} {'; '.join(esiti)}")

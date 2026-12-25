@@ -20,7 +20,10 @@ conferma, ma il comando aspettava. Ora le stesse regole si leggono una volta sol
         trovano ciò che trovavano prima;
   LG07  block-dangerous (#6375): SECRET_PATH_RE dà gli stessi match della regex del 22/11, _nascosto_altro
         l'esito della seconda e della terza forma di _CODICE_NASCOSTO, e le regole di DANGEROUS con la testa
-        (fork bomb, dd, eval) l'esito di re.search.
+        (fork bomb, dd, eval) l'esito di re.search;
+  LG08  block-dangerous (#7777): un testo non chiuso con molte barre rovesciate, dentro un codice Python che apre un
+        file, sta sotto i 6 secondi, e _LETTERALE dà gli stessi testi fra virgolette di prima. Un comando vero del
+        23/12/2026 teneva la guardia oltre un minuto.
 
 Con --baseline-ref ogni controllo deve fallire col suo codice: su d631aa5 le funzioni nuove non ci sono e i tempi
 vanno oltre. LG07 e i casi nuovi di LG05 cadono anche su 6ef7605.
@@ -379,6 +382,36 @@ COSTRUITI = [("block-dangerous.py", "eval $(", "base64 "), ("block-dangerous.py"
              ("block-dangerous.py", "~/.claude.json", "/")]
 
 
+# --- LG08 (#7777) ---
+LETTERALE_PRIMA = re.compile(r"[rRbBuUfF]{0,2}('''|\"\"\"|'|\"|`)((?:\\.|(?!\1)[\s\S])*?)\1")
+
+
+def test_lg08(repo: Path) -> None:
+    bd = carica(repo, "block-dangerous.py", "LG08")
+    comando = "python3 - <<'PY'\na = \"" + "\\\\x" * 40 + "\nopen(a, 'w')\nPY"
+    evento = json.dumps({"tool_name": "Bash", "tool_input": {"command": comando}, "cwd": str(repo),
+                         "session_id": "lg", "tool_use_id": "toolu_lg"})
+    ambiente = dict(os.environ)
+    ambiente.pop("ARTURO_RESTANTE", None)
+    t = time.time()
+    try:
+        subprocess.run([sys.executable, str(repo / "hooks" / "block-dangerous.py")], input=evento, capture_output=True,
+                       text=True, timeout=TETTO * 3, env=ambiente)
+    except subprocess.TimeoutExpired:
+        pass
+    durata = time.time() - t
+    assert durata <= TETTO, f"LG08 {len(comando)} caratteri con un testo non chiuso: {durata:.1f} s"
+    # Un testo che finisce con una barra (`'a\\'`) non si chiude lì, come in Python: solo quello cambia.
+    veri = 0
+    for s in testi(["'", '"', "`", "a", "/", " ", "\\n", "\\'", '\\"', "\\\\", "~/.claude/", "r'", "'''", "\n"]):
+        prima = [m.group(0) for m in LETTERALE_PRIMA.finditer(s)]
+        if any((len(x) - len(x.rstrip("'\"`").rstrip("\\")) - len(x) + len(x.rstrip("'\"`"))) % 2 for x in prima):
+            continue
+        assert [m.group(0) for m in bd._LETTERALE.finditer(s)] == prima, f"LG08 {s!r}: testi diversi da {prima}"
+        veri += bool(prima)
+    assert veri >= 300, f"LG08 solo {veri} testi fra virgolette confrontati"
+
+
 def test_lg05(repo: Path) -> None:
     lenti = []
     for guardia, testa, pezzo in [(g, "", p) for g, p in PROVE] + COSTRUITI:
@@ -400,7 +433,7 @@ def test_lg05(repo: Path) -> None:
 
 
 TESTS = {"LG01": test_lg01, "LG02": test_lg02, "LG03": test_lg03, "LG04": test_lg04, "LG06": test_lg06,
-         "LG07": test_lg07, "LG05": test_lg05}
+         "LG07": test_lg07, "LG08": test_lg08, "LG05": test_lg05}
 
 
 def main() -> int:

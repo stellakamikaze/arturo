@@ -43,6 +43,16 @@ MODO=${2:?modo mancante: merge, rebase, sync, concludi, scarta o indietro}
 REF=${3:-}
 cd "$RADICE" || { echo "APPLICAZIONE NON PARTITA: non trovo $RADICE"; exit 1; }
 export GIT_TERMINAL_PROMPT=0 GIT_EDITOR=true
+# Senza un nome e un'email di git, rebase e merge si fermano appena c'è un commit della persona da rifare, anche quello
+# che Arturo fa da sé per salvare settings.json: ogni chiusura provava, falliva e non lo spiegava (24/12/2026, #7749).
+# Su Windows git non ricava l'email dal nome del computer, quindi il caso è comune. L'identità di riserva è quella scelta
+# in /setup (bin/identita-git.sh), poi quella di Arturo; vale solo qui, e un commit della persona tiene il suo autore.
+if ! git var GIT_COMMITTER_IDENT >/dev/null 2>&1 || ! git var GIT_AUTHOR_IDENT >/dev/null 2>&1; then
+  RISERVA_NOME=$(git config --file arturo/git-identita user.name 2>/dev/null)
+  RISERVA_EMAIL=$(git config --file arturo/git-identita user.email 2>/dev/null)
+  export GIT_COMMITTER_NAME="${RISERVA_NOME:-Arturo}" GIT_COMMITTER_EMAIL="${RISERVA_EMAIL:-arturo@localhost}"
+  export GIT_AUTHOR_NAME="$GIT_COMMITTER_NAME" GIT_AUTHOR_EMAIL="$GIT_COMMITTER_EMAIL"
+fi
 STATO=$(git rev-parse --git-path arturo-aggiorna-copia)  # dentro .git: git status non lo vede mai
 # Le copie di prova stanno anche loro dentro .git: una copia con un conflitto può aspettare giorni
 # il lavoro di chi lo risolve, e la cartella temporanea si svuota da sola (15/10/2026).
@@ -586,9 +596,12 @@ if [ $rc != 0 ] || [ -n "$CONFLITTI" ]; then
     exit 1
   fi
   tail -5 "$LAVORO/esito"
+  # Il motivo sta nella riga d'esito: l'avvio mostra solo quella, e "vedi sopra" lì non aveva un sopra (#7749). Senza le
+  # parentesi di git, che possono portare il nome della persona e del computer.
+  MOTIVO=$(grep -E '^(fatal|errore?):' "$LAVORO/esito" | tail -1 | sed 's/ (.*//' | cut -c1-120)
   togli_copia "$COPIA"
   segna_esito fallito "$MODO"
-  echo "APPLICAZIONE ANNULLATA: git si è fermato (vedi sopra). La tua copia è com'era prima"
+  echo "APPLICAZIONE ANNULLATA: git si è fermato${MOTIVO:+ ($MOTIVO)}. La tua copia è com'era prima"
   exit 1
 fi
 if ! controlla "$COPIA"; then

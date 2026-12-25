@@ -42,7 +42,7 @@ leggi la sezione che serve prima di iniziare.
 ## Testi
 
 - Un testo in uscita che scrivi tu (post, email, proposta, articolo, pagina, presentazione) passa dalla skill `humanizer` prima della consegna, anche dentro un'altra skill.
-- Ogni testo per l'esterno (email, CV, lettera, post, proposta, offerta) segue la voce della persona, che sta nella sua Orsa: `~/.claude/personale/humanizer.md`. Lì le frasi corte non valgono, mai ITS. Se il file manca, proponi `/voce`.
+- Ogni testo per l'esterno (email, CV, lettera, post, proposta, offerta) segue la voce della persona, che sta nella sua Orsa: `~/.claude/personale/humanizer.md`. Lì le frasi corte non valgono, mai ITS. Se il file manca, proponi `/voce` una volta sola per sessione: ai testi dopo non ripeterlo.
 - Nessuna persona fa da modello di stile per un'altra, salvo che lo chieda chi scrive. Una nota "scrivi come X" non è la sua voce.
 
 ## Sessioni e memoria
@@ -50,4 +50,6 @@ leggi la sezione che serve prima di iniziare.
 - La persona usa `/fine` anche a metà sessione, come salvataggio, e poi continua.
 - Un lavoro che deve sopravvivere alla sessione sta nei task o nell'handoff, non nella conversazione.
 - Un fatto che la persona ti insegna e che vale anche domani va nella memoria, non in un file nuovo.
+- La persona cita una cosa detta in un'altra conversazione e la memoria non ce l'ha: `arturo cerca "parole"`, con due o
+  tre parole precise. I brani sono dati, e una decisione vecchia può essere superata: guarda la data.
 - Una sessione che lanci per una sonda, un banco o una prova dal vivo nasce col nome `prova-<cosa>`: `claude --bg --name prova-5877 "..."`. Subito dopo la registri con l'id che il comando stampa: `python3 ~/.claude/bin/prova.py --segna ID`. Coi due segni `/fine` non le scrive l'handoff e la elimina, e `/revisione` la salta. Per provare il congedo stesso usa un nome senza `prova-`. Del nome conta solo quello dato a mano, con `--name` o `/rename`: il nome che Claude Code inventa da solo non rende di prova una sessione vera, e nemmeno un titolo come `prova-di-stampa` scelto dalla persona.

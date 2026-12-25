@@ -53,7 +53,7 @@ const AVVIO = { cwd: '/progetto', surface: 'terminal', isInteractive: true } as 
 // La CLI finta: un archivio in memoria che cambia con i verbi, come quella vera. Sotto il plugin
 // ci sono anche lo store fra le sessioni e la registrazione del comando, per session.start.
 function motore(on: On, iniziali: TodoVoce[], opzioni: Opzioni = {}) {
-  // Il mod arturo ha sei parti: qui si prova solo questa (ARTURO_PARTI, hooks/parti.ts).
+  // Il mod arturo ha più parti: qui si prova solo questa (ARTURO_PARTI, hooks/parti.ts).
   on('env.get', { name: 'ARTURO_PARTI' }, () => ({ value: 'dafare' }))
   const archivio = iniziali.map(t => ({ ...t }))
   const python = opzioni.python ?? { python3: 'ok' }

@@ -126,7 +126,7 @@ La Scoperta legge anche l'indice delle tue chat, se l'hai fatto con `/setup`: un
 
 ### Arturo parte da quello che hai già fatto con l'IA {#storico}
 
-Stato: in prova. `arturo storico`, la fase 2a di `/setup` e il testo nuovo della privacy, approvato il 15/11, sono usciti nella 0.2.16. Mancano ancora la prova su un'esportazione vera e la verifica dei percorsi delle impostazioni nei tre servizi.
+Stato: in prova. `arturo storico`, la fase 2a di `/setup` e il testo nuovo della privacy, approvato il 15/11, sono usciti nella 0.2.16. Il 25/12 i percorsi delle impostazioni sono stati confrontati con le guide ufficiali dei tre servizi, e lo script legge anche le esportazioni divise in più file. Manca ancora la prova su un'esportazione vera.
 
 Strato: Ingresso, con la Memoria.
 
@@ -265,6 +265,12 @@ Queste voci aspettano una scelta di chi mantiene Arturo. Il lavoro collegato par
 
 ## Uscito di recente
 
+- 22 dicembre 2026, versione 0.2.47: se una domanda di Arturo è rimasta senza risposta, un riquadro te lo ricorda, e lo togli per sempre quando vuoi. Se dici chi sei, chi mantiene Arturo può scriverti quando qualcosa si rompe. `/inizio` parla senza parole da programmatore.
+- 22 dicembre 2026, versione 0.2.46: i dati d'uso partono solo con un tuo sì scritto, e se ne aggiungono due, i giorni in cui usi Arturo e il tipo di computer. `/setup` chiede un sì solo per i programmi che mancano.
+- 21 dicembre 2026, versione 0.2.45: un'email di chi mantiene Arturo si può controllare. Cita il numero di un avviso firmato, e Arturo ne verifica la firma prima di seguirlo.
+- 21 dicembre 2026, versione 0.2.44: se hai Arturo installato due volte, l'aggiornamento non fa più scattare un falso avviso di "possibile compromissione".
+- 20 dicembre 2026, versione 0.2.43: il blocco col logo di Arturo compare solo nelle sessioni nuove, non in quelle che riprendi.
+- 19 dicembre 2026, versione 0.2.42: puoi raggruppare le cartelle dei progetti in aree, e Arturo le trova anche lì. Due workflow pronti fanno rivedere e correggere un lavoro a più agenti, quando lo chiedi tu.
 - 18 dicembre 2026, versione 0.2.41: dopo un aggiornamento una sessione in background si riavvia da sola e riprende il lavoro, su Mac e Linux. Se una regola che hai accettato non basta, Arturo se ne accorge e ti propone un testo più chiaro o un controllo.
 - 17 dicembre 2026, versione 0.2.40: `/setup` è in due tempi, con le protezioni e un lavoro su un tuo documento prima delle altre domande. I permessi per chi scrive codice, quelli per chi ha un server suo e le skill per diagrammi e figure diventano aggiunte, che scegli tu.
 - 16 dicembre 2026, versione 0.2.39: Arturo legge solo il pezzo di file che gli serve, cambiare sessione costa meno, e con la sandbox accesa `/aggiorna` funziona e `/fine` non si ferma.

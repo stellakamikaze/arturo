@@ -56,7 +56,7 @@ from pathlib import Path
 
 sys.path.append(str(Path(os.path.realpath(__file__)).parent.parent / "hooks"))
 sys.path.insert(0, str(Path(os.path.realpath(__file__)).parent))
-from radici import radice_orsa, scrivi_atomico  # noqa: E402
+from radici import comando_git, radice_orsa, scrivi_atomico  # noqa: E402
 import todo_store as ts  # noqa: E402  il lucchetto fra processi (rilievo n. 41)
 import scoperta_forme as forme  # noqa: E402  le forme sintesi e pagina e i lavori dello storico (Fase D)
 
@@ -885,7 +885,7 @@ def pulisci_impronte() -> None:
 
 def _git(radice: Path, *argomenti: str) -> str:
     try:
-        r = subprocess.run(["git", "-C", str(radice), "-c", "core.quotepath=off", *argomenti], capture_output=True,
+        r = subprocess.run(comando_git(radice, "-c", "core.quotepath=off", *argomenti), capture_output=True,
                            text=True, encoding="utf-8", errors="replace", timeout=10)
     except (OSError, subprocess.SubprocessError):
         return ""

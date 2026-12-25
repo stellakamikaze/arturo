@@ -46,7 +46,7 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parent.parent / "hooks"))
-from radici import file_locale, radice_orsa  # noqa: E402
+from radici import comando_git, file_locale, radice_orsa  # noqa: E402
 
 PESANTE = 20 * 1024 * 1024
 
@@ -584,7 +584,7 @@ def stato_git(repo, paths):
     # sottocartella risultava "ignorato" (16/10/2026)
     rel = [os.path.relpath(p, repo).replace(os.sep, "/") for p in paths]
     def git(*a):
-        p = subprocess.run(["git", "-C", repo, *a, "--", *rel], capture_output=True, env=env)
+        p = subprocess.run(comando_git(repo, *a, "--", *rel), capture_output=True, env=env)
         return p.stdout.decode("utf-8", "replace") if p.returncode == 0 else None
     ls = git("ls-files", "-z")
     st = git("status", "--porcelain=v1", "-z", "--untracked-files=all")

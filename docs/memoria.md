@@ -26,6 +26,10 @@ Ogni cosa ricordata è una nota: un file di testo con poche righe in testa e il 
   ripetere. La scrive `/fine` da solo, la prima volta e poi solo coi fatti nuovi, e tiene le righe
   che scrivi tu. `/inizio` la rilegge anche se apri Claude dalla home, e all'avvio Arturo la indica a
   Claude. `arturo memoria scheda <progetto>` te la mostra.
+- Anche Claude Code prende note da solo sul progetto. Ciò che sta già lì, `/fine` non lo riscrive nella
+  scheda. Lo riscrive se lavori al progetto anche da un altro computer, perché quelle note non viaggiano e la
+  scheda sì. Se hai scelto tu la cartella delle note (`autoMemoryDirectory`) e sta in `~/.claude/data/memory` o
+  in `~/.claude/personale`, le note viaggiano con la tua configurazione e non le riscrive. Con la memoria automatica di Claude Code spenta (`/memory`) la scheda tiene tutto.
 - Se chiudi una sessione senza `/fine`, Arturo salva da solo cosa stavi facendo: le ultime richieste,
   l'ultima risposta di Claude, i file scritti e il lavoro rimasto aperto. Non usa Claude e non decide niente:
   legge solo la conversazione, e salta quello che vi dite durante `/setup`. Una richiesta o una risposta con dentro una password non viene copiata. Al
@@ -50,6 +54,10 @@ Ogni cosa ricordata è una nota: un file di testo con poche righe in testa e il 
   si sposta, e Arturo continua a proporla quando c'entra. La prima volta che torna proposta, l'igiene
   dopo toglie il segno. L'igiene segnala anche i collegamenti rotti e le note quasi uguali, che
   conviene unire (le storie e le note `stato: dormiente` restano fuori), e lo fa senza Claude e senza cancellare niente.
+- L'igiene controlla i fatti che cambiano: un percorso che non esiste più, un comando di Arturo tolto, un todo chiuso che
+  la nota dice aperto. Se il file ha lo stesso nome in una cartella vicina, dice dove. Non cambia la nota: Claude la
+  apre, corregge un percorso spostato e per il resto ti propone di tenerla, aggiornarla, unirla o archiviarla. Una riga
+  che parla di un altro computer, o che racconta come era prima, non conta.
 - L'igiene dice anche la precisione del richiamo: quante note proposte Claude ha poi letto nella
   settimana. Una nota che Arturo propone tante volte e Claude non apre mai perde punti: un punto ogni
   10 proposte senza lettura, al massimo tre, e solo per le proposte degli ultimi 30 giorni. La prima
@@ -78,6 +86,8 @@ a Claude "cosa ricordi di me?".
 
 - `~/.claude/projects/*/memory/`: le note che Claude Code scrive da solo, una cartella per progetto.
 - `~/.claude/data/memory/`: le note curate, divise in cartelle per tipo.
+- La cartella che hai scelto tu per le note di Claude Code (`autoMemoryDirectory`), se ce n'è una. Se è la tua
+  cartella personale intera, Arturo non la legge.
 - Le cartelle che aggiungi tu con `arturo memoria cartella aggiungi <cartella>`.
 
 Se la stessa nota si trova passando da due di queste cartelle, Arturo la conta una volta sola.

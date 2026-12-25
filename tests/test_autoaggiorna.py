@@ -67,6 +67,10 @@ AA39 col segno della storia riscritta `firmato` esce con 6 e dice STORIA RISCRIT
      scaricato; `storia-vista` cancella il segno, e dopo `firmato` stampa il rilascio firmato. /aggiorna legge rc 6.
 AA40 su Windows ogni figlio di aggiornamenti.py parte con CREATE_NO_WINDOW e senza DETACHED_PROCESS (6/12/2026):
      il controllo orario gira con pythonw, e "claude plugin marketplace update" apriva due Terminal all'ora.
+AA41 senza un nome e un'email di git (24/12/2026, #7749) il rilascio si installa lo stesso, col rebase sopra il commit di
+     settings.json che fa Arturo e col merge da upstream; il commit della persona tiene il suo autore. Prima ogni
+     chiusura finiva in "git si è fermato". Un git che si ferma per altro dice il motivo nella riga d'esito. Su 96c1bea è
+     rosso.
 Su 5bef5f7 sono rossi AA35, AA36, AA37 e AA38. Le seconde metà di AA35 (segreto) e di AA36 (tag senza firma) coprono
 codice già fermo su 5bef5f7: sono rosse coi mutanti senza segreto_in_settings e senza la verifica in avvia_dal_tag.
 
@@ -88,7 +92,7 @@ from pathlib import Path
 
 from leggi_testi import testo_aggiorna  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fine_testo import testo_fine  # noqa: E402
+from fine_testo import testo_caso, testo_fine  # noqa: E402
 
 BASH = shutil.which("bash") or "bash"
 NODE = shutil.which("node") or "node"
@@ -913,8 +917,8 @@ def test_aa38(repo: Path) -> None:
             "AA38 con gli aggiornamenti a mano riapri ferma la rotazione"
     con_lab(repo, "AA38", prova)
     fine = testo_fine(repo)
-    if "shared/fine-rotazione.md" in fine:   # dal 4/12/2026 il Modo rotazione sta lì (rilievo n. 56)
-        fine += read(repo / "shared" / "fine-rotazione.md")
+    if (repo / "bin" / "chiusura.py").is_file():   # dal 22/12/2026 (#7750) il fine leggero lo stampa bin/chiusura.py
+        fine += testo_caso(repo, "fine-rotazione.md", "AA38")
     assert "aggiornamenti riapri" in fine, "AA38 /fine --rotazione non chiede riapri prima di ruotare"
 
 
@@ -975,6 +979,68 @@ def test_aa40(repo: Path) -> str | None:
             f"AA40 un figlio di aggiornamenti.py parte con una finestra (flag {flag:#x})"
 
 
+def senza_identita(lab: Lab) -> None:
+    # Lab dà a git un'identità nell'ambiente, e così nessun caso vedeva questo guasto. useConfigOnly vieta a git di
+    # ricavare l'email dal nome del computer: su Windows di solito non ci riesce comunque.
+    for chiave in (*GIT_ENV, "EMAIL"):
+        lab.env.pop(chiave, None)
+    with open(str(lab.base / "gitconfig"), "a", encoding="utf-8") as f:
+        f.write("[user]\n\tuseConfigOnly = true\n")
+
+
+def test_aa41(repo: Path) -> None:
+    def esito(lab: Lab) -> dict:
+        return json.loads(read(lab.utente / "session-env" / "aggiornamento-esito.json"))
+
+    def dentro(lab: Lab, commit: str) -> bool:
+        return subprocess.run(["git", "-C", str(lab.utente), "merge-base", "--is-ancestor", commit, "HEAD"],
+                              env=lab.env, capture_output=True, timeout=60).returncode == 0
+
+    def rebase(lab: Lab) -> None:
+        (lab.utente / "mio.md").write_text("mio\n", encoding="utf-8")
+        lab.git(lab.utente, "add", "mio.md")
+        lab.git(lab.utente, "commit", "-q", "-m", "mio")
+        (lab.utente / "settings.json").write_text(json.dumps({"env": {"A": "mio"}}, indent=2) + "\n", encoding="utf-8")
+        commit = lab.rilascia("hooks/nuova.py", "x = 1\n", "v2026-02-01")
+        senza_identita(lab)
+        lab.arturo_cli("applica")
+        assert dentro(lab, commit), f"AA41 senza identità di git il rilascio non si installa: {esito(lab)}"
+        firme = lab.git(lab.utente, "log", "-2", "--format=%an %s").splitlines()
+        assert firme == ["Arturo settings.json salvato da Arturo prima dell'aggiornamento", "a mio"], \
+            f"AA41 i commit della persona cambiano autore: {firme}"
+    con_lab(repo, "AA41", rebase)
+
+    def merge(lab: Lab) -> None:
+        mio = lab.base / "mio.git"
+        lab.git(lab.base, "init", "-q", "--bare", "-b", "main", str(mio))
+        lab.git(lab.utente, "remote", "rename", "origin", "upstream")
+        lab.git(lab.utente, "remote", "add", "origin", str(mio))
+        (lab.utente / "mio.md").write_text("mio\n", encoding="utf-8")
+        lab.git(lab.utente, "add", "mio.md")
+        lab.git(lab.utente, "commit", "-q", "-m", "mio")
+        commit = lab.rilascia("hooks/nuova.py", "x = 1\n", "v2026-02-01")
+        senza_identita(lab)
+        lab.arturo_cli("applica")
+        assert dentro(lab, commit), f"AA41 senza identità di git il merge da upstream non si installa: {esito(lab)}"
+    con_lab(repo, "AA41", merge)
+
+    def motivo(lab: Lab) -> None:
+        # Una firma dei commit che non può riuscire ferma il rebase per un altro motivo: la riga lo dice.
+        (lab.utente / "mio.md").write_text("mio\n", encoding="utf-8")
+        lab.git(lab.utente, "add", "mio.md")
+        lab.git(lab.utente, "commit", "-q", "-m", "mio")
+        lab.rilascia("hooks/nuova.py", "x = 1\n", "v2026-02-01")
+        lab.git(lab.utente, "config", "commit.gpgsign", "true")
+        lab.git(lab.utente, "config", "gpg.format", "ssh")
+        lab.git(lab.utente, "config", "user.signingkey", str(lab.base / "chiave-che-manca"))
+        prima = lab.head()
+        lab.arturo_cli("applica")
+        riga = esito(lab).get("riga", "")
+        assert lab.head() == prima and riga.startswith("APPLICAZIONE ANNULLATA: git si è fermato (") and "vedi sopra" not in riga, \
+            f"AA41 la riga d'esito non dice perché git si è fermato: {riga!r}"
+    con_lab(repo, "AA41", motivo)
+
+
 TESTS = {"AA01": test_aa01, "AA02": test_aa02, "AA03": test_aa03, "AA04": test_aa04, "AA05": test_aa05,
          "AA06": test_aa06, "AA07": test_aa07, "AA08": test_aa08, "AA09": test_aa09, "AA10": test_aa10, "AA11": test_aa11,
          "AA12": test_aa12, "AA13": test_aa13, "AA14": test_aa14, "AA15": test_aa15, "AA16": test_aa16,
@@ -983,7 +1049,7 @@ TESTS = {"AA01": test_aa01, "AA02": test_aa02, "AA03": test_aa03, "AA04": test_a
          "AA25": test_aa25, "AA26": test_aa26, "AA27": test_aa27, "AA28": test_aa28, "AA29": test_aa29,
          "AA30": test_aa30, "AA31": test_aa31, "AA32": test_aa32, "AA33": test_aa33, "AA34": test_aa34,
          "AA35": test_aa35, "AA36": test_aa36, "AA37": test_aa37, "AA38": test_aa38, "AA39": test_aa39,
-         "AA40": test_aa40}
+         "AA40": test_aa40, "AA41": test_aa41}
 
 
 def main() -> int:

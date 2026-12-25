@@ -96,6 +96,7 @@ def di02(s: Scena) -> None:
     f = s.config / "data" / "provenienza" / "registro.jsonl"
     righe = f.read_text(encoding="utf-8").splitlines()
     assert len(righe) == 2 and json.loads(righe[0])["modello"] == "claude-prova-1", f"DI02 registro: {righe}"
+    assert os.name == "nt" or f.stat().st_mode & 0o777 == 0o600, f"DI02 il registro è leggibile da altri: {oct(f.stat().st_mode)}"
     s.stati()
     assert f.read_text(encoding="utf-8").splitlines() == righe, "DI02 la seconda registrazione raddoppia"
     s.transcript.unlink()

@@ -1,7 +1,7 @@
 // Il Worker di Arturo: collega logica.js e archivio.js a D1 (env.DB), all'invio email (env.POSTA) e a Telegram.
 // Deploy e query utili: server/README.md.
 import { EmailMessage } from "cloudflare:email";
-import { gestisci, programmato, mime, avvisoTelegram, intestazioneTask } from "./logica.js";
+import { gestisci, programmato, mime, avvisoTelegram, intestazioneTask, limitePerRete } from "./logica.js";
 import { archivio as archivioD1 } from "./archivio.js";
 
 // Le installazioni di chi mantiene Arturo (A6, 23/11/2026): var INSTALLAZIONI_INTERNE, prime 8 cifre separate da virgole.
@@ -16,21 +16,10 @@ function posta(env) {
   };
 }
 
-// Il limite per IP: binding Rate Limiting LIMITE_EVENTI, LIMITE_MODULI e LIMITE_SITO (wrangler.toml). La chiave è
-// l'IP di chi chiama, che il Worker non salva. Senza binding lascia passare; senza LIMITE_SITO i download usano LIMITE_MODULI.
-function limite(env) {
-  return async (tipo, request) => {
-    const binding = tipo === "eventi" ? env.LIMITE_EVENTI : tipo === "sito" ? (env.LIMITE_SITO || env.LIMITE_MODULI) : env.LIMITE_MODULI;
-    if (!binding) return true;
-    const { success } = await binding.limit({ key: request.headers.get("cf-connecting-ip") || "senza-ip" });
-    return success;
-  };
-}
-
 export default {
   async fetch(request, env, ctx) {
     return gestisci(request, { archivio: archivio(env), posta: posta(env), avviso: avvisoTelegram(env), token: env.RIEPILOGO_TOKEN,
-      limite: limite(env), leggi: env.LEGGI_SEGNALAZIONI || "", versione: env.VERSIONE_SERVER || "", dopo: (p) => ctx.waitUntil(p) });
+      limite: limitePerRete(env), leggi: env.LEGGI_SEGNALAZIONI || "", testoEmail: env.TESTO_NELLE_EMAIL === "si", aggiunteEmail: env.AGGIUNTE_NELLE_EMAIL === "si", versione: env.VERSIONE_SERVER || "", dopo: (p) => ctx.waitUntil(p) });
   },
   async scheduled(evento, env, ctx) {
     ctx.waitUntil(programmato({ archivio: archivio(env), posta: posta(env), avviso: avvisoTelegram(env),

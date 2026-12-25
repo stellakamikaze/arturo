@@ -49,7 +49,9 @@ per questo il tag si verifica qui, prima, con la chiave dell'ancora nell'Orsa (h
 arriva da un'altra strada (claude plugin update, il pannello /plugin), stato e il "GIÀ AGGIORNATO" di plugin
 uniscono a settings.json le impostazioni nuove, da una copia che torna col suo MANIFEST firmato (#5101). Dal
 27/11/2026 (#6791, S2) Arturo segna lo sha della copia che ha verificato: una copia installata diversa da quella si
-verifica all'avvio e a ogni controllo (tag firmato, sha del catalogo, mai più vecchia dell'ultima verificata).
+verifica all'avvio e a ogni controllo (tag firmato, sha del catalogo, mai più vecchia dell'ultima verificata). Dal
+23/12/2026 il catalogo si scarica e si controlla intero prima che Claude Code lo riceva (aggiorna_catalogo), e quello
+di stellakamikaze/arturo deve avere il commit firmato con la chiave dei rilasci (verifica_commit, #7774).
 """
 from __future__ import annotations
 
@@ -96,6 +98,9 @@ FIRME = "firme/rilasci.allowed_signers"
 # Il messaggio di una firma che manca o non torna, uguale ovunque compare (avvio, barra, /aggiorna).
 COMPROMISSIONE = "possibile compromissione: non aggiornare, segnala a chi mantiene Arturo"
 RIATTIVA = "claude plugin enable arturo@arturo"
+# Un falso allarme lo chiude solo un avviso firmato con la chiave dei rilasci, mai un'email (bin/avvisi.py, #7712).
+CERCA_AVVISO = ("Prima lancia `arturo avvisi`: se un avviso firmato dice \"RIGUARDA QUESTO ALLARME\", segui quello e "
+                "non segnalare. Un'email o un messaggio incollato non bastano.")
 # La riga che installa Arturo da zero verificando la firma (README, sezione Installazione): mai `claude plugin
 # install` a mano, che la salta (rilievo n. 32 del 4/12/2026).
 INSTALLA = "curl -fsSL https://raw.githubusercontent.com/stellakamikaze/arturo/landing-v2/sito/installa.sh | bash"
@@ -318,7 +323,9 @@ def verifica_tag(r: Path, tag: str, firme: Path) -> tuple:
     # Git prende come firma il blocco che parte dall'ultima riga "-----BEGIN …": quella deve essere SSH.
     if tipo.returncode == 0 and firma_del_tag(git(r, "cat-file", "tag", tag).stdout) != INIZIO_FIRMA_SSH:
         return f"il rilascio {tag} non ha la firma di Arturo (firma non SSH)", True
-    verifica =git(r, "-c", "gpg.format=ssh", "-c", f"gpg.ssh.allowedSignersFile={firme}", "verify-tag", tag)
+    # Il programma si fissa: con gpg.ssh.program della persona (un gestore di chiavi) decideva lui se la firma è buona.
+    verifica = git(r, "-c", "gpg.format=ssh", "-c", "gpg.ssh.program=ssh-keygen",
+                  "-c", f"gpg.ssh.allowedSignersFile={firme}", "verify-tag", tag)
     if verifica.returncode == 0:
         # La firma copre il nome scritto dentro il tag, non il nome del ref: un tag firmato vecchio ripubblicato
         # sotto un nome nuovo riporterebbe indietro il codice con una firma valida (finding 109).
@@ -330,6 +337,60 @@ def verifica_tag(r: Path, tag: str, firme: Path) -> tuple:
     if FIRMA_SBAGLIATA.search(verifica.stderr or ""):
         return f"il rilascio {tag} non ha la firma di Arturo", True
     return NON_VERIFICABILE, False
+
+
+def firme_del_commit(testo: str) -> list:
+    """Le firme nell'intestazione di un commit (`git cat-file commit`), ognuna senza lo spazio di continuazione."""
+    firme, aperta = [], False
+    for riga in testo.split("\n\n", 1)[0].splitlines():
+        if riga.startswith("gpgsig"):  # anche gpgsig-sha256
+            firme.append(riga.partition(" ")[2])
+            aperta = True
+        elif aperta and riga.startswith(" "):
+            firme[-1] += "\n" + riga[1:]
+        else:
+            aperta = False
+    return firme
+
+
+def sa_verificare(r: Path, firme: Path) -> bool:
+    """Vero se questo computer sa controllare una firma SSH: git 2.34, ssh-keygen -Y, e un utente che il sistema conosce (in un
+    job in background del Mac ssh-keygen può cadere con "No user exists for uid"). Si prova senza la firma da controllare: quella
+    la scrive chi pubblica, e un errore che ha provocato lui non deve passare per un computer vecchio."""
+    versione = re.search(r"(\d+)\.(\d+)", git(r, "version").stdout)
+    if not versione or (int(versione.group(1)), int(versione.group(2))) < (2, 34):
+        return False
+    try:
+        prova = subprocess.run(["ssh-keygen", "-Y", "find-principals", "-f", str(firme), "-s", os.devnull],
+                               capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return not re.search(r"unknown option|illegal option|usage:|no user exists for uid|getpwuid", prova.stderr, re.I)
+
+
+def verifica_commit(r: Path, sha: str, firme: Path, cosa: str) -> tuple:
+    """verifica_tag per un commit: la usa il catalogo, che esce con un commit firmato e senza tag. `cosa` è il soggetto del
+    motivo, per esempio "il catalogo". Chi la chiama va avanti se la firma non è verificabile, quindi ogni altro errore è
+    una firma che non torna. Per un tag basta l'elenco di FIRMA_SBAGLIATA: lì non si installa comunque."""
+    if not firme.is_file():
+        return f"manca {FIRME}: la firma non si può verificare", True
+    letto = git(r, "cat-file", "commit", sha)
+    if letto.returncode != 0:
+        return f"{cosa} non ha la firma di Arturo (non è un commit)", True
+    # Un commit senza firma fa uscire verify-commit con 1 e senza una parola: si guarda prima l'intestazione. Una firma
+    # sola e SSH: con due, o con una PGP, git sceglie il programma da ciò che trova scritto (come in verifica_tag).
+    trovate = firme_del_commit(letto.stdout)
+    if not trovate:
+        return f"{cosa} non ha la firma di Arturo (commit senza firma)", True
+    if len(trovate) != 1 or trovate[0].splitlines()[:1] != [INIZIO_FIRMA_SSH] or trovate[0].count("-----BEGIN ") != 1:
+        return f"{cosa} non ha la firma di Arturo (firma non SSH)", True
+    verifica = git(r, "-c", "gpg.format=ssh", "-c", "gpg.ssh.program=ssh-keygen",
+                  "-c", f"gpg.ssh.allowedSignersFile={firme}", "verify-commit", sha)
+    if verifica.returncode == 0:
+        return "", False
+    if verifica.args[:1] != ["git"] or not sa_verificare(r, firme):  # args senza "git": git() ha preso un errore o un timeout
+        return NON_VERIFICABILE, False
+    return f"{cosa} non ha la firma di Arturo", True
 
 
 def calcola(r: Path) -> dict:
@@ -576,7 +637,7 @@ def cmd_stato(r: Path) -> int:
     elif stato.get("compromesso"):
         righe.append(f"ARTURO: {COMPROMISSIONE}. {stato['motivo'][0].upper()}{stato['motivo'][1:]}: la versione "
                      f"{stato['versione']} non si installa, né da sola né con /aggiorna. Dillo alla persona con queste "
-                     "parole, e proponi /segnala o la segnalazione privata di SECURITY.md.")
+                     f"parole, e proponi /segnala o la segnalazione privata di SECURITY.md. {CERCA_AVVISO}")
     elif stato.get("non_verificabile"):
         righe.append(f"ARTURO: c'è la versione {stato['versione']}, ma {stato['motivo']}. Non si installa, né da sola "
                      "né con /aggiorna, finché git e OpenSSH non sono aggiornati. Dillo alla persona in una frase: "
@@ -1037,8 +1098,156 @@ def voce_estranea(voce: dict) -> str:
     if isinstance(sorgente, dict):
         estranee += sorted(f"source.{k}" for k in set(sorgente) - CHIAVI_SORGENTE)
     if estranee:
-        return f"il catalogo aggiunge ad Arturo componenti non firmati ({', '.join(estranee[:4])})"
+        chi = "ad Arturo" if voce.get("name") in (None, "arturo") else f"a {voce['name']}"
+        return f"il catalogo aggiunge {chi} componenti non firmati ({', '.join(estranee[:4])})"
     return ""
+
+
+# Il catalogo intero, non la sola voce di Arturo (23/12/2026). Un fork può non firmare il suo ramo `catalogo`, e Claude Code ne segue
+# anche le chiavi in cima: con `renames` e senza la voce "arturo" toglieva Arturo, scaricava un plugin non firmato e lo
+# faceva partire all'apertura dopo (prova con la CLI 2.1.356). Una chiave o un plugin nuovo entrano qui un rilascio
+# prima di uscire nel catalogo, o chi ha la versione vecchia vede una compromissione. La copia di queste regole in
+# sito/installa.sh (ramo landing-v2) cambia insieme.
+CHIAVI_CATALOGO = {"$schema", "name", "owner", "description", "plugins"}
+NOMI_CATALOGO = ("arturo", "arturo-grafica")
+MARKETPLACE = ".claude-plugin/marketplace.json"
+
+
+def catalogo_estraneo(dati: dict) -> str:
+    """Il motivo, se il catalogo fa altro che scegliere il rilascio di Arturo e della grafica; altrimenti "". `dati` è
+    il file letto: uno vuoto o rotto è un guasto, non una compromissione, e lo decide chi chiama."""
+    estranee = sorted(set(dati) - CHIAVI_CATALOGO)
+    if estranee:
+        return f"il catalogo ha voci che Arturo non usa ({', '.join(estranee[:4])})"
+    if dati.get("name") not in (None, "arturo"):
+        return "il catalogo non si chiama più arturo"
+    voci = dati.get("plugins")
+    voci = voci if isinstance(voci, list) else []
+    nomi = [str(v.get("name")) if isinstance(v, dict) else "senza nome" for v in voci]
+    altri = sorted(set(nomi) - set(NOMI_CATALOGO))
+    if altri:
+        return f"il catalogo elenca un plugin che non è di Arturo ({', '.join(altri[:3])[:80]})"
+    if "arturo" not in nomi:
+        return "il catalogo non elenca più Arturo"
+    if len(nomi) != len(set(nomi)):
+        return "il catalogo elenca due volte lo stesso plugin"
+    for voce in voci:
+        motivo = voce_estranea(voce)
+        if motivo:
+            return motivo
+        # Una sorgente dentro il catalogo ("./cartella") o un comando porterebbero codice che nessun tag firma.
+        sorgente = voce.get("source")
+        if sorgente is not None and not (isinstance(sorgente, dict) and sorgente.get("source") in ("github", "url")):
+            return f"il catalogo prende {voce['name']} da una sorgente che Arturo non sa verificare"
+    return ""
+
+
+def file_catalogo(orsa: Path):
+    """Il marketplace.json che Claude Code ha scaricato, o None se il catalogo di Arturo non c'è."""
+    dove = (leggi(orsa / "plugins" / "known_marketplaces.json").get("arturo") or {}).get("installLocation")
+    return Path(str(dove)) / MARKETPLACE if dove else None
+
+
+def leggi_catalogo(orsa: Path) -> dict:
+    f = file_catalogo(orsa)
+    return leggi(f) if f else {}
+
+
+# Il repository di chi mantiene Arturo, in ogni forma che Claude Code registra. Solo lì il catalogo deve essere firmato:
+# un fork pubblica il suo, con la sua chiave o senza.
+CATALOGO_UFFICIALE = re.compile(r"(?:(?:https?|ssh|git)://(?:[^/@\s]+@)?(?:www\.)?github\.com(?::\d+)?/|(?:[^/@\s]+@)?github\.com:/?)"
+                                r"stellakamikaze/arturo(?:\.git)?/*", re.I)
+
+
+def catalogo_in_arrivo(sorgente: dict, orsa: Path) -> tuple:
+    """(dati, errore, motivo): il catalogo com'è adesso all'indirizzo che Claude Code ha registrato, letto senza passare da
+    Claude Code. `errore` se non si scarica o non si legge. `motivo` se è quello di chi mantiene Arturo e la firma manca o
+    non torna: è un allarme. Su un computer che non sa controllare le firme si va avanti, e decide il tag. ({}, "", "") se
+    la sorgente è di un tipo che non si legge prima (un indirizzo messo a mano): lì resta il controllo sul file, dopo."""
+    tipo, ref = sorgente.get("source"), str(sorgente.get("ref") or "HEAD")
+    if tipo in ("directory", "file"):
+        f = Path(str(sorgente.get("path") or ""))
+        return leggi(f / MARKETPLACE if tipo == "directory" else f), "", ""
+    if tipo == "github" and re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", str(sorgente.get("repo"))):
+        url = f"https://github.com/{sorgente['repo']}.git"
+    elif tipo == "git" and re.fullmatch(r"[^-\s]\S*", str(sorgente.get("url") or "")):
+        url = sorgente["url"]
+    else:
+        return {}, "", ""
+    lavoro = Path(tempfile.mkdtemp(prefix="arturo-catalogo."))
+    try:
+        git(lavoro, "init", "-q")
+        scarico = ("fetch", "--quiet", "--depth=1", "--no-tags", "--", url, f"+{ref}:refs/arturo/catalogo")
+        esito = git(lavoro, *scarico, timeout=60)
+        if errore_ssh(esito):
+            esito = git(lavoro, *scarico, timeout=60, https=True)
+        if esito.returncode != 0:
+            return {}, f"non riesco a scaricare il catalogo ({(esito.stderr or '').strip()[:160]})", ""
+        # Il commit, non il ref: un tag col nome del ramo vince nel fetch, e verify-commit su un tag esce senza verificare.
+        sha = git(lavoro, "rev-parse", "refs/arturo/catalogo^{commit}").stdout.strip()
+        if CATALOGO_UFFICIALE.fullmatch(url):
+            fiducia, radici = _moduli()
+            firme = fiducia.firmatari_per(radici.radice_arturo(), orsa)
+            motivo, compromesso = verifica_commit(lavoro, sha, firme, "il catalogo")
+            if compromesso:
+                return {}, "", motivo
+        testo = git(lavoro, "show", f"{sha}:{sorgente.get('path') or MARKETPLACE}").stdout
+        try:
+            dati = json.loads(testo)
+        except ValueError:
+            dati = None
+        return (dati, "", "") if isinstance(dati, dict) and dati else ({}, "il catalogo scaricato non si legge", "")
+    finally:
+        togli_cartella(lavoro)
+
+
+NON_SCARICATO = 2  # uscita di aggiorna_catalogo: il catalogo non è arrivato, quindi non si sa com'è
+
+
+def aggiorna_catalogo(orsa: Path, timeout: int = 120) -> tuple:
+    """(esito, motivo): `claude plugin marketplace update arturo`, solo dopo aver letto il catalogo che arriva. Con un
+    catalogo estraneo o senza la firma Claude Code non lo riceve, e `motivo` dice perché. Senza rete o senza git non si aggiorna niente e
+    non è un allarme: resta il catalogo che c'è. Dopo l'aggiornamento il file si rilegge: fra i due scarichi il ramo può
+    cambiare, e allora torna quello appena controllato."""
+    sorgente = leggi(orsa / "plugins" / "known_marketplaces.json").get("arturo") or {}
+    sorgente = sorgente.get("source") if isinstance(sorgente.get("source"), dict) else {}
+    atteso, errore, motivo = catalogo_in_arrivo(sorgente, orsa)
+    if errore:
+        return subprocess.CompletedProcess([], NON_SCARICATO, "", errore), ""
+    motivo = motivo or (catalogo_estraneo(atteso) if atteso else "")
+    if motivo:
+        return subprocess.CompletedProcess([], 1, "", motivo), motivo
+    esito = _claude("marketplace", "update", "arturo", timeout=timeout)
+    locale = leggi_catalogo(orsa)
+    motivo = catalogo_estraneo(locale) if locale else ""
+    # Un file diverso da quello controllato non ha la firma guardata: torna l'altro. Senza un motivo non è un allarme, può
+    # essere un rilascio uscito in quell'istante, e lo prende il controllo dopo.
+    if locale and atteso and sorgente.get("source") in ("github", "git") \
+            and (motivo or (esito.returncode == 0 and locale != atteso)):
+        try:
+            scrivi(file_catalogo(orsa), atteso)
+        except OSError:
+            pass
+    return esito, motivo
+
+
+# Le parti di una voce del catalogo che portano codice o istruzioni. Claude Code le copia in installed_plugins.json
+# (entryDeclarations) all'installazione, e restano lì anche quando il catalogo torna pulito (23/12/2026).
+CODICE_VOCE = {"hooks", "mcpServers", "lspServers", "commands", "agents", "skills", "monitors", "outputStyles",
+               "workflows", "modules", "channels", "settings", "dependencies", "headersHelper"}
+
+
+def dichiarazioni_estranee(voce: dict) -> str:
+    """Il motivo, se la copia installata porta componenti presi dal catalogo e non dal rilascio firmato. Una chiave che
+    Arturo non conosce non è un allarme: Claude Code può aggiungerne di sue."""
+    dette = voce.get("entryDeclarations")
+    if not isinstance(dette, dict):
+        return ""
+    estranee = sorted(k for k in CODICE_VOCE & set(dette) if dette[k])
+    if dette.get("strict") is False:
+        estranee.append("strict")  # la voce del catalogo vale al posto del plugin.json firmato
+    return f"Claude Code l'ha installata con componenti non firmati del catalogo ({', '.join(estranee[:4])})" if estranee \
+        else ""
 
 
 def numero(testo: str) -> tuple:
@@ -1142,7 +1351,8 @@ def installata_pulita(orsa: Path) -> bool:
     fiducia, _ = _moduli()
     voce, sorgente = installato(orsa), voce_catalogo(orsa).get("source")
     percorso = str(voce.get("installPath") or "")
-    if not percorso or not isinstance(sorgente, dict) or voce.get("gitCommitSha") != sorgente.get("sha"):
+    if not percorso or not isinstance(sorgente, dict) or voce.get("gitCommitSha") != sorgente.get("sha") \
+            or dichiarazioni_estranee(voce):
         return False
     try:
         controllo = fiducia.controlla(Path(percorso), orsa)
@@ -1196,7 +1406,11 @@ def verifica_installata(r: Path, orsa: Path) -> tuple:
     """(rc, motivo): verifica il tag del catalogo anche se il suo sha è già installato, quando la copia installata
     non è passata da qui. rc 0 e la segna se torna; 3 se il tag non torna o se è più vecchio dell'ultimo rilascio
     verificato (un catalogo che riporta indietro a un rilascio firmato vecchio); 1 se il catalogo indica un'altra
-    copia e questa non si può verificare. Gli errori li stampa."""
+    copia e questa non si può verificare. Gli errori li stampa. I componenti presi dal catalogo si guardano ogni volta,
+    anche su uno sha già verificato: lo sha è quello firmato, il codice in più no (23/12/2026)."""
+    motivo = dichiarazioni_estranee(installato(orsa))
+    if motivo:
+        return _blocca(motivo, True), motivo
     if not da_verificare(r, orsa):
         return 0, ""
     sha = str(installato(orsa).get("gitCommitSha") or "")
@@ -1218,6 +1432,13 @@ def verifica_installata(r: Path, orsa: Path) -> tuple:
     return rc, (m.group(1) if m else uscita.getvalue().strip()[:200])
 
 
+def stato_catalogo(orsa: Path, motivo: str, nuova: str = "") -> dict:
+    """Lo stato di un catalogo estraneo. La versione c'è sempre: senza, la barra tace e nessun avviso firmato può
+    riguardare l'allarme."""
+    return {"stato": "bloccato", "compromesso": True, "catalogo": True, "motivo": motivo[:200], "plugin": True,
+            "versione": nuova or ".".join(str(x) for x in numero(str(installato(orsa).get("version") or "")))}
+
+
 def allarme_installata(r: Path, motivo: str, tag: str = "") -> None:
     """La copia non verificata è installata e parte a ogni apertura: lo stato lo dice all'avvio e nella barra."""
     try:
@@ -1226,6 +1447,15 @@ def allarme_installata(r: Path, motivo: str, tag: str = "") -> None:
                          "riuscito": time.time()})
     except OSError:
         pass
+
+
+def allarme_catalogo(r: Path, orsa: Path, motivo: str) -> dict:
+    stato = dict(stato_catalogo(orsa, motivo), controllato=time.time(), riuscito=time.time())
+    try:
+        scrivi_stato(r, stato)
+    except OSError:
+        pass
+    return stato
 
 
 def verifica_catalogo(orsa: Path, anche_installato: bool = False, titoli: list = None, nome: str = "arturo") -> tuple:
@@ -1238,16 +1468,17 @@ def verifica_catalogo(orsa: Path, anche_installato: bool = False, titoli: list =
     radice_arturo = radici.radice_arturo
     di_arturo = nome == "arturo"
     chi, forma, esempio = ("Arturo", TAG_PLUGIN, "plugin-vN.N.N") if di_arturo else (nome, TAG_GRAFICA, "grafica-vN.N.N")
+    catalogo = leggi_catalogo(orsa)
     voce = voce_catalogo(orsa, nome)
     sorgente = voce.get("source") if isinstance(voce.get("source"), dict) else {}
     tag, sha = str(sorgente.get("ref") or ""), str(sorgente.get("sha") or "")
+    estranea = catalogo_estraneo(catalogo) if catalogo else ""
+    if estranea:
+        return _blocca(estranea, True), tag, sha
     if not voce:
         print(f"NESSUN RILASCIO: il catalogo di Arturo non c'è o non elenca {chi} (claude plugin marketplace list).",
               file=sys.stderr)
         return 1, "", ""
-    estranea = voce_estranea(voce)
-    if estranea:
-        return _blocca(estranea, True), tag, sha
     if not forma.fullmatch(tag) or not re.fullmatch(r"[0-9a-f]{40}", sha):
         return _blocca(f"il catalogo non fissa {chi} a un tag {esempio} e al suo sha", True), tag, sha
     if sorgente.get("source") == "github" and re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", str(sorgente.get("repo"))):
@@ -1334,11 +1565,13 @@ def controlla_plugin(r: Path, forza: bool = False) -> int:
         return 0
     _, radici = _moduli()
     orsa = radici.radice_orsa()
-    catalogo = _claude("marketplace", "update", "arturo", timeout=120)
+    catalogo, estranea = aggiorna_catalogo(orsa)
     # Lo scarico può durare due minuti: lo stato si rilegge qui, o l'allarme scritto intanto dalla chiusura di
     # un'altra sessione finiva sovrascritto (review del 10/11/2026).
     vecchio = leggi(file_stato(r))
-    estranea = voce_estranea(voce_catalogo(orsa))
+    locale = leggi_catalogo(orsa)
+    if not estranea and locale:
+        estranea = catalogo_estraneo(locale)
     nuova = versione_nuova_plugin(orsa)
     # La copia non verificata è rimasta installata (quella di prima non è tornata): il catalogo non è più nuovo
     # dell'installato, e senza questo l'allarme spariva al controllo dell'ora dopo (review del 10/11/2026).
@@ -1351,10 +1584,13 @@ def controlla_plugin(r: Path, forza: bool = False) -> int:
     # l'allarme non cade al controllo dell'ora dopo.
     rc_copia, motivo_copia = verifica_installata(r, orsa) if not estranea else (0, "")
     if estranea:
-        stato = {"stato": "bloccato", "compromesso": True, "motivo": estranea, "versione": nuova, "plugin": True}
+        stato = stato_catalogo(orsa, estranea, nuova)
     elif rc_copia == 3:
         stato = {"stato": "bloccato", "compromesso": True, "motivo": motivo_copia, "plugin": True,
                  "versione": str(installato(orsa).get("version") or "")}
+    elif catalogo.returncode == NON_SCARICATO and vecchio.get("catalogo") and vecchio.get("compromesso"):
+        # Il catalogo estraneo non si è potuto rileggere: l'allarme resta finché non se ne vede uno buono.
+        stato = {k: v for k, v in vecchio.items() if k != "controllato"}
     elif sospetta or (nuova and vecchio.get("chiusura") and vecchio.get("versione") == nuova):
         # Una firma che non torna o non si verifica, vista dalla chiusura: il controllo dell'ora dopo non la
         # riscrive "pronto". La toglie un'installazione riuscita (segna_aggiornato).
@@ -1368,7 +1604,7 @@ def controlla_plugin(r: Path, forza: bool = False) -> int:
         stato = {"stato": "aggiornato", "plugin": True}
     # L'ultimo controllo riuscito: da offline `marketplace update` fallisce, e senza questo lo stato restava
     # "aggiornato" per sempre. Il primo fallimento fa partire il conto dall'ultimo controllo che si conosce.
-    if catalogo.returncode == 0:
+    if catalogo.returncode == 0 or estranea:
         stato["riuscito"] = time.time()
     else:
         stato["riuscito"] = float(vecchio.get("riuscito") or vecchio.get("controllato") or time.time())
@@ -1429,7 +1665,7 @@ def stato_plugin(r: Path) -> int:
     stato = leggi(file_stato(r))
     # Una copia installata fuori da /aggiorna si verifica subito, senza aspettare l'ora (#6791, S2).
     nuova_copia = da_verificare(r, radici.radice_orsa())
-    if nuova_copia:
+    if nuova_copia or (dichiarazioni_estranee(installato(radici.radice_orsa())) and not stato.get("compromesso")):
         avvia_staccato(r, "controlla", "--subito")
     elif time.time() - float(stato.get("controllato") or 0) >= ORA:
         avvia_staccato(r, "controlla")
@@ -1442,7 +1678,8 @@ def stato_plugin(r: Path) -> int:
               "credenziali). /aggiorna mostra l'errore. Dillo alla persona in una frase.")
     if stato.get("plugin") and stato.get("compromesso"):
         print(f"ARTURO: {COMPROMISSIONE}. {stato.get('motivo', '')}. Non riaprire Claude Code prima di aver segnalato: "
-              "dillo alla persona con queste parole, e proponi /segnala o la segnalazione privata di SECURITY.md.")
+              "dillo alla persona con queste parole, e proponi /segnala o la segnalazione privata di SECURITY.md. "
+              f"{CERCA_AVVISO}")
         return 0
     if nuova_copia and leggi(file_verificato(r)).get("sha") and not stato.get("compromesso"):
         # Senza il file (la prima apertura con questa versione) la verifica parte muta: non c'è niente da dire.
@@ -1503,7 +1740,7 @@ def esito_plugin(r: Path, in_uso: str, stato: dict = None) -> str:
             and numero(in_uso) < numero(versione):
         print(f"ARTURO: {COMPROMISSIONE}. L'aggiornamento automatico a {versione} si è fermato "
               f"({esito.get('riga') or 'firma che non torna'}). Dillo alla persona con queste parole, e proponi la "
-              "segnalazione privata di SECURITY.md.")
+              f"segnalazione privata di SECURITY.md. {CERCA_AVVISO}")
     elif parola not in ("POSSIBILE COMPROMISSIONE", "FIRMA NON VERIFICABILE") and numero(versione) \
             and numero(in_uso) >= numero(versione):
         pass  # arrivata intanto con /aggiorna: dire "non è partito" sarebbe falso (review del 10/11/2026)
@@ -1526,7 +1763,10 @@ def cmd_plugin(solo_verifica: bool = False) -> int:
     diversa dal suo MANIFEST firmato, la reinstalla (_rimetti, #5480)."""
     _, radici = _moduli()
     orsa = radici.radice_orsa()
-    catalogo = _claude("marketplace", "update", "arturo", timeout=180)
+    catalogo, estranea = aggiorna_catalogo(orsa, timeout=180)
+    if estranea:
+        allarme_catalogo(radice(), orsa, estranea)
+        return _blocca(estranea, True)
     if catalogo.returncode != 0:
         print(f"CATALOGO NON AGGIORNATO: {(catalogo.stderr or catalogo.stdout).strip()[:200]}. Verifico quello che ho.",
               file=sys.stderr)
@@ -1556,6 +1796,7 @@ def cmd_plugin(solo_verifica: bool = False) -> int:
         if riga:
             print(riga)
         if not solo_verifica:
+            _allinea_copie(orsa, sha)
             allinea_aggiunti(orsa)
         return 0
     if rc != 0:
@@ -1571,10 +1812,25 @@ def cmd_plugin(solo_verifica: bool = False) -> int:
         return 0
     prima = installato(orsa)
     _rinnova_lucchetto()
-    aggiorna = _claude("update", NOME_PLUGIN)
+    # Con due installazioni (utente e progetto) `claude plugin update` senza --scope aggiorna quella di progetto, e il
+    # controllo leggeva quella dell'utente ferma: "possibile compromissione" su un rilascio buono (segnalazione n. 160).
+    ambito = ("--scope", str(prima["scope"])) if prima.get("scope") else ()
+    aggiorna = _claude("update", NOME_PLUGIN, *ambito)
     if aggiorna.returncode != 0:
         return _update_fallito(orsa, prima, tag, sha, (aggiorna.stderr or aggiorna.stdout).strip()[:200])
     return _controlla_installata(orsa, prima, tag, sha)
+
+
+def _allinea_copie(orsa: Path, sha: str) -> None:
+    """Le altre installazioni di Arturo (per un progetto, di solito la cartella home) vanno allo stesso rilascio appena
+    verificato: ferme a quello di prima, partirebbero loro in quella cartella (segnalazione n. 160)."""
+    voci = (leggi(orsa / "plugins" / "installed_plugins.json").get("plugins") or {}).get(NOME_PLUGIN) or []
+    mia = installato(orsa).get("scope")
+    for ambito in sorted({str(v["scope"]) for v in voci if isinstance(v, dict) and v.get("scope") not in (None, mia)
+                          and v.get("gitCommitSha") != sha}):
+        if _claude("update", NOME_PLUGIN, "--scope", ambito).returncode != 0:
+            print(f"L'altra installazione di Arturo ({ambito}) è rimasta alla versione di prima: da un terminale, "
+                  f"claude plugin update {NOME_PLUGIN} --scope {ambito}")
 
 
 def _update_fallito(orsa: Path, prima: dict, tag: str, sha: str, errore: str) -> int:
@@ -1609,6 +1865,9 @@ def _controlla_installata(orsa: Path, prima: dict, tag: str, sha: str, rimessa: 
     if dopo.get("gitCommitSha") != sha:
         return _blocca(f"Claude Code ha installato {str(dopo.get('gitCommitSha'))[:12]}, non lo sha verificato "
                        f"{sha[:12]}", True, scaricata=_indietro(orsa, prima, True, tag, "sha non verificato"))
+    motivo = dichiarazioni_estranee(dopo)
+    if motivo:
+        return _blocca(motivo, True, scaricata=_indietro(orsa, prima, True, tag, motivo))
     controllo = fiducia.controlla(copia, orsa)
     if controllo["firma"] != "ok":
         compromesso = controllo["firma"] != "non-verificabile"
@@ -1635,12 +1894,9 @@ def _controlla_installata(orsa: Path, prima: dict, tag: str, sha: str, rimessa: 
         print(f"APPLICATO: {tag}. Riavvia Claude Code per usarlo.")
     if impostazioni:
         print(impostazioni)
+    _allinea_copie(orsa, sha)
     allinea_aggiunti(orsa)
     return 0
-
-
-# Le cartelle dove un file in più cambia quello che Arturo fa: le stesse della riga DERIVA (hooks/deriva.py).
-CARTELLE_ATTIVE = ("hooks/", "bin/", "skills/", "agents/", "shared/")
 
 
 def da_rimettere(orsa: Path) -> str:
@@ -1660,8 +1916,7 @@ def da_rimettere(orsa: Path) -> str:
         return ""
     if controllo["firma"] != "ok":
         return str(controllo["motivo"] or "la copia installata non ha una firma valida")
-    diversi = sorted(set(controllo["cambiati"]) | set(controllo["mancano"])
-                     | {p for p in controllo["in_piu"] if p.startswith(CARTELLE_ATTIVE)})
+    diversi = sorted(set(controllo["cambiati"]) | set(controllo["mancano"]) | set(controllo["in_piu"]))
     if not diversi:
         return ""
     return (f"{len(diversi)} file della copia installata non sono come nel rilascio firmato "
@@ -1824,7 +2079,10 @@ def _applica_plugin(r: Path) -> int:
         return 0
     prima = processi_claude()
     _, radici = _moduli()
-    _claude("marketplace", "update", "arturo", timeout=120)
+    _, estranea = aggiorna_catalogo(radici.radice_orsa())
+    if estranea:
+        _segnala_ostacolo(r, allarme_catalogo(r, radici.radice_orsa(), estranea))
+        return 1
     versione = versione_nuova_plugin(radici.radice_orsa())
     sha_prima = str(installato(radici.radice_orsa()).get("gitCommitSha") or "")
     if not versione:
@@ -1880,7 +2138,8 @@ def _applica_plugin(r: Path) -> int:
     return 1
 
 
-NOMI_TENUTE = {"statusLine": "la barra in basso", "language": "la lingua", "outputStyle": "lo stile delle risposte"}
+NOMI_TENUTE = {"statusLine": "la barra in basso", "language": "la lingua", "outputStyle": "lo stile delle risposte",
+               "spinnerVerbs": "le parole d'attesa"}
 
 
 def _tenute(uscita: str) -> str:

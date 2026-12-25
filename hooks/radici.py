@@ -17,6 +17,9 @@ proprio codice in ~/.claude/bin o ~/.claude/hooks funziona solo col clone: passa
   senza_persona()   la sessione l'ha aperta uno script (claude -p, l'SDK): un avviso che esce una volta sola non
                     si stampa e non si consuma. La stessa regola di SENZA_PERSONA in session-start.sh.
   scrivi_atomico()  un file scritto tutto o niente, con un temporaneo dal nome unico.
+  comando_git(), avvia_col_pull(), repository(), senza_controlli()
+                    git in una cartella di progetto, senza i programmi che la sua configurazione avvia
+                    (revisione di sicurezza del 23/12/2026).
   prendi_lucchetto(), lascia_lucchetto(), togli_se_uguale(), processo_vivo()
                     il lucchetto fra processi di fine-coda, sync_transito e aggiornamenti: uno solo, qui
                     (revisione del 4/12/2026, rilievi n. 17 e 38).
@@ -57,6 +60,141 @@ def slug_progetto(nome) -> str:
 def senza_persona() -> bool:
     """Vero se nessuno legge questa sessione: CLAUDE_CODE_ENTRYPOINT è sdk-* (claude -p, l'SDK)."""
     return os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").startswith("sdk-")
+
+
+# --- Git nelle cartelle di progetto -------------------------------------------------------------------------
+# Una cartella ricevuta da fuori (uno zip, un disco condiviso) può portare il suo .git, e la configurazione che sta lì
+# dentro nomina programmi: `git status` avvia core.fsmonitor, `git log` avvia gpg.program. La barra, l'avvio e /inizio
+# lanciano git da soli, anche in una cartella mai aperta (revisione di sicurezza del 23/12/2026, E3). Gli script bash e
+# la barra portano le stesse opzioni scritte a mano.
+OPZIONI_GIT = ("-c", "core.fsmonitor=false", "-c", "log.showSignature=false")
+_CONTROLLI = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
+
+
+# `git status` e `git diff` rileggono i file cambiati e li passano ai filtri clean e process, un altro programma scelto
+# dalla configurazione. Un sottomodulo ha la sua: con dirty git guarda solo quale commit indica, e non ci entra.
+_LETTURE = {"status": ("--ignore-submodules=dirty",),
+            "diff": ("--ignore-submodules=dirty", "--no-ext-diff", "--no-textconv")}
+
+
+def comando_git(cartella, *argomenti: str) -> list:
+    """Il comando git per una cartella di progetto, senza i programmi che la sua configurazione avvia da soli."""
+    dove = 0
+    while argomenti[dove:dove + 1] == ("-c",):
+        dove += 2
+    sotto = argomenti[dove] if dove < len(argomenti) else ""
+    filtri = _filtri_spenti(cartella) if sotto in _LETTURE else []
+    if filtri is None:  # un filtro che non si può spegnere: una domanda che esce sempre con 1, e chi chiama tace
+        argomenti, sotto = ("rev-parse", "--verify", "--quiet", "refs/arturo/filtro-non-ammesso"), ""
+    elif sotto in _LETTURE:
+        argomenti = (*argomenti[:dove + 1], *_LETTURE[sotto], *argomenti[dove + 1:])
+    return ["git", *OPZIONI_GIT, *(filtri or ()), "-C", str(cartella), *argomenti]
+
+
+def senza_controlli(testo: str) -> str:
+    """Il testo senza caratteri di controllo, a capo e tabulazione a parte: il titolo di un commit o il nome di un ramo
+    può portare una sequenza che cambia il terminale di chi legge (E7)."""
+    return _CONTROLLI.sub("", testo)
+
+
+# Le chiavi della configurazione locale che avviano un programma durante un pull, coi valori normali che restano.
+_AVVIANO = re.compile(r"^(?:filter\..+\.(?:clean|smudge|process)|merge\..+\.driver|remote\..+\.(?:uploadpack|vcs)|"
+                      r"core\.(?:hookspath|sshcommand|gitproxy|askpass|alternaterefscommand)|"
+                      r"credential\.(?:.+\.)?helper|protocol\.(?:ext\.)?allow)$", re.I)
+_PERCORSO_CHIAVE = r"""(?:"[^"`$\\]+"|'[^'`$\\]+'|[\w.~/:@+-]+)"""
+_NORMALI = (
+    (re.compile(r"filter\.lfs\.(?:clean|smudge|process)"), re.compile(r"git-lfs (?:clean|smudge|filter-process)(?: --skip)?(?: -- %f)?")),
+    (re.compile(r"core\.hookspath"), re.compile(r"\.husky(?:/_)?/?")),
+    (re.compile(r"core\.sshcommand"), re.compile(rf"ssh(?: -i {_PERCORSO_CHIAVE}| -o IdentitiesOnly=yes)*")),
+    (re.compile(r"credential\.(?:.+\.)?helper"),
+     re.compile(r"[a-z0-9-]*|!(?:/opt/homebrew/bin/|/usr/local/bin/|/usr/bin/)?gh auth git-credential")),
+)
+# Le righe del post-merge che installa git-lfs.
+_RIGA_LFS = re.compile(r"""\s*(?:#!/bin/sh|#!/usr/bin/env (?:ba)?sh|#(?!!).*|git lfs post-merge "\$@"|"""
+                       r"""command -v git-lfs >/dev/null 2>&1 \|\| \{ (?:echo|printf) >&2(?: "[^"`$]*")+; exit \d; \})?\s*""")
+
+
+def _configurazione(cartella) -> Optional[list]:
+    """[(ambito, chiave, valore)] della configurazione di git che vale in `cartella`, o None se non si legge."""
+    import subprocess  # noqa: PLC0415 - gli hook che importano radici.py a ogni comando non lo pagano
+    try:
+        r = subprocess.run(comando_git(cartella, "config", "--includes", "--show-scope", "-z", "--list"),
+                           capture_output=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if r.returncode:
+        return None
+    pezzi = r.stdout.decode("utf-8", "replace").split("\0")
+    return [(ambito, *voce.partition("\n")[::2]) for ambito, voce in zip(pezzi[::2], pezzi[1::2])]
+
+
+def _normale(chiave: str, valore: str) -> bool:
+    return any(c.fullmatch(chiave) and v.fullmatch(valore.strip()) for c, v in _NORMALI)
+
+
+def _filtri_spenti(cartella) -> Optional[list]:
+    """Le opzioni che spengono i filtri scelti dalla cartella, o None se uno ha un nome che `-c` non sa scrivere.
+    Restano git-lfs e i filtri della configurazione della persona."""
+    voci = _configurazione(cartella)
+    if voci is None:
+        return None
+    nomi = set()
+    for ambito, chiave, valore in voci:
+        m = re.fullmatch(r"filter\.(.+)\.(?:clean|process)", chiave, re.S)
+        if m and ambito in ("local", "worktree") and not _normale(chiave, valore):
+            nomi.add(m.group(1))
+    if any(not re.fullmatch(r"[\w .+-]+", n) for n in nomi):
+        return None
+    return [x for n in sorted(nomi) for chiave in ("clean=", "process=", "required=false")
+            for x in ("-c", f"filter.{n}.{chiave}")]
+
+
+def avvia_col_pull(cartella) -> str:
+    """Perché un pull automatico in questa cartella avvierebbe un programma scelto da lei, o "" se non lo fa.
+
+    Contano la configurazione locale e gli hook post-merge e reference-transaction dentro .git. git-lfs, husky, la chiave
+    ssh di un account e l'accesso di gh sono normali."""
+    import subprocess  # noqa: PLC0415 - gli hook che importano radici.py a ogni comando non lo pagano
+    try:
+        comune = subprocess.run(comando_git(cartella, "rev-parse", "--git-common-dir"), capture_output=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return "git non risponde"
+    voci, altrove = _configurazione(cartella), False
+    if voci is None or comune.returncode:
+        return "la configurazione di git non si legge"
+    for ambito, chiave, valore in voci:
+        altrove = altrove or chiave == "core.hookspath"
+        if ambito in ("local", "worktree") and _AVVIANO.fullmatch(chiave) and not _normale(chiave, valore):
+            return f"la sua configurazione di git avvia un programma ({senza_controlli(chiave)})"
+    hook = Path(os.path.join(str(cartella), comune.stdout.decode("utf-8", "replace").strip()), "hooks")
+    for nome in () if altrove else ("post-merge", "reference-transaction"):
+        f = hook / nome
+        if f.is_file() and (os.name == "nt" or os.access(str(f), os.X_OK)):
+            if not all(_RIGA_LFS.fullmatch(r) for r in f.read_text(encoding="utf-8", errors="replace").splitlines()):
+                return f"ha un hook di git che parte col pull ({nome})"
+    return ""
+
+
+def repository(cartella) -> Optional[Path]:
+    """La cima del repository di una cartella, letta dal disco senza lanciare git; None fuori da git. Un worktree vale
+    il suo repository principale.
+
+    Il file .git di un worktree dice a quale repository appartiene, e lo può scrivere chiunque: vale solo se anche il
+    repository nomina quel worktree. Altrimenti una cartella ricevuta si direbbe parte di un progetto fidato."""
+    qui = Path(os.path.realpath(str(cartella)))
+    cima = next((d for d in (qui, *qui.parents) if (d / ".git").exists()), None)
+    if cima is None or (cima / ".git").is_dir():
+        return cima
+    try:
+        detto = (cima / ".git").read_text(encoding="utf-8", errors="replace").partition("gitdir:")[2].strip()
+        sua = Path(os.path.realpath(str(cima / detto)))
+        ritorno = sua / (sua / "gitdir").read_text(encoding="utf-8", errors="replace").strip()
+    except (OSError, ValueError):
+        return cima
+    if sua.parent.name != "worktrees" or os.path.realpath(str(ritorno)) != os.path.realpath(str(cima / ".git")):
+        return cima
+    comune = sua.parent.parent
+    return comune.parent if comune.name == ".git" else comune
 
 
 def scrivi_atomico(path, testo: str) -> None:
@@ -583,6 +721,18 @@ def trova_progetto(nome: str, pb: Path | None = None) -> Path | None:
 
 if __name__ == "__main__":
     import sys
+    if sys.argv[1:2] == ["pull"] and len(sys.argv) == 3:
+        _perche = avvia_col_pull(sys.argv[2])  # bin/sync-progetti.sh: una riga col motivo, niente se il pull può partire
+        if _perche:
+            sys.stdout.buffer.write((_perche + "\n").encode("utf-8"))
     if sys.argv[1:2] == ["progetti"]:
         for _p in cartelle_progetti(Path(sys.argv[2]) if len(sys.argv) > 2 else None):
             print(_p.as_posix())  # barre dritte anche su Windows: le legge bash
+    if sys.argv[1:2] == ["stato"] and len(sys.argv) == 3:
+        # git status --porcelain per la barra e gli hook bash, quando la configurazione nomina un filtro
+        import subprocess
+        try:
+            sys.exit(subprocess.run(comando_git(sys.argv[2], "status", "--porcelain"), timeout=60,
+                                    env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"}).returncode)
+        except (OSError, subprocess.SubprocessError):
+            sys.exit(1)

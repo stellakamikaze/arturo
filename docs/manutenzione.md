@@ -58,8 +58,14 @@ Lo script di firma di chi rilascia cerca sul commit l'ultima run "gate rilascio"
 **Il server prima del client** (dal 23/11/2026, revisione del 22/11, A4). Lo stesso script legge la versione del
 Worker in `GET /` (`Versione del server: <sha>`, la var `VERSIONE_SERVER` che il deploy prende da
 `server/versione.sh`). Se il rilascio porta un `server/` diverso da quello del Worker, e non già contenuto in
-quello, si ferma prima della chiave: prima le migrazioni (`wrangler d1 migrations apply`) e il deploy, poi la firma.
+quello, si ferma prima della chiave: prima il server, poi la firma del rilascio.
 Si ferma anche con un Worker che non dice la versione o gira un commit che il repository non ha.
+
+**Il server esce da un tag firmato** (dal 23/12/2026, #7774). Dopo l'unione in `dev` di una PR che tocca `server/`, e col gate
+verde, chi mantiene Arturo firma un tag `server-<versione>` con la chiave dei rilasci. `<versione>` è quella di
+`server/versione.sh`. Lo script che pubblica controlla la firma e che il tag discenda dal server in linea, poi applica le
+migrazioni e fa il deploy. Prima pubblicava la punta di `dev`: chi aveva un token di GitHub metteva il suo codice sul server in
+15 minuti. È un tag a parte perché il rilascio vuole il server già in linea.
 
 **Mentre si lavora** (dal 16/12/2026). Sul proprio computer si lancia solo il banco del componente toccato
 (`python3 tests/test_<cosa>.py --repo .`, e `--avvelena` se cambia il banco). Il giro `--toccati` lo fa la CI al push su
@@ -169,10 +175,37 @@ Una modifica è pronta per il rilascio quando passano tutte e quattro le cose:
    `FIRMA_RILASCI` di `sito/installa.sh` sul ramo `landing-v2`, poi `strumenti/pubblica.sh`: lo script
    d'installazione ha la chiave scritta dentro e installa solo l'ultimo tag firmato da quella. Il banco
    `tests/test_installa.py` (caso_chiave_come_main) diventa rosso finché le due righe non coincidono.
-   Quando un rilascio chiude un buco grave, alza anche `VERSIONE_MINIMA` nello stesso script.
+   A ogni rilascio guarda se chiude un rilievo di sicurezza, anche medio. Se sì, `VERSIONE_MINIMA` di
+   `sito/installa.sh` sale a quel rilascio, insieme a `ULTIMO_BUCO` e al suo veleno in `tests/test_installa.py`:
+   fino al 23/12/2026 era ferma alla 0.2.23 con la 0.2.48 già uscita. L'ordine è: prima il plugin e il catalogo,
+   poi `installa.sh`. Al contrario lo script rifiuta il catalogo ancora fermo al rilascio di prima.
+   Un campo o un plugin nuovo nel catalogo esce solo un rilascio dopo quello che lo ammette
+   (`CHIAVI_CATALOGO` e `NOMI_CATALOGO` in `bin/aggiornamenti.py`, e la copia in `sito/installa.sh`): chi ha la
+   versione di prima vedrebbe "possibile compromissione".
 
    `--ff-only` è un freno: se `main` non può avanzare in modo lineare, il merge si ferma e
    ti costringe a guardare perché `dev` e `main` hanno divergenze. Mai forzare.
+
+   **Un avviso firmato** (dal 21/12/2026, #7712) serve quando un allarme è falso o quando chi usa Arturo deve fidarsi di
+   un tuo messaggio. Un'email da sola non vale: Arturo non la segue. Scrivi l'avviso in un file JSON:
+
+   ```json
+   {"formato": "arturo-avviso/1", "numero": 1, "data": "2026-12-21", "scade": "2027-02-21",
+    "titolo": "Falso allarme sulla 0.2.43",
+    "testo": "Che cosa è successo e che cosa fare, in frasi complete.",
+    "comandi": ["claude plugin marketplace update arturo", "claude plugin update arturo@arturo --scope user"],
+    "allarme": {"versioni": ["0.2.43"], "motivi": ["non lo sha verificato", "sha non verificato"]}}
+   ```
+
+   `comandi` e `allarme` sono facoltativi. `motivi` riprende il testo dell'allarme: mai una frase che copra anche una firma
+   che non torna. Con la chiave nel file 600 temporaneo, come per un rilascio:
+
+   ```bash
+   python3 bin/avvisi.py firma avviso.json --chiave "$CHIAVE" && git push origin refs/tags/avviso-1
+   ```
+
+   Poi l'email cita il numero: "chiedi ad Arturo di controllare l'avviso 1". Un avviso pubblicato non si riscrive: si
+   corregge con il numero dopo, e quello sbagliato si ritira togliendo il tag da GitHub.
 
    **La pagina del rilascio su GitHub** (dal 4/11/2026): dopo il push del tag, la sezione Releases del
    repository riceve il testo delle voci di `NOVITA.md` uscite con quel tag. Chi arriva su GitHub vede
@@ -199,7 +232,9 @@ Una modifica è pronta per il rilascio quando passano tutte e quattro le cose:
    SHA=$(git -C ../arturo-plugin rev-parse HEAD)
    git worktree add ../arturo-catalogo catalogo    # la prima volta: --orphan -b catalogo, come sopra
    python3 bin/impacchetta.py --catalogo ../arturo-catalogo --tag "plugin-$V" --sha "$SHA"   # più la grafica, sotto
-   git -C ../arturo-catalogo commit -am "catalogo: plugin-$V"
+   git -C ../arturo-catalogo -c gpg.format=ssh -c user.signingkey="$CHIAVE" commit -S -am "catalogo: plugin-$V"
+   git -C ../arturo-catalogo -c gpg.format=ssh -c gpg.ssh.allowedSignersFile="$PWD/firme/rilasci.allowed_signers" \
+     verify-commit HEAD   # senza la firma ogni Arturo dà "possibile compromissione" (#7774)
    python3 bin/impacchetta.py --verifica ../arturo-plugin --firmato && git push origin plugin "plugin-$V" catalogo
    ```
 
@@ -306,7 +341,7 @@ che la copia dell'utente conosceva, e se la nuova non discende dalla vecchia si 
 
 ## Misurare l'uso
 
-Arturo manda una telemetria accesa di default (README, Impegni), che serve a migliorarlo. Il server è in
+Arturo manda eventi d'uso dopo la risposta a `/setup` (README, Impegni), che servono a migliorarlo. Il server è in
 `server/`: un Worker Cloudflare su `arturo-dati.stellakamikaze.org` con un database D1 `arturo`.
 
 - **Dove migliorare Arturo.** Il riepilogo del lunedì si apre con questa sezione, sugli ultimi 30
@@ -345,10 +380,17 @@ Arturo manda una telemetria accesa di default (README, Impegni), che serve a mig
   stessa installazione, il segno che Arturo intralcia.
 - **La pulizia gira ogni mattina (14/12/2026, #7544).** Il Worker cancella eventi, contatori, feedback e segnalazioni
   di 12 mesi fa, e svuota i pacchetti tecnici di 90 giorni fa. Prima girava solo il lunedì.
-- **Le copie da cancellare arrivano per email (14/12/2026, #7544).** Dopo un `arturo telemetria dimentica` la mattina
+- **Le copie da cancellare arrivano per email (14/12/2026, #7544).** Dopo un `arturo telemetria dimentica` o un ritiro la mattina
   dopo arriva `[Arturo] Copie di segnalazioni da cancellare`, coi numeri e un task. Il server ha già cancellato le righe:
   a mano si tolgono l'email della segnalazione, il messaggio su Telegram e il task.
-- **Le segnalazioni.** Ogni segnalazione di `/segnala` col canale `arturo` resta in D1, e arriva per
+- **Il testo nelle email (24/12/2026).** Con `TESTO_NELLE_EMAIL = "si"` fra i valori del Worker, l'email di una
+  segnalazione porta titolo e testo, senza contatto né pacchetto tecnico. L'ordine è fisso: server nuovo con la
+  variabile spenta, rilascio con `docs/privacy.md` aggiornata, poi la variabile. Una segnalazione ritirata arriva la
+  mattina dopo in `[Arturo] Copie di segnalazioni da cancellare`: l'email col testo si cancella a mano.
+- **Le aggiunte nelle email (24/12/2026, #7812).** `AGGIUNTE_NELLE_EMAIL = "si"` fa arrivare per email anche il testo di
+  `arturo segnala seguito N`. È una variabile a parte e segue lo stesso ordine: server, rilascio e sito con la privacy, poi la
+  variabile. Ogni aggiunta è un'email in più: quando una segnalazione è ritirata si cancellano tutte, cercando `n. N`.
+- **Le segnalazioni.** Senza quella variabile, ogni segnalazione di `/segnala` col canale `arturo` resta in D1, e arriva per
   email e su Telegram come campanello (24/10/2026): mai il testo, il titolo o l'id completo. Dal
   27/10/2026 porta numero, tipo in parole, le prime 8 cifre dell'installazione, versione e sistema, e
   il link `LEGGI_SEGNALAZIONI/<n>` alla pagina privata dell'admin, che legge il testo da D1 col token
@@ -414,7 +456,7 @@ gh issue list --repo stellakamikaze/arturo --state all
 ```
 
 Un cambio dell'elenco degli eventi tocca tre posti che il banco M09 confronta: `bin/telemetria.py`,
-`server/logica.js` e l'Impegno 3 del README. Gli eventi però sono raccontati anche in
+`server/logica.js` e la tabella "Gli eventi d'uso, uno per uno" di `docs/privacy.md`. Gli eventi però sono raccontati anche in
 `server/README.md`, nell'avviso di `bin/telemetria.py`, nella FASE 0 di
 `commands/setup.md` e nella landing: prima del rilascio, `git grep -n` sul nome di un evento. Il server va pubblicato **prima** del client: un
 evento o un valore che il server non conosce si scarta e si conta in `scartati` (dal 24/10/2026; prima
@@ -430,7 +472,7 @@ TS01 (`tests/test_telemetria_fase2_2026_11_03.py`) confronta con `skills/`: fuor
 Fino al deploy il server salva quel nome come `file:altro` o `hook:altro`. Per lo stesso motivo un evento tolto dal client resta accettato dal server ancora qualche
 settimana, per i client non aggiornati: sta in coda all'elenco di `server/logica.js` e in
 `EVENTI_VECCHI` di `tests/test_telemetria.py`, e da lì si toglie insieme (oggi: `tappa`, tolta il
-16/10/2026). Se cambia cosa esce, alza anche `PROMESSA` in `bin/telemetria.py`: l'avviso torna una volta.
+16/10/2026). Se esce un evento nuovo, alza anche `PROMESSA` in `bin/telemetria.py`, metti l'evento in `DALLA_PROMESSA` e riscrivi `DOMANDA_NUOVA`: la domanda torna una volta, e l'evento nasce solo dopo il sì.
 
 ## Se lo sviluppo si ferma
 

@@ -1,6 +1,6 @@
 // L'archivio del server di Arturo: le query su D1. Separato da worker.js, che importa cloudflare:email,
 // così test-sql.mjs prova le query vere su SQLite con node, senza Cloudflare.
-import { LIMITI, ritenzione, calcolaIndietro, sconosciute, derivaPubblica, tempoPrimoFine } from "./logica.js";
+import { LIMITI, ritenzione, calcolaIndietro, sconosciute, derivaPubblica, tempoPrimoFine, giornoMeno, improntaEmail } from "./logica.js";
 
 // v2026-10-15: da qui /setup manda i suoi eventi alla telemetria.
 const SETUP_DAL = "2026-10-15";
@@ -11,13 +11,15 @@ const SETUP_DAL = "2026-10-15";
 // server ha ricevuto il lotto, che il client non sceglie.
 // Dal 24/10/2026 lo stesso filtro vale per comandi, setup, versioni di Claude Code e aggiornamenti non applicati:
 // sono i numeri che decidono cosa correggere, e un id inventato li spostava come spostava le guardie.
-// Dal 7/12/2026 (#7284) l'elenco si legge una volta per richiesta e entra nelle query come elenco fisso: la sottoquery
-// rileggeva tutta la tabella in ognuna delle venti query che la usano, e il 2/12 D1 ha superato i 5 milioni di righe lette.
-const SQL_VISTE = `SELECT installazione FROM eventi GROUP BY installazione
-  HAVING COUNT(DISTINCT ricevuto_giorno) >= ${Number(LIMITI.giorniGuardie)}`;
-// Lo stesso controllo dell'id che il server fa all'arrivo degli eventi (ID in logica.js): l'elenco entra nella query come
-// testo, e un id con un apice non ci deve mai arrivare.
-const ID_IN_QUERY = /^[A-Za-z0-9-]{8,64}$/;
+// Dal 7/12/2026 (#7284) l'elenco si calcola una volta per richiesta: la sottoquery su eventi rileggeva tutta la tabella in ognuna
+// delle venti query che la usano, e il 2/12 D1 ha superato i 5 milioni di righe lette.
+// Dal 23/12/2026 l'elenco sta nella tabella viste, e le query ci cercano l'id con l'indice. Prima entrava nel loro testo, e D1
+// rifiuta una query oltre 100.000 byte: 50 id inventati al giorno fermavano recap e riepilogo in un mese. Si aggiungono solo gli
+// id nuovi. Chi scende sotto i due giorni può farlo solo con la pulizia, che svuota la tabella. Un id che non ha la forma
+// controllata all'arrivo (ID in logica.js) resta fuori.
+const SQL_VISTE = `INSERT OR IGNORE INTO viste (installazione) SELECT installazione FROM eventi
+  WHERE length(installazione) BETWEEN 8 AND 64 AND installazione NOT GLOB '*[^A-Za-z0-9-]*'
+  GROUP BY installazione HAVING COUNT(DISTINCT ricevuto_giorno) >= ${Number(LIMITI.giorniGuardie)}`;
 
 // Le installazioni di chi mantiene Arturo (revisione del 22/11/2026, A6): le prime 8 cifre dell'id, dalla var del Worker
 // INSTALLAZIONI_INTERNE. Fanno quasi metà delle sessioni, e spostavano i numeri che decidono cosa correggere: "Dove
@@ -33,9 +35,10 @@ export function interneValide(elenco) {
 // Si usa in una query raggruppata per installazione e giorno. La rotazione lancia /inizio da sola, e nella sessione che
 // apre il suo messaggio conta come un turno: /inizio e i turni "1" contano solo oltre il numero delle rotazioni. Così il
 // conto vale anche per gli eventi già arrivati e per le versioni che non mandano `inizio`. Sessioni, versione di Claude
-// Code, banchi, deriva e aggiornamenti non dicono niente su chi c'era. Una sessione lunga manda i turni solo alla chiusura.
+// Code, banchi, deriva e aggiornamenti non dicono niente su chi c'era. Una sessione lunga manda i turni solo alla chiusura:
+// per questo c'è `attiva`, al primo messaggio del giorno. Le altre regole restano per le versioni che non lo mandano.
 const ROTAZIONI = "SUM(evento = 'inizio' AND valore = 'rotazione')";
-const PERSONA = `(SUM(evento = 'setup' OR (evento = 'comando' AND valore <> 'inizio') OR (evento = 'turni' AND valore <> '1')
+const PERSONA = `(SUM(evento IN ('setup', 'attiva') OR (evento = 'comando' AND valore <> 'inizio') OR (evento = 'turni' AND valore <> '1')
     OR (evento = 'inizio' AND valore = 'persona')) > 0
   OR SUM(evento = 'comando' AND valore = 'inizio') > ${ROTAZIONI} OR SUM(evento = 'turni' AND valore = '1') > ${ROTAZIONI})`;
 
@@ -49,22 +52,42 @@ function senzaRotazioni(comandi, rotazioni) {
 // Cercavano un'intestazione che l'hook non stampa più, e mandano `richiamo` sempre a zero (12/12/2026, #7503).
 const RICHIAMO_ROTTO = "versione NOT IN ('v0.2.32', 'v0.2.33')";
 
+// I contatori che portano l'id di un'installazione dopo i due punti: dimentica() cancella solo questi (23/12/2026). Prima
+// guardava solo la parte dopo i due punti, e l'id inventato "download" azzerava "sito:download". Il caso Q29 legge logica.js e
+// si ferma se nasce un contatore con un id che manca qui.
+export const CONTATORI_CON_ID = ["rotta", "setup-fine", "segnala", "indietro"];
+
 const TETTO_USO = 200;
+
+// Le righe con un giorno che non esiste ("2026-12-00"), arrivate prima del 23/12/2026, restano fuori dai conti sulle date. In
+// SQLite date() dà NULL per quel giorno, e un altro giorno per "2026-11-31".
+const GIORNO_VERO = "date(giorno) = giorno";
+
+// Il lunedì della settimana di un giorno AAAA-MM-GG.
+const lunediDi = (giorno) => giornoMeno(giorno, (new Date(`${giorno}T12:00:00Z`).getUTCDay() + 6) % 7);
 
 export function archivio(db, { interne = [] } = {}) {
   const fuori = interneValide(interne);
   // Senza le installazioni di chi mantiene Arturo, ma con chi è stato visto un giorno solo, che ESTERNE scarta.
   const ELENCO_INTERNE = fuori.map((x) => `'${x}'`).join(", ");
   const NON_INTERNE = `substr(installazione, 1, 8) NOT IN (${ELENCO_INTERNE})`;
-  // I filtri VISTE ed ESTERNE, letti alla prima query che li usa. Una scrittura sugli eventi li fa rileggere.
+  // I filtri VISTE ed ESTERNE: la tabella viste si aggiorna alla prima query che li usa, e di nuovo dopo una scrittura.
   let filtri = null;
   const leggiFiltri = async () => {
     if (filtri) return filtri;
-    const elenco = (await db.prepare(SQL_VISTE).all()).results.map((x) => x.installazione).filter((x) => ID_IN_QUERY.test(x));
-    const VISTE = `installazione IN (${elenco.map((x) => `'${x}'`).join(", ")})`;
+    await db.prepare(SQL_VISTE).run();
+    const VISTE = "installazione IN (SELECT installazione FROM viste)";
     const ESTERNE = `${VISTE} AND ${NON_INTERNE}`;
     filtri = { VISTE, ESTERNE };
     return filtri;
+  };
+  const iscritta = async (email) => Boolean(await db.prepare("SELECT 1 AS c FROM iscritti WHERE lower(email) = lower(?) LIMIT 1").bind(email).first());
+  // Uscita l'ultima iscrizione di un indirizzo, la conferma non vale più: chi ce lo riscrive non lo fa rientrare. Una richiesta
+  // senza risposta invece resta fino alla scadenza, così togliersi e rimettersi non fa partire altre email.
+  const scordaConferma = async (email) => {
+    if (!await iscritta(email)) {
+      await db.prepare("DELETE FROM conferme WHERE email_hash = ? AND confermata <> ''").bind(await improntaEmail(email)).run();
+    }
   };
   return {
     // Gli eventi del giorno di un'installazione. Il totale di tutte sta nel contatore "eventi".
@@ -75,6 +98,13 @@ export function archivio(db, { interne = [] } = {}) {
     // Vero se dall'installazione non è mai arrivato niente: è la prima volta che Arturo gira lì.
     async installazioneNuova(installazione) {
       return !(await db.prepare("SELECT 1 AS x FROM eventi WHERE installazione = ? LIMIT 1").bind(installazione).first());
+    },
+    // Vero se i suoi eventi sono arrivati in almeno due giorni diversi (LIMITI.giorniGuardie): il primo e l'ultimo giorno di
+    // arrivo, letti dall'indice, senza scorrere gli eventi dell'installazione.
+    async vistaInPiuGiorni(installazione) {
+      const r = await db.prepare(`SELECT (SELECT MIN(ricevuto_giorno) FROM eventi WHERE installazione = ?)
+        < (SELECT MAX(ricevuto_giorno) FROM eventi WHERE installazione = ?) AS x`).bind(installazione, installazione).first();
+      return Boolean(r && r.x);
     },
     async scriviEventi(righe, ricevuto) {
       filtri = null;
@@ -124,11 +154,14 @@ export function archivio(db, { interne = [] } = {}) {
     // Ritirata: resta il numero, con tipo e data, perché NOVITA e le risposte lo citano. Restano anche le impronte del codice
     // e dell'invio: la prima fa rileggere "ritirata" a chi ha la ricevuta, la seconda ferma un secondo invio dello stesso
     // testo. Il resto si cancella, dal 14/12/2026 anche versione, sistema, origine e versione della correzione.
+    // Dal 24/12/2026 il numero va anche in "copie:<numero>", come per dimentica: l'email può portare il testo, e va tolta.
     async ritiraContributo(id, quando) {
-      await db.prepare(
+      await db.batch([db.prepare(
+        "INSERT INTO contatori (giorno, chiave, n) VALUES (?, ?, 1) ON CONFLICT (giorno, chiave) DO UPDATE SET n = n + 1")
+        .bind(quando.slice(0, 10), `copie:${Number(id)}`), db.prepare(
         `UPDATE segnalazioni SET titolo = '(ritirata)', testo = '', pacchetto = '', seguiti = '[]', installazione = '',
          contatto_nome = '', contatto_email = '', risposta = '', versione = '', sistema = '', origine = '', versione_fix = '',
-         stato = 'ritirata', aggiornata = ? WHERE id = ?`).bind(quando, id).run();
+         stato = 'ritirata', aggiornata = ? WHERE id = ?`).bind(quando, id)]);
     },
     // La cancellazione chiesta dalla persona (20/11/2026, #4793): eventi, segnalazioni collegate e i contatori con l'id
     // nella chiave (rotta:<id> del giorno, setup-fine:<id> per sempre). Torna quanti eventi e i numeri delle segnalazioni.
@@ -137,14 +170,19 @@ export function archivio(db, { interne = [] } = {}) {
       filtri = null;
       const n = await db.prepare("SELECT COUNT(*) AS n FROM eventi WHERE installazione = ?").bind(installazione).first();
       const s = await db.prepare("SELECT id FROM segnalazioni WHERE installazione = ? ORDER BY id").bind(installazione).all();
+      const v = await db.prepare("SELECT COUNT(*) AS n FROM volta_giorni WHERE installazione = ?").bind(installazione).first();
       await db.batch([
         db.prepare(`INSERT OR IGNORE INTO contatori (giorno, chiave, n)
           SELECT ?, 'copie:' || id, 1 FROM segnalazioni WHERE installazione = ?`).bind(giorno, installazione),
         db.prepare("DELETE FROM eventi WHERE installazione = ?").bind(installazione),
         db.prepare("DELETE FROM segnalazioni WHERE installazione = ?").bind(installazione),
-        db.prepare("DELETE FROM contatori WHERE instr(chiave, ':') > 0 AND substr(chiave, instr(chiave, ':') + 1) = ?").bind(installazione),
+        db.prepare("DELETE FROM persone WHERE installazione = ?").bind(installazione),
+        db.prepare("DELETE FROM volta_giorni WHERE installazione = ?").bind(installazione),
+        db.prepare("DELETE FROM viste WHERE installazione = ?").bind(installazione),
+        db.prepare(`DELETE FROM contatori WHERE chiave IN (${CONTATORI_CON_ID.map(() => "?").join(", ")})`)
+          .bind(...CONTATORI_CON_ID.map((c) => `${c}:${installazione}`)),
       ]);
-      return { eventi: n ? n.n : 0, segnalazioni: (s.results || []).map((r) => r.id) };
+      return { eventi: n ? n.n : 0, segnalazioni: (s.results || []).map((r) => r.id), volta: v ? v.n : 0 };
     },
     // Le segnalazioni cancellate con dimentica() di cui chi mantiene Arturo non ha ancora ricevuto i numeri (#7544, T08).
     async copieDaTogliere() {
@@ -254,7 +292,12 @@ export function archivio(db, { interne = [] } = {}) {
          AND giorno <= ? GROUP BY installazione)`, al)).map((x) => [x.installazione, x.valore]));
       const esiti = await ultimi("evento = 'aggiorna'");
       const forme = await ultimi("evento = 'sessione' AND valore <> ''");
-      return fuori.map((x) => ({ ...x, esito: esiti.get(x.installazione) || "", forma: forme.get(x.installazione) || "" }));
+      const limite = new Date(Date.parse(`${al}T12:00:00Z`) - LIMITI.fermaAutomaticoGiorni * 86400000).toISOString().slice(0, 10);
+      // Una macchina di chi mantiene Arturo resta fra le ferme, ma il suo task non dice di scrivere a qualcuno (#7382).
+      const mie = new Set(interneValide(interne));
+      return fuori.map((x) => ({ ...x, esito: esiti.get(x.installazione) || "", forma: forme.get(x.installazione) || "",
+        ...(mie.has(String(x.installazione).slice(0, 8)) ? { interna: true } : {}) }))
+        .filter((x) => x.esito !== "automatico" || x.dal <= limite);
     },
     // Le installazioni sbloccate (revisione del 22/11/2026, A7): avvisate come indietro negli ultimi 30 giorni (il contatore
     // indietro:<id> di avvisiIndietro), attive negli ultimi LIMITI.fermaGiorni giorni e non più indietro. Il loro task di
@@ -338,7 +381,7 @@ export function archivio(db, { interne = [] } = {}) {
         // solo è chi non è tornato.
         ritenzione: ritenzione((await tutte(
           `SELECT installazione, MIN(giorno) AS prima, GROUP_CONCAT(CASE WHEN persona THEN giorno END) AS persona
-           FROM (SELECT installazione, giorno, ${PERSONA} AS persona FROM eventi WHERE giorno <= ? AND ${NON_INTERNE}
+           FROM (SELECT installazione, giorno, ${PERSONA} AS persona FROM eventi WHERE giorno <= ? AND ${GIORNO_VERO} AND ${NON_INTERNE}
                  GROUP BY installazione, giorno) GROUP BY installazione`, al))
           .map((x) => ({ ...x, persona: x.persona ? x.persona.split(",") : [] })), al),
         claude: await tutte(
@@ -370,7 +413,7 @@ export function archivio(db, { interne = [] } = {}) {
           `SELECT valore, COUNT(*) AS n FROM eventi WHERE evento = 'inizio' AND ${trenta} AND ${ESTERNE} GROUP BY valore ORDER BY valore`, al, al),
         primoFine: tempoPrimoFine(await tutte(
           `SELECT installazione, MIN(giorno) AS prima, MIN(CASE WHEN evento = 'comando' AND valore = 'fine' THEN giorno END) AS fine
-           FROM eventi WHERE giorno <= ? AND ${NON_INTERNE} GROUP BY installazione HAVING MIN(giorno) > date(?, '-30 day')`, al, al)),
+           FROM eventi WHERE giorno <= ? AND ${GIORNO_VERO} AND ${NON_INTERNE} GROUP BY installazione HAVING MIN(giorno) > date(?, '-30 day')`, al, al)),
         // L'ultimo stato visto per installazione: accesa con le note in fasce, o spenta.
         stato: await tutte(
           `SELECT e.valore AS valore, COUNT(*) AS n FROM eventi e
@@ -387,20 +430,27 @@ export function archivio(db, { interne = [] } = {}) {
     // I nomi non stanno qui: li aggiunge la pagina privata dell'admin, che li tiene fuori dal repo pubblico.
     // Dal 12/12/2026 (#7503) `giorniAttivi` conta i giorni della persona (PERSONA), e il tetto prende prima le
     // installazioni viste in più giorni: duecento id inventati toglievano dall'elenco quelle vere.
-    async uso(dal, al) {
+    // Dal 22/12/2026 (#7503) `dove` conta i giorni per posto da cui la persona scrive (`attiva`), `macchina` è l'ultimo
+    // sistema e l'ultimo chip dichiarati. Con `settimane: N` ogni riga porta i giorni della persona nelle ultime N settimane,
+    // dal lunedì, senza quelle vuote. Lo chiede solo la rotta: il recap chiama uso() due volte e non le mostra.
+    async uso(dal, al, { settimane = 0 } = {}) {
       const tutte = async (sql, ...v) => (await db.prepare(sql).bind(...v).all()).results;
       const finestra = "giorno > ? AND giorno <= ?";
       // SQLite: con MAX(rowid) le colonne nude vengono dalla stessa riga, cioè l'ultima ricevuta.
       const base = await tutte(
         `SELECT installazione, MIN(giorno) AS prima, MAX(giorno) AS ultima, versione, sistema, MAX(rowid) AS r
-         FROM eventi WHERE giorno <= ? GROUP BY installazione
+         FROM eventi WHERE giorno <= ? AND ${GIORNO_VERO} GROUP BY installazione
          ORDER BY COUNT(DISTINCT ricevuto_giorno) >= ${Number(LIMITI.giorniGuardie)} DESC, ultima DESC LIMIT ${TETTO_USO}`, al);
-      const giorni = await tutte(
-        `SELECT installazione, giorno, SUM(evento = 'sessione') AS sessioni, ${PERSONA} AS persona FROM eventi WHERE ${finestra}
-         GROUP BY installazione, giorno ORDER BY giorno`, dal, al);
+      // Una lettura sola per la finestra e per le settimane: due rileggerebbero gli stessi giorni.
+      const primoLunedi = settimane ? giornoMeno(lunediDi(al), 7 * (settimane - 1)) : null;
+      const daQui = primoLunedi && primoLunedi <= dal ? giornoMeno(primoLunedi, 1) : dal;
+      const letti = await tutte(
+        `SELECT installazione, giorno, SUM(evento = 'sessione') AS sessioni, ${PERSONA} AS persona FROM eventi WHERE ${finestra} AND ${GIORNO_VERO}
+         GROUP BY installazione, giorno ORDER BY giorno`, daQui, al);
+      const giorni = letti.filter((g) => g.giorno > dal);
       const valori = await tutte(
         `SELECT installazione, evento, valore, COUNT(*) AS n FROM eventi
-         WHERE evento IN ('comando', 'aggiorna', 'durata', 'turni', 'skill') AND ${finestra}
+         WHERE evento IN ('comando', 'aggiorna', 'durata', 'turni', 'skill', 'attiva') AND ${finestra}
          GROUP BY installazione, evento, valore ORDER BY n DESC`, dal, al);
       const rotazioni = await tutte(`SELECT installazione, COUNT(*) AS n FROM eventi
          WHERE evento = 'inizio' AND valore = 'rotazione' AND ${finestra} GROUP BY installazione`, dal, al);
@@ -411,6 +461,14 @@ export function archivio(db, { interne = [] } = {}) {
         `SELECT installazione, evento, valore FROM eventi WHERE rowid IN (SELECT MAX(rowid) FROM eventi
            WHERE evento IN ('sessione', 'memoria') AND valore <> '' AND giorno <= ? GROUP BY installazione, evento)`, al)) {
         (ultimi[x.installazione] ||= {})[x.evento] = x.valore;
+      }
+      // L'ultimo valore per chiave: `so:mac-27` e `chip:arm64` arrivano in due righe.
+      const macchine = {};
+      for (const x of await tutte(
+        `SELECT installazione, valore FROM eventi WHERE rowid IN (SELECT MAX(rowid) FROM eventi
+           WHERE evento = 'macchina' AND giorno <= ? GROUP BY installazione, substr(valore, 1, instr(valore, ':')))`, al)) {
+        const [chiave, valore] = x.valore.split(":");
+        (macchine[x.installazione] ||= {})[chiave] = valore;
       }
       const setup = new Set((await tutte(
         "SELECT DISTINCT installazione FROM eventi WHERE evento = 'setup' AND valore = 'fine' AND giorno <= ?", al))
@@ -423,6 +481,12 @@ export function archivio(db, { interne = [] } = {}) {
         const miei = giorni.filter((g) => g.installazione === installazione);
         const conta = (evento) => valori.filter((v) => v.installazione === installazione && v.evento === evento)
           .map(({ valore, n }) => ({ valore, n }));
+        const perSettimana = new Map();
+        for (const g of settimane ? letti : []) {
+          if (g.installazione !== installazione || !g.persona || g.giorno < primoLunedi) continue;
+          const lunedi = lunediDi(g.giorno);
+          perSettimana.set(lunedi, (perSettimana.get(lunedi) || 0) + 1);
+        }
         return {
           installazione, prima, ultima, versione, sistema,
           // Se è una macchina di chi mantiene Arturo, per la pagina privata (13/12/2026, #7503): l'elenco vive solo qui.
@@ -437,12 +501,14 @@ export function archivio(db, { interne = [] } = {}) {
           setupFinito: setup.has(installazione),
           segnalazioni: segnalazioni.get(installazione) || 0,
           forma: (ultimi[installazione] || {}).sessione || "", memoria: (ultimi[installazione] || {}).memoria || "",
+          dove: conta("attiva"), macchina: macchine[installazione] || {},
+          ...(settimane ? { settimane: [...perSettimana].map(([settimana, n]) => ({ settimana, giorni: n })) } : {}),
         };
       });
     },
     // Tutte le installazioni viste fino ad `al`: la rotta /v1/uso ne ricava quante ne taglia il tetto di uso().
     async quante(al) {
-      return (await db.prepare("SELECT COUNT(DISTINCT installazione) AS n FROM eventi WHERE giorno <= ?").bind(al).first()).n;
+      return (await db.prepare("SELECT COUNT(DISTINCT installazione) AS n FROM eventi WHERE giorno <= ? AND " + GIORNO_VERO).bind(al).first()).n;
     },
     // Il giorno del recap del mattino (5/11/2026, #4810): chi ha usato Arturo e come, confrontato con i sette giorni
     // prima, le conferme chieste dalle guardie, i setup, le segnalazioni per tipo e stato, il sito e chi è rimasto
@@ -534,39 +600,130 @@ export function archivio(db, { interne = [] } = {}) {
         uso: settimana ? await this.uso(dal, al) : null,
       };
     },
-    // Le impronte dei tetti per IP, delle segnalazioni (5/12/2026) e degli iscritti (14/12/2026): valgono un giorno, poi se ne vanno.
+    // Le impronte dei tetti per rete, ogni chiave "<cosa>-ip:<impronta>": valgono un giorno, poi se ne vanno.
     async dimenticaMittenti(oggi) {
-      await db.prepare("DELETE FROM contatori WHERE (chiave LIKE 'segnala-ip:%' OR chiave LIKE 'iscrivi-ip:%') AND giorno < ?").bind(oggi).run();
+      await db.prepare("DELETE FROM contatori WHERE chiave LIKE '%-ip:%' AND giorno < ?").bind(oggi).run();
     },
     // Gli iscritti agli aggiornamenti (14/12/2026, #7547). Restano finché si tolgono: la pulizia dei 12 mesi non li tocca.
     async salvaIscritto(i, giorno) {
+      const prima = await db.prepare("SELECT email FROM iscritti WHERE codice_hash = ?").bind(i.codice_hash).first();
       await db.prepare(
         `INSERT INTO iscritti (giorno, consenso, nome, email, codice_hash) VALUES (?, ?, ?, ?, ?)
          ON CONFLICT (codice_hash) DO UPDATE SET giorno = excluded.giorno, consenso = excluded.consenso, nome = excluded.nome, email = excluded.email`)
         .bind(giorno, i.consenso, i.nome, i.email, i.codice_hash).run();
+      if (prima && prima.email !== i.email) await scordaConferma(prima.email);
     },
-    // Chi si toglie da un computer non riceve più niente, anche se si era iscritto con la stessa email da un altro.
+    // Il codice prova chi ha scritto la riga, non di chi è l'indirizzo: toglie solo la sua (23/12/2026, SV2). Prima toglieva anche
+    // quelle degli altri computer, e un estraneo che scriveva la stessa email faceva uscire la persona vera.
     async togliIscritto(hash) {
-      await db.prepare("DELETE FROM iscritti WHERE lower(email) IN (SELECT lower(email) FROM iscritti WHERE codice_hash = ?)").bind(hash).run();
+      const tolta = await db.prepare("DELETE FROM iscritti WHERE codice_hash = ? RETURNING email").bind(hash).first();
+      if (tolta) await scordaConferma(tolta.email);
     },
     async togliEmail(email) {
-      return ((await db.prepare("DELETE FROM iscritti WHERE lower(email) = lower(?) RETURNING id").bind(email).all()).results || []).length;
+      const tolti = ((await db.prepare("DELETE FROM iscritti WHERE lower(email) = lower(?) RETURNING id").bind(email).all()).results || []).length;
+      await scordaConferma(email);
+      return tolti;
     },
-    // Una riga per email, l'ultima: la stessa persona può avere Arturo su due computer.
+    // Una riga per email, l'ultima: la stessa persona può avere Arturo su due computer. `confermato` dice se può entrare nella
+    // newsletter, `chiesta` il giorno della richiesta già partita.
     async iscritti() {
-      return (await db.prepare(
+      const righe = (await db.prepare(
         "SELECT giorno, consenso, nome, email FROM iscritti WHERE id IN (SELECT MAX(id) FROM iscritti GROUP BY lower(email)) ORDER BY id").all()).results || [];
+      const conferme = new Map(((await db.prepare("SELECT email_hash, chiesta, confermata FROM conferme").all()).results || []).map((c) => [c.email_hash, c]));
+      return Promise.all(righe.map(async (r) => {
+        const c = conferme.get(await improntaEmail(r.email));
+        return { ...r, confermato: Boolean(c && c.confermata), chiesta: c ? c.chiesta : "" };
+      }));
+    },
+    // Segna la richiesta prima che l'email parta: vero se è la prima per quell'indirizzo, falso se c'era già o se non è iscritto.
+    async chiediConferma(email, gettone_hash, giorno) {
+      if (!await iscritta(email)) return false;
+      return Boolean(await db.prepare(
+        "INSERT INTO conferme (email_hash, chiesta, gettone_hash) VALUES (?, ?, ?) ON CONFLICT DO NOTHING RETURNING chiesta")
+        .bind(await improntaEmail(email), giorno, gettone_hash).first());
+    },
+    // L'email non è partita: la richiesta torna da fare. Solo quella con lo stesso gettone, e solo se nessuno ha confermato.
+    async annullaConferma(email, gettone_hash) {
+      await db.prepare("DELETE FROM conferme WHERE email_hash = ? AND gettone_hash = ? AND confermata = ''")
+        .bind(await improntaEmail(email), gettone_hash).run();
+    },
+    // Vero se l'indirizzo del gettone è confermato, adesso o già da prima. Falso se il link è scaduto o l'iscrizione non c'è più.
+    async conferma(gettone_hash, giorno, scaduteFino) {
+      const c = await db.prepare("SELECT email_hash, chiesta, confermata FROM conferme WHERE gettone_hash = ?").bind(gettone_hash).first();
+      if (!c) return false;
+      if (c.confermata) return true;
+      if (c.chiesta <= scaduteFino) return false;
+      const email = ((await db.prepare("SELECT DISTINCT lower(email) AS email FROM iscritti").all()).results || []).map((r) => r.email);
+      const impronte = await Promise.all(email.map(improntaEmail));
+      if (!impronte.includes(c.email_hash)) return false;
+      await db.prepare("UPDATE conferme SET confermata = ? WHERE gettone_hash = ? AND confermata = ''").bind(giorno, gettone_hash).run();
+      return true;
+    },
+    // Le richieste rimaste senza risposta: se ne vanno con le iscrizioni che le avevano fatte nascere. Un sì ridato dopo la
+    // richiesta resta, e ne fa partire un'altra.
+    async pulisciConferme(fino) {
+      const scadute = new Map(((await db.prepare("SELECT email_hash, chiesta FROM conferme WHERE confermata = '' AND chiesta <= ?").bind(fino).all())
+        .results || []).map((c) => [c.email_hash, c.chiesta]));
+      if (!scadute.size) return;
+      const righe = (await db.prepare("SELECT id, giorno, email FROM iscritti").all()).results || [];
+      for (const r of righe) {
+        const chiesta = scadute.get(await improntaEmail(r.email));
+        if (chiesta && r.giorno <= chiesta) await db.prepare("DELETE FROM iscritti WHERE id = ?").bind(r.id).run();
+      }
+      await db.prepare("DELETE FROM conferme WHERE confermata = '' AND chiesta <= ?").bind(fino).run();
+    },
+    // Il nome legato all'installazione (22/12/2026, #7749): una riga per id, l'ultima risposta vale.
+    async salvaPersona(p, giorno) {
+      await db.prepare(
+        `INSERT INTO persone (installazione, giorno, consenso, nome, email) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (installazione) DO UPDATE SET giorno = excluded.giorno, consenso = excluded.consenso, nome = excluded.nome, email = excluded.email`)
+        .bind(p.installazione, giorno, p.consenso, p.nome, p.email).run();
+    },
+    async togliPersona(installazione) {
+      await db.prepare("DELETE FROM persone WHERE installazione = ?").bind(installazione).run();
+    },
+    async persone() {
+      return (await db.prepare("SELECT installazione, giorno, nome, email FROM persone").all()).results || [];
+    },
+    // Volta (22/12/2026, #7503): una tabella sua, che nessuna query di Arturo legge.
+    async voltaNuova(installazione) {
+      return !(await db.prepare("SELECT 1 AS x FROM volta_giorni WHERE installazione = ? LIMIT 1").bind(installazione).first());
+    },
+    // Lo stesso giorno due volte riscrive la riga. Resta il primo giorno di arrivo: un reinvio non fa sembrare un id visto in più giorni.
+    async scriviVolta(r, ricevuto) {
+      await db.prepare(
+        `INSERT INTO volta_giorni (installazione, giorno, ricevuto_giorno, consenso, app, mod, sistema, arturo, gesti, funzioni)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (installazione, giorno) DO UPDATE SET consenso = excluded.consenso, app = excluded.app,
+         mod = excluded.mod, sistema = excluded.sistema, arturo = excluded.arturo, gesti = excluded.gesti, funzioni = excluded.funzioni`)
+        .bind(r.installazione, r.giorno, ricevuto, r.consenso, r.app, r.mod, r.sistema, r.arturo, r.gesti, r.funzioni).run();
+    },
+    // Quello che serve a contaVolta() di logica.js: la nascita di ogni installazione e i giorni degli ultimi 58.
+    async usoVolta(al) {
+      const tutte = async (sql, ...v) => (await db.prepare(sql).bind(...v).all()).results || [];
+      return {
+        al, interne: fuori,
+        nate: await tutte(`SELECT installazione, MIN(giorno) AS prima, COUNT(DISTINCT ricevuto_giorno) AS ricevuti
+          FROM volta_giorni WHERE giorno <= ? GROUP BY installazione`, al),
+        righe: await tutte(`SELECT installazione, giorno, app, mod, sistema, arturo, funzioni FROM volta_giorni
+          WHERE giorno > ? AND giorno <= ? ORDER BY giorno`, giornoMeno(al, 58), al),
+      };
     },
     // Cancella fino al giorno `fino` compreso: quello che compie 12 mesi oggi se ne va oggi (#7544, T11).
     async pulisci(fino) {
       filtri = null;
       await db.batch([
         db.prepare("DELETE FROM eventi WHERE giorno <= ?").bind(fino),
+        db.prepare("DELETE FROM volta_giorni WHERE giorno <= ?").bind(fino),
+        // Chi ha perso eventi può non arrivare più a due giorni: l'elenco si rifà alla prossima lettura.
+        db.prepare("DELETE FROM viste"),
         db.prepare("DELETE FROM contatori WHERE giorno <= ?").bind(fino),
         // Le chiavi "una volta per installazione" (giorno 'sempre', come setup-fine:<id>) non hanno una data:
         // se ne vanno con l'ultimo evento della loro installazione, cioè dopo gli stessi 12 mesi (#3507).
         db.prepare(`DELETE FROM contatori WHERE giorno = 'sempre' AND NOT EXISTS
           (SELECT 1 FROM eventi WHERE eventi.installazione = substr(contatori.chiave, instr(contatori.chiave, ':') + 1))`),
+        // Il nome legato all'installazione serve finché ci sono i suoi eventi: se ne va con l'ultimo (22/12/2026, #7749).
+        db.prepare(`DELETE FROM persone WHERE giorno <= ? AND NOT EXISTS
+          (SELECT 1 FROM eventi WHERE eventi.installazione = persone.installazione)`).bind(fino),
         // Il feedback del sito può avere un'email: si cancella con gli eventi, dopo 12 mesi.
         db.prepare("DELETE FROM feedback WHERE substr(ricevuto, 1, 10) <= ?").bind(fino),
         // Le segnalazioni hanno testo libero e a volte l'id dell'installazione: dal 24/10/2026 se ne vanno anche

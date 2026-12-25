@@ -33,7 +33,7 @@ non chiede alla persona /clear e /inizio (#5878): una riga "Prossimo passo:" con
 Ordine dei passi:
   1. stop se ~/.claude è a metà di un rebase, o se hooks/controlla-config.py la trova rotta;
   2. gate (bin/handoff-gate.sh): rosso = niente commit; in rotazione anche il passo dopo che chiede /clear;
-  3. retention con --applica: escono solo i file dell'elenco del dry-run della FASE 6 (non con --leggero);
+  3. retention con --applica: escono solo i file dell'elenco del dry-run di arturo chiusura prepara (non con --leggero);
      senza --leggero, il segno del fine completo nella cartella dell'handoff;
   4. indice (bin/index-rigenera.py --scrivi);
   5. aggancio personale "dopo-index";
@@ -53,7 +53,7 @@ Ordine dei passi:
      .ultimo-fine-completo) si risolve da solo: l'indice si rigenera, il segno tiene la data più recente.
      Ogni altro conflitto lascia ~/.claude com'era e i commit in locale.
 
---avvisi: l'anteprima della FASE 9, prima della coda (#6275, segnalazione n. 94). Il passo 6 gira su una copia
+--avvisi: l'anteprima di arturo chiusura chiudi, prima della coda (#6275, segnalazione n. 94). Il passo 6 gira su una copia
 dell'indice e dà i file fuori da data/ che il commit di sync prenderebbe; poi legge le altre sessioni vive di
 questa macchina (sessions/<pid>.json) e le loro trascrizioni. Stampa una riga "AVVISA <nome> (sessione <id>):
 <file>" per ogni sessione che ha scritto o nominato uno di quei file. Exit 0 con almeno una riga, exit 3 con
@@ -112,7 +112,7 @@ BASH = shutil.which("bash") or "bash"
 # un titolo in Markdown (review del 7/11/2026, finding 30).
 RE_APRE = re.compile(r"^\+<<<<<<< ", re.M)
 RE_CHIUDE = re.compile(r"^\+>>>>>>> ", re.M)
-RE_FILE_DIFF = re.compile(r"^diff --git a/.* b/(.*)$", re.M)
+RE_FILE_DIFF = re.compile(r"^diff --git (?:a/.* b/)?(.*)$", re.M)
 RE_ARTURO = re.compile(r"github\.com[:/]stellakamikaze/arturo(\.git)?/?$")
 ARTURO = ["settings.json", ".gitattributes", ".gitignore", "bin", "commands", "agents", "hooks", "shared",
           "docs", "tools", "tests", "output-styles", "NOVITA.md", "README.md", "package.json"]
@@ -251,6 +251,19 @@ def git(*a, timeout=120):
     return run(["git", "-C", str(CL), *a], timeout, env=ENV_GIT)
 
 
+def identita_di_riserva():
+    """Senza un nome e un'email di git il commit della config falliva a ogni /fine, i file restavano non salvati e gli
+    aggiornamenti si fermavano lì (24/12/2026, #7749). Come bin/aggiorna-applica.sh: l'identità scelta in /setup, poi
+    quella di Arturo, solo per questo processo e i suoi figli."""
+    if all(git("var", v)[0] == 0 for v in ("GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT")):
+        return
+    scelta = {k: run(["git", "config", "--file", str(CL / "arturo" / "git-identita"), f"user.{k}"], 30)[1].strip()
+              for k in ("name", "email")}
+    for ruolo in ("AUTHOR", "COMMITTER"):
+        os.environ[f"GIT_{ruolo}_NAME"] = scelta["name"] or "Arturo"
+        os.environ[f"GIT_{ruolo}_EMAIL"] = scelta["email"] or "arturo@localhost"
+
+
 def ultima(*testi):
     righe = [r.strip() for t in testi for r in (t or "").splitlines() if r.strip()]
     return righe[-1][:160] if righe else "nessun messaggio"
@@ -283,6 +296,17 @@ def visibilita(url):
     # gh passa da bash, come nella FASE 9 di prima: bash lo trova anche quando è uno script, su ogni sistema
     rc, out, _ = run([BASH, "-c", 'gh repo view "$1" --json visibility -q .visibility', "gh", url], 30)
     return out.strip() if rc == 0 else ""
+
+
+def destinazione(origin):
+    """(è Arturo, visibilità) del posto dove il push arriva davvero: gli indirizzi di push di origin, che un pushurl
+    può mandare altrove (23/12/2026). Con più indirizzi vale il meno privato."""
+    dove = git("remote", "get-url", "--push", "--all", "origin")[1].split("\n") if origin else []
+    dove = list(dict.fromkeys([origin, *(u.strip() for u in dove if u.strip())])) if origin else []
+    if any(RE_ARTURO.search(u) for u in dove):
+        return True, ""
+    viste = [visibilita(u) for u in dove]
+    return False, next((v for v in viste if v != "PRIVATE"), "PRIVATE" if viste else "")
 
 
 def handoff_della_sessione():
@@ -403,7 +427,10 @@ def risolvi_derivati(radice=None):
 # Bash, e un token in settings.json usciva su GitHub senza controllo (revisione del 20/11/2026, A2, #6249).
 # La coda usa gli stessi pattern della guardia, dal suo file: un elenco solo.
 GUARDIA = QUI.parent / "hooks" / "commit-secret-gate.py"
-DIFF = ["--no-color", "--no-ext-diff", "--no-textconv", "--unified=0", "--no-renames"]
+DIFF = ["--no-color", "--no-ext-diff", "--no-textconv", "--unified=0", "--no-renames", "--full-index",
+        # I prefissi e i nomi non dipendono dalla config della persona (diff.noprefix, diff.mnemonicPrefix).
+        "--src-prefix=a/", "--dst-prefix=b/"]
+NOMI = ("-c", "core.quotePath=false")  # i nomi con gli accenti senza virgolette
 
 
 def guardia_segreti():
@@ -415,24 +442,12 @@ def guardia_segreti():
         spec = importlib.util.spec_from_file_location("arturo_commit_secret_gate", GUARDIA)
         modulo = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(modulo)
-        return modulo if callable(getattr(modulo, "_trovati", None)) and callable(getattr(modulo, "_aggiunte", None)) \
-            else None
+        return modulo if callable(getattr(modulo, "_nel_diff", None)) else None
     except Exception:  # noqa: BLE001 - una guardia che non si carica ferma la coda, non la rompe
         return None
     finally:
         if allarme:
             signal.signal(allarme, prima)
-
-
-def segreti_nel_diff(guardia, diff):
-    """[(file, [tipi di segreto])] nelle righe aggiunte di un diff, anche di più commit. Mai il valore."""
-    per_file = {}
-    inizi = list(RE_FILE_DIFF.finditer(diff))
-    for i, m in enumerate(inizi):
-        pezzo = diff[m.end():inizi[i + 1].start() if i + 1 < len(inizi) else len(diff)]
-        for nome in guardia._trovati(guardia._aggiunte(pezzo)):
-            per_file.setdefault(m.group(1), {})[nome] = None
-    return [(f, list(nomi)) for f, nomi in per_file.items()]
 
 
 def controlla_segreti(guardia, argomenti, dove, rimedio):
@@ -441,11 +456,11 @@ def controlla_segreti(guardia, argomenti, dove, rimedio):
     if guardia is None:
         return [f"SEGRETI: STOP, niente {dove}. La guardia dei segreti ({GUARDIA}) non si carica, e la coda non "
                 "manda niente senza controllo. Reinstalla Arturo con /aggiorna, poi rilancia la coda."]
-    rc, out, err = git(*argomenti, timeout=120)
+    rc, out, err = git(*NOMI, *argomenti, timeout=120)
     if rc != 0:
         return [f"SEGRETI: STOP, niente {dove}. git non dà il diff da controllare: {ultima(err, out)}. "
                 "Rilancia la coda; se resta così, guarda con git -C ~/.claude status."]
-    trovati = segreti_nel_diff(guardia, out)
+    trovati = guardia._nel_diff(out, ["git", "-C", str(CL)])
     if not trovati:
         return None
     righe = [f"SEGRETO: STOP, niente {dove}. La guardia dei segreti trova nelle righe nuove:"]
@@ -581,7 +596,7 @@ def retention(slug):
         n = len(re.findall(r"(?m)^NEL CESTINO ", out))
         resta = len(re.findall(r"(?m)^RESTA ", out))
         if "AVVISO: nessun elenco" in out:
-            return ("retention NON applicata: manca il dry-run della FASE 6"
+            return ("retention NON applicata: manca il dry-run di arturo chiusura prepara"
                     + (f", {resta} file oltre il keep restano" if resta else ""))
         return ("retention ok" + (f" ({n} nel cestino)" if n else "")
                 + (f", {resta} restano: fuori dal dry-run" if resta else ""))
@@ -595,8 +610,7 @@ def aggiungi_per_percorso():
     """Il passo 6: git add per percorso, sull'indice di ENV_GIT. Non stampa: le righe da mostrare e gli esiti
     tornano a chi chiama, così l'anteprima di --avvisi usa le stesse regole del commit vero."""
     origin = git("remote", "get-url", "origin")[1].strip()
-    origin_arturo = bool(RE_ARTURO.search(origin))
-    vis = visibilita(origin) if origin and not origin_arturo else ""
+    origin_arturo, vis = destinazione(origin)
     falliti, righe, esiti = [], [], []
     # Verso un remote non privato un file nuovo in commands, bin, hooks e nelle altre cartelle di Arturo è della
     # persona: i file di Arturo arrivano già tracciati da /aggiorna. Fino al 21/11/2026 "git add" li portava nel
@@ -669,8 +683,7 @@ def aggiungi_della_sessione(handoff, slug):
     completo e le uscite della retention già tracciate nella cartella dello slug; il resto lo nomina l'aggancio
     personale. Gli handoff senza -f, come nel passo 6 per cartella: una riga del .gitignore va rispettata."""
     origin = git("remote", "get-url", "origin")[1].strip()
-    origin_arturo = bool(RE_ARTURO.search(origin))
-    vis = visibilita(origin) if origin and not origin_arturo else ""
+    origin_arturo, vis = destinazione(origin)
     falliti, esiti = [], ["add: solo i path della sessione"]
     if sync_attivo():
         esiti.append("handoff e indice: sul ramo sync (bin/sync_transito.py)")
@@ -858,7 +871,7 @@ def toccati(sessione, file):
 
 
 def avvisi():
-    """--avvisi: a chi mandare l'avviso della FASE 9 prima della coda. Exit 0 con una riga AVVISA per sessione;
+    """--avvisi: a chi mandare l'avviso di /fine prima della coda. Exit 0 con una riga AVVISA per sessione;
     exit 3 con una riga sola quando non c'è nessuno da avvisare."""
     file = da_salvare_fuori_data()
     if file is None:
@@ -974,7 +987,7 @@ def coda(a, ap, suoi):
             esiti.append("rotazione: il passo dopo non chiede /clear")
 
         # 3. retention: esce solo l'elenco del dry-run che /fine ha già letto. Il fine leggero della
-        # rotazione non fa il triage della FASE 6: la retention aspetta il fine completo.
+        # rotazione non fa il triage degli handoff in uscita: la retention aspetta il fine completo.
         if a.leggero:
             esiti.append("retention: al fine completo")
         else:
@@ -1024,7 +1037,7 @@ def coda(a, ap, suoi):
     staged = [p for p in git("diff", "--cached", "--name-only", "--no-renames", "-z")[1].split("\0") if p]
     con_marcatori = []
     if staged:
-        diff = git("diff", "--cached", "--no-renames")[1]
+        diff = git(*NOMI, "diff", "--cached", *DIFF)[1]
         inizi = list(RE_FILE_DIFF.finditer(diff))
         for i, m in enumerate(inizi):
             pezzo = diff[m.end():inizi[i + 1].start() if i + 1 < len(inizi) else len(diff)]
@@ -1079,6 +1092,7 @@ def coda(a, ap, suoi):
         esiti.append("segreti: nessuno nello stage")
 
     # 9. commit: la memoria a parte, così si annulla da sola
+    identita_di_riserva()
     trailer = "".join(f"\n{t}" for t in a.trailer)
     # Un log o una cache di Melchior messi in stage dall'aggancio non sono memoria applicata: vanno nel sync.
     memoria = [p for p in staged if p.startswith("data/memory/") and not escluso(p)]

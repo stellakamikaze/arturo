@@ -85,7 +85,7 @@ righe += [profilo["colonna-id"], profilo["chi"], "1" if hp.vero(profilo["offline
           "1" if archivio else "0", nuovi]
 righe += hp.idee_senza_nota(testo, hp.cartelle_memoria())
 print("\n".join(righe))'
-ARCHIVIO=$(PYTHONIOENCODING=utf-8 python3 -c "$CODICE" "$QUI" "$1")
+ARCHIVIO=$(python3 -I -X utf8 -c "$CODICE" "$QUI" "$1")
 if [ -z "$ARCHIVIO" ]; then
   printf 'GATE HANDOFF: non riesco a leggere l%sarchivio dei todo (bin/todo_store.py)\n' "'" >&2
   exit 2
@@ -173,7 +173,7 @@ function controlla(riga,    n, c, id, num, chi, cat) {
       if (chi !~ ("^(" chire ")$"))
         rosso("riga " NR ": Chi \"" chi "\" non è fra i valori di handoff-gate.local")
     } else {
-      # Le forme per la persona (/fine FASE 4) valgono la categoria che nominano.
+      # Le forme per la persona (/fine) valgono la categoria che nominano.
       cat = chi
       if (chi == "Claude") cat = "io"
       else if (chi == "Decidi tu") cat = "decidi"

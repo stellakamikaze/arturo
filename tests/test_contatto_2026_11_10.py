@@ -138,8 +138,15 @@ def test_ct01(repo: Path) -> None:
     r = lab.arturo("contatto")
     assert EMAIL in r.stdout and "sviluppatori di Arturo" in r.stdout, f"CT01 mostra non dice il contatto: {r.stdout!r}"
     assert lab.arturo("contatto", "chiesto").returncode == 0, "CT01 con un contatto chiesto non esce 0"
+    ferme = [lab.claude / "data" / "segnalazioni" / f"2026-12-23_100000_problema.{x}.json" for x in ("rifiutata", "attesa")]
+    ferme[0].parent.mkdir(parents=True, exist_ok=True)
+    for ferma in ferme:
+        ferma.write_text(json.dumps({"titolo": "x", "contatto": {"nome": "", "email": EMAIL}}), encoding="utf-8")
     lab.arturo("contatto", "togli")
     assert EMAIL not in f.read_text(encoding="utf-8"), "CT01 togli lascia l'email nel file"
+    for ferma in ferme:
+        assert json.loads(ferma.read_text(encoding="utf-8")) == {"titolo": "x"}, f"CT01 togli lascia l'email in {ferma.name}"
+        ferma.unlink()
     assert lab.arturo("contatto", "chiesto").returncode == 0, "CT01 dopo togli la domanda torna"
     altro = Lab(repo)
     altro.arturo("contatto", "no")
@@ -247,6 +254,23 @@ def test_ct09(repo: Path) -> None:
         server = re.search(rf"{chiave}: (\d+)", logica)
         locale = re.search(rf"{costante} = (\d+)", testo)
         assert server and locale and server.group(1) == locale.group(1), f"CT09 il tetto {chiave} non coincide"
+    # Le stesse risposte, un indirizzo per volta (23/12/2026, #7775): il client accettava indirizzi che il server scarta.
+    buone = ["a@b.it", "anna.rossi+arturo@posta.example.com", "niccolò@caffè.it", "x@xn--caff-8oa.it", "o'neil@a-b.co", "a@1.2.ab"]
+    cattive = ["", "a", "a@b", "a@b.c", "<a@b.it>", "a(b)@c.it", 'a"b@c.it', ".a@b.it", "a.@b.it", "a..b@c.it", "a@-b.it",
+               "a@b-.it", "a@b..it", "a@b.it.", "a@b.i-t-", "a@b_c.it", "a\u200b@b.it", "a@b\u200b.it", "a\u00ad@b.it", "a@b@c.it",
+               "a b@c.it", "a@b.it>", "a" * 65 + "@b.it", "a,b@c.it"]
+    codice = ("import json, sys; sys.path.insert(0, sys.argv[1]); import contatto; "
+              "print(json.dumps([contatto.email_valida(e) for e in json.loads(sys.argv[2])]))")
+    r = subprocess.run([sys.executable, "-c", codice, str(repo / "bin"), json.dumps(buone + cattive)], capture_output=True, text=True, timeout=60)
+    attese = [True] * len(buone) + [False] * len(cattive)
+    assert r.returncode == 0, f"CT09 il client non controlla come il server: {r.stderr[-200:]}"
+    diverse = [e for e, x, y in zip(buone + cattive, json.loads(r.stdout), attese) if x != y]
+    assert not diverse, f"CT09 il client giudica male {diverse}"
+    if shutil.which("node"):
+        js = (f"import({json.dumps((repo / 'server' / 'logica.js').as_uri())}).then(m => "
+              "console.log(JSON.stringify(JSON.parse(process.argv[1]).map(e => m.emailValida(e)))))")
+        n = subprocess.run(["node", "-e", js, json.dumps(buone + cattive)], capture_output=True, text=True, timeout=60)
+        assert n.returncode == 0 and json.loads(n.stdout) == attese, f"CT09 il server risponde diverso: {n.stdout[-300:]}{n.stderr[-200:]}"
 
 
 DOMANDA = "AGGIORNAMENTI PER EMAIL:"
@@ -292,6 +316,7 @@ def test_ct11(repo: Path) -> None:
     lab = Lab(repo, server, ARTURO_TELEMETRIA="0")
     r = agg(lab, "si", "--email", EMAIL, "--nome", NOME)
     assert r.returncode == 0 and EMAIL in r.stdout, f"CT11 il sì non passa: {r.stderr[-200:]!r}"
+    assert "confermato" in r.stdout and "30 giorni" in r.stdout, f"CT11 il sì non dice della conferma per email: {r.stdout!r}"
     assert len(server.iscrizioni()) == 1, f"CT11 l'iscrizione non arriva una volta: {server.iscrizioni()}"
     x = server.iscrizioni()[0]
     assert x["percorso"] == "/v1/iscritti" and x["corpo"] == {"email": EMAIL, "nome": NOME, "consenso": 2}, \
@@ -418,7 +443,10 @@ def test_ct17(repo: Path) -> None:
     for nome in ("commands/setup.md", "docs/privacy.md", "README.md"):
         assert "contatto aggiornamenti no" in (repo / nome).read_text(encoding="utf-8"), f"CT17 {nome} non dice come togliersi"
     privacy = (repo / "docs" / "privacy.md").read_text(encoding="utf-8")
-    assert "| Email per gli aggiornamenti |" in privacy and "copia nascosta" in privacy, "CT17 la privacy tace sull'elenco"
+    assert "| Email per gli aggiornamenti |" in privacy, "CT17 la privacy tace sull'elenco"
+    # newsletter.py di arturo-admin porta un iscritto nuovo in Ghost solo se la privacy di main nomina tutti e due
+    assert "Ghost" in privacy and "Mailgun" in privacy, "CT17 la privacy non dice chi manda gli aggiornamenti"
+    assert "copia nascosta" not in privacy, "CT17 la privacy dice ancora che gli aggiornamenti partono da Gmail"
     locale = re.search(r"^CONSENSO_AGGIORNAMENTI = (\d+)", (repo / "bin" / "contatto.py").read_text(encoding="utf-8")
                        if (repo / "bin" / "contatto.py").exists() else "", re.M)
     remoto = re.search(r"CONSENSO_AGGIORNAMENTI = (\d+)", (repo / "server" / "logica.js").read_text(encoding="utf-8"))
@@ -434,7 +462,7 @@ VELENI = [
     ("CT11", "bin/contatto.py", 'for k in ("aggiornamenti", "avvisato_aggiornamenti") if k in dati', "for k in ()"),
     ("CT12", "bin/contatto.py", "            _sincronizza_in_background()\n", "            pass\n"),
     ("CT13", "bin/contatto.py", '            voce.update(codice=prima["codice"], server="da-togliere")', "            pass"),
-    ("CT14", "bin/contatto.py", "    return aggiornamenti_no()\n\n\ndef rifiuta", '    return "fatto"\n\n\ndef rifiuta'),
+    ("CT14", "bin/contatto.py", "    esito = aggiornamenti_no()\n    return nome", '    esito = "fatto"\n    return nome'),
     ("CT15", "bin/contatto.py", "    if telemetria.modo_log():", "    if False:"),
     ("CT16", "bin/lascia.py", '        if contatto.aggiornamenti_no() != "fatto":', "        if False:"),
 ]

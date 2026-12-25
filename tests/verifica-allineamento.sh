@@ -87,7 +87,8 @@ if ! sopra=$(python3 -B "$ROOT/tests/esegui_gate.py" fuori-da-git "$BASE_PROVE")
   }
 fi
 FIXTURE=$(mktemp -d "$BASE_PROVE/arturo-allineamento.XXXXXX")
-trap 'rm -rf "$FIXTURE"; gate_lucchetto_lascia' EXIT
+# La pulizia non decide l'esito: il 23/12/2026 un file temporaneo rimasto ha dato rosso un giro coi banchi tutti verdi.
+trap 'chmod -R u+rwX "$FIXTURE" 2>/dev/null || true; rm -rf "$FIXTURE" || true; gate_lucchetto_lascia' EXIT
 # Su Windows Chrome con uno USERPROFILE di prova non apre la porta di debug (W13): prova_pagina.js
 # gli ridà quello vero. Il suo profilo resta comunque nella cartella di prova (--user-data-dir).
 export ARTURO_USERPROFILE_VERO="${USERPROFILE:-}"
@@ -237,6 +238,8 @@ BANCHI=(
   test_sportello_2026_11_04.py
   # Il contatto di chi segnala (10/11/2026): arturo contatto, prepara e invia, domanda una volta.
   test_contatto_2026_11_10.py
+  # Il riquadro delle domande e il nome legato all'installazione (22/12/2026, #7749): DO01-DO10.
+  test_domande.py
   # Le segnalazioni partono da sole (11/11/2026): manda, interruttore, tetto, avviso una volta.
   test_segnala_auto_2026_11_11.py
   # Gli script si leggono col bash 3.2 del Mac (10/11/2026, segnalazione n. 68).
@@ -282,6 +285,10 @@ BANCHI=(
   test_intervista_2026_11_15.py
   # Il fascicolo di un progetto: esporta senza segreti, importa coi testi altrui come dati (15/11/2026, #5710).
   test_fascicolo_2026_11_15.py
+  # La ricerca nelle sessioni passate: brani senza segreti, niente indice, niente rete (25/12/2026, #7529).
+  test_cerca_sessioni.py
+  # I fatti non più veri nelle note: percorsi, comandi, todo (25/12/2026, #7530).
+  test_fatti_note.py
   # Gli spazi proposti col segnale, una volta sola, e il nome scelto per Arturo (16/11/2026, Fase F1 e F3, #5711).
   test_spazi_2026_11_16.py
   # La correzione che torna con altre parole, proposta da /fine (12/12/2026, #7508).
@@ -368,6 +375,10 @@ BANCHI=(
   test_parallelo_2026_11_22.py
   # Le letture della FASE 4 di /inizio partono insieme con arturo apertura (22/11/2026, #6368).
   test_apertura_2026_11_22.py
+  # Tutto l'avvio di /inizio in una chiamata, con le istruzioni dei soli casi di oggi (22/12/2026, #7750).
+  test_avvio.py
+  # /fine in due chiamate, una che prepara e una che chiude (22/12/2026, #7750).
+  test_chiusura.py
   # I bug medi A4-A10 della revisione del 20/11 (22/11/2026, #6250): lucchetto della coda, salvataggio dopo un
   # /fine a metà, sblocchi fuori dai progetti, a capo Windows, /arturo:fine, pulizia plugin, cause del pull.
   test_revisione_medi_2026_11_22.py
@@ -399,6 +410,8 @@ BANCHI=(
   test_workflow_salvati.py
   # La cartella dei progetti divisa in aree, hooks/radici.py (19/12/2026, #7665): CP01-CP10.
   test_cartelle_progetti.py
+  # Gli avvisi firmati di chi mantiene Arturo, bin/avvisi.py (21/12/2026, #7712): AV01-AV12.
+  test_avvisi.py
   # arturo browser, la mappa dei profili Chrome (11/12/2026, #5692): BR01-BR06.
   test_browser.py
 )
@@ -449,7 +462,7 @@ IN_FILA=(
 
 # Il minimo dichiarato è Python 3.8: la CLI e la pagina girano anche con quello. I banchi
 # lanciano la CLI con l'interprete che li esegue (sys.executable).
-PY38_BANCHI=(test_autoaggiorna.py test_aggiorna_firmato.py test_review_struttura.py test_todo.py test_web.py test_segnala.py test_telemetria.py test_deriva.py test_deriva_allineata.py test_personale.py test_memoria.py test_fine_inizio.py test_script.py test_guardie_unite.py test_heredoc.py test_heredoc_confini.py test_diagnosi.py test_hook_utf8.py test_scheda.py test_schede_mac_2026_10_29.py test_ritratto_2026_11_01.py test_setup_ritratto_2026_11_01.py test_telemetria_fase2_2026_11_03.py test_amend_2026_11_03.py test_sportello_2026_11_04.py test_contatto_2026_11_10.py test_bash32_2026_11_10.py test_progetti_memoria_2026_11_11.py test_rinomina_2026_11_19.py test_unisci_2026_11_20.py test_elimina_nuovo_2026_11_22.py test_injection_scanner.py test_scheda_file.py test_carta_sessione.py test_continua.py test_storico_2026_11_15.py test_intervista_2026_11_15.py test_fascicolo_2026_11_15.py test_spazi_2026_11_16.py test_correzioni_ripetute.py test_scoperta_forme_2026_11_16.py test_ripartenza_2026_11_17.py test_telemetria_log_dimentica_2026_11_20.py test_fine_gia_chiusa.py test_fine_avvisi.py test_note_finestra.py test_browser.py test_permessi.py test_aggiunte.py test_orsa.py test_guardia_persona.py test_cartelle_progetti.py test_codex.py)
+PY38_BANCHI=(test_autoaggiorna.py test_aggiorna_firmato.py test_review_struttura.py test_todo.py test_web.py test_segnala.py test_telemetria.py test_deriva.py test_deriva_allineata.py test_personale.py test_memoria.py test_fine_inizio.py test_script.py test_guardie_unite.py test_heredoc.py test_heredoc_confini.py test_diagnosi.py test_hook_utf8.py test_scheda.py test_schede_mac_2026_10_29.py test_ritratto_2026_11_01.py test_setup_ritratto_2026_11_01.py test_telemetria_fase2_2026_11_03.py test_amend_2026_11_03.py test_sportello_2026_11_04.py test_contatto_2026_11_10.py test_bash32_2026_11_10.py test_progetti_memoria_2026_11_11.py test_rinomina_2026_11_19.py test_unisci_2026_11_20.py test_elimina_nuovo_2026_11_22.py test_injection_scanner.py test_scheda_file.py test_carta_sessione.py test_continua.py test_storico_2026_11_15.py test_intervista_2026_11_15.py test_fascicolo_2026_11_15.py test_spazi_2026_11_16.py test_correzioni_ripetute.py test_scoperta_forme_2026_11_16.py test_ripartenza_2026_11_17.py test_telemetria_log_dimentica_2026_11_20.py test_fine_gia_chiusa.py test_fine_avvisi.py test_note_finestra.py test_browser.py test_permessi.py test_aggiunte.py test_orsa.py test_guardia_persona.py test_cartelle_progetti.py test_codex.py test_domande.py test_avvisi.py test_cerca_sessioni.py test_fatti_note.py)
 if [[ -z "$PY38" && -n "$RILASCIO" ]]; then
   # Un rilascio prova il minimo dichiarato: senza 3.8 i suoi banchi salterebbero in silenzio (review del
   # 7/11/2026, finding 91).
@@ -661,6 +674,8 @@ BASELINE=(
   "test_sportello_2026_11_04.py fa14218"
   # Il contatto di chi segnala (10/11/2026): arturo contatto non c'è. 3954f1d, il dev prima.
   "test_contatto_2026_11_10.py 3954f1d"
+  # Il riquadro delle domande (22/12/2026, #7749): arturo domande e arturo persona non ci sono. 278a5f3f, il dev prima.
+  "test_domande.py 278a5f3f"
   # Le segnalazioni automatiche (11/11/2026): manda e l'interruttore non ci sono. 8709365, il dev prima.
   "test_segnala_auto_2026_11_11.py 8709365"
   # Il heredoc dentro <(...) di audit.sh (10/11/2026, n. 68): a7c5162, il dev prima.
@@ -743,6 +758,10 @@ BASELINE=(
   "test_parallelo_2026_11_22.py 300567c radice"
   # Senza arturo apertura le letture della FASE 4 vanno in fila (22/11/2026, #6368). 2120b4d, il dev prima.
   "test_apertura_2026_11_22.py 2120b4d radice"
+  # Senza arturo avvio /inizio lancia un comando per fase (22/12/2026, #7750). a16bf087, il dev prima.
+  "test_avvio.py a16bf087 radice"
+  # Senza arturo chiusura /fine lancia una ventina di comandi (22/12/2026, #7750). a16bf087, il dev prima.
+  "test_chiusura.py a16bf087 radice"
   # Le guardie che ripartono da ogni curl, gws o find (22/11/2026, #6363). d631aa5, il dev prima.
   "test_guardie_lineari_2026_11_22.py d631aa5"
   # L'avvio annullato al timeout su Windows e il fetch che muore con lui (22/11/2026, #6370). e57fe9f, il dev prima.
@@ -808,6 +827,8 @@ BASELINE=(
   "test_workflow_salvati.py bf01c97"
   # La cartella dei progetti divisa in aree (19/12/2026, #7665): senza le aree in hooks/radici.py CP01-CP10 rossi. 9d16ee6, il dev prima.
   "test_cartelle_progetti.py 9d16ee6"
+  # Gli avvisi firmati (21/12/2026, #7712): senza bin/avvisi.py AV01-AV12 rossi. 3d05475, il dev prima.
+  "test_avvisi.py 3d05475"
 )
 
 # I veleni dei banchi che li hanno: una copia del repository rotta nel punto sorvegliato deve far
@@ -905,6 +926,8 @@ VELENI=(
   test_prova_2026_11_17.py
   # Il contatto (10/11/2026): senza il contatto nel corpo, nell'impronta o nell'avvio, CT03, CT05 e CT07 sono rossi.
   test_contatto_2026_11_10.py
+  # Il riquadro delle domande (22/12/2026, #7749): senza la scelta, il ritiro o la ripresa il caso DO è rosso.
+  test_domande.py
   # Le segnalazioni automatiche (11/11/2026): ogni filtro tolto da manda fa rosso il suo caso SA.
   test_segnala_auto_2026_11_11.py
   # #6260: ogni categoria tolta dalla pulizia di /segnala, o la risposta senza segni, fa rosso il suo caso S14-S17.
@@ -921,6 +944,10 @@ VELENI=(
   test_intervista_2026_11_15.py
   # Il fascicolo (15/11/2026): ogni rottura di fascicolo.py, del comando o dei testi fa rosso il suo caso FA.
   test_fascicolo_2026_11_15.py
+  # La ricerca nelle sessioni passate (25/12/2026): ogni rottura di cerca_sessioni.py o del comando fa rosso il suo caso CS.
+  test_cerca_sessioni.py
+  # I fatti delle note (25/12/2026): ogni rottura di fatti_note.py o dell'igiene fa rosso il suo caso FN.
+  test_fatti_note.py
   # Gli spazi e il nome (16/11/2026): ogni rottura di spazi.py, nome.py, contesto.py, dell'avvio o dei testi fa rosso il suo caso SP.
   test_spazi_2026_11_16.py
   # Le correzioni ripetute (#7508): ogni rottura di correzioni_ripetute.py, di spazi.py o di /fine fa rosso il suo caso CR.
@@ -952,6 +979,10 @@ VELENI=(
   test_monitor_giorno_2026_11_20.py
   # La ripartenza (17/11/2026, #5910): ogni rottura di ripartenza.py o del passo di /inizio fa rosso il suo caso RP.
   test_ripartenza_2026_11_17.py
+  # L'avvio in una chiamata (#7750): ogni rottura di avvio.py o un /inizio sopra i 9 KB fa rosso il suo caso AV.
+  test_avvio.py
+  # La chiusura in due chiamate (#7750): ogni rottura di chiusura.py o un /fine sopra i 9.000 byte fa rosso il suo caso CH.
+  test_chiusura.py
   # Lo sportello (#4793): un modo log che manda, una cartella che non si pota, un id che resta dopo dimentica.
   test_telemetria_log_dimentica_2026_11_20.py
   # Il /fine su una sessione già chiusa (#6274): ogni rottura di fine-gia-chiusa.py o di inject-now.sh fa rosso il suo caso FG.
@@ -965,6 +996,8 @@ VELENI=(
   test_profilo_pulito.py
   # I workflow salvati (#7682): ogni rottura di comuni.js, dei due workflow o di CARTELLE in impacchetta.py fa rosso il suo caso WS.
   test_workflow_salvati.py
+  # Gli avvisi firmati (#7712): una regola tolta per volta, AV02-AV12 rossi.
+  test_avvisi.py
 )
 
 # Banchi, controprove e veleni girano in parallelo e tutti, anche dopo un rosso: un giro dice ogni rosso

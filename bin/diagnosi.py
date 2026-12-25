@@ -33,7 +33,7 @@ from pathlib import Path
 QUI = Path(os.path.realpath(__file__)).parent
 sys.path.insert(0, str(QUI))
 from contesto import base_progetti, candidati, handoff_di, slug, slug_cartella, trova_cartella  # noqa: E402
-from radici import cartella_di  # noqa: E402 - hooks/ è nel percorso dopo l'import di contesto
+from radici import cartella_di, comando_git  # noqa: E402 - hooks/ è nel percorso dopo l'import di contesto
 
 SOTTOCOMANDI = ("percorsi", "materiali")
 NON_FILE = {"resta", "scarto", "scartato", "scartati", "link"}
@@ -215,7 +215,7 @@ def stampa_percorsi(esito: dict) -> None:
 
 def git(cartella: Path, *argomenti: str):
     try:
-        r = subprocess.run(["git", "-c", "core.fsmonitor=false", "-C", str(cartella), *argomenti],
+        r = subprocess.run(comando_git(cartella, *argomenti),
                            capture_output=True, timeout=60, env=dict(os.environ, GIT_OPTIONAL_LOCKS="0"))
     except (OSError, subprocess.SubprocessError):
         return None

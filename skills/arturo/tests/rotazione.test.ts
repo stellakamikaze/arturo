@@ -168,7 +168,7 @@ type Dati = {
 }
 
 function motore(on: On, opz: { bozza?: string | (() => string); env?: Record<string, string>; parti?: string } = {}): Dati {
-  // Il mod arturo ha sei parti: qui si prova solo questa (ARTURO_PARTI, hooks/parti.ts).
+  // Il mod arturo ha più parti: qui si prova solo questa (ARTURO_PARTI, hooks/parti.ts).
   on('env.get', { name: 'ARTURO_PARTI' }, () => ({ value: opz.parti ?? 'rotazione' }))
   const d: Dati = { comandi: [], store: {}, stato: [], toast: [] }
   on('session.start', (_, e) => ({ cwd: e.cwd }))
