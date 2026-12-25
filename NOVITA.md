@@ -13,6 +13,20 @@ modo di lavorare.
 
 ---
 
+## 2026-12-25 — Arturo cerca nelle conversazioni passate
+
+**Cosa cambia**: chiedi "cosa avevamo deciso sulla copertina?", e Claude può cercare le parole nelle conversazioni passate
+di questo computer. Trova brani corti, con la data e la sessione. Puoi lanciare la ricerca anche tu: `arturo cerca
+"copertina catalogo"`.
+
+**Il principio**: la memoria tiene i fatti che servono ancora, e il resto si ritrova dove è stato detto. Non c'è un indice
+da tenere aggiornato: Arturo legge i file sul momento.
+
+**A chi serve**: a chi lavora in molte sessioni e ricorda di aver già parlato di una cosa, ma non quando.
+
+**Da sapere**: Claude Code cancella da solo le conversazioni vecchie, di solito dopo 30 giorni. Un messaggio con una password
+o un token non esce. I dettagli sono in [`docs/privacy.md`](docs/privacy.md), "La ricerca nelle sessioni passate".
+
 ## 2026-12-25 — In Volta "Ti aspetta" esce solo quando la sessione aspetta te
 
 **Cosa cambia**: due casi in cui Volta diceva "Ti aspetta" mentre Claude lavorava.

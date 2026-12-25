@@ -206,7 +206,8 @@ Quando è accesa:
 `arturo memoria cerca "parole"` cerca a mano, anche a memoria spenta (è `scripts/melchior_recall.py`). `arturo memoria controlla`
 trova note senza descrizione, frontmatter illeggibili e link rotti. `arturo memoria cartella aggiungi
 <cartella>` aggiunge una tua cartella di note markdown (con `name`, `description` e `type` in testa).
-`arturo memoria spegni` la spegne: le note restano dove sono. Le note stanno su questo computer, e
+`arturo memoria spegni` la spegne: le note restano dove sono. `arturo cerca "parole"` cerca invece nelle conversazioni
+passate di questo computer, senza indice: stampa brani corti con data e sessione, e lascia fuori i messaggi con un possibile segreto. Le note stanno su questo computer, e
 il nome e il testo delle note non entrano mai nella telemetria, che ne conta solo il numero in fasce. Quelle che Claude apre passano ad Anthropic con la
 conversazione; con un remote privato, `/fine` le salva anche lì.
 L'interruttore sta in `~/.claude/data/memoria/`, fuori da git; `ARTURO_MEMORIA=0` lo scavalca.
