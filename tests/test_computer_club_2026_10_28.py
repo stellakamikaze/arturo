@@ -270,15 +270,16 @@ def test_cc10(repo: Path) -> None:
 
 
 def test_cc11(repo: Path) -> None:
-    casi = read(repo / "shared" / "metodo-casi.md")
-    titolo = "## Una scelta su un elenco\n"
-    assert titolo in casi, "CC11 il metodo non dice come chiedere una scelta su un elenco"
-    sezione = casi[casi.index(titolo) + len(titolo):].split("\n## ")[0]
+    f = repo / "shared" / "scelta-elenco.md"
+    assert f.is_file(), "CC11 il metodo non dice come chiedere una scelta su un elenco"
+    regola = read(f)
     for pezzo in ("Vale solo se esiste `~/.config/herdr-app/mods/arturo/volta_scheda.py`", "volta_scheda.py apri FILE.json`",
                   "le parole del compito", "`arturo ripartenza scrivi`) resta per i soli todo", "non esegue niente"):
-        assert pezzo in sezione, f"CC11 la regola del pannello non dice {pezzo!r}"
+        assert pezzo in regola, f"CC11 la regola del pannello non dice {pezzo!r}"
+    assert "`$ARTURO_CODICE/shared/scelta-elenco.md`" in read(repo / "shared" / "metodo-casi.md"), \
+        "CC11 i casi del metodo non rimandano alla regola"
     assert "una scelta da chiedere su un elenco" in read(repo / "shared" / "metodo.md"), \
-        "CC11 il metodo non rimanda alla regola: nessuno la leggerebbe"
+        "CC11 il metodo non rimanda ai casi: nessuno la leggerebbe"
 
 
 TESTS = {"CC01": test_cc01, "CC02": test_cc02, "CC03": test_cc03, "CC04": test_cc04, "CC05": test_cc05,
