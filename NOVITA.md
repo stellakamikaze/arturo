@@ -13,6 +13,20 @@ modo di lavorare.
 
 ---
 
+## 2026-12-25 — Se usi ancora la vecchia cartella di Claude Code, Arturo te lo dice
+
+**Cosa cambia**: chi teneva Arturo in una cartella a parte e poi è passato a quella normale, `~/.claude`, poteva restare
+nella vecchia senza accorgersene. Bastava una riga dimenticata nelle impostazioni del terminale: memoria, todo e
+impostazioni nuove finivano ancora lì. Ora all'avvio Arturo ti dice quale cartella sta usando e dove si trova quella
+riga, e la toglie dopo il tuo sì.
+
+**Il principio**: se il lavoro finisce in un posto diverso da quello che pensi, devi saperlo subito.
+
+**A chi serve**: a chi ha provato Arturo in una cartella separata e poi l'ha spostato.
+
+**Da sapere**: l'avviso esce una volta sola. Se tieni due cartelle apposta, per esempio una personale e una
+dell'azienda, non devi fare niente. La cartella vecchia non viene cancellata.
+
 ## 2026-12-25 — Gli aggiornamenti di Arturo si chiedono anche dal sito
 
 **Cosa cambia**: per ricevere l'email settimanale con le novità serviva Arturo installato. Ora il server accetta anche il
