@@ -13,6 +13,18 @@ modo di lavorare.
 
 ---
 
+## 2026-12-25 — Gli aggiornamenti di Arturo si chiedono anche dal sito
+
+**Cosa cambia**: per ricevere l'email settimanale con le novità serviva Arturo installato. Ora il server accetta anche il
+modulo del sito: lasci l'email, ricevi un messaggio di Arturo e confermi con un pulsante.
+
+**Il principio**: un indirizzo vale solo se lo conferma chi lo legge, da qualunque parte arrivi.
+
+**A chi serve**: a chi vuole seguire Arturo prima di installarlo.
+
+**Da sapere**: se non confermi, l'indirizzo si cancella dopo 30 giorni. Ci si toglie dal link in fondo a ogni email. La
+pagina arriva sul sito dopo questa versione. I dettagli sono in [`docs/privacy.md`](docs/privacy.md).
+
 ## 2026-12-25 — Cosa Claude legge di un progetto che ti passa un altro
 
 **Cosa cambia**: se importi il fascicolo di un collega con `arturo fascicolo importa`, Claude legge da solo la scheda, i

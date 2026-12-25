@@ -10,6 +10,8 @@
 //   POST /v1/sito          un download dal sito (/api/sito): il comando copiato o il repository aperto
 //   POST /v1/iscritti       un'email per gli aggiornamenti di Arturo (14/12/2026, #7547), col codice creato dal computer
 //                          della persona nell'header x-arturo-codice. POST /v1/iscritti/togli la cancella
+//   POST /v1/iscritti/sito  il modulo della landing (25/12/2026, #7673): la stessa riga, con un codice creato qui e subito
+//                          dimenticato. Ci si toglie dal link in fondo a un'email
 //   GET  /v1/iscritti/conferma  la pagina del link ricevuto per email (23/12/2026, #7780): il suo pulsante, in POST, conferma
 //   POST /v1/persona        il nome e l'email che la persona lega alla sua installazione (22/12/2026, #7749), dopo un sì
 //                          suo. POST /v1/persona/togli li cancella, e lo fa anche /v1/dimentica
@@ -250,6 +252,7 @@ export const LIMITI = {
   // uno per giorno. Togliersi non ha un tetto del giorno: resta il solo limite al minuto.
   iscrittiPerIp: 10,
   iscrittiPerGiorno: 200,
+  iscrittiSitoPerGiorno: 100,
   // La conferma per email (23/12/2026, #7780): il link vale 30 giorni, e per 30 giorni allo stesso indirizzo non ne parte un'altra.
   confermaGiorni: 30,
   // Il nome legato all'installazione (22/12/2026, #7749): gli stessi tetti degli iscritti, per lo stesso motivo.
@@ -306,7 +309,7 @@ export const LIMITI = {
 
 const FEEDBACK_TIPI = ["problema", "idea", "installazione", "altro"];
 const SITO_TIPI = ["download", "github"];
-const ROTTE_SITO = ["/v1/feedback", "/v1/sito"];
+const ROTTE_SITO = ["/v1/feedback", "/v1/sito", "/v1/iscritti/sito"];
 const SITO_SISTEMI = ["mac", "win", ""];
 
 const ID = /^[A-Za-z0-9-]{8,64}$/;
@@ -1513,7 +1516,7 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
       return paginaConferma(200, "Iscrizione confermata", "Da adesso ricevi gli aggiornamenti di Arturo. Puoi chiudere questa pagina.");
     }
     return paginaConferma(410, "Questo link non vale più",
-      `Sono passati più di ${LIMITI.confermaGiorni} giorni, oppure l'iscrizione è stata tolta. Per iscriverti di nuovo: arturo contatto aggiornamenti si`);
+      `Sono passati più di ${LIMITI.confermaGiorni} giorni, oppure l'iscrizione è stata tolta. Per iscriverti di nuovo usa il modulo sul sito, oppure il comando arturo contatto aggiornamenti si`);
   }
   // La richiesta di conferma la manda newsletter.py di chi mantiene Arturo: qui arriva solo l'hash del gettone. `annulla` la
   // rimette da fare quando l'email non è partita.
@@ -1746,6 +1749,35 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
   // va solo il campanello. Il vocale non si accetta più (24/10/2026). Senza JavaScript il modulo arriva come form: la
   // risposta allora è un rimando alla pagina, relativo, perché la richiesta passa dal sito.
   // L'ancora (#inviato, #errore...) fa vedere l'esito con :target, senza script.
+  // Il modulo d'iscrizione della landing (#7673). L'email parte dopo, da newsletter.py, a nome di Arturo, e l'indirizzo vale solo
+  // dopo la conferma. La risposta è la stessa per un indirizzo nuovo e per uno già in elenco: il modulo non dice chi è iscritto.
+  if (url.pathname === "/v1/iscritti/sito") {
+    const pagina = (request.headers.get("accept") || "").includes("text/html");
+    const fine = (status, dati, esito) => (pagina
+      ? new Response(null, { status: 303, headers: { location: `/aggiornamenti/?${esito}#${esito}` } })
+      : risposta(status, dati));
+    if (daFuori) return fine(403, { errore: "invio da un altro sito" }, "errore");
+    if (!await limite("moduli", request)) return fine(429, { errore: "troppe richieste" }, "troppi");
+    const corpo = await corpoLimitato(request, 4096);
+    if (corpo === null) return fine(413, { errore: "troppo grande" }, "errore");
+    let modulo;
+    try {
+      modulo = await new Response(corpo, { headers: { "content-type": request.headers.get("content-type") || "" } }).formData();
+    } catch {
+      return fine(400, { errore: "modulo non valido" }, "errore");
+    }
+    const campo = (nome) => (typeof modulo.get(nome) === "string" ? modulo.get(nome).trim() : "");
+    if (campo("sito")) return fine(202, { ricevuto: true }, "inviato");  // il campo nascosto lo riempie solo un robot
+    const { iscritto, motivo } = validaIscritto({ email: campo("email"), nome: "", consenso: Number(campo("consenso")) });
+    if (motivo) return fine(400, { errore: motivo }, "errore");
+    // Niente tetto per rete: dal proxy della landing arriva un indirizzo solo per tutti, e il limite per visitatore lo fa nginx.
+    if (await archivio.incrementa(giorno, "iscritti-sito") > LIMITI.iscrittiSitoPerGiorno) return fine(429, { errore: "troppe iscrizioni oggi" }, "troppi");
+    if (await archivio.incrementa(giorno, "iscritti") > LIMITI.iscrittiPerGiorno) return fine(429, { errore: "troppe iscrizioni oggi" }, "troppi");
+    // Un secondo invio dello stesso indirizzo riusa la riga: il codice si ricava dall'indirizzo e dal segreto del server.
+    const codice = await hashCodice(`sito:${token || ""}:${iscritto.email.toLowerCase()}`);
+    await archivio.salvaIscritto({ ...iscritto, codice_hash: await hashCodice(codice) }, giorno);
+    return fine(202, { ricevuto: true }, "inviato");
+  }
   if (url.pathname === "/v1/feedback") {
     const pagina = (request.headers.get("accept") || "").includes("text/html");
     const fine = (status, dati, esito) => (pagina
