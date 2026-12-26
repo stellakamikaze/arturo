@@ -26,6 +26,7 @@ KT16 il comando è in `arturo`: elenco, mostra coi dati che escono, nome sconosc
 KT17 l'avviso dell'avvio tace senza kit e a kit pari, e parla quando kit.json va avanti.
 KT18 un'altra sessione al lavoro: esce 1 senza toccare niente. E ogni kit.json vero ha https, commit intero, licenza,
      autore, cosa esce, e una skill d'ingresso col suo nome.
+     I flussi citano solo comandi che Impeccable ha: `audit` e `document` sono guide da leggere, non comandi.
 KT19 il pacchetto del plugin porta i kit e il comando li trova lì; l'avvio chiede l'avviso solo a chi ha un kit, e il
      comando `avviso` stampa la riga di KT17. Il metodo dice cosa fare a "installa il kit visivo".
 
@@ -165,9 +166,10 @@ class Banco:
 
     def foto(self):
         assert not list((self.orsa / "session-env").glob("*")), "resta la cartella di lavoro o il lucchetto"
-        return {p.relative_to(self.orsa).as_posix(): p.read_bytes() if p.is_file() else None
-                for p in self.orsa.rglob("*") if p.name != "session-env" and "arturo-kit.json" not in p.name} \
-            | {"stato": self.stato()}
+        visti = {p.relative_to(self.orsa).as_posix(): p.read_bytes() if p.is_file() else None
+                 for p in self.orsa.rglob("*") if p.name != "session-env" and "arturo-kit.json" not in p.name}
+        visti["stato"] = self.stato()
+        return visti
 
     def stato(self):
         f = self.orsa / "data/arturo-kit.json"
@@ -473,7 +475,9 @@ def kt18(b):
             assert all(s.get(c) for c in ("licenza", "autore", "esce", "cosa", "versione")) and "LICENSE" in s["in_piu"], s["nome"]
         testa = (f.parent / "SKILL.md").read_text(encoding="utf-8").split("\n---", 1)[0]
         assert f"name: {k['ingresso']}\n" in testa, f"{f.parent.name}: la skill d'ingresso ha un altro nome"
-
+    citati = {c for f in (RADICE / "kit/visivo/flussi").glob("*.md")
+              for c in re.findall(r"`impeccable ([a-z-]+)", f.read_text(encoding="utf-8"))}
+    assert citati and citati <= {"context", "concept-seed", "serve-question", "shot", "detect"}, f"comandi inesistenti: {citati}"
 
 
 def kt19(b):

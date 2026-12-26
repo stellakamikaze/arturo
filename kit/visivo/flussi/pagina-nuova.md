@@ -14,14 +14,16 @@ cartella del lavoro. Di Impeccable e Hallmark apri il `SKILL.md` con Read e segu
    testi e i dati della persona. Niente anteprime generate come immagine. Guarda ogni bozza (`impeccable shot`) e
    correggila prima di chiederle di scegliere. Scrivi etichette e descrizioni nella sua lingua. Se non le piace nessuna,
    chiedi cosa manca e rifai il giro.
-4. **La costruzione.** Una pagina che deve convincere o farsi guardare la costruisce Hallmark, con la direzione scelta come
-   vincolo: la sua domanda iniziale ha già risposta. Un'app, un pannello o un testo da consultare restano a Impeccable.
+4. **La costruzione.** Una pagina che deve convincere o farsi guardare, anche piccola come un invito, la costruisce
+   Hallmark: apri `../hallmark/SKILL.md` prima di scrivere il file. La direzione scelta è il vincolo, e la sua domanda
+   iniziale ha già risposta. Un'app, un pannello o un testo da consultare restano a Impeccable.
    Una pagina semplice è un file HTML che si apre con un doppio clic, senza niente da installare.
-5. **La verifica.** `impeccable audit` e `impeccable detect` sulla pagina costruita, a 1280 e a 390x844. Su una pagina di
-   Hallmark anche `sloplint --render`, se c'è Node.js. Poi `$ARTURO_CODICE/shared/regole-interfaccia.md`, Parte A.
-   Guarda gli screenshot e correggi ciò che vedi.
+5. **La verifica.** Segui `../impeccable/reference/audit.md` e lancia `impeccable detect`; gli screenshot li fa
+   `impeccable shot`, a 1280x800 e a 390x844. Su una pagina di Hallmark anche `sloplint`, se c'è Node.js: `--render` vuole un
+   pezzo in più (puppeteer-core), senza bastano gli screenshot. Se la pagina ha un'animazione, guardala anche a fine corsa.
+   Poi `$ARTURO_CODICE/shared/regole-interfaccia.md`, Parte A. Correggi ciò che vedi.
 6. **La consegna.** Apri la pagina alla persona. Dille in poche righe cosa ha davanti e cosa manca (i segni fra parentesi
-   quadre, le foto provvisorie). `impeccable document` scrive `DESIGN.md`: serve alla prossima modifica.
+   quadre, le foto provvisorie). Scrivi `DESIGN.md` con `../impeccable/reference/document.md`: serve alla prossima modifica.
 
 Finito quando: la pagina è aperta davanti alla persona, i controlli non hanno errori aperti, e l'elenco di cosa manca è
 scritto.

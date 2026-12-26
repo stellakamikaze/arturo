@@ -9,7 +9,7 @@
 4. **Aspetto generato**: segui `../unslop/SKILL.md`. Prima l'elenco dei segni, poi le sue passate. Se c'è un `DESIGN.md`
    vince lui sul gusto di Unslop. Contenuti, funzioni e ordine delle sezioni non cambiano.
 5. **Una copia di com'era** prima della prima modifica, salvo che la cartella sia già sotto git.
-6. **La verifica**: `impeccable audit` sulla pagina, gli stessi due screenshot di prima, uno accanto all'altro, e
-   `$ARTURO_CODICE/shared/regole-interfaccia.md`, Parte A.
+6. **La verifica**: `../impeccable/reference/audit.md` sulla pagina, gli stessi due screenshot di prima, uno accanto
+   all'altro, e `$ARTURO_CODICE/shared/regole-interfaccia.md`, Parte A.
 
 Finito quando: la persona ha davanti il prima e il dopo, e sa in tre righe cosa è cambiato.
