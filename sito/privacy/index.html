@@ -143,7 +143,7 @@ ul,ol{margin:0;padding:0}
   <div class="dentro">
     <div class="testata__corpo">
       <h1 id="titolo">Cosa raccoglie il sito, e cosa Arturo</h1>
-      <p>Tre cose diverse, che qui stanno separate: il sito che stai leggendo, il modulo di feedback, e Arturo quando gira sul tuo computer, con le sue segnalazioni. Per ognuna: cosa esce, dove va, per quanto resta e come la spegni.</p>
+      <p>Quattro cose diverse, che qui stanno separate: il sito che stai leggendo, il modulo di feedback, Arturo quando gira sul tuo computer, con le sue segnalazioni, e Volta, la sua finestra. Per ognuna: cosa esce, dove va, per quanto resta e come la spegni.</p>
     </div>
   </div>
 </header>
@@ -225,24 +225,31 @@ ul,ol{margin:0;padding:0}
       <article class="voce" id="arturo" aria-labelledby="t-arturo">
         <h2 id="t-arturo">Arturo sul tuo computer</h2>
         <div class="voce__corpo">
-          <p class="voce__attacco">Arturo dice a chi lo mantiene come lo usi, finché non spegni la telemetria.</p>
-          <p>Questa parte vale solo quando hai installato Arturo. Niente parte prima che <code>/setup</code> ti abbia chiesto se va bene: fino alla tua risposta gli eventi aspettano sul tuo computer, e se dici no si cancellano. Dopo, Arturo manda a chi lo mantiene solo gli eventi di questo elenco:</p>
+          <p class="voce__attacco">Arturo dice a chi lo mantiene come lo usi, solo se dici sì e finché non spegni la telemetria.</p>
+          <p>Questa parte vale solo quando hai installato Arturo. Nessun evento parte senza un tuo sì, che <code>/setup</code> ti chiede all'inizio: fino alla tua risposta gli eventi aspettano sul tuo computer, e se dici no si cancellano. Dopo il sì, Arturo manda a chi lo mantiene solo gli eventi di questo elenco:</p>
           <ul>
             <li><strong>I comandi e le skill di Arturo che usi:</strong> il nome, mai il testo. Un comando o una skill tua conta come <code>altro</code>.</li>
             <li><strong>Come va l'installazione:</strong> la fase di <code>/setup</code> a cui sei arrivato, l'esito degli aggiornamenti, la versione di Claude Code e quali file di Arturo hai cambiato (il nome, mai il contenuto; di un file tuo esce solo <code>altro</code>).</li>
             <li><strong>Quanto dura una sessione:</strong> alla chiusura partono la durata (meno di 5 minuti, fino a 30, fino a 2 ore, oltre) e quanti messaggi hai scritto (1, da 2 a 5, da 6 a 20, oltre 20). Per contarli Arturo legge la cronologia della sessione sul tuo computer, e da lì non esce nient'altro.</li>
+            <li><strong>I giorni in cui usi Arturo:</strong> per ogni giorno in cui scrivi almeno un messaggio a Claude esce quel giorno, e da dove hai scritto: un terminale, Volta (la finestra di Arturo) o altro. Serve a sapere quante persone usano Arturo davvero.</li>
+            <li><strong>Che computer usi:</strong> il sistema, col solo numero principale della versione (per esempio <code>mac-27</code> o <code>win-11</code>), e il tipo di chip. Mai il modello, la quantità di memoria o il nome del computer. Serve a sapere su quali computer va provato Arturo.</li>
             <li><strong>La memoria:</strong> se è accesa, quante note contiene, quante Arturo ne propone e quante Claude ne apre, sempre in fasce. Mai il nome o il testo di una nota.</li>
             <li><strong>Le guardie</strong>, cioè i controlli di Arturo che fermano un comando rischioso o ti chiedono conferma prima: quando una guardia scatta esce il nome della regola, preso da un elenco fisso (per esempio <code>rm-cartella</code> o <code>rsync-locale</code>), mai il comando, il file o l'indirizzo. Se Arturo ferma una password o una chiave d'accesso prima che finisca nel codice salvato, esce solo il tipo di chiave (<code>segreto-cloud</code>) e non il servizio a cui appartiene. Se ferma un invio, esce solo il canale (<code>email</code> o <code>chat</code>) e non il servizio né il destinatario. Se quel controllo sulle chiavi non riesce a partire, esce la causa in una parola, per esempio "tempo scaduto".</li>
           </ul>
-          <p>Con gli eventi parte un codice casuale creato da Arturo, l'id, sempre lo stesso per la tua installazione. Chi mantiene Arturo non sa a chi appartiene, ma può saperlo se glielo dici tu: per questo non sono dati anonimi. Partono anche la versione di Arturo, la sua forma (plugin o copia del repository), il sistema operativo e la data dell'evento, senza l'ora.</p>
-          <div class="mai"><p>Non escono mai: i tuoi prompt, le risposte di Claude, il contenuto dei tuoi file, i percorsi del tuo computer. Il tuo nome e la tua email escono solo se li dai tu per le segnalazioni, come dice la voce qui sotto.</p></div>
+          <p>Con gli eventi parte un codice casuale creato da Arturo, l'id, sempre lo stesso per la tua installazione. Chi mantiene Arturo non sa a chi appartiene, ma può saperlo se glielo dici tu, per esempio rispondendo alla domanda <a href="#nome">"chi sei"</a>: per questo non sono dati anonimi. Partono anche la versione di Arturo, la sua forma (plugin o copia del repository), il sistema operativo e la data dell'evento, senza l'ora.</p>
+          <div class="mai"><p>Non escono mai: i tuoi prompt, le risposte di Claude, il contenuto dei tuoi file, i percorsi del tuo computer. Il tuo nome e la tua email escono solo se li dai tu: per le segnalazioni, per ricevere gli aggiornamenti o per dire che questa installazione è tua. Lo spiegano le tre voci qui sotto.</p></div>
           <p>Il server tiene gli eventi 12 mesi e non salva l'indirizzo IP. Chi mantiene Arturo li legge ogni mattina e ogni lunedì per decidere cosa correggere.</p>
-          <p>La base giuridica è il tuo consenso (art. 6, par. 1, lett. a GDPR): Arturo te lo chiede in <code>/setup</code>, e lo ritiri quando vuoi spegnendo la telemetria. Se hai installato Arturo prima del 19 novembre 2026, gli eventi partivano già prima della domanda, sulla base del legittimo interesse (lett. f) di chi mantiene Arturo a migliorare uno strumento che usi: anche in quel caso hai il diritto di opporti in ogni momento, e per farlo basta spegnere la telemetria.</p>
+          <p>La base giuridica è il tuo consenso (art. 6, par. 1, lett. a GDPR): Arturo te lo chiede in <code>/setup</code>, e lo ritiri quando vuoi spegnendo la telemetria. Il silenzio non vale come un sì.</p>
+          <p><strong>Se usavi già Arturo</strong>, la domanda ti arriva alla prima sessione dopo l'aggiornamento alla versione 0.2.46, perché i giorni di uso e il tipo di computer sono dati nuovi:</p>
+          <ul>
+            <li><strong>Se avevi già detto sì</strong> ai dati di prima, arriva una volta sola. Con un no, o senza risposta, i due dati nuovi non escono e gli altri continuano a partire.</li>
+            <li><strong>Se non avevi una risposta scritta</strong>, perché avevi fatto <code>/setup</code> prima del 19 novembre 2026, arriva al massimo due volte, la seconda dopo almeno 7 giorni. Fino alla tua risposta non parte più nessun evento, e con un no gli eventi in attesa si cancellano. Dalla versione 0.2.47 la domanda resta anche nel <a href="#riquadro">riquadro</a>. Quelli partiti prima della domanda si basavano sul legittimo interesse (lett. f) di chi mantiene Arturo a migliorare uno strumento che usi: ti opponi spegnendo la telemetria, e <code>arturo telemetria dimentica</code> li cancella dal server.</li>
+          </ul>
           <p>I comandi di questa pagina li lancia Claude, se glielo chiedi con parole tue ("spegni la telemetria"):</p>
           <ul>
             <li><code>arturo telemetria mostra</code> ti fa vedere l'id e gli eventi in coda, così come partono.</li>
             <li><code>arturo telemetria spegni</code>, oppure la variabile <code>DO_NOT_TRACK=1</code>, spegne la telemetria e svuota la coda.</li>
-            <li><code>arturo telemetria dimentica</code> cancella subito dal server i tuoi eventi e le segnalazioni collegate al tuo id. Poi Arturo riparte con un id nuovo. Funziona anche con la telemetria spenta.</li>
+            <li><code>arturo telemetria dimentica</code> cancella subito dal server i tuoi eventi, le segnalazioni collegate al tuo id e il nome legato all'installazione, se l'hai dato. Poi Arturo riparte con un id nuovo. Funziona anche con la telemetria spenta.</li>
           </ul>
           <p>Il dettaglio completo, con quello che Arturo legge sul tuo computer senza mandarlo a nessuno, sta nella <a href="https://github.com/stellakamikaze/arturo/blob/main/docs/privacy.md">pagina privacy del repository</a>.</p>
           <p>Anche l'aggiornamento automatico contatta GitHub: controlla se c'è una versione nuova al massimo una volta all'ora mentre lavori, e una volta alla chiusura della sessione.</p>
@@ -254,16 +261,76 @@ ul,ol{margin:0;padding:0}
         <div class="voce__corpo">
           <p class="voce__attacco">Partono da sole quando Arturo si inceppa, con il tuo nome e la tua email solo se li hai dati.</p>
           <p>Quando Claude vede che qualcosa di Arturo si inceppa, o quando scrivi <code>/segnala</code>, a chi mantiene Arturo parte una segnalazione: tipo, titolo, testo, versione e sistema. Subito dopo Claude ti dice cosa è partito, il numero e come ritirarla. Ne partono al massimo 10 al giorno e mai due volte la stessa. Un problema di sicurezza non parte mai da solo: per quelli vale la pagina <a href="https://github.com/stellakamikaze/arturo/blob/main/SECURITY.md">SECURITY.md</a> del repository.</p>
-          <p>Il testo lo scrive Claude e racconta il guasto di Arturo, senza nomi di persone e clienti e senza contenuti del tuo lavoro. Prima dell'invio Arturo toglie dal testo cartelle personali, email, indirizzi web esterni, indirizzi IP, nomi di computer della rete e nomi di documenti, e non manda niente se trova qualcosa che sembra una password o una chiave d'accesso.</p>
+          <p>Il testo lo scrive Claude e racconta il guasto di Arturo, senza nomi di persone e clienti e senza contenuti del tuo lavoro. Prima dell'invio Arturo toglie dal testo cartelle personali, email, indirizzi web esterni, indirizzi IP, nomi di computer della rete e nomi di documenti, e se trova qualcosa che sembra una password o una chiave d'accesso si ferma: vedi il testo, e parte solo col tuo sì.</p>
           <ul>
             <li><strong>Nome ed email</strong> li dai tu, una volta, con <code>arturo contatto</code> o quando <code>/setup</code> o <code>/segnala</code> te lo chiedono. Da quel momento partono con ogni segnalazione, anche con quelle che partono da sole. Servono a chi mantiene Arturo per chiederti un dettaglio o per dirti che il problema è risolto, e li vede solo chi lo mantiene, in una pagina protetta da accesso. Non partono mai con la telemetria. Per mandare una sola segnalazione senza nome ed email, chiedilo a Claude (l'opzione è <code>--senza-contatto</code>).</li>
             <li><strong>Il pacchetto tecnico</strong> accompagna la segnalazione: versioni di Arturo, di Claude Code, del sistema e di Python, se le guardie funzionano quando Arturo parte, e il nome delle parti della configurazione che sono rotte. Passa dalla stessa pulizia del testo.</li>
-            <li><strong>Quanto restano:</strong> la segnalazione e il contatto 12 mesi, il pacchetto tecnico 90 giorni.</li>
-            <li><strong>Per ritirarne una</strong> c'è <code>arturo segnala ritira</code>, col numero: dal server spariscono titolo, testo, pacchetto tecnico e contatto, e restano numero, tipo e data.</li>
+            <li><strong>Dal 24 dicembre 2026 il titolo e il testo arrivano anche per email</strong> a Federico, che mantiene Arturo, e quindi passano da Gmail. Dopo la versione 0.2.52 arriva per email anche il testo che aggiungi a una segnalazione già partita, con <code>arturo segnala seguito</code>. Il nome, l'email e il pacchetto tecnico restano sul server.</li>
+            <li><strong>Quanto restano:</strong> la segnalazione e il contatto 12 mesi, il pacchetto tecnico 90 giorni. La copia nella casella la cancella a mano Federico: lo spiega la voce <a href="#copie">Le copie fuori dal database</a>.</li>
+            <li><strong>Per ritirarne una</strong> c'è <code>arturo segnala ritira</code>, col numero: dal server spariscono titolo, testo, aggiunte, pacchetto tecnico e contatto, e restano numero, tipo e data. La mattina dopo il server manda il numero a Federico, che cancella anche le email, comprese quelle delle aggiunte.</li>
             <li><strong>Per cancellare il contatto</strong> c'è <code>arturo contatto togli</code>, che lo toglie dal tuo computer: le segnalazioni successive partono senza. Dal server il contatto se ne va quando ritiri le segnalazioni che lo portano, oppure se scrivi a <a href="mailto:federico@stellakamikaze.org">federico@stellakamikaze.org</a>.</li>
             <li><strong>Se le vuoi mandare solo col tuo sì</strong>, <code>arturo segnalazioni manuali</code>: Claude prepara il testo, te lo mostra e chiede "La mando?". Succede lo stesso quando la telemetria è spenta.</li>
           </ul>
           <p>La base giuridica delle segnalazioni che partono da sole è il legittimo interesse (art. 6, par. 1, lett. f GDPR) di chi mantiene Arturo a sapere dei guasti per correggerli: per questo il testo passa dalla pulizia, sai subito cosa è partito e puoi opporti con <code>arturo segnalazioni manuali</code>. Per il nome e l'email la base è il tuo consenso (lett. a): li dai tu, e lo ritiri con <code>arturo contatto togli</code>.</p>
+        </div>
+      </article>
+
+      <article class="voce" id="nome" aria-labelledby="t-nome">
+        <h2 id="t-nome">Il nome legato all'installazione</h2>
+        <div class="voce__corpo">
+          <p class="voce__attacco">Dalla versione 0.2.47 puoi dire chi sei, solo se vuoi.</p>
+          <p>Se rispondi sì alla domanda "chi sei", la tua email e, se lo dai, il nome restano sul server di Arturo accanto all'id di questa installazione, con il giorno e la versione del testo che hai letto. Servono a scriverti se Arturo smette di aggiornarsi o si rompe sul tuo computer.</p>
+          <ul>
+            <li><strong>Che cosa cambia:</strong> chi mantiene Arturo vede che i dati d'uso di questa installazione sono tuoi, anche quelli già arrivati.</li>
+            <li><strong>Chi li legge:</strong> solo chi mantiene Arturo, in una pagina privata protetta da accesso. Non vanno nelle email di riepilogo, su Telegram o nell'elenco dei task.</li>
+            <li><strong>Quando arriva la domanda:</strong> solo se la telemetria è accesa, perché senza eventi d'uso nome ed email non servono.</li>
+            <li><strong>Per toglierli</strong> c'è <code>arturo persona no</code>. Il server li cancella anche quando spegni la telemetria, con <code>arturo telemetria dimentica</code> e con <code>arturo contatto togli</code>. La pagina privata ne tiene una copia che si rinnova una volta al giorno: spariscono anche da lì entro il giorno dopo.</li>
+            <li><strong>Quanto restano:</strong> finché non li togli. Se smetti di usare Arturo se ne vanno insieme all'ultimo evento della tua installazione, dopo 12 mesi.</li>
+          </ul>
+          <p>La base giuridica è il tuo consenso (art. 6, par. 1, lett. a GDPR), separato dagli altri due: un sì alle segnalazioni o agli aggiornamenti non vale qui.</p>
+          <h3 id="riquadro">Il riquadro con le domande</h3>
+          <p>Dalla versione 0.2.47, se una domanda di Arturo è rimasta senza risposta, un riquadro sopra la riga dove scrivi te lo ricorda. Le domande sono al massimo quattro: i dati d'uso, il contatto per le segnalazioni, gli aggiornamenti per email e chi sei. Ognuna ha il suo sì e il suo no.</p>
+          <p>Puoi rispondere, rimandare di 7 giorni o togliere il riquadro per sempre. Se lo chiudi, lo rimandi o lo togli, nessun dato in più parte: il silenzio non vale come un sì.</p>
+        </div>
+      </article>
+
+      <article class="voce" id="aggiornamenti" aria-labelledby="t-aggiornamenti">
+        <h2 id="t-aggiornamenti">Gli aggiornamenti per email</h2>
+        <div class="voce__corpo">
+          <p class="voce__attacco">Li ricevi solo se dici sì, e smetti di riceverli quando vuoi col link in fondo a ogni email.</p>
+          <p>Arturo ti chiede se vuoi sapere per email cosa cambia. Puoi chiederlo anche dal modulo di <a href="../aggiornamenti/">questo sito</a>, che riceve solo la tua email. Se dici sì, il tuo indirizzo e, se lo dai, il nome vanno in un elenco sul server di Arturo, senza l'id della tua installazione. Dal 23 dicembre 2026 ricevi poi un'email con un link, di solito entro un giorno: l'iscrizione vale da quando premi il pulsante nella pagina che si apre. Serve perché chiunque può scrivere l'indirizzo di un altro. Se non confermi, dopo 30 giorni il server cancella l'indirizzo. Se dai la stessa email anche alla domanda <a href="#nome">"chi sei"</a>, chi mantiene Arturo può capire che sei la stessa persona. Dopo la conferma il solo indirizzo passa a <strong>Ghost</strong>, il programma con cui Federico pubblica stellakamikaze.org dal suo server. Quando parte un'email la consegna <strong>Mailgun</strong>, un servizio di invio, dalla sua regione europea.</p>
+          <ul>
+            <li><strong>Ghost e Mailgun registrano</strong> se ogni email è arrivata, è stata respinta o è stata segnalata come spam. Se premi un pulsante di parere in fondo all'email, Ghost salva anche la risposta.</li>
+            <li><strong>Aperture e clic non si contano:</strong> Ghost non registra se apri un'email né quali link apri.</li>
+            <li><strong>Per toglierti</strong> usa il link in fondo a un'email, oppure <code>arturo contatto aggiornamenti no</code>. Di solito una volta al giorno il server di Arturo e Ghost confrontano i loro elenchi. Col link smetti subito di ricevere le email, e il server di Arturo cancella il tuo indirizzo a quel confronto. Il comando cancella subito dal server di Arturo l'iscrizione fatta da quel computer: se ti sei iscritto da più computer, lancialo su ognuno, oppure usa il link, che le toglie tutte. Se ti sei iscritto dal modulo del sito vale solo il link. Tolta l'ultima, Ghost ti toglie al confronto: fino ad allora può arrivarti ancora un'email.</li>
+            <li><strong>Quanto resta:</strong> nel registro degli invii di Ghost restano il tuo indirizzo, il nome e l'esito di ogni email ricevuta, finché non chiedi di cancellarli. Mailgun dichiara di tenere il testo delle email fino a 7 giorni e i dati di consegna per 30. Se il tuo indirizzo respinge un'email, o se la segnali come spam, Mailgun mette l'indirizzo in un elenco di blocco, perché non riceva altro. Ci resta finché chi mantiene Arturo non lo toglie.</li>
+          </ul>
+          <p>La base giuridica è il tuo consenso (art. 6, par. 1, lett. a GDPR), separato dagli altri. Il dettaglio sta nella <a href="https://github.com/stellakamikaze/arturo/blob/main/docs/privacy.md#come-partono-gli-aggiornamenti-per-email">pagina privacy del repository</a>.</p>
+        </div>
+      </article>
+
+      <article class="voce" id="volta" aria-labelledby="t-volta">
+        <h2 id="t-volta">Volta, la finestra di Arturo</h2>
+        <div class="voce__corpo">
+          <p class="voce__attacco">Volta ha dati d'uso suoi e una domanda sua: senza il tuo sì non registra e non manda niente.</p>
+          <p>Volta si può usare anche senza Arturo. I suoi dati servono a sapere quante persone la usano, quante lo fanno senza Arturo e quali parti usano. Il sì che hai dato ad Arturo non vale per Volta, e viceversa.</p>
+          <p>Volta te lo chiede una volta sola, con un avviso che apre una finestra. Se non rispondi vale il no, e con un no Volta funziona allo stesso modo. Cambi idea quando vuoi da Impostazioni, alla voce "Dati d'uso".</p>
+          <p>Dopo il tuo sì parte un riassunto per ogni giorno finito in cui l'hai usata. Contiene:</p>
+          <ul>
+            <li><strong>Un id casuale</strong>, creato dopo il tuo sì. È diverso da quello di Arturo, e il server non unisce i due.</li>
+            <li><strong>Il giorno</strong>, mai l'ora, e la versione del testo a cui hai detto sì.</li>
+            <li><strong>Le versioni</strong> dell'app e del mod, cioè la parte di Volta che si aggiorna da sola, e il sistema: macOS, Windows, Linux o altro.</li>
+            <li><strong>Se su questo computer c'è Arturo</strong> e se manda i suoi dati d'uso, per non contare due volte chi usa tutti e due.</li>
+            <li><strong>Quanti gesti hai fatto</strong> in Volta quel giorno, in fasce, e quali parti hai usato, da un elenco di dodici.</li>
+          </ul>
+          <div class="mai"><p>Non escono mai: i testi, i nomi di progetti, sessioni, file o computer, e i percorsi.</p></div>
+          <p>Li riceve solo Cloudflare, che ospita il server, e restano 12 mesi. Chi mantiene Volta legge i conteggi in una sua pagina privata, dove un sistema o una parte con meno di 5 installazioni non esce per nome. L'id resta lo stesso finché non spegni, e chi mantiene Volta può sapere chi sei se ti conosce: per questo non sono dati anonimi.</p>
+          <ul>
+            <li><strong>Per vedere cosa parte</strong> c'è "Fammi vedere cosa parte", nella stessa finestra, anche prima di rispondere.</li>
+            <li><strong>Per spegnere</strong> c'è "Spegni e cancella i dati": ferma l'invio e cancella dal server i giorni già arrivati. Premilo anche prima di disinstallare Volta, perché senza l'id nessuno può più trovarli, e restano fino alla scadenza dei 12 mesi.</li>
+            <li><strong>Con una variabile:</strong> <code>VOLTA_TELEMETRIA=0</code> o <code>DO_NOT_TRACK=1</code> fermano tutto, anche dopo un sì. Un'app aperta dal Dock non legge le variabili del terminale: lì vale la tua risposta.</li>
+          </ul>
+          <p>La base giuridica è il tuo consenso (art. 6, par. 1, lett. a GDPR), separato da quello per Arturo. Il dettaglio, voce per voce, sta nella <a href="https://github.com/stellakamikaze/arturo/blob/main/docs/privacy.md#volta">pagina privacy del repository</a>.</p>
         </div>
       </article>
 
@@ -272,22 +339,23 @@ ul,ol{margin:0;padding:0}
         <div class="voce__corpo">
           <p class="voce__attacco">Gli avvisi che arrivano a Federico restano su Telegram, in Gmail e nel suo elenco dei task.</p>
           <p>Per ogni segnalazione, feedback, installazione nuova o configurazione rotta, il server manda a Federico un avviso su Telegram o per email, e da alcune email nasce un task nel suo elenco dei task. Ogni mattina e ogni lunedì gli arriva anche un riepilogo per email, con i numeri di ogni installazione.</p>
-          <p>Questi messaggi portano il numero della segnalazione, il tipo, la versione di Arturo, il sistema e le prime 8 cifre dell'id. Non portano mai il testo di una segnalazione o di un feedback, la tua email, il tuo nome o l'id completo: del contatto dicono solo che c'è.</p>
-          <p>Siccome stanno fuori dal database, non le raggiungono né la cancellazione automatica dopo 12 mesi, né <code>arturo telemetria dimentica</code>, né il ritiro di una segnalazione. Le cancella a mano Federico nella chat, nella casella e nell'elenco dei task, entro 12 mesi dall'arrivo. Le cancella prima se lo chiedi: quando usi <code>dimentica</code> il server gli manda i numeri da togliere, e negli altri casi basta scrivergli.</p>
+          <p>Questi messaggi portano il numero della segnalazione, il tipo, la versione di Arturo, il sistema e le prime 8 cifre dell'id. Dal 24 dicembre 2026 l'email di una segnalazione porta anche il titolo e il testo. Dopo la versione 0.2.52 arriva per email anche il testo delle aggiunte. Telegram e l'elenco dei task non ricevono nessuno dei due. Nessuno di questi messaggi porta mai il testo di un feedback, la tua email, il tuo nome, il pacchetto tecnico o l'id completo: del contatto dicono solo che c'è.</p>
+          <p>Siccome stanno fuori dal database, non le raggiungono né la cancellazione automatica dopo 12 mesi, né <code>arturo telemetria dimentica</code>, né il ritiro di una segnalazione. Le cancella a mano Federico nella chat, nella casella e nell'elenco dei task, entro 12 mesi dall'arrivo. Le cancella prima se lo chiedi: quando usi <code>dimentica</code> o ritiri una segnalazione, il server gli manda i numeri da togliere entro la mattina dopo, e negli altri casi basta scrivergli.</p>
         </div>
       </article>
 
       <article class="voce" id="altri" aria-labelledby="t-altri">
         <h2 id="t-altri">Gli altri servizi</h2>
         <div class="voce__corpo">
-          <p class="voce__attacco">Quattro società trattano una parte dei dati, anche fuori dall'Unione Europea.</p>
+          <p class="voce__attacco">Cinque società trattano una parte dei dati, anche fuori dall'Unione Europea.</p>
           <ul>
             <li><strong>GitHub</strong> ospita il codice di Arturo. Quando apri il repository o scarichi Arturo, parli con GitHub.</li>
             <li><strong>Cloudflare</strong> consegna le pagine del sito e ospita il server e il database di Arturo. È una società degli Stati Uniti e aderisce al Data Privacy Framework fra Unione Europea e Stati Uniti, che la Commissione europea considera una garanzia adeguata.</li>
-            <li><strong>Google</strong> riceve in Gmail le email di avviso per Federico. Anche Google aderisce al Data Privacy Framework.</li>
+            <li><strong>Google</strong> riceve in Gmail le email di avviso per Federico, compreso il testo delle segnalazioni e delle aggiunte. Anche Google aderisce al Data Privacy Framework.</li>
+            <li><strong>Mailgun</strong> consegna gli <a href="#aggiornamenti">aggiornamenti per email</a>. Fa parte del gruppo svedese Sinch. Dichiara di trattare e conservare nella regione europea i messaggi, i registri di consegna e gli elenchi di blocco. Del gruppo fa parte anche una società degli Stati Uniti, Mailgun Technologies, che dichiara di aderire al Data Privacy Framework.</li>
             <li><strong>Telegram</strong> riceve i messaggi di avviso per Federico. Telegram Messenger Inc. ha sede fuori dallo Spazio economico europeo, in un paese senza una decisione di adeguatezza. Dichiara di conservare nei Paesi Bassi i dati di chi si è registrato dall'Europa e di passarli alle altre società del gruppo con le clausole contrattuali standard della Commissione europea.</li>
           </ul>
-          <p>Che cosa arriva su Gmail e su Telegram lo dice la voce <a href="#copie">Le copie fuori dal database</a>: mai il testo di un messaggio, la tua email o l'id completo.</p>
+          <p>Che cosa arriva su Gmail e su Telegram lo dice la voce <a href="#copie">Le copie fuori dal database</a>: su Gmail anche il testo delle segnalazioni e delle aggiunte, mai il testo di un feedback, la tua email o l'id completo.</p>
         </div>
       </article>
 
@@ -295,9 +363,9 @@ ul,ol{margin:0;padding:0}
         <h2 id="t-contatti">Chi risponde</h2>
         <div class="voce__corpo">
           <p class="voce__attacco">Per vedere o far cancellare i tuoi dati, scrivi a Federico.</p>
-          <p>Arturo è un progetto di Federico Nejrotti, che è il titolare del trattamento dei dati di questa pagina. Hai il diritto di vedere i tuoi dati, di farli correggere o cancellare, di chiederne la limitazione e di opporti al loro uso. Per sapere cosa c'è su di te, o per far cancellare un messaggio, il nome e l'email che hai dato per le segnalazioni, gli eventi della tua installazione o una delle copie fuori dal database, scrivi a <a href="mailto:federico@stellakamikaze.org">federico@stellakamikaze.org</a>. Per gli eventi di Arturo serve l'id che ti mostra <code>arturo telemetria mostra</code>, per una segnalazione il suo numero.</p>
+          <p>Arturo è un progetto di Federico Nejrotti, che è il titolare del trattamento dei dati di questa pagina. Hai il diritto di vedere i tuoi dati, di farli correggere o cancellare, di chiederne la limitazione e di opporti al loro uso. Per sapere cosa c'è su di te, o per far cancellare un messaggio, il nome e l'email che hai dato per le segnalazioni, per gli aggiornamenti o per la tua installazione, gli eventi della tua installazione o una delle copie fuori dal database, scrivi a <a href="mailto:federico@stellakamikaze.org">federico@stellakamikaze.org</a>. Per gli eventi di Arturo serve l'id che ti mostra <code>arturo telemetria mostra</code>, per i dati di Volta quello che ti mostra Volta, per una segnalazione il suo numero.</p>
           <p>Se la risposta non ti basta, puoi rivolgerti al Garante per la protezione dei dati personali (<a href="https://www.garanteprivacy.it/">garanteprivacy.it</a>).</p>
-          <p>Pagina aggiornata il 21 novembre 2026. Se cambia cosa esce, cambia anche questa pagina, e Arturo te lo dice alla prima sessione.</p>
+          <p>Pagina aggiornata il 24 dicembre 2026. Se cambia cosa esce, cambia anche questa pagina, e Arturo te lo dice alla prima sessione.</p>
         </div>
       </article>
 

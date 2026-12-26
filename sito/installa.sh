@@ -24,11 +24,10 @@
 # chiave: docs/manutenzione.md, e questa riga cambia insieme.
 FIRMA_RILASCI='rilasci@arturo namespaces="git,arturo-manifest" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP0HfWu3Wxkq0+trFJ6S7P7MZmo2OXRlVKkgTKXI74K5'
 # Il rilascio più vecchio che lo script accetta, contro un catalogo riportato indietro a un tag firmato
-# con un buco già chiuso. Si alza quando un rilascio chiude un buco grave. Il buco più recente: fino a
-# 0.2.21 la verifica dei rilasci accettava anche firme PGP dal portachiavi della persona (revisione del
-# 20/11/2026, S1 e S3, #6258 e #6791).
+# con un buco già chiuso. Si alza a ogni rilascio che chiude un buco. Il più recente: fino a 0.2.48 il
+# catalogo si controllava solo in parte (revisione del 23/12/2026).
 # Il banco ha il caso del rilascio col buco e quello della minima.
-VERSIONE_MINIMA=0.2.23
+VERSIONE_MINIMA=0.2.49
 # Gli errori di verify-tag che dicono "firma verificata e sbagliata": uguali a FIRMA_SBAGLIATA di
 # bin/aggiornamenti.py. Ogni altro errore vuol dire che la verifica non è partita.
 FIRMA_SBAGLIATA='no signature found|no principal matched|could not verify signature|bad signature|non-tag object'
@@ -76,10 +75,115 @@ EOF
   [ "$c" -ge "$z" ]
 }
 
+# Ogni `python3 -c` qui sotto toglie la cartella corrente dai posti dove Python cerca i moduli: lanciato da un progetto
+# con un suo json.py, lo script faceva girare quello (revisione di sicurezza del 23/12/2026).
+
+# Da dove arriva il catalogo: "cartella PERCORSO", "git INDIRIZZO RAMO" o "altro", separati da tab. Vale l'indirizzo che
+# Claude Code ha già registrato; senza, quello che lo script sta per aggiungere ($2).
+LEGGI_SORGENTE='import sys
+sys.path[:] = [p for p in sys.path if p]
+import json, os, re
+try:
+    with open(sys.argv[1], encoding="utf-8") as f:
+        s = json.load(f)["arturo"]["source"]
+except Exception:
+    s = None
+if not isinstance(s, dict):
+    m = re.match(r"^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)(?:#(\S+))?$", sys.argv[2])
+    if os.path.isdir(sys.argv[2]):
+        s = {"source": "directory", "path": sys.argv[2]}
+    else:
+        s = {"source": "github", "repo": m.group(1), "ref": m.group(2)} if m else {}
+tipo, ramo = s.get("source"), s.get("ref") or "HEAD"
+if tipo == "directory":
+    print("\t".join(("cartella", str(s.get("path")))))
+elif tipo == "github" and re.match(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", str(s.get("repo"))):
+    print("\t".join(("git", "https://github.com/" + s["repo"] + ".git", ramo)))
+elif tipo == "git" and re.match(r"^[^-\s]\S*$", str(s.get("url"))):
+    print("\t".join(("git", s["url"], ramo)))
+else:
+    print("altro")'
+
+# Il catalogo intero, come catalogo_estraneo di bin/aggiornamenti.py: le due copie cambiano insieme (il banco le
+# confronta). La firma (firma_catalogo) dice chi l'ha scritto, e Claude Code ne segue anche le chiavi che non scelgono il rilascio: gli
+# hook scritti nella voce di Arturo partivano alla prima apertura, dopo "installato e verificato" (23/12/2026).
+# $1 è il file; con $2 è known_marketplaces.json, e il file è quello che Claude Code ha scaricato. Con $3, il file già
+# controllato, dice CAMBIATO se i due sono diversi.
+# Stampa BUONO, GUASTO (non si legge: non è un allarme) o il motivo.
+ESAMINA_CATALOGO='import sys
+sys.path[:] = [p for p in sys.path if p]
+import json, os
+CHIAVI_CATALOGO = {"$schema", "name", "owner", "description", "plugins"}
+NOMI_CATALOGO = ("arturo", "arturo-grafica")
+CHIAVI_VOCE = {"name", "description", "version", "source", "author", "homepage", "repository", "license",
+               "keywords", "category", "tags"}
+CHIAVI_SORGENTE = {"source", "repo", "url", "ref", "sha"}
+def esamina(d):
+    if set(d) - CHIAVI_CATALOGO:
+        return "il catalogo ha voci che Arturo non usa (" + ", ".join(sorted(set(d) - CHIAVI_CATALOGO)[:4]) + ")"
+    if d.get("name") not in (None, "arturo"):
+        return "il catalogo non si chiama arturo"
+    voci = d.get("plugins") if isinstance(d.get("plugins"), list) else []
+    nomi = [str(v.get("name")) if isinstance(v, dict) else "senza nome" for v in voci]
+    if "arturo" not in nomi:
+        return "il catalogo non elenca Arturo"
+    altri = sorted(set(nomi) - set(NOMI_CATALOGO))
+    if altri:
+        return "il catalogo elenca un plugin che non è di Arturo (" + ", ".join(altri[:3])[:80] + ")"
+    if len(nomi) != len(set(nomi)):
+        return "il catalogo elenca due volte lo stesso plugin"
+    for v in voci:
+        s = v.get("source")
+        in_piu = sorted(set(v) - CHIAVI_VOCE)
+        if isinstance(s, dict):
+            in_piu += sorted("source." + k for k in set(s) - CHIAVI_SORGENTE)
+        if in_piu:
+            return "il catalogo aggiunge a " + v["name"] + " componenti non firmati (" + ", ".join(in_piu[:4]) + ")"
+        if s is not None and not (isinstance(s, dict) and s.get("source") in ("github", "url")):
+            return "il catalogo prende " + v["name"] + " da una sorgente che non so verificare"
+    return "BUONO"
+try:
+    f = sys.argv[1]
+    if len(sys.argv) > 2:
+        with open(f, encoding="utf-8") as r:
+            f = os.path.join(json.load(r)["arturo"]["installLocation"], ".claude-plugin", "marketplace.json")
+    with open(f, encoding="utf-8-sig") as r:
+        d = json.load(r)
+except Exception:
+    d = None
+esito = esamina(d) if isinstance(d, dict) else "GUASTO"
+if esito == "BUONO" and len(sys.argv) > 3:
+    with open(sys.argv[3], encoding="utf-8-sig") as r:
+        esito = esito if json.load(r) == d else "CAMBIATO"
+sys.stdout.buffer.write(esito.encode("utf-8", "replace"))'
+
+# Le parti del catalogo che Claude Code ha copiato nella voce installata e che portano codice, vuoto se non ce ne sono.
+# Come dichiarazioni_estranee di bin/aggiornamenti.py: una chiave sconosciuta non è un allarme.
+LEGGI_DICHIARATE='import sys
+sys.path[:] = [p for p in sys.path if p]
+import json
+CODICE_VOCE = {"hooks", "mcpServers", "lspServers", "commands", "agents", "skills", "monitors", "outputStyles",
+               "workflows", "modules", "channels", "settings", "dependencies", "headersHelper"}
+try:
+    with open(sys.argv[1], encoding="utf-8") as f:
+        voci = json.load(f)["plugins"]["arturo@arturo"]
+except Exception:
+    voci = []
+trovate = set()
+for v in voci if isinstance(voci, list) else []:
+    d = v.get("entryDeclarations") if isinstance(v, dict) else None
+    if isinstance(d, dict):
+        trovate |= {k for k in CODICE_VOCE & set(d) if d[k]}
+        if d.get("strict") is False:
+            trovate.add("strict")
+print(", ".join(sorted(trovate)))'
+
 # La voce di Arturo nel catalogo che Claude Code ha scaricato: "tag sha versione sorgente repo",
 # separati da tab, "-" per un campo vuoto. NESSUNO se il catalogo o la voce mancano. Come
 # voce_catalogo di bin/aggiornamenti.py.
-LEGGI_CATALOGO='import json, os, sys
+LEGGI_CATALOGO='import sys
+sys.path[:] = [p for p in sys.path if p]
+import json, os
 def leggi(p):
     try:
         with open(p, encoding="utf-8") as f:
@@ -100,7 +204,9 @@ print("\t".join(str(x).strip() or "-" for x in (s.get("ref") or "", s.get("sha")
 
 # Lo sha della copia di Arturo che Claude Code ha installato (plugins/installed_plugins.json), vuoto se
 # non c'è. Come installato di bin/aggiornamenti.py: prima la voce dello scope user.
-LEGGI_INSTALLATO='import json, sys
+LEGGI_INSTALLATO='import sys
+sys.path[:] = [p for p in sys.path if p]
+import json
 try:
     with open(sys.argv[1], encoding="utf-8") as f:
         d = json.load(f)
@@ -133,8 +239,9 @@ verifica_rilascio() {
     echo "Il rilascio $tag non ha la firma di Arturo (firma non SSH): possibile compromissione. $fine"
     return 1
   fi
-  if ! errore=$(LC_ALL=C git -C "$lavoro" -c gpg.format=ssh -c gpg.ssh.allowedSignersFile="$firme" \
-    verify-tag "$tag" 2>&1 >/dev/null); then
+  # gpg.ssh.program si fissa: con quello della persona (un gestore di chiavi) decideva lui se la firma è buona.
+  if ! errore=$(LC_ALL=C git -C "$lavoro" -c gpg.format=ssh -c gpg.ssh.program=ssh-keygen \
+    -c gpg.ssh.allowedSignersFile="$firme" verify-tag "$tag" 2>&1 >/dev/null); then
     if printf '%s\n' "$errore" | grep -Eiq "$FIRMA_SBAGLIATA"; then
       echo "Il rilascio $tag non ha la firma di Arturo: possibile compromissione. $fine"
       return 1
@@ -281,6 +388,64 @@ claude_plugin() {
   esac
   [ -n "$uscita" ] && printf '%s\n' "$uscita"
   return "$esito"
+}
+
+# La riga per un computer che non sa controllare le firme. Usa os e riapri di main().
+manca_verifica() {
+  case "$os" in
+    mac) echo "MANCA la verifica della firma dei rilasci: servono git 2.34 e OpenSSH 8.2, o più recenti. Comando: brew install git (senza brew: xcode-select --install, poi rilancia)" ;;
+    windows) echo "MANCA la verifica della firma dei rilasci: servono git 2.34 e OpenSSH 8.2, o più recenti. Comando: winget upgrade --id Git.Git -e --source winget. $riapri" ;;
+    *) echo "MANCA la verifica della firma dei rilasci: servono git 2.34 e OpenSSH 8.2, o più recenti. Comando: lo scrive la persona, con la sua password: sudo apt install git openssh-client (su Fedora: sudo dnf install git openssh-clients)" ;;
+  esac
+}
+
+# Il repository di chi mantiene Arturo, in ogni forma che Claude Code registra: solo lì il catalogo deve essere firmato. Come
+# CATALOGO_UFFICIALE di bin/aggiornamenti.py.
+CATALOGO_UFFICIALE='^((https?|ssh|git)://([^/@[:space:]]+@)?(www\.)?github\.com(:[0-9]+)?/|([^/@[:space:]]+@)?github\.com:/?)stellakamikaze/arturo(\.git)?/*$'
+
+# Il commit $2 del ramo catalogo, scaricato in $1, è firmato con la chiave in $3 (#7774). Come verifica_commit di
+# bin/aggiornamenti.py: una firma sola e SSH nell'intestazione, poi verify-commit col programma fissato.
+# Esito 0 buona, 3 manca o non torna, 4 la verifica non è partita (git o OpenSSH vecchi).
+firma_catalogo() {
+  local testa errore
+  testa=$(git -C "$1" cat-file commit "$2" 2>/dev/null | tr -d '\r' | sed '/^$/q')
+  [ "$(printf '%s\n' "$testa" | grep -c '^gpgsig')" = 1 ] || return 3
+  printf '%s\n' "$testa" | grep -q '^gpgsig -----BEGIN SSH SIGNATURE-----$' || return 3
+  ! printf '%s\n' "$testa" | grep -q '^ -----BEGIN ' || return 3
+  if ! errore=$(LC_ALL=C git -C "$1" -c gpg.format=ssh -c gpg.ssh.program=ssh-keygen \
+    -c gpg.ssh.allowedSignersFile="$3" verify-commit "$2" 2>&1 >/dev/null); then
+    printf '%s\n' "$errore" | grep -Eiq "$FIRMA_SBAGLIATA" && return 3
+    return 4
+  fi
+  return 0
+}
+
+# Il catalogo com'è adesso, in $1, prima che Claude Code lo riceva; $2 è una cartella di lavoro, $3 la chiave dei rilasci.
+# Usa dest e catalogo di main(), e mette firmato=1 se ha controllato la firma. Esito 0 letto, 1 non scaricato, 2 una
+# sorgente che non si legge da qui (resta il controllo dopo), 3 e 4 come firma_catalogo.
+scarica_catalogo() {
+  local tipo dove ramo sha ufficiale=0
+  IFS='	' read -r tipo dove ramo <<EOF
+$(python3 -c "$LEGGI_SORGENTE" "$dest/plugins/known_marketplaces.json" "$catalogo" 2>/dev/null | tr -d '\r')
+EOF
+  case "$tipo" in
+    cartella) cp "$dove/.claude-plugin/marketplace.json" "$1" 2>/dev/null || return 1 ;;
+    git)
+      printf '%s\n' "$dove" | grep -Eiq "$CATALOGO_UFFICIALE" && ufficiale=1
+      dove="${ARTURO_REPO:-$dove}"
+      git init -q "$2" >/dev/null 2>&1 || return 1
+      GIT_TERMINAL_PROMPT=0 git -C "$2" fetch --quiet --depth=1 --no-tags -- "$dove" "+$ramo:refs/arturo/catalogo" \
+        >/dev/null 2>&1 || return 1
+      sha=$(git -C "$2" rev-parse --verify --quiet 'refs/arturo/catalogo^{commit}') || return 1
+      if [ "$ufficiale" = 1 ]; then
+        firma_catalogo "$2" "$sha" "$3" || return
+        firmato=1
+      fi
+      git -C "$2" show "$sha:.claude-plugin/marketplace.json" >"$1" 2>/dev/null || return 1
+      ;;
+    *) return 2 ;;
+  esac
+  return 0
 }
 
 main() {
@@ -476,10 +641,36 @@ main() {
   }
   local tmp="$ARTURO_TMP"
 
+  # Il catalogo si legge intero prima di darlo a Claude Code, e di nuovo sul file che Claude Code ha scaricato.
+  local letto=0 esame="" firmato=0
+  # ARTURO_FIRMA_RILASCI serve solo al banco, come ARTURO_REPO più sotto.
+  printf '%s\n' "${ARTURO_FIRMA_RILASCI:-$FIRMA_RILASCI}" >"$tmp/firme"
+  scarica_catalogo "$tmp/catalogo.json" "$tmp/c" "$tmp/firme" || letto=$?
+  [ "$letto" = 0 ] && esame=$(python3 -c "$ESAMINA_CATALOGO" "$tmp/catalogo.json" 2>/dev/null)
+  if [ "$letto" = 1 ] || [ "$esame" = GUASTO ]; then
+    pulisci_tmp
+    echo "Non riesco a scaricare il catalogo di Arturo: non ho installato niente."
+    echo "Controlla la connessione e rilancia lo script."
+    return 1
+  elif [ "$letto" = 3 ]; then
+    pulisci_tmp
+    echo "Non installo Arturo: il catalogo non ha la firma di Arturo. Possibile compromissione. Non ho installato niente: segnala a chi mantiene Arturo."
+    return 1
+  elif [ "$letto" = 4 ]; then
+    pulisci_tmp
+    manca_verifica
+    echo "Non ho installato niente."
+    return 1
+  elif [ "$letto" = 0 ] && [ "$esame" != BUONO ]; then
+    pulisci_tmp
+    echo "Non installo Arturo: ${esame:-il catalogo non si controlla}. Possibile compromissione. Non ho installato niente: segnala a chi mantiene Arturo."
+    return 1
+  fi
+
   # Il catalogo: Claude Code lo scarica dal ramo catalogo. Già aggiunto, si aggiorna. Lo script verifica
   # proprio la copia che Claude Code userà per installare.
   local aggiunto=0 uscita=""
-  if python3 -c 'import json, sys; sys.exit(0 if "arturo" in json.load(open(sys.argv[1], encoding="utf-8")) else 1)' \
+  if python3 -c 'import sys; sys.path[:] = [p for p in sys.path if p]; import json; sys.exit(0 if "arturo" in json.load(open(sys.argv[1], encoding="utf-8")) else 1)' \
     "$dest/plugins/known_marketplaces.json" >/dev/null 2>&1; then
     uscita=$(claude_plugin marketplace update "$MERCATO" 2>&1) || {
       pulisci_tmp
@@ -502,6 +693,23 @@ main() {
   # Da qui un errore toglie il catalogo, se l'ha aggiunto lo script.
   local togli="Ho tolto il catalogo che avevo aggiunto."
   [ "$aggiunto" = 1 ] || togli="Il catalogo di Arturo resta in Claude Code com'era."
+  # Con la firma controllata il file di Claude Code deve essere proprio quello: uno diverso è arrivato dopo, senza controllo.
+  set -- "$dest/plugins/known_marketplaces.json" registro
+  [ "$firmato" = 1 ] && set -- "$@" "$tmp/catalogo.json"
+  esame=$(python3 -c "$ESAMINA_CATALOGO" "$@" 2>/dev/null)
+  if [ "$esame" = CAMBIATO ]; then
+    [ "$aggiunto" = 1 ] && claude_plugin marketplace remove "$MERCATO" >/dev/null 2>&1
+    pulisci_tmp
+    echo "Il catalogo di Arturo è cambiato mentre lo controllavo: non ho installato niente. $togli"
+    echo "Può essere un rilascio uscito adesso. Aspetta un minuto e rilancia lo script; se succede ancora, segnala a chi mantiene Arturo."
+    return 1
+  fi
+  if [ "$esame" != BUONO ] && [ "$esame" != GUASTO ]; then
+    [ "$aggiunto" = 1 ] && claude_plugin marketplace remove "$MERCATO" >/dev/null 2>&1
+    pulisci_tmp
+    echo "Non installo Arturo: ${esame:-il catalogo non si controlla}. Possibile compromissione. Non ho installato niente: segnala a chi mantiene Arturo. $togli"
+    return 1
+  fi
   local voce tag="" sha="" versione="" sorgente="" repo=""
   voce=$(python3 -c "$LEGGI_CATALOGO" "$dest/plugins/known_marketplaces.json" 2>/dev/null | tr -d '\r')
   if [ -z "$voce" ] || [ "$voce" = NESSUNO ]; then
@@ -543,17 +751,12 @@ EOF
 
   # La firma, prima dell'installazione.
   local esito_firma=0
-  printf '%s\n' "${ARTURO_FIRMA_RILASCI:-$FIRMA_RILASCI}" >"$tmp/firme"
   verifica_rilascio "$tmp/t" "$tmp/firme" || esito_firma=$?
   if [ "$esito_firma" != 0 ]; then
     [ "$aggiunto" = 1 ] && claude_plugin marketplace remove "$MERCATO" >/dev/null 2>&1
     pulisci_tmp
     if [ "$esito_firma" = 2 ]; then
-      case "$os" in
-        mac) echo "MANCA la verifica della firma dei rilasci: servono git 2.34 e OpenSSH 8.2, o più recenti. Comando: brew install git (senza brew: xcode-select --install, poi rilancia)" ;;
-        windows) echo "MANCA la verifica della firma dei rilasci: servono git 2.34 e OpenSSH 8.2, o più recenti. Comando: winget upgrade --id Git.Git -e --source winget. $riapri" ;;
-        *) echo "MANCA la verifica della firma dei rilasci: servono git 2.34 e OpenSSH 8.2, o più recenti. Comando: lo scrive la persona, con la sua password: sudo apt install git openssh-client (su Fedora: sudo dnf install git openssh-clients)" ;;
-      esac
+      manca_verifica
       echo "Non ho installato niente. $togli"
     else
       echo "$togli"
@@ -600,6 +803,17 @@ EOF
     echo "Claude Code ha installato ${installato:-una copia senza sha}, non il rilascio firmato $tag ($sha): possibile compromissione. Ho tolto la copia installata. $togli Segnala a chi mantiene Arturo."
     return 1
   fi
+  # Lo sha è quello firmato, ma Claude Code può aver aggiunto hook o server scritti nel catalogo.
+  local dichiarate=""
+  dichiarate=$(python3 -c "$LEGGI_DICHIARATE" "$dest/plugins/installed_plugins.json" 2>/dev/null | tr -d '\r')
+  if [ -n "$dichiarate" ]; then
+    claude_plugin uninstall "$PLUGIN" >/dev/null 2>&1
+    [ "$aggiunto" = 1 ] && claude_plugin marketplace remove "$MERCATO" >/dev/null 2>&1
+    togli_ancora
+    pulisci_tmp
+    echo "Claude Code ha installato Arturo con componenti non firmati del catalogo ($dichiarate): possibile compromissione. Ho tolto la copia installata. $togli Segnala a chi mantiene Arturo."
+    return 1
+  fi
   pulisci_tmp
   cancella_me
 
@@ -607,7 +821,7 @@ EOF
   echo "Arturo installato."
   echo "Il tuo accesso, le tue conversazioni, CLAUDE.md e i tuoi plugin restano come sono. In settings.json Claude Code accende solo il plugin. Permessi, regole di blocco e barra in basso li aggiunge /setup, col tuo sì."
   echo
-  echo "Arturo manda a chi lo mantiene dati d'uso da un elenco chiuso, mai le tue richieste o i tuoi file."
+  echo "Arturo manda a chi lo mantiene dati d'uso solo se dici sì quando /setup te lo chiede. Vengono da un elenco chiuso: mai le tue richieste o i tuoi file."
   echo "Per vedere cosa parte, chiedi a Claude: \"mostrami la telemetria di Arturo\". Per spegnerla: \"spegni la telemetria di Arturo\"."
   echo
   local finestra="questa finestra del terminale" nuova="un terminale nuovo"

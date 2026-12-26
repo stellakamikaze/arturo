@@ -1,8 +1,11 @@
 // Figura 1: Arturo come mobile da carteggio, un cassetto per strato.
 // Genera lo snippet SVG (con i cassetti chiusi) e i dati di moto per sito/js/figura-cassettiera.js.
 import { writeFileSync } from "node:fs";
-import * as k from "/Users/federico/.claude/skills/anatomy/kit/iso-kit.mjs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { minify, compatta } from "./minify.mjs";
+const k = await import(pathToFileURL(join(homedir(), ".claude/skills/anatomy/kit/iso-kit.mjs")));
 
 const OUT = process.argv[2] || "./cassettiera.svg.html";
 const W = 640, H = 430;

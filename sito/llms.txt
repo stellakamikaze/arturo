@@ -14,7 +14,7 @@ Arturo è per chi usa già l'IA in chat (ChatGPT, Claude) e non ha mai aperto un
 
 Il primo caso d'uso è il lavoro sui testi e sulle informazioni che hai già nelle cartelle: Claude Code rivede una bozza o riassume le trascrizioni di una riunione leggendole dal file, senza che tu le incolli. Il secondo è costruire piccoli strumenti per un caso preciso senza saper programmare: il codice lo scrive Claude Code, tu descrivi che cosa deve fare.
 
-Il lavoro della conoscenza si divide in sei famiglie di mestieri: la parola (giornalismo, pubblicità, editoria), l'immagine (art direction, fotografia, grafica), l'insegnamento e la ricerca, la produzione e l'organizzazione (eventi, festival, cultura), la consulenza e l'analisi, l'archivio e la cura. Per ognuna Arturo conosce materiali, lavori che tornano e domande da fare: https://arturo.stellakamikaze.org/#passo-1
+Il lavoro della conoscenza si divide in sei famiglie di mestieri: la parola (giornalismo, pubblicità, editoria), l'immagine (art direction, fotografia, grafica), l'insegnamento e la ricerca, la produzione e l'organizzazione (eventi, festival, cultura), la consulenza e l'analisi, l'archivio e la cura. Per ognuna Arturo conosce materiali, lavori che tornano e domande da fare: https://arturo.stellakamikaze.org/#passo-4
 
 ## Di chi è ogni parte
 
@@ -41,7 +41,7 @@ Il racconto per intero, in sette passi: https://arturo.stellakamikaze.org/#racco
 - `/aggiorna`: mostra cosa cambia nella versione nuova, controlla che non travolga le tue modifiche e la applica. `/aggiorna indietro` torna alla versione di prima.
 - `/novita`: racconta gli aggiornamenti non ancora visti, con il principio dietro.
 - `/segnala`: manda a chi mantiene Arturo un problema o un'idea. Claude scrive la bozza, tu la leggi e dici sì.
-- `/setup`: la prima configurazione guidata, una cosa per volta. `/setup verifica` controlla una configurazione già fatta.
+- `/setup`: la prima configurazione guidata, in due tempi. Nel primo ci sono le protezioni, la cartella dei lavori e un lavoro su un documento della persona. Il secondo si può rifiutare: con il suo sì Claude legge conversazioni e cartelle, scrive la bozza del `CLAUDE.md` e propone le aggiunte. `/setup secondo tempo` lo riapre, `/setup verifica` controlla una configurazione già fatta.
 - `/guidami`: guarda gli ultimi appunti e propone tre o quattro cose da fare adesso, con il primo passo.
 - `/diagnosi`: controlla che Arturo regga, poi lo stato del progetto e i file fuori posto.
 - `/creaskill`: fa quattro domande e trasforma un lavoro che fai spesso in una skill tua.
@@ -52,13 +52,13 @@ Il racconto per intero, in sette passi: https://arturo.stellakamikaze.org/#racco
 - Claude Code è un servizio a pagamento di Anthropic, un'azienda privata. Arturo è gratuito, Claude Code no.
 - Quello che scrivi passa dai server di Anthropic. Le guardie fermano segreti e credenziali, ma la conversazione esce dal tuo computer.
 - Un aggiornamento di Arturo è codice scritto da altri, e gira sul tuo computer.
-- Arturo manda eventi d'uso a chi lo mantiene, con la telemetria accesa di default; niente parte prima della risposta alla domanda di /setup.
+- Arturo manda eventi d'uso a chi lo mantiene solo dopo un sì scritto alla domanda di /setup; il silenzio non vale come un sì.
 
 ## Impegni
 
 1. Il repository resta pubblico e con licenza MIT. Non diventa privato e non viene cancellato.
 2. Arturo si aggiorna da solo alla chiusura della sessione, e installa solo i rilasci firmati con la chiave di chi lo mantiene. Gli aggiornamenti automatici si spengono con `python3 ~/.claude/bin/arturo aggiornamenti manuali`: da lì aggiorni con `/aggiorna`.
-3. La telemetria è accesa di default: escono eventi da un elenco chiuso, mai contenuti. Partono nomi di comandi, skill e guardie, esiti e numeri, e alla chiusura di ogni sessione la durata e quanti messaggi hai scritto, in fasce larghe, con un id casuale e sempre lo stesso, la versione, il sistema operativo e il solo giorno. Mai prompt, file tuoi, percorsi del tuo computer, nomi o risposte. Il server è open source, non salva l'indirizzo IP e tiene gli eventi 12 mesi. `python3 ~/.claude/bin/arturo telemetria mostra` fa vedere cosa parte. `python3 ~/.claude/bin/arturo telemetria spegni` o `DO_NOT_TRACK=1` la spengono.
+3. La telemetria parte solo dopo un sì: escono eventi da un elenco chiuso, mai contenuti. Partono nomi di comandi, skill e guardie, esiti e numeri, e alla chiusura di ogni sessione la durata e quanti messaggi hai scritto, in fasce larghe, i giorni in cui la persona scrive a Claude e da dove (terminale, Volta o altro), il sistema col numero principale della versione e il tipo di chip, con un id casuale e sempre lo stesso, la versione di Arturo e il solo giorno. Mai prompt, file tuoi, percorsi del tuo computer, nomi o risposte. Il server è open source, non salva l'indirizzo IP e tiene gli eventi 12 mesi. `python3 ~/.claude/bin/arturo telemetria mostra` fa vedere cosa parte. `python3 ~/.claude/bin/arturo telemetria spegni` o `DO_NOT_TRACK=1` la spengono.
 4. Arturo resta in italiano.
 5. Se lo sviluppo si ferma, lo dichiarano l'ultima voce di NOVITA.md e la cima del README. La copia che hai continua a funzionare, e puoi farne un fork.
 
@@ -102,6 +102,7 @@ Il sito è una pagina sola: il racconto in sette passi, ognuno con il suo approf
 - [I limiti](https://arturo.stellakamikaze.org/#impegni): abbonamento, cosa passa da Anthropic, aggiornamenti, dati d'uso
 - [Installa Arturo con Claude Code](https://github.com/stellakamikaze/arturo/blob/landing-v2/INIZIA.md): i passi da incollare in Claude Code, per Claude e per la persona; la copia sul sito sta in https://arturo.stellakamikaze.org/inizia/
 - [La strada di Arturo](https://arturo.stellakamikaze.org/roadmap/): la roadmap, su cosa si lavora adesso e dopo, con i commenti di chi lo usa
+- [Novità di Arturo](https://arturo.stellakamikaze.org/novita/): cosa cambia a ogni aggiornamento, con il principio dietro
 - [Dimmi com'è andata](https://arturo.stellakamikaze.org/feedback/): il modulo per scrivere un problema o un'idea a chi mantiene Arturo
 - [Privacy](https://arturo.stellakamikaze.org/privacy/): cosa raccolgono il sito, il modulo di feedback e la telemetria di Arturo
 - [Arturo in English](https://arturo.stellakamikaze.org/en/): what Arturo is, who it is for and how to install it (Arturo itself speaks Italian)

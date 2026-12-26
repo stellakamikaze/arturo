@@ -63,15 +63,15 @@
   {
    "@type": "HowToStep",
    "position": 4,
-   "name": "Il setup ti conosce",
-   "text": "/setup controlla programmi e impostazioni, poi con il tuo sì legge le tue conversazioni passate e guarda le tue cartelle. Ti mostra la bozza del tuo CLAUDE.md e la salva dopo il tuo ok.",
+   "name": "Le protezioni",
+   "text": "/setup controlla programmi e impostazioni, poi ti chiede cosa può uscire dal computer, quali permessi dare a Claude e dove tenere i lavori.",
    "url": "https://arturo.stellakamikaze.org/installa/#tappa-4"
   },
   {
    "@type": "HowToStep",
    "position": 5,
    "name": "Il primo lavoro",
-   "text": "Claude ti propone tre lavori da dieci minuti sul tuo materiale vero. Ne scegli uno e lo guardi mentre lo fa.",
+   "text": "Claude ti chiede un documento su cui lavorare: può riassumerlo, controllarlo o prepararti una bozza. Dopo, se vuoi, guarda le tue conversazioni e le tue cartelle e scrive con te il tuo CLAUDE.md.",
    "url": "https://arturo.stellakamikaze.org/installa/#tappa-5"
   }
  ]
@@ -458,7 +458,7 @@ html.finito .traguardo{display:block}
               <pre class="schermo__testo">Windows PowerShell
 Copyright (C) Microsoft Corporation.
 
-<b>PS C:\Users\Maria&gt;</b> <span class="cursore"></span></pre>
+<b>PS C:\Users\mrossi&gt;</b> <span class="cursore"></span></pre>
               <span class="richiamo richiamo--1"><span>Qui incolli i comandi</span></span>
             </div>
             <figcaption>Esempio di quello che vedi: il nome nella riga è quello del tuo utente. Conta il segno <code>&gt;</code> alla fine.</figcaption>
@@ -467,7 +467,7 @@ Copyright (C) Microsoft Corporation.
           <p class="perche">L'installazione scarica circa 270 MB e per qualche minuto non scrive niente. Non interromperla: aspetta che il terminale torni pronto per un altro comando.</p>
           <div class="consegna">
             <p class="consegna__testa"><span class="dove dove--terminale"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m3.5 5 3 3-3 3M8.5 11.5h4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Terminale</span>L'installazione <small data-solo="win">in PowerShell</small></p>
-            <div class="comando" data-solo="mac"><pre id="cmd-cc-mac">curl -fsSL https://claude.ai/install.sh | bash</pre><button type="button" data-copia="cmd-cc-mac">Copia</button></div>
+            <div class="comando" data-solo="mac"><pre id="cmd-cc-mac">curl -fsSL https://claude.ai/install.sh | bash &amp;&amp; echo 'export PATH="$HOME/.local/bin:$PATH"' &gt;&gt; ~/.zshrc &amp;&amp; source ~/.zshrc</pre><button type="button" data-copia="cmd-cc-mac">Copia</button></div>
             <div class="comando" data-solo="win"><pre id="cmd-cc-win">irm https://claude.ai/install.ps1 | iex</pre><button type="button" data-copia="cmd-cc-win">Copia</button></div>
           </div>
           <div class="consegna">
@@ -478,7 +478,7 @@ Copyright (C) Microsoft Corporation.
             <div class="esito__vedi"><h3><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Cosa vedrai</h3><p>La prima volta si apre il browser per entrare nel tuo account Anthropic. Poi Claude Code chiede se ti fidi della cartella: rispondi di sì. Compare la casella dove scrivere le richieste.</p></div>
             <div class="esito__non"><h3><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 4.5v4.5M8 11.5v.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="8" cy="8" r="6.3" stroke="currentColor" stroke-width="1.3"/></svg>Se non torna</h3>
               <ul>
-                <li><code>command not found</code>: chiudi il terminale e aprine uno nuovo, poi scrivi di nuovo <code>claude</code>.</li>
+                <li><code>command not found</code>, o su Windows <code>is not recognized</code>: su Mac scrivi <code>~/.local/bin/claude</code>, su Windows incolla <code>&amp; "$env:USERPROFILE\.local\bin\claude.exe"</code>.</li>
                 <li data-solo="mac">L'installazione aveva scritto <code>~/.local/bin is not in your PATH</code>: apri Claude Code con <code>~/.local/bin/claude</code>. Arturo sistema il PATH quando lo installi.</li>
                 <li>L'accesso rifiuta il piano gratuito: Claude Code chiede un piano a pagamento.</li>
                 <li>Un altro errore: segui la <a href="https://code.claude.com/docs/en/setup">guida di installazione</a> di Anthropic, che ha anche le altre vie.</li>
@@ -548,7 +548,7 @@ Copyright (C) Microsoft Corporation.
             <div class="esito__vedi"><h3><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Cosa vedrai</h3><p>Claude risponde in italiano e comincia <code>/setup</code>. Se dimentichi <code>/setup</code>, Arturo te lo propone alla prima risposta.</p></div>
             <div class="esito__non"><h3><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 4.5v4.5M8 11.5v.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="8" cy="8" r="6.3" stroke="currentColor" stroke-width="1.3"/></svg>Se non torna</h3>
               <ul>
-                <li><code>claude</code> risponde <code>command not found</code>: chiudi il terminale, aprine uno nuovo e scrivi di nuovo <code>claude</code>.</li>
+                <li><code>claude</code> risponde <code>command not found</code>, o su Windows <code>is not recognized</code>: su Mac scrivi <code>~/.local/bin/claude</code>, su Windows incolla <code>&amp; "$env:USERPROFILE\.local\bin\claude.exe"</code>.</li>
                 <li>Claude non conosce <code>/setup</code>: Arturo non si è installato. Torna al passo 2 e leggi cosa ha scritto lo script.</li>
               </ul>
             </div>
@@ -560,32 +560,30 @@ Copyright (C) Microsoft Corporation.
     <li class="tappa" id="tappa-4" data-tappa="4">
       <div class="tappa__segno" aria-hidden="true"><span class="boa">4<svg viewBox="0 0 18 18" fill="none"><path d="m4 9.5 3.2 3L14 5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
       <div class="tappa__corpo">
-        <h2 class="tappa__testa"><button class="tappa__apri" type="button" aria-expanded="false" aria-controls="corpo-4"><span class="tappa__nome">Il setup ti conosce</span><span class="tappa__stato"><span class="s-da">da fare</span><span class="s-ora">tocca a te</span><span class="s-ok">fatto</span></span><span class="dove dove--claude"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 4a1.5 1.5 0 0 1 1.5-1.5h8A1.5 1.5 0 0 1 13.5 4v5.5A1.5 1.5 0 0 1 12 11H7l-3 2.5V11a1.5 1.5 0 0 1-1.5-1.5Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>Claude Code</span></button></h2>
+        <h2 class="tappa__testa"><button class="tappa__apri" type="button" aria-expanded="false" aria-controls="corpo-4"><span class="tappa__nome">Le protezioni</span><span class="tappa__stato"><span class="s-da">da fare</span><span class="s-ora">tocca a te</span><span class="s-ok">fatto</span></span><span class="dove dove--claude"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 4a1.5 1.5 0 0 1 1.5-1.5h8A1.5 1.5 0 0 1 13.5 4v5.5A1.5 1.5 0 0 1 12 11H7l-3 2.5V11a1.5 1.5 0 0 1-1.5-1.5Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>Claude Code</span></button></h2>
         <div class="tappa__piega" id="corpo-4"><div><div class="foglio">
-          <p class="perche"><code>/setup</code> controlla in silenzio programmi e impostazioni, e installa col tuo sì quello che manca. Poi ti fa poche domande, e a ognuna puoi dire di no.</p>
+          <p class="perche"><code>/setup</code> controlla da solo programmi e impostazioni, e ti chiede un sì se c'è qualcosa da installare. Per il resto, prima del primo lavoro ti chiede tre cose.</p>
           <ol class="passi">
-            <li><span><strong>Telemetria e aggiornamenti.</strong> Claude ti dice cosa parte verso chi mantiene Arturo e come si aggiorna. Rispondi sì, oppure spegnili.</span></li>
-            <li><span><strong>Le tue conversazioni.</strong> Claude chiede un sì per leggere le tue ultime conversazioni con Claude Code. Poi ti invita a incollare le istruzioni dei tuoi Progetti di claude.ai, oppure a saltare.</span></li>
-            <li><span><strong>Le tue cartelle.</strong> Claude mostra l'elenco esatto delle cartelle che vuole guardare e cosa non legge mai. Rispondi "sì", "sì ma senza" una cartella, oppure "no". Su Mac il sistema chiede il permesso per ogni cartella: puoi dire no.</span></li>
-            <li><span><strong>La bozza.</strong> In un solo messaggio Claude mostra il tuo <code>CLAUDE.md</code>, con la fonte di ogni riga, e gli extra che ti propone. Correggi con parole tue, oppure scrivi "ok" e i numeri degli extra che vuoi.</span></li>
+            <li><span><strong>Cosa esce dal computer</strong>: Claude ti chiede se mandare i dati d'uso a chi mantiene Arturo, se lasciare un'email per le segnalazioni e se ricevere gli aggiornamenti per email. Rispondi a tutto insieme, per esempio "1 sì, 2 no, 3 no".</span></li>
+            <li><span><strong>Le protezioni</strong>: Claude elenca cosa farà senza chiederti un sì e cosa non potrà fare. Lo scrive nelle impostazioni solo dopo il tuo ok.</span></li>
+            <li><span><strong>La cartella dei lavori</strong>: Claude ne propone una dentro Documenti, dove terrà i tuoi progetti. Puoi indicarne un'altra, e i file che hai già restano dove sono.</span></li>
           </ol>
-          <p>Non legge mai cartelle di sistema, cartelle nascoste, <code>.ssh</code>, chiavi, password manager, file <code>.env</code> e credenziali. Da Download legge solo i nomi. Quello che legge passa dalla conversazione con Anthropic, come ogni richiesta che scrivi a Claude: non va a chi mantiene Arturo e non entra nella telemetria. Sul computer resta solo il <code>CLAUDE.md</code> che approvi.</p>
+          <p>In questa parte Claude non legge le tue conversazioni e non guarda le tue cartelle: te lo chiede dopo il primo lavoro, e puoi dire di no.</p>
           <div class="dati">
             <h3>Arturo manda dati d'uso a chi lo mantiene</h3>
-            <p>Dalla prima sessione partono pochi eventi da un elenco chiuso: quali comandi e skill di Arturo usi, quali guardie ti fermano, come va un aggiornamento, quanto dura una sessione e quanti messaggi scrivi, in fasce larghe. Con loro partono un id casuale, la versione e il giorno. Mai le tue richieste, i tuoi file o dei nomi. Servono a correggere i punti dove le persone si bloccano.</p>
+            <p>Se dici sì, partono pochi eventi da un elenco chiuso: quali comandi e skill di Arturo usi, quali guardie ti fermano, come va un aggiornamento, quanto dura una sessione e quanti messaggi scrivi, in fasce larghe, in quali giorni usi Arturo e che tipo di computer hai. Con loro partono un id casuale, la versione e il giorno. Non partono mai le tue richieste, i tuoi file o dei nomi. Questi dati servono a correggere i punti dove le persone si bloccano.</p>
             <div class="consegna">
-              <p class="consegna__testa"><span class="dove dove--terminale"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m3.5 5 3 3-3 3M8.5 11.5h4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Terminale</span>/setup te lo chiede subito. Puoi spegnerli anche dopo, in un terminale</p>
+              <p class="consegna__testa"><span class="dove dove--terminale"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m3.5 5 3 3-3 3M8.5 11.5h4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Terminale</span>Se hai detto sì e cambi idea, li spegni da un terminale</p>
               <div class="comando"><pre id="cmd-telemetria">python3 "$(cat ~/.claude/arturo/radice)/bin/arturo" telemetria spegni</pre><button type="button" data-copia="cmd-telemetria">Copia</button></div>
             </div>
-            <p class="manca">Puoi spegnerli anche più tardi, e vedere cosa parte con <code>telemetria mostra</code> al posto di <code>telemetria spegni</code>. L'elenco completo è in <a href="../#telemetria">I limiti</a>, nella pagina principale.</p>
+            <p class="manca">Per vedere cosa parte scrivi <code>telemetria mostra</code> al posto di <code>telemetria spegni</code>. L'elenco completo è in <a href="../#telemetria">I limiti</a>, nella pagina principale.</p>
           </div>
           <div class="esito">
-            <div class="esito__vedi"><h3><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Cosa vedrai</h3><p>Claude salva il tuo <code>CLAUDE.md</code> dopo il tuo "ok", poi fa la verifica finale da solo.</p></div>
+            <div class="esito__vedi"><h3><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Cosa vedrai</h3><p>Claude crea la cartella dei lavori e la apre, poi verifica da solo che Arturo sia a posto e ti chiede su quale documento lavorare.</p></div>
             <div class="esito__non"><h3><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 4.5v4.5M8 11.5v.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="8" cy="8" r="6.3" stroke="currentColor" stroke-width="1.3"/></svg>Se non torna</h3>
               <ul>
-                <li>La bozza non ti somiglia: diglielo con parole tue, per esempio "più corto" o "togli la regola sui brief". Il file si cambia quando vuoi.</li>
                 <li>La verifica ha una riga <code>FAIL</code>: scrivi a Claude "sistemalo con me".</li>
-                <li>Hai chiuso a metà: scrivi di nuovo <code>/setup</code>, e Claude ti propone di ripartire dalla fase dove eri.</li>
+                <li>Hai chiuso a metà: scrivi di nuovo <code>/setup</code>, e Claude ti propone di ripartire dal punto in cui eri.</li>
               </ul>
             </div>
           </div>
@@ -598,10 +596,27 @@ Copyright (C) Microsoft Corporation.
       <div class="tappa__corpo">
         <h2 class="tappa__testa"><button class="tappa__apri" type="button" aria-expanded="false" aria-controls="corpo-5"><span class="tappa__nome">Il primo lavoro</span><span class="tappa__stato"><span class="s-da">da fare</span><span class="s-ora">tocca a te</span><span class="s-ok">fatto</span></span><span class="dove dove--claude"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 4a1.5 1.5 0 0 1 1.5-1.5h8A1.5 1.5 0 0 1 13.5 4v5.5A1.5 1.5 0 0 1 12 11H7l-3 2.5V11a1.5 1.5 0 0 1-1.5-1.5Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>Claude Code</span></button></h2>
         <div class="tappa__piega" id="corpo-5"><div><div class="foglio">
-          <p class="perche">Con quello che ha visto, Claude ti propone tre lavori da dieci minuti sul tuo materiale vero. Scegline uno e guardalo mentre lo fa.</p>
+          <p class="perche">Claude ti chiede se hai un documento su cui lavorare adesso: può riassumerlo, controllarlo o prepararti una bozza. Scrivi dove sta, trascinalo nella finestra o incolla un testo. Il tuo file resta com'è, perché il risultato va in un file nuovo nella cartella dei lavori.</p>
           <div class="consegna">
-            <p class="consegna__testa"><span class="dove dove--claude"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 4a1.5 1.5 0 0 1 1.5-1.5h8A1.5 1.5 0 0 1 13.5 4v5.5A1.5 1.5 0 0 1 12 11H7l-3 2.5V11a1.5 1.5 0 0 1-1.5-1.5Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>Claude Code</span>Hai saltato le letture? Incolla questo</p>
+            <p class="consegna__testa"><span class="dove dove--claude"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 4a1.5 1.5 0 0 1 1.5-1.5h8A1.5 1.5 0 0 1 13.5 4v5.5A1.5 1.5 0 0 1 12 11H7l-3 2.5V11a1.5 1.5 0 0 1-1.5-1.5Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>Claude Code</span>Non hai un documento sotto mano? Incolla questo</p>
             <div class="comando comando--claude"><pre id="cmd-sparring">Facciamo lo sparring: tre domande sul mio lavoro e un piccolo esperimento.</pre><button type="button" data-copia="cmd-sparring">Copia</button></div>
+          </div>
+          <p>Finito il lavoro, Claude ti propone il secondo tempo di <code>/setup</code>, in cui impara come lavori dalle tue chat e dalle tue cartelle. Puoi farlo subito o rimandarlo. Se dici no non te lo propone più, e quando cambi idea scrivi <code>/setup secondo tempo</code>. Puoi anche rifiutare una parte sola e fare le altre.</p>
+          <ol class="passi">
+            <li><span><strong>Le tue vecchie chat</strong>: Se hai scaricato l'esportazione da ChatGPT, Claude.ai o Gemini, uno script ne ricava l'elenco dei lavori che hai fatto lì, e Claude tiene solo quelli che approvi.</span></li>
+            <li><span><strong>Le tue conversazioni</strong>: Claude chiede un sì per leggere le tue ultime conversazioni con Claude Code. Poi puoi incollare le istruzioni dei tuoi Progetti di claude.ai, oppure saltare.</span></li>
+            <li><span><strong>Le tue cartelle</strong>: Claude mostra l'elenco esatto delle cartelle che vuole guardare e cosa non legge mai. Rispondi "sì", "sì ma senza" una cartella, oppure "no". Su Mac il sistema chiede il permesso per ogni cartella: puoi dire no.</span></li>
+            <li><span><strong>La bozza</strong>: In un solo messaggio Claude mostra la bozza del tuo <code>CLAUDE.md</code>, il file di istruzioni che legge all'inizio di ogni sessione, con la fonte di ogni riga e gli extra che ti propone. Correggi con parole tue, oppure scrivi "ok" e i numeri degli extra che vuoi.</span></li>
+            <li><span><strong>Le aggiunte</strong>: Fra gli extra trovi i permessi per chi scrive codice, quelli per chi ha un server suo e le skill per disegnare diagrammi e figure, che scaricano circa 8 MB. Partono spente: accendi quelle che ti servono, e per spegnerle basta chiederlo a Claude.</span></li>
+          </ol>
+          <p>Claude non legge mai cartelle di sistema, cartelle nascoste, <code>.ssh</code>, chiavi, password manager, file <code>.env</code> e credenziali. Da Download legge solo i nomi. Quello che legge passa dalla conversazione con Anthropic, come ogni richiesta che scrivi a Claude: non va a chi mantiene Arturo e non entra nella telemetria. Arturo salva solo quello che approvi: il <code>CLAUDE.md</code> e l'elenco dei lavori. Il resto rimane nella cronologia della conversazione, che Claude Code cancella dopo 90 giorni.</p>
+          <div class="esito">
+            <div class="esito__vedi"><h3><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Cosa vedrai</h3><p>Il risultato del primo lavoro è un file nuovo nella cartella dei lavori. Se fai anche il secondo tempo, Claude salva il tuo <code>CLAUDE.md</code> solo dopo il tuo "ok".</p></div>
+            <div class="esito__non"><h3><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 4.5v4.5M8 11.5v.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="8" cy="8" r="6.3" stroke="currentColor" stroke-width="1.3"/></svg>Se non torna</h3>
+              <ul>
+                <li>La bozza non ti somiglia: diglielo con parole tue, per esempio "più corto" o "togli la regola sui brief". Il file si cambia quando vuoi.</li>
+              </ul>
+            </div>
           </div>
           <div>
             <ul class="lista-comandi" aria-label="Come si lavora da domani">
@@ -755,7 +770,7 @@ claude plugin install arturo@arturo</pre><button type="button" data-copia="cmd-s
       <div class="mano" id="mano-chisei">
         <h3 class="mano__nome">Racconta chi sei, con un modulo</h3>
         <div class="foglio">
-          <p class="perche">Claude impara chi sei e come vuoi lavorare da un file tuo, il <code>CLAUDE.md</code>. Se a <code>/setup</code> hai detto no alle letture, o preferisci un modulo, rispondi qui: la pagina prepara la richiesta, e Claude scrive la bozza e te la mostra prima di salvarla.</p>
+          <p class="perche">Claude impara chi sei e come vuoi lavorare da un file tuo, il <code>CLAUDE.md</code>. Se hai detto no al secondo tempo di <code>/setup</code>, o preferisci un modulo, rispondi qui: la pagina prepara la richiesta, e Claude scrive la bozza e te la mostra prima di salvarla.</p>
           <div class="campi">
             <div class="campo"><label for="f-chi">Come ti chiami</label><input type="text" id="f-chi" name="chi" autocomplete="name" placeholder="Maria Rossi"></div>
             <div class="campo"><label for="f-mestiere">Che lavoro fai</label><input type="text" id="f-mestiere" name="mestiere" placeholder="editor in una casa editrice"></div>
