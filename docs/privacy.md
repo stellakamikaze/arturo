@@ -179,6 +179,16 @@ Quando vede un segnale nel tuo lavoro, `/inizio` ti propone uno spazio: Melchior
 
 Il nome che scegli con `arturo nome` sta in `~/.claude/personale/nome.txt` e resta sul tuo computer. All'avvio di ogni sessione Arturo lo passa a Claude, quindi il nome passa dalla conversazione con Anthropic, come il tuo CLAUDE.md.
 
+## Le correzioni ai tuoi testi
+
+Quando correggi un testo che manderai fuori (un'email, un post, un CV), Claude segna la frase di prima e quella di dopo con `arturo voce`. Serve a non farti ripetere la stessa correzione al testo successivo.
+
+- **Cosa legge.** Solo la correzione che gli hai appena fatto. Lo script sul tuo computer, `bin/voce.py`, non usa un modello e non va in rete, e non apre la posta, le chat o altre cartelle. Se gli dai il tuo testo intero, può contare quante frasi hai cambiato.
+- **Cosa resta sul computer.** Le correzioni, in `~/.claude/data/voce/`, per 90 giorni, poi si tolgono. Accanto restano le regole proposte, la tua risposta e quante frasi hai cambiato, solo in numeri. La cartella è esclusa da Git. Prima di ogni modifica al file della tua voce ne resta una copia in `~/.claude/data/versioni/`.
+- **Dove va.** Prima di un testo dello stesso tipo le correzioni passano dalla conversazione con Anthropic, come ogni testo su cui lavora Claude. A chi mantiene Arturo non arriva niente, e niente entra nella telemetria: nemmeno se usi questa funzione.
+- **Cosa cambia senza il tuo sì.** Niente nel file della tua voce: una regola nuova la vedi prima, con le correzioni da cui nasce.
+- **Come la togli.** Scrivi "dimentica le correzioni ai miei testi" (`arturo voce dimentica`) e si cancellano correzioni e misure. Il file della tua voce resta com'è.
+
 ## La ricerca nelle sessioni passate
 
 Quando chiedi "cosa avevamo deciso su…", Claude può cercare le parole nelle conversazioni passate con `arturo cerca`. Puoi lanciarlo anche tu.
