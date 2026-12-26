@@ -396,6 +396,8 @@ BANCHI=(
   test_guardia_confronto_download_2026_11_30.py
   # Virgolette annidate in "$( )": un JSON letto da localhost passa, curl | bash no (26/12/2026, segnalazione n. 167).
   test_guardia_virgolette_annidate_2026_12_26.py
+  # "Riprendiamo" al primo messaggio apre /inizio (26/12/2026, #7643).
+  test_apertura_parole_2026_12_26.py
   # git push oltre 300 commit: la guardia dei segreti chiede invece di tacere (1/12/2026, #6875).
   test_segreti_push_oltre_tetto_2026_12_01.py
   # Percorsi ~/.claude fissi che ignorano CLAUDE_CONFIG_DIR (revisione del 10/12/2026, proposta 5): CD01-CD04.

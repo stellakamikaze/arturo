@@ -143,6 +143,28 @@ def ultracode():
     print(riga + ". Chiedi il sì e di' quanti agenti partono.")
 
 
+# "Riprendiamo" al primo messaggio (#7643, 26/12/2026): con la sola description del comando Claude cercava da sé fra
+# todo e memoria, 0 volte su 6 apriva /inizio. Solo una frase corta, senza virgolette né due punti: "riprendiamo la
+# frase 'il mare'" è un lavoro sul testo. Il progetto e il compito li legge il comando.
+APERTURA = re.compile(r"^\s*(?:ciao[,!. ]+)?(?:riprendiamo|ripartiamo|ricominciamo|continuiamo|da dove (?:ripartiamo|riprendiamo)"
+                      r"|dove eravamo(?: rimast\w+)?)\b[^\"'“”«»:\n]{0,60}$", re.IGNORECASE)
+
+
+def apertura(entrata) -> bool:
+    """La persona apre la sessione a parole. Vero solo se nella trascrizione Claude non ha ancora risposto."""
+    try:
+        d = json.loads(entrata)
+        if not APERTURA.match(d.get("prompt") or ""):
+            return False
+    except (ValueError, TypeError, AttributeError):
+        return False
+    try:
+        with open(d.get("transcript_path") or "", encoding="utf-8", errors="replace") as f:
+            return not any('"type":"assistant"' in r or '"type": "assistant"' in r for r in f)
+    except OSError:
+        return True
+
+
 def main():
     print(ora())
     entrata = leggi_entrata()
@@ -169,6 +191,10 @@ def main():
 
     if re.search("ultracode", grezzo, re.IGNORECASE):
         ultracode()
+
+    if apertura(entrata):
+        print("APERTURA: la persona riprende un lavoro. Prima di ogni altra lettura chiama il comando inizio con lo strumento "
+              "Skill (arturo:inizio nel plugin), e passagli il nome del progetto se la frase lo dice.")
 
     # --- Telemetria: un giorno in cui la persona ha scritto (#7503) -------------------
     # La rotazione lancia /inizio da sola: non è un messaggio della persona. Le buste sono già uscite sopra.
