@@ -2676,6 +2676,24 @@ def test_f57(repo: Path) -> None:
         assert pezzo in rotazione, f"F57 dopo la rotazione /inizio non dice che fine hanno fatto le richieste: manca {pezzo!r}"
 
 
+def test_f58(repo: Path) -> None:
+    # "Riprendiamo" al primo messaggio fa aprire /inizio (#7643). A metà lavoro, o su un testo, no.
+    inject = repo / "hooks" / "inject-now.py"
+
+    def avviso(frase: str, righe: str = "") -> bool:
+        with tempfile.TemporaryDirectory() as d:
+            t = Path(d) / "t.jsonl"
+            t.write_text(righe, encoding="utf-8")
+            r = subprocess.run([sys.executable, str(inject)], capture_output=True, text=True, encoding="utf-8", timeout=120,
+                               input=json.dumps({"prompt": frase, "transcript_path": str(t), "session_id": "f58", "cwd": d}))
+            return "APERTURA:" in r.stdout
+    for frase in ("riprendiamo", "Da dove ripartiamo?", "continuiamo col festival", "dove eravamo rimasti?"):
+        assert avviso(frase), f"F58 al primo messaggio {frase!r} non apre /inizio"
+    assert not avviso("riprendiamo", '{"type":"assistant"}\n'), "F58 a metà lavoro \"riprendiamo\" apre /inizio"
+    for frase in ("riprendiamo la frase 'il mare' e accorciala", "scrivi una lista", "/inizio festival"):
+        assert not avviso(frase), f"F58 {frase!r} apre /inizio"
+
+
 TESTS = {"F01": test_f01, "F02": test_f02, "F03": test_f03, "F04": test_f04, "F05": test_f05,
          "F06": test_f06, "F07": test_f07, "F08": test_f08, "F09": test_f09, "F10": test_f10,
          "F11": test_f11, "F12": test_f12, "F13": test_f13, "F14": test_f14, "F15": test_f15,
@@ -2688,7 +2706,7 @@ TESTS = {"F01": test_f01, "F02": test_f02, "F03": test_f03, "F04": test_f04, "F0
          "F43": test_f43, "F44": test_f44, "F45": test_f45, "F46": test_f46,
          "F47": test_f47, "F48": test_f48, "F49": test_f49, "F50": test_f50, "F51": test_f51,
          "F52": test_f52, "F53": test_f53, "F54": test_f54, "F55": test_f55, "F56": test_f56,
-         "F57": test_f57}
+         "F57": test_f57, "F58": test_f58}
 
 
 def main() -> int:

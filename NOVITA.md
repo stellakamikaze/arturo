@@ -13,6 +13,19 @@ modo di lavorare.
 
 ---
 
+## 2026-12-26 — Scrivi "riprendiamo" per ripartire e "basta per oggi" per chiudere
+
+**Cosa cambia**: per riprendere un lavoro serviva il comando `/inizio` col nome del progetto, e per chiuderlo `/fine`. Ora
+bastano parole tue: "riprendiamo", "continuiamo col festival", "basta per oggi". Se non dici quale lavoro, e la cartella non
+lo dice, Arturo apre l'ultimo che avete salvato e ti dice quale ha scelto. I comandi restano e fanno le stesse cose.
+
+**Il principio**: il modo più semplice per cominciare e finire una giornata è dirlo, senza imparare un comando.
+
+**A chi serve**: a chi ha appena installato Arturo, e a chi non si ricorda mai i comandi.
+
+**Da sapere**: se chiudi la finestra senza dire niente, Arturo salva da solo i file e la tua ultima richiesta. Le decisioni
+no: quelle le scrive quando chiudi con lui. "Basta" detto di un solo lavoro non chiude la giornata.
+
 ## 2026-12-26 — Le cose da fare possono stare nel database che usi già
 
 **Cosa cambia**: se tieni già i tuoi lavori in Notion, Airtable, Trello o in un foglio, puoi dire ad Arturo "collega le mie
