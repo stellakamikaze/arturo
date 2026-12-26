@@ -394,6 +394,8 @@ BANCHI=(
   test_hub.py
   # cmp o diff con un download non sono un'esecuzione (30/11/2026, segnalazione n. 114, #6939).
   test_guardia_confronto_download_2026_11_30.py
+  # Virgolette annidate in "$( )": un JSON letto da localhost passa, curl | bash no (26/12/2026, segnalazione n. 167).
+  test_guardia_virgolette_annidate_2026_12_26.py
   # git push oltre 300 commit: la guardia dei segreti chiede invece di tacere (1/12/2026, #6875).
   test_segreti_push_oltre_tetto_2026_12_01.py
   # Percorsi ~/.claude fissi che ignorano CLAUDE_CONFIG_DIR (revisione del 10/12/2026, proposta 5): CD01-CD04.
@@ -799,6 +801,8 @@ BASELINE=(
   "test_hook_sessione_2026_10_30.py c8b3a55 radice"
   # cmp install.sh con un download bloccato come esecuzione (30/11/2026, segnalazione n. 114). 884c1fd, il dev prima.
   "test_guardia_confronto_download_2026_11_30.py 884c1fd"
+  # Le virgolette annidate in "$( )" lette male (26/12/2026, segnalazione n. 167). bff8463, il dev prima.
+  "test_guardia_virgolette_annidate_2026_12_26.py bff8463"
   # Il terzo /fine di fila senza handoff nuovo (30/11/2026, segnalazione n. 115). 884c1fd, il dev prima.
   "test_fine_gia_chiusa.py 884c1fd"
   # Il terzo /fine di fila senza handoff della sessione (4/12/2026, rilievo n. 6). be7c688, il dev prima.
