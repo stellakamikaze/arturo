@@ -1039,7 +1039,7 @@ I'm a writer, not a programmer. Anthropic saw the same kind of use grow across C
 
 Independent evidence also shows where AI gets things wrong. In a 2023 [experiment](https://www.oneusefulthing.org/p/centaurs-and-cyborgs-on-the-jagged) by Harvard and Boston Consulting Group with 758 consultants, those using GPT-4 on tasks within the AI's reach finished 12.2% more of them, 25.1% faster and at 40% higher quality; on a task built to fall outside it, those using AI got the right answer 60 to 70% of the time, against 84% for those working without it. A Microsoft Research [study](https://www.microsoft.com/en-us/research/publication/the-impact-of-generative-ai-on-critical-thinking-self-reported-reductions-in-cognitive-effort-and-confidence-effects-from-a-survey-of-knowledge-workers/) of 319 knowledge workers found that knowledge workers with higher confidence in AI report using less critical thinking. And Willison warns that an agent that reads your private data, meets text written by others and can communicate externally [can be used to steal it](https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/), because that text can carry instructions the agent follows as if they came from you.
 
-Arturo answers these risks in two different ways. Against data theft it has rules that ask for a yes before any step that can't be undone, such as deleting a folder or sending a message; the same check for web pages that carry data out is still being built. Against a wrong answer accepted on trust no rule is enough: the person doing the work checks the result, which is why knowing your field matters, as Anthropic's study also says.
+Arturo answers these risks in two different ways. Against data theft it has rules that ask for a yes before any step that can't be undone, such as deleting a folder or sending a message; a second check reads the web addresses the AI is about to open, and asks for a yes when one looks like it is carrying your data out. Against a wrong answer accepted on trust no rule is enough: the person doing the work checks the result, which is why knowing your field matters, as Anthropic's study also says.
 
 ## How to install
 
@@ -1050,6 +1050,10 @@ Installa Arturo: https://arturo.stellakamikaze.org/inizia/
 ```
 
 Claude reads the linked page, downloads Arturo's install script, compares it with the copy on GitHub and runs it after you say yes. Then type `/exit`, `claude` and `/setup`. The [full install section](https://arturo.stellakamikaze.org/#installa) is in Italian, and the code is on [GitHub](https://github.com/stellakamikaze/arturo).
+
+You need macOS, Windows or Linux, with git 2.34, OpenSSH 8.2, Python 3.8 and Node 18, or later versions. If git, Python or Node is missing, `/setup` lists what it would install and asks once. On Windows Arturo works only inside Git Bash.
+
+`/setup` also turns on Claude Code's auto mode: most commands run without asking you, and Arturo's guards stop the ones that can do damage. If you remove the guards, turn auto mode off too.
 
 Before you start: Claude Code is a paid service, and what you write goes through Anthropic's servers. Arturo sends usage events from a closed list to its maintainer only after you say yes when `/setup` asks, and never your texts or files; `python3 ~/.claude/bin/arturo telemetria spegni` turns them off. Problem reports are separate: when something in Arturo breaks, Claude writes a short report about it and sends it to the maintainer, then tells you what was sent and how to withdraw it. With usage events off, or after `python3 ~/.claude/bin/arturo segnalazioni manuali`, each report waits for your yes.
 
