@@ -1,9 +1,8 @@
 ---
 description: >-
-  Apre la sessione su un progetto: sync, contesto (git, handoff, todo con chi agisce, scadenze) e la
-  ripartenza per filone. Le parole dopo il nome, o dopo " -- ", sono il compito. Un nome non trovato
-  porta i nomi simili. Usa anche quando la persona apre la sessione a parole: "riprendiamo", "da dove ripartiamo?",
-  "continuiamo col festival". NON a metà di un lavoro già aperto. Con " -- --rotazione <compito>" (lo scrive il mod rotazione) riparte in una riga.
+  Apre la sessione su un progetto: sync, contesto, todo con chi agisce, scadenze e ripartenza. Le parole dopo il nome, o dopo
+  " -- ", sono il compito. Usa anche se la persona apre a parole: "riprendiamo", "continuiamo col festival". NON a metà lavoro.
+  Con " -- --rotazione" riparte in una riga.
 argument-hint: "<nome-progetto> [--tutti] [<compito>]"
 ---
 
@@ -17,7 +16,7 @@ nome vale la cartella in cui sei. `--tutti` aggiorna anche tutti i progetti, e s
 progetto dell'handoff più recente, e di' quale hai aperto nella prima riga della ripartenza:
 
 ```bash
-ls -t "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/data/handoffs/*/HANDOFF_*.md 2>/dev/null | grep -v '/senza-progetto/' | head -3
+ls "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/data/handoffs/*/HANDOFF_*.md 2>/dev/null | grep -v '/senza-progetto/' | awk -F/ '{print $NF, $0}' | sort -r | head -3
 ```
 
 Se l'elenco è vuoto non c'è niente da riprendere: dillo e chiedi su cosa vuole lavorare. Un compito nella frase va dopo " -- ".

@@ -193,8 +193,9 @@ def main():
         ultracode()
 
     if apertura(entrata):
-        print("APERTURA: la persona riprende un lavoro. Prima di ogni altra lettura chiama il comando inizio con lo strumento "
-              "Skill (arturo:inizio nel plugin), e passagli il nome del progetto se la frase lo dice.")
+        nome = "arturo:inizio" if os.environ.get("CLAUDE_PLUGIN_ROOT") else "inizio"
+        print(f'APERTURA: la persona riprende un lavoro lasciato aperto, la sessione comincia adesso. Prima di ogni altra lettura '
+              f'chiama lo strumento Skill con skill="{nome}", che lo riapre. In args metti il nome del progetto, se la frase lo dice.')
 
     # --- Telemetria: un giorno in cui la persona ha scritto (#7503) -------------------
     # La rotazione lancia /inizio da sola: non è un messaggio della persona. Le buste sono già uscite sopra.
