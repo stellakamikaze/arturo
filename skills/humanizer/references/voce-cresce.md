@@ -6,10 +6,13 @@ persona corregge un testo riscritto.
 Il file `personale/humanizer.md` è della persona: lo scrivi solo dopo il suo sì, e un aggiornamento
 di Arturo non lo tocca mai.
 
-- **Se manca**, proponi `/voce` in una riga, una volta sola per sessione: costruisce la sua voce con qualche testo suo, una prova e
-  il suo sì (`~/.claude/commands/voce.md`). Col sì lancia `/voce`, poi torna al testo. Se vuole andare
-  avanti senza, scrivi il testo e dille che segue le regole generali di questa skill, non la sua voce.
-  Il file lo compone `/voce` col modello `voce-modello.md`, con le quattro parti.
+- **Se manca** e la persona chiede un testo per l'esterno, la prima volta nella sessione non scrivere ancora: fai una
+  domanda sola e chiudi il turno lì. "Hai un testo tuo di questo tipo che ti piace? Incollalo qui o dimmi dov'è il
+  file. Se non ce l'hai, lo scrivo lo stesso." Se lo dà, leggilo per intero e usalo come campione. A testo consegnato
+  proponi in una riga di tenerlo per le prossime volte: col sì lo salvi intero in `## I miei testi`, col modello
+  `voce-modello.md`. Il file può nascere con quella parte e la riga delle virgolette. Se non ne ha, scrivi con le
+  regole generali di questa skill e dillo in una riga, senza parlare di file. Posta, chat e cartelle non si aprono per
+  cercare campioni, salvo che lo chieda lei. `/voce` resta per chi vuole il lavoro completo.
 - **Mai un'altra persona come modello**: la voce si ricava dai testi di chi firma. Il nome di un'altra
   persona entra solo se lei lo chiede esplicitamente, e allora lo scrivi con le sue parole.
 - **Quando la persona corregge** un testo che hai riscritto ("io avrei scritto...", una sua versione
