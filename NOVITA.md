@@ -30,6 +30,20 @@ strumento per strumento. Foto e illustrazioni non le disegna: ti scrive la richi
 fa. Se avevi già uno di questi strumenti, resta il tuo. Per toglierlo scrivi "togli il kit visivo". Fra i dati d'uso, se li
 hai accettati, si aggiunge il nome `visivo`: i dettagli sono in `docs/privacy.md`.
 
+## 2026-12-26 — Su Windows l'avviso di un aggiornamento sospetto non sparisce più da solo
+
+**Cosa cambia**: se un aggiornamento non ha la firma di chi mantiene Arturo, Arturo non lo installa e avvisa: "possibile
+compromissione". Su Windows, di rado, l'avviso poteva sparire al controllo dopo, e la barra in basso tornava a dire "si
+installa alla chiusura". Ora l'avviso resta finché la copia non torna in regola.
+
+**Il principio**: se Arturo non riesce a leggere un suo file non lo tratta come vuoto. Riprova, e se non ci riesce non ci
+scrive sopra.
+
+**A chi serve**: a chi usa Arturo su Windows, soprattutto con più sessioni aperte insieme.
+
+**Da sapere**: anche senza l'avviso, un aggiornamento senza firma valida non si installava: Arturo ricontrolla la firma
+ogni volta, prima di installare.
+
 ## 2026-12-26 — Arturo ti chiede prima di aggiungere cose da fare che non hai chiesto
 
 **Cosa cambia**: a fine lavoro Arturo aggiungeva da solo ai tuoi todo anche idee sue, per esempio "rifare l'indice" o
