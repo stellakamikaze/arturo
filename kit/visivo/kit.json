@@ -3,7 +3,9 @@
   "titolo": "Kit visivo",
   "serve": "a chi fa pagine, siti, schemi, figure e immagini",
   "ingresso": "visivo",
-  "aggiunte": ["grafica"],
+  "aggiunte": [
+    "grafica"
+  ],
   "skill": [
     {
       "nome": "impeccable",
@@ -13,7 +15,10 @@
       "commit": "2160106898cabc7f9ba307d0dc02f1facd055cd2",
       "percorso": ".claude/skills/impeccable",
       "agenti": ".claude/agents",
-      "in_piu": ["LICENSE", "NOTICE.md"],
+      "in_piu": [
+        "LICENSE",
+        "NOTICE.md"
+      ],
       "fuori": [],
       "licenza": "Apache-2.0",
       "autore": "Paul Bakaus",
@@ -26,8 +31,17 @@
       "versione": "2.0.0",
       "commit": "04977e15f3dfd6ee4b74c887dac3eb52665d6c92",
       "percorso": "skills/hallmark",
-      "in_piu": ["LICENSE"],
-      "fuori": ["scripts/install.mjs", "scripts/install-hook.mjs", "scripts/lint-hook.mjs", "scripts/refcheck.mjs", "scripts/*.test.mjs", "scripts/fixtures/*"],
+      "in_piu": [
+        "LICENSE"
+      ],
+      "fuori": [
+        "scripts/install.mjs",
+        "scripts/install-hook.mjs",
+        "scripts/lint-hook.mjs",
+        "scripts/refcheck.mjs",
+        "scripts/*.test.mjs",
+        "scripts/fixtures/*"
+      ],
       "licenza": "MIT",
       "autore": "Together AI",
       "esce": "Scarica foto con licenza aperta da Wikimedia. Manda testi a Together AI solo se imposti una chiave tua."
@@ -39,11 +53,37 @@
       "versione": "7b01aa9",
       "commit": "7b01aa91a3f0074dadc00d6d4b3d098ab12dcbfd",
       "percorso": "skills/unslop",
-      "in_piu": ["LICENSE"],
+      "in_piu": [
+        "LICENSE"
+      ],
       "fuori": [],
       "licenza": "CC-BY-4.0",
       "autore": "Damir Sokolovsky (@heydamir)",
       "esce": "Niente di tuo. Legge un sito solo quando gli dai l'indirizzo."
+    }
+  ],
+  "programmi": [
+    {
+      "nome": "Chrome",
+      "serve": "serve per fotografare le bozze e controllare le pagine finite.",
+      "cerca": [
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "~/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+        "%ProgramFiles(x86)%\\Google\\Chrome\\Application\\chrome.exe",
+        "%LocalAppData%\\Google\\Chrome\\Application\\chrome.exe",
+        "google-chrome",
+        "google-chrome-stable",
+        "chromium",
+        "chromium-browser"
+      ]
+    },
+    {
+      "nome": "Node.js",
+      "serve": "serve ai controlli di Hallmark e di Unslop. Senza, le pagine si fanno lo stesso.",
+      "cerca": [
+        "node"
+      ]
     }
   ]
 }
