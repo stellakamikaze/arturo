@@ -13,6 +13,22 @@ modo di lavorare.
 
 ---
 
+## 2026-12-26 — Le cose da fare possono stare nel database che usi già
+
+**Cosa cambia**: se tieni già i tuoi lavori in Notion, Airtable, Trello o in un foglio, puoi dire ad Arturo "collega le mie
+cose da fare a Notion". Arturo legge come funziona quel servizio, ti mostra tre righe vere e ti chiede se sono le tue. Poi,
+col tuo sì, scrive una riga di prova, la cambia e la chiude. Solo se tutto riesce passa di là: da quel momento quando apri o
+chiudi un lavoro Arturo legge e scrive nella tua tabella. Se l'hai già descritta in "Nuovo progetto" di Volta, parte da lì.
+
+**Il principio**: uno strumento nuovo si adatta a quello che usi già, e si accende solo dopo averlo visto funzionare.
+
+**A chi serve**: a chi ha già una lista di lavori in un altro posto e non vuole tenerne due.
+
+**Da sapere**: la chiave del servizio la scrivi tu in una finestra a parte e resta nel portachiavi del computer, mai in chat.
+I titoli delle cose da fare vanno al servizio che scegli e, come ogni testo su cui lavora Arturo, a Claude. Se qualcosa non
+riesce restano su questo computer. Per tornare indietro: "scollega il database". La riga di prova la cancelli tu. I dettagli
+sui dati stanno in `docs/privacy.md`.
+
 ## 2026-12-26 — Dici una volta sola dove tieni le cose da fare
 
 **Cosa cambia**: chi usa Volta, la finestra di Arturo, al primo "Nuovo progetto" troverà una domanda: tieni le cose da fare
@@ -23,8 +39,8 @@ cose da fare inventate che mostrano come Arturo lo leggerebbe. La risposta vale 
 
 **A chi serve**: a chi comincia un progetto nuovo e si chiede dove finiscono le sue cose da fare.
 
-**Da sapere**: per ora Arturo ricorda la descrizione ma non si collega da solo al database: le cose da fare restano sul tuo
-computer. Per preparare l'esempio la descrizione va a Claude, quindi non scriverci password o chiavi. La domanda compare
+**Da sapere**: Arturo ricorda la descrizione, ma le cose da fare restano sul tuo computer finché non gli chiedi di collegare
+il database (la voce qui sopra). Per preparare l'esempio la descrizione va a Claude, quindi non scriverci password o chiavi. La domanda compare
 quando anche Volta è aggiornata.
 
 ## 2026-12-26 — Arturo non si ferma più quando legge dati da un'app del tuo computer

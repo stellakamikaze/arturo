@@ -264,7 +264,8 @@ def chiave(nome: str) -> int:
         comando = ["security", "add-generic-password", "-U", "-a", "arturo", "-s", voce, "-w"]
     else:
         comando = ["secret-tool", "store", "--label", f"Arturo: {nome}", "servizio", voce]
-    print(f"Incolla la chiave di {nome} e premi Invio. Mentre la incolli non si vede niente: è normale.")
+    volte = " Il Mac te la chiede due volte: incollala di nuovo." if sys.platform == "darwin" else ""
+    print(f"Incolla la chiave di {nome} e premi Invio. Mentre la incolli non si vede niente: è normale.{volte}")
     try:
         esito = subprocess.run(comando).returncode
     except OSError as e:

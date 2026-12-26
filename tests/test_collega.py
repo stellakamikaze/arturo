@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CL01-CL13: collegare i todo a un database della persona (bin/collega.py, bin/fonte_ponte.py, #6982).
+"""CL01-CL14: collegare i todo a un database della persona (bin/collega.py, bin/fonte_ponte.py, #6982).
 
 Il database è un foglio finto su HTTP, con la sua chiave; la casa è finta. CL01 un foglio si collega dall'inizio alla fine:
 prova, collaudo, accensione, poi si legge, si aggiunge, si cambia e si chiude con `arturo todo`, e il foglio lo vede. CL02 con
@@ -11,6 +11,7 @@ CL07 porta copia i todo aperti coi loro numeri e i legami, una volta sola, e un 
 spariti insieme non si scartano subito, uno solo sì. CL09 valori ignoti e righe vuote sono avvisi, non cadute. CL10 un programma
 intero (--comando) passa lo stesso collaudo, e uno fuori contratto no. CL11 spegni riporta i todo del computer. CL12 sei todo
 aggiunti insieme sono sei righe con sei numeri. CL13 il contesto di /inizio e il catalogo leggono dal database.
+CL14 l'adattatore d'esempio della guida shared/collega-database.md collega il foglio così com'è, e i comandi che nomina ci sono.
 
 --avvelena rompe il codice nel punto sorvegliato: il caso deve diventare rosso col suo codice.
 """
@@ -20,6 +21,7 @@ import argparse
 import http.server
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -397,8 +399,25 @@ def cl13(c: Casa) -> None:
     assert "I todo stanno in: Foglio" in dove, f"collega non dice dove sono: {dove}"
 
 
-TESTS = {f"CL{i:02d}": f for i, f in enumerate((cl01, cl02, cl03, cl04, cl05, cl06, cl07, cl08, cl09, cl10, cl11, cl12, cl13), 1)}
-# caso -> (file, riga giusta, riga rotta): la copia rotta deve far rosso proprio quel caso
+def cl14(c: Casa) -> None:
+    guida = (c.repo / "shared" / "collega-database.md").read_text(encoding="utf-8")
+    esempi = re.findall(r"```python\n(.*?)```", guida, re.S)
+    assert len(esempi) == 1 and esempi[0].count('"https://esempio.it/righe"') == 1, f"la guida ha {len(esempi)} adattatori d'esempio"
+    f = c.cl / "personale" / "fonti" / "dalla_guida.py"
+    f.write_text(esempi[0].replace("https://esempio.it/righe", c.foglio.base), encoding="utf-8")
+    assert "Letti 3 todo aperti" in c.arturo("collega", "prova", str(f)), "l'esempio della guida non legge"
+    c.collegato(str(f))
+    c.todo("aggiungi", "Chiamare la tipografia", "--progetto", "studio-rossi")
+    assert c.foglio.di("Chiamare la tipografia").get("Cliente") == "Studio Rossi", "l'esempio della guida non scrive"
+    nominati = set(re.findall(r"arturo'? collega ([a-z]+)", guida))
+    c.arturo("collega", "--help")
+    ammessi = set(re.findall(r"arturo collega ([a-z]+)", c.fuori + c.errore))
+    assert {"chiave", "prova", "collauda", "accendi", "porta", "spegni"} <= nominati <= ammessi, \
+        f"la guida nomina {sorted(nominati)}, il programma ha {sorted(ammessi)}"
+
+
+TESTS = {f"CL{i:02d}": f for i, f in enumerate((cl01, cl02, cl03, cl04, cl05, cl06, cl07, cl08, cl09, cl10, cl11, cl12, cl13, cl14), 1)}
+# caso -> (file, in bin/ se non dice la cartella, riga giusta, riga rotta): la copia rotta deve far rosso proprio quel caso
 VELENI = {
     "CL01": ("fonte_ponte.py", "        if verbo not in LEGGONO:\n", "        if False:\n"),
     "CL02": ("fonte_ponte.py", '        testo = testo.replace(s, "[chiave]")\n', "        pass\n"),
@@ -414,6 +433,7 @@ VELENI = {
     "CL11": ("collega.py", '    os.replace(str(file), str(file.with_name(file.name + ".spento")))\n', "    return 0\n"),
     "CL12": ("fonte_ponte.py", "    with Blocco(copia.eventi):\n", "    with contextlib.nullcontext():\n"),
     "CL13": ("fonte_ponte.py", "    ts.percorso_stati = lambda file=None: stati\n", ""),
+    "CL14": ("shared/collega-database.md", '"titolo": "Cosa"', '"titolo": "Titolo"'),
 }
 
 
@@ -435,9 +455,9 @@ def avvelena(repo: Path, nome: str) -> str:
     file, giusta, rotta = VELENI[nome]
     with tempfile.TemporaryDirectory(prefix="arturo-cl-veleno-") as tmp:
         copia = Path(tmp) / "arturo"
-        for parte in ("bin", "hooks"):
+        for parte in ("bin", "hooks", "shared"):
             shutil.copytree(str(repo / parte), str(copia / parte), ignore=shutil.ignore_patterns("__pycache__", "*.local"))
-        f = copia / "bin" / file
+        f = copia / (file if "/" in file else f"bin/{file}")
         testo = f.read_text(encoding="utf-8")
         if testo.count(giusta) != 1:
             return f"il veleno di {nome} non si attacca: {testo.count(giusta)} volte in {file}"
