@@ -392,6 +392,8 @@ BANCHI=(
   test_sync_transito.py
   # Un processo per evento: hooks/hub.py lancia insieme gli hook Python e ne fonde le uscite (23/11/2026, #6492).
   test_hub.py
+  # Le guardie con gli eventi di Codex: tools/codex/codex.py (21/12/2026, #7703).
+  test_codex.py
   # cmp o diff con un download non sono un'esecuzione (30/11/2026, segnalazione n. 114, #6939).
   test_guardia_confronto_download_2026_11_30.py
   # Virgolette annidate in "$( )": un JSON letto da localhost passa, curl | bash no (26/12/2026, segnalazione n. 167).
@@ -468,7 +470,7 @@ IN_FILA=(
 
 # Il minimo dichiarato è Python 3.8: la CLI e la pagina girano anche con quello. I banchi
 # lanciano la CLI con l'interprete che li esegue (sys.executable).
-PY38_BANCHI=(test_autoaggiorna.py test_aggiorna_firmato.py test_review_struttura.py test_todo.py test_web.py test_segnala.py test_domande.py test_telemetria.py test_deriva.py test_deriva_allineata.py test_personale.py test_memoria.py test_fine_inizio.py test_script.py test_guardie_unite.py test_heredoc.py test_heredoc_confini.py test_diagnosi.py test_hook_utf8.py test_scheda.py test_schede_mac_2026_10_29.py test_ritratto_2026_11_01.py test_setup_ritratto_2026_11_01.py test_telemetria_fase2_2026_11_03.py test_amend_2026_11_03.py test_sportello_2026_11_04.py test_contatto_2026_11_10.py test_bash32_2026_11_10.py test_progetti_memoria_2026_11_11.py test_rinomina_2026_11_19.py test_unisci_2026_11_20.py test_elimina_nuovo_2026_11_22.py test_injection_scanner.py test_scheda_file.py test_carta_sessione.py test_continua.py test_storico_2026_11_15.py test_intervista_2026_11_15.py test_fascicolo_2026_11_15.py test_spazi_2026_11_16.py test_correzioni_ripetute.py test_scoperta_forme_2026_11_16.py test_ripartenza_2026_11_17.py test_telemetria_log_dimentica_2026_11_20.py test_fine_gia_chiusa.py test_fine_avvisi.py test_note_finestra.py test_browser.py test_permessi.py test_aggiunte.py test_orsa.py test_guardia_persona.py test_cartelle_progetti.py test_avvisi.py test_cerca_sessioni.py test_fatti_note.py test_versioni.py test_todo_proposte.py test_kit.py)
+PY38_BANCHI=(test_autoaggiorna.py test_aggiorna_firmato.py test_review_struttura.py test_todo.py test_web.py test_segnala.py test_domande.py test_telemetria.py test_deriva.py test_deriva_allineata.py test_personale.py test_memoria.py test_fine_inizio.py test_script.py test_guardie_unite.py test_heredoc.py test_heredoc_confini.py test_diagnosi.py test_hook_utf8.py test_scheda.py test_schede_mac_2026_10_29.py test_ritratto_2026_11_01.py test_setup_ritratto_2026_11_01.py test_telemetria_fase2_2026_11_03.py test_amend_2026_11_03.py test_sportello_2026_11_04.py test_contatto_2026_11_10.py test_bash32_2026_11_10.py test_progetti_memoria_2026_11_11.py test_rinomina_2026_11_19.py test_unisci_2026_11_20.py test_elimina_nuovo_2026_11_22.py test_injection_scanner.py test_scheda_file.py test_carta_sessione.py test_continua.py test_storico_2026_11_15.py test_intervista_2026_11_15.py test_fascicolo_2026_11_15.py test_spazi_2026_11_16.py test_correzioni_ripetute.py test_scoperta_forme_2026_11_16.py test_ripartenza_2026_11_17.py test_telemetria_log_dimentica_2026_11_20.py test_fine_gia_chiusa.py test_fine_avvisi.py test_note_finestra.py test_browser.py test_permessi.py test_aggiunte.py test_orsa.py test_guardia_persona.py test_cartelle_progetti.py test_avvisi.py test_cerca_sessioni.py test_fatti_note.py test_versioni.py test_todo_proposte.py test_kit.py test_codex.py)
 if [[ -z "$PY38" && -n "$RILASCIO" ]]; then
   # Un rilascio prova il minimo dichiarato: senza 3.8 i suoi banchi salterebbero in silenzio (review del
   # 7/11/2026, finding 91).
@@ -782,6 +784,8 @@ BASELINE=(
   "test_sync_transito.py 88a5f8d"
   # hooks/hub.py (23/11/2026, #6492): senza hub rossi tutti e nove. 9cbb926, il dev prima.
   "test_hub.py 9cbb926"
+  # tools/codex/codex.py (21/12/2026, #7703): senza, rossi tutti. 24cdae0, il dev prima.
+  "test_codex.py 24cdae0"
   # Le shell orfane chiuse all'avvio (24/11/2026): senza bin/shell-orfane.py rossi tutti e cinque. 9d460bb, il dev prima.
   "test_shell_orfane.py 9d460bb"
   # Il dispatcher in Python dentro hub (23/11/2026, #6492): su hub senza dispatcher rossi tutti e sette. bcb3907, il ramo prima.
@@ -853,6 +857,7 @@ BASELINE=(
 # La rotazione della sessione (3/11/2026): ogni copia rotta (retention col fine leggero, segno, marca
 # non tagliata, riga sempre accesa, marca prima di " -- ") fa rosso il caso RT che la sorveglia.
 VELENI=(
+  test_codex.py
   # arturo kit (26/12/2026, #7883): ogni rottura di kit.py fa rosso il suo caso KT.
   test_kit.py
   test_memoria.py
