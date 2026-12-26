@@ -142,6 +142,16 @@ Se prima di Arturo usavi Claude, ChatGPT o Gemini nel browser o nell'app, `/setu
 - **Come lo usi e come lo togli.** `/inizio` e la memoria lo usano per ritrovare i tuoi lavori. La Scoperta lo usa per proporti una sintesi o una pagina su un lavoro che torna da mesi: legge titoli, temi, date e numero di conversazioni dell'indice, sul tuo computer e senza rete. `arturo storico mostra` ti fa vedere cosa contiene, `arturo storico togli <lavoro>` toglie un lavoro solo, `arturo storico cancella` lo cancella tutto. La cancellazione non tocca gli allegati copiati nei progetti, l'esportazione, la cronologia di `/setup`, che se ne va da sola dopo 90 giorni, e le note che la memoria ha preso su quei lavori, che togli dalla memoria. Come si lanciano i comandi: [I tuoi diritti](#i-tuoi-diritti).
 - **Cosa esce in telemetria.** Solo il passaggio per la fase, `setup fase:2a`. I comandi `arturo storico` non mandano eventi. Mai conteggi, titoli, temi o nomi di file.
 
+## I todo in un database che usi già
+
+Vale solo se chiedi tu di collegare le tue cose da fare a un altro strumento (Notion, Airtable, Trello, un foglio).
+
+- **Dove vanno.** Al servizio che scegli, col tuo account: titolo, progetto, scadenza e stato, più le note se il collegamento le prevede. Lì valgono le regole di quel servizio. A Claude arrivano le righe che Arturo legge, come ogni testo su cui lavora. A chi mantiene Arturo non arriva il contenuto delle righe, né il nome dello strumento.
+- **Quando.** La prima lettura non scrive niente. La riga di prova e la copia dei todo che hai già partono solo dopo due sì separati.
+- **La chiave.** La scrivi tu in una finestra a parte. Resta nel portachiavi del tuo computer: non entra in chat, nei file di Arturo o in un messaggio d'errore.
+- **Cosa resta sul computer.** Una copia delle righe in `~/.claude/data/todo/fonti/`, coi numeri dei todo e ciò che il tuo strumento non ha. L'archivio di prima resta com'era.
+- **Come lo spegni.** Con `arturo collega spegni`: i todo tornano quelli di questo computer. Ciò che è già nel database lo cancelli lì. La chiave la annulli nel servizio, e la voce `arturo-fonte-<nome>` la togli dal portachiavi.
+
 ## Il salvataggio di una sessione chiusa senza /fine
 
 - **Cosa legge.** Quando chiudi una sessione senza `/fine`, uno script sul tuo computer legge quella conversazione. Non usa un modello e non va in rete. Dal 16/12/2026 lo stesso script parte anche quando apri Claude, per le conversazioni degli ultimi 7 giorni interrotte da uno spegnimento del computer. Per non rileggere una conversazione lascia un file vuoto col suo id in `~/.claude/cache/salvate/`, che toglie dopo 8 giorni.

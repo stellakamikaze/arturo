@@ -10,8 +10,8 @@ scrive, in ~/.claude/data/todo/dove.json, accanto ai todo.
   - fonte: il nome della fonte esterna già collegata (docs/fonte-task.md), dalla riga `nome = …` di fonte-task.local;
     senza quella riga "il tuo database". Con una fonte collegata la scelta è già fatta: scrivere esce 2.
   - scelta: "computer", "database" o null se la persona non ha ancora risposto.
-  - "database" ricorda la descrizione e i campi che la persona ha approvato su un esempio inventato. Non collega niente:
-    finché non c'è una fonte, i task restano nell'archivio di Arturo.
+  - "database" ricorda la descrizione e i campi che la persona ha approvato su un esempio inventato. A collegarlo è
+    `arturo collega` (#6982): finché non c'è una fonte, i task restano nell'archivio di Arturo.
   - una descrizione con dentro una password o una chiave non si salva: il file entra nelle copie di ~/.claude.
 
 Uscita --json: {versione, fonte, scelta, strumento, descrizione, campi, quando}. Un rifiuto: {fatto: false, rifiuto, codice}.
