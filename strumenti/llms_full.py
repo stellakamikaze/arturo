@@ -140,7 +140,7 @@ class Testo(HTMLParser):
                 self.righe.extend(piene)
             return
         # Un'etichetta in <span> attaccata alla frase dopo ("Il lavoro che torna" + "Dalla trascrizione...").
-        if self.dopo_span and data[:1].isupper() and self.riga[-1:].isalpha():
+        if self.dopo_span and data[:1].isupper() and self.riga[-1:].isalnum():
             self.riga += ". "
         self.dopo_span = False
         self.riga += re.sub(r"\s+", " ", data)
