@@ -1,7 +1,7 @@
 ---
 description: >-
-  Chiude la sessione: file, commit, handoff coi todo e memoria. Anche su "basta per
-  oggi", "per oggi ho finito"; NON se "basta" parla di un lavoro. Con --rotazione è il fine leggero dopo l'avviso CONTEXT WARNING,
+  Chiude la sessione: commit, handoff coi todo e memoria. Anche su "basta per
+  oggi", "per oggi ho finito"; NON per un lavoro solo. Con --rotazione è il fine leggero a passo chiuso dopo l'avviso CONTEXT WARNING,
   poi il tool ruota.
 argument-hint: "[--full] [salva] [--rotazione] [--forza] [note opzionali]"
 ruolo: chiudere la sessione o un compito con commit, handoff e todo

@@ -16,7 +16,7 @@ nome vale la cartella in cui sei. `--tutti` aggiorna anche tutti i progetti, e s
 progetto dell'handoff più recente, e di' quale hai aperto nella prima riga della ripartenza:
 
 ```bash
-ls "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/data/handoffs/*/HANDOFF_*.md 2>/dev/null | grep -v '/senza-progetto/' | awk -F/ '{print $NF, $0}' | sort -r | head -3
+ls "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/data/handoffs/*/HANDOFF_*.md 2>/dev/null | grep -v '/senza-progetto/' | sed 's|.*/HANDOFF_\(.*\)|\1 &|' | sort -r | head -3
 ```
 
 Se l'elenco è vuoto non c'è niente da riprendere: dillo e chiedi su cosa vuole lavorare. Un compito nella frase va dopo " -- ".

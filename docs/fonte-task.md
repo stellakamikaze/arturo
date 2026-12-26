@@ -13,6 +13,7 @@ comando = python3 ~/.claude/personale/mia_fonte.py
 
 Da quel momento `arturo todo <argomenti>` lancia il tuo programma con gli stessi argomenti, senza shell,
 e restituisce la sua uscita e il suo codice. Nei percorsi usa le barre dritte (`/`), anche su Windows.
+Con una seconda riga, `nome = Notion`, Arturo e Volta chiamano il tuo strumento per nome: "I task vanno in: Notion".
 Il file è tuo: gli aggiornamenti di Arturo non lo toccano. Per tornare all'archivio di Arturo, toglilo.
 La pagina `arturo web` legge solo l'archivio di Arturo: con una fonte esterna non parte e rimanda a `/dafare`.
 Arturo lo cerca sempre lì, nella tua cartella di casa, anche se lanci Arturo da un'altra cartella: un banco con una casa di prova non trova la tua fonte e non scrive sul tuo strumento.
@@ -23,6 +24,13 @@ La cartella è quella di Claude Code: `CLAUDE_CONFIG_DIR` se l'hai impostata, al
 `ARTURO_HOME` e la cartella del codice di Arturo non contano. Se scrivi un file `fonte-task.local` accanto
 al codice, Arturo lo ignora. Il vecchio posto, `~/.claude/bin/fonte-task.local`, vale finché manca quello
 nuovo. Un file senza una riga `comando` vale come nessun file: i todo restano nell'archivio di Arturo.
+
+## La scelta fatta in Volta
+
+Al primo "Nuovo progetto" Volta chiede dove tieni le cose da fare, una volta sola per tutti i progetti. La risposta sta in
+`~/.claude/data/todo/dove.json` e si legge con `arturo progetti dove`. Se scegli un database che usi già, Arturo ricorda la
+descrizione e i campi che hai approvato su un esempio inventato, ma non collega niente: i todo restano sul tuo computer
+finché non c'è `fonte-task.local`. Con una fonte già collegata la domanda non compare.
 
 ## Cosa deve fare il tuo programma
 
