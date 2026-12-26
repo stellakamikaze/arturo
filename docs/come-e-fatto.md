@@ -43,9 +43,10 @@ il README e `strati.md` lo citano senza copiarlo.
 │    diagram-design ........ ◄── cathrynlavery/diagram-design (MIT)         │
 │    anatomy ............... ◄── wheresryan22/anatomy (MIT)                 │
 │                                                                           │
-│  consigliati, li installi dalla loro fonte:                               │
+│  li installi dalla loro fonte, i primi tre col kit visivo:                │
 │    Impeccable ............ ◄── pbakaus/impeccable (Apache-2.0)            │
 │    Hallmark .............. ◄── Nutlope/hallmark (MIT)                     │
+│    Unslop ................ ◄── heydamir/unslop (CC BY 4.0)                │
 │    scrape ................ ◄── D4Vinci/Scrapling (BSD-3)                  │
 └──────────────────────────────────┬────────────────────────────────────────┘
                                    │ hook, skill, comandi, permessi
@@ -78,8 +79,9 @@ computer stanno in [`memoria.md`](memoria.md).
 | italiano-semplificato | rende chiaro un testo tecnico | MIT | dentro Arturo | chi mantiene Arturo |
 | prompt-master | riscrive la tua richiesta prima del lavoro | MIT | dentro Arturo, riscritto | chi mantiene Arturo, a mano dall'origine |
 | mattpocock/skills | le domande a giri, le cose da delegare, la procedura guidata e la rispiegazione | MIT | dentro Arturo, riscritto in prompt-master, `/guidami`, lo stile Conciso e `shared/procedura-guidata.sh` | chi mantiene Arturo, a mano dall'origine |
-| Impeccable | design delle interfacce | Apache-2.0 | `/setup`, fase 8c ([`impeccable.md`](impeccable.md)) | `npx impeccable update` |
-| Hallmark | pagine nuove che non sembrano generate | MIT | `/setup`, fase 8c ([`hallmark.md`](hallmark.md)) | si reinstalla dalla fonte |
+| Impeccable | design delle interfacce | Apache-2.0 | kit visivo ([`kit.md`](kit.md)), anche da `/setup` | chi mantiene Arturo sceglie la versione, tu dici sì |
+| Hallmark | pagine nuove che non sembrano generate | MIT | kit visivo ([`kit.md`](kit.md)), anche da `/setup` | come Impeccable |
+| Unslop | toglie a una pagina l'aspetto generato | CC BY 4.0 | kit visivo ([`kit.md`](kit.md)), anche da `/setup` | come Impeccable |
 | diagram-design | diagrammi editoriali in HTML e SVG | MIT | nel plugin `arturo-grafica`, copiata com'è ([`diagram-design.md`](diagram-design.md)) | chi mantiene Arturo, con `bin/skill-origine.py` |
 | anatomy | figure isometriche che spiegano un sistema | MIT | nel plugin `arturo-grafica`, copiata com'è ([`diagram-design.md`](diagram-design.md)) | chi mantiene Arturo, con `bin/skill-origine.py` |
 | scrape | legge una pagina web senza browser | BSD-3 | `/setup`, facoltativo | `tools/scrapling/setup.sh` |

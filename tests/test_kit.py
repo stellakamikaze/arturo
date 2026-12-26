@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""KT01-KT18: `arturo kit`, gruppi di skill che si installano insieme (26/12/2026, #7883).
+"""KT01-KT19: `arturo kit`, gruppi di skill che si installano insieme (26/12/2026, #7883).
 
 Le origini sono due repository git finti in una cartella temporanea: niente rete, niente Cestino vero, niente `claude`.
 
@@ -26,6 +26,8 @@ KT16 il comando è in `arturo`: elenco, mostra coi dati che escono, nome sconosc
 KT17 l'avviso dell'avvio tace senza kit e a kit pari, e parla quando kit.json va avanti.
 KT18 un'altra sessione al lavoro: esce 1 senza toccare niente. E ogni kit.json vero ha https, commit intero, licenza,
      autore, cosa esce, e una skill d'ingresso col suo nome.
+KT19 il pacchetto del plugin porta i kit e il comando li trova lì; l'avvio chiede l'avviso solo a chi ha un kit, e il
+     comando `avviso` stampa la riga di KT17. Il metodo dice cosa fare a "installa il kit visivo".
 
 --avvelena rompe le regole su una copia dello script: ogni veleno deve uscire "KTnn ROSSO".
 """
@@ -473,7 +475,27 @@ def kt18(b):
         assert f"name: {k['ingresso']}\n" in testa, f"{f.parent.name}: la skill d'ingresso ha un altro nome"
 
 
-CASI = {f"KT{n:02}": globals()[f"kt{n:02}"] for n in range(1, 19)}
+
+def kt19(b):
+    assert b.bene("avviso") == "", "parla senza un kit"
+    b.bene("installa", "prova")
+    assert b.bene("avviso") == "", "parla a kit pari"
+    b.conf(due="due2")
+    assert "arturo kit aggiorna prova" in b.bene("avviso") and b("avviso", "x")[0] == 2
+    avvio = (RADICE / "hooks/session-start.sh").read_text(encoding="utf-8")
+    blocco = avvio.split('/data/arturo-kit.json" ]', 1)
+    assert len(blocco) == 2 and '"$ARTURO_CODICE/bin/kit.py" avviso' in blocco[1].split("\nfi", 1)[0], "l'avvio non chiede l'avviso"
+    assert "arturo kit mostra visivo" in (RADICE / "shared/metodo.md").read_text(encoding="utf-8"), "il metodo non dice del kit"
+    pacchetto, env = b.base / "pacchetto", dict(os.environ, PYTHONIOENCODING="utf-8", ARTURO_TELEMETRIA="0")
+    for a in ([RADICE / "bin/impacchetta.py", "--uscita", pacchetto], [pacchetto / "bin/arturo", "kit", "mostra", "visivo"]):
+        r = subprocess.run([sys.executable, *map(str, a)], capture_output=True, text=True, encoding="utf-8", env=env,
+                           stdin=subprocess.DEVNULL)
+        assert r.returncode == 0, f"{a[0].name}: {r.stdout[-300:]}{r.stderr[-300:]}"
+    for f in (p for p in (RADICE / "kit").rglob("*") if p.is_file() and "__pycache__" not in p.parts and p.name != ".DS_Store"):
+        assert (pacchetto / f.relative_to(RADICE)).is_file(), f"nel pacchetto manca {f.relative_to(RADICE)}"
+
+
+CASI = {f"KT{n:02}": globals()[f"kt{n:02}"] for n in range(1, 20)}
 VELENI = [
     ("KT01", 'if any(fnmatch.fnmatch(rel, f) for f in skill.get("fuori", ())):', "if False:"),
     ("KT01", 'if p.startswith(base + "/"):', "if p.startswith(base):"),
@@ -497,6 +519,7 @@ VELENI = [
     ("KT15", "return esito if esito in (3, 4) else 0", "return 0"),
     ("KT17", 'return nome, hashlib.sha256(tutte.encode()).hexdigest()[:40], file', 'return nome, "x", file'),
     ("KT18", "if self.preso is None:", "if False:"),
+    ("KT19", "print(avviso(orsa), end=\"\")", "pass"),
 ]
 
 
@@ -546,6 +569,10 @@ def main():
             if "--avvelena" in sys.argv:
                 return avvelena(insieme, base, commit_)
             rossi = [r for r in insieme.map(prova, [(RADICE / FILE, base, commit_, c) for c in CASI]) if r]
+        if "--baseline-ref" in sys.argv:  # la controprova: senza bin/kit.py ogni caso è rosso
+            assert len(rossi) == len(CASI), f"baseline non discriminante: rossi {len(rossi)} su {len(CASI)}"
+            print(f"BASELINE_DISCRIMINANTE={','.join(CASI)}")
+            return 0
         print("\n".join(rossi) or f"kit: {len(CASI)}/{len(CASI)} casi verdi")
         return int(bool(rossi))
     finally:

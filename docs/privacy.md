@@ -94,7 +94,7 @@ Arturo li registra sul tuo computer mentre lavori e li manda al massimo ogni sei
 | `claude` | La versione di Claude Code | 15/10/2026 |
 | `durata` | Quanto è durata la sessione: meno di 5 minuti, fino a 30, fino a 2 ore, oltre | 3/11/2026 |
 | `turni` | Quanti messaggi hai scritto: 1, da 2 a 5, da 6 a 20, oltre 20 | 3/11/2026 |
-| `skill` | Il nome di una skill di Arturo usata nella sessione. Una skill tua conta come `altro` | 3/11/2026 |
+| `skill` | Il nome di una skill di Arturo usata nella sessione, compresa `visivo`, la guida del kit visivo (dal 26/12/2026). Una skill tua, o di un altro autore, conta come `altro` | 3/11/2026 |
 | `banchi` | Il nome di un banco di prova delle guardie che è fallito sul tuo computer | 3/11/2026 |
 | `memoria` | Una volta al giorno, se la memoria è accesa e quante note contiene: nessuna, fino a 10, fino a 50, fino a 200, oltre | 15/11/2026 |
 | `richiamo` | Quante note Arturo ha proposto in una sessione e quante ne ha aperte Claude, in fasce. Mai il nome o il testo di una nota | 15/11/2026 |

@@ -13,6 +13,23 @@ modo di lavorare.
 
 ---
 
+## 2026-12-26 — Scrivi "installa il kit visivo" e fai pagine, schemi e immagini
+
+**Cosa cambia**: gli strumenti di design c'erano già, ma andavano installati uno per uno con comandi da terminale, e poi
+toccava a te sapere quale usare. Ora sono un kit: scrivi "installa il kit visivo", leggi cosa arriva, dici sì. Da lì chiedi
+con parole tue, per esempio "mi serve una pagina per la festa del condominio" o "fammi uno schema di come funziona la
+caldaia". Arturo ti fa poche domande, ti mostra delle bozze quando c'è da scegliere e apre il risultato finito.
+
+**Il principio**: uno strumento serve se qualcuno ti accompagna dalla richiesta al risultato. Le versioni le controlla
+prima chi mantiene Arturo, e le nuove arrivano solo dopo un tuo sì.
+
+**A chi serve**: a chi ha bisogno di una pagina, uno schema o una figura e non sa da dove cominciare.
+
+**Da sapere**: il kit scarica gli strumenti dai siti dei loro autori. Prima del sì Arturo ti dice cosa esce dal computer,
+strumento per strumento. Foto e illustrazioni non le disegna: ti scrive la richiesta da incollare in un programma che le
+fa. Se avevi già uno di questi strumenti, resta il tuo. Per toglierlo scrivi "togli il kit visivo". Fra i dati d'uso, se li
+hai accettati, si aggiunge il nome `visivo`: i dettagli sono in `docs/privacy.md`.
+
 ## 2026-12-26 — Arturo ti chiede prima di aggiungere cose da fare che non hai chiesto
 
 **Cosa cambia**: a fine lavoro Arturo aggiungeva da solo ai tuoi todo anche idee sue, per esempio "rifare l'indice" o
@@ -1807,9 +1824,10 @@ Il disegno di `docs/come-e-fatto.md` le mette fra le parti copiate dentro Arturo
 │    diagram-design ........ ◄── cathrynlavery/diagram-design (MIT)         │
 │    anatomy ............... ◄── wheresryan22/anatomy (MIT)                 │
 │                                                                           │
-│  consigliati, li installi dalla loro fonte:                               │
+│  li installi dalla loro fonte, i primi tre col kit visivo:                │
 │    Impeccable ............ ◄── pbakaus/impeccable (Apache-2.0)            │
 │    Hallmark .............. ◄── Nutlope/hallmark (MIT)                     │
+│    Unslop ................ ◄── heydamir/unslop (CC BY 4.0)                │
 │    scrape ................ ◄── D4Vinci/Scrapling (BSD-3)                  │
 └──────────────────────────────────┬────────────────────────────────────────┘
                                    │ hook, skill, comandi, permessi

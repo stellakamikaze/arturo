@@ -535,10 +535,13 @@ def main(argv: list) -> int:
         print(__doc__)
         return 0
     azione, resto = (argv[0], argv[1:]) if argv else ("elenco", [])
-    if (azione not in ("elenco", "stato") or resto) and (azione not in ("mostra", "installa", "aggiorna", "togli") or len(resto) != 1):
+    if (azione not in ("elenco", "stato", "avviso") or resto) and (azione not in ("mostra", "installa", "aggiorna", "togli") or len(resto) != 1):
         print(__doc__.split("\n\n")[1], file=sys.stderr)
         return 2
     orsa = radice_orsa()
+    if azione == "avviso":  # lo chiama solo l'avvio
+        print(avviso(orsa), end="")
+        return 0
     try:
         if azione in ("elenco", "stato"):
             return elenco(orsa)

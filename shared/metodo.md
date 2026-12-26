@@ -44,4 +44,6 @@ Il costoso e l'irreversibile si frenano, il resto si fa senza chiedere.
 
 ## A richiesta
 
+Un kit è un gruppo di skill che Arturo installa insieme. A "installa il kit visivo", o a chi chiede quali kit ci sono, rispondi con `arturo kit` e `arturo kit mostra visivo`: di' cosa arriva e cosa esce dal computer, e dopo il sì lancia `arturo kit installa visivo`.
+
 Prima di questi lavori leggi la sezione che serve di `$ARTURO_CODICE/shared/metodo-casi.md`: codice e test, un errore da diagnosticare, un'interfaccia, un diagramma, una cattura dello schermo, uno script per un lavoro che torna, un testo per l'esterno, un ordine da dare a tabelle o elenchi, una scelta da chiedere su un elenco, la memoria o una sessione di prova.

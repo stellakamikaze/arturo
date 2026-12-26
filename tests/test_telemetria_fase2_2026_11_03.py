@@ -102,6 +102,8 @@ def _elenco_js(repo: Path, nome: str):
 def test_ts01(repo: Path) -> None:
     # Tutte le cartelle di skills/, anche quelle dei mod senza SKILL.md (apri, dafare): lo stesso elenco della deriva.
     cartelle = {p.name for p in (repo / "skills").iterdir() if p.is_dir()}
+    # Le skill d'ingresso dei kit (26/12/2026, #7883) sono di Arturo, ma stanno in kit/.
+    cartelle |= {json.loads(read(k))["ingresso"] for k in repo.glob("kit/*/kit.json")}
     client, server = _elenco_py(repo, "SKILL"), _elenco_js(repo, "SKILL")
     assert client == cartelle, f"TS01 SKILL di bin/telemetria.py non coincide con skills/: {client} != {sorted(cartelle)}"
     assert server == cartelle, f"TS01 SKILL di server/logica.js non coincide con skills/: {server} != {sorted(cartelle)}"

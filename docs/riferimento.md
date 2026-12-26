@@ -16,7 +16,9 @@ output-styles/       Lo stile di scrittura Conciso, quello di partenza (lo stile
 workflows/           I workflow salvati per il tool Workflow: revisione a più agenti e correzione dei rilievi
 docs/principi/       Il curriculum: i principi spiegati in semplice
 docs/onboarding/     Guide di setup guidato (/inizio gws)
-docs/impeccable.md   Come installare Impeccable (design delle interfacce) dall'upstream
+kit/                 I kit: gruppi di skill che si installano insieme (arturo kit)
+docs/kit.md          Il kit visivo, i comandi di arturo kit e come si fa un kit nuovo
+docs/impeccable.md   Impeccable (design delle interfacce): cosa fa e come si installa
 docs/hallmark.md     Come installare Hallmark (pagine nuove) dall'upstream, e come lavora con Impeccable
 shared/regole-interfaccia.md Le regole di interfaccia che Impeccable e Hallmark non coprono
 shared/libreria-visiva.md Strumenti, repository, catene e spunti per pagine, diagrammi, grafici e immagini
@@ -154,6 +156,8 @@ Subagent con un mestiere solo, richiamati a mano: `architecture-reviewer`, `bug-
 - **`monitor`** — smista quello che ti arriva. Al primo avvio ti mostra in parole le fonti che sa leggere per te (posta, todo, sessioni con Claude, memoria), ti dice cosa manca per collegare le altre, e tiene la tua scelta in `data/monitor/fonti.json`. Il giro quotidiano, che legge le fonti e scrive il report, arriva con il prossimo aggiornamento. Come si aggiunge una fonte tua: `docs/monitor-ponti.md`. Impara dalle tue correzioni con `arturo monitor impara`; come adattarlo al tuo lavoro: `docs/monitor-adattare.md`.
 
 **Le correzioni (`arturo correzione`).** Non è una skill: è un comando della CLI, e Claude lo usa da solo. Quando correggi Claude (un errore, un modo di fare, una parola), Claude scrive la regola in una riga con `arturo correzione aggiungi`. Da lì la correzione torna davanti a lui a ogni messaggio, dopo una compattazione e nei subagenti, fino alla fine della sessione: non devi ripeterla. `arturo correzione elenco` le mostra, `togli N` ne toglie una. Restano sul tuo computer, un file per sessione in `data/correzioni/`, e si cancellano dopo 14 giorni. Una correzione che vale sempre va nel `CLAUDE.md` con `/fine`. Se negli ultimi 14 giorni hai detto la stessa cosa in almeno 3 sessioni, anche con parole diverse, `/fine` ti propone la regola con le tue correzioni come prova, al massimo due volte a settimana. Una correzione fatta mentre è in uso una skill tua porta il nome della skill (`[skill: nome]`), e `/fine` propone di scriverla in quella skill. Se chiudi senza `/fine`, le correzioni restano nell'handoff automatico.
+
+**I kit (`arturo kit`).** Gruppi di skill che servono allo stesso lavoro e si installano insieme, con una guida che le mette in fila. Il primo è il kit visivo (pagine, schemi, figure, immagini): scrivi "installa il kit visivo", poi chiedi quello che ti serve o scrivi `/visivo`. Le skill di altri autori si scaricano dalla loro fonte a una versione fissata. Dettagli: [`kit.md`](kit.md).
 
 **Le tue guardie (`arturo guardia`).** Una regola scritta a volte non basta: dici di sì, e dopo una settimana ti tocca ripetere la stessa correzione. Allora `/fine` ti mostra la regola e la correzione venuta dopo, e propone una cosa sola: un testo più chiaro, oppure una guardia, se la regola si riconosce da un comando, dal percorso o dal testo di un file, o da una risposta. Puoi anche chiederla tu: "fammi una guardia sulle date". Una guardia nasce come avviso: Claude legge la regola nel momento giusto e si corregge, e niente si ferma. Blocca solo se lo chiedi tu, dopo averla vista lavorare. `arturo guardia` le elenca e dice quante volte sono scattate, `togli NOME` ne toglie una. Stanno in `personale/guardie.json`, e gli aggiornamenti non le toccano. Servono a far rispettare le tue abitudini: i pericoli li fermano le guardie di Arturo.
 
