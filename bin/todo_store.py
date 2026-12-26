@@ -1356,8 +1356,9 @@ def _voce_fonte(voce: str, file: Path | None = None) -> str:
 
 
 def comando_ponte(adattatore) -> list:
-    """Il comando che fa parlare un adattatore coi verbi di `arturo todo`."""
-    return [sys.executable, str(Path(os.path.realpath(__file__)).with_name("fonte_ponte.py")), str(adattatore)]
+    """Il comando che fa parlare un adattatore coi verbi di `arturo todo`. Il percorso esce sempre nella stessa forma: su
+    Windows fonte-task.local lo scrive con le barre dritte, e `accendi` lo confronta con quello del collaudo."""
+    return [sys.executable, str(Path(os.path.realpath(__file__)).with_name("fonte_ponte.py")), str(Path(adattatore))]
 
 
 def comando_fonte(file: Path | None = None) -> list | None:

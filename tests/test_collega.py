@@ -230,6 +230,11 @@ def cl03(c: Casa) -> None:
     c.arturo("collega", "accendi", c.file)
     c.arturo("collega", "accendi", c.file, rc=2)
     assert "c'è già una fonte" in c.errore, f"accende due volte: {c.errore}"
+    # Su Windows il file ha le barre dritte e il collaudo quelle rovesciate: qui la stessa differenza è una barra doppia.
+    forme = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); import todo_store as t\n"
+                            "from pathlib import Path\nprint(t.comando_ponte('a//b.py') == t.comando_ponte(Path('a//b.py')))",
+                            str(c.repo / "bin")], env=c.env(), capture_output=True, text=True, timeout=60)
+    assert forme.stdout.strip() == "True", f"lo stesso adattatore, scritto in due modi, dà due comandi: {forme.stdout}{forme.stderr[-300:]}"
 
 
 def cl04(c: Casa) -> None:
