@@ -28,8 +28,10 @@ l'errore esatto diventa un todo.
 
 **Todo**, tutti nella stessa chiamata Bash, uno per riga: `python3 "$ARTURO_CODICE/bin/arturo" todo aggiungi "verbo e oggetto" --chi io
 --priorita media --note "cosa serve per riprendere"`, `todo fatto ID`, `todo nota ID "testo"`, `todo stato "a che punto è, in
-una frase" --progetto PROGETTO`. Un passo di Claude piccolo e reversibile si fa e non diventa un todo. Più rilievi stanno in un solo
-todo, e i todo nuovi sono al massimo 3. Con exit 4 ce n'è già uno quasi uguale: aggiungi una nota a quello. Chi vale `tu`,
+una frase" --progetto PROGETTO`. È un todo solo ciò che la persona ha chiesto, o il resto di quel lavoro: al massimo 3 nuovi, più
+rilievi in uno. Il resto è una proposta: `todo proponi "verbo e oggetto" --note "perché serve" --genere
+controllo|miglioria|documento|pulizia|ricerca|contatto|altro`. Qui non la chiedi: esce al primo avvio con la persona. Un passo di Claude piccolo e reversibile si fa.
+Exit 4: c'è già, aggiungi una nota. Exit 5: lascia perdere. Chi vale `tu`,
 `decidi` o `io`, e non passa mai da tu a io o decidi senza un sì. Il todo di questa sessione non resta in corso, salvo se il
 giro nuovo continua quello.
 

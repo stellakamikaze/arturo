@@ -48,6 +48,13 @@ I verbi qui sotto sono facoltativi: se il tuo programma non li conosce, esce con
 | `chiudi --chiave <hash> [--motivo "<testo>"]` | chiude il todo aperto con quell'impronta | `Chiuso #<numero>`, oppure `Nessun todo aperto` con exit 0 |
 | `decisioni [--n 10] --json` | i todo della persona da decidere, scaduti prima | `{"data": "2026-12-15", "voci": [{"id": 12, "progetto": "sito", "motivo": "fermo", "ultima": "2026-10-20", "scadenza": "", "titolo": "…"}]}` |
 
+### Le proposte restano in Arturo
+
+Dal 26/12/2026 ciò che la persona non ha chiesto nasce come proposta, non come todo: `arturo todo proponi`, `proposte`,
+`accetta`, `rifiuta`, `generi`. Questi verbi non arrivano al tuo programma: Arturo tiene le proposte in
+`~/.claude/data/todo/proposte.jsonl` e ti manda solo quelle accettate, con `aggiungi "<titolo>" --progetto … --chi …` e,
+se c'è una nota, `nota <numero> "<testo>"`. Se il tuo programma non risponde, la proposta resta in attesa.
+
 ### Due regole per chi crea todo da solo
 
 Valgono per /monitor, per un ponte personale e per ogni script che chiama `aggiungi` senza una persona

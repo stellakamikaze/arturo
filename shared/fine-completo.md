@@ -13,14 +13,14 @@ mai scratchpad o `/tmp`:
 - **skill**: uno script nato mentre era in uso una skill della persona. Se serve di nuovo va in `~/.claude/skills/<nome>/`,
   con la sua riga in `## Attrezzi` del `SKILL.md`.
 
-Una bozza di email riceve un esito nell'handoff. Ferma con `TaskStop` le shell e i Monitor ancora accesi: un'attesa che
-deve continuare è un todo con la data o un job di `bgjob.sh`.
+Una bozza di email riceve un esito nell'handoff. Ferma con `TaskStop` shell e Monitor accesi: un'attesa lunga è un todo
+con la data o un job di `bgjob.sh`.
 
 ## FASE 2 · Commit del progetto
 
 - **Validate.** VERDE: commit. Con ROSSO o INCONCLUSIVO sul codice, il codice toccato resta fuori e l'errore esatto diventa
-  un todo: non correggerlo qui. I casi stanno in `$ARTURO_CODICE/shared/validation-gate.md` (mode=quick).
-- **Completezza.** L'agente `structural-completeness-reviewer` serve solo a un refactoring, a una rimozione o a codice in
+  un todo. I casi: `$ARTURO_CODICE/shared/validation-gate.md` (mode=quick).
+- **Completezza.** `structural-completeness-reviewer` solo per un refactoring, una rimozione o codice in
   oltre 5 file. I gap: un solo todo.
 - **Commit per pathspec**, in una riga: `git add -- <file> && git commit -m "<messaggio>" -- <file> && git show --stat
   --oneline HEAD`. Mai `git add .` o `-A`, mai `.env`, credenziali o file temporanei, niente riga Co-Authored-By.
@@ -30,17 +30,18 @@ deve continuare è un todo con la data o un job di `bgjob.sh`.
 
 ## FASE 3 · Todo e handoff
 
-**Todo.** Cosa resta, cosa è fallito, quali vecchi chiudere. Una riga per item, tutte nella stessa chiamata Bash:
+**Todo.** Cosa resta, cosa è fallito, quali chiudere, in una chiamata Bash:
 
 ```bash
-python3 "$ARTURO_CODICE/bin/arturo" todo aggiungi "verbo e oggetto" --chi io --priorita media --note "cosa serve per riprendere"
-python3 "$ARTURO_CODICE/bin/arturo" todo fatto ID       # anche: ferma ID "motivo" · nota ID "testo" · modifica ID --chi tu
-python3 "$ARTURO_CODICE/bin/arturo" todo aggiungi "passo dopo" --dopo ID
+python3 "$ARTURO_CODICE/bin/arturo" todo aggiungi "verbo e oggetto" --chi io --priorita media --note "cosa serve per riprendere"  # o --dopo ID
+python3 "$ARTURO_CODICE/bin/arturo" todo fatto ID  # anche: ferma ID "motivo" · nota ID "testo" · modifica ID --chi tu
+python3 "$ARTURO_CODICE/bin/arturo" todo proponi "verbo e oggetto" --genere miglioria --note "perché"
 python3 "$ARTURO_CODICE/bin/arturo" todo stato "a che punto è, in una frase" --progetto PROGETTO
 ```
 
-- Un passo tuo piccolo e reversibile si fa e non diventa un todo. Più rilievi stanno in uno solo, con l'elenco intero nelle
-  note. Al massimo 3 todo nuovi. Con exit 4 ce n'è già uno quasi uguale: aggiungi una nota a quello.
+- È un todo solo ciò che la persona ha chiesto, o il resto di quel lavoro: al massimo 3 nuovi, più rilievi in uno con l'elenco
+  nelle note. Il resto si propone (controllo, miglioria, documento, pulizia, ricerca, contatto, altro) e la chiusura lo
+  chiede. Un passo tuo piccolo e reversibile si fa. Exit 4: c'è già, aggiungi una nota. 5: lascia perdere.
 - Chi vale `tu`, `decidi` o `io`, e non passa mai da tu a io o decidi senza un sì. Il todo di questa sessione non resta in
   corso. Gli altri casi: `$ARTURO_CODICE/shared/fine-handoff.md`.
 
@@ -64,7 +65,7 @@ Prossimo passo: <una azione col gesto che serve: "mi dici quale account uso">
 ## In sospeso
 - <decisione rimandata o dubbio>
 ## Idee
-- <idea> → #ID | → memoria [[nome-della-nota]] | → scartata: <motivo>
+- <idea> → #ID o P4 | → memoria [[nome-della-nota]] | → scartata: <motivo>
 ```
 
 ## FASE 4 · Memoria
@@ -99,9 +100,8 @@ fare: correggi solo quello e rilancialo.
 Poche frasi complete: cosa è salvato e dove (oltre tre materiali, uno per riga), cosa resta da fare e a chi tocca, come si
 riprende.
 
-> Ho salvato il capitolo tre e la copertina nella cartella del libro, e i controlli non hanno trovato errori.
-> Resta da mandare la bozza all'editor: il testo è pronto in Gmail e l'invio tocca a te. Per riprendere
-> scrivi `/inizio libro`.
+> Ho salvato il capitolo tre nella cartella del libro. Resta da mandare la bozza all'editor: è pronta in Gmail e l'invio
+> tocca a te. Per riprendere scrivi `/inizio libro`.
 
 Commit, gate e sync restano nell'handoff. Un passo saltato o fallito si dice sempre, con l'effetto: "La copia online non è
 riuscita: due salvataggi restano solo su questo computer". Una segnalazione partita porta il suo numero e "se non la vuoi,

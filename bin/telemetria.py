@@ -84,7 +84,7 @@ EVENTI = {
     "segnalazione": re.compile(r"^(problema|proposta|integrazione)$"),
     # Da hooks/deriva.py: un `insieme:<n>` apre l'elenco corrente. Dei file solo la posizione
     # nel repository di Arturo, relativa e senza "..": è pubblica, non dice niente dei file della persona.
-    "deriva": re.compile(r"^(insieme:\d{1,3}|hook:[a-z0-9_.-]{1,60}|file:(?!.*\.\.)((agents|bin|commands|docs|firme|hooks|output-styles|server|shared"
+    "deriva": re.compile(r"^(insieme:\d{1,3}|hook:[a-z0-9_.-]{1,60}|file:(?!.*\.\.)((agents|bin|commands|docs|firme|hooks|kit|output-styles|server|shared"
                          r"|skills|tests|tools|workflows|\.github)/[A-Za-z0-9_./-]{1,70}|[A-Za-z0-9_.-]{1,40}))$"),
     "config": re.compile(r"^rotta-(settings|conflitto|rebase|hook)$"),
     # Dal 15/10/2026, per il miglioramento di Arturo. In coda: l'ordine è lo stesso del server (M09).
@@ -205,9 +205,9 @@ COMANDI = frozenset({"aggiorna", "creaskill", "diagnosi", "fine", "guidami", "in
                      "setup", "sparring", "voce"})
 # Le skill di Arturo, le uniche di cui parte il nome (3/11/2026, #4540). Una skill della persona o di un plugin
 # esce come `altro`, come un comando. Il banco TS01 (tests/test_telemetria_fase2_2026_11_03.py) controlla che
-# l'elenco coincida con skills/ del repository e con SKILL in server/logica.js.
+# l'elenco coincida con skills/ del repository, più le skill d'ingresso dei kit, e con SKILL in server/logica.js.
 SKILL = frozenset({"anatomy", "arturo", "concetti", "diagram-design", "dichiarazione", "humanizer",
-                   "italiano-semplificato", "monitor", "prompt-master", "revisione", "system-audit", "todo"})
+                   "italiano-semplificato", "monitor", "prompt-master", "revisione", "system-audit", "todo", "visivo"})
 # Un transcript più grande non si legge alla chiusura: la sessione esce senza durata, turni e skill.
 TRANSCRIPT_MASSIMO = 64 * 1024 * 1024
 # Le sessioni già contate da fine_sessione: una sessione ripresa con --resume e chiusa di nuovo non si conta due volte.

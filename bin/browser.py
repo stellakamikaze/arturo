@@ -56,6 +56,10 @@ def leggi() -> List[Dict[str, str]]:
 def scrivi(voci: List[Dict[str, str]]) -> None:
     f = file_mappa()
     f.parent.mkdir(parents=True, exist_ok=True)
+    # Col plugin la config è un repository della persona, col suo .gitignore: la cartella si esclude da sola.
+    ignora = f.parent / ".gitignore"
+    if not ignora.exists():
+        ignora.write_text("# La mappa dei profili di Chrome resta su questo computer.\n*\n", encoding="utf-8")
     scrivi_atomico(f, json.dumps({"profili": voci}, ensure_ascii=False, indent=2) + "\n")
     try:
         os.chmod(f, 0o600)

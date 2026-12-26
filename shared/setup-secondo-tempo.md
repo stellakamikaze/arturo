@@ -157,46 +157,20 @@ bash "$ARTURO_CODICE/tools/scrapling/setup.sh" --controlla
 
 ---
 
-## FASE 8c — Impeccable e Hallmark, per chi fa siti e pagine (opzionale)
+## FASE 8c — Il kit visivo, per chi fa pagine, schemi e immagini (opzionale)
 
 Fase da bozza.
 
-Chiedi: "Ti capita di fare siti, pagine o piccole app? Esiste una skill di design delle interfacce,
-Impeccable, di Paul Bakaus: con lei Claude lavora come un direttore di design e controlla da solo i
-difetti tipici. Arturo non la copia: la installo dall'autore, così ricevi le sue versioni nuove. Al
-primo uso scarica un suo programma di controllo. La installo?"
+Lancia `python3 "$ARTURO_CODICE/bin/arturo" kit mostra visivo`: dice cosa arriva, di chi è, cosa esce dal computer e cosa manca
+qui. Se risponde che è già installato, dillo e vai avanti. Poi chiedi: "Ti capita di fare siti, pagine, schemi o figure?
+C'è un kit: skill di design scelte e controllate, più una guida che ti porta dalla richiesta al risultato aperto. Lo
+installo?" Nella domanda di' in due righe cosa esce dal computer, con le parole del comando.
 
-Controlla prima se c'è già:
-
-```bash
-[ -f ~/.claude/skills/impeccable/SKILL.md ] && echo "impeccable già installata" || echo "impeccable non installata"
-```
-
-- Se è già installata, dillo e vai avanti.
-- Solo dopo il sì dell'utente, installala per tutti i progetti. I due flag saltano le domande
-  dell'installatore, che qui resterebbero senza risposta:
-
-  ```bash
-  npx --yes impeccable@4.8.0 install --providers=claude --scope=global
-  ```
-
-  Poi spiega: "È installata. Riapri Claude Code, e in un progetto scrivi `/impeccable init`: ti fa
-  qualche domanda sul progetto e la ricorda in `PRODUCT.md`." Dettagli e aggiornamento:
-  `$ARTURO_CODICE/docs/impeccable.md`.
-- Se l'utente dice no, o non fa interfacce, salta tutta la fase: si installa anche più tardi con
-  lo stesso comando.
-
-Se Impeccable c'è, proponi anche Hallmark, di Together AI, per le pagine nuove da zero (landing,
-sito vetrina): Impeccable guida e rifinisce, Hallmark costruisce. Controlla se c'è già:
-
-```bash
-[ -f ~/.claude/skills/hallmark/SKILL.md ] && echo "hallmark già installata" || echo "hallmark non installata"
-```
-
-- Solo dopo il sì installala, senza il suo hook di lint:
-  `npx --yes skills add nutlope/hallmark -g -a claude-code --copy -y`.
-- Con tutte e due installate, proponi la riga di "La regola per il tuo CLAUDE.md" in
-  `$ARTURO_CODICE/docs/hallmark.md`. Scrivila in fondo a `~/.claude/CLAUDE.md` solo dopo il sì: il file è dell'utente.
+- Solo dopo il sì: `python3 "$ARTURO_CODICE/bin/arturo" kit installa visivo`. Dura meno di un minuto. Se una skill con lo stesso
+  nome c'era già resta quella della persona, e il comando lo dice.
+- Poi spiega: "È installato. Riapri Claude Code e chiedi quello che ti serve, per esempio: mi serve una pagina per la festa
+  del condominio. Oppure scrivi `/visivo`." Dettagli: `$ARTURO_CODICE/docs/kit.md`.
+- Con un no, o se la persona non fa cose da guardare, salta la fase: più tardi basta scrivere "installa il kit visivo".
 
 ---
 

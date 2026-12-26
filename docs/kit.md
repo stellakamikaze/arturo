@@ -1,0 +1,51 @@
+# I kit: skill che si installano insieme
+
+Un kit è un gruppo di skill che servono allo stesso lavoro, con una guida che le mette in fila. Lo installi con una frase,
+"installa il kit visivo", e dopo un sì trovi tutto pronto. Oggi ce n'è uno.
+
+## Il kit visivo
+
+Serve a chi fa pagine, siti, schemi, figure e immagini. Dopo l'installazione chiedi quello che ti serve con parole tue ("mi
+serve una pagina per la festa del condominio", "fammi uno schema di come funziona la caldaia") oppure scrivi `/visivo`.
+
+| Pezzo | A cosa serve | Autore | Licenza |
+|---|---|---|---|
+| `/visivo` | capisce cosa ti serve, fa poche domande e segue uno di quattro percorsi: pagina nuova, pagina da sistemare, schema o figura, immagine | Arturo | MIT |
+| [Impeccable](https://github.com/pbakaus/impeccable) | guida, rifinisce e controlla una pagina ([`impeccable.md`](impeccable.md)) | Paul Bakaus | Apache-2.0 |
+| [Hallmark](https://github.com/Nutlope/hallmark) | costruisce le pagine nuove ([`hallmark.md`](hallmark.md)) | Together AI | MIT |
+| [Unslop](https://github.com/heydamir/unslop) | toglie a una pagina l'aspetto generato | Damir Sokolovsky | CC BY 4.0 |
+| `diagram-design` e `anatomy` | schemi, grafici e figure ([`diagram-design.md`](diagram-design.md)) | Cathryn Lavery, Ryan | MIT |
+
+Foto e illustrazioni Claude non le disegna: ti scrive la richiesta da incollare in un programma che le fa.
+
+## I comandi
+
+Li lancia Claude quando glielo chiedi. Se vuoi farlo tu, dal terminale:
+
+```bash
+arturo kit                   # i kit e il loro stato
+arturo kit mostra visivo     # cosa arriva, da chi, cosa esce dal computer e cosa manca
+arturo kit installa visivo   # lo installa, o completa un'installazione rimasta a metà
+arturo kit aggiorna visivo   # porta le skill alle versioni scelte da questo Arturo
+arturo kit togli visivo      # lo manda nel Cestino
+```
+
+Serve git. Per fotografare e controllare le pagine serve Chrome, e per alcuni controlli Node.js: `mostra` dice cosa manca.
+
+## Da sapere
+
+- **Le versioni sono fissate.** Ogni skill si scarica dal suo autore alla versione che chi mantiene Arturo ha letto, scritta
+  in `kit/visivo/kit.json`. Quando un Arturo nuovo ne porta un'altra, te lo dice all'avvio e aspetta il tuo sì.
+- **Le tue cose restano.** Una skill con lo stesso nome che avevi già non si tocca. Un file che hai cambiato tu resta com'è,
+  sia quando aggiorni sia quando togli il kit.
+- **Tutto o niente.** Se la rete cade a metà non resta un kit incompleto.
+- **Nessun controllo automatico in più.** Il kit non scrive in `settings.json`. Accende il plugin `arturo-grafica`, se era
+  spento, e lo spegne solo se l'aveva acceso lui.
+- **Cosa esce dal computer** lo dice `mostra`, skill per skill. In breve: Impeccable scarica il suo motore da GitHub e chiede
+  al suo sito versioni e stili, senza mandare niente di tuo; ciò che scegli gli arriva solo se rispondi sì alla sua domanda.
+
+## Un kit nuovo, per chi mantiene Arturo
+
+Una cartella in `kit/<nome>/`, senza toccare il codice: `kit.json` con skill, indirizzo, commit intero, licenza, autore e cosa
+esce dal computer, e la skill d'ingresso (`SKILL.md`, coi suoi file). Per spostare una versione si legge il codice nuovo
+della skill (rete, hook, permessi), poi si cambia `commit` e `versione`. Il banco è `tests/test_kit.py`.

@@ -59,6 +59,7 @@ import progetti as pg  # noqa: E402
 import rinomina as rn  # noqa: E402
 sys.path.insert(0, str(QUI.parent / "hooks"))
 import scheda_file as sf  # noqa: E402
+import todo_proposte as tp  # noqa: E402
 import todo_store as ts  # noqa: E402
 
 ATTESA_FONTE = 300  # secondi: la fonte sposta i task uno per uno
@@ -709,6 +710,7 @@ def unisci(perdente_nome: str, vincitore_nome: str, prova: bool = False, come_js
             fatto = esito_fonte(chiama_fonte(["unisci", perdente, vincitore, "--backup", str(backup / "fonte"),
                                               "--json"]), avvisi, perdente, dopo_copia=True)
             a["fonte"] = fatto
+        tp.sposta(perdente, vincitore)
     except BaseException as e:
         mancati = ripristina(backup, creati) + annulla_condivisi(fatti, perdente, vincitore, r)
         if (cx.handoff_dir() / "INDEX.md").exists():

@@ -78,7 +78,8 @@ SEGNI_SYNC = (("CONFLITTO", "Conflitto nella config"), ("copia di prova", "Confl
 SEGNI_CONTESTO = ((r"^\s*CONFLITTI DI MERGE", "Conflitti di merge"), (r"^\s*RAMI CON COMMIT", "Rami non riportati"),
                   (r"^\s*SALVATO IN AUTOMATICO", "Salvato in automatico"),
                   (r"^\s*FACCIO IO FERMI", "Todo di Claude fermi"), (r"^INTERVISTA\b", "Domanda dell'intervista"),
-                  (r"^SPAZIO\b", "Proposta di uno spazio"))
+                  (r"^SPAZIO\b", "Proposta di uno spazio"),
+                  (r"^PROPOSTE CHE ASPETTANO", "Proposte di todo"))
 
 
 def lancia(comando: list, cwd: Path | None = None, limite: float = 150, entrata: str | None = None,

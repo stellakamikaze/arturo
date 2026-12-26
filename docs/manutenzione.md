@@ -71,7 +71,9 @@ migrazioni e fa il deploy. Prima pubblicava la punta di `dev`: chi aveva un toke
 (`python3 tests/test_<cosa>.py --repo .`, e `--avvelena` se cambia il banco). Il giro `--toccati` lo fa la CI al push su
 `dev`, sui tre sistemi: rifarlo prima in locale costa fino a 20 minuti, e il lucchetto ferma le altre sessioni dello
 stesso computer. La CI si aspetta in background, mentre si lavora al passo dopo. Il giro completo serve solo al
-rilascio, e lo fa la CI ("gate rilascio").
+rilascio, e lo fa la CI ("gate rilascio"). La skill `verify` (`.claude/skills/verify/`, dal 25/12/2026) mette in fila questo
+giro per chi lavora con Claude: `banchi.py` sceglie i banchi dai file cambiati e li lancia con la HOME finta, `sessione_vera.py`
+apre una sessione vera col plugin del ramo. Sta fuori dal pacchetto: chi usa Arturo non la riceve.
 
 Una modifica è pronta per il rilascio quando passano tutte e quattro le cose:
 

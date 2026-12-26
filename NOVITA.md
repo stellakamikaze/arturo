@@ -13,6 +13,79 @@ modo di lavorare.
 
 ---
 
+## 2026-12-26 — Scrivi "installa il kit visivo" e fai pagine, schemi e immagini
+
+**Cosa cambia**: gli strumenti di design c'erano già, ma andavano installati uno per uno con comandi da terminale, e poi
+toccava a te sapere quale usare. Ora sono un kit: scrivi "installa il kit visivo", leggi cosa arriva, dici sì. Da lì chiedi
+con parole tue, per esempio "mi serve una pagina per la festa del condominio" o "fammi uno schema di come funziona la
+caldaia". Arturo ti fa poche domande, ti mostra delle bozze quando c'è da scegliere e apre il risultato finito.
+
+**Il principio**: uno strumento serve se qualcuno ti accompagna dalla richiesta al risultato. Le versioni le controlla
+prima chi mantiene Arturo, e le nuove arrivano solo dopo un tuo sì.
+
+**A chi serve**: a chi ha bisogno di una pagina, uno schema o una figura e non sa da dove cominciare.
+
+**Da sapere**: il kit scarica gli strumenti dai siti dei loro autori. Prima del sì Arturo ti dice cosa esce dal computer,
+strumento per strumento. Foto e illustrazioni non le disegna: ti scrive la richiesta da incollare in un programma che le
+fa. Se avevi già uno di questi strumenti, resta il tuo. Per toglierlo scrivi "togli il kit visivo". Fra i dati d'uso, se li
+hai accettati, si aggiunge il nome `visivo`: i dettagli sono in `docs/privacy.md`.
+
+## 2026-12-26 — Su Windows l'avviso di un aggiornamento sospetto non sparisce più da solo
+
+**Cosa cambia**: se un aggiornamento non ha la firma di chi mantiene Arturo, Arturo non lo installa e avvisa: "possibile
+compromissione". Su Windows, di rado, l'avviso poteva sparire al controllo dopo, e la barra in basso tornava a dire "si
+installa alla chiusura". Ora l'avviso resta finché la copia non torna in regola.
+
+**Il principio**: se Arturo non riesce a leggere un suo file non lo tratta come vuoto. Riprova, e se non ci riesce non ci
+scrive sopra.
+
+**A chi serve**: a chi usa Arturo su Windows, soprattutto con più sessioni aperte insieme.
+
+**Da sapere**: anche senza l'avviso, un aggiornamento senza firma valida non si installava: Arturo ricontrolla la firma
+ogni volta, prima di installare.
+
+## 2026-12-26 — Arturo ti chiede prima di aggiungere cose da fare che non hai chiesto
+
+**Cosa cambia**: a fine lavoro Arturo aggiungeva da solo ai tuoi todo anche idee sue, per esempio "rifare l'indice" o
+"controllare di nuovo le foto", e l'elenco cresceva. Ora nell'elenco entrano solo le cose che hai chiesto e ciò che resta di
+un lavoro chiesto. Le idee di Arturo diventano proposte: te le mostra tutte insieme quando apri o chiudi una sessione, e
+tu rispondi "tutte", con i numeri di quelle che vuoi, o "nessuna".
+
+**Il principio**: una lista di cose da fare serve se ci riconosci dentro le tue. Chi propone deve anche saper smettere
+(segnalazione n. 153).
+
+**A chi serve**: a chi apre l'elenco e ci trova decine di voci che non ricorda di aver chiesto.
+
+**Da sapere**: dopo tre no di fila allo stesso genere di proposta, per esempio le migliorie, Arturo smette di farne. Per
+riaverle basta dirglielo. Una cosa a cui hai detto no non torna per 90 giorni, e una proposta senza risposta sparisce dopo
+30. I todo che hai già restano come sono.
+
+## 2026-12-25 — Prima di eliminare un controllo automatico di GitHub, Claude chiede
+
+**Cosa cambia**: GitHub tiene per ogni controllo automatico di un progetto (Actions) una pagina con l'esito e i messaggi.
+Claude poteva eliminarla senza chiedere. Ora si ferma e aspetta il tuo sì. Guardare i controlli resta libero.
+
+**Il principio**: ciò che non si può recuperare si elimina solo con un sì. Con la pagina sparisce anche la prova di cosa
+non aveva funzionato.
+
+**A chi serve**: a chi usa Claude su un progetto con le automazioni di GitHub accese.
+
+**Da sapere**: vale per il comando `gh run delete`. Rilanciare un controllo chiedeva già conferma.
+
+## 2026-12-25 — Se chiedi un consiglio, Arturo ti spiega anche il perché
+
+**Cosa cambia**: alle domande Arturo rispondeva troppo in breve, perché usava lo stesso limite di righe dei messaggi di
+fine lavoro. Ora, se chiedi un consiglio o una spiegazione, trovi la risposta, il perché, un esempio preso dal tuo caso e
+che cosa gli farebbe cambiare idea. I messaggi di fine lavoro restano corti. In più, se chiedi "cos'è Volta?", Arturo te
+lo sa dire.
+
+**Il principio**: un lavoro finito si racconta in poche righe. Un consiglio serve solo se capisci da dove viene.
+
+**A chi serve**: a chi usa Arturo anche per ragionare su una scelta, non solo per far fare le cose.
+
+**Da sapere**: nella prova, su quattro domande e due modelli, le risposte si sono allungate del 40-50%. Se le vuoi più
+corte, scrivilo nella richiesta.
+
 ## 2026-12-25 — Le tue chat e le tue catture dello schermo restano chiuse
 
 **Cosa cambia**: se chiedi ad Arturo un elenco di file da buttare, guarda nome, data e peso, e non apre le immagini. Prima
@@ -1765,9 +1838,10 @@ Il disegno di `docs/come-e-fatto.md` le mette fra le parti copiate dentro Arturo
 │    diagram-design ........ ◄── cathrynlavery/diagram-design (MIT)         │
 │    anatomy ............... ◄── wheresryan22/anatomy (MIT)                 │
 │                                                                           │
-│  consigliati, li installi dalla loro fonte:                               │
+│  li installi dalla loro fonte, i primi tre col kit visivo:                │
 │    Impeccable ............ ◄── pbakaus/impeccable (Apache-2.0)            │
 │    Hallmark .............. ◄── Nutlope/hallmark (MIT)                     │
+│    Unslop ................ ◄── heydamir/unslop (CC BY 4.0)                │
 │    scrape ................ ◄── D4Vinci/Scrapling (BSD-3)                  │
 └──────────────────────────────────┬────────────────────────────────────────┘
                                    │ hook, skill, comandi, permessi

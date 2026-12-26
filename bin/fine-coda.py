@@ -114,7 +114,7 @@ RE_APRE = re.compile(r"^\+<<<<<<< ", re.M)
 RE_CHIUDE = re.compile(r"^\+>>>>>>> ", re.M)
 RE_FILE_DIFF = re.compile(r"^diff --git (?:a/.* b/)?(.*)$", re.M)
 RE_ARTURO = re.compile(r"github\.com[:/]stellakamikaze/arturo(\.git)?/?$")
-ARTURO = ["settings.json", ".gitattributes", ".gitignore", "bin", "commands", "agents", "hooks", "shared",
+ARTURO = ["settings.json", ".gitattributes", ".gitignore", "bin", "commands", "agents", "hooks", "kit", "shared",
           "docs", "tools", "tests", "output-styles", "NOVITA.md", "README.md", "package.json"]
 PRIVATI = ["CLAUDE.md", "data/todo", "personale", "data/memory"]
 # Restano fuori anche verso un remote privato: il lucchetto di arturo todo, i log e le cache di

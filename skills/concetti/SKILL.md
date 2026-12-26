@@ -3,7 +3,7 @@ name: concetti
 description: >-
   Spiega i concetti base di Claude Code e di Arturo a chi non ha mai aperto un terminale: harness,
   contesto e memoria, git, branch e fork, aggiornamenti, subagent e modelli, ultracode, quota,
-  conferme, sandbox. Ogni risposta finisce con dove trovi quella cosa in Arturo.
+  conferme, sandbox, Volta. Ogni risposta finisce con dove trovi quella cosa in Arturo.
 when_to_use: >-
   Usa quando la persona chiede "cos'è…" (anche "cos'è un harness"), "che differenza c'è tra…",
   "perché…" su uno di questi concetti, o quando una sua frase mostra che li confonde ("la quota della settimana è all'84%"
@@ -96,3 +96,7 @@ programmi (git su SSH, ssh) dentro non funzionano, e Arturo li lascia fuori. Su 
 ce l'ha: lì restano le guardie.
 In Arturo: `arturo sandbox stato`, `arturo sandbox accendi`, `arturo sandbox spegni`; `/setup` la accende
 nella fase 8d.
+
+**Volta.** È una finestra che raccoglie le tue conversazioni con Claude, i progetti e le cose da fare. È in prova
+con poche persone, e Arturo funziona anche senza, dal terminale. Rispondi a chi chiede cos'è, e non proporla tu.
+In Arturo: la racconta `${CLAUDE_PLUGIN_ROOT}/docs/volta.md`.
