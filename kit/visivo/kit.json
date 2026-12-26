@@ -1,0 +1,49 @@
+{
+  "nome": "visivo",
+  "titolo": "Kit visivo",
+  "serve": "a chi fa pagine, siti, schemi, figure e immagini",
+  "ingresso": "visivo",
+  "aggiunte": ["grafica"],
+  "skill": [
+    {
+      "nome": "impeccable",
+      "cosa": "guida, rifinisce e controlla una pagina o un'app",
+      "repository": "https://github.com/pbakaus/impeccable",
+      "versione": "4.13.21",
+      "commit": "2160106898cabc7f9ba307d0dc02f1facd055cd2",
+      "percorso": ".claude/skills/impeccable",
+      "agenti": ".claude/agents",
+      "in_piu": ["LICENSE", "NOTICE.md"],
+      "fuori": [],
+      "licenza": "Apache-2.0",
+      "autore": "Paul Bakaus",
+      "esce": "Al primo uso scarica il suo motore da GitHub e ne controlla l'impronta. Una volta al giorno chiede al suo sito se c'è una versione nuova. Le scelte di design partono solo se rispondi sì alla sua domanda."
+    },
+    {
+      "nome": "hallmark",
+      "cosa": "costruisce le pagine nuove",
+      "repository": "https://github.com/Nutlope/hallmark",
+      "versione": "2.0.0",
+      "commit": "04977e15f3dfd6ee4b74c887dac3eb52665d6c92",
+      "percorso": "skills/hallmark",
+      "in_piu": ["LICENSE"],
+      "fuori": ["scripts/install.mjs", "scripts/install-hook.mjs", "scripts/lint-hook.mjs", "scripts/refcheck.mjs", "scripts/*.test.mjs", "scripts/fixtures/*"],
+      "licenza": "MIT",
+      "autore": "Together AI",
+      "esce": "Scarica foto con licenza aperta da Wikimedia. Manda testi a Together AI solo se imposti una chiave tua."
+    },
+    {
+      "nome": "unslop",
+      "cosa": "toglie l'aspetto generato a una pagina che c'è già",
+      "repository": "https://github.com/heydamir/unslop",
+      "versione": "7b01aa9",
+      "commit": "7b01aa91a3f0074dadc00d6d4b3d098ab12dcbfd",
+      "percorso": "skills/unslop",
+      "in_piu": ["LICENSE"],
+      "fuori": [],
+      "licenza": "CC-BY-4.0",
+      "autore": "Damir Sokolovsky (@heydamir)",
+      "esce": "Niente di tuo. Legge un sito solo quando gli dai l'indirizzo."
+    }
+  ]
+}
