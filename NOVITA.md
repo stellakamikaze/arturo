@@ -13,6 +13,205 @@ modo di lavorare.
 
 ---
 
+## 2026-12-26 — Arturo non si ferma più quando legge dati da un'app del tuo computer
+
+**Cosa cambia**: Arturo blocca chi scarica un programma da internet e lo esegue subito. A volte però scambiava per un
+programma anche un elenco di dati: per esempio quando chiedeva a un'app aperta sul tuo computer quale nota mostrarti.
+Ora distingue le due cose e il lavoro va avanti (segnalazione n. 167). La stessa correzione chiude anche il caso opposto:
+una forma rara di comando in cui un programma scaricato e subito eseguito non veniva riconosciuto.
+
+**Il principio**: una protezione che si ferma per niente insegna a ignorarla. Si corregge leggendo meglio il comando, non
+abbassando la guardia.
+
+**A chi serve**: a chi fa lavorare Arturo con altre app o servizi che rispondono con dei dati.
+
+**Da sapere**: se un comando è scritto in un modo che Arturo non riesce a leggere con certezza, il blocco resta.
+
+## 2026-12-26 — La schermata di apertura dice la versione giusta di Arturo
+
+**Cosa cambia**: dopo un aggiornamento riuscito, la schermata di apertura poteva mostrare una versione vecchia, come
+"Arturo 0.2.24, 462 modifiche non ancora rilasciate". Ora mostra quella che stai usando (segnalazione n. 168).
+
+**Il principio**: il numero si legge dal pacchetto installato, non da quello che gli sta intorno.
+
+**A chi serve**: a chi tiene la cartella delle impostazioni di Claude Code in un suo archivio con la cronologia, e aveva
+usato lì una versione vecchia di Arturo.
+
+**Da sapere**: l'aggiornamento era riuscito anche prima, era sbagliato solo il numero mostrato.
+
+## 2026-12-26 — Scrivi "installa il kit visivo" e fai pagine, schemi e immagini
+
+**Cosa cambia**: gli strumenti di design c'erano già, ma andavano installati uno per uno con comandi da terminale, e poi
+toccava a te sapere quale usare. Ora sono un kit: scrivi "installa il kit visivo", leggi cosa arriva, dici sì. Da lì chiedi
+con parole tue, per esempio "mi serve una pagina per la festa del condominio" o "fammi uno schema di come funziona la
+caldaia". Arturo ti fa poche domande, ti mostra delle bozze quando c'è da scegliere e apre il risultato finito.
+
+**Il principio**: uno strumento serve se qualcuno ti accompagna dalla richiesta al risultato. Le versioni le controlla
+prima chi mantiene Arturo, e le nuove arrivano solo dopo un tuo sì.
+
+**A chi serve**: a chi ha bisogno di una pagina, uno schema o una figura e non sa da dove cominciare.
+
+**Da sapere**: il kit scarica gli strumenti dai siti dei loro autori. Prima del sì Arturo ti dice cosa esce dal computer,
+strumento per strumento. Foto e illustrazioni non le disegna: ti scrive la richiesta da incollare in un programma che le
+fa. Se avevi già uno di questi strumenti, resta il tuo. Per toglierlo scrivi "togli il kit visivo". Fra i dati d'uso, se li
+hai accettati, si aggiunge il nome `visivo`: i dettagli sono in `docs/privacy.md`.
+
+## 2026-12-26 — Su Windows l'avviso di un aggiornamento sospetto non sparisce più da solo
+
+**Cosa cambia**: se un aggiornamento non ha la firma di chi mantiene Arturo, Arturo non lo installa e avvisa: "possibile
+compromissione". Su Windows, di rado, l'avviso poteva sparire al controllo dopo, e la barra in basso tornava a dire "si
+installa alla chiusura". Ora l'avviso resta finché la copia non torna in regola.
+
+**Il principio**: se Arturo non riesce a leggere un suo file non lo tratta come vuoto. Riprova, e se non ci riesce non ci
+scrive sopra.
+
+**A chi serve**: a chi usa Arturo su Windows, soprattutto con più sessioni aperte insieme.
+
+**Da sapere**: anche senza l'avviso, un aggiornamento senza firma valida non si installava: Arturo ricontrolla la firma
+ogni volta, prima di installare.
+
+## 2026-12-26 — Arturo ti chiede prima di aggiungere cose da fare che non hai chiesto
+
+**Cosa cambia**: a fine lavoro Arturo aggiungeva da solo ai tuoi todo anche idee sue, per esempio "rifare l'indice" o
+"controllare di nuovo le foto", e l'elenco cresceva. Ora nell'elenco entrano solo le cose che hai chiesto e ciò che resta di
+un lavoro chiesto. Le idee di Arturo diventano proposte: te le mostra tutte insieme quando apri o chiudi una sessione, e
+tu rispondi "tutte", con i numeri di quelle che vuoi, o "nessuna".
+
+**Il principio**: una lista di cose da fare serve se ci riconosci dentro le tue. Chi propone deve anche saper smettere
+(segnalazione n. 153).
+
+**A chi serve**: a chi apre l'elenco e ci trova decine di voci che non ricorda di aver chiesto.
+
+**Da sapere**: dopo tre no di fila allo stesso genere di proposta, per esempio le migliorie, Arturo smette di farne. Per
+riaverle basta dirglielo. Una cosa a cui hai detto no non torna per 90 giorni, e una proposta senza risposta sparisce dopo
+30. I todo che hai già restano come sono.
+
+## 2026-12-25 — Prima di eliminare un controllo automatico di GitHub, Claude chiede
+
+**Cosa cambia**: GitHub tiene per ogni controllo automatico di un progetto (Actions) una pagina con l'esito e i messaggi.
+Claude poteva eliminarla senza chiedere. Ora si ferma e aspetta il tuo sì. Guardare i controlli resta libero.
+
+**Il principio**: ciò che non si può recuperare si elimina solo con un sì. Con la pagina sparisce anche la prova di cosa
+non aveva funzionato.
+
+**A chi serve**: a chi usa Claude su un progetto con le automazioni di GitHub accese.
+
+**Da sapere**: vale per il comando `gh run delete`. Rilanciare un controllo chiedeva già conferma.
+
+## 2026-12-25 — Se chiedi un consiglio, Arturo ti spiega anche il perché
+
+**Cosa cambia**: alle domande Arturo rispondeva troppo in breve, perché usava lo stesso limite di righe dei messaggi di
+fine lavoro. Ora, se chiedi un consiglio o una spiegazione, trovi la risposta, il perché, un esempio preso dal tuo caso e
+che cosa gli farebbe cambiare idea. I messaggi di fine lavoro restano corti. In più, se chiedi "cos'è Volta?", Arturo te
+lo sa dire.
+
+**Il principio**: un lavoro finito si racconta in poche righe. Un consiglio serve solo se capisci da dove viene.
+
+**A chi serve**: a chi usa Arturo anche per ragionare su una scelta, non solo per far fare le cose.
+
+**Da sapere**: nella prova, su quattro domande e due modelli, le risposte si sono allungate del 40-50%. Se le vuoi più
+corte, scrivilo nella richiesta.
+
+## 2026-12-25 — Le tue chat e le tue catture dello schermo restano chiuse
+
+**Cosa cambia**: se chiedi ad Arturo un elenco di file da buttare, guarda nome, data e peso, e non apre le immagini. Prima
+poteva aprire anche la cattura di una chat privata e riportarne le parole in un testo (segnalazione n. 165). Ora chat, posta
+e catture si aprono solo se lo chiedi tu, o con un comando che le legge, come `/monitor`. Se Arturo si trova davanti a una
+cosa privata che non gli hai chiesto di leggere, si ferma e te lo dice.
+
+**Il principio**: quello che Claude legge passa dai server di Anthropic. Per le cose private la scelta è tua.
+
+**A chi serve**: a tutti, e soprattutto a chi lascia un lavoro da fare mentre non c'è.
+
+**Da sapere**: è un'istruzione che Claude segue, non un blocco. Se vedi che apre lo stesso una cosa privata, scrivi
+`/segnala`.
+
+## 2026-12-25 — Un file solo per lavoro, e le prove nel Cestino
+
+**Cosa cambia**: un documento o un'immagine che Claude genera tiene un nome solo e si riscrive, senza `-v2` e `-finale`. Se
+vuoi la versione di prima, chiedila: Arturo conserva la storia dello script che genera il file. A fine lavoro `/fine` ti
+elenca prove e copie superate, e con un sì solo vanno nel Cestino.
+
+**Il principio**: una cartella con dieci versioni non dice qual è quella buona. Conservare la ricetta pesa pochi KB,
+conservare ogni risultato pesa GB.
+
+**A chi serve**: a chi fa presentazioni, documenti e immagini, e si ritrova il disco pieno di copie.
+
+**Da sapere**: il Cestino è quello del tuo computer, quindi un file si riprende. Senza il tuo sì non si sposta niente, e un
+file che hai modificato a mano non viene riscritto senza chiedertelo.
+
+## 2026-12-25 — Se usi ancora la vecchia cartella di Claude Code, Arturo te lo dice
+
+**Cosa cambia**: chi teneva Arturo in una cartella a parte e poi è passato a quella normale, `~/.claude`, poteva restare
+nella vecchia senza accorgersene. Bastava una riga dimenticata nelle impostazioni del terminale: memoria, todo e
+impostazioni nuove finivano ancora lì. Ora all'avvio Arturo ti dice quale cartella sta usando e dove si trova quella
+riga, e la toglie dopo il tuo sì.
+
+**Il principio**: se il lavoro finisce in un posto diverso da quello che pensi, devi saperlo subito.
+
+**A chi serve**: a chi ha provato Arturo in una cartella separata e poi l'ha spostato.
+
+**Da sapere**: l'avviso esce una volta sola. Se tieni due cartelle apposta, per esempio una personale e una
+dell'azienda, non devi fare niente. La cartella vecchia non viene cancellata.
+
+## 2026-12-25 — Gli aggiornamenti di Arturo si chiedono anche dal sito
+
+**Cosa cambia**: per ricevere l'email settimanale con le novità serviva Arturo installato. Ora il server accetta anche il
+modulo del sito: lasci l'email, ricevi un messaggio di Arturo e confermi con un pulsante.
+
+**Il principio**: un indirizzo vale solo se lo conferma chi lo legge, da qualunque parte arrivi.
+
+**A chi serve**: a chi vuole seguire Arturo prima di installarlo.
+
+**Da sapere**: se non confermi, l'indirizzo si cancella dopo 30 giorni. Ci si toglie dal link in fondo a ogni email. La
+pagina arriva sul sito dopo questa versione. I dettagli sono in [`docs/privacy.md`](docs/privacy.md).
+
+## 2026-12-25 — Cosa Claude legge di un progetto che ti passa un altro
+
+**Cosa cambia**: se importi il fascicolo di un collega con `arturo fascicolo importa`, Claude legge da solo la scheda, i
+todo e i riepiloghi del progetto. Prima di aprire un altro testo arrivato col fascicolo ti chiede un sì.
+
+Cambia anche la convivenza con altri plugin: se uno detta la forma delle risposte, per esempio ponytail, forma e chiusura
+restano quelle di Arturo (segnalazione n. 145). Una regola tua nel `CLAUDE.md` vince su tutti.
+
+**Il principio**: quello che Claude legge passa dai server di Anthropic. Per i testi di un'altra persona la scelta è tua.
+
+**A chi serve**: a chi si passa i progetti fra colleghi, e a chi usa Arturo insieme ad altri plugin.
+
+**Da sapere**: l'intervista di `/inizio` resta di sei settimane, una domanda al giorno al massimo.
+
+## 2026-12-25 — Il passaggio al plugin si propone anche su Windows
+
+**Cosa cambia**: se usi Arturo su Windows come copia dentro `~/.claude`, all'avvio ti propone di passare al plugin, come su
+Mac. Il comando proposto parte dal Python che hai davvero.
+
+**Il principio**: un consiglio che non funziona sul tuo computer è peggio del silenzio. Prima abbiamo corretto il comando,
+poi acceso l'avviso.
+
+**A chi serve**: a chi ha installato Arturo su Windows prima del plugin.
+
+**Da sapere**: la prova non cambia niente, e `migra indietro` rimette tutto com'era.
+
+## 2026-12-25 — Una conferma in meno mentre dormi
+
+**Cosa cambia**: se un comando usa `sed`, che sostituisce parole in un testo, e subito dopo un altro programma con
+l'opzione `-W` o `-w`, Arturo non chiede più conferma. Prima prendeva quella lettera, per esempio la larghezza di
+un'immagine, per l'ordine di scrivere su un file, e un lavoro lasciato di notte restava fermo fino al mattino
+(segnalazione n. 166).
+
+**Il principio**: una conferma ha senso solo se c'è qualcosa da decidere.
+
+**Da sapere**: quando `sed` scrive davvero su un file, Arturo chiede come prima. Ora se ne accorge anche in un caso che gli
+sfuggiva, dentro una sostituzione `$( )`.
+
+## 2026-12-25 — Dopo "a che punto è?" puoi aggiungere subito un dettaglio
+
+**Cosa cambia**: se chiedevi lo stato delle tue segnalazioni e subito dopo aggiungevi un dettaglio, l'aggiunta non partiva e
+leggevi solo "il server risponde 429". Ora Arturo chiede al server solo le segnalazioni ancora aperte, al massimo otto, e
+l'aggiunta parte. Se le richieste sono comunque troppe, ti dice di riprovare fra un minuto.
+
+**A chi serve**: a chi ha mandato molte segnalazioni con `/segnala`.
+
 ## 2026-12-25 — Lo storico delle chat legge anche le esportazioni di oggi
 
 **Cosa cambia**: se in `/setup` porti le chat che avevi già su ChatGPT, Claude o Gemini, Arturo legge i formati con cui
@@ -1665,9 +1864,10 @@ Il disegno di `docs/come-e-fatto.md` le mette fra le parti copiate dentro Arturo
 │    diagram-design ........ ◄── cathrynlavery/diagram-design (MIT)         │
 │    anatomy ............... ◄── wheresryan22/anatomy (MIT)                 │
 │                                                                           │
-│  consigliati, li installi dalla loro fonte:                               │
+│  li installi dalla loro fonte, i primi tre col kit visivo:                │
 │    Impeccable ............ ◄── pbakaus/impeccable (Apache-2.0)            │
 │    Hallmark .............. ◄── Nutlope/hallmark (MIT)                     │
+│    Unslop ................ ◄── heydamir/unslop (CC BY 4.0)                │
 │    scrape ................ ◄── D4Vinci/Scrapling (BSD-3)                  │
 └──────────────────────────────────┬────────────────────────────────────────┘
                                    │ hook, skill, comandi, permessi

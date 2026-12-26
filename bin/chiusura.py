@@ -22,7 +22,8 @@ prepara, nell'ordine:
 Con --rotazione il fine è leggero, salvo una volta al giorno dalle 18, quando diventa completo.
 
 chiudi, nell'ordine: la tabella "## Task Pendenti" dai todo aperti, se l'handoff non ce l'ha; il gate; gli avvisi alle
-altre sessioni; bin/fine-coda.py; nel fine completo le note da annunciare e la domanda della settimana.
+altre sessioni; bin/fine-coda.py; nel fine completo le note da annunciare, le proposte di todo che aspettano un sì
+(bin/todo_proposte.py) e la domanda della settimana.
 
 Exit di prepara: 0 pronto · 3 uso sbagliato. Exit di chiudi: quelli di bin/fine-coda.py (0 fatto, 1 gate rosso, 5 uso
 sbagliato...) · 2 handoff assente o archivio dei todo illeggibile · 10 ci sono sessioni da avvisare, niente è partito.
@@ -43,6 +44,7 @@ QUI = Path(os.path.realpath(__file__)).parent
 sys.path.insert(0, str(QUI))
 import contesto as cx  # noqa: E402
 import handoff_profilo as hp  # noqa: E402
+import todo_proposte as tp  # noqa: E402
 import todo_store as ts  # noqa: E402
 from avvio import arturo, dentro, git, lancia, memoria_nativa, note_native  # noqa: E402
 from radici import radice_orsa, scrivi_atomico  # noqa: E402 - contesto.py mette hooks/ nel percorso
@@ -443,6 +445,33 @@ def spiegazione(perche: str) -> list:
     return ["", f"ISTRUZIONI: {perche}", testo_di("fine-coda-casi.md")]
 
 
+def da_cestinare(handoff: Path) -> list:
+    """I file delle righe "- Cestino, aspetta il sì: PERCORSO" ancora sul disco, di questo handoff e degli ultimi del
+    progetto (#7652)."""
+    fuori = []
+    for f in [handoff] + sorted(handoff.parent.glob("HANDOFF_*.md"), reverse=True)[:10]:
+        try:
+            testo = f.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        for v in re.findall(r"(?m)^- Cestino, aspetta il sì:[ \t]*`?([^`\n]+?)`?[ \t]*$", testo):
+            if v not in fuori and os.path.lexists(os.path.expanduser(v)):
+                fuori.append(v)
+    return fuori
+
+
+def da_chiedere(handoff: Path) -> list:
+    """Le proposte di todo senza risposta del progetto e di "generale", con la domanda (#7364). Escono qui e non in prepara:
+    questa chiusura ne ha appena scritte di sue. In rotazione non escono, perché nessuno risponde."""
+    m = re.search(r"(?m)^- Nome:[ \t]*([^/\n]+)", handoff.read_text(encoding="utf-8", errors="replace"))
+    progetti = {ts.nome_progetto(n) for n in (m.group(1) if m else "", handoff.parent.name, "generale") if n.strip()}
+    righe = tp.sezione(progetti)
+    return righe and [*righe[1:], "", "DOMANDA DELLE PROPOSTE, in fondo alla chiusura: una riga per proposta, col suo numero e parole tue, poi "
+                      "\"Queste cose non me le hai chieste. Quali tengo? **tutte**, i numeri (**P4 P6**) o **nessuna**: quelle che non "
+                      "nomini le lascio perdere\". Alla risposta: arturo todo accetta P4 P6, arturo todo rifiuta per le altre, poi "
+                      "rilancia questo comando, che le salva. Senza risposta non rifiutare niente: tornano al prossimo /inizio."]
+
+
 def chiudi(argv: list) -> int:
     suoi = argv[argv.index("--"):] if "--" in argv else []
     propri = argv[:argv.index("--")] if "--" in argv else list(argv)
@@ -485,6 +514,13 @@ def chiudi(argv: list) -> int:
         fatto, detto = arturo("memoria", "ricordate", "--annuncia")
         if fatto == 0:
             stampa(["DA METTERE NELLA CHIUSURA, com'è, prima della riga finale:", detto])
+        proposte_aperte = da_chiedere(Path(liberi[0]).expanduser())
+        if proposte_aperte:
+            stampa(proposte_aperte)
+        scarti = da_cestinare(Path(liberi[0]).expanduser())
+        if scarti:
+            stampa(["DOMANDA, ultima riga della chiusura: l'elenco qui sotto e \"Li metto nel Cestino? **sì**\". Un sì solo vale per "
+                    "tutto il gruppo: poi `arturo versioni cestina FILE...`.", *("- " + v for v in scarti)])
         fatto, detto = arturo("segnala", "chiedi")
         if fatto == 0:
             stampa(["DOMANDA DELLA SETTIMANA, in fondo alla chiusura: \"In questi giorni Arturo ti ha fatto perdere tempo, o c'è una "

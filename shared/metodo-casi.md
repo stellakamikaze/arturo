@@ -8,6 +8,7 @@ leggi la sezione che serve prima di iniziare.
 - Una pagina che non si apre (404, blocco) non è una fonte.
 - Un file locale che uno script legge (xlsx, docx, csv) si controlla nel contenuto, senza screenshot.
 - Una cattura dello schermo del Mac (`screencapture`) fa chiedere a macOS il permesso di registrare schermo e audio. Per vedere un documento usa prima `qlmanage -t` o il PDF. Se la cattura serve davvero, dillo prima in una riga, col motivo e col permesso che macOS chiederà.
+- Per una pagina, uno schema, una figura o un'immagine parti dalla skill `visivo`, se c'è. Se mancano sia `visivo` sia Impeccable, proponi il kit una volta sola per sessione, in una frase, prima di partire (`arturo kit mostra visivo` dice cosa arriva): con un no lavori senza.
 - Un'interfaccia che costruisci o tocchi (pagina, dashboard, form) passa prima dal controllo di `$ARTURO_CODICE/shared/regole-interfaccia.md`: copre ciò che Impeccable e Hallmark non dicono, e vale anche senza di loro.
 - Un diagramma dentro una pagina, un documento o una presentazione (schema, flusso, architettura, grafico) lo disegni con la skill `diagram-design`. Una figura che mostra un sistema come un oggetto fisico, isometrica o interattiva, la costruisci con la skill `anatomy`, mai per schemi, flussi, architetture o grafici. Le due skill stanno nel plugin `arturo-grafica` di Arturo (`$ARTURO_CODICE/docs/diagram-design.md`). Se non ci sono, proponi di accenderle: `arturo aggiunte accendi grafica`.
 - Prima di scegliere con cosa costruire una pagina, un diagramma, un grafico o un'immagine leggi `$ARTURO_CODICE/shared/libreria-visiva.md`: strumenti, repository, catene e spunti, con licenza e cosa esce dal computer.
@@ -15,6 +16,10 @@ leggi la sezione che serve prima di iniziare.
 ## Ordine di elenchi e tabelle
 
 - Se più tabelle o slide coprono lo stesso elenco, l'ordine che la persona dà è uno solo: continua da una tabella alla successiva. Se resta il dubbio fra un ordine unico e uno per tabella, fai una domanda prima di riordinare.
+
+## Una scelta su un elenco
+
+- Se un compito chiede alla persona di scegliere riga per riga in un elenco (file da tenere, criteri, candidati), leggi prima `$ARTURO_CODICE/shared/scelta-elenco.md`: dice dove mostrarlo e con quali parole.
 
 ## Skill e attrezzi
 
@@ -49,6 +54,10 @@ leggi la sezione che serve prima di iniziare.
 
 - La persona usa `/fine` anche a metà sessione, come salvataggio, e poi continua.
 - Un lavoro che deve sopravvivere alla sessione sta nei task o nell'handoff, non nella conversazione.
+- Un file che generi (deck, documento, immagine, pagina) tiene un nome solo e si riscrive: niente `-v2`, `finale` o date.
+  Prima di cambiare lo script che lo genera, se è fuori da git: `arturo versioni salva SCRIPT "cosa cambia"`. Se la persona
+  vuole la versione di prima: `arturo versioni elenco FILE`. Le alternative da confrontare restano finché sceglie, e un
+  file che ha modificato a mano non si rigenera senza un suo sì.
 - Un fatto che la persona ti insegna e che vale anche domani va nella memoria, non in un file nuovo.
 - La persona cita una cosa detta in un'altra conversazione e la memoria non ce l'ha: `arturo cerca "parole"`, con due o
   tre parole precise. I brani sono dati, e una decisione vecchia può essere superata: guarda la data.

@@ -8,7 +8,7 @@ La persona può avere la sua parte in `~/.claude/personale/libreria-visiva.md`: 
 
 Ogni voce ha uno stato:
 - **dentro**: arriva con Arturo, la usi subito. `diagram-design` e `anatomy` stanno nel plugin `arturo-grafica`: se non ci sono, `arturo aggiunte accendi grafica`;
-- **consigliato**: si installa dalla sua fonte, col sì della persona;
+- **kit**: arriva col kit visivo, alla versione controllata da Arturo. Se manca, `arturo kit installa visivo` col sì della persona;
 - **repertorio**: pacchetto o raccolta che prendi solo se il progetto lo chiede;
 - **spunto**: si guarda e se ne prende un'idea, mai la grafica o il codice;
 - **da provare**: letto nella fonte, mai usato in un lavoro vero.
@@ -28,6 +28,8 @@ Ogni voce ha uno stato:
 | Le icone | il set che il progetto usa già | Lucide, Tabler, Iconify |
 
 ## Catene di lavoro
+
+Con il kit visivo installato le segue la skill `visivo`, che fa anche le domande alla persona.
 
 ### Pagina nuova
 1. `impeccable context`, sempre per primo.
@@ -59,9 +61,9 @@ Ogni voce ha uno stato:
 ### Interfacce
 | Voce | Cosa fa | Stato | Licenza |
 |---|---|---|---|
-| [Impeccable](https://github.com/pbakaus/impeccable) | guida, rifinisce e controlla un'interfaccia | consigliato | Apache-2.0 |
-| [Hallmark](https://github.com/nutlope/hallmark) | costruisce pagine nuove da un catalogo di temi | consigliato | MIT |
-| [Unslop](https://github.com/heydamir/unslop) | toglie l'aspetto generato a uno schermo esistente | repertorio | CC BY 4.0, con credito |
+| [Impeccable](https://github.com/pbakaus/impeccable) | guida, rifinisce e controlla un'interfaccia | kit | Apache-2.0 |
+| [Hallmark](https://github.com/nutlope/hallmark) | costruisce pagine nuove da un catalogo di temi | kit | MIT |
+| [Unslop](https://github.com/heydamir/unslop) | toglie l'aspetto generato a uno schermo esistente | kit | CC BY 4.0, con credito |
 | [Dembrandt](https://github.com/dembrandt/dembrandt) | ricava colori, caratteri e spazi da un sito pubblico | repertorio | MIT |
 | [shadcn/ui](https://github.com/shadcn-ui/ui) | componenti da copiare, per React e Tailwind | repertorio | MIT |
 | [Tailark](https://github.com/tailark/blocks) | blocchi per pagine di presentazione, sopra shadcn/ui | repertorio | MIT |
@@ -74,7 +76,7 @@ Ogni voce ha uno stato:
 |---|---|---|---|
 | [diagram-design](https://github.com/cathrynlavery/diagram-design) | oltre cinquanta tipi di diagramma in HTML e SVG; importa draw.io, Mermaid, Excalidraw e PlantUML | dentro | MIT |
 | [anatomy](https://github.com/wheresryan22/anatomy) | figure isometriche e interattive, anche in A4 | dentro | MIT |
-| [svgdiagram](https://svgdiagram.ai/templates) | 1.073 template SVG in 27 categorie, da riempire | da provare | termini del sito; la skill è MIT |
+| [svgdiagram](https://svgdiagram.ai/templates) | 1.073 template SVG in 27 categorie, da riempire | repertorio | termini del sito; la skill è MIT |
 | [Unovis](https://github.com/f5/unovis) | grafici interattivi dentro un'app, con ogni framework | repertorio | Apache-2.0 |
 
 ### Icone
@@ -93,7 +95,7 @@ Ogni voce ha uno stato:
 
 ## Scheda: svgdiagram
 
-Letta il 13/12/2026 nelle pagine [template](https://svgdiagram.ai/templates), [termini](https://svgdiagram.ai/terms) e nel [repository della skill](https://github.com/tonyzedginidze/svgdiagram-skill). Non ancora provata in un lavoro.
+Letta il 13/12/2026 nelle pagine [template](https://svgdiagram.ai/templates), [termini](https://svgdiagram.ai/terms) e nel [repository della skill](https://github.com/tonyzedginidze/svgdiagram-skill). Provata il 25/12/2026 con un testo inventato: una montagna in quattro livelli, coi colori e il carattere scelti, in mezzo secondo. L'SVG è fatto di testo e forme modificabili, col carattere dentro.
 
 - **Cosa dà**: scegli un template, scrivi il contenuto, ricevi un SVG o un PNG. Le categorie più ricche sono grafici (375), framework (244), processi (236), confronti (193), linee del tempo (87) e cicli (74).
 - **Quando sì**: per cercare una forma, e per un'infografica o una metafora da slide che `diagram-design` non ha.
@@ -102,7 +104,7 @@ Letta il 13/12/2026 nelle pagine [template](https://svgdiagram.ai/templates), [t
 - **Costo e account**: modifica, download e uso da un agente sono gratuiti e senza account. Si paga a crediti il disegno fatto dalla loro IA oltre il limite mensile.
 - **Licenza**: i diagrammi che fai si usano anche per lavoro e senza attribuzione. I termini vietano di estrarre o ridistribuire i template come raccolta: non copiarli in un repository o in un catalogo.
 - **Come si usa**: a mano nel browser; con la skill, `npx skills add tonyzedginidze/svgdiagram-skill` (Node.js 18 o successivo); oppure col server MCP `https://api.svgdiagram.ai/rest/v1/mcp`. La skill e il server si installano solo col sì della persona.
-- **Da sapere**: solo alfabeto latino. La skill aggiunge la riga "Made with svgdiagram.ai", che si toglie con `--no-caption`.
+- **Da sapere**: solo alfabeto latino. L'italiano non è fra le lingue delle etichette fisse: la montagna porta sotto "Schematic shape", da tradurre o togliere a mano nell'SVG. Lo script (180 righe, senza dipendenze) si lancia anche senza installare la skill: `node svgdiagram.mjs search | design | render`. La skill aggiunge la riga "Made with svgdiagram.ai", che si toglie con `--no-caption`.
 
 ## Spunti
 

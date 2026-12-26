@@ -1,0 +1,587 @@
+#!/usr/bin/env python3
+"""KT01-KT19: `arturo kit`, gruppi di skill che si installano insieme (26/12/2026, #7883).
+
+Le origini sono due repository git finti in una cartella temporanea: niente rete, niente Cestino vero, niente `claude`.
+
+KT01 installa: i file scelti al commit fissato, gli agenti col nome della skill, licenza accanto, la skill d'ingresso;
+     fuori i file esclusi, le altre skill dell'origine e settings.json. Restano gli a capo e il permesso di esecuzione.
+KT02 ripeti: niente si scarica e niente cambia. Con un file sparito, installa lo rimette.
+KT03 aggiorna: cambiano i file cambiati, arrivano i nuovi, va via quello tolto dall'autore. Prima del comando non cambia
+     niente, anche se kit.json è già avanti.
+KT04 togli: va via tutto ciò che ha messo Arturo, in una cartella sola nel Cestino; le skill della persona restano.
+KT05 una skill e un agente con lo stesso nome messi prima dalla persona restano, dall'installazione al togliere.
+KT06 un file cambiato dalla persona resta quando si aggiorna e quando si toglie, e il comando lo nomina. Gli a capo di
+     Windows non contano come cambio.
+KT07 rete assente a metà, dopo la prima skill: niente è cambiato, né installando né aggiornando, e l'esito è 1.
+KT08 commit che l'origine non ha, e commit senza la skill: niente installato, col nome della skill nel messaggio.
+KT09 un collegamento simbolico o un sottomodulo nell'origine ferma tutto; uno fuori dalla parte scelta no. Una skill della
+     persona che è un collegamento non si tocca, e il file a cui porta resta.
+KT10 una copia che fallisce a metà rimette tutto com'era, installando e aggiornando.
+KT11 computer spento a metà di un aggiornamento: il giro dopo riconosce i suoi file e finisce.
+KT12 il Cestino non risponde: i file tornano al loro posto e il kit resta installato.
+KT13 stato illeggibile, o con un percorso fuori da skills/ e agents/: non si tocca niente.
+KT14 una skill tolta a mano dalla persona non torna con aggiorna, torna con installa.
+KT15 la grafica si accende solo se è spenta, e togli spegne solo ciò che ha acceso il kit; una firma sbagliata esce.
+KT16 il comando è in `arturo`: elenco, mostra coi dati che escono, nome sconosciuto 1, uso sbagliato 2.
+KT17 l'avviso dell'avvio tace senza kit e a kit pari, e parla quando kit.json va avanti.
+KT18 un'altra sessione al lavoro: esce 1 senza toccare niente. E ogni kit.json vero ha https, commit intero, licenza,
+     autore, cosa esce, e una skill d'ingresso col suo nome.
+     I flussi citano solo comandi che Impeccable ha: `audit` e `document` sono guide da leggere, non comandi.
+KT19 il pacchetto del plugin porta i kit e il comando li trova lì; l'avvio chiede l'avviso solo a chi ha un kit, e il
+     comando `avviso` stampa la riga di KT17. Il metodo dice cosa fare a "installa il kit visivo".
+
+--avvelena rompe le regole su una copia dello script: ogni veleno deve uscire "KTnn ROSSO".
+"""
+import contextlib
+import importlib.util
+import io
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import types
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+RADICE = Path(__file__).resolve().parents[1]
+if "--repo" in sys.argv:
+    RADICE = Path(sys.argv[sys.argv.index("--repo") + 1]).resolve()
+FILE = "bin/kit.py"
+WINDOWS = os.name == "nt"
+
+
+# --- le origini finte ---
+
+def git(d, *a, **k):
+    env = dict(os.environ, GIT_AUTHOR_NAME="x", GIT_AUTHOR_EMAIL="x@x.invalid", GIT_COMMITTER_NAME="x",
+               GIT_COMMITTER_EMAIL="x@x.invalid", GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
+    r = subprocess.run(["git", "-c", "core.autocrlf=false", "-C", str(d), *a], capture_output=True, text=True, env=env, **k)
+    assert r.returncode == 0, f"git {a}: {r.stderr[-300:]}"
+    return r.stdout.strip()
+
+
+def scrivi(base, file):
+    for rel, testo in file.items():
+        (base / rel).parent.mkdir(parents=True, exist_ok=True)
+        (base / rel).write_bytes(testo if isinstance(testo, bytes) else testo.encode("utf-8"))
+
+
+def commit(d, file, via=(), speciali=()):
+    scrivi(d, file)
+    for rel in via:
+        (d / rel).unlink()
+    git(d, "add", "-A")
+    if (d / "roba/uno/scripts/avvia").exists():
+        git(d, "update-index", "--chmod=+x", "roba/uno/scripts/avvia")
+    for modo, rel in speciali:  # dall'indice: su Windows un collegamento vero chiede permessi che la CI non ha
+        sha = git(d, "hash-object", "-w", "--stdin", input="../../segreto") if modo == "120000" else git(d, "rev-parse", "HEAD")
+        git(d, "update-index", "--add", "--cacheinfo", f"{modo},{sha},{rel}")
+    git(d, "commit", "-q", "-m", "x")
+    return git(d, "rev-parse", "HEAD")
+
+
+def origini(base):
+    uno, due, c = base / "uno.git", base / "due.git", {}
+    for d in (uno, due):
+        d.mkdir()
+        git(d, "init", "-q")
+        for chiave in ("allowAnySHA1InWant", "allowFilter"):
+            git(d, "config", f"uploadpack.{chiave}", "true")
+    c["uno1"] = commit(uno, {
+        "roba/uno/SKILL.md": "uno, prima\n", "roba/uno/reference/a.md": "a1\n", "roba/uno/reference/va-via.md": "v\n",
+        "roba/uno/scripts/avvia": "#!/bin/sh\r\n", "roba/uno/scripts/install.mjs": "no\n", "roba/uno/scripts/x.test.mjs": "no\n",
+        "roba/unoaltro/SKILL.md": "un'altra skill\n", "agenti/uno-guarda.md": "agente 1\n", "agenti/altro.md": "non suo\n",
+        "LICENSE": "licenza\n", "README.md": "leggimi\n"})
+    c["uno2"] = commit(uno, {"roba/uno/SKILL.md": "uno, dopo\n", "roba/uno/reference/nuovo/b.md": "b\n",
+                             "agenti/uno-guarda.md": "agente 2\n"}, via=["roba/uno/reference/va-via.md"])
+    c["fuori"] = commit(uno, {}, speciali=[("120000", "roba/unoaltro/legame")])
+    c["legame"] = commit(uno, {}, speciali=[("120000", "roba/uno/reference/legame.md")])
+    git(uno, "reset", "-q", "--hard", c["uno2"])
+    c["modulo"] = commit(uno, {}, speciali=[("160000", "roba/uno/modulo")])
+    c["due1"] = commit(due, {"s/due/SKILL.md": "due\n", "s/due/dati.webp": b"\0\1\2", "LICENSE": "cc\n"})
+    c["due2"] = commit(due, {"s/due/SKILL.md": "due, dopo\n"})
+    c["vuoto"] = commit(due, {"altro.md": "x\n"}, via=["s/due/SKILL.md"])
+    return c
+
+
+# --- il banco: una cartella della persona, il codice e un kit finto ---
+
+class Banco:
+    def __init__(self, script, base, origini_, commit_):
+        self.base, self.c, self.orig = base, commit_, origini_
+        self.orsa, self.codice, self.cestino = base / "orsa", base / "codice", base / "cestino"
+        scrivi(self.orsa, {"settings.json": "{}", "skills/mia/SKILL.md": "mia\n", "agents/mio.md": "mio\n"})
+        (self.orsa / "data").mkdir()
+        scrivi(self.codice, {"kit/prova/SKILL.md": "ingresso\n", "kit/prova/flussi/pagina.md": "flusso\n",
+                             "kit/prova/__pycache__/x.pyc": "no", "impostazioni/arturo.json": "{}"})
+        self.conf()
+        os.environ["CLAUDE_CONFIG_DIR"] = str(self.orsa)
+        self.m = self.carica(script)
+
+    def carica(self, script):
+        spec = importlib.util.spec_from_file_location("kit_prova", script)
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        m.KIT, m.radice_arturo = self.codice / "kit", lambda: self.codice
+
+        def cestina(f):
+            assert f.is_dir(), f"non è una cartella: {f}"
+            shutil.rmtree(str(self.cestino), ignore_errors=True)
+            shutil.copytree(str(f), str(self.cestino / f.name))
+            shutil.rmtree(str(f))
+        m.cestina = cestina
+        return m
+
+    def conf(self, uno="uno1", due="due1", aggiunte=(), repo_due=None):
+        skill = [dict(nome="uno", cosa="fa uno", repository=str(self.orig / "uno.git"), versione="1", percorso="roba/uno",
+                      commit=self.c.get(uno, uno), agenti="agenti", in_piu=["LICENSE"], licenza="MIT", autore="Tizio",
+                      fuori=["scripts/install.mjs", "scripts/*.test.mjs"], esce="Manda il titolo a esempio.invalid."),
+                 dict(nome="due", cosa="fa due", repository=repo_due or str(self.orig / "due.git"), versione="1",
+                      percorso="s/due", commit=self.c.get(due, due), in_piu=["LICENSE"], licenza="CC", autore="Caio",
+                      esce="Niente.")]
+        dati = dict(nome="prova", titolo="Kit di prova", serve="a provare", ingresso="entra", aggiunte=list(aggiunte),
+                    skill=skill, programmi=[dict(nome="Boh", serve="serve a niente.", cerca=["non-esiste-xyz"])])
+        scrivi(self.codice, {"kit/prova/kit.json": json.dumps(dati)})
+
+    def __call__(self, *a):
+        o, e = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(o), contextlib.redirect_stderr(e):
+            rc = self.m.main(list(a))
+        return rc, o.getvalue() + e.getvalue()
+
+    def bene(self, *a):
+        rc, testo = self(*a)
+        assert rc == 0, f"{a} esce {rc}: {testo[-300:]}"
+        return testo
+
+    def male(self, *a):
+        prima = self.foto()
+        rc, testo = self(*a)
+        assert rc == 1, f"{a} esce {rc}, non 1: {testo[-200:]}"
+        assert self.foto() == prima, f"{a} è fallito e ha cambiato {diff(prima, self.foto())}"
+        return testo
+
+    def foto(self):
+        assert not list((self.orsa / "session-env").glob("*")), "resta la cartella di lavoro o il lucchetto"
+        visti = {p.relative_to(self.orsa).as_posix(): p.read_bytes() if p.is_file() else None
+                 for p in self.orsa.rglob("*") if p.name != "session-env" and "arturo-kit.json" not in p.name}
+        visti["stato"] = self.stato()
+        return visti
+
+    def stato(self):
+        f = self.orsa / "data/arturo-kit.json"
+        return json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+
+    def leggi(self, rel):
+        return (self.orsa / rel).read_bytes().decode("utf-8")
+
+    def scrivi(self, rel, testo):
+        scrivi(self.orsa, {rel: testo})
+
+
+def diff(a, b):
+    return sorted(k for k in set(a) | set(b) if a.get(k, "manca") != b.get(k, "manca"))[:6]
+
+
+ATTESI = {"skills/uno/SKILL.md", "skills/uno/reference/a.md", "skills/uno/reference/va-via.md", "skills/uno/scripts/avvia",
+          "skills/uno/LICENSE", "agents/uno-guarda.md", "skills/due/SKILL.md", "skills/due/dati.webp", "skills/due/LICENSE",
+          "skills/entra/SKILL.md", "skills/entra/flussi/pagina.md", "skills/entra/kit.json"}
+
+
+def nuovi(b, prima):
+    return {k for k, v in b.foto().items() if k not in prima and v is not None and k != "stato"}
+
+
+def kt01(b):
+    prima = b.foto()
+    testo = b.bene("installa", "prova")
+    assert nuovi(b, prima) == ATTESI, f"file: {sorted(nuovi(b, prima) ^ ATTESI)}"
+    assert b.leggi("settings.json") == "{}" and b.leggi("skills/uno/scripts/avvia") == "#!/bin/sh\r\n"
+    assert WINDOWS or os.access(str(b.orsa / "skills/uno/scripts/avvia"), os.X_OK), "si perde il permesso di esecuzione"
+    s = b.stato()["prova"]["skill"]
+    assert s["uno"]["commit"] == b.c["uno1"] and "prima" not in s["uno"]
+    assert set().union(*(v["file"] for v in s.values())) == ATTESI, "lo stato non elenca i file messi"
+    assert "/entra" in testo and "Manca Boh" in testo, testo
+
+
+def kt02(b):
+    b.bene("installa", "prova")
+    prima, vera = b.foto(), b.m.scarica
+    b.m.scarica = lambda *_: 1 / 0
+    assert "era già a posto" in b.bene("installa", "prova") and b.foto() == prima, "ripetere cambia qualcosa"
+    b.bene("aggiorna", "prova")
+    b.m.scarica = vera
+    (b.orsa / "skills/uno/reference/a.md").unlink()
+    b.bene("installa", "prova")
+    assert b.foto() == prima, "il file sparito non torna"
+
+
+def kt03(b):
+    b.bene("installa", "prova")
+    prima = b.foto()
+    b.conf(uno="uno2")
+    assert "versione nuova" in b.bene() and b.foto() == prima, "l'elenco non lo dice, o cambia da solo"
+    b.bene("aggiorna", "prova")
+    assert b.leggi("skills/uno/SKILL.md") == "uno, dopo\n" and b.leggi("agents/uno-guarda.md") == "agente 2\n"
+    assert b.leggi("skills/uno/reference/nuovo/b.md") == "b\n" and not (b.orsa / "skills/uno/reference/va-via.md").exists()
+    assert "prima" not in b.stato()["prova"]["skill"]["uno"] and "versione nuova" not in b.bene()
+    b.conf(uno="uno1")
+    b.bene("aggiorna", "prova")
+    assert not (b.orsa / "skills/uno/reference/nuovo").exists(), "resta una cartella vuota"
+
+
+def kt04(b):
+    prima = b.foto()
+    b.bene("installa", "prova")
+    scrivi(b.orsa, {"skills/uno/scripts/__pycache__/a.pyc": "x"})
+    testo = b.bene("togli", "prova")
+    assert b.foto() == prima, f"restano {diff(prima, b.foto())}"
+    sacchi = list(b.cestino.iterdir())
+    dentro = {p.relative_to(sacchi[0]).as_posix() for p in sacchi[0].rglob("*") if p.is_file()}
+    assert len(sacchi) == 1 and dentro == ATTESI and "12 file nel Cestino" in testo, f"{sacchi} {testo}"
+    b.male("togli", "prova")
+
+
+def kt05(b):
+    b.scrivi("skills/uno/SKILL.md", "la mia uno\n")
+    testo = b.bene("installa", "prova")
+    assert "uno: c'era già, è tua" in testo and "uno" not in b.stato()["prova"]["skill"]
+    assert not (b.orsa / "agents/uno-guarda.md").exists() and (b.orsa / "skills/due/SKILL.md").exists()
+    b.conf(uno="uno2")
+    assert "uno: c'era già, è tua" in b.bene()
+    b.bene("aggiorna", "prova")
+    b.bene("togli", "prova")
+    assert b.leggi("skills/uno/SKILL.md") == "la mia uno\n" and not (b.orsa / "skills/due").exists()
+    shutil.rmtree(str(b.orsa / "skills/uno"))
+    b.scrivi("agents/uno-guarda.md", "il mio agente\n")
+    assert "agents/uno-guarda.md" in b.bene("installa", "prova")
+    b.bene("togli", "prova")
+    assert b.leggi("agents/uno-guarda.md") == "il mio agente\n", "l'agente della persona è andato via"
+
+
+def kt06(b):
+    b.bene("installa", "prova")
+    b.scrivi("skills/uno/SKILL.md", "cambiata da me\n")
+    b.scrivi("skills/uno/reference/va-via.md", "cambiata anche questa\n")
+    b.scrivi("skills/uno/reference/a.md", "a1\r\n")
+    b.scrivi("skills/uno/note.md", "appunti\n")
+    assert "2 file cambiati da te" in b.bene()
+    b.conf(uno="uno2")
+    testo = b.bene("aggiorna", "prova")
+    assert "skills/uno/SKILL.md" in testo and "va-via.md" in testo and "a.md" not in testo.replace("va-via.md", ""), testo
+    assert b.leggi("skills/uno/SKILL.md") == "cambiata da me\n" and b.leggi("agents/uno-guarda.md") == "agente 2\n"
+    assert b.leggi("skills/uno/reference/va-via.md") == "cambiata anche questa\n"
+    assert "skills/uno/SKILL.md" in b.bene("togli", "prova")
+    restano = sorted(p.relative_to(b.orsa).as_posix() for p in (b.orsa / "skills/uno").rglob("*") if p.is_file())
+    assert restano == ["skills/uno/SKILL.md", "skills/uno/note.md", "skills/uno/reference/va-via.md"], restano
+
+
+def kt07(b):
+    b.conf(repo_due=str(b.orig / "non-c-e.git"))
+    assert "due non si scarica" in b.male("installa", "prova") and b.stato() == {}
+    b.conf()
+    b.bene("installa", "prova")
+    b.conf(uno="uno2", due="due2", repo_due=str(b.orig / "non-c-e.git"))
+    assert "due non si scarica" in b.male("aggiorna", "prova")
+    assert b.leggi("skills/uno/SKILL.md") == "uno, prima\n"
+
+
+def kt08(b):
+    b.conf(due="0" * 40)
+    assert "due non si scarica" in b.male("installa", "prova")
+    b.conf(due="vuoto")
+    assert "non c'è s/due/SKILL.md" in b.male("installa", "prova")
+
+
+def kt09(b):
+    for quale in ("legame", "modulo"):
+        b.conf(uno=quale)
+        assert "non è un file normale" in b.male("installa", "prova"), quale
+    b.conf(uno="fuori")
+    b.bene("installa", "prova")
+    if WINDOWS:
+        return
+    b.bene("togli", "prova")
+    b.conf()
+    b.bene("installa", "prova")
+    altrove = b.base / "altrove"
+    shutil.move(str(b.orsa / "skills/uno"), str(altrove))
+    (b.orsa / "skills/uno").symlink_to(altrove, target_is_directory=True)
+    b.conf(uno="uno2")
+    assert "collegamento tuo" in b.bene("aggiorna", "prova")
+    b.bene("togli", "prova")
+    assert (b.orsa / "skills/uno").is_symlink() and (altrove / "SKILL.md").read_text() == "uno, prima\n", "ha seguito il collegamento"
+
+
+def rompi_copia(b, dopo):
+    vera, n = b.m.Cambio.metti, [0]
+
+    def metti(self, sorgente, rel):
+        n[0] += 1
+        if n[0] > dopo:
+            raise OSError(28, "disco pieno")
+        vera(self, sorgente, rel)
+    b.m.Cambio.metti = metti
+    return lambda: setattr(b.m.Cambio, "metti", vera)
+
+
+def kt10(b):
+    aggiusta = rompi_copia(b, 7)
+    assert "rimasto com'era" in b.male("installa", "prova")
+    aggiusta()
+    b.bene("installa", "prova")
+    b.conf(uno="uno2", due="due2")
+    aggiusta = rompi_copia(b, 6)
+    b.male("aggiorna", "prova")
+    aggiusta()
+    b.bene("aggiorna", "prova")
+
+
+def kt11(b):
+    b.bene("installa", "prova")
+    b.conf(uno="uno2", due="due2")
+    vera_scrivi, vera_indietro = b.m.scrivi_stato, b.m.Cambio.indietro
+    scritture = []
+
+    def una_volta(orsa, dati):  # dopo lo spegnimento non scrive più niente nessuno
+        if not scritture:
+            vera_scrivi(orsa, dati)
+        scritture.append(1)
+    b.m.scrivi_stato, b.m.Cambio.indietro = una_volta, lambda self: None
+    for giro in (4, 1):  # si spegne due volte di fila
+        scritture.clear()
+        aggiusta = rompi_copia(b, giro)
+        assert b("aggiorna", "prova")[0] == 1 and len(scritture) == 2
+        aggiusta()
+    b.m.scrivi_stato, b.m.Cambio.indietro = vera_scrivi, vera_indietro
+    assert "da completare" in b.bene(), "l'elenco non dice che è a metà"
+    testo = b.bene("aggiorna", "prova")
+    assert "cambiati da te" not in testo, f"scambia i suoi file per quelli della persona: {testo}"
+    assert b.leggi("skills/uno/SKILL.md") == "uno, dopo\n" and b.leggi("skills/due/SKILL.md") == "due, dopo\n"
+    assert not (b.orsa / "skills/uno/reference/va-via.md").exists() and "prima" not in b.stato()["prova"]["skill"]["uno"]
+
+
+def kt12(b):
+    b.bene("installa", "prova")
+
+    def rotto(_):
+        raise SystemExit("il Cestino non risponde")
+    b.m.cestina = rotto
+    assert "il Cestino non risponde" in b.male("togli", "prova")
+
+
+def kt13(b):
+    b.bene("installa", "prova")
+    b.scrivi("CLAUDE.md", "mio\n")
+    buono = b.stato()
+    for rel in ("CLAUDE.md", "skills/../CLAUDE.md", "/etc/hosts", "skills", "agents/../skills/mia/SKILL.md"):
+        cattivo = json.loads(json.dumps(buono))
+        cattivo["prova"]["skill"]["uno"]["file"][rel] = b.m.impronta(b.orsa / "CLAUDE.md")
+        b.scrivi("data/arturo-kit.json", json.dumps(cattivo))
+        for azione in ("togli", "aggiorna", "installa"):
+            assert "non tocco niente" in b.male(azione, "prova"), rel
+    b.scrivi("data/arturo-kit.json", "{")
+    prima = sorted(p.as_posix() for p in b.orsa.rglob("*"))
+    assert b("togli", "prova")[0] == 1 and b("installa", "prova")[0] == 1
+    assert sorted(p.as_posix() for p in b.orsa.rglob("*")) == prima
+
+
+def kt14(b):
+    b.bene("installa", "prova")
+    shutil.rmtree(str(b.orsa / "skills/due"))
+    b.conf(due="due2")
+    assert "l'hai tolta tu" in b.bene() and "non la rimetto" in b.bene("aggiorna", "prova")
+    assert not (b.orsa / "skills/due").exists()
+    b.bene("installa", "prova")
+    assert b.leggi("skills/due/SKILL.md") == "due, dopo\n"
+
+
+def kt15(b):
+    acceso, chiamate, esito = [False], [], [0]
+
+    def cambia(argv):
+        chiamate.append(argv)
+        acceso[0] = argv[0] == "accendi"
+        return esito[0]
+    finti = {"aggiunte": types.SimpleNamespace(main=cambia),
+             "plugin_aggiunti": types.SimpleNamespace(stato=lambda _: "accesa" if acceso[0] else "spenta",
+                                                      spenta=lambda _: not acceso[0])}
+    veri = {n: sys.modules.get(n) for n in finti}
+    sys.modules.update(finti)
+    try:
+        b.conf(aggiunte=["grafica"])
+        b.bene("installa", "prova")
+        b.bene("installa", "prova")
+        assert chiamate == [["accendi", "grafica"]] and b.stato()["prova"]["aggiunte"] == ["grafica"], chiamate
+        b.bene("togli", "prova")
+        assert chiamate[1:] == [["spegni", "grafica"]], chiamate
+        acceso[0], chiamate[:] = True, []
+        b.bene("installa", "prova")
+        b.bene("togli", "prova")
+        assert not chiamate and acceso[0], f"spegne la grafica che la persona aveva già: {chiamate}"
+        acceso[0], esito[0] = False, 3
+        assert b("installa", "prova")[0] == 3, "una firma sbagliata passa per buona"
+        acceso[0], esito[0] = False, 1
+        assert b("installa", "prova")[0] == 0, "senza rete ci riprova l'avvio: il kit c'è"
+    finally:
+        for n, v in veri.items():
+            sys.modules.pop(n) if v is None else sys.modules.update({n: v})
+
+
+def kt16(b):
+    testo = b.bene()
+    assert "prova · Kit di prova: non installato" in testo and "Serve a provare." in testo, testo
+    testo = b.bene("mostra", "prova")
+    for pezzo in ("esempio.invalid", "Tizio", "licenza CC", "/entra", "Manca Boh", "arturo kit installa prova"):
+        assert pezzo in testo, f"mostra non dice {pezzo}"
+    assert "prova" in b.male("installa", "boh") and "non è installato" in b.male("aggiorna", "prova")
+    b.male("installa", "../prova")
+    for a in (["installa"], ["boh"], ["togli", "a", "b"], ["elenco", "x"]):
+        assert b(*a)[0] == 2, f"{a} non esce 2"
+    r = subprocess.run([sys.executable, str(RADICE / "bin/arturo"), "kit"], capture_output=True, text=True, encoding="utf-8",
+                       env=dict(os.environ, PYTHONIOENCODING="utf-8", ARTURO_TELEMETRIA="0"), stdin=subprocess.DEVNULL)
+    assert r.returncode == 0 and "visivo · Kit visivo: non installato" in r.stdout, f"arturo kit: {r.stdout[-200:]}{r.stderr[-300:]}"
+
+
+def kt17(b):
+    assert b.m.avviso(b.orsa) == ""
+    b.bene("installa", "prova")
+    assert b.m.avviso(b.orsa) == "", b.m.avviso(b.orsa)
+    b.conf(due="due2")
+    assert "arturo kit aggiorna prova" in b.m.avviso(b.orsa)
+    b.conf()
+    scrivi(b.codice, {"kit/prova/flussi/nuovo.md": "n\n"})
+    assert "arturo kit aggiorna prova" in b.m.avviso(b.orsa), "non vede un flusso nuovo di Arturo"
+    b.scrivi("data/arturo-kit.json", "[")
+    assert b.m.avviso(b.orsa) == ""
+
+
+def kt18(b):
+    b.scrivi("session-env/arturo-kit.lock", f"{os.getpid()} altro\n")
+    rc, testo = b("installa", "prova")
+    assert rc == 1 and "un'altra sessione" in testo and not (b.orsa / "skills/uno").exists()
+    assert b.leggi("session-env/arturo-kit.lock").endswith("altro\n"), "ha tolto il lucchetto di un altro"
+    veri = sorted((RADICE / "kit").glob("*/kit.json"))
+    assert veri, "nessun kit nel repository"
+    for f in veri:
+        k = json.loads(f.read_text(encoding="utf-8"))
+        assert k["nome"] == f.parent.name and k["titolo"] and k["serve"], f
+        for s in k["skill"]:
+            assert re.fullmatch(r"https://github\.com/[\w.-]+/[\w.-]+", s["repository"]), s["repository"]
+            assert re.fullmatch(r"[0-9a-f]{40}", s["commit"]) and re.fullmatch(r"[a-z0-9-]+", s["nome"]), s["nome"]
+            assert all(s.get(c) for c in ("licenza", "autore", "esce", "cosa", "versione")) and "LICENSE" in s["in_piu"], s["nome"]
+        testa = (f.parent / "SKILL.md").read_text(encoding="utf-8").split("\n---", 1)[0]
+        assert f"name: {k['ingresso']}\n" in testa, f"{f.parent.name}: la skill d'ingresso ha un altro nome"
+    citati = {c for f in (RADICE / "kit/visivo/flussi").glob("*.md")
+              for c in re.findall(r"`impeccable ([a-z-]+)", f.read_text(encoding="utf-8"))}
+    assert citati and citati <= {"context", "concept-seed", "serve-question", "shot", "detect"}, f"comandi inesistenti: {citati}"
+
+
+def kt19(b):
+    assert b.bene("avviso") == "", "parla senza un kit"
+    b.bene("installa", "prova")
+    assert b.bene("avviso") == "", "parla a kit pari"
+    b.conf(due="due2")
+    assert "arturo kit aggiorna prova" in b.bene("avviso") and b("avviso", "x")[0] == 2
+    avvio = (RADICE / "hooks/session-start.sh").read_text(encoding="utf-8")
+    blocco = avvio.split('/data/arturo-kit.json" ]', 1)
+    assert len(blocco) == 2 and '"$ARTURO_CODICE/bin/kit.py" avviso' in blocco[1].split("\nfi", 1)[0], "l'avvio non chiede l'avviso"
+    assert "arturo kit mostra visivo" in (RADICE / "shared/metodo.md").read_text(encoding="utf-8"), "il metodo non dice del kit"
+    pacchetto, env = b.base / "pacchetto", dict(os.environ, PYTHONIOENCODING="utf-8", ARTURO_TELEMETRIA="0")
+    for a in ([RADICE / "bin/impacchetta.py", "--uscita", pacchetto], [pacchetto / "bin/arturo", "kit", "mostra", "visivo"]):
+        r = subprocess.run([sys.executable, *map(str, a)], capture_output=True, text=True, encoding="utf-8", env=env,
+                           stdin=subprocess.DEVNULL)
+        assert r.returncode == 0, f"{a[0].name}: {r.stdout[-300:]}{r.stderr[-300:]}"
+    for f in (p for p in (RADICE / "kit").rglob("*") if p.is_file() and "__pycache__" not in p.parts and p.name != ".DS_Store"):
+        assert (pacchetto / f.relative_to(RADICE)).is_file(), f"nel pacchetto manca {f.relative_to(RADICE)}"
+
+
+CASI = {f"KT{n:02}": globals()[f"kt{n:02}"] for n in range(1, 20)}
+VELENI = [
+    ("KT01", 'if any(fnmatch.fnmatch(rel, f) for f in skill.get("fuori", ())):', "if False:"),
+    ("KT01", 'if p.startswith(base + "/"):', "if p.startswith(base):"),
+    ("KT01", 'fnmatch.fnmatch(p[len(agenti) + 1:], f"{nome}-*.md")', "True"),
+    ("KT02", 'and all(os.path.lexists(orsa / rel) for rel in vecchia["file"])', ""),
+    ("KT03", "cambio.togli(rel)", "pass"),
+    ("KT04", "                avanzi_via(cartella)", "                pass"),
+    ("KT05", "if vecchia is None and os.path.lexists(cartella):", "if False:"),
+    ("KT06", 'if com_e(orsa, rel, nuova) == "suo":', "if False:"),
+    ("KT06", '.replace(b"\\r\\n", b"\\n")', ""),
+    ("KT07", "arrivi = [(s, c, scarica(conf, tavolo / s) if conf else suoi) for s, c, conf in arrivi]",
+     "arrivi = [(s, c, scarica(conf, tavolo / s) if conf else suoi) for s, c, conf in arrivi if s != 'due']"),
+    ("KT08", 'if f"skills/{nome}/SKILL.md" not in scelti:', "if False:"),
+    ("KT09", 'if dati.split()[0] not in ("100644", "100755"):', "if False:"),
+    ("KT10", "            cambio.indietro()", "            pass"),
+    ("KT11", "prima.setdefault(rel, []).append(nota)", "prima[rel] = [nota]"),
+    ("KT12", "                    os.replace(str(sacco / rel), str(orsa / rel))", "                    pass"),
+    ("KT13", '{"..", "", "."} & set(rel.split("/"))', "False"),
+    ("KT14", "if vecchia is not None and not cartella.exists() and not installa:", "if False:"),
+    ("KT15", '(plugin_aggiunti.stato(orsa) != "accesa") == accendi', "True"),
+    ("KT15", "return esito if esito in (3, 4) else 0", "return 0"),
+    ("KT17", 'return nome, hashlib.sha256(tutte.encode()).hexdigest()[:40], file', 'return nome, "x", file'),
+    ("KT18", "if self.preso is None:", "if False:"),
+    ("KT19", "print(avviso(orsa), end=\"\")", "pass"),
+]
+
+
+def prova(lavoro):
+    """Un caso su una copia dello script: "" se è verde, o la riga del rosso. Gira in un processo suo."""
+    script, orig, commit_, codice = lavoro
+    sys.dont_write_bytecode = True
+    sys.path.append(str(RADICE / "hooks"))  # la copia avvelenata sta fuori dal repository e importa radici
+    ambiente, t = dict(os.environ), tempfile.mkdtemp(prefix="kit-banco-")
+    try:
+        CASI[codice](Banco(script, Path(t).resolve(), orig, commit_))
+        return ""
+    except (Exception, SystemExit) as e:  # noqa: BLE001 - un caso che getta è rosso, col suo motivo
+        return f"{codice} ROSSO: {type(e).__name__} {e}"
+    finally:
+        os.environ.clear()
+        os.environ.update(ambiente)
+        shutil.rmtree(t, ignore_errors=True)
+
+
+def avvelena(insieme, base, commit_):
+    testo, lavori = (RADICE / FILE).read_text(encoding="utf-8"), []
+    for n, (codice, vecchio, nuovo) in enumerate(VELENI):
+        assert testo.count(vecchio) == 1, f"veleno {codice} da riscrivere: {vecchio!r}"
+        copia = base / f"veleno{n}" / "kit.py"
+        copia.parent.mkdir()
+        copia.write_text(testo.replace(vecchio, nuovo), encoding="utf-8")
+        lavori.append((copia, base, commit_, codice))
+    morsi = 0
+    for (codice, vecchio, _), rosso in zip(VELENI, insieme.map(prova, lavori)):
+        # un veleno che rompe l'import o la sintassi non prova la regola
+        morde = bool(rosso) and not re.search(r"ROSSO: (ModuleNotFound|Import|Syntax|Name)Error", rosso)
+        print(f"VELENO {codice} {vecchio[:50]!r}: {rosso[:150] if morde else 'NON ATTACCA ' + rosso[:100]}")
+        morsi += morde
+    print(f"veleni rossi {morsi}/{len(VELENI)}")
+    print(f"VELENI_ROSSI={','.join(sorted({v[0] for v in VELENI}))} veleni={len(VELENI)}")
+    return int(morsi != len(VELENI))
+
+
+def main():
+    for v in ("CLAUDE_PLUGIN_ROOT", "ARTURO_CODICE", "ARTURO_RADICE"):
+        os.environ.pop(v, None)
+    base = Path(tempfile.mkdtemp(prefix="kit-origini-")).resolve()
+    try:
+        commit_ = origini(base)
+        with ProcessPoolExecutor(4) as insieme:  # quasi tutto il tempo va ad aspettare git
+            if "--avvelena" in sys.argv:
+                return avvelena(insieme, base, commit_)
+            rossi = [r for r in insieme.map(prova, [(RADICE / FILE, base, commit_, c) for c in CASI]) if r]
+        if "--baseline-ref" in sys.argv:  # la controprova: senza bin/kit.py ogni caso è rosso
+            assert len(rossi) == len(CASI), f"baseline non discriminante: rossi {len(rossi)} su {len(CASI)}"
+            print(f"BASELINE_DISCRIMINANTE={','.join(CASI)}")
+            return 0
+        print("\n".join(rossi) or f"kit: {len(CASI)}/{len(CASI)} casi verdi")
+        return int(bool(rossi))
+    finally:
+        shutil.rmtree(str(base), ignore_errors=True)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

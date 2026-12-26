@@ -201,12 +201,31 @@ def file_scelta(r: Path) -> Path:
     return r / "data" / "aggiornamenti.json"
 
 
-def leggi(f: Path) -> dict:
+def insisti(azione):
+    """Su Windows un file che un altro processo legge o sostituisce dà PermissionError per pochi millisecondi: riprova
+    per mezzo secondo. Senza, una lettura fallita passava per "file vuoto" e cancellava l'allarme sulla firma (#7876)."""
+    for resta in range(10, -1, -1):
+        try:
+            return azione()
+        except PermissionError:
+            if not resta:
+                raise
+            time.sleep(0.05)
+
+
+def leggi_o_niente(f: Path):
+    """Il contenuto di f, {} se il file manca o è rotto, None se c'è ma non si riesce a leggere."""
     try:
-        d = json.loads(f.read_text(encoding="utf-8-sig"))  # settings.json può avere il BOM di Windows
+        d = json.loads(insisti(lambda: f.read_text(encoding="utf-8-sig")))  # settings.json può avere il BOM di Windows
         return d if isinstance(d, dict) else {}
-    except (OSError, ValueError):
+    except (FileNotFoundError, NotADirectoryError, ValueError):
         return {}
+    except OSError:
+        return None
+
+
+def leggi(f: Path) -> dict:
+    return leggi_o_niente(f) or {}
 
 
 def scrivi(f: Path, dati: dict) -> None:
@@ -218,7 +237,7 @@ def scrivi(f: Path, dati: dict) -> None:
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as uscita:
             uscita.write(json.dumps(dati, ensure_ascii=False))
-        os.replace(tmp, str(f))
+        insisti(lambda: os.replace(tmp, str(f)))
     except BaseException:
         try:
             os.unlink(tmp)
@@ -1568,7 +1587,9 @@ def controlla_plugin(r: Path, forza: bool = False) -> int:
     catalogo, estranea = aggiorna_catalogo(orsa)
     # Lo scarico può durare due minuti: lo stato si rilegge qui, o l'allarme scritto intanto dalla chiusura di
     # un'altra sessione finiva sovrascritto (review del 10/11/2026).
-    vecchio = leggi(file_stato(r))
+    vecchio = leggi_o_niente(file_stato(r))
+    if vecchio is None:
+        return 0  # l'allarme può essere lì dentro: non si riscrive alla cieca, ci riprova il controllo dopo (#7876)
     locale = leggi_catalogo(orsa)
     if not estranea and locale:
         estranea = catalogo_estraneo(locale)

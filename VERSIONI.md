@@ -4,6 +4,18 @@ Una versione è uno stato consegnato e usabile. Ogni versione ha il suo tag git 
 
 Questo file parte il 30/11/2026 dagli ultimi tag; le versioni prima stanno nei tag e in `NOVITA.md`.
 
+## v0.2.56 · 26/12/2026
+Arturo ha il primo kit, un gruppo di skill che si installa con una frase: scrivendo "installa il kit visivo" la persona fa pagine, schemi e figure con parole sue. Le idee di Arturo non entrano più da sole fra le cose da fare: diventano proposte, chieste tutte insieme. Prima di eliminare un controllo automatico di GitHub Claude chiede. A chi vuole un consiglio Arturo spiega anche il perché. Su Windows l'avviso di un aggiornamento sospetto resta finché la copia non torna in regola.
+Dove: plugin firmato, tag v0.2.56 · server server-74ee08620c8e · grafica ferma alla v0.2.40
+
+## v0.2.55 · 25/12/2026
+Claude ritrova una cosa detta in una conversazione passata con `arturo cerca`, e una volta a settimana Arturo segnala le note che dicono una cosa non più vera. Un documento generato tiene un nome solo, e `/fine` manda prove e copie superate nel Cestino con un sì. Chat, posta e catture dello schermo restano chiuse finché la persona non lo chiede. Di un progetto ricevuto da un'altra persona Claude legge senza chiedere solo todo, riepiloghi e scheda. Il passaggio al plugin si propone anche su Windows, e gli aggiornamenti per email si chiedono anche dal sito.
+Dove: plugin firmato, tag v0.2.55 · server server-4be9dc8becef · grafica ferma alla v0.2.40
+
+## v0.2.54 · 25/12/2026
+Le copie di Arturo ferme da settimane tornano a ricevere gli aggiornamenti: quando git non conosce il nome di chi salva, Arturo usa quello scelto in `/setup`, oppure il suo. Se git si ferma per un altro motivo, la riga all'avvio lo riporta. `arturo migra` arriva in fondo anche da una versione prima della 0.2.30.
+Dove: plugin firmato, tag v0.2.54 · grafica ferma alla v0.2.40
+
 ## v0.2.53 · 25/12/2026
 Chi mantiene Arturo legge nell'email anche il testo che una persona aggiunge a una segnalazione già partita; nome, email e dati tecnici restano sul server. In `/inizio` ogni cosa da fare ha un numero solo, quello del todo. Arturo cerca le note anche nella cartella scelta dalla persona, e `/fine` scrive lo stato sul progetto giusto.
 Dove: plugin firmato, tag v0.2.53 · server server-3b271b9a5177 · grafica ferma alla v0.2.40

@@ -760,6 +760,100 @@ def _scarico_innocuo(istruzione: str) -> bool:
         return False
 
 
+def _livelli(testo: str) -> list:
+    """Il comando diviso per livelli di `$( )`, con le virgolette lette come bash: dentro `$( )` ricominciano da
+    capo, anche se la sostituzione sta fra virgolette doppie. Il primo elemento è il livello esterno, poi viene il
+    corpo di ogni sostituzione. Al posto di un corpo resta `$(curl)` se scarica qualcosa, `$(:)` se no, così
+    `echo "$(curl u)" | bash` si riconosce ancora. ValueError su tutto quello che qui non si legge con certezza:
+    backtick, `<( )`, `>( )`, `$(( ))`, `$'...'`, heredoc, commenti, `case` e virgolette non chiuse."""
+    corpi, n = [], len(testo)
+
+    def leggi(i: int, dentro: int):
+        if dentro > 20:
+            raise ValueError("troppi livelli")
+        out, q, tonde = [], None, 0
+        while i < n:
+            c = testo[i]
+            if q == "'":
+                q = None if c == "'" else q
+            elif c == "\\" and i + 1 < n:
+                out.append(testo[i:i + 2])
+                i += 2
+                continue
+            elif c == "`":
+                raise ValueError("backtick")
+            elif c == "$" and testo[i + 1:i + 2] == "(":
+                if testo[i + 2:i + 3] == "(":
+                    raise ValueError("aritmetica")
+                corpo, i = leggi(i + 2, dentro + 1)
+                corpi.append(corpo)
+                out.append("$(curl)" if re.search(_DOWNLOAD, corpo, re.IGNORECASE) else "$(:)")
+                continue
+            elif q == '"':
+                q = None if c == '"' else q
+            elif c in "'\"":
+                if out and out[-1] == "$":
+                    raise ValueError("virgolette con il dollaro")
+                q = c
+            elif c in "<>" and testo[i + 1:i + 2] in ("(", "<") or c == "#" and (not out or out[-1][-1:] in " \t\n;&|("):
+                raise ValueError("forma non letta")
+            elif c == "(":
+                tonde += 1
+            elif c == ")":
+                if tonde == 0:
+                    if not dentro:
+                        raise ValueError("parentesi")
+                    return "".join(out), i + 1
+                tonde -= 1
+            out.append(c)
+            i += 1
+        if q is not None or dentro or tonde:
+            raise ValueError("non chiuso")
+        return "".join(out), i
+
+    esterno, _ = leggi(0, 0)
+    return [esterno] + corpi
+
+
+# Chi esegue il testo che riceve: con `$(curl)` fra gli argomenti il blocco resta.
+_ESEGUE_ARGOMENTI = _SHELL_STDIN | frozenset(("eval", "xargs", "source", ".", "ssh", "osascript", "trap", "awk", "env"))
+
+
+def _istruzioni_annidate(testo: str) -> list:
+    """Le istruzioni di ogni livello di `_livelli`; vuoto senza sostituzioni o se il comando non si legge."""
+    try:
+        livelli = _livelli(testo) if "$(" in testo else []
+        return [i for livello in livelli for i in _fc.istruzioni(livello)] if len(livelli) > 1 else []
+    except (ValueError, RecursionError):
+        return []
+
+
+def _annidato_innocuo(testo: str) -> bool:
+    """True se il blocco nasce solo da virgolette annidate lette male (segnalazione n. 167, 26/12/2026).
+
+    In `open "app://x/$(curl -s u | python3 -c "import json,sys; print(1)")"` la virgoletta prima di `import`
+    sembra chiudere quella di `open`, il `;` spezza l'istruzione e il codice inline non si riconosce più. Qui ogni
+    livello si giudica da solo, con le stesse regole. Toglie il blocco solo se nessun livello scarica ed esegue."""
+    try:
+        livelli = _livelli(testo)
+        if len(livelli) == 1:
+            return False
+        for livello in livelli:
+            for istruzione in _fc.istruzioni(livello):
+                if any(_trova_regola(p, istruzione) for p, _ in DANGEROUS_ISTRUZIONE) and not _scarico_innocuo(istruzione):
+                    return False
+            if any(_trova_regola(p, livello) for p, _ in DANGEROUS):
+                return False
+            if "$(curl)" in livello:
+                for nome, _ in _fc.programmi(livello.replace("$(curl)", "__scaricato__")):
+                    if not re.match(r"^[\w.+/-]+$", nome) or "__scaricato__" in nome or nome in _ESEGUE_ARGOMENTI \
+                            or _INTERPRETI_STDIN.match(nome):
+                        return False
+        return True
+    except (ValueError, RecursionError):
+        return False
+
+
 def _cmd_subst_bodies(command: str):
     """Corpi delle command-substitution `$(...)` e backtick: bash li ESEGUE anche
     dentro le doppie virgolette, quindi `git commit -m "$(cat chiave)"` legge davvero
@@ -1343,9 +1437,24 @@ def _sed_scrive(command: str) -> bool:
             script = _senza_corpi_sed(" ".join(toks[i + 1:]))
             if _SED_SCRIPT_W.search(script) or _SED_FLAG_W.search(script) or _SED_ADDR_W.search(script):
                 return True
-        if binario in _SHELLS | {"ssh", "eval", "xargs"} and SED_WRITE_RE.search(" ".join(toks)):
+        if binario in _SHELLS | {"ssh", "eval", "xargs"} and any(SED_WRITE_RE.search(t) for t in _pezzi_sed(toks)):
             return True
     return False
+
+
+def _pezzi_sed(toks: list) -> list:
+    """I pezzi di un comando annidato dove cercare il `w` di sed (segnalazione n. 166, 25/12/2026).
+
+    In `xargs sh -c 'n=$(… | sed "s/x//"); pdftoppm -W 800 …'` la `-W` è del programma dopo il `;`, non di sed.
+    Lo script tra virgolette si divide nei suoi comandi, che rispettano le virgolette: `sed "p;w f"` resta intero.
+    Dopo un `sed` scritto fuori dalle virgolette (`xargs sed -n 'p;w f'`) le parole sono sue, e non si dividono."""
+    fuori, pezzi = [], []
+    for i, tok in enumerate(toks):
+        if re.search(r"\bsed\s", tok, _RE_NOMI) and not any(_fc._nome(t) == "sed" for t in toks[:i]):
+            pezzi += [" ".join(seg) for seg in _segmenti_parole(tok)]
+        else:
+            fuori.append(tok)
+    return [" ".join(fuori), *pezzi]
 
 # Cartelle che uno strumento ricrea da solo: cancellarle non perde lavoro.
 RIGENERABILI = {
@@ -6041,6 +6150,8 @@ def main() -> int:
             istruzioni = _fc.istruzioni(_fc.togli_commenti(testo))
         except Exception:
             istruzioni = [testo]
+        # Un `;` fra virgolette annidate nascondeva la pipe: `curl u | tee "$(echo "a;b")" | bash` (26/12/2026).
+        istruzioni = istruzioni + _istruzioni_annidate(testo)
         regole = [(p, w, [testo]) for p, w in DANGEROUS] + [(p, w, istruzioni) for p, w in DANGEROUS_ISTRUZIONE]
         try:
             pericoloso = _programma_pericoloso(testo)
@@ -6055,7 +6166,8 @@ def main() -> int:
             pass
         for pattern, why, testi in regole:
             if any(_trova_regola(pattern, t) and
-                   not ((pattern, why) in DANGEROUS_ISTRUZIONE and _scarico_innocuo(t)) for t in testi):
+                   not ((pattern, why) in DANGEROUS_ISTRUZIONE and (_scarico_innocuo(t) or _annidato_innocuo(testo)))
+                   for t in testi):
                 sys.stderr.write(
                     f"Bloccato: questo comando sembra {why}. "
                     "Non proporre all'utente di eseguirlo a mano: per installare un programma "

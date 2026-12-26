@@ -7,7 +7,7 @@ CC01 la barra in basso dice la quota in parole ("5 ore", "settimana"): chi legge
      da 75%. L'ultima quota letta resta in cache/statusline/quota.json, mai in data/.
 CC02 /guidami legge la quota dal file che la barra scrive ("ho token e tempo, cosa facciamo?").
 CC03 la skill concetti spiega l'harness, contesto e memoria, git e GitHub, branch e fork, aggiornamenti, subagent,
-     ultracode, le due finestre della quota e il sì a una conferma, ognuno con "In Arturo:". Il README
+     ultracode, le due finestre della quota, il sì a una conferma e Volta, ognuno con "In Arturo:". Il README
      conta le skill come le cartelle con SKILL.md.
 CC04 /segnala dice il numero che il server assegna ("quando faccio il segnale cosa succede?").
 CC05 il riepilogo di /setup presenta /dafare, la quota e il suono dell'attesa; NOVITA ha la voce del 28/10.
@@ -20,6 +20,10 @@ CC07 la procedura guidata dello stile Conciso: lo script salva la chiave senza m
      secondo giro rilegge uguale anche con virgolette e $, copia il file scaricato, cita la licenza MIT;
      lo stile e la guida Google la usano, mai col prefisso !.
 CC08 lo stile Conciso rispiega da capo quando la persona scrive "non ho capito".
+CC10 lo stile Conciso non accorcia spiegazioni e consigli: il tetto di righe vale solo per la chiusura di un lavoro
+     (25/12/2026: "ci parliamo a monosillabi").
+CC11 una scelta su un elenco, per chi ha Volta, passa da un pannello fatto per il compito e non dalla checklist dei
+     todo; il metodo rimanda alla regola, e senza Volta la regola non vale (24/12/2026, #7809).
 
 Sulla base 443b191 ogni controllo deve fallire con un AssertionError che comincia con il suo codice.
 """
@@ -106,9 +110,11 @@ def test_cc03(repo: Path) -> None:
     voci = re.findall(r"^\*\*(.+?)\*\*", testo[m.end():], re.M)
     attese = ["Harness.", "Contesto e memoria.", "Git e GitHub.", "Branch e fork.", "Le tue modifiche e gli aggiornamenti.",
               "Subagent e modelli più economici.", "Ultracode.", "Le due finestre della quota.", "Dire sì a una conferma.",
-              "La sandbox."]
+              "La sandbox.", "Volta."]
     assert voci == attese, f"CC03 le voci della skill concetti sono {voci}"
     assert len(re.findall(r"^In Arturo:", testo, re.M)) == len(attese), "CC03 una voce non dice dove trovi la cosa in Arturo"
+    # Volta è fuori dall'offerta (16/11/2026): la skill risponde a chi chiede, non la propone.
+    assert "non proporla tu" in testo and (repo / "docs" / "volta.md").is_file(), "CC03 la voce Volta la propone"
     skill = len(list((repo / "skills").glob("*/SKILL.md")))
     readme = testo_readme(repo)
     assert f"**{skill} skill**" in readme and f"{skill} skill (+ regole" in readme, \
@@ -253,8 +259,32 @@ def test_cc09(repo: Path) -> None:
     assert len(stile.encode("utf-8")) < 8000, f"CC09 lo stile pesa ancora {len(stile.encode('utf-8'))} byte"
 
 
+def test_cc10(repo: Path) -> None:
+    stile = read(repo / "output-styles" / "conciso.md")
+    titolo = "## Le domande e i consigli"
+    assert titolo in stile, "CC10 lo stile accorcia anche spiegazioni e consigli"
+    assert stile.index(titolo) < stile.index("## La chiusura del giro"), "CC10 la sezione sta dopo la chiusura"
+    sezione = " ".join(stile[stile.index(titolo):stile.index("## La chiusura del giro")].split())
+    for pezzo in ("non sono la chiusura di un lavoro", "lì non valgono", "poi il perché", "un esempio"):
+        assert pezzo in sezione, f"CC10 la sezione delle domande non dice {pezzo!r}"
+
+
+def test_cc11(repo: Path) -> None:
+    f = repo / "shared" / "scelta-elenco.md"
+    assert f.is_file(), "CC11 il metodo non dice come chiedere una scelta su un elenco"
+    regola = read(f)
+    for pezzo in ("Vale solo se esiste `~/.config/herdr-app/mods/arturo/volta_scheda.py`", "volta_scheda.py apri FILE.json`",
+                  "le parole del compito", "`arturo ripartenza scrivi`) resta per i soli todo", "non esegue niente"):
+        assert pezzo in regola, f"CC11 la regola del pannello non dice {pezzo!r}"
+    assert "`$ARTURO_CODICE/shared/scelta-elenco.md`" in read(repo / "shared" / "metodo-casi.md"), \
+        "CC11 i casi del metodo non rimandano alla regola"
+    assert "una scelta da chiedere su un elenco" in read(repo / "shared" / "metodo.md"), \
+        "CC11 il metodo non rimanda ai casi: nessuno la leggerebbe"
+
+
 TESTS = {"CC01": test_cc01, "CC02": test_cc02, "CC03": test_cc03, "CC04": test_cc04, "CC05": test_cc05,
-         "CC06": test_cc06, "CC07": test_cc07, "CC08": test_cc08, "CC09": test_cc09}
+         "CC06": test_cc06, "CC07": test_cc07, "CC08": test_cc08, "CC09": test_cc09,
+         "CC10": test_cc10, "CC11": test_cc11}
 
 
 def main() -> int:

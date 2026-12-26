@@ -136,7 +136,7 @@ Chi arriva ad Arturo ha spesso mesi di chat alle spalle, su Claude, ChatGPT o Ge
 
 ### L'intervista che continua {#intervista}
 
-Stato: in prova. `arturo intervista`, la domanda in `/inizio` e le domande per famiglia in [I mestieri della conoscenza](docs/mestieri.md) sono usciti nella 0.2.16. Per ora dura sei settimane dopo `/setup`, ma la durata è ancora fra le voci da decidere.
+Stato: uscito nella 0.2.16. `arturo intervista`, la domanda in `/inizio` e le domande per famiglia in [I mestieri della conoscenza](docs/mestieri.md) durano sei settimane dopo `/setup`, una domanda al giorno al massimo: è la durata decisa il 25 dicembre 2026.
 
 Strato: Metodo, con la Memoria.
 
@@ -212,11 +212,11 @@ I mestieri della conoscenza (`docs/mestieri.md`) danno al racconto gli esempi, f
 
 ### Esportare un progetto e limitare cosa Claude legge {#contesto}
 
-Stato: in corso. `arturo fascicolo esporta` e `arturo fascicolo importa` sono usciti nella 0.2.16. Come limitare cosa Claude legge aspetta una decisione.
+Stato: in corso. `arturo fascicolo esporta` e `arturo fascicolo importa` sono usciti nella 0.2.16. Il limite a cosa Claude legge esce nella 0.2.55.
 
 Strato: Memoria, con la Protezione.
 
-Il modello gira sui server dell'azienda che lo vende, ma la memoria di Arturo sta sul tuo computer, in file di testo accanto ai tuoi materiali. Per questo un progetto si può copiare e passare a qualcun altro. Questa voce aggiunge due comandi. `arturo fascicolo esporta` copia il contesto di un progetto in una cartella di file di testo, e un collega con Arturo la importa con `arturo fascicolo importa`. I file `.md` della stessa cartella si caricano in un progetto di ChatGPT o di Claude.ai. Un file con un possibile segreto resta fuori, e i testi che arrivano da un'altra persona passano dai controlli di `arturo fascicolo importa` prima di entrare nella memoria. L'ultima parte è un limite a cosa Claude legge: cartelle escluse dalla lettura, e un avviso prima di aprire un file che hai segnato come riservato.
+Il modello gira sui server dell'azienda che lo vende, ma la memoria di Arturo sta sul tuo computer, in file di testo accanto ai tuoi materiali. Per questo un progetto si può copiare e passare a qualcun altro. Questa voce aggiunge due comandi. `arturo fascicolo esporta` copia il contesto di un progetto in una cartella di file di testo, e un collega con Arturo la importa con `arturo fascicolo importa`. I file `.md` della stessa cartella si caricano in un progetto di ChatGPT o di Claude.ai. Un file con un possibile segreto resta fuori, e i testi che arrivano da un'altra persona passano dai controlli di `arturo fascicolo importa` prima di entrare nella memoria. L'ultima parte è un limite a cosa Claude legge: di un progetto arrivato da un'altra persona legge da solo i todo, i riepiloghi e la scheda. Per ogni altro testo ti chiede prima.
 
 <!-- task: #5710 -->
 
@@ -259,12 +259,11 @@ Queste voci aspettano una scelta di chi mantiene Arturo. Il lavoro collegato par
 - Se spegnere la copia dentro `~/.claude` il 31 gennaio 2027, come propone la voce "Il passaggio al plugin per chi usa già Arturo". <!-- task: #5270 -->
 - Quale vista dei progetti tenere, e se tenere la pagina `/dafare`. <!-- task: #3330 #3850 -->
 - Se i vecchi compiti di migrazione della configurazione personale sono superati dalla voce "Chi mantiene Arturo lo usa come voi". <!-- task: #4292 #4293 #4294 -->
-- Come limitare cosa Claude legge: quali cartelle escludere e come segnare un file come riservato (voce "Esportare un progetto e limitare cosa Claude legge"). <!-- task: #5710 -->
-- Per quanto tempo continua l'intervista dopo `/setup`: oggi sei settimane, una domanda al giorno al massimo (voce "L'intervista che continua"). <!-- task: #5709 -->
 - Se i segnali di oggi per Melchior e l'Orsa sono quelli giusti, e con quali soglie (voce "Arturo ti propone uno spazio quando ti serve"). <!-- task: #5711 -->
 
 ## Uscito di recente
 
+- 25 dicembre 2026, versione 0.2.55: Claude ritrova una cosa detta in una conversazione passata, e le note che dicono una cosa non più vera vengono a galla. Un documento generato tiene un nome solo, e a fine lavoro le prove vanno nel Cestino con un sì. Di un progetto ricevuto da un'altra persona Claude legge senza chiedere solo l'essenziale. Il passaggio al plugin si propone anche su Windows.
 - 22 dicembre 2026, versione 0.2.47: se una domanda di Arturo è rimasta senza risposta, un riquadro te lo ricorda, e lo togli per sempre quando vuoi. Se dici chi sei, chi mantiene Arturo può scriverti quando qualcosa si rompe. `/inizio` parla senza parole da programmatore.
 - 22 dicembre 2026, versione 0.2.46: i dati d'uso partono solo con un tuo sì scritto, e se ne aggiungono due, i giorni in cui usi Arturo e il tipo di computer. `/setup` chiede un sì solo per i programmi che mancano.
 - 21 dicembre 2026, versione 0.2.45: un'email di chi mantiene Arturo si può controllare. Cita il numero di un avviso firmato, e Arturo ne verifica la firma prima di seguirlo.

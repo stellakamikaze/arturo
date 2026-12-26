@@ -23,6 +23,7 @@ sys.path.append(str(Path(os.path.realpath(__file__)).parent.parent / "hooks"))
 from radici import radice_orsa  # noqa: E402
 
 sys.path.insert(0, str(Path(os.path.realpath(__file__)).parent))
+import todo_proposte as tp  # noqa: E402
 import todo_store as ts  # noqa: E402
 from disegno import barra, titolo  # noqa: E402
 
@@ -42,6 +43,11 @@ VERBI = (
     ("mostra ID", "un todo con note e storia"),
     ('aggiungi "titolo" [--dopo N]', "un todo nuovo; con --dopo aspetta il todo N (anche N,M)"),
     ('aggiungi "titolo" --forza', "lo scrive anche se un todo aperto del progetto è quasi uguale"),
+    ('proponi "titolo" --genere G', "una cosa che la persona non ha chiesto: diventa un todo solo con un suo sì"),
+    ("proposte [--progetto P] [--json]", "le proposte che aspettano una risposta"),
+    ("accetta P4 P5 | tutte", "il sì della persona: ogni proposta diventa un todo"),
+    ('rifiuta P4 P5 | tutte [--motivo "…"]', "il no della persona: la proposta non torna"),
+    ("generi [--riapri G]", "i generi di proposta: dopo tre no di fila uno si spegne, --riapri lo riaccende"),
     ("scadi [--giorni 30] [--prova]", "scarta i todo di Claude fermi da più di 30 giorni"),
     ("chiavi [--json]", "le impronte che /monitor ha dato ai todo, per non creare doppioni"),
     ("chiudi --chiave H", "chiude il todo aperto con l'impronta H: lo usa la fonte che l'ha aperto"),
@@ -277,6 +283,23 @@ def parser() -> argparse.ArgumentParser:
     c.add_argument("--progetto")
     c.add_argument("--togli", action="store_true")
     c.add_argument("--json", action="store_true")
+    c = comando("proponi")
+    c.add_argument("titolo")
+    c.add_argument("--genere", required=True)
+    c.add_argument("--note", default="")
+    for campo in ("progetto", "scadenza", "chi", "perche", "priorita", "quando"):
+        c.add_argument(f"--{campo}")
+    c.add_argument("--json", action="store_true")
+    c = comando("proposte")
+    c.add_argument("--progetto")
+    c.add_argument("--json", action="store_true")
+    for nome in ("accetta", "rifiuta"):
+        c = comando(nome)
+        c.add_argument("proposte", nargs="+", metavar="PROPOSTA")
+        c.add_argument("--progetto")
+        c.add_argument("--motivo", default="")
+    c = comando("generi")
+    c.add_argument("--riapri")
     for nome in ("aiuto", "help", "progetto"):
         comando(nome)
     for nome, c in sub.choices.items():
@@ -292,7 +315,7 @@ SCRIVONO = ("modifica", "fatto", "riprendi", "inizia", "su", "giu", "ferma", "sc
 
 
 # I verbi il cui testo libero è l'ultimo argomento: con --stdin arriva da lì. Per gli altri --stdin è il titolo atteso.
-CON_TESTO = ("aggiungi", "nota", "deciso", "ferma", "scarta")
+CON_TESTO = ("aggiungi", "proponi", "nota", "deciso", "ferma", "scarta")
 
 
 def testo_da_stdin(argv: list) -> list:
@@ -305,7 +328,7 @@ def testo_da_stdin(argv: list) -> list:
         return argv
     argv = [x for x in argv[:fine] if x != "--stdin"] + argv[fine:]
     testo = sys.stdin.buffer.read().decode("utf-8", "replace").strip()
-    if not argv or (argv[0] not in SCRIVONO and argv[0] != "aggiungi") or not testo:
+    if not argv or (argv[0] not in SCRIVONO and argv[0] not in ("aggiungi", "proponi")) or not testo:
         raise ts.ErroreTodo("--stdin vuole un comando che scrive un todo e il testo sullo stdin")
     if argv[0] in CON_TESTO:
         return [*argv, *([] if "--" in argv else ["--"]), testo]
@@ -374,12 +397,80 @@ def stato_e_motivo(resto: list, motivo=None) -> tuple:
     return resto[0], " ".join(resto[1:])
 
 
+# Le proposte stanno sempre nell'archivio di Arturo, anche con una fonte esterna dei task: là arriva solo il todo accettato.
+PROPOSTE = ("proponi", "proposte", "accetta", "rifiuta", "generi")
+
+
+def proposte(args) -> int:
+    """I verbi delle proposte (bin/todo_proposte.py, #7364)."""
+    if args.cmd == "generi":
+        if args.riapri:
+            tp.riapri(args.riapri)
+            print(f"Riaperto il genere {args.riapri}: Arturo può proporlo di nuovo.")
+            return 0
+        no = tp.carica()["no"]
+        for g, cosa in tp.GENERI.items():
+            segno = "spento" if g != "altro" and no[g] >= tp.NO_DI_FILA else f"{no[g]} no di fila" if no[g] else ""
+            print(f"  {g:<11} {cosa}" + (f"  ({segno})" if segno else ""))
+        return 0
+    if args.progetto == ".":
+        args.progetto = progetto_corrente()
+    if args.cmd == "proponi":
+        campi = campi_da(args)
+        campi.setdefault("progetto", progetto_corrente())
+        try:
+            p = tp.proponi(campi, args.genere, args.note)
+        except tp.NonProposta as e:
+            print(f"Non proposto: {e}.", file=sys.stderr)
+            return e.codice
+        print(json.dumps(p, ensure_ascii=False) if args.json
+              else f"Proposta P{p['id']}: {p['titolo']} ({p['progetto']}). Aspetta il sì della persona.")
+        return 0
+    solo = (ts.nome_progetto(args.progetto),) if args.progetto else None
+    if args.cmd == "proposte":
+        voci = tp.in_attesa(solo)
+        if args.json:
+            print(json.dumps({"proposte": voci}, ensure_ascii=False))
+        elif not voci:
+            print("Nessuna proposta in attesa.")
+        else:
+            print("\n".join([*tp.righe(voci), "Risposta: arturo todo accetta P4 P5 · arturo todo rifiuta P6 · oppure tutte"]))
+        return 0
+    prima = set(tp.spenti(tp.carica()))
+    scelte = tp.scelte(args.proposte, solo)
+    if not scelte:
+        print("Nessuna proposta in attesa.")
+        return 0
+    for p, numero, nuovo in tp.rispondi(scelte, tp.SI if args.cmd == "accetta" else tp.NO, args.motivo):
+        print(f"No a P{p['id']}: {p['titolo']}" if numero is None
+              else f"P{p['id']} è il todo #{numero}: {p['titolo']}" + ("" if nuovo else " (c'era già: aggiunta una nota)"))
+    for g in tp.spenti(tp.carica()):
+        if g not in prima:
+            print(f'Tre no di fila: Arturo non propone più cose del genere "{g}". Per riaverle: arturo todo generi --riapri {g}')
+    return 0
+
+
+def errore_uso(errore, argv: list) -> int:
+    testo = str(errore)
+    if testo.startswith("manca un argomento") and any(a.startswith("-") and not a.startswith("--") for a in argv[1:]):
+        testo += (". Se il testo comincia con un trattino, metti -- prima del testo: "
+                  'arturo todo aggiungi -- "-20% sul preventivo"')
+    print(f"Errore: {testo}\n\n{AIUTO}", file=sys.stderr)
+    return 2
+
+
 def todo(argv: list) -> int:
     try:
         argv = testo_da_stdin(argv)
     except ts.ErroreTodo as e:
         print(f"Errore: {e}", file=sys.stderr)
         return 2
+    if argv and argv[0] in PROPOSTE:
+        try:
+            args = parser().parse_args(argv)
+        except ErroreUso as errore:
+            return errore_uso(errore, argv)
+        return proposte(args)
     # Con ~/.claude/arturo/fonte-task.local i task stanno in un altro strumento: stessi argomenti, stesso codice d'uscita.
     esterna = ts.comando_fonte()
     if esterna:
@@ -417,12 +508,7 @@ def todo(argv: list) -> int:
     try:
         args = parser().parse_args(argv)
     except ErroreUso as errore:
-        testo = str(errore)
-        if testo.startswith("manca un argomento") and any(a.startswith("-") and not a.startswith("--") for a in argv[1:]):
-            testo += (". Se il testo comincia con un trattino, metti -- prima del testo: "
-                      'arturo todo aggiungi -- "-20% sul preventivo"')
-        print(f"Errore: {testo}\n\n{AIUTO}", file=sys.stderr)
-        return 2
+        return errore_uso(errore, argv)
     cmd = args.cmd
 
     if cmd in ("aiuto", "help"):
@@ -451,6 +537,10 @@ def todo(argv: list) -> int:
         else:
             avvisa(avvisi)
             stampa_vista(v)
+            attesa = len(tp.in_attesa((args.progetto,) if args.progetto else None))
+            if attesa:
+                print(f"{attesa} proposte aspettano un tuo sì o no: arturo todo proposte" if attesa > 1
+                      else "Una proposta aspetta un tuo sì o no: arturo todo proposte")
         return 0
 
     if cmd == "oggi":
@@ -731,6 +821,8 @@ COMANDI = {
     "storico": ("storico", "lo storico delle chat che avevi prima di Arturo, come indice dei lavori: leggi, approva, copia, mostra, togli, cancella, sincronizza"),
     "memoria": ("memoria", "la memoria dei progetti, accesa di default: senza parole dice cosa ricorda; stato, accendi, spegni, cerca, controlla, scheda, nota, togli, igiene"),
     "cerca": ("cerca_sessioni", "ritrova una cosa detta in una sessione passata: cerca \"parole\" [--giorni N] [--progetto NOME] [--sessione ID]"),
+    "versioni": ("versioni", "la storia degli script che generano i tuoi file, e il Cestino per le copie di troppo: salva, elenco, cestina"),
+    "kit": ("kit", "gruppi di skill che si installano insieme, coi flussi già pronti (visivo: pagine, schemi, immagini): senza parole l'elenco; mostra, installa, aggiorna, togli NOME"),
     "intervista": ("intervista", "l'intervista che continua dopo /setup, una domanda al giorno da /inizio: stato, proponi, risposta, salta, famiglia, spegni, accendi"),
     "spazi": ("spazi", "gli spazi che Arturo ti propone quando vede un segnale (Melchior, l'Orsa), una volta sola: stato, proponi, si, no, spegni, accendi"),
     "rotazione": ("rotazione", "a che percento di contesto usato Claude salva e riparte pulito (50 di default): senza parole la dice; N da 30 a 70, togli"),

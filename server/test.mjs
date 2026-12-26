@@ -1432,6 +1432,33 @@ const casi = {
     assert.deepEqual([ignoto.status, await ignoto.json()], [vero.status, await vero.json()], "V75 il ritiro dice se l'iscrizione c'era");
     assert.equal(f.stato.iscritti.length, 0, "V75 il ritiro non cancella");
   },
+  // Il modulo della landing (25/12/2026, #7673): scrive un iscritto da confermare, una riga sola per indirizzo, e risponde uguale
+  // per uno nuovo e per uno già in elenco. Il campo nascosto, un altro sito e un consenso mancante non scrivono niente.
+  async V92() {
+    const f = finti();
+    const token = "t".repeat(40);
+    const invia = (campi, testata = {}) => {
+      const m = new FormData();
+      for (const [k, v] of Object.entries(campi)) m.append(k, v);
+      return gestisci(new Request("https://arturo.example/v1/iscritti/sito", { method: "POST", body: m,
+        headers: { origin: "https://arturo.example", "sec-fetch-site": "same-origin", ...testata } }), { ...f, adesso, token });
+    };
+    const buono = { email: "Prova@example.com", consenso: "2", sito: "" };
+    for (const [campi, testata, stato] of [[{ ...buono, email: "storta" }, {}, 400], [{ ...buono, consenso: "" }, {}, 400],
+      [{ ...buono, sito: "http://robot" }, {}, 202], [buono, { "sec-fetch-site": "cross-site" }, 403]]) {
+      assert.equal((await invia(campi, testata)).status, stato, `V92 ${JSON.stringify([campi, testata])}`);
+    }
+    assert.equal((f.stato.iscritti || []).length, 0, "V92 un invio da fermare ha scritto un iscritto");
+    const prima = await invia(buono);
+    const seconda = await invia({ ...buono, email: "prova@example.com" });
+    assert.ok(prima.status === 202 && seconda.status === 202 && await prima.text() === await seconda.text(), "V92 il modulo dice chi è già iscritto");
+    assert.equal(f.stato.iscritti.length, 1, "V92 due invii fanno due righe");
+    assert.ok(f.stato.iscritti[0].consenso === 2 && !JSON.stringify(f.stato.iscritti).includes(token), "V92 riga sbagliata");
+    const senzaScript = await invia(buono, { accept: "text/html" });
+    assert.ok(senzaScript.status === 303 && senzaScript.headers.get("location") === "/aggiornamenti/?inviato#inviato", "V92 senza script non torna alla pagina");
+    f.stato.conteggi["2026-10-13 iscritti-sito"] = LIMITI.iscrittiSitoPerGiorno;
+    assert.equal((await invia({ ...buono, email: "altra@example.com" })).status, 429, "V92 nessun tetto al giorno");
+  },
   // L'elenco degli iscritti è solo per chi ha il token; i tetti per rete e per giorno fermano chi riempie l'elenco.
   async V76() {
     const f = finti();

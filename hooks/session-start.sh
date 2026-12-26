@@ -670,6 +670,12 @@ if [ "$SENZA_PERSONA" = 0 ] && [ -f "$ARTURO_CODICE/bin/migra.py" ]; then
   passo "$ARTURO_CODICE/bin/migra.py" avviso
 fi
 
+# I kit (bin/kit.py, #7883): una riga se questa versione di Arturo ha spostato in avanti le skill di un kit installato.
+# Il file c'è solo per chi ne ha installato uno.
+if [ "$SENZA_PERSONA" = 0 ] && [ -f "$ORSA_RADICE/data/arturo-kit.json" ] && [ -f "$ARTURO_CODICE/bin/kit.py" ]; then
+  passo "$ARTURO_CODICE/bin/kit.py" avviso
+fi
+
 # Telemetria (bin/telemetria.py): registra la sessione senza rete, avvisa la persona una
 # volta sola e lancia l'invio in background al massimo ogni 6 ore. Non ferma mai l'avvio.
 if [ -f "$ARTURO_CODICE/bin/telemetria.py" ]; then

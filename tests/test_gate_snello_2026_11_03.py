@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GS01-GS25: il gate snello (3/11/2026), cioè tests/esegui_gate.py che fa girare i lavori del gate in parallelo.
+"""GS01-GS26: il gate snello (3/11/2026), cioè tests/esegui_gate.py che fa girare i lavori del gate in parallelo.
 
 GS01 un lavoro rosso non ferma gli altri: due rossi in liste diverse (un banco e una controprova) escono
      tutti e due nel rapporto, i verdi girano lo stesso e l'esecutore esce 1.
@@ -64,6 +64,11 @@ GS24 con --toccati una controprova gira solo se è cambiato il banco, un modulo 
 GS25 un lavoro rosso nel giro insieme si ripete da solo: se passa esce come INSTABILE, col suo errore, e il gate è
      verde; un rosso vero resta rosso (GS01). Su una macchina senza tempi l'ordine segue tests/gate-pesi.json, e i
      lavori insieme sono uno per processore, fino a 8 (16/12/2026: sul Mac di GitHub erano uno, 65 minuti).
+GS26 .claude/skills/verify/banchi.py, lo script della skill verify (25/12/2026, #7822): per un file cambiato elenca il
+     banco che lo nomina e dice SENZA BANCO, con uscita 1, per un file di codice che nessun banco prova. --lancia fa
+     girare i banchi (con --veleni anche veleni e controprove) con una HOME finta e senza le variabili della sessione, esce 1 con un rosso e ne mostra il
+     motivo, non tocca i rossi registrati dall'ultimo gate e rifiuta un banco che non sta negli elenchi. --prima REF
+     prova il banco di adesso sul codice di REF: esce 0 se lì è rosso, 1 se è verde.
 
 Ogni caso gira su un repository finto con banchi finti, così misura l'esecutore e non i banchi veri.
 Con --avvelena girano tre esecutori rotti. Uno ignora il codice d'uscita dei lavori: GS01 e GS04 devono
@@ -76,6 +81,7 @@ non guarda gli elenchi: rosso GS24. Uno senza catena delle fonti, uno senza
 sottocomandi: rosso GS17. Uno che non guarda la cartella: rosso GS18. Due che saltano gli elenchi con --toccati:
 rosso GS19. Uno che non legge l'esito della sintassi: rosso GS20. Uno che non cerca i salti stampati: rosso GS22.
 Uno che senza la variabile confronta da HEAD: rosso GS23. Quattro copie rotte di verifica-allineamento.sh: rosso GS21.
+Quattro copie rotte di banchi.py: rosso GS26.
 
 Sulla base 177852f ogni controllo deve fallire con un AssertionError che comincia con il suo codice.
 """
@@ -169,6 +175,15 @@ VELENI_SCRIPT = (
     (("GS21",), '    bash "$REPO/skills/system-audit/audit.sh" --strict || { echo', '    true || { echo'),
     (("GS21",), 'ARTURO_GATE_BASE=$(python3 -B "$ROOT/tests/esegui_gate.py" base --root "$ROOT") || exit 2',
      'ARTURO_GATE_BASE=HEAD'),
+)
+
+# Veleni su .claude/skills/verify/banchi.py: GS26 lo legge dalla radice dell'esecutore.
+VERIFY = Path(".claude") / "skills" / "verify" / "banchi.py"
+VELENI_VERIFY = (
+    (("GS26",), "        return 1 if rossi else 0\n", "        return 0\n"),
+    (("GS26",), "    return 1 if scoperti else 0\n", "    return 0\n"),
+    (("GS26",), "    if ignoti:\n", "    if False:\n"),
+    (("GS26",), "str(w.base(root, self.ref))]", "str(w.repo)]"),
 )
 
 
@@ -769,11 +784,69 @@ def test_gs25(esecutore: Path) -> None:
         assert f"worker={attesi} " in r.stdout, f"GS25 i lavori insieme non sono {attesi}: {r.stdout[-300:]!r}"
 
 
+def test_gs26(esecutore: Path) -> None:
+    radice = esecutore.parent.parent
+    assert (radice / VERIFY).is_file(), f"GS26 manca {VERIFY.as_posix()}"
+    with tempfile.TemporaryDirectory() as t:
+        lab = Lab(Path(t), esecutore)
+        script = lab.root / VERIFY
+        script.parent.mkdir(parents=True)
+        script.write_bytes((radice / VERIFY).read_bytes())
+        lab.scrivi("pulizia.py", (radice / "tests" / "pulizia.py").read_text(encoding="utf-8"))
+        lab.scrivi("verifica-allineamento.sh", "BANCHI=(\n  # il gate\n  usa_aiuto.py\n  ambiente.py\n  rosso.py\n)\n"
+                   "IN_FILA=(\n  ok_a.py\n)\nVELENI=(\n  ok_a.py\n)\nBASELINE=(\n  \"ok_a.py HEAD\"\n  \"rosso.py HEAD\"\n)\n")
+        lab.commit("verify")
+        lab.scrivi("aiuto.py", "VALORE = 2\n")
+        lab.scrivi("nuovo.js", "1;\n")
+
+        def verify(*argomenti: str, **env: str) -> subprocess.CompletedProcess:
+            return subprocess.run([sys.executable, "-B", str(script), *argomenti], capture_output=True, text=True,
+                                  encoding="utf-8", timeout=300, env=dict(lab._ambiente(), PYTHONIOENCODING="utf-8", **env))
+
+        r = verify()
+        assert r.returncode == 1 and "SENZA BANCO: tests/nuovo.js" in r.stdout, \
+            f"GS26 un file senza banco non fa rosso: {r.returncode} {(r.stdout + r.stderr)[-400:]!r}"
+        r = verify("--tutti", "tests/aiuto.py")
+        assert r.returncode == 0 and "  usa_aiuto.py  (" in r.stdout and "rosso.py" not in r.stdout, \
+            f"GS26 l'elenco non dice il banco del file: {r.returncode} {(r.stdout + r.stderr)[-400:]!r}"
+        lab.scrivi("test_novello.py", "print('PASS')\n")
+        lab.scrivi("verifica-allineamento.sh", (lab.root / "tests" / "verifica-allineamento.sh").read_text(encoding="utf-8")
+                   .replace("  rosso.py\n", "  rosso.py\n  test_novello.py\n"))
+        r = verify("tests/test_novello.py")
+        assert r.returncode == 0 and "  test_novello.py  (" in r.stdout, \
+            f"GS26 un banco nuovo, non ancora in git, esce senza banco: {(r.stdout + r.stderr)[-400:]!r}"
+        rossi = lab.root / ".git" / "arturo-gate-rossi.txt"
+        rossi.write_text("banco:altro.py\n", encoding="utf-8")
+        r = verify("--lancia", "ambiente.py", "ok_a.py", "--veleni", GS_OUT=t, ARTURO_CODICE="/x", CLAUDE_CONFIG_DIR="/y")
+        assert r.returncode == 0 and "VERIFY banchi=2 veleni=1 controprove=1 rossi=0" in r.stdout, \
+            f"GS26 i banchi scelti non girano: {r.returncode} {(r.stdout + r.stderr)[-400:]!r}"
+        visto = json.loads((Path(t) / "ambiente.json").read_text(encoding="utf-8"))
+        assert visto["codice"] is None and visto["config"] is None, f"GS26 il banco eredita la sessione: {visto}"
+        r = verify("--lancia", "rosso.py", "usa_aiuto.py")
+        assert r.returncode == 1 and "ROTTO-X" in r.stdout and "rossi=1" in r.stdout, \
+            f"GS26 un banco rosso esce verde o senza motivo: {r.returncode} {(r.stdout + r.stderr)[-400:]!r}"
+        assert rossi.read_text(encoding="utf-8") == "banco:altro.py\n", "GS26 i rossi dell'ultimo gate sono cambiati"
+        r = verify("--lancia", "ok_b.py")
+        assert r.returncode == 1 and "non è in nessun elenco del gate: ok_b.py" in r.stderr, \
+            f"GS26 un banco fuori elenco gira: {r.returncode} {(r.stdout + r.stderr)[-400:]!r}"
+        lab.scrivi("rosso.py", "import sys\nfrom pathlib import Path\nrepo = Path(sys.argv[sys.argv.index('--repo') + 1])\n"
+                   "sys.exit(0 if 'VALORE = 2' in (repo / 'tests' / 'aiuto.py').read_text() else 'NUOVO-Z')\n")
+        r = verify("--lancia", "rosso.py")
+        assert r.returncode == 0, f"GS26 il caso nuovo è rosso sul codice nuovo: {(r.stdout + r.stderr)[-400:]!r}"
+        r = verify("--lancia", "rosso.py", "--prima", "HEAD")
+        assert r.returncode == 0 and "NUOVO-Z" in r.stdout and "rossi=1" in r.stdout, \
+            f"GS26 --prima non prova il codice di prima: {r.returncode} {(r.stdout + r.stderr)[-400:]!r}"
+        r = verify("--lancia", "usa_aiuto.py", "--prima", "HEAD")
+        assert r.returncode == 1 and "non prova niente" in r.stdout, \
+            f"GS26 --prima accetta un banco verde sul codice di prima: {r.returncode} {(r.stdout + r.stderr)[-400:]!r}"
+
+
 TESTS = {"GS01": test_gs01, "GS02": test_gs02, "GS03": test_gs03, "GS04": test_gs04, "GS05": test_gs05,
          "GS06": test_gs06, "GS07": test_gs07, "GS08": test_gs08, "GS09": test_gs09, "GS10": test_gs10,
          "GS11": test_gs11, "GS12": test_gs12, "GS13": test_gs13, "GS14": test_gs14, "GS15": test_gs15,
          "GS16": test_gs16, "GS17": test_gs17, "GS18": test_gs18, "GS19": test_gs19, "GS20": test_gs20,
-         "GS21": test_gs21, "GS22": test_gs22, "GS23": test_gs23, "GS24": test_gs24, "GS25": test_gs25}
+         "GS21": test_gs21, "GS22": test_gs22, "GS23": test_gs23, "GS24": test_gs24, "GS25": test_gs25,
+         "GS26": test_gs26}
 
 
 def avvelena(repo: Path) -> None:
@@ -810,6 +883,26 @@ def avvelena(repo: Path) -> None:
                     print(f"VELENO {codice} ROSSO ({rotta.strip()[:60]}): {str(e)[:120]}")
                     continue
                 raise AssertionError(f"VELENO {codice} verde con verifica-allineamento.sh rotto da {rotta.strip()!r}")
+
+    verify = vero.parent.parent / VERIFY
+    testo = verify.read_text(encoding="utf-8")
+    for codici, giusta, rotta in VELENI_VERIFY:
+        assert testo.count(giusta) == 1, f"VELENO la riga {giusta.strip()!r} non c'è più: aggiorna VELENI_VERIFY"
+        with tempfile.TemporaryDirectory() as t:
+            copia = Path(t)
+            (copia / VERIFY).parent.mkdir(parents=True)
+            (copia / VERIFY).write_text(testo.replace(giusta, rotta), encoding="utf-8")
+            (copia / "tests").mkdir()
+            for nome in ("esegui_gate.py", "pulizia.py"):
+                (copia / "tests" / nome).write_bytes((vero.parent / nome).read_bytes())
+            for codice in codici:
+                try:
+                    TESTS[codice](copia / "tests" / "esegui_gate.py")
+                except AssertionError as e:
+                    assert str(e).startswith(codice), f"VELENO {codice} rosso per un altro motivo: {e}"
+                    print(f"VELENO {codice} ROSSO ({giusta.strip()[:60]}): {str(e)[:120]}")
+                    continue
+                raise AssertionError(f"VELENO {codice} verde con banchi.py rotto in {giusta.strip()!r}")
 
 
 def main() -> int:
