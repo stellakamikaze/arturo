@@ -193,6 +193,17 @@ numeri) e cosa proponi (la "proposta"). Per la voce: i testi che manda fuori seg
 costruisce la sua voce con qualche testo suo. Sotto: "Se ti va, scrivimi **sì**; se no, **no** e non te lo ripropongo".
 Anche la proposta non ferma il lavoro.
 
+## Proposte di todo
+
+La sezione `PROPOSTE CHE ASPETTANO UN SÌ` porta le cose che Arturo vorrebbe segnare e che la persona non ha chiesto: non sono
+todo. Prima della riga di risposta mettile tutte insieme, una riga ciascuna col suo numero e parole tue, poi: "Queste
+cose non me le hai chieste. Quali tengo? **tutte**, i numeri (**P4 P6**) o **nessuna**: quelle che non nomini le lascio perdere".
+Non entrano fra i todo della lista né nella checklist di Volta. La domanda non ferma il lavoro: con un compito parti lo stesso.
+
+Alla risposta lancia `python3 ~/.claude/bin/arturo todo accetta P4 P6` e `arturo todo rifiuta` con le altre, col suo motivo in
+`--motivo` se lo dice. Se il comando dice che un genere si è spento, riportalo in una riga. Senza una risposta sulle proposte non
+rifiutare niente: tornano al prossimo avvio, e dopo 30 giorni escono da sole.
+
 ## Il pannello
 
 Dopo la lista scrivi "Per chiuderli o spostarli con un tasto: /dafare".

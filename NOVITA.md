@@ -13,6 +13,22 @@ modo di lavorare.
 
 ---
 
+## 2026-12-26 — Arturo ti chiede prima di aggiungere cose da fare che non hai chiesto
+
+**Cosa cambia**: a fine lavoro Arturo aggiungeva da solo ai tuoi todo anche idee sue, per esempio "rifare l'indice" o
+"controllare di nuovo le foto", e l'elenco cresceva. Ora nell'elenco entrano solo le cose che hai chiesto e ciò che resta di
+un lavoro chiesto. Le idee di Arturo diventano proposte: te le mostra tutte insieme quando apri o chiudi una sessione, e
+tu rispondi "tutte", con i numeri di quelle che vuoi, o "nessuna".
+
+**Il principio**: una lista di cose da fare serve se ci riconosci dentro le tue. Chi propone deve anche saper smettere
+(segnalazione n. 153).
+
+**A chi serve**: a chi apre l'elenco e ci trova decine di voci che non ricorda di aver chiesto.
+
+**Da sapere**: dopo tre no di fila allo stesso genere di proposta, per esempio le migliorie, Arturo smette di farne. Per
+riaverle basta dirglielo. Una cosa a cui hai detto no non torna per 90 giorni, e una proposta senza risposta sparisce dopo
+30. I todo che hai già restano come sono.
+
 ## 2026-12-25 — Prima di eliminare un controllo automatico di GitHub, Claude chiede
 
 **Cosa cambia**: GitHub tiene per ogni controllo automatico di un progetto (Actions) una pagina con l'esito e i messaggi.
