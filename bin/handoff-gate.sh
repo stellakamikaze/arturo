@@ -13,7 +13,8 @@
 #   - una riga ha nella colonna ID un valore diverso da #numero;
 #   - il #numero non esiste nell'archivio dei todo, oppure il todo è già chiuso;
 #   - più di 3 todo della tabella sono nati dopo l'handoff precedente della stessa cartella (senza un
-#     handoff precedente: nelle 24 ore prima di questo). È il tetto dei 3 todo nuovi per /fine (#7364);
+#     handoff precedente: nelle 24 ore prima di questo). È il tetto dei 3 todo nuovi per /fine (#7364). Le
+#     proposte accettate dalla persona non contano: le ha volute lei;
 #   - Chi non è una delle categorie di bin/todo_store.py (tu, decidi, io) né una delle sue forme
 #     scritte per la persona: "Claude" (io), "Decidi tu" (decidi), "Tu: <cosa serve>" (tu);
 #   - Task o Descrizione è un segnaposto del modello mai compilato ("cosa resta", "[task]", TODO);
@@ -74,7 +75,9 @@ try:
     righe = [" ".join(ts.CHI),
              " ".join(str(t["id"]) for t in todo.values() if t["stato"] in ts.APERTI),
              " ".join(str(t["id"]) for t in todo.values() if t["stato"] not in ts.APERTI)]
-    nuovi = " ".join(str(t["id"]) for t in todo.values() if nato_dopo(t))
+    import todo_proposte as tp
+    voluti = {p["todo"] for p in tp.carica()["proposte"].values() if p["esito"] == tp.SI}
+    nuovi = " ".join(str(t["id"]) for t in todo.values() if nato_dopo(t) and t["id"] not in voluti)
 except Exception:  # noqa: BLE001 - senza archivio il gate vale solo se il profilo lo spegne
     if archivio:
         sys.exit(0)

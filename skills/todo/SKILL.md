@@ -78,6 +78,10 @@ TESTO
 | `progetto` | il progetto della cartella in cui sei: quello che usa `aggiungi` |
 | `mostra ID` | un todo con note e storia |
 | `aggiungi "titolo" [campi] [--note "testo"]` | un todo nuovo; uscita 4 se un todo aperto del progetto è quasi uguale: metti una `nota` su quello, `--forza` solo se la persona lo vuole separato |
+| `proponi "titolo" --genere G [campi] [--note "perché"]` | una cosa che la persona non ha chiesto: aspetta il suo sì. Uscita 4 c'è già, 5 non va proposta |
+| `proposte [--progetto P]` | le proposte senza risposta |
+| `accetta P4 P5` · `rifiuta P6 [--motivo "testo"]` · `tutte` | la risposta della persona: un sì diventa un todo, un no non torna |
+| `generi [--riapri G]` | i generi di proposta e quelli spenti dopo tre no di fila |
 | `scadi [--giorni 30] [--prova]` | scarta i todo di Claude fermi da più di 30 giorni (90 in "più avanti"), mai prima della loro scadenza; `riprendi ID` ne riapre uno |
 | `modifica ID [campi] [--titolo "nuovo"]` | cambia i campi indicati (`--scadenza ""` la toglie) |
 | `inizia ID` | lo segna "in corso" |
@@ -93,6 +97,19 @@ TESTO
 
 Le letture accettano `--json`: è il formato che leggono il pannello e la pagina web, e quello
 che leggi tu quando devi ragionare sui todo invece di mostrarli.
+
+## Le proposte
+
+Un todo nasce se la persona lo ha chiesto ("ricordami di…"), o se è il resto di un lavoro che ha chiesto. Una cosa che viene in
+mente a te non è un todo: è una proposta, con un genere (controllo, miglioria, documento, pulizia, ricerca, contatto, altro).
+
+```bash
+python3 ~/.claude/bin/arturo todo proponi "Rifare l'indice del libro" --genere miglioria --note "tre titoli sono cambiati"
+```
+
+Non chiederla subito: le chiedono tutte insieme `/fine` e `/inizio`. Con l'uscita 5 lascia perdere, e non aggirarla con
+`aggiungi` o con un altro genere. Usa `accetta` e `rifiuta` solo su una risposta della persona: il silenzio non è un no.
+Se la persona dice "di queste cose non proporne più", rifiuta quelle in attesa; se le rivuole, `generi --riapri G`.
 
 ## Decisioni e annulli
 
@@ -186,6 +203,7 @@ persona non la chiede.
 
 Prima di chiudere controlla ogni riga. Se una dice no, sistemala o dillo alla persona.
 
+- La persona ha chiesto questa cosa, o è il resto di un suo lavoro? Altrimenti è una proposta.
 - Prima di aggiungere hai controllato i doppioni con `arturo todo --progetto .`?
 - Il titolo comincia con un verbo all'infinito?
 - `--perche` c'è solo con parole della persona?

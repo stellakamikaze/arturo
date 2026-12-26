@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""PR01-PR07: le proposte di todo (bin/todo_proposte.py, #7364, segnalazione n. 153).
+"""PR01-PR10: le proposte di todo (bin/todo_proposte.py, #7364, segnalazione n. 153).
 
 PR01 una proposta non è un todo: lo diventa con `accetta`, con campi e nota. PR02 un no non torna, nemmeno con parole un
 po' diverse, e una cosa già aperta non si propone. PR03 tre no di fila spengono il genere, un sì in mezzo azzera il
 conto, `generi --riapri` lo riaccende, "altro" non si spegne. PR04 senza risposta esce dopo 30 giorni e non conta come
 un no; oltre 10 in attesa non se ne aggiungono. PR05 le proposte seguono un progetto rinominato. PR06 con una fonte
 esterna la proposta resta in Arturo e il sì scrive il todo là; se la fonte non risponde resta in attesa. PR07 righe
-rotte e doppie di un merge non cambiano niente, e due macchine con lo stesso numero ne hanno due diversi.
+rotte e doppie di un merge non cambiano niente, e due macchine con lo stesso numero ne hanno due diversi. PR08 /inizio porta
+le proposte del progetto e di "generale" con le sue istruzioni, anche con un compito; in rotazione no. PR09 /fine le chiede solo
+nel fine scritto dalla persona, e rilanciato dopo la risposta la salva. PR10 le proposte accettate non contano nel tetto dei 3
+todo nuovi del gate dell'handoff, gli altri todo sì.
 """
 from __future__ import annotations
 
@@ -14,10 +17,15 @@ import argparse
 import datetime as dt
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import test_avvio  # noqa: E402
+import test_chiusura  # noqa: E402
 
 OGGI = dt.date.today().isoformat()
 
@@ -145,7 +153,69 @@ def pr07(c: Casa) -> None:
     assert c.attesa() == [1], "PR07 il no va alla proposta sbagliata, o l'orologio avanti lo copre"
 
 
-TESTS = {"PR01": pr01, "PR02": pr02, "PR03": pr03, "PR04": pr04, "PR05": pr05, "PR06": pr06, "PR07": pr07}
+def proponi_in(lab, titolo: str, progetto: str = "libro") -> None:
+    r = lab.arturo("todo", "proponi", titolo, "--genere", "miglioria", "--progetto", progetto)
+    assert r.returncode == 0, f"preparazione: {r.stdout} {r.stderr}"
+
+
+def pr08(c: Casa) -> None:
+    lab = test_avvio.Lab(c.repo)
+    try:
+        for titolo, progetto in (("Rifare la copertina", "libro"), ("Riordinare le foto", "generale"), ("Cambiare il logo", "sito")):
+            proponi_in(lab, titolo, progetto)
+        for argomenti in ("libro", "libro -- scrivere i test"):
+            out = lab.avvio(argomenti, codice="PR08")
+            assert "PROPOSTE CHE ASPETTANO UN SÌ (2)" in out and "P1 Rifare la copertina" in out and "P2 Riordinare le foto" in out, \
+                f"PR08 {argomenti!r} non porta le proposte: {out[-900:]}"
+            assert "Cambiare il logo" not in out, "PR08 porta la proposta di un altro progetto"
+            assert "### Proposte di todo\n" in out and "todo accetta" in out, f"PR08 {argomenti!r} non dice come chiederle"
+        out = lab.avvio("libro -- --rotazione scrivere i test", codice="PR08")
+        assert "PROPOSTE CHE ASPETTANO" not in out and "### Proposte di todo" not in out, "PR08 in rotazione le chiede a nessuno"
+        lab.arturo("todo", "rifiuta", "P1", "P2")
+        out = lab.avvio("libro", codice="PR08")
+        assert "PROPOSTE CHE ASPETTANO" not in out and "### Proposte di todo" not in out, "PR08 dopo la risposta le chiede ancora"
+    finally:
+        shutil.rmtree(lab.tmp, ignore_errors=True)
+
+
+def pr09(c: Casa) -> None:
+    lab = test_chiusura.Lab(c.repo)
+    try:
+        lab.config()
+        proponi_in(lab, "Rifare la copertina")
+        proponi_in(lab, "Cambiare il logo", "sito")
+        f = lab.handoff()
+        for opzione in ("--leggero", "--rotazione"):
+            assert "DOMANDA DELLE PROPOSTE" not in lab.chiusura("PR09", 0, "chiudi", str(f), opzione), f"PR09 {opzione} chiede a nessuno"
+        out = lab.chiusura("PR09", 0, "chiudi", str(f))
+        assert "DOMANDA DELLE PROPOSTE" in out and "P1 Rifare la copertina" in out and "Cambiare il logo" not in out, \
+            f"PR09 /fine non chiede le proposte del progetto: {out[-900:]}"
+        assert lab.arturo("todo", "accetta", "P1").returncode == 0, "PR09 preparazione"
+        assert "DOMANDA DELLE PROPOSTE" not in lab.chiusura("PR09", 0, "chiudi", str(f)), "PR09 dopo il sì la domanda torna"
+        salvate = lab.git(lab.tmp / "config.git", "show", "main:data/todo/proposte.jsonl")
+        assert '"esito"' in salvate, "PR09 la risposta non arriva nella copia online"
+    finally:
+        shutil.rmtree(lab.tmp, ignore_errors=True)
+
+
+def pr10(c: Casa) -> None:
+    lab = test_chiusura.Lab(c.repo)
+    try:
+        lab.config()
+        for titolo in ("Rifare la copertina", "Tradurre la prefazione", "Disegnare una mappa", "Registrare un podcast"):
+            proponi_in(lab, titolo)
+        assert lab.arturo("todo", "accetta", "tutte").returncode == 0, "PR10 preparazione"
+        lab.chiusura("PR10", 0, "chiudi", str(lab.handoff()))
+        for titolo in ("Stampare la locandina", "Comprare la carta", "Chiamare il fotografo"):
+            lab.todo(titolo, "--progetto", "libro")
+        out = lab.chiusura("PR10", 1, "chiudi", str(lab.handoff()))
+        assert "4 todo nuovi" in out, f"PR10 il tetto conta male: {out[:400]}"
+    finally:
+        shutil.rmtree(lab.tmp, ignore_errors=True)
+
+
+TESTS = {"PR01": pr01, "PR02": pr02, "PR03": pr03, "PR04": pr04, "PR05": pr05, "PR06": pr06, "PR07": pr07,
+         "PR08": pr08, "PR09": pr09, "PR10": pr10}
 
 
 def main() -> int:
