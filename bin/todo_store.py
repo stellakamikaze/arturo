@@ -1337,21 +1337,31 @@ def nome_fonte() -> str:
     return _corto(fonte_locale())
 
 
-def comando_fonte(file: Path | None = None) -> list | None:
-    """Il comando della fonte esterna, già diviso, o None se non c'è (vale l'archivio di Arturo)."""
-    import shlex
+def _voce_fonte(voce: str, file: Path | None = None) -> str:
+    """Il valore di una riga `voce = valore` del file della fonte, o "" se manca."""
     try:
         testo = (file or fonte_locale()).read_text(encoding="utf-8")
     except (OSError, ValueError):
-        return None
+        return ""
     for riga in testo.splitlines():
         if riga.lstrip().startswith("#") or "=" not in riga:
             continue
         chiave, valore = (x.strip() for x in riga.split("=", 1))
-        if chiave == "comando" and valore:
-            try:
-                parti = shlex.split(valore)
-            except ValueError:
-                return None
-            return [os.path.expanduser(p) for p in parti] or None
-    return None
+        if chiave == voce and valore:
+            return valore
+    return ""
+
+
+def comando_fonte(file: Path | None = None) -> list | None:
+    """Il comando della fonte esterna, già diviso, o None se non c'è (vale l'archivio di Arturo)."""
+    import shlex
+    try:
+        parti = shlex.split(_voce_fonte("comando", file))
+    except ValueError:
+        return None
+    return [os.path.expanduser(p) for p in parti] or None
+
+
+def nome_detto_fonte(file: Path | None = None) -> str:
+    """Il nome dello strumento come la persona lo dice ("Notion"), dalla riga facoltativa `nome = …` (#6982)."""
+    return " ".join(pulisci(_voce_fonte("nome", file)).split())[:40]
