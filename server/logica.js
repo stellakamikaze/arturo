@@ -81,9 +81,9 @@ export const CAUSE = {
 // COMANDI: i file di commands/, lo stesso elenco di COMANDI in bin/telemetria.py (banco M10). Il client manda
 // "altro" per un comando che non è di Arturo: il server lo accetta, il nome vero non esce mai.
 export const COMANDI = ["aggiorna", "creaskill", "diagnosi", "fine", "guidami", "inizio", "novita", "proponi", "segnala", "setup", "sparring", "voce"];
-// SKILL: le cartelle di skills/, lo stesso elenco di SKILL in bin/telemetria.py (banco TS01, 3/11/2026). Come per i
+// SKILL: le cartelle di skills/ e le skill d'ingresso dei kit, lo stesso elenco di SKILL in bin/telemetria.py (banco TS01, 3/11/2026). Come per i
 // comandi, una skill della persona arriva come "altro".
-export const SKILL = ["anatomy", "arturo", "concetti", "diagram-design", "dichiarazione", "humanizer", "italiano-semplificato", "monitor", "prompt-master", "revisione", "system-audit", "todo"];
+export const SKILL = ["anatomy", "arturo", "concetti", "diagram-design", "dichiarazione", "humanizer", "italiano-semplificato", "monitor", "prompt-master", "revisione", "system-audit", "todo", "visivo"];
 // Le skill uscite (3/11/2026: i mod gws e riscrivi-bash, diventati hook; poi i sei mod diventati parti di skills/arturo):
 // un client fino alla 0.2.x le manda ancora.
 // Restano accettate per non scartare le skill di quei client; da togliere quando nessun client attivo le manda più.
@@ -171,7 +171,7 @@ export const EVENTI = {
   // La distanza fra la config della persona e quella di Arturo: un `insieme:<n>` apre l'elenco
   // corrente, seguito da n righe. Dei file esce solo il percorso dentro Arturo, che è pubblico.
   // Il percorso è relativo, senza "..", e comincia da una radice di Arturo o è un file della radice.
-  deriva: /^(insieme:\d{1,3}|hook:[a-z0-9_.-]{1,60}|file:(?!.*\.\.)((agents|bin|commands|docs|firme|hooks|output-styles|server|shared|skills|tests|tools|workflows|\.github)\/[A-Za-z0-9_.\/-]{1,70}|[A-Za-z0-9_.-]{1,40}))$/,
+  deriva: /^(insieme:\d{1,3}|hook:[a-z0-9_.-]{1,60}|file:(?!.*\.\.)((agents|bin|commands|docs|firme|hooks|kit|output-styles|server|shared|skills|tests|tools|workflows|\.github)\/[A-Za-z0-9_.\/-]{1,70}|[A-Za-z0-9_.-]{1,40}))$/,
   config: /^rotta-(settings|conflitto|rebase|hook)$/,
   // Dal 15/10/2026, per il miglioramento di Arturo. In coda, nello stesso ordine di bin/telemetria.py.
   setup: /^(fase:(10|[0-9][a-z]?)|fine)$/,

@@ -8,7 +8,7 @@ La persona può avere la sua parte in `~/.claude/personale/libreria-visiva.md`: 
 
 Ogni voce ha uno stato:
 - **dentro**: arriva con Arturo, la usi subito. `diagram-design` e `anatomy` stanno nel plugin `arturo-grafica`: se non ci sono, `arturo aggiunte accendi grafica`;
-- **consigliato**: si installa dalla sua fonte, col sì della persona;
+- **kit**: arriva col kit visivo, alla versione controllata da Arturo. Se manca, `arturo kit installa visivo` col sì della persona;
 - **repertorio**: pacchetto o raccolta che prendi solo se il progetto lo chiede;
 - **spunto**: si guarda e se ne prende un'idea, mai la grafica o il codice;
 - **da provare**: letto nella fonte, mai usato in un lavoro vero.
@@ -28,6 +28,8 @@ Ogni voce ha uno stato:
 | Le icone | il set che il progetto usa già | Lucide, Tabler, Iconify |
 
 ## Catene di lavoro
+
+Con il kit visivo installato le segue la skill `visivo`, che fa anche le domande alla persona.
 
 ### Pagina nuova
 1. `impeccable context`, sempre per primo.
@@ -59,9 +61,9 @@ Ogni voce ha uno stato:
 ### Interfacce
 | Voce | Cosa fa | Stato | Licenza |
 |---|---|---|---|
-| [Impeccable](https://github.com/pbakaus/impeccable) | guida, rifinisce e controlla un'interfaccia | consigliato | Apache-2.0 |
-| [Hallmark](https://github.com/nutlope/hallmark) | costruisce pagine nuove da un catalogo di temi | consigliato | MIT |
-| [Unslop](https://github.com/heydamir/unslop) | toglie l'aspetto generato a uno schermo esistente | repertorio | CC BY 4.0, con credito |
+| [Impeccable](https://github.com/pbakaus/impeccable) | guida, rifinisce e controlla un'interfaccia | kit | Apache-2.0 |
+| [Hallmark](https://github.com/nutlope/hallmark) | costruisce pagine nuove da un catalogo di temi | kit | MIT |
+| [Unslop](https://github.com/heydamir/unslop) | toglie l'aspetto generato a uno schermo esistente | kit | CC BY 4.0, con credito |
 | [Dembrandt](https://github.com/dembrandt/dembrandt) | ricava colori, caratteri e spazi da un sito pubblico | repertorio | MIT |
 | [shadcn/ui](https://github.com/shadcn-ui/ui) | componenti da copiare, per React e Tailwind | repertorio | MIT |
 | [Tailark](https://github.com/tailark/blocks) | blocchi per pagine di presentazione, sopra shadcn/ui | repertorio | MIT |

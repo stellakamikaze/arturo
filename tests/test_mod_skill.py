@@ -16,13 +16,13 @@ sua LICENSE), collegata dalla skill ITS; il vecchio catalogo di ITS non c'è pi�
 Q06 nomi e licenze allineati dopo humanizer (#4721, 4/11/2026): la sezione della voce nel CLAUDE.md ha il
 nome che scrive /setup ("Come scrivo"), italiano-semplificato ha la LICENSE di AminBlg/SimpleEnglish, il
 README cita le licenze delle tre skill adattate e la copia del disegno in NOVITA.md è uguale all'originale.
-Q07 Impeccable è un rimando all'upstream: la nota in docs/ c'è, la skill non è copiata.
+Q07 Impeccable è un rimando all'upstream: la nota in docs/ c'è e porta al kit visivo, la skill non è copiata.
 Q08 prompt-master non dice più che il brief si mostra anche per una richiesta breve.
 Q09 prompt-master e il promemoria di inject-now.sh caricano il corpo una volta per sessione e dopo
 una compattazione, non a ogni richiesta (segnalazione n. 17, 27/10/2026).
 Q10 Hallmark è un rimando all'upstream come Impeccable (30/10/2026): la nota in docs/ dice da dove
-    installarla e come lavora con Impeccable, /setup fase 8c la propone con la regola per CLAUDE.md
-    scritta solo dopo il sì, l'audit la conosce, la skill non è copiata.
+    installarla e come lavora con Impeccable, /setup fase 8c propone il kit visivo e lo installa solo dopo il
+    sì (26/12/2026, #7883), senza npx; l'audit la conosce, la skill non è copiata.
 Q11 shared/regole-interfaccia.md (6/11/2026): tre parti, chi vince, ogni regola col tipo e con una fonte
     che ha un URL, virgolette dritte, e chi fa design ci arriva da agente, metodo e docs (/setup porta a docs/hallmark.md: è al tetto di SR08).
 
@@ -257,7 +257,7 @@ def test_q07(repo: Path) -> None:
     nota = repo / "docs" / "impeccable.md"
     assert nota.is_file(), "Q07 manca docs/impeccable.md"
     testo = read(nota)
-    assert "pbakaus/impeccable" in testo and "npx impeccable install" in testo, "Q07 la nota non dice da dove installarla"
+    assert "pbakaus/impeccable" in testo and "arturo kit installa visivo" in testo, "Q07 la nota non dice da dove installarla"
     assert not (repo / "skills" / "impeccable").exists(), "Q07 la skill impeccable è copiata in Arturo"
 
 
@@ -292,7 +292,7 @@ def test_q10(repo: Path) -> None:
     nota = repo / "docs" / "hallmark.md"
     assert nota.is_file(), "Q10 manca docs/hallmark.md"
     testo = read(nota)
-    assert "nutlope/hallmark" in testo and "npx --yes skills add nutlope/hallmark -g -a claude-code --copy -y" in testo, \
+    assert "nutlope/hallmark" in testo and "arturo kit installa visivo" in testo, \
         "Q10 la nota non dice da dove installarla"
     assert "impeccable document" in testo and "lock the system" in testo, "Q10 la nota non dice chi scrive DESIGN.md"
     assert "install-hook.mjs" in testo, "Q10 la nota non avvisa dell'hook che scrive in settings.json"
@@ -301,10 +301,9 @@ def test_q10(repo: Path) -> None:
     fase = setup.split("## FASE 8c", 1)[-1].split("## FASE 9", 1)[0]
     assert "## La regola per il tuo CLAUDE.md" in testo and "impeccable guida, hallmark costruisce" in testo, \
         "Q10 la nota non porta la regola della catena per CLAUDE.md"
-    assert "nutlope/hallmark" in fase and "La regola per il tuo CLAUDE.md" in fase, \
-        "Q10 /setup fase 8c non propone Hallmark con la regola della catena"
-    regola = fase.split("- Con tutte", 1)[-1].split("\n- ", 1)[0].split("\n## ", 1)[0]
-    assert "solo dopo il sì" in regola, "Q10 /setup scrive la regola nel CLAUDE.md senza chiedere"
+    assert "arturo kit mostra visivo" in fase and "npx" not in fase, "Q10 /setup fase 8c non propone il kit visivo"
+    assert re.search(r"[Ss]olo dopo il sì: `[^`]*arturo kit installa visivo`", fase), "Q10 /setup installa il kit senza chiedere"
+    assert "cosa esce dal computer" in fase, "Q10 /setup non dice cosa esce dal computer prima del sì"
     assert re.search(r'UPSTREAM = \{[^}]*"hallmark"', read(repo / "skills" / "system-audit" / "audit.sh")), \
         "Q10 l'audit non conosce hallmark come skill dell'upstream"
     assert not (repo / "skills" / "hallmark").exists(), "Q10 la skill hallmark è copiata in Arturo"
