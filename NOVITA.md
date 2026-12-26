@@ -13,6 +13,32 @@ modo di lavorare.
 
 ---
 
+## 2026-12-26 — Arturo non si ferma più quando legge dati da un'app del tuo computer
+
+**Cosa cambia**: Arturo blocca chi scarica un programma da internet e lo esegue subito. A volte però scambiava per un
+programma anche un elenco di dati: per esempio quando chiedeva a un'app aperta sul tuo computer quale nota mostrarti.
+Ora distingue le due cose e il lavoro va avanti (segnalazione n. 167). La stessa correzione chiude anche il caso opposto:
+una forma rara di comando in cui un programma scaricato e subito eseguito non veniva riconosciuto.
+
+**Il principio**: una protezione che si ferma per niente insegna a ignorarla. Si corregge leggendo meglio il comando, non
+abbassando la guardia.
+
+**A chi serve**: a chi fa lavorare Arturo con altre app o servizi che rispondono con dei dati.
+
+**Da sapere**: se un comando è scritto in un modo che Arturo non riesce a leggere con certezza, il blocco resta.
+
+## 2026-12-26 — La schermata di apertura dice la versione giusta di Arturo
+
+**Cosa cambia**: dopo un aggiornamento riuscito, la schermata di apertura poteva mostrare una versione vecchia, come
+"Arturo 0.2.24, 462 modifiche non ancora rilasciate". Ora mostra quella che stai usando (segnalazione n. 168).
+
+**Il principio**: il numero si legge dal pacchetto installato, non da quello che gli sta intorno.
+
+**A chi serve**: a chi tiene la cartella delle impostazioni di Claude Code in un suo archivio con la cronologia, e aveva
+usato lì una versione vecchia di Arturo.
+
+**Da sapere**: l'aggiornamento era riuscito anche prima, era sbagliato solo il numero mostrato.
+
 ## 2026-12-26 — Scrivi "installa il kit visivo" e fai pagine, schemi e immagini
 
 **Cosa cambia**: gli strumenti di design c'erano già, ma andavano installati uno per uno con comandi da terminale, e poi
