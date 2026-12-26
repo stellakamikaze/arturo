@@ -30,7 +30,7 @@ con la data o un job di `bgjob.sh`.
 
 ## FASE 3 · Todo e handoff
 
-**Todo.** Cosa resta, cosa è fallito, quali chiudere. Tutti in una chiamata Bash:
+**Todo.** Cosa resta, cosa è fallito, quali chiudere, in una chiamata Bash:
 
 ```bash
 python3 ~/.claude/bin/arturo todo aggiungi "verbo e oggetto" --chi io --priorita media --note "cosa serve per riprendere"  # o --dopo ID
@@ -45,7 +45,7 @@ python3 ~/.claude/bin/arturo todo stato "a che punto è, in una frase" --progett
 - Chi vale `tu`, `decidi` o `io`, e non passa mai da tu a io o decidi senza un sì. Il todo di questa sessione non resta in
   corso. Gli altri casi: `~/.claude/shared/fine-handoff.md`.
 
-**Handoff.** Scrivilo con Write nel file della riga `HANDOFF:`, mai nel progetto. La tabella `## Task Pendenti`
+**Handoff.** Scrivilo con Write nel file della riga `HANDOFF:`, mai nel repository del progetto. La tabella `## Task Pendenti`
 la aggiunge la chiusura dai todo aperti. Una sezione vuota si toglie.
 
 ```markdown

@@ -203,7 +203,7 @@ persona non la chiede.
 
 Prima di chiudere controlla ogni riga. Se una dice no, sistemala o dillo alla persona.
 
-- La persona ha chiesto questa cosa, o è il resto di un suo lavoro? Altrimenti è una proposta.
+- La persona ha chiesto questa cosa, o è ciò che manca a un suo lavoro? Se no, l'hai passata a `proponi`?
 - Prima di aggiungere hai controllato i doppioni con `arturo todo --progetto .`?
 - Il titolo comincia con un verbo all'infinito?
 - `--perche` c'è solo con parole della persona?
