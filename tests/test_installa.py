@@ -1007,9 +1007,23 @@ def caso_sha_installato_diverso(lab):
     assert "Ho tolto la copia installata" in out, out
 
 
+def chiavi_dello_script(testo: str) -> list:
+    """Le righe di FIRMA_RILASCI: una per chiave. Con la chiave di riserva sono due (#5103)."""
+    m = re.search(r"^FIRMA_RILASCI='([^']*)'$", testo, re.M)
+    assert m, "chiave non confrontata: installa.sh non ha la riga FIRMA_RILASCI"
+    return [x.strip() for x in m.group(1).splitlines() if x.strip()]
+
+
+def confronta_chiavi(script: list, main: list):
+    """Le stesse chiavi, in qualunque ordine. Una in più nello script è una chiave revocata che vale ancora.
+    Una in meno lascia chi installa oggi senza la riserva, e nessuno se ne accorge finché serve."""
+    assert sorted(script) == sorted(main), \
+        f"chiavi diverse da main: solo nello script {sorted(set(script) - set(main))}, solo su main {sorted(set(main) - set(script))}"
+
+
 def caso_chiave_come_main(lab):
-    # La chiave fissata in installa.sh è una riga di firme/rilasci.allowed_signers su main: se la chiave
-    # cambia e lo script no, nessuna installazione nuova passa la verifica.
+    # Le chiavi fissate in installa.sh sono le righe di firme/rilasci.allowed_signers su main: se cambiano
+    # e lo script no, nessuna installazione nuova passa la verifica.
     for ref in ("origin/main", "main"):
         r = subprocess.run(["git", "-C", str(lab.sorgente), "show", f"{ref}:firme/rilasci.allowed_signers"],
                            capture_output=True, text=True, encoding="utf-8")
@@ -1018,9 +1032,35 @@ def caso_chiave_come_main(lab):
     else:
         raise AssertionError("chiave non confrontata: non trovo firme/rilasci.allowed_signers su main né su origin/main")
     righe = [x.strip() for x in r.stdout.splitlines() if x.strip() and not x.startswith("#")]
-    m = re.search(r"^FIRMA_RILASCI='([^']*)'$", lab.script.read_text(encoding="utf-8"), re.M)
-    assert m, "chiave non confrontata: installa.sh non ha la riga FIRMA_RILASCI"
-    assert m.group(1) in righe, f"chiave diversa da main: {ref} ha {righe}"
+    confronta_chiavi(chiavi_dello_script(lab.script.read_text(encoding="utf-8")), righe)
+
+
+def caso_due_firmatari(lab):
+    # La chiave di riserva (#5103), con chiavi finte. Con due firmatari un rilascio firmato dalla riserva si
+    # installa, e l'ancora li tiene tutti e due.
+    _, finta = chiave_nuova(lab.dir, "di-oggi")
+    privata, riserva = chiave_nuova(lab.dir, "riserva")
+    due = f"{CHIAVE['riga']}\n{riserva}"
+    assert chiavi_dello_script(f"FIRMA_RILASCI='{due}'\n") == [CHIAVE["riga"], riserva], "due chiavi non lette"
+    confronta_chiavi([riserva, CHIAVE["riga"]], [CHIAVE["riga"], riserva])
+    for script, main in (([CHIAVE["riga"]], [CHIAVE["riga"], riserva]), ([CHIAVE["riga"], riserva], [riserva]),
+                         ([finta], [CHIAVE["riga"]])):
+        try:
+            confronta_chiavi(script, main)
+        except AssertionError:
+            continue
+        raise AssertionError(f"chiavi diverse accettate: {len(script)} nello script, {len(main)} su main")
+
+    def prepara(w):
+        commit(w, "README.md", b"firmato con la riserva\n", "riserva")
+        firma_tag(w, "plugin-v1.0.1", privata)
+        prepara.sha = git_out("rev-parse", "HEAD", cwd=w)
+    lab.claude_nel_path()
+    repo = variante(lab, prepara)
+    c = catalogo(lab.dir / "c2", ref="plugin-v1.0.1", sha=prepara.sha, versione="1.0.1")
+    rc, out = lab.lancia(repo=repo, extra={"ARTURO_FIRMA_RILASCI": due, "FINTO_CATALOGO": str(c)})
+    assert rc == 0 and lab.installato().get("gitCommitSha") == prepara.sha, f"rilascio della riserva rifiutato: rc {rc}\n{out}"
+    assert lab.ancora().read_text(encoding="utf-8").split("\n")[:2] == [CHIAVE["riga"], riserva], "ancora senza le due chiavi"
 
 
 def caso_nomi_come_migra(lab):
@@ -1065,7 +1105,8 @@ CASI = [caso_nuova, caso_senza_cartella, caso_catalogo_gia_presente, caso_ancora
         caso_catalogo_estraneo, caso_catalogo_cambiato_dopo, caso_componenti_dichiarati, caso_catalogo_di_oggi,
         caso_catalogo_firma, caso_catalogo_firmato_cambiato,
         caso_catalogo_senza_rete, caso_moduli_del_progetto, caso_regole_come_aggiornamenti,
-        caso_install_via_https, caso_sha_installato_diverso, caso_chiave_come_main, caso_nomi_come_migra, caso_guida]
+        caso_install_via_https, caso_sha_installato_diverso, caso_chiave_come_main, caso_due_firmatari, caso_nomi_come_migra,
+        caso_guida]
 
 # (caso, testo dello script di oggi, testo che toglie la correzione, motivo atteso, solo su Windows).
 # Il testo da togliere deve comparire una volta sola.
