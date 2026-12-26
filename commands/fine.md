@@ -1,7 +1,8 @@
 ---
 description: >-
   Chiude la sessione: destino dei file, commit, handoff coi todo e chi agisce, memoria e sync della config.
-  Si può rilanciare. Con --rotazione è il fine leggero a passo chiuso dopo l'avviso CONTEXT WARNING, seguito dal tool ruota.
+  Si può rilanciare. Usa anche quando la persona chiude a parole: "basta per oggi", "per oggi ho finito", "chiudiamo qui".
+  NON quando "basta" parla di un solo lavoro. Con --rotazione è il fine leggero a passo chiuso dopo l'avviso CONTEXT WARNING, seguito dal tool ruota.
 argument-hint: "[--full] [salva] [--rotazione] [--forza] [note opzionali]"
 ruolo: chiudere la sessione o un compito con commit, handoff e todo
 ---
@@ -9,7 +10,7 @@ ruolo: chiudere la sessione o un compito con commit, handoff e todo
 # Fine sessione
 
 Argomenti: **$ARGUMENTS**. `salva` dà il sì alle note rimaste in `## Note in attesa del sì` di
-handoff vecchi, tranne il `CLAUDE.md` personale. Il `/fine` scritto dalla persona è sempre completo e non ruota.
+handoff vecchi, tranne il `CLAUDE.md` personale. Il `/fine` scritto dalla persona è sempre completo e non ruota. Vale anche per "basta per oggi" e le frasi simili.
 
 - **Dentro /fine non si sviluppa.** Un gap, un fix o un test rosso diventa un todo con un numero.
 - **/fine si può rilanciare senza danni.** L'handoff si riscrive, un todo che c'è non si ricrea, un commit vuoto non parte.
