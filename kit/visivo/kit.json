@@ -22,7 +22,7 @@
       "fuori": [],
       "licenza": "Apache-2.0",
       "autore": "Paul Bakaus",
-      "esce": "Al primo uso scarica il suo motore da GitHub e ne controlla l'impronta. Una volta al giorno chiede al suo sito se c'è una versione nuova. Le scelte di design partono solo se rispondi sì alla sua domanda."
+      "esce": "Al primo uso scarica il suo motore da GitHub e ne controlla l'impronta. Una volta al giorno chiede al suo sito se c'è una versione nuova. Per una pagina nuova chiede al suo sito una mano di stili: manda il tipo di pagina e un numero a caso, niente di tuo. Lo stile che scegli parte solo se rispondi sì alla sua domanda."
     },
     {
       "nome": "hallmark",
