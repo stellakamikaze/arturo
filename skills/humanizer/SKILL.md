@@ -174,6 +174,8 @@ Vale per un'email, una lettera, una proposta o un post che parte da zero.
 1. **Prima di scrivere** devi sapere a chi va, che cosa vuole ottenere la persona, quali fatti lo
    sostengono e che cosa lei è disposta a promettere. Cercalo nella conversazione e nei file. Se
    manca qualcosa che cambia il testo, fai una domanda sola. Se non cambia il testo, non chiedere.
+   Il fatto su cui il testo poggia controllalo sulla fonte, non su un riassunto. Se la fonte manca,
+   chiedila o scrivi senza quel fatto.
 2. **Parti dai suoi testi.** Scegli due o tre testi in `## I miei testi` e rileggili subito prima di
    scrivere. Contano, in quest'ordine: la stessa lingua, lo stesso tipo di testo, un destinatario
    con cui ha lo stesso rapporto, la stessa intenzione (chiedere, rifiutare, sollecitare). L'argomento
