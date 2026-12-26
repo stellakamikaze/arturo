@@ -13,6 +13,20 @@ modo di lavorare.
 
 ---
 
+## 2026-12-26 — Dici una volta sola dove tieni le cose da fare
+
+**Cosa cambia**: chi usa Volta, la finestra di Arturo, al primo "Nuovo progetto" troverà una domanda: tieni le cose da fare
+su questo computer, o in un database che usi già? Se hai già un database lo descrivi a parole, come a un collega, e vedi tre
+cose da fare inventate che mostrano come Arturo lo leggerebbe. La risposta vale per tutti i progetti e resta salvata.
+
+**Il principio**: una scelta che vale per tutto si chiede una volta, e con un esempio davanti si capisce prima di decidere.
+
+**A chi serve**: a chi comincia un progetto nuovo e si chiede dove finiscono le sue cose da fare.
+
+**Da sapere**: per ora Arturo ricorda la descrizione ma non si collega da solo al database: le cose da fare restano sul tuo
+computer. Per preparare l'esempio la descrizione va a Claude, quindi non scriverci password o chiavi. La domanda compare
+quando anche Volta è aggiornata.
+
 ## 2026-12-26 — Arturo non si ferma più quando legge dati da un'app del tuo computer
 
 **Cosa cambia**: Arturo blocca chi scarica un programma da internet e lo esegue subito. A volte però scambiava per un

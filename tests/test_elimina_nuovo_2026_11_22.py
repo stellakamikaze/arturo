@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""arturo progetti elimina e arturo progetti nuovo (bin/elimina.py, bin/nuovo_progetto.py, 22/11/2026): i due gesti
-della schermata Progetti di Volta, "Elimina progetto…" e "Nuovo progetto".
+"""arturo progetti elimina, nuovo e dove (bin/elimina.py, bin/nuovo_progetto.py, bin/dove_task.py): i gesti
+della schermata Progetti di Volta, "Elimina progetto…" e "Nuovo progetto" con la domanda su dove tenere i task.
 
 NP01 nuovo "Prova Nuova" --cosa … --json crea progetto-prova-nuova.md col titolo e la riga in "## Cos'è", ed
      esce 0 con lo slug; arturo progetti --json lo elenca col suo titolo.
@@ -16,6 +16,13 @@ EL03 due progetti con due repo diversi si eliminano tutti e due, anche con una c
 EL04 Miscellanea non si elimina e non entra in un altro progetto: exit 3, niente scritto.
 EL05 dopo l'eliminazione il nome eliminato apre Miscellanea in /inizio, e nuovo con quel nome esce 2 e dice
      che è un progetto eliminato.
+DT01 dove, in una casa vuota: nessuna fonte e nessuna scelta, e leggere non scrive niente.
+DT02 dove computer salva la scelta, e la lettura dopo la ridà; un dove.json rotto vale come nessuna scelta.
+DT03 dove database salva descrizione e campi approvati; senza descrizione, senza campi o senza il campo del titolo
+     esce 3 e non scrive.
+DT04 con una fonte collegata dove ne dice il nome (`nome = …`, o "il tuo database"), scrivere esce 2 e la fonte
+     risponde ancora come prima.
+DT05 una descrizione con una chiave dentro esce 2 e non si salva.
 
 Veleno: --avvelena rompe bin/ nella copia di prova, un punto per caso, ed esce 0 solo se ogni rottura fa rosso
 il suo caso.
@@ -37,7 +44,7 @@ _un = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_un)
 Lab = _un.Lab
 
-CASI = ["NP01", "NP02", "NP03", "EL01", "EL02", "EL03", "EL04", "EL05"]
+CASI = ["NP01", "NP02", "NP03", "EL01", "EL02", "EL03", "EL04", "EL05", "DT01", "DT02", "DT03", "DT04", "DT05"]
 # caso -> (file in bin/, testo, testo rotto)
 VELENI = {
     "NP01": ("nuovo_progetto.py", 'codice = me.comando_scheda([s, "--cosa", cosa, "--titolo", nome])', 'codice = me.comando_scheda([s, "--cosa", cosa])'),
@@ -49,6 +56,11 @@ VELENI = {
     "EL03": ("unisci.py", "    if archivio:\n        cod_v = (None, \"\", False)\n", ""),
     "EL04": ("unisci.py", "    if perdente == MISCELLANEA:\n        raise Ferma(3,", "    if False:\n        raise Ferma(3,"),
     "EL05": ("nuovo_progetto.py", "    if di == MISCELLANEA:\n", "    if False:\n"),
+    "DT01": ("dove_task.py", '"scelta": d.get("scelta"),', '"scelta": d.get("scelta") or "computer",'),
+    "DT02": ("dove_task.py", '    d = d if isinstance(d, dict) and d.get("scelta") in SCELTE else {}\n', ""),
+    "DT03": ("dove_task.py", "    return campi if campi[\"titolo\"] else None", "    return campi"),
+    "DT04": ("dove_task.py", "    if di:\n        return rifiuta(2,", "    if False:\n        return rifiuta(2,"),
+    "DT05": ("dove_task.py", "    if segnala.segreti_trovati(", "    if False and segnala.segreti_trovati("),
 }
 
 
@@ -161,7 +173,64 @@ def prova(repo: Path, rompi=None) -> list:
         if (c.returncode != 0 or "miscellanea" not in c.stdout or r.returncode != 2 or lab.impronta() != prima
                 or "progetto eliminato" not in js(r).get("rifiuto", "")):
             rossi.append(f"EL05 nome eliminato: contesto rc={c.returncode} {c.stdout[:200]!r} nuovo rc={r.returncode} {r.stdout[-200:]!r}")
+        casi_dove(lab, rossi)
     return rossi
+
+
+def casi_dove(lab, rossi: list) -> None:
+    """DT01-DT05: arturo progetti dove."""
+    dove = lab.cl / "data" / "todo" / "dove.json"
+    descrizione = "Una tabella con nome, cliente e «scadenza»"
+    campi = {"titolo": "Nome", "progetto": "Cliente", "scadenza": "Scadenza", "stato": None}
+
+    def chiama(*a: str) -> tuple:
+        prima = lab.impronta()
+        r = lab.arturo("progetti", "dove", *a, "--json")
+        return r, js(r), lab.impronta() != prima
+
+    r, d, cambiato = chiama()
+    if r.returncode != 0 or cambiato or d.get("fonte") is not None or d.get("scelta", "manca") is not None:
+        rossi.append(f"DT01 casa vuota: rc={r.returncode} cambiato={cambiato} {r.stdout[-200:]!r} {r.stderr[-200:]!r}")
+
+    r, d, _ = chiama("computer", "--descrizione", descrizione)
+    _, riletto, _ = chiama()
+    if r.returncode != 0 or d != riletto or riletto.get("scelta") != "computer" or riletto.get("descrizione") != descrizione or riletto.get("campi"):
+        rossi.append(f"DT02 computer: rc={r.returncode} {r.stdout[-200:]!r} riletto={riletto} {r.stderr[-200:]!r}")
+    dove.write_text('{"scelta": "altrove", "descrizione": "x"}', encoding="utf-8")
+    r, d, _ = chiama()
+    dove.write_text("{ rotto", encoding="utf-8")
+    r2, d2, _ = chiama()
+    if (r.returncode, r2.returncode) != (0, 0) or any(x.get("scelta", "manca") is not None or x.get("descrizione") for x in (d, d2)):
+        rossi.append(f"DT02 file rotto: {r.stdout[-200:]!r} {r2.stdout[-200:]!r}")
+    dove.unlink()
+
+    for a in (("database",), ("database", "--descrizione", descrizione), ("database", "--campi", json.dumps(campi)),
+              ("database", "--descrizione", descrizione, "--campi", '{"titolo": " ", "stato": "Stato"}'),
+              ("database", "--descrizione", descrizione, "--campi", "storto"), ("altrove",), ("computer", "altro")):
+        r, d, cambiato = chiama(*a)
+        if r.returncode != 3 or cambiato or d.get("fatto") is not False or not d.get("rifiuto"):
+            rossi.append(f"DT03 {a}: rc={r.returncode} cambiato={cambiato} {r.stdout[-200:]!r}")
+    r, d, _ = chiama("database", "--descrizione", descrizione, "--campi", json.dumps(campi), "--strumento", "Notion")
+    if r.returncode != 0 or (d.get("scelta"), d.get("descrizione"), d.get("campi"), d.get("strumento"), d.get("fonte", "manca")) != (
+            "database", descrizione, campi, "Notion", None):
+        rossi.append(f"DT03 database: rc={r.returncode} {r.stdout[-300:]!r} {r.stderr[-200:]!r}")
+
+    r, d, cambiato = chiama("computer", "--descrizione", "la chiave è " + "ghp_" + "a1B2c3D4e5" * 4)
+    if r.returncode != 2 or cambiato or "password o una chiave" not in d.get("rifiuto", ""):
+        rossi.append(f"DT05 chiave nella descrizione: rc={r.returncode} cambiato={cambiato} {r.stdout[-200:]!r} {r.stderr[-200:]!r}")
+
+    locale = lab.cl / "arturo" / "fonte-task.local"
+    locale.parent.mkdir(parents=True, exist_ok=True)
+    eco = lab.home / "eco.py"
+    eco.write_text("import sys\nprint('ECO', *sys.argv[1:])\n", encoding="utf-8")
+    comando = f"comando = {Path(sys.executable).as_posix()} {eco.as_posix()}\n"
+    for testo, atteso in ((comando, "il tuo database"), ("# commento\nnome = Airtable\n" + comando, "Airtable")):
+        locale.write_text(testo, encoding="utf-8")
+        _, d, _ = chiama()
+        r, rif, cambiato = chiama("computer")
+        todo = lab.arturo("todo", "--progetto", "x")
+        if d.get("fonte") != atteso or r.returncode != 2 or cambiato or atteso not in rif.get("rifiuto", "") or "ECO --progetto x" not in todo.stdout:
+            rossi.append(f"DT04 fonte {atteso}: {d} rc={r.returncode} cambiato={cambiato} {rif} todo={todo.stdout[-120:]!r} {todo.stderr[-120:]!r}")
 
 
 def main() -> int:
@@ -189,7 +258,7 @@ def main() -> int:
     rossi = prova(repo)
     for r in rossi:
         print("ROSSO", r)
-    print(f"elimina e nuovo: {len(CASI) - len(set(r.split()[0] for r in rossi))}/{len(CASI)} casi verdi")
+    print(f"elimina, nuovo e dove: {len(CASI) - len(set(r.split()[0] for r in rossi))}/{len(CASI)} casi verdi")
     return 1 if rossi else 0
 
 

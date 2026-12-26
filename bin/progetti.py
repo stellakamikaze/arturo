@@ -8,6 +8,7 @@ Uso: arturo progetti [--json]
      arturo progetti doppioni [--json] [--scartate FILE]   (bin/doppioni.py, #6422: le coppie probabili)
      arturo progetti elimina PROGETTO [--prova] [--json]   (bin/elimina.py: la memoria va in Miscellanea)
      arturo progetti nuovo "NOME" --cosa "una riga" [--json]   (bin/nuovo_progetto.py: la scheda di un progetto nuovo)
+     arturo progetti dove [computer|database …] [--json]   (bin/dove_task.py, #6982: dove la persona tiene i task)
 
 Il primo modo non crea e non scrive niente: unisce per slug quello che Arturo ha già su disco.
   - le cartelle della base dei progetti (PROJECTS_BASE);
@@ -418,6 +419,9 @@ def main(argv: list) -> int:
     if argv[:1] == ["nuovo"]:
         import nuovo_progetto
         return nuovo_progetto.main(argv[1:])
+    if argv[:1] == ["dove"]:
+        import dove_task
+        return dove_task.main(argv[1:])
     if argv[:1] == ["titolo"]:
         if len(argv) != 3:
             print('uso: arturo progetti titolo <slug> "<Titolo>"', file=sys.stderr)
