@@ -263,6 +263,8 @@ Queste voci aspettano una scelta di chi mantiene Arturo. Il lavoro collegato par
 
 ## Uscito di recente
 
+- 27 dicembre 2026, versione 0.2.57: Arturo si ricorda come correggi i tuoi testi e ti propone una regola solo quando una correzione si ripete. Per ripartire scrivi "riprendiamo", per chiudere "basta per oggi". Se tieni già le cose da fare in un tuo database o in un foglio, puoi chiedergli di usare quello, e puoi avere una copia privata su GitHub di memoria e riepiloghi.
+- 26 dicembre 2026, versione 0.2.56: scrivi "installa il kit visivo" e fai pagine, schemi e immagini con parole tue. Le cose che Arturo ti suggerisce di fare diventano proposte, chieste tutte insieme.
 - 25 dicembre 2026, versione 0.2.55: Claude ritrova una cosa detta in una conversazione passata, e le note che dicono una cosa non più vera vengono a galla. Un documento generato tiene un nome solo, e a fine lavoro le prove vanno nel Cestino con un sì. Di un progetto ricevuto da un'altra persona Claude legge senza chiedere solo l'essenziale. Il passaggio al plugin si propone anche su Windows.
 - 22 dicembre 2026, versione 0.2.47: se una domanda di Arturo è rimasta senza risposta, un riquadro te lo ricorda, e lo togli per sempre quando vuoi. Se dici chi sei, chi mantiene Arturo può scriverti quando qualcosa si rompe. `/inizio` parla senza parole da programmatore.
 - 22 dicembre 2026, versione 0.2.46: i dati d'uso partono solo con un tuo sì scritto, e se ne aggiungono due, i giorni in cui usi Arturo e il tipo di computer. `/setup` chiede un sì solo per i programmi che mancano.
