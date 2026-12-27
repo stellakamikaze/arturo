@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""KT01-KT19: `arturo kit`, gruppi di skill che si installano insieme (26/12/2026, #7883).
+"""KT01-KT20: `arturo kit`, gruppi di skill che si installano insieme (26/12/2026, #7883).
 
 Le origini sono due repository git finti in una cartella temporanea: niente rete, niente Cestino vero, niente `claude`.
 
@@ -29,10 +29,13 @@ KT18 un'altra sessione al lavoro: esce 1 senza toccare niente. E ogni kit.json v
      I flussi citano solo comandi che Impeccable ha: `audit` e `document` sono guide da leggere, non comandi.
 KT19 il pacchetto del plugin porta i kit e il comando li trova lì; l'avvio chiede l'avviso solo a chi ha un kit, e il
      comando `avviso` stampa la riga di KT17. Il metodo dice cosa fare a "installa il kit visivo".
+KT20 una skill presa da un pacchetto zip: arriva la sua cartella con la licenza, senza i file esclusi. Un'impronta diversa, un
+     percorso che esce dalla cartella, un file che non è uno zip o senza licenza: niente installato, col nome della skill.
 
 --avvelena rompe le regole su una copia dello script: ogni veleno deve uscire "KTnn ROSSO".
 """
 import contextlib
+import hashlib
 import importlib.util
 import io
 import json
@@ -43,6 +46,7 @@ import subprocess
 import sys
 import tempfile
 import types
+import zipfile
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -472,6 +476,9 @@ def kt18(b):
         for s in k["skill"]:
             assert re.fullmatch(r"https://github\.com/[\w.-]+/[\w.-]+", s["repository"]), s["repository"]
             assert re.fullmatch(r"[0-9a-f]{40}", s["commit"]) and re.fullmatch(r"[a-z0-9-]+", s["nome"]), s["nome"]
+            if "archivio" in s:
+                assert s["archivio"]["indirizzo"].startswith(s["repository"] + "/releases/download/"), s["nome"]
+                assert re.fullmatch(r"[0-9a-f]{64}", s["archivio"]["impronta"]), s["nome"]
             assert all(s.get(c) for c in ("licenza", "autore", "esce", "cosa", "versione")) and "LICENSE" in s["in_piu"], s["nome"]
         testa = (f.parent / "SKILL.md").read_text(encoding="utf-8").split("\n---", 1)[0]
         assert f"name: {k['ingresso']}\n" in testa, f"{f.parent.name}: la skill d'ingresso ha un altro nome"
@@ -499,7 +506,42 @@ def kt19(b):
         assert (pacchetto / f.relative_to(RADICE)).is_file(), f"nel pacchetto manca {f.relative_to(RADICE)}"
 
 
-CASI = {f"KT{n:02}": globals()[f"kt{n:02}"] for n in range(1, 20)}
+def kt20(b):
+    def con(file, impronta=None, grezzo=None):
+        zip_ = b.base / "tre.zip"
+        with zipfile.ZipFile(str(zip_), "w", zipfile.ZIP_DEFLATED) as z:
+            for rel, testo in file.items():
+                z.writestr(rel, testo)
+        if grezzo is not None:
+            zip_.write_bytes(grezzo)
+        b.conf()
+        f = b.codice / "kit/prova/kit.json"
+        dati = json.loads(f.read_text(encoding="utf-8"))
+        dati["skill"].append(dict(
+            nome="tre", cosa="fa tre", repository="https://esempio.invalid/tre", versione="3", percorso="tre", commit="3" * 40,
+            in_piu=["LICENSE"], fuori=["scripts/gate.mjs"], licenza="MIT", autore="Sempronio", esce="Niente.",
+            archivio=dict(indirizzo=zip_.as_uri(), impronta=impronta or hashlib.sha256(zip_.read_bytes()).hexdigest())))
+        f.write_text(json.dumps(dati), encoding="utf-8")
+    buono = {"tre/SKILL.md": "tre\n", "tre/LICENSE": "mit\n", "tre/scripts/a.mjs": b"\0\1", "tre/scripts/gate.mjs": "no",
+             "altro/SKILL.md": "non suo\n"}
+    con(buono, impronta="0" * 64)
+    testo = b.male("installa", "prova")
+    assert "tre non si scarica" in testo and "ha controllato" in testo, testo
+    con({**buono, "tre/../../../CLAUDE.md": "fuori\n"})
+    assert "porta fuori" in b.male("installa", "prova")
+    con({}, grezzo=b"non sono uno zip")
+    assert "tre non si scarica" in b.male("installa", "prova")
+    con({k: v for k, v in buono.items() if k != "tre/LICENSE"})
+    assert "tre/LICENSE" in b.male("installa", "prova")
+    con(buono)
+    prima = b.foto()
+    b.bene("installa", "prova")
+    assert nuovi(b, prima) == ATTESI | {"skills/tre/SKILL.md", "skills/tre/LICENSE", "skills/tre/scripts/a.mjs"}, nuovi(b, prima)
+    b.bene("togli", "prova")
+    assert b.foto() == prima, f"restano {diff(prima, b.foto())}"
+
+
+CASI = {f"KT{n:02}": globals()[f"kt{n:02}"] for n in range(1, 21)}
 VELENI = [
     ("KT01", 'if any(fnmatch.fnmatch(rel, f) for f in skill.get("fuori", ())):', "if False:"),
     ("KT01", 'if p.startswith(base + "/"):', "if p.startswith(base):"),
@@ -523,6 +565,8 @@ VELENI = [
     ("KT15", "return esito if esito in (3, 4) else 0", "return 0"),
     ("KT17", 'return nome, hashlib.sha256(tutte.encode()).hexdigest()[:40], file', 'return nome, "x", file'),
     ("KT18", "if self.preso is None:", "if False:"),
+    ("KT20", 'if hashlib.sha256(r.stdout).hexdigest() != archivio["impronta"]:', "if False:"),
+    ("KT20", 'if any(p in ("", ".", "..") for p in rel.split("/")) or', "if"),
     ("KT19", "print(avviso(orsa), end=\"\")", "pass"),
 ]
 

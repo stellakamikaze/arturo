@@ -43,10 +43,11 @@ il README e `strati.md` lo citano senza copiarlo.
 │    diagram-design ........ ◄── cathrynlavery/diagram-design (MIT)         │
 │    anatomy ............... ◄── wheresryan22/anatomy (MIT)                 │
 │                                                                           │
-│  li installi dalla loro fonte, i primi tre col kit visivo:                │
+│  li installi dalla loro fonte, i primi quattro col kit visivo:            │
 │    Impeccable ............ ◄── pbakaus/impeccable (Apache-2.0)            │
 │    Hallmark .............. ◄── Nutlope/hallmark (MIT)                     │
 │    Unslop ................ ◄── heydamir/unslop (CC BY 4.0)                │
+│    Taste Skill ........... ◄── Leonxlnx/taste-skill (MIT)                 │
 │    scrape ................ ◄── D4Vinci/Scrapling (BSD-3)                  │
 └──────────────────────────────────┬────────────────────────────────────────┘
                                    │ hook, skill, comandi, permessi
@@ -82,6 +83,7 @@ computer stanno in [`memoria.md`](memoria.md).
 | Impeccable | design delle interfacce | Apache-2.0 | kit visivo ([`kit.md`](kit.md)), anche da `/setup` | chi mantiene Arturo sceglie la versione, tu dici sì |
 | Hallmark | pagine nuove che non sembrano generate | MIT | kit visivo ([`kit.md`](kit.md)), anche da `/setup` | come Impeccable |
 | Unslop | toglie a una pagina l'aspetto generato | CC BY 4.0 | kit visivo ([`kit.md`](kit.md)), anche da `/setup` | come Impeccable |
+| Taste Skill | prova una pagina a cinque larghezze e ne usa i pulsanti | MIT | kit visivo ([`kit.md`](kit.md)), anche da `/setup` | come Impeccable |
 | diagram-design | diagrammi editoriali in HTML e SVG | MIT | nel plugin `arturo-grafica`, copiata com'è ([`diagram-design.md`](diagram-design.md)) | chi mantiene Arturo, con `bin/skill-origine.py` |
 | anatomy | figure isometriche che spiegano un sistema | MIT | nel plugin `arturo-grafica`, copiata com'è ([`diagram-design.md`](diagram-design.md)) | chi mantiene Arturo, con `bin/skill-origine.py` |
 | scrape | legge una pagina web senza browser | BSD-3 | `/setup`, facoltativo | `tools/scrapling/setup.sh` |

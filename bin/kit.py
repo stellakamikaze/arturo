@@ -12,6 +12,8 @@ d'ingresso, che si copia intera. Un kit nuovo è una cartella in più, il codice
 
 - Le skill di altri autori si scaricano con git al commit scritto in kit.json, che arriva col rilascio firmato di Arturo:
   mai "l'ultima versione". Un collegamento simbolico o un sottomodulo nell'origine ferma tutto.
+- Dove l'autore pubblica un pacchetto più leggero del repository si prende quello ("archivio" in kit.json): passa solo se la
+  sua impronta è quella scritta lì.
 - Prima si scarica tutto, poi si copia. Se un passo non riesce torna com'era: non resta un kit a metà.
 - Una skill con lo stesso nome messa dalla persona non si tocca. data/arturo-kit.json tiene commit e impronta di ogni file
   messo da Arturo, e un file con un'altra impronta è della persona.
@@ -23,6 +25,7 @@ from __future__ import annotations
 
 import fnmatch
 import hashlib
+import io
 import json
 import os
 import re
@@ -30,6 +33,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(os.path.realpath(__file__)).parent))
@@ -40,6 +44,7 @@ KIT = radice_arturo() / "kit"
 NOME = re.compile(r"[a-z0-9][a-z0-9-]*")
 # Una connessione ferma per 60 secondi chiude lo scaricamento, invece di lasciarlo appeso.
 AMBIENTE_GIT = {"GIT_TERMINAL_PROMPT": "0", "LANGUAGE": "en", "GIT_HTTP_LOW_SPEED_LIMIT": "500", "GIT_HTTP_LOW_SPEED_TIME": "60"}
+TETTO_ARCHIVIO = 20_000_000  # byte: quello di Taste Skill ne pesa meno di uno
 AVANZI = ("__pycache__", ".DS_Store")  # li crea il computer usando la skill: non sono file della persona
 
 
@@ -115,8 +120,43 @@ def git(cartella: Path, *argomenti: str) -> str:
     return r.stdout.decode("utf-8", "replace")
 
 
+def da_archivio(skill: dict, dove: Path) -> dict:
+    """I file della skill dal pacchetto zip dell'autore, nella stessa forma di `scarica`."""
+    nome, base, archivio = skill["nome"], skill["percorso"].strip("/") + "/", skill["archivio"]
+    dove.mkdir(parents=True)
+    try:
+        if not shutil.which("curl"):  # e non urllib: il Python di python.org su Mac nasce senza certificati
+            raise Errore("manca il programma curl")
+        r = subprocess.run(["curl", "-fsSL", "--max-time", "120", "--max-filesize", str(TETTO_ARCHIVIO), archivio["indirizzo"]],
+                           capture_output=True, timeout=150, stdin=subprocess.DEVNULL)
+        if r.returncode:
+            raise Errore(r.stderr.decode("utf-8", "replace").strip()[-300:] or "curl non riuscito")
+        if hashlib.sha256(r.stdout).hexdigest() != archivio["impronta"]:
+            raise Errore("il pacchetto non è quello che chi mantiene Arturo ha controllato")
+        scelti = {}
+        with zipfile.ZipFile(io.BytesIO(r.stdout)) as z:
+            for voce in z.infolist():
+                rel = voce.filename[len(base):]
+                if voce.is_dir() or not voce.filename.startswith(base) or any(fnmatch.fnmatch(rel, f) for f in skill.get("fuori", ())):
+                    continue
+                if any(p in ("", ".", "..") for p in rel.split("/")) or re.search(r"[\\:]", rel):
+                    raise Errore(f"{voce.filename} porta fuori dalla cartella della skill")
+                (dove / rel).parent.mkdir(parents=True, exist_ok=True)
+                (dove / rel).write_bytes(z.read(voce))
+                scelti[f"skills/{nome}/{rel}"] = dove / rel
+        for serve in ("SKILL.md", "LICENSE"):
+            if f"skills/{nome}/{serve}" not in scelti:
+                raise Errore(f"nel pacchetto non c'è {base}{serve}")
+    except (Errore, subprocess.TimeoutExpired, zipfile.BadZipFile) as e:
+        motivo = "la connessione è troppo lenta" if isinstance(e, subprocess.TimeoutExpired) else e
+        raise Errore(f"{nome} non si scarica da {archivio['indirizzo']}, versione {skill['versione']}: {motivo}")
+    return scelti
+
+
 def scarica(skill: dict, dove: Path) -> dict:
     """I file della skill al commit fissato: {percorso nella cartella della persona: file scaricato}."""
+    if "archivio" in skill:
+        return da_archivio(skill, dove)
     nome, commit, base = skill["nome"], skill["commit"], skill["percorso"].strip("/")
     agenti = skill.get("agenti", "").strip("/")
     dove.mkdir(parents=True)

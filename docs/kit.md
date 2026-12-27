@@ -14,6 +14,7 @@ serve una pagina per la festa del condominio", "fammi uno schema di come funzion
 | [Impeccable](https://github.com/pbakaus/impeccable) | guida, rifinisce e controlla una pagina ([`impeccable.md`](impeccable.md)) | Paul Bakaus | Apache-2.0 |
 | [Hallmark](https://github.com/Nutlope/hallmark) | costruisce le pagine nuove ([`hallmark.md`](hallmark.md)) | Together AI | MIT |
 | [Unslop](https://github.com/heydamir/unslop) | toglie a una pagina l'aspetto generato | Damir Sokolovsky | CC BY 4.0 |
+| [Taste Skill](https://github.com/Leonxlnx/taste-skill) | prova la pagina finita a cinque larghezze, premendo i pulsanti come farebbe una persona, e propone disposizioni diverse | Leon Lin e blueemi | MIT |
 | `diagram-design` e `anatomy` | schemi, grafici e figure ([`diagram-design.md`](diagram-design.md)) | Cathryn Lavery, Ryan | MIT |
 
 Foto e illustrazioni Claude non le disegna: ti scrive la richiesta da incollare in un programma che le fa.
@@ -30,7 +31,7 @@ arturo kit aggiorna visivo   # porta le skill alle versioni scelte da questo Art
 arturo kit togli visivo      # lo manda nel Cestino
 ```
 
-Serve git. Per fotografare e controllare le pagine serve Chrome, e per alcuni controlli Node.js: `mostra` dice cosa manca.
+Serve git. Per fotografare e controllare le pagine serve Chrome, e per alcuni controlli Node.js, dalla versione 22: `mostra` dice cosa manca.
 
 ## Da sapere
 
@@ -38,6 +39,9 @@ Serve git. Per fotografare e controllare le pagine serve Chrome, e per alcuni co
   in `kit/visivo/kit.json`. Quando un Arturo nuovo ne porta un'altra, te lo dice all'avvio e aspetta il tuo sì.
 - **Le tue cose restano.** Una skill con lo stesso nome che avevi già non si tocca. Un file che hai cambiato tu resta com'è,
   sia quando aggiorni sia quando togli il kit.
+- **Di Taste Skill arriva il pacchetto leggero** che pubblica il suo autore, meno di un megabyte. La versione intera ne pesa
+  più di cento e aggiunge un controllo che parte da solo a ogni fine turno: Arturo non la installa. Il pacchetto passa solo se
+  la sua impronta è quella scritta in `kit.json`.
 - **Tutto o niente.** Se la rete cade a metà non resta un kit incompleto.
 - **Nessun controllo automatico in più.** Il kit non scrive in `settings.json`. Accende il plugin `arturo-grafica`, se era
   spento, e lo spegne solo se l'aveva acceso lui.
@@ -48,4 +52,5 @@ Serve git. Per fotografare e controllare le pagine serve Chrome, e per alcuni co
 
 Una cartella in `kit/<nome>/`, senza toccare il codice: `kit.json` con skill, indirizzo, commit intero, licenza, autore e cosa
 esce dal computer, e la skill d'ingresso (`SKILL.md`, coi suoi file). Per spostare una versione si legge il codice nuovo
-della skill (rete, hook, permessi), poi si cambia `commit` e `versione`. Il banco è `tests/test_kit.py`.
+della skill (rete, hook, permessi), poi si cambia `commit` e `versione`. Se l'autore pubblica un pacchetto zip più adatto del
+repository, `archivio` ne porta indirizzo e impronta SHA-256, e `percorso` è la cartella dentro lo zip. Il banco è `tests/test_kit.py`.
