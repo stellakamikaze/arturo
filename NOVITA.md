@@ -13,6 +13,108 @@ modo di lavorare.
 
 ---
 
+## 2026-12-27 — Una copia privata su GitHub di memoria, cose da fare e riepiloghi
+
+**Cosa cambia**: se hai installato Arturo come plugin, quello che ricorda di te stava solo sul tuo computer: col disco
+rotto lo perdevi. Ora puoi dire "tieni una copia privata su GitHub". Arturo ti mostra quali cartelle escono, quanto pesano
+e come si chiama il repository, cioè la cartella su GitHub dove le mette. Solo dopo il tuo sì la crea, privata, e la
+riempie. Da lì la copia si aggiorna da sola ogni volta che chiudi un lavoro.
+
+**Il principio**: i tuoi dati escono dal computer solo quando hai visto quali sono e dove vanno.
+
+**A chi serve**: a chi lavora con Arturo da un po' e non ha un salvataggio altrove.
+
+**Da sapere**: restano sul computer le conversazioni con Claude, le chiavi, le cache e le impostazioni. Prima di ogni
+invio Arturo controlla che il repository sia ancora privato e che nelle righe nuove non ci siano password o chiavi: se
+qualcosa non torna, non parte niente e te lo dice. Serve un account GitHub. È un salvataggio, non tiene uguali due
+computer. Per spegnerla: "spegni la copia su GitHub". I dettagli sui dati stanno in `docs/privacy.md`.
+
+## 2026-12-26 — Scrivi "riprendiamo" per ripartire e "basta per oggi" per chiudere
+
+**Cosa cambia**: per riprendere un lavoro serviva il comando `/inizio` col nome del progetto, e per chiuderlo `/fine`. Ora
+bastano parole tue: "riprendiamo", "continuiamo col festival", "basta per oggi". Se non dici quale lavoro, e la cartella non
+lo dice, Arturo apre l'ultimo che avete salvato e ti dice quale ha scelto. I comandi restano e fanno le stesse cose.
+
+**Il principio**: il modo più semplice per cominciare e finire una giornata è dirlo, senza imparare un comando.
+
+**A chi serve**: a chi ha appena installato Arturo, e a chi non si ricorda mai i comandi.
+
+**Da sapere**: se chiudi la finestra senza dire niente, Arturo salva da solo i file e la tua ultima richiesta. Le decisioni
+no: quelle le scrive quando chiudi con lui. "Basta" detto di un solo lavoro non chiude la giornata.
+
+## 2026-12-26 — Arturo si ricorda come correggi i tuoi testi
+
+**Cosa cambia**: quando cambi una frase di un'email, di un post o di un altro testo che manderai fuori, Arturo se la segna e
+la rilegge prima del testo dopo dello stesso tipo. Se tre correzioni dicono la stessa cosa ("mai *cortese riscontro*"), ti
+propone una regola con le tre frasi davanti, e la aggiunge al tuo modo di scrivere solo se dici sì. Se poi la stessa
+correzione torna, te lo dice e ti propone di riscrivere la regola o di toglierla. Cambia anche l'inizio: se Arturo non sa
+ancora come scrivi, prima del primo testo ti chiede un testo tuo che ti piace. Se non ce l'hai, scrive lo stesso.
+
+**Il principio**: una correzione serve subito, e una regola resta solo se funziona.
+
+**A chi serve**: a chi fa scrivere ad Arturo testi da firmare e si ritrova a togliere sempre le stesse frasi.
+
+**Da sapere**: le correzioni restano sul tuo computer per 90 giorni e a chi mantiene Arturo non arriva niente, nemmeno il
+fatto che usi questa funzione. Per cancellarle scrivi "dimentica le correzioni ai miei testi". Prima di ogni modifica al tuo
+modo di scrivere resta una copia di quello di prima. I dettagli sui dati stanno in `docs/privacy.md`. Per il lavoro completo
+sulla tua voce resta `/voce`.
+
+## 2026-12-26 — Le cose da fare possono stare nel database che usi già
+
+**Cosa cambia**: se tieni già i tuoi lavori in Notion, Airtable, Trello o in un foglio, puoi dire ad Arturo "collega le mie
+cose da fare a Notion". Arturo legge come funziona quel servizio, ti mostra tre righe vere e ti chiede se sono le tue. Poi,
+col tuo sì, scrive una riga di prova, la cambia e la chiude. Solo se tutto riesce passa di là: da quel momento quando apri o
+chiudi un lavoro Arturo legge e scrive nella tua tabella. Se l'hai già descritta in "Nuovo progetto" di Volta, parte da lì.
+
+**Il principio**: uno strumento nuovo si adatta a quello che usi già, e si accende solo dopo averlo visto funzionare.
+
+**A chi serve**: a chi ha già una lista di lavori in un altro posto e non vuole tenerne due.
+
+**Da sapere**: la chiave del servizio la scrivi tu in una finestra a parte e resta nel portachiavi del computer, mai in chat.
+I titoli delle cose da fare vanno al servizio che scegli e, come ogni testo su cui lavora Arturo, a Claude. Se qualcosa non
+riesce restano su questo computer. Per tornare indietro: "scollega il database". La riga di prova la cancelli tu. I dettagli
+sui dati stanno in `docs/privacy.md`.
+
+## 2026-12-26 — Dici una volta sola dove tieni le cose da fare
+
+**Cosa cambia**: chi usa Volta, la finestra di Arturo, al primo "Nuovo progetto" troverà una domanda: tieni le cose da fare
+su questo computer, o in un database che usi già? Se hai già un database lo descrivi a parole, come a un collega, e vedi tre
+cose da fare inventate che mostrano come Arturo lo leggerebbe. La risposta vale per tutti i progetti e resta salvata.
+
+**Il principio**: una scelta che vale per tutto si chiede una volta, e con un esempio davanti si capisce prima di decidere.
+
+**A chi serve**: a chi comincia un progetto nuovo e si chiede dove finiscono le sue cose da fare.
+
+**Da sapere**: Arturo ricorda la descrizione, ma le cose da fare restano sul tuo computer finché non gli chiedi di collegare
+il database (la voce qui sopra). Per preparare l'esempio la descrizione va a Claude, quindi non scriverci password o chiavi. La domanda compare
+quando anche Volta è aggiornata.
+
+## 2026-12-26 — Arturo non si ferma più quando legge dati da un'app del tuo computer
+
+**Cosa cambia**: Arturo blocca chi scarica un programma da internet e lo esegue subito. A volte però scambiava per un
+programma anche un elenco di dati: per esempio quando chiedeva a un'app aperta sul tuo computer quale nota mostrarti.
+Ora distingue le due cose e il lavoro va avanti (segnalazione n. 167). La stessa correzione chiude anche il caso opposto:
+una forma rara di comando in cui un programma scaricato e subito eseguito non veniva riconosciuto.
+
+**Il principio**: una protezione che si ferma per niente insegna a ignorarla. Si corregge leggendo meglio il comando, non
+abbassando la guardia.
+
+**A chi serve**: a chi fa lavorare Arturo con altre app o servizi che rispondono con dei dati.
+
+**Da sapere**: se un comando è scritto in un modo che Arturo non riesce a leggere con certezza, il blocco resta.
+
+## 2026-12-26 — La schermata di apertura dice la versione giusta di Arturo
+
+**Cosa cambia**: dopo un aggiornamento riuscito, la schermata di apertura poteva mostrare una versione vecchia, come
+"Arturo 0.2.24, 462 modifiche non ancora rilasciate". Ora mostra quella che stai usando (segnalazione n. 168).
+
+**Il principio**: il numero si legge dal pacchetto installato, non da quello che gli sta intorno.
+
+**A chi serve**: a chi tiene la cartella delle impostazioni di Claude Code in un suo archivio con la cronologia, e aveva
+usato lì una versione vecchia di Arturo.
+
+**Da sapere**: l'aggiornamento era riuscito anche prima, era sbagliato solo il numero mostrato.
+
 ## 2026-12-26 — Scrivi "installa il kit visivo" e fai pagine, schemi e immagini
 
 **Cosa cambia**: gli strumenti di design c'erano già, ma andavano installati uno per uno con comandi da terminale, e poi

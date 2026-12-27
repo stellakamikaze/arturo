@@ -69,6 +69,8 @@ resta fuori, salvo un errore di Arturo con la causa certa.
 - **Igiene**: le righe di `igiene` (note doppie o con link rotti, note "scrivi come X", omonimi, todo fermi
   o scaduti, avvisi del system-audit, un CLAUDE.md troppo lungo). La riga `skill tue` conta le skill
   della persona senza "Finito quando": `/creaskill <nome>` aggiunge la lista con una domanda sola.
+  `arturo voce stato` dice quali regole della voce non hanno funzionato e quali sono di troppo: per ognuna proponi di
+  riscriverla o di toglierla, con `chi: tu`.
 - **Consolidamento**: due skill, due note o due regole che fanno la stessa cosa; una regola del CLAUDE.md
   che ripete il metodo di Arturo.
 

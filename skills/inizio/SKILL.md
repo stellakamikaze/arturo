@@ -1,9 +1,9 @@
 ---
 name: inizio
 description: >-
-  Apre la sessione su un progetto: sync, contesto (git, handoff, todo con chi agisce, scadenze) e la
-  ripartenza per filone. Le parole dopo il nome, o dopo " -- ", sono il compito. Un nome non trovato
-  porta i nomi simili. Con " -- --rotazione <compito>" (lo scrive il mod rotazione) riparte in una riga.
+  Apre la sessione su un progetto: sync, contesto, todo con chi agisce, scadenze e ripartenza. Le parole dopo il nome, o dopo
+  " -- ", sono il compito. Usa anche se la persona apre a parole: "riprendiamo", "continuiamo col festival". NON a metà lavoro.
+  Con " -- --rotazione" riparte in una riga.
 argument-hint: "<nome-progetto> [--tutti] [<compito>]"
 disable-model-invocation: true
 ---
@@ -12,6 +12,16 @@ disable-model-invocation: true
 
 Argomenti: **$ARGUMENTS**. Le parole dopo il nome del progetto, o dopo " -- ", sono il compito della sessione. Senza
 nome vale la cartella in cui sei. `--tutti` aggiorna anche tutti i progetti, e senza nome l'avvio finisce lì.
+
+**Aperto a parole.** La persona ha scritto "riprendiamo", o una frase simile, e il comando l'hai chiamato tu. Il nome è nella sua frase
+("continuiamo col festival": `festival`). Se non c'è, vale la cartella in cui sei, quando è di un progetto. Altrimenti prendi il
+progetto dell'handoff più recente, e di' quale hai aperto nella prima riga della ripartenza:
+
+```bash
+ls "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/data/handoffs/*/HANDOFF_*.md 2>/dev/null | grep -v '/senza-progetto/' | sed 's|.*/HANDOFF_\(.*\)|\1 &|' | sort -r | head -3
+```
+
+Se l'elenco è vuoto non c'è niente da riprendere: dillo e chiedi su cosa vuole lavorare. Un compito nella frase va dopo " -- ".
 
 ## FASE 0: L'avvio in una chiamata
 

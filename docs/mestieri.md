@@ -32,7 +32,7 @@ L'intervista comincia da queste quattro, uguali per tutti: che lavoro fai, per c
 
 **Cosa può fare Arturo:**
 - Claude scrive la bozza leggendo le fonti nella cartella del pezzo, anche quelle che in chat non avresti fatto in tempo a incollare (oggi);
-- quando correggi un testo riscritto, Claude ti propone di aggiungere la correzione alle regole sul tuo modo di scrivere, e la volta dopo le usa (oggi);
+- quando correggi un testo, Claude si segna la correzione e la rilegge prima del testo dopo; se tre dicono la stessa cosa, ti propone una regola sul tuo modo di scrivere (oggi);
 - il formato che rifai ogni settimana diventa una skill (Scoperta);
 - una newsletter o una rubrica che segui in chat per più di un mese diventa un calendario editoriale: una pagina web locale con le uscite in ordine di data, il formato e lo stato di ogni pezzo (Scoperta).
 

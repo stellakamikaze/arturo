@@ -206,6 +206,16 @@ test('col plugin, senza git, la versione viene dal manifest del pacchetto', asyn
   await ui.unmount()
 })
 
+test('col plugin dentro un repository personale coi tag v*, vince la versione del pacchetto', async ($, on) => {
+  const scritti: Record<string, string> = {}
+  const posti: string[] = []
+  finto(on, { '*/.claude-plugin/plugin.json': '{"name": "arturo", "version": "0.2.55"}' }, scritti, posti)
+  await $.session.start({ cwd: '/progetto', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount(PIAZZATA)
+  expect((await ui.find({ type: 'Text', text: /^ 0\./ }))?.text).toBe(' 0.2.55')
+  await ui.unmount()
+})
+
 test("con l'invito già visto e la stessa roadmap, il link resta senza evidenza", async ($, on) => {
   const scritti: Record<string, string> = {}
   const posti: string[] = []

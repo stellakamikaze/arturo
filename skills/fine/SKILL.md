@@ -1,8 +1,9 @@
 ---
 name: fine
 description: >-
-  Chiude la sessione: destino dei file, commit, handoff coi todo e chi agisce, memoria e sync della config.
-  Si può rilanciare. Con --rotazione è il fine leggero a passo chiuso dopo l'avviso CONTEXT WARNING, seguito dal tool ruota.
+  Chiude la sessione: commit, handoff coi todo e memoria. Anche su "basta per
+  oggi", "per oggi ho finito"; NON per un lavoro solo. Con --rotazione è il fine leggero a passo chiuso dopo l'avviso CONTEXT WARNING,
+  poi il tool ruota.
 argument-hint: "[--full] [salva] [--rotazione] [--forza] [note opzionali]"
 ruolo: chiudere la sessione o un compito con commit, handoff e todo
 ---

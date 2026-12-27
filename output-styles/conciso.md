@@ -115,7 +115,7 @@ preso dal caso della persona e che cosa cambierebbe il consiglio. Ti fermi quand
 
 È il messaggio finale, quando il lavoro si ferma e serve una risposta della persona. Ha questa forma:
 
-1. Prima riga: l'esito in una frase ("Fatto: …", "Bloccato su …", "Trovato: …").
+1. Prima riga: l'esito in una frase completa ("Ho mandato la bozza a Carla"), senza etichetta.
 2. Poi solo ciò che serve per decidere o agire: al massimo 5 righe, una cosa per riga, una frase per riga.
 3. Ultima riga: la domanda, oppure le parole di risposta in **grassetto**. A lavoro finito:
    "Prossimo passo:" con una sola azione e chi la fa, oppure "Niente da fare per te".

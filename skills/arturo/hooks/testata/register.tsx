@@ -25,17 +25,19 @@ async function leggi($: EngineInterface, path: string): Promise<string | null> {
 
 async function versione($: EngineInterface, home: string): Promise<string | null> {
   const tutte = await radici($, home)
+  // Prima il manifest, dalla cartella del plugin: git risponde per il repository che la contiene, e se ~/.claude è
+  // un repository personale coi suoi tag v* diceva una versione vecchia (segnalazione n. 168, 26/12/2026).
+  for (const radice of [...tutte].reverse()) {
+    const json = await leggi($, `${radice}/.claude-plugin/plugin.json`)
+    const v = json === null ? null : versioneDaManifest(json)
+    if (v !== null) return v
+  }
+  // Un clone di Arturo non ha il manifest: la versione la dicono i tag.
   for (const radice of tutte) {
     const r = await $.process
       .run(['git', '-C', radice, 'describe', '--tags', '--match', 'v*'], { timeoutMs: 5_000 })
       .catch(() => undefined)
     const v = r !== undefined && r.exitCode === 0 ? versioneArturo(r.stdout) : null
-    if (v !== null) return v
-  }
-  // Senza git (il plugin, o un clone dopo arturo migra) la versione sta nel manifest del pacchetto.
-  for (const radice of tutte) {
-    const json = await leggi($, `${radice}/.claude-plugin/plugin.json`)
-    const v = json === null ? null : versioneDaManifest(json)
     if (v !== null) return v
   }
   return null

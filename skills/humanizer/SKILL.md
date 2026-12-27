@@ -96,6 +96,10 @@ Cerca la voce in quest'ordine, e usa tutto quello che trovi, con il primo che vi
 4. **Il tipo di testo.** Un testo tecnico, legale o di consultazione resta piano. Una proposta può
    essere entusiasta, una richiesta cortese, un reclamo furioso.
 
+Poi lancia `python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" voce leggi TIPO` (email, post, cv, documento, altro): stampa le correzioni
+recenti della persona sullo stesso tipo di testo, anche quando il file della voce manca. Valgono per situazioni simili a
+quella in cui sono nate, non per ogni testo.
+
 Da un campione ricava per te, senza scriverlo nella risposta, il ritmo, le parole, le maiuscole, la
 punteggiatura, gli attacchi e i passaggi. Poi applicali alla bozza. Quelle scelte vincono sugli schemi,
 comprese le lineette (§8) e le etichette in grassetto (§19): tienile alla stessa frequenza. Controlla
@@ -128,7 +132,7 @@ e per i testi tecnici. Su ogni testo per l'esterno (email, CV, lettera, post, pr
 la sua voce, mai ITS.
 
 **La voce cresce con l'uso.** Se `personale/humanizer.md` manca, o se la persona corregge un testo che
-hai riscritto, leggi `references/voce-cresce.md`: lì sta come proponi di crearlo o di aggiungere la
+hai scritto o riscritto, leggi `references/voce-cresce.md`: lì sta che cosa chiedi, e come segni la
 correzione.
 
 ## Come lavori
@@ -174,6 +178,8 @@ Vale per un'email, una lettera, una proposta o un post che parte da zero.
 1. **Prima di scrivere** devi sapere a chi va, che cosa vuole ottenere la persona, quali fatti lo
    sostengono e che cosa lei è disposta a promettere. Cercalo nella conversazione e nei file. Se
    manca qualcosa che cambia il testo, fai una domanda sola. Se non cambia il testo, non chiedere.
+   Il fatto su cui il testo poggia controllalo sulla fonte, non su un riassunto. Se la fonte manca,
+   chiedila o scrivi senza quel fatto.
 2. **Parti dai suoi testi.** Scegli due o tre testi in `## I miei testi` e rileggili subito prima di
    scrivere. Contano, in quest'ordine: la stessa lingua, lo stesso tipo di testo, un destinatario
    con cui ha lo stesso rapporto, la stessa intenzione (chiedere, rifiutare, sollecitare). L'argomento
