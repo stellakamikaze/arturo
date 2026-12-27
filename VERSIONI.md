@@ -4,6 +4,10 @@ Una versione è uno stato consegnato e usabile. Ogni versione ha il suo tag git 
 
 Questo file parte il 30/11/2026 dagli ultimi tag; le versioni prima stanno nei tag e in `NOVITA.md`.
 
+## v0.2.58 · 27/12/2026
+Quattro kit nuovi, ognuno con una guida e i percorsi già pronti. Testi: email, post, articoli e proposte, con citazioni, numeri e nomi confrontati coi materiali. Ricerca: rapporti, verifiche e confronti, con le fonti riaperte da uno script. SEO e GEO: perché un sito non si trova su Google o nelle risposte delle IA. Bandi: dal bando letto per intero alla domanda controllata prima dell'invio, compresa la dichiarazione sull'uso dell'IA. Il kit visivo prende Taste Skill, che prova la pagina a cinque larghezze.
+Dove: plugin firmato, tag v0.2.58 · server server-03e74e167b94 · grafica ferma alla v0.2.40
+
 ## v0.2.57 · 27/12/2026
 Arturo si segna come la persona corregge i testi da mandare fuori, e dopo tre correzioni uguali propone una regola; se non sa ancora come scrive, prima le chiede un testo suo. Una giornata si apre con "riprendiamo" e si chiude con "basta per oggi". Le cose da fare possono stare nel database o nel foglio che la persona usa già, e dove stanno si dice una volta sola. Memoria, cose da fare e riepiloghi possono avere una copia privata su GitHub. La guardia non ferma più la lettura di dati da un'app del computer, e la schermata di apertura dice la versione giusta.
 Dove: plugin firmato, tag v0.2.57 · server server-74ee08620c8e · grafica ferma alla v0.2.40
