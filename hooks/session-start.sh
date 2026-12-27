@@ -589,7 +589,9 @@ if [ -f "$S_SEGNO" ] && [ "$ADESSO" -gt 0 ]; then
   S_MIN=$(( (ADESSO - S_DAL) / 60 ))
   if [ "$S_DAL" -gt 0 ] && [ "$S_MIN" -ge 10 ]; then
     if [ "$S_MIN" -ge 2880 ]; then S_DA="$(( S_MIN / 1440 )) giorni"; elif [ "$S_MIN" -ge 120 ]; then S_DA="$(( S_MIN / 60 )) ore"; else S_DA="$S_MIN minuti"; fi
-    echo "SYNC: il salvataggio della config verso le altre macchine è fermo da $S_DA${S_MOTIVO:+ ($S_MOTIVO)}: note e handoff restano su questo computer. Dillo a Claude: legge data/logs/sync-transito.log, toglie il blocco e lancia sync_transito.py --subito."
+    S_COSA="della config verso le altre macchine"
+    [ -e "$ORSA_RADICE/.git" ] || S_COSA="di note e handoff nella copia privata su GitHub"
+    echo "SYNC: il salvataggio $S_COSA è fermo da $S_DA${S_MOTIVO:+ ($S_MOTIVO)}: note e handoff restano su questo computer. Dillo a Claude: legge data/logs/sync-transito.log, toglie il blocco e lancia sync_transito.py --subito."
   fi
 fi
 

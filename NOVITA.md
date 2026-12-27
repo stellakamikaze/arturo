@@ -13,6 +13,22 @@ modo di lavorare.
 
 ---
 
+## 2026-12-27 — Una copia privata su GitHub di memoria, cose da fare e riepiloghi
+
+**Cosa cambia**: se hai installato Arturo come plugin, quello che ricorda di te stava solo sul tuo computer: col disco
+rotto lo perdevi. Ora puoi dire "tieni una copia privata su GitHub". Arturo ti mostra quali cartelle escono, quanto pesano
+e come si chiama il repository, cioè la cartella su GitHub dove le mette. Solo dopo il tuo sì la crea, privata, e la
+riempie. Da lì la copia si aggiorna da sola ogni volta che chiudi un lavoro.
+
+**Il principio**: i tuoi dati escono dal computer solo quando hai visto quali sono e dove vanno.
+
+**A chi serve**: a chi lavora con Arturo da un po' e non ha un salvataggio altrove.
+
+**Da sapere**: restano sul computer le conversazioni con Claude, le chiavi, le cache e le impostazioni. Prima di ogni
+invio Arturo controlla che il repository sia ancora privato e che nelle righe nuove non ci siano password o chiavi: se
+qualcosa non torna, non parte niente e te lo dice. Serve un account GitHub. È un salvataggio, non tiene uguali due
+computer. Per spegnerla: "spegni la copia su GitHub". I dettagli sui dati stanno in `docs/privacy.md`.
+
 ## 2026-12-26 — Scrivi "riprendiamo" per ripartire e "basta per oggi" per chiudere
 
 **Cosa cambia**: per riprendere un lavoro serviva il comando `/inizio` col nome del progetto, e per chiuderlo `/fine`. Ora
