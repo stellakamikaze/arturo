@@ -181,6 +181,8 @@ installo?" Nella domanda di' in due righe cosa esce dal computer, con le parole 
   controlla la domanda prima dell'invio: `python3 ~/.claude/bin/arturo kit installa bandi`.
 - Se la persona fa molte riunioni, o tiene i verbali di un'associazione o di un condominio, nomina il kit riunioni, che dalla
   trascrizione ricava decisioni e cose da fare: `python3 ~/.claude/bin/arturo kit installa riunioni`.
+- Se la persona tiene i soldi di un progetto, di un evento o di un'associazione, nomina il kit conti, che confronta le spese col
+  budget e con le fatture: `python3 ~/.claude/bin/arturo kit installa conti`.
 
 ---
 

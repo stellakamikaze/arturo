@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""KT01-KT30: `arturo kit`, gruppi di skill che si installano insieme (26/12/2026, #7883).
+"""KT01-KT32: `arturo kit`, gruppi di skill che si installano insieme (26/12/2026, #7883).
 
 Le origini sono due repository git finti in una cartella temporanea: niente rete, niente Cestino vero, niente `claude`.
 
@@ -56,6 +56,12 @@ KT29 lo script del kit riunioni: lo stesso resoconto è in regola su sottotitoli
      un nome che non c'era, un giorno sbagliato o prima della riunione, voti che non tornano; e da guardare un "forse", un impegno
      preso da un altro, un numero mai detto, chi parla e non è fra i presenti, dieci minuti senza righe.
 KT30 il kit riunioni vero, come KT22; gli esempi nei percorsi hanno la forma che lo script legge.
+KT31 lo script del kit conti: una cartella in regola non dà righe, con una fattura elettronica, una firmata, una nota di credito, una
+     con ritenuta e una con l'IVA versata dall'ente. Escono con la riga giusta una somma sbagliata, un totale diverso dal
+     documento, un numero ripetuto, una voce fuori dal budget, un documento non registrato, un file che manca, una riga di
+     totale fra le voci, un importo all'inglese; e da guardare un doppione possibile, una scadenza passata, un'IVA insolita, una
+     voce sforata. Il quadro torna al centesimo. Un XML con una DTD non si apre. Un foglio di Excel si legge coi valori e le date.
+KT32 il kit conti vero, come KT22; gli esempi delle tabelle hanno la forma che lo script legge.
 
 --avvelena rompe le regole su una copia dello script: ogni veleno deve uscire "KTnn ROSSO".
 """
@@ -1082,7 +1088,179 @@ def kt30(b):
     assert r.returncode == 0 and r.stdout.endswith("Da correggere 0, da guardare 0.\n") and "votazioni 2" in r.stdout, r.stdout + r.stderr
 
 
-CASI = {f"KT{n:02}": globals()[f"kt{n:02}"] for n in range(1, 31)}
+def fattura(chi, numero, giorno, righe, totale="", tipo="TD01", ritenuta="", ente="", cliente="Circolo Verdi", scade=""):
+    """Una fattura elettronica finta, con gli elementi che lo script legge, nell'ordine dello schema."""
+    nome = "<Nome>{}</Nome><Cognome>{}</Cognome>".format(*chi) if isinstance(chi, tuple) else f"<Denominazione>{chi}</Denominazione>"
+    riepiloghi = "".join(f"<DatiRiepilogo><AliquotaIVA>22.00</AliquotaIVA><ImponibileImporto>{n}</ImponibileImporto><Imposta>{i}</Imposta>"
+                         f"{ente and '<EsigibilitaIVA>S</EsigibilitaIVA>'}</DatiRiepilogo>" for n, i in righe)
+    return ('<?xml version="1.0" encoding="UTF-8"?><p:FatturaElettronica versione="FPR12" xmlns:p="http://ivaservizi.agenziaentrate.gov.it/docs/'
+            'xsd/fatture/v1.2"><FatturaElettronicaHeader>'
+            f"<CedentePrestatore><DatiAnagrafici><Anagrafica>{nome}</Anagrafica></DatiAnagrafici></CedentePrestatore><CessionarioCommittente>"
+            f"<DatiAnagrafici><Anagrafica><Denominazione>{cliente}</Denominazione></Anagrafica></DatiAnagrafici></CessionarioCommittente>"
+            f"</FatturaElettronicaHeader><FatturaElettronicaBody><DatiGenerali><DatiGeneraliDocumento><TipoDocumento>{tipo}</TipoDocumento>"
+            f"<Data>{giorno}</Data><Numero>{numero}</Numero>"
+            f"{ritenuta and f'<DatiRitenuta><ImportoRitenuta>{ritenuta}</ImportoRitenuta></DatiRitenuta>'}"
+            f"{totale and f'<ImportoTotaleDocumento>{totale}</ImportoTotaleDocumento>'}</DatiGeneraliDocumento></DatiGenerali><DatiBeniServizi>"
+            f"<DettaglioLinee><Descrizione>Lavoro; con\n virgola</Descrizione></DettaglioLinee>{riepiloghi}</DatiBeniServizi>"
+            f"{scade and f'<DatiPagamento><DettaglioPagamento><DataScadenzaPagamento>{scade}</DataScadenzaPagamento></DettaglioPagamento></DatiPagamento>'}"
+            "</FatturaElettronicaBody></p:FatturaElettronica>").encode("utf-8")
+
+
+def excel(f):
+    """Un foglio con testo condiviso, data, formula coi centesimi storti, formula senza valore e una casella saltata."""
+    ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+    rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    with zipfile.ZipFile(str(f), "w") as z:
+        z.writestr("xl/workbook.xml", f'<workbook {ns} xmlns:r="{rel}"><sheets><sheet name="Spese" sheetId="1" r:id="rId1"/>'
+                                      '<sheet name="Note" sheetId="2" r:id="rId2"/></sheets></workbook>')
+        z.writestr("xl/_rels/workbook.xml.rels", '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/>'
+                                                 '<Relationship Id="rId2" Target="/xl/worksheets/sheet2.xml"/></Relationships>')
+        z.writestr("xl/sharedStrings.xml", f"<sst {ns}><si><t>Data</t></si><si><r><t>Impor</t></r><r><t>to</t></r></si></sst>")
+        z.writestr("xl/styles.xml", f'<styleSheet {ns}><numFmts><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/><numFmt numFmtId="165" '
+                                    'formatCode="#,##0.00 &quot;dollari&quot;"/></numFmts><cellStyleXfs><xf numFmtId="14"/></cellStyleXfs>'
+                                    '<cellXfs><xf numFmtId="0"/><xf numFmtId="164"/><xf numFmtId="165"/></cellXfs></styleSheet>')
+        z.writestr("xl/worksheets/sheet1.xml", f'<worksheet {ns}><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="C1" t="s"><v>1</v></c></row>'
+                   '<row r="3"><c r="A3" s="1"><v>46402</v></c><c r="B3" t="inlineStr"><is><t>Luci; e palco</t></is></c>'
+                   '<c r="C3" s="2"><f>1</f><v>1850.4999999999998</v></c><c r="D3"><f>A1</f></c></row></sheetData></worksheet>')
+        z.writestr("xl/worksheets/sheet2.xml", f'<worksheet {ns}><sheetData><row r="1"><c r="A1"><v>2000</v></c></row></sheetData></worksheet>')
+
+
+def kt31(b):
+    script = b.base / "conti.py"
+    script.write_bytes((RADICE / "kit/conti/scripts/conti.py").read_bytes())
+    spec = importlib.util.spec_from_file_location("conti_prova", script)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    assert m.stesso_nome("LUCI S.R.L.", "Luci srl") and m.stesso_nome("Mario Rossi", "ROSSI Mario") and not m.stesso_nome("Rossi Srl", "Bianchi Srl")
+    assert m.numero("FT 0012/2027") == m.numero("ft12-2027") != m.numero("ft 122027")
+    m.testo_pdf = lambda f: f.read_text(encoding="utf-8")
+    d, oggi = b.base / "festa", datetime(2027, 2, 10).date()
+    file = {
+        "documenti/luci.xml": fattura("LUCI S.R.L.", "12/2027", "2027-01-04", [("1000.00", "220.00")], scade="2027-01-31"),
+        "documenti/luci.pdf": b"la stessa fattura, da leggere",
+        "documenti/bo.xml.p7m": p7m(fattura(("Anna", "Bo"), "3", "2027-01-08", [("500.00", "110.00")], "610.00", ritenuta="100.00"), True),
+        "documenti/nota.xml": fattura("Luci Srl", "2/NC", "2027-01-20", [("100.00", "22.00")], "122.00", tipo="TD04"),
+        "documenti/comune.xml": fattura("Circolo Verdi", "1", "2027-01-10", [("5000.00", "1100.00")], ente="S", cliente="Comune di Lodi"),
+        "documenti/IT01_001_MT_001.xml": b"<MetadatiInvioFile/>", "documenti/.DS_Store": b"x",
+        "documenti/bar.pdf": "Bar Sport   scontrino numero 8   TOTALE euro 1 .250,00".encode(), "documenti/prova.pdf": b"bonifico"}
+    budget = "Voce;Previsto senza IVA\nPalco;4.000,00\nMusica;500\n\"Cibo; bevande\";1.500,00\nTotale;6.000,00\n"
+    testa = "Data;Fornitore;Voce;Tipo;Numero;Imponibile;IVA;Totale;Trattenute;Scadenza;Pagato il;Pagato;File;Prova\n"
+    spese = testa + (
+        "04/01/2027;Luci srl;Palco;fattura;12/2027;1.000,00;220,00;1.220,00;;31/01/2027;20/01/2027;;documenti/luci.xml;documenti/prova.pdf\n"
+        "2027-01-08;Bo Anna;Musica;;3;500;110;€ 610,00;100,00;;09/01/2027;200,00;documenti/bo.xml.p7m;\n"
+        "20/01/2027;Luci srl;Palco;nota di credito;2/NC;-100,00;-22,00;-122,00;;;21/01/2027;;documenti/nota.xml;\n"
+        "22/01/2027;Bar Sport;\"Cibo; bevande\";scontrino;;1.136,36;113,64;1.250,00;;;22/01/2027;;documenti/bar.pdf;\n"
+        ";Luci srl;Palco;impegno;;2.500,00;550,00;3.050,00;;;;;;\n")
+    entrate = ("Data;Da;Numero;Imponibile;IVA;Totale;Trattenute;Scadenza;Incassato il;Tipo;File\n"
+               "10/01/2027;Comune di Lodi;1;5.000,00;1.100,00;6.100,00;1.100,00;31/03/2027;;;documenti/comune.xml\n"
+               ";Sponsor;;1.000,00;220,00;1.220,00;;;;impegno;\n")
+
+    def giro(spese_=spese, budget_=budget, entrate_=entrate, rendiconto=False, **altri):
+        shutil.rmtree(str(d), ignore_errors=True)
+        (d / "documenti").mkdir(parents=True)
+        for nome, dati in {**file, "spese.csv": spese_.encode("utf-8-sig"), "budget.csv": budget_ and budget_.encode("cp1252"),
+                           "entrate.csv": entrate_ and entrate_.encode(), **altri}.items():
+            if dati:
+                (d / nome).write_bytes(dati)
+        return m.controlla(d, oggi, rendiconto)
+    male, guarda, quadro = giro()
+    assert (male, guarda) == ([], []), (male, guarda)
+    assert quadro == [
+        "Importi senza IVA, al 10/02/2027", "", "| Voce | Previsto | Impegnato | Registrato | Resta |", "|---|---:|---:|---:|---:|",
+        "| Palco | 4.000,00 | 2.500,00 | 900,00 | 600,00 |", "| Musica | 500,00 | 0,00 | 500,00 | 0,00 |",
+        "| Cibo; bevande | 1.500,00 | 0,00 | 1.136,36 | 363,64 |", "| **Totale** | 6.000,00 | 2.500,00 | 2.536,36 | 963,64 |", "",
+        "Da pagare 310,00, di cui scaduti 0,00. Sono i soldi veri, IVA compresa.",
+        "Trattenute ai fornitori 100,00: non vanno a loro, si versano a parte. Guarda se è stato fatto.",
+        "Da incassare 5.000,00, di cui scaduti 0,00. Entrate non ancora fatturate 1.000,00.",
+        "Entrate meno spese: a oggi 2.463,64; con gli impegni e le entrate attese 963,64.",
+        "CONTI: spese 5, entrate 2. Da correggere 0, da guardare 0."], "\n".join(quadro)
+    assert "| Palco | 4.000,00 | 3.050,00 | 1.098,00 | -148,00 |" in giro(budget_=budget.replace("senza", "con"))[2]
+    assert giro(budget_="", entrate_="")[2][4] == "| Palco | 0,00 | 2.500,00 | 900,00 | -3.400,00 |"
+    assert [r.split(" · ")[1] for r in giro(rendiconto=True)[0]] == [
+        "RENDICONTO: manca la prova del pagamento", "RENDICONTO: pagati 200,00 su 510,00", "RENDICONTO: manca la prova del pagamento",
+        "RENDICONTO: manca la prova del pagamento"]
+    # Gli errori, tutti insieme.
+    male, guarda, _ = giro(testa + (
+        "05/01/2027;Neri;Palco;;13;1.000,00;200,00;1.250,00;;31/01/2027;;;documenti/luci.xml;\n"
+        "04/01/2027;Luci srl;Tende;;12-2027;1.000,00;220,00;1.220,00;;;;;documenti/manca.pdf;documenti/no.pdf\n"
+        "06/01/2027;Luci srl;Palco;;0012/2027;4.000,00;300,00;4.300,00;;;11/02/2027;5.000,00;;\n"
+        "07/01/2027;Bar Sport;Musica;;;100,00;0;102,00;;;;;documenti/bar.pdf;\n08/01/2027;Bar Sport;Musica;;;102,00;0;102,00;;;;;documenti/prova.pdf;\n"
+        ";Totale;;;;1;0;1;;;;;;\n09/01/2027;Uno;Palco;;;1,850.00;0;1;;;;;;\n31/02/2027;Due;Palco;;;1;0;1;;;;;;\n;Tre;;;;1;0;1;;;;;;\n"),
+        budget.replace("6.000,00", "6.000,01") + "Palco;1\nAltro;boh\n", "", **{
+            "documenti/nuova.xml": fattura("Verde Spa", "7", "2027-02-01", [("10.00", "2.20")]),
+            "documenti/cattiva.xml": b'<!DOCTYPE x [<!ENTITY a "b">]>' + fattura("X", "1", "2027-01-01", [("1.00", "0.00")])[38:]})
+    assert male == [
+        "budget.csv riga 5 · CONTO: le voci fanno 6.000,00, il totale dice 6.000,01", "budget.csv riga 6 · DOPPIA: la voce Palco c'è già",
+        'budget.csv riga 7 · NON CAPISCO: non capisco l\'importo "boh": si scrive 1.850,00',
+        "spese.csv riga 7 (Totale) · TOTALE: una riga di totale dentro le voci si conterebbe due volte: toglila",
+        'spese.csv riga 8 (Uno) · NON CAPISCO: non capisco l\'importo "1,850.00": si scrive 1.850,00',
+        'spese.csv riga 9 (Due) · NON CAPISCO: non capisco la data "31/02/2027": si scrive 15/01/2027', "spese.csv riga 10 (Tre) · MANCA: Data, Voce",
+        "spese.csv riga 2 (Neri) · CONTO: 1.000,00 + 200,00 fa 1.200,00, non 1.250,00",
+        "spese.csv riga 2 (Neri) · DIVERSO: il documento ha il numero 12/2027, qui c'è 13",
+        "spese.csv riga 2 (Neri) · DIVERSO: il documento dice 1.220,00, qui c'è 1.250,00",
+        "spese.csv riga 3 (Luci srl) · MANCA: il file documenti/manca.pdf non c'è", "spese.csv riga 3 (Luci srl) · VOCE: Tende non è nel budget",
+        "spese.csv riga 3 (Luci srl) · MANCA: la prova documenti/no.pdf non c'è",
+        "spese.csv riga 4 (Luci srl) · CONTO: risultano mossi 5.000,00, il dovuto è 4.300,00",
+        "spese.csv riga 4 (Luci srl) · DOPPIA: il numero 0012/2027 è già alla riga 3",
+        "NON REGISTRATO: documenti/bo.xml.p7m: Anna Bo, n. 3, 610,00", "NON REGISTRATO: documenti/comune.xml: Circolo Verdi, n. 1, 6.100,00",
+        "NON REGISTRATO: documenti/nota.xml: Luci Srl, n. 2/NC, -122,00", "NON REGISTRATO: documenti/nuova.xml: Verde Spa, n. 7, 12,20"], "\n".join(male)
+    assert [r.replace("spese.csv riga ", "") for r in guarda] == [
+        "2 (Neri) · SCADUTA: il 31/01/2027, restano 1.250,00", "2 (Neri) · NOME: nel documento c'è LUCI S.R.L.", "2 (Neri) · DATA: il documento è del 04/01/2027",
+        "4 (Luci srl) · IVA: 300,00 su 4.000,00 non è il 4, 5, 10 o 22 per cento: ci sono più aliquote?",
+        "4 (Luci srl) · DATA: il pagamento del 11/02/2027 è nel futuro", "4 (Luci srl) · SENZA DOCUMENTO: di questa riga non c'è il file",
+        "5 (Bar Sport) · CONTO: il totale ha 2,00 in più: va bene se è la marca da bollo", "5 (Bar Sport) · DA LEGGERE: in documenti/bar.pdf non trovo 102,00",
+        "6 (Bar Sport) · DA LEGGERE: documenti/prova.pdf non ha testo, guardalo come immagine", "10 (Tre) · SENZA DOCUMENTO: di questa riga non c'è il file",
+        "6 (Bar Sport) · FORSE DOPPIA: stesso nome e stesso totale della riga 5",
+        "DA LEGGERE: documenti/cattiva.xml non si apre come fattura elettronica", "SFORATA: Palco supera il previsto di 1.000,00"], "\n".join(guarda)
+    # Pagata senza una data, due cifre scambiate, la cartella che si chiama fatture.
+    male, guarda, quadro = giro(testa + "01/01/2027;Neri;Palco;;;229,80;0;229,80;;01/02/2027;sì;;;\n02/01/2027;Neri;Palco;;;292,80;0;292,80;;;;;documenti/bar.pdf;\n",
+                                rendiconto=True)
+    assert [r.split(" · ")[1] for r in guarda][:2] == ["DATA: risulta saldata, ma non si sa quando", "SENZA DOCUMENTO: di questa riga non c'è il file"], guarda
+    assert "spese.csv riga 3 (Neri) · FORSE DOPPIA: stesso nome della riga 2, e le stesse cifre in un altro ordine" in guarda, guarda
+    assert "spese.csv riga 2 (Neri) · RENDICONTO: manca la data del pagamento" in male and any(r.startswith("Da pagare 292,80,") for r in quadro), male
+    giro()
+    (d / "documenti").rename(d / "fatture")
+    assert "NON REGISTRATO: fatture/nota.xml: Luci Srl, n. 2/NC, -122,00" not in m.controlla(d, oggi)[0]  # c'è già una riga col suo numero
+    (d / "spese.csv").write_text(testa, encoding="utf-8")
+    assert "NON REGISTRATO: fatture/nota.xml: Luci Srl, n. 2/NC, -122,00" in m.controlla(d, oggi)[0]
+    m.testo_pdf = lambda f: None
+    assert giro()[1] == ["DA LEGGERE: documenti/bar.pdf: da qui non si leggono, confronta tu il totale"]
+    # I comandi.
+    giro()
+    excel(b.base / "e.xlsx")
+
+    def lancia(*a):
+        r = subprocess.run([sys.executable, str(script), *map(str, a)], capture_output=True, text=True, encoding="utf-8", stdin=subprocess.DEVNULL)
+        return r.returncode, r.stdout, r.stderr
+    codice, righe, altri = lancia("documenti", d / "documenti")
+    assert codice == 0 and len(righe.splitlines()) == 5 and "bar.pdf" in altri and "luci.xml" not in altri, righe + altri
+    assert '04/01/2027;LUCI S.R.L.;"Lavoro; con virgola";;fattura;12/2027;1.000,00;220,00;1.220,00;;31/01/2027;;;documenti/luci.xml;' in righe, righe
+    assert "08/01/2027;Anna Bo;" in righe and ";610,00;100,00;" in righe and ";-122,00;" in righe, righe
+    assert lancia("foglio", b.base / "e.xlsx", "Spese")[:2] == (0, 'Data;;Importo\n\n15/01/2027;"Luci; e palco";1850,5;[formula senza valore]\n')
+    assert "Spese, Note" in lancia("foglio", b.base / "e.xlsx")[2]
+    for a, codice in (((), 2), (("controlla", b.base), 2), (("documenti",), 2), (("controlla", d, "--boh"), 2), (("foglio", b.base / "conti.py"), 2)):
+        assert lancia(*a)[0] == codice, a
+    for nome, testo, codice in (("spese.csv", spese, 0), ("spese.csv", spese.replace("1.220,00", "1.221,00"), 1), ("spese.csv", spese.replace("Voce;", "Voci;"), 2),
+                                ("spese.csv", spese.replace("documenti/prova.pdf", "documenti/prova.pdf;x"), 2), ("budget.csv", budget.replace(" senza IVA", ""), 2)):
+        scrivi(d, {"spese.csv": spese, "budget.csv": budget, nome: testo})
+        assert lancia("controlla", d)[0] == codice, (codice, lancia("controlla", d))
+
+
+def kt32(b):
+    testo = kit_vero(b, "conti", ("tabelle.md", "scripts/conti.py", *(f"flussi/{f}.md" for f in ("budget", "registro", "punto", "rendiconto"))),
+                     della_persona=("budget.md",))
+    assert "Dal computer non esce niente" in testo, testo
+    esempi = re.findall(r"## `(\w+\.csv)`\n\n```csv\n(.*?)```", (RADICE / "kit/conti/tabelle.md").read_text(encoding="utf-8"), re.S)
+    assert [n for n, _ in esempi] == ["budget.csv", "spese.csv", "entrate.csv"], esempi
+    scrivi(b.base / "e", dict(esempi))
+    r = subprocess.run([sys.executable, str(RADICE / "kit/conti/scripts/conti.py"), "controlla", str(b.base / "e")],
+                       capture_output=True, text=True, encoding="utf-8", stdin=subprocess.DEVNULL)
+    # I documenti dell'esempio non ci sono: solo quello manca, il resto torna.
+    assert r.returncode == 1 and all(": il file " in x or ": la prova " in x for x in r.stdout.split("\n\n")[0].splitlines() if "GUARDA" not in x), r.stdout + r.stderr
+    assert "| **Totale** | 7.700,00 | 2.500,00 | 1.000,00 | 4.200,00 |" in r.stdout, r.stdout
+
+
+CASI = {f"KT{n:02}": globals()[f"kt{n:02}"] for n in range(1, 33)}
 VELENI = [
     ("KT01", 'if any(fnmatch.fnmatch(rel, f) for f in skill.get("fuori", ())):', "if False:"),
     ("KT01", 'if p.startswith(base + "/"):', "if p.startswith(base):"),

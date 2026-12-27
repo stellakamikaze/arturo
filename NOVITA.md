@@ -13,6 +13,22 @@ modo di lavorare.
 
 ---
 
+## 2026-12-27 — Scrivi "installa il kit conti" e chiedi se le spese tornano con le fatture, e quanto resta
+
+**Cosa cambia**: prima il foglio delle spese e la cartella delle fatture li confrontavi a mano, una riga alla volta. Col kit conti di
+progetto chiedi "controlla le spese con le fatture", "quanto ci resta?", "fammi il budget della festa" o "prepara il
+rendiconto". Un programma legge le fatture elettroniche e trova una somma sbagliata, una fattura contata due volte, una che
+nessuno ha registrato, una scadenza passata. Poi dice quanto resta per ogni voce, tolto anche ciò che hai già ordinato.
+
+**Il principio**: una differenza si spiega, non si aggiusta. Le somme le fa un programma, mai Claude a mente.
+
+**A chi serve**: a chi tiene i soldi di un progetto, di un evento, di una ristrutturazione o di un'associazione.
+
+**Da sapere**: il tuo foglio non viene toccato, il lavoro si fa su file accanto. Il programma non sa se una spesa è deducibile o
+ammessa da un bando: per quello c'è il commercialista. Non scarica niente, e le fatture non vanno a nessun altro sito. Per le fatture
+in PDF serve `pdftotext`, se no si guardano a mano. Pagare e inviare restano a te. Fra i dati d'uso, se li hai accettati, si
+aggiunge il nome `conti`: i dettagli sono in `docs/privacy.md`.
+
 ## 2026-12-27 — Scrivi "installa il kit riunioni" e chiedi che cosa si è deciso, chi fa che cosa e entro quando
 
 **Cosa cambia**: prima il riassunto di una call poteva contenere una decisione che nessuno aveva preso. Col kit riunioni dai ad Arturo la
