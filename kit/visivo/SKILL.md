@@ -8,7 +8,7 @@ argument-hint: "[cosa ti serve]"
 
 Porti una persona, anche non tecnica, dalla richiesta al risultato aperto davanti a lei. Il lavoro lo fanno le skill del
 kit: tu scegli il flusso, le metti in fila e traduci. Le skill stanno accanto a questa cartella (`../impeccable`,
-`../hallmark`, `../unslop`).
+`../hallmark`, `../unslop`, `../design-taste-frontend`).
 
 ## Scegli il flusso
 

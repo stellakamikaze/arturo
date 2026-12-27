@@ -35,13 +35,14 @@ Per le skill copiate com'è, il file `ORIGINE` nella cartella dice il repository
 
 ## Progetti che Arturo installa su richiesta
 
-Questi progetti non stanno nel repository. `/setup` li propone, e li installa solo col tuo sì: i primi tre insieme, col kit visivo ([`kit.md`](kit.md)), senza cambiarli. Accanto a ognuno arriva il file della sua licenza. Ognuno resta del suo autore, con la sua licenza.
+Questi progetti non stanno nel repository. `/setup` li propone, e li installa solo col tuo sì: i primi quattro insieme, col kit visivo ([`kit.md`](kit.md)), senza cambiarli. Accanto a ognuno arriva il file della sua licenza. Ognuno resta del suo autore, con la sua licenza.
 
 | Progetto | Cosa fa | Licenza | Dove se ne parla |
 |---|---|---|---|
 | [Impeccable](https://github.com/pbakaus/impeccable), di Paul Bakaus | design delle interfacce | Apache-2.0 | [`impeccable.md`](impeccable.md) |
 | [Hallmark](https://github.com/Nutlope/hallmark), di Together AI | pagine web nuove | MIT | [`hallmark.md`](hallmark.md) |
 | [Unslop](https://github.com/heydamir/unslop), di Damir Sokolovsky ([@heydamir](https://github.com/heydamir)) | toglie a una pagina l'aspetto generato | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [`kit.md`](kit.md) |
+| [Taste Skill](https://github.com/Leonxlnx/taste-skill), di Leon Lin e blueemi | prova una pagina a cinque larghezze e ne usa i pulsanti | MIT | [`kit.md`](kit.md) |
 | Scrapling, dietro il comando `scrape` | legge una pagina web senza browser | BSD-3 | `tools/scrapling/README.md` |
 
 ## Se manca qualcosa

@@ -13,6 +13,22 @@ modo di lavorare.
 
 ---
 
+## 2026-12-27 — Il kit visivo prova la tua pagina prima di consegnartela, anche da telefono
+
+**Cosa cambia**: prima il kit visivo guardava la pagina finita in due fotografie, larga e da telefono, e non premeva niente.
+Ora arriva anche Taste Skill, di Leon Lin e blueemi. Apre la pagina a cinque larghezze e fa il gesto per cui la pagina
+esiste, per esempio "Prenota un posto". Nella nostra prova ha trovato un pulsante che dal telefono non rispondeva e una
+riga di orari che usciva dallo schermo. E se uno stile ti piace ma vuoi disporre diversamente la prima schermata, ti dà
+altre disposizioni da cui partire.
+
+**Il principio**: una pagina è finita quando funziona per chi la usa, e una fotografia non lo dice.
+
+**A chi serve**: a chi fa pagine e siti con il kit visivo.
+
+**Da sapere**: se hai già il kit, Arturo ti avvisa all'avvio e aggiunge Taste Skill solo dopo il tuo sì. Serve Node.js
+dalla versione 22: senza, il resto del kit funziona come prima. Dal computer non esce niente di tuo. La versione intera di
+Taste Skill aggiunge un controllo che parte da solo a ogni risposta: Arturo installa quella leggera, che non ce l'ha.
+
 ## 2026-12-27 — Una copia privata su GitHub di memoria, cose da fare e riepiloghi
 
 **Cosa cambia**: se hai installato Arturo come plugin, quello che ricorda di te stava solo sul tuo computer: col disco
