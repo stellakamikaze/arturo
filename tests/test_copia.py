@@ -64,7 +64,7 @@ class Casa:
         (base / "finti").mkdir()
         (base / "auth").write_text("0\n", encoding="utf-8")
         gh = base / "finti" / "gh"
-        gh.write_text(GH.replace("@BASE@", base.as_posix()), encoding="utf-8", newline="\n")
+        gh.write_bytes(GH.replace("@BASE@", base.as_posix()).encode("utf-8"))   # write_text(newline=) vuole Python 3.10
         gh.chmod(0o755)
         config = base / "gitconfig"
         config.write_text(f'[user]\n\tname = Persona\n\temail = {EMAIL}\n[url "{(base / "github").as_uri()}/"]\n'
@@ -79,7 +79,7 @@ class Casa:
     def scrivi(self, rel: str, testo: str) -> Path:
         f = self.cl / rel
         f.parent.mkdir(parents=True, exist_ok=True)
-        f.write_text(testo, encoding="utf-8", newline="\n")
+        f.write_bytes(testo.encode("utf-8"))
         return f
 
     def lancia(self, programma: str, *a: str) -> int:
