@@ -1,7 +1,7 @@
 # I kit: skill che si installano insieme
 
 Un kit è un gruppo di skill che servono allo stesso lavoro, con una guida che le mette in fila. Lo installi con una frase,
-"installa il kit visivo" o "installa il kit testi", e dopo un sì trovi tutto pronto. Oggi ce ne sono due.
+"installa il kit visivo", e dopo un sì trovi tutto pronto. Oggi ce ne sono tre: visivo, testi e ricerca.
 
 ## Il kit visivo
 
@@ -38,6 +38,24 @@ Questo kit non scarica niente: arriva tutto con Arturo, e dal computer non esce 
 
 Di italian-master Arturo prende solo le guide. La skill intera si accende su ogni testo italiano e tiene un file suo con tono
 e pubblico: accanto a `humanizer` sarebbero due voci per lo stesso testo.
+
+## Il kit ricerca
+
+Serve a chi deve capire un argomento, controllare una notizia, scegliere fra più cose o trovare un dato nei suoi documenti. Dopo
+l'installazione chiedi con parole tue ("è vero che gli italiani leggono meno di dieci anni fa?", "quale stampante mi conviene
+per casa?", "in questi contratti quando si può disdire?") oppure scrivi `/ricerca`.
+
+| Pezzo | A cosa serve | Autore | Licenza |
+|---|---|---|---|
+| `/ricerca` | capisce che cosa ti serve sapere e segue uno di quattro percorsi: capire un argomento, controllare se è vero, scegliere, cercare nei tuoi documenti | Arturo | MIT |
+| il controllo delle fonti | riapre ogni pagina citata in un rapporto e dice quali frasi non ci sono, quali numeri non tornano e quali pagine non si aprono | Arturo | MIT |
+
+Ogni fatto che decide porta una frase copiata dalla fonte e il suo indirizzo: lo puoi ricontrollare anche tu. Il controllo trova
+una citazione inventata, non una citazione vera usata male: quella la vede chi legge.
+
+Questo kit non scarica niente. Quando cerchi, le parole vanno al motore di ricerca e ogni sito vede la visita a una sua pagina;
+i tuoi documenti non vanno a nessun sito. Per controllare le fonti in PDF serve il programma `pdftotext`: senza, quelle
+restano da guardare a mano.
 
 ## I comandi
 
@@ -76,5 +94,7 @@ della skill (rete, hook, permessi), poi si cambia `commit` e `versione`. Se l'au
 repository, `archivio` ne porta indirizzo e impronta SHA-256, e `percorso` è la cartella dentro lo zip. Un materiale di altri
 con una licenza che lo permette può stare dentro la cartella del kit, con `LICENSE` e `ORIGINE` accanto e una voce in `dentro`:
 per portarne una versione nuova si copiano gli stessi file dal commit nuovo, se ne legge la differenza e si aggiorna `ORIGINE`.
-Il nome della guida entra anche negli elenchi `SKILL` di `bin/telemetria.py` e `server/logica.js`. Il banco è
+Se usando un kit che non scarica niente qualcosa esce lo stesso dal computer, lo dice `esce` in testa a `kit.json`.
+Il nome della guida entra anche negli elenchi `SKILL` di `bin/telemetria.py` e `server/logica.js`, e negli `UPSTREAM` di
+`bin/skill_sezioni.py` e `skills/system-audit/audit.sh`. Il banco è
 `tests/test_kit.py`.

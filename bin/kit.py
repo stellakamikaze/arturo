@@ -13,6 +13,7 @@ d'ingresso, che si copia intera. Un kit nuovo è una cartella in più, il codice
 - Le skill di altri autori si scaricano con git al commit scritto in kit.json, che arriva col rilascio firmato di Arturo:
   mai "l'ultima versione". Un collegamento simbolico o un sottomodulo nell'origine ferma tutto.
 - Un kit può anche non scaricare niente: tutto ciò che gli serve sta nella sua cartella, e "dentro" in kit.json dice di chi è.
+  Se usandolo qualcosa esce dal computer, lo dice "esce" del kit.
 - Dove l'autore pubblica un pacchetto più leggero del repository si prende quello ("archivio" in kit.json): passa solo se la
   sua impronta è quella scritta lì.
 - Prima si scarica tutto, poi si copia. Se un passo non riesce torna com'era: non resta un kit a metà.
@@ -470,7 +471,8 @@ def mostra(orsa: Path, kit: dict) -> int:
     for d in kit.get("dentro", ()):
         print(f"{d['nome']}: {d['cosa']}. Di {d['autore']}, licenza {d['licenza']}, da {d['repository']}.")
     if not kit["skill"]:
-        print("Non si scarica niente: arriva tutto con Arturo. Dal computer non esce niente.")
+        esce = f"Cosa esce dal computer: {kit['esce']}" if kit.get("esce") else "Dal computer non esce niente."
+        print(f"Non si scarica niente: arriva tutto con Arturo. {esce}")
     for a in kit.get("aggiunte", ()):
         print(f"{a}: il gruppo di arturo aggiunte, firmato da Arturo. Niente esce dal computer.")
     for riga in mancanti(kit):

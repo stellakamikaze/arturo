@@ -74,6 +74,7 @@ L'intervista comincia da queste quattro, uguali per tutti: che lavoro fai, per c
 
 **Cosa può fare Arturo:**
 - Claude ritrova i materiali di una lezione fra appunti e cartelle (oggi);
+- una ricerca su un argomento, con una frase copiata da ogni fonte e uno script che la ricontrolla sulla pagina: scrivi "installa il kit ricerca" (oggi);
 - oltre alle slide, Claude costruisce una pagina web in cui gli studenti provano da soli il concetto della lezione (oggi, se glielo chiedi);
 - quando un corso torna in chat da mesi, Arturo ti propone da solo la lezione interattiva: la scaletta, gli esempi da provare e le domande per la classe in una pagina web locale (Scoperta).
 

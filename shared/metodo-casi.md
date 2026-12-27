@@ -5,6 +5,7 @@ leggi la sezione che serve prima di iniziare.
 
 ## Verifiche particolari
 
+- Per una ricerca su più fonti, "è vero che…?", una scelta da confrontare o una domanda su una cartella di documenti parti dalla skill `ricerca`, se c'è.
 - Una pagina che non si apre (404, blocco) non è una fonte.
 - Un file locale che uno script legge (xlsx, docx, csv) si controlla nel contenuto, senza screenshot.
 - Una cattura dello schermo del Mac (`screencapture`) fa chiedere a macOS il permesso di registrare schermo e audio. Per vedere un documento usa prima `qlmanage -t` o il PDF. Se la cattura serve davvero, dillo prima in una riga, col motivo e col permesso che macOS chiederà.

@@ -173,6 +173,8 @@ installo?" Nella domanda di' in due righe cosa esce dal computer, con le parole 
 - Con un no, o se la persona non fa cose da guardare, salta la fase: più tardi basta scrivere "installa il kit visivo".
 - Se la persona scrive per lavoro (email, post, articoli, proposte), nella stessa domanda nomina anche il kit testi: non
   scarica niente e usa la sua voce. Solo dopo il sì: `python3 ~/.claude/bin/arturo kit installa testi`.
+- Se la persona studia, insegna o deve informarsi per lavoro, nomina allo stesso modo il kit ricerca, che controlla le fonti
+  da solo: `python3 ~/.claude/bin/arturo kit installa ricerca`.
 
 ---
 

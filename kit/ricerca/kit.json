@@ -1,0 +1,24 @@
+{
+  "nome": "ricerca",
+  "titolo": "Kit ricerca",
+  "serve": "a chi deve capire un argomento, controllare una notizia, scegliere fra più cose o trovare un dato nei suoi documenti",
+  "ingresso": "ricerca",
+  "esce": "le parole che Claude cerca vanno al motore di ricerca, e ogni sito vede la visita a una sua pagina. I tuoi documenti non vanno a nessun sito.",
+  "skill": [],
+  "dentro": [
+    {
+      "nome": "il controllo delle fonti",
+      "cosa": "riapre ogni fonte di un rapporto e guarda se la frase citata e i numeri ci sono davvero",
+      "autore": "Arturo",
+      "licenza": "MIT",
+      "repository": "https://github.com/stellakamikaze/arturo"
+    }
+  ],
+  "programmi": [
+    {
+      "nome": "pdftotext",
+      "serve": "serve solo al controllo delle fonti in PDF, che senza restano da guardare a mano.",
+      "cerca": ["pdftotext", "/opt/homebrew/bin/pdftotext", "/usr/local/bin/pdftotext"]
+    }
+  ]
+}
