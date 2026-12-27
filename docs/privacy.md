@@ -152,6 +152,16 @@ Vale solo se chiedi tu di collegare le tue cose da fare a un altro strumento (No
 - **Cosa resta sul computer.** Una copia delle righe in `~/.claude/data/todo/fonti/`, coi numeri dei todo e ciò che il tuo strumento non ha. L'archivio di prima resta com'era.
 - **Come lo spegni.** Con `arturo collega spegni`: i todo tornano quelli di questo computer. Ciò che è già nel database lo cancelli lì. La chiave la annulli nel servizio, e la voce `arturo-fonte-<nome>` la togli dal portachiavi.
 
+## La copia privata su GitHub
+
+Vale solo se la chiedi tu, e se usi Arturo come plugin.
+
+- **Cosa va.** La memoria, i riepiloghi dei lavori coi materiali salvati accanto, le cose da fare e lo stato dei progetti. Ci possono essere nomi e fatti di altre persone. Restano sul computer le conversazioni con Claude, le chiavi, le cache e le impostazioni.
+- **Dove va.** In un repository privato nuovo, nel tuo account GitHub. A chi mantiene Arturo non arriva niente.
+- **Quando.** La prima volta dopo il tuo sì, quando hai visto l'elenco delle cartelle e il nome del repository. Poi a ogni `/fine`.
+- **I controlli.** Prima di ogni invio Arturo chiede a GitHub se il repository è ancora privato, e cerca password e chiavi nelle righe nuove. Se uno dei due controlli non passa non parte niente. La ricerca delle chiavi conosce le forme più comuni: una password scritta in una frase può sfuggire.
+- **Come la spegni.** Con `arturo copia spegni`. Ciò che è già arrivato resta su GitHub finché non cancelli tu il repository.
+
 ## Il salvataggio di una sessione chiusa senza /fine
 
 - **Cosa legge.** Quando chiudi una sessione senza `/fine`, uno script sul tuo computer legge quella conversazione. Non usa un modello e non va in rete. Dal 16/12/2026 lo stesso script parte anche quando apri Claude, per le conversazioni degli ultimi 7 giorni interrotte da uno spegnimento del computer. Per non rileggere una conversazione lascia un file vuoto col suo id in `~/.claude/cache/salvate/`, che toglie dopo 8 giorni.

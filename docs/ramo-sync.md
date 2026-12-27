@@ -106,6 +106,22 @@ a mano                               sync_transito.py --stato       commit non s
   del codice di Arturo. Su Windows serve un'attività pianificata, che
   Arturo non scrive ancora. Arturo non installa il giro da solo: lo arma la config della persona.
 
+## La copia privata, per chi ha il plugin (27/12/2026, #6982)
+
+Col plugin `~/.claude` non è un repository, e il ramo sync non ha un `main` accanto. Lì lo stesso motore fa un'altra cosa:
+un salvataggio a senso unico su un repository privato, che la persona accende con `arturo copia` dopo aver visto l'elenco
+(guida: `shared/copia-github.md`, banco `tests/test_copia.py`). `--migra` in quel caso rifiuta. Le differenze:
+
+- passano anche i todo (`data/todo`), che col clone stanno su `main`;
+- l'indirizzo è quello scritto in `.git-sync`, mai quello di un repository in una cartella sopra;
+- la visibilità si chiede a `gh` prima di ogni invio. Se il repository non è più privato il giro esce 9 e `/fine` lo dice.
+  Se `gh` non risponde non parte niente, e dopo 7 giorni senza invii l'avvio della sessione lo segnala;
+- niente fetch e niente rebase: da GitHub non torna nessun file, e un commit fatto lì ferma gli invii;
+- i commit sono firmati "Arturo", senza il nome e l'email della persona;
+- un file oltre i 95 MB resta fuori, perché GitHub rifiuterebbe l'invio intero.
+
+`.git-sync/spenta` è il segno della copia non accesa: finché c'è non parte nessun giro.
+
 ## Limiti di oggi
 
 - **Col plugin, `/inizio` non chiama il ramo sync.** `bin/sync-config.sh` lo chiama solo quando `~/.claude` è il clone

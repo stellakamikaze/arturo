@@ -132,7 +132,8 @@ SYNC_TRANSITO = Path(__file__).resolve().parent / "sync_transito.py"
 
 
 def sync_attivo():
-    return (CL / ".git-sync" / "HEAD").exists() and SYNC_TRANSITO.is_file()
+    s = CL / ".git-sync"  # "spenta": la copia privata di chi ha il plugin, non accesa (arturo copia, #6982)
+    return (s / "HEAD").exists() and not (s / "spenta").exists() and SYNC_TRANSITO.is_file()
 
 
 def in_transito(rel):
@@ -1022,7 +1023,12 @@ def coda(a, ap, suoi):
     # 6. add per percorso
     if not (CL / ".git").exists():
         esiti.append("config senza git: niente commit")
+        rc, avvisi = passo_sync(esiti, a_meta, [])  # la copia privata, se la persona l'ha accesa
+        if rc:
+            return rc
         print("coda: " + " · ".join(esiti))
+        for riga in avvisi:
+            print(riga)
         return chiusura(a_meta, offline)
     p6 = aggiungi_della_sessione(handoff, slug) if a.solo_percorsi else aggiungi_per_percorso()
     for r in p6["righe"]:
@@ -1174,35 +1180,43 @@ def coda(a, ap, suoi):
                 a_meta.append("push non riuscito")
 
     # 11. dati di transito: commit raggruppato sul ramo sync, push al massimo una volta al minuto
-    if sync_attivo():
-        rc, out, err = run([PY, str(SYNC_TRANSITO), "--subito"], 240, env=dict(os.environ, SYNC_TRANSITO_CLAUDE=str(CL)))
-        if rc == 7:
-            print("coda: " + " · ".join(esiti))
-            print(out.strip())
-            return 7
-        motivo, avvisi = esito_sync(out, err)
-        if rc != 0:
-            # Un giro fermo usciva 0 con una riga in mezzo agli esiti e passava inosservato (segnalazione n. 101).
-            esiti.append(f"sync dei dati di transito rc={rc}: {motivo}")
-            print("coda: " + " · ".join(esiti))
-            print(out.strip())
-            return 6
-        esiti.append(motivo)
-        if da_verificare:
-            mancano = non_sul_ramo_sync(da_verificare)
-            if mancano:
-                esiti.append(f"note della sessione NON sul ramo sync: {', '.join(mancano[:5])}")
-                a_meta.append("note della sessione non sul ramo sync")
-            else:
-                esiti.append(f"note della sessione sul ramo sync: {len(da_verificare)}")
-    else:
-        avvisi = []
+    rc, avvisi = passo_sync(esiti, a_meta, da_verificare)
+    if rc:
+        return rc
 
     print("coda: " + " · ".join(esiti))
     # Un rebase di main a metà esce 0 ma dopo 10 minuti porta l'AVVISO: resta visibile sotto la riga della coda.
     for riga in avvisi:
         print(riga)
     return chiusura(a_meta, offline)
+
+
+def passo_sync(esiti, a_meta, da_verificare):
+    """(uscita, avvisi): il giro del ramo sync, o della copia privata. Uscita 0 = la coda va avanti; con un'altra ha già
+    stampato gli esiti e il motivo."""
+    if not sync_attivo():
+        return 0, []
+    rc, out, err = run([PY, str(SYNC_TRANSITO), "--subito"], 240, env=dict(os.environ, SYNC_TRANSITO_CLAUDE=str(CL)))
+    if rc == 7:
+        print("coda: " + " · ".join(esiti))
+        print(out.strip())
+        return 7, []
+    motivo, avvisi = esito_sync(out, err)
+    if rc != 0:
+        # Un giro fermo usciva 0 con una riga in mezzo agli esiti e passava inosservato (segnalazione n. 101).
+        esiti.append(f"sync dei dati di transito rc={rc}: {motivo}")
+        print("coda: " + " · ".join(esiti))
+        print(out.strip())
+        return 6, []
+    esiti.append(motivo)
+    if da_verificare:
+        mancano = non_sul_ramo_sync(da_verificare)
+        if mancano:
+            esiti.append(f"note della sessione NON sul ramo sync: {', '.join(mancano[:5])}")
+            a_meta.append("note della sessione non sul ramo sync")
+        else:
+            esiti.append(f"note della sessione sul ramo sync: {len(da_verificare)}")
+    return 0, avvisi
 
 
 def chiusura(a_meta, offline):

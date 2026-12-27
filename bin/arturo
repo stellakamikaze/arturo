@@ -799,6 +799,7 @@ def segnalazioni(argv: list) -> int:
 COMANDI = {
     "todo": (todo, 'i tuoi todo: "arturo todo aiuto" mostra tutti i comandi'),
     "collega": ("collega", "tieni i todo in un database che usi già (Notion, Airtable, un foglio): chiave, prova, collauda, accendi, porta, spegni"),
+    "copia": ("copia", "una copia privata su GitHub di memoria, todo e handoff, per chi ha Arturo come plugin: mostra, accendi, spegni"),
     "web": (web, "la pagina dei todo nel browser, solo su questo computer"),
     "schede": ("schede_mac", 'nel Terminale di macOS la scheda mostra solo il progetto: stato, applica, ripristina'),
     "note": ("note_finestra", "le note lasciate sulla finestra di Volta (⌘⇧N): elenco, mostra col ritaglio, prendi, rispondi, risolvi, scarta"),
