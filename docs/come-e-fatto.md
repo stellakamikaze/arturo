@@ -97,3 +97,14 @@ la tua voce. Il diagramma sta in `skills/humanizer/SKILL.md`, sezione "Tre modi 
 La tua voce cresce con l'uso: quando correggi un testo che manderai fuori, Claude segna la correzione sul tuo
 computer (`arturo voce`) e la rilegge prima del testo dopo. Se tre dicono la stessa cosa ti propone una regola per
 `~/.claude/personale/humanizer.md`, e la scrive solo col tuo sì.
+
+Ogni file della scrittura ha un compito solo:
+
+| File | A che cosa serve | Chi lo legge |
+|---|---|---|
+| `~/.claude/personale/humanizer.md` | la tua voce: i tuoi testi e le tue regole. È tuo | `humanizer`, prima di scrivere e prima di consegnare |
+| `~/.claude/data/voce/` | le tue correzioni, solo sul tuo computer | `arturo voce leggi`, prima del testo dopo dello stesso tipo |
+| `skills/humanizer/SKILL.md` | come si scrive e si rivede un testo che esce | Claude, a ogni testo per l'esterno |
+| `skills/humanizer/references/catalogo.md` | i segni della scrittura da IA, con gli esempi | Claude, in revisione |
+| `skills/humanizer/references/voce-cresce.md` | che cosa ti chiede se la voce manca, e come segna una correzione | Claude, solo in quei due casi |
+| `commands/voce.md` | `/voce`, che costruisce la tua voce con te | Claude, quando lo lanci |
