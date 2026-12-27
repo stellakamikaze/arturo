@@ -4,9 +4,10 @@ L'ultimo giorno serve per gli imprevisti. Il piano è inviare almeno due giorni 
 
 1. **Riapri la pagina ufficiale.** Una proroga, una rettifica o un modello nuovo cambiano la consegna. Scrivi che l'hai guardata, e
    quando.
-2. **Scrivi `consegna.md`** accanto alla cartella `consegna/`, dalla scheda: ogni file, ogni testo da incollare in un modulo, ogni
-   limite di spesa. Una casella che il bando non fissa resta vuota. Se il bando conta le parole, scrivi `300 parole`; se il
-   massimo è una cifra e non una quota, scrivila senza `%` e lascia vuoto "Su quanto". La forma è questa:
+2. **Scrivi tu `consegna.md`**, se non c'è, accanto alla cartella `consegna/`, dalla scheda o, se la scheda non c'è, dal bando:
+   ogni file, ogni testo da incollare in un modulo, ogni limite di spesa. Una casella che il bando non fissa resta vuota. Se il
+   bando conta le parole, scrivi `300 parole`; se il massimo è una cifra e non una quota, scrivila senza `%` e lascia vuoto "Su
+   quanto". La forma è questa:
 
    ```markdown
    Scadenza: 15/01/2027 12:00
@@ -39,7 +40,7 @@ L'ultimo giorno serve per gli imprevisti. Il piano è inviare almeno due giorni 
    | Contributo chiesto | 12.400,00 | 15.500,00 | 80% |
    ```
 
-3. **Lancia il controllo:**
+3. **Lancia il controllo**, sempre, anche se i difetti si vedono già a occhio:
 
    ```bash
    python3 <cartella di questa skill>/scripts/consegna.py consegna.md
