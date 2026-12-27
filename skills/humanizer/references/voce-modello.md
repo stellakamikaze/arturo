@@ -40,7 +40,7 @@ andava e a che cosa serviva: la skill sceglie da qui i testi da rileggere prima 
 
 ## Le mie correzioni
 
-(Una riga per correzione, con la situazione, il prima e il dopo. Tre correzioni uguali diventano una regola.)
+(Una riga per correzione, con la situazione, il prima e il dopo. Tre correzioni uguali: proponi la regola.)
 - (email a un collega) Prima: "..." — Dopo: "..."
 ```
 

@@ -42,6 +42,23 @@ lo dice, Arturo apre l'ultimo che avete salvato e ti dice quale ha scelto. I com
 **Da sapere**: se chiudi la finestra senza dire niente, Arturo salva da solo i file e la tua ultima richiesta. Le decisioni
 no: quelle le scrive quando chiudi con lui. "Basta" detto di un solo lavoro non chiude la giornata.
 
+## 2026-12-26 — Arturo si ricorda come correggi i tuoi testi
+
+**Cosa cambia**: quando cambi una frase di un'email, di un post o di un altro testo che manderai fuori, Arturo se la segna e
+la rilegge prima del testo dopo dello stesso tipo. Se tre correzioni dicono la stessa cosa ("mai *cortese riscontro*"), ti
+propone una regola con le tre frasi davanti, e la aggiunge al tuo modo di scrivere solo se dici sì. Se poi la stessa
+correzione torna, te lo dice e ti propone di riscrivere la regola o di toglierla. Cambia anche l'inizio: se Arturo non sa
+ancora come scrivi, prima del primo testo ti chiede un testo tuo che ti piace. Se non ce l'hai, scrive lo stesso.
+
+**Il principio**: una correzione serve subito, e una regola resta solo se funziona.
+
+**A chi serve**: a chi fa scrivere ad Arturo testi da firmare e si ritrova a togliere sempre le stesse frasi.
+
+**Da sapere**: le correzioni restano sul tuo computer per 90 giorni e a chi mantiene Arturo non arriva niente, nemmeno il
+fatto che usi questa funzione. Per cancellarle scrivi "dimentica le correzioni ai miei testi". Prima di ogni modifica al tuo
+modo di scrivere resta una copia di quello di prima. I dettagli sui dati stanno in `docs/privacy.md`. Per il lavoro completo
+sulla tua voce resta `/voce`.
+
 ## 2026-12-26 — Le cose da fare possono stare nel database che usi già
 
 **Cosa cambia**: se tieni già i tuoi lavori in Notion, Airtable, Trello o in un foglio, puoi dire ad Arturo "collega le mie

@@ -75,16 +75,17 @@ parti, nell'ordine. Mostralo tutto, poi scrivi solo dopo il suo sì il file stam
 Se la sua cartella `personale/` manca, creala. Dopo la scrittura, rileggi il file dal disco e
 mostra le prime righe di ogni parte.
 
-Chiudi con due righe: da adesso i testi che manda fuori seguono questa voce; quando corregge un testo
-riscritto, Arturo le propone di aggiungere la correzione, e `/voce` rilanciato approfondisce.
+Chiudi con due righe: da adesso i testi che manda fuori seguono questa voce; quando corregge un testo, Arturo se lo
+ricorda per i prossimi e, dopo tre correzioni uguali, le propone una regola. `/voce` rilanciato approfondisce.
 
 ## Se la voce c'è già
 
 Non rifare l'intervista. Proponi un solo approfondimento alla volta, il primo che serve:
 1. **Un tipo di testo che manca**: se `$ARGUMENTS` lo nomina, o se `## Per tipo di testo` non copre un
    tipo che lei usa. Fai i Passi 2-5 solo per quel tipo.
-2. **Tre correzioni che dicono la stessa cosa**: proponi la regola al posto delle tre, con le sue
-   parole: in `## Per tipo di testo` se vengono tutte dallo stesso tipo, altrimenti in `## Le mie regole`.
+2. **Tre correzioni che dicono la stessa cosa**, fra quelle di `python3 ~/.claude/bin/arturo voce leggi TIPO` (email,
+   post, cv, documento, altro) e quelle scritte in `## Le mie correzioni`: proponi la regola con le sue parole, come
+   dice `~/.claude/skills/humanizer/references/voce-cresce.md`. Se `arturo voce stato` ha righe sotto `DA SISTEMARE`, parti da lì.
 3. **Le regole rilette**: mostra le regole una per riga e chiedi quali valgono ancora.
 
 Un file nato prima di `/voce`, con tre parti, riceve la parte `## Per tipo di testo` solo col sì, e il

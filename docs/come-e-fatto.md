@@ -94,5 +94,6 @@ La prosa (un post, un'email, una proposta) segue la tua voce, che sta nella tua 
 toglie dalla prosa i segni della scrittura da IA, e dove la tua voce e una sua regola litigano vince
 la tua voce. Il diagramma sta in `skills/humanizer/SKILL.md`, sezione "Tre modi di scrivere".
 
-La tua voce cresce con l'uso: quando correggi un testo riscritto, Claude ti propone di aggiungere la
-correzione a `~/.claude/personale/humanizer.md`, e la scrive solo col tuo sì.
+La tua voce cresce con l'uso: quando correggi un testo che manderai fuori, Claude segna la correzione sul tuo
+computer (`arturo voce`) e la rilegge prima del testo dopo. Se tre dicono la stessa cosa ti propone una regola per
+`~/.claude/personale/humanizer.md`, e la scrive solo col tuo sì.
