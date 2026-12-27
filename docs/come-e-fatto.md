@@ -43,7 +43,7 @@ il README e `strati.md` lo citano senza copiarlo.
 │    diagram-design ........ ◄── cathrynlavery/diagram-design (MIT)         │
 │    anatomy ............... ◄── wheresryan22/anatomy (MIT)                 │
 │                                                                           │
-│  li installi dalla loro fonte, i primi quattro col kit visivo:             │
+│  li installi dalla loro fonte, i primi quattro col kit visivo:            │
 │    Impeccable ............ ◄── pbakaus/impeccable (Apache-2.0)            │
 │    Hallmark .............. ◄── Nutlope/hallmark (MIT)                     │
 │    Unslop ................ ◄── heydamir/unslop (CC BY 4.0)                │

@@ -65,7 +65,7 @@ Con il kit visivo installato le segue la skill `visivo`, che fa anche le domande
 | [Impeccable](https://github.com/pbakaus/impeccable) | guida, rifinisce e controlla un'interfaccia | kit | Apache-2.0 |
 | [Hallmark](https://github.com/nutlope/hallmark) | costruisce pagine nuove da un catalogo di temi | kit | MIT |
 | [Unslop](https://github.com/heydamir/unslop) | toglie l'aspetto generato a uno schermo esistente | kit | CC BY 4.0, con credito |
-| [Taste Skill](https://github.com/Leonxlnx/taste-skill) | prova una pagina a cinque larghezze e ne usa i pulsanti, propone disposizioni | kit, solo per questi due lavori | MIT |
+| [Taste Skill](https://github.com/Leonxlnx/taste-skill) | prova una pagina a cinque larghezze e ne usa i pulsanti, propone disposizioni: solo per questi due lavori | kit | MIT |
 | [Dembrandt](https://github.com/dembrandt/dembrandt) | ricava colori, caratteri e spazi da un sito pubblico | repertorio | MIT |
 | [shadcn/ui](https://github.com/shadcn-ui/ui) | componenti da copiare, per React e Tailwind | repertorio | MIT |
 | [Tailark](https://github.com/tailark/blocks) | blocchi per pagine di presentazione, sopra shadcn/ui | repertorio | MIT |
