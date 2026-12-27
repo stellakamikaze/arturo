@@ -32,6 +32,8 @@ L'intervista comincia da queste quattro, uguali per tutti: che lavoro fai, per c
 
 **Cosa può fare Arturo:**
 - Claude scrive la bozza leggendo le fonti nella cartella del pezzo, anche quelle che in chat non avresti fatto in tempo a incollare (oggi);
+- dalla trascrizione al pezzo, con ogni citazione, numero e nome confrontato con la trascrizione: scrivi "installa il kit testi" (oggi);
+- il controllo di un sito prima e dopo la pubblicazione, per sapere se Google e le IA lo trovano: scrivi "installa il kit seogeo" (oggi);
 - quando correggi un testo, Claude si segna la correzione e la rilegge prima del testo dopo; se tre dicono la stessa cosa, ti propone una regola sul tuo modo di scrivere (oggi);
 - il formato che rifai ogni settimana diventa una skill (Scoperta);
 - una newsletter o una rubrica che segui in chat per più di un mese diventa un calendario editoriale: una pagina web locale con le uscite in ordine di data, il formato e lo stato di ogni pezzo (Scoperta).
@@ -73,6 +75,7 @@ L'intervista comincia da queste quattro, uguali per tutti: che lavoro fai, per c
 
 **Cosa può fare Arturo:**
 - Claude ritrova i materiali di una lezione fra appunti e cartelle (oggi);
+- una ricerca su un argomento, con una frase copiata da ogni fonte e uno script che la ricontrolla sulla pagina: scrivi "installa il kit ricerca" (oggi);
 - oltre alle slide, Claude costruisce una pagina web in cui gli studenti provano da soli il concetto della lezione (oggi, se glielo chiedi);
 - quando un corso torna in chat da mesi, Arturo ti propone da solo la lezione interattiva: la scaletta, gli esempi da provare e le domande per la classe in una pagina web locale (Scoperta).
 
@@ -93,6 +96,7 @@ L'intervista comincia da queste quattro, uguali per tutti: che lavoro fai, per c
 
 **Cosa può fare Arturo:**
 - Claude confronta il foglio delle spese con le fatture della cartella e segna le voci che non tornano (oggi);
+- un contributo o una gara, dal bando letto per intero alla domanda controllata prima dell'invio: scrivi "installa il kit bandi" (oggi);
 - se glielo chiedi, ne fa una pagina in cui il cliente cambia le voci di spesa e vede subito cosa succede al totale, al posto del foglio di calcolo (oggi). Quando il foglio delle spese, in .csv o .tsv, cambia con un ritmo, o il budget torna in chat per più di un mese, Arturo ti propone da solo questo simulatore di spesa (Scoperta);
 - se tieni i solleciti in un foglio che Claude aggiorna ogni settimana, Arturo ti propone la routine che prepara le bozze, e l'invio resta tuo (Scoperta).
 

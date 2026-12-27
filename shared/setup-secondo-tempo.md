@@ -171,6 +171,14 @@ installo?" Nella domanda di' in due righe cosa esce dal computer, con le parole 
 - Poi spiega: "È installato. Riapri Claude Code e chiedi quello che ti serve, per esempio: mi serve una pagina per la festa
   del condominio. Oppure scrivi `/visivo`." Dettagli: `$ARTURO_CODICE/docs/kit.md`.
 - Con un no, o se la persona non fa cose da guardare, salta la fase: più tardi basta scrivere "installa il kit visivo".
+- Se la persona scrive per lavoro (email, post, articoli, proposte), nella stessa domanda nomina anche il kit testi: non
+  scarica niente e usa la sua voce. Solo dopo il sì: `python3 "$ARTURO_CODICE/bin/arturo" kit installa testi`.
+- Se la persona studia, insegna o deve informarsi per lavoro, nomina allo stesso modo il kit ricerca, che controlla le fonti
+  da solo: `python3 "$ARTURO_CODICE/bin/arturo" kit installa ricerca`.
+- Se la persona ha un sito, un negozio o lavora sui siti degli altri, nomina il kit SEO e GEO, che dice perché un sito non si
+  trova su Google: `python3 "$ARTURO_CODICE/bin/arturo" kit installa seogeo`.
+- Se la persona cerca contributi o partecipa a gare, per sé, per un'associazione o per un'impresa, nomina il kit bandi, che
+  controlla la domanda prima dell'invio: `python3 "$ARTURO_CODICE/bin/arturo" kit installa bandi`.
 
 ---
 

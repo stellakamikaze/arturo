@@ -4,6 +4,10 @@ Una versione è uno stato consegnato e usabile. Ogni versione ha il suo tag git 
 
 Questo file parte il 30/11/2026 dagli ultimi tag; le versioni prima stanno nei tag e in `NOVITA.md`.
 
+## v0.2.57 · 27/12/2026
+Arturo si segna come la persona corregge i testi da mandare fuori, e dopo tre correzioni uguali propone una regola; se non sa ancora come scrive, prima le chiede un testo suo. Una giornata si apre con "riprendiamo" e si chiude con "basta per oggi". Le cose da fare possono stare nel database o nel foglio che la persona usa già, e dove stanno si dice una volta sola. Memoria, cose da fare e riepiloghi possono avere una copia privata su GitHub. La guardia non ferma più la lettura di dati da un'app del computer, e la schermata di apertura dice la versione giusta.
+Dove: plugin firmato, tag v0.2.57 · server server-74ee08620c8e · grafica ferma alla v0.2.40
+
 ## v0.2.56 · 26/12/2026
 Arturo ha il primo kit, un gruppo di skill che si installa con una frase: scrivendo "installa il kit visivo" la persona fa pagine, schemi e figure con parole sue. Le idee di Arturo non entrano più da sole fra le cose da fare: diventano proposte, chieste tutte insieme. Prima di eliminare un controllo automatico di GitHub Claude chiede. A chi vuole un consiglio Arturo spiega anche il perché. Su Windows l'avviso di un aggiornamento sospetto resta finché la copia non torna in regola.
 Dove: plugin firmato, tag v0.2.56 · server server-74ee08620c8e · grafica ferma alla v0.2.40

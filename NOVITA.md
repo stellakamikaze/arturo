@@ -13,6 +13,86 @@ modo di lavorare.
 
 ---
 
+## 2026-12-27 — Scrivi "installa il kit bandi" e chiedi se puoi partecipare, e se è tutto pronto per l'invio
+
+**Cosa cambia**: prima un bando di quaranta pagine lo leggevi da solo, e l'errore lo scoprivi dopo la scadenza. Col kit bandi
+chiedi "ci sono contributi per…?", "possiamo partecipare a questo bando?", "scriviamo la domanda" o "è tutto pronto?". Arturo
+legge tutti i documenti e porta ogni requisito con la frase e la pagina, poi ti dice se conviene. Prima dell'invio un programma
+guarda se manca un file, se una firma digitale non c'è, se un testo è troppo lungo e se i conti non tornano.
+
+**Il principio**: comanda il documento di quel bando, non il riassunto trovato su un sito.
+
+**A chi serve**: ad associazioni, imprese, professionisti, artisti ed enti che chiedono un contributo o partecipano a una gara.
+
+**Da sapere**: se il bando chiede di dichiarare l'uso dell'IA, e la domanda la scrivi con Claude, la risposta è sì: il kit ti
+aiuta a dirlo con le parole giuste. Il programma vede che una firma c'è, non se è valida. Non scarica niente, e i documenti
+della candidatura non vanno a nessun sito. Per leggere i PDF servono i programmi `pdfinfo` e `pdftotext`. Firmare, pagare e
+inviare restano a te. Fra i dati d'uso, se li hai accettati, si aggiunge il nome `bandi`: i dettagli sono in `docs/privacy.md`.
+
+## 2026-12-27 — Scrivi "installa il kit seogeo" e chiedi perché il tuo sito non si trova su Google
+
+**Cosa cambia**: prima, per sapere perché un sito non compare, serviva qualcuno del mestiere. Col kit SEO e GEO chiedi "il mio
+sito non si trova su Google", "conviene fare una pagina su…?", "perché le visite sono calate?" o "ChatGPT ci nomina?". Arturo
+legge il sito come lo riceve un motore di ricerca e ti dice al massimo cinque cose da fare, in ordine, ognuna con la prova.
+C'è un percorso anche per chi ha un negozio o uno studio e vuole comparire su Google Maps.
+
+**Il principio**: prima si toglie ciò che impedisce di comparire, poi si migliora il resto. Un voto su cento non dice che cosa fare.
+
+**A chi serve**: a chi ha un sito, un'attività o un'associazione, e a chi fa siti per gli altri.
+
+**Da sapere**: nessuno può garantirti una posizione, e il kit non lo promette. Non scarica niente. Il sito controllato vede la
+visita, e i dati di Search Console restano fuori da ogni altro sito. Le pagine le pubblichi tu. Fra i dati d'uso, se li hai
+accettati, si aggiunge il nome `seogeo`: i dettagli sono in `docs/privacy.md`.
+
+## 2026-12-27 — Scrivi "installa il kit ricerca" e ogni fatto arriva con la frase della fonte, ricontrollata
+
+**Cosa cambia**: prima a una ricerca di Claude dovevi credere, o riaprire i link uno per uno. Col kit ricerca chiedi "è vero
+che…?", "fammi una ricerca su…", "quale stampante mi conviene?" o "in questi contratti quando si può disdire?". Arturo
+sceglie il percorso, risale a chi ha detto la cosa per primo e copia la frase che regge ogni fatto. Quando scrive un
+rapporto, uno script riapre le pagine citate e dice quali frasi non ci sono e quali numeri non tornano.
+
+**Il principio**: una fonte vale se la puoi aprire e ci trovi quello che ti è stato detto. "Non l'ho trovato" è una risposta.
+
+**A chi serve**: a chi studia, scrive, insegna o deve decidere qualcosa, e a chi ha una cartella di documenti da interrogare.
+
+**Da sapere**: non scarica niente. Quando cerchi, le parole vanno al motore di ricerca e ogni sito vede la visita a una sua
+pagina; i tuoi documenti non vanno a nessun sito. Il controllo trova una citazione inventata, non una vera usata male. Per
+le fonti in PDF serve il programma `pdftotext`. Fra i dati d'uso, se li hai accettati, si aggiunge il nome `ricerca`: i
+dettagli sono in `docs/privacy.md`.
+
+## 2026-12-27 — Scrivi "installa il kit testi" e chiedi email, post, articoli e proposte con parole tue
+
+**Cosa cambia**: prima per un testo toccava a te dire a Claude da dove partire e che cosa controllare. Col kit testi chiedi
+"scrivimi un'email per disdire la palestra" o "da questa trascrizione fai un articolo". Arturo sceglie il percorso,
+raccoglie i fatti che mancano e scrive con la tua voce. Se il testo nasce da una trascrizione o da un brief, uno script
+elenca le citazioni, i numeri e i nomi che lì non ci sono.
+
+**Il principio**: la voce è di chi firma, e un fatto che nessuno ha detto non entra nel testo, anche se suona bene.
+
+**A chi serve**: a chi scrive per lavoro email, post, newsletter, proposte e candidature, o ricava pezzi da interviste e
+riunioni.
+
+**Da sapere**: non scarica niente e dal computer non esce niente. Sette guide su come sono fatti lettere, newsletter,
+titoli e altri testi sono di Michele Dal Santo, con licenza libera. Il controllo trova ciò che manca, non il senso: chi ha
+detto che cosa lo guardi tu. Mandare e pubblicare restano a te. Fra i dati d'uso, se li hai accettati, si aggiunge il
+nome `testi`: i dettagli sono in `docs/privacy.md`.
+
+## 2026-12-27 — Il kit visivo prova la tua pagina prima di consegnartela, anche da telefono
+
+**Cosa cambia**: prima il kit visivo guardava la pagina finita in due fotografie, larga e da telefono, e non premeva niente.
+Ora arriva anche Taste Skill, di Leon Lin e blueemi. Apre la pagina a cinque larghezze e fa il gesto per cui la pagina
+esiste, per esempio "Prenota un posto". Nella nostra prova ha trovato un pulsante che dal telefono non rispondeva e una
+riga di orari che usciva dallo schermo. E se uno stile ti piace ma vuoi disporre diversamente la prima schermata, ti dà
+altre disposizioni da cui partire.
+
+**Il principio**: una pagina è finita quando funziona per chi la usa, e una fotografia non lo dice.
+
+**A chi serve**: a chi fa pagine e siti con il kit visivo.
+
+**Da sapere**: se hai già il kit, Arturo ti avvisa all'avvio e aggiunge Taste Skill solo dopo il tuo sì. Serve Node.js
+dalla versione 22: senza, il resto del kit funziona come prima. Dal computer non esce niente di tuo. La versione intera di
+Taste Skill aggiunge un controllo che parte da solo a ogni risposta: Arturo installa quella leggera, che non ce l'ha.
+
 ## 2026-12-27 — Una copia privata su GitHub di memoria, cose da fare e riepiloghi
 
 **Cosa cambia**: se hai installato Arturo come plugin, quello che ricorda di te stava solo sul tuo computer: col disco
@@ -1939,11 +2019,13 @@ Il disegno di `docs/come-e-fatto.md` le mette fra le parti copiate dentro Arturo
 │  copiati come sono, dentro Arturo:                                        │
 │    diagram-design ........ ◄── cathrynlavery/diagram-design (MIT)         │
 │    anatomy ............... ◄── wheresryan22/anatomy (MIT)                 │
+│    guide del kit testi ... ◄── micheledalsanto/italian-master (MIT)       │
 │                                                                           │
-│  li installi dalla loro fonte, i primi tre col kit visivo:                │
+│  li installi dalla loro fonte, i primi quattro col kit visivo:            │
 │    Impeccable ............ ◄── pbakaus/impeccable (Apache-2.0)            │
 │    Hallmark .............. ◄── Nutlope/hallmark (MIT)                     │
 │    Unslop ................ ◄── heydamir/unslop (CC BY 4.0)                │
+│    Taste Skill ........... ◄── Leonxlnx/taste-skill (MIT)                 │
 │    scrape ................ ◄── D4Vinci/Scrapling (BSD-3)                  │
 └──────────────────────────────────┬────────────────────────────────────────┘
                                    │ hook, skill, comandi, permessi

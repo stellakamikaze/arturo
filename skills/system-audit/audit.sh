@@ -416,7 +416,7 @@ NATIVE = {"add-dir", "agents", "artifacts", "bg", "btw", "bug", "chrome", "clear
 NOTCMD = {"api", "bin", "dev", "etc", "graphql", "home", "opt", "proc", "root", "tmp", "usr", "var",
           "well-known", "xargs"}
 # Skill che la persona installa dall'autore, fuori dal repo (/setup fase 8c, 16/10/2026; hallmark dal 30/10/2026).
-UPSTREAM = {"impeccable", "hallmark", "unslop", "visivo"}
+UPSTREAM = {"impeccable", "hallmark", "unslop", "design-taste-frontend", "visivo", "testi", "ricerca", "seogeo", "bandi"}
 known = skills | cmds | wfs | modcmds | NATIVE | NOTCMD | UPSTREAM
 STORICO = re.compile(r"rimoss|deprecat|eliminat|dismess|assorbit|archiviat|sostituisc|precedent|"
                      r"\bfus[oiae]\b|\bvecchi[oi]\b|\bex\b|non esiste|retrocompatibilit", re.I)

@@ -42,11 +42,13 @@ il README e `strati.md` lo citano senza copiarlo.
 │  copiati come sono, dentro Arturo:                                        │
 │    diagram-design ........ ◄── cathrynlavery/diagram-design (MIT)         │
 │    anatomy ............... ◄── wheresryan22/anatomy (MIT)                 │
+│    guide del kit testi ... ◄── micheledalsanto/italian-master (MIT)       │
 │                                                                           │
-│  li installi dalla loro fonte, i primi tre col kit visivo:                │
+│  li installi dalla loro fonte, i primi quattro col kit visivo:            │
 │    Impeccable ............ ◄── pbakaus/impeccable (Apache-2.0)            │
 │    Hallmark .............. ◄── Nutlope/hallmark (MIT)                     │
 │    Unslop ................ ◄── heydamir/unslop (CC BY 4.0)                │
+│    Taste Skill ........... ◄── Leonxlnx/taste-skill (MIT)                 │
 │    scrape ................ ◄── D4Vinci/Scrapling (BSD-3)                  │
 └──────────────────────────────────┬────────────────────────────────────────┘
                                    │ hook, skill, comandi, permessi
@@ -82,8 +84,10 @@ computer stanno in [`memoria.md`](memoria.md).
 | Impeccable | design delle interfacce | Apache-2.0 | kit visivo ([`kit.md`](kit.md)), anche da `/setup` | chi mantiene Arturo sceglie la versione, tu dici sì |
 | Hallmark | pagine nuove che non sembrano generate | MIT | kit visivo ([`kit.md`](kit.md)), anche da `/setup` | come Impeccable |
 | Unslop | toglie a una pagina l'aspetto generato | CC BY 4.0 | kit visivo ([`kit.md`](kit.md)), anche da `/setup` | come Impeccable |
+| Taste Skill | prova una pagina a cinque larghezze e ne usa i pulsanti | MIT | kit visivo ([`kit.md`](kit.md)), anche da `/setup` | come Impeccable |
 | diagram-design | diagrammi editoriali in HTML e SVG | MIT | nel plugin `arturo-grafica`, copiata com'è ([`diagram-design.md`](diagram-design.md)) | chi mantiene Arturo, con `bin/skill-origine.py` |
 | anatomy | figure isometriche che spiegano un sistema | MIT | nel plugin `arturo-grafica`, copiata com'è ([`diagram-design.md`](diagram-design.md)) | chi mantiene Arturo, con `bin/skill-origine.py` |
+| guide del kit testi | dicono come è fatto un tipo di testo: lettera, newsletter, titolo, scheda | MIT | dentro Arturo, copiate come sono; arrivano nella tua cartella col kit testi ([`kit.md`](kit.md)) | chi mantiene Arturo, a mano dall'origine |
 | scrape | legge una pagina web senza browser | BSD-3 | `/setup`, facoltativo | `tools/scrapling/setup.sh` |
 
 ## Scrivere: tre lavori, tre posti
@@ -97,3 +101,14 @@ la tua voce. Il diagramma sta in `skills/humanizer/SKILL.md`, sezione "Tre modi 
 La tua voce cresce con l'uso: quando correggi un testo che manderai fuori, Claude segna la correzione sul tuo
 computer (`arturo voce`) e la rilegge prima del testo dopo. Se tre dicono la stessa cosa ti propone una regola per
 `~/.claude/personale/humanizer.md`, e la scrive solo col tuo sì.
+
+Ogni file della scrittura ha un compito solo:
+
+| File | A che cosa serve | Chi lo legge |
+|---|---|---|
+| `~/.claude/personale/humanizer.md` | la tua voce: i tuoi testi e le tue regole. È tuo | `humanizer`, prima di scrivere e prima di consegnare |
+| `~/.claude/data/voce/` | le tue correzioni, solo sul tuo computer | `arturo voce leggi`, prima del testo dopo dello stesso tipo |
+| `skills/humanizer/SKILL.md` | come si scrive e si rivede un testo che esce | Claude, a ogni testo per l'esterno |
+| `skills/humanizer/references/catalogo.md` | i segni della scrittura da IA, con gli esempi | Claude, in revisione |
+| `skills/humanizer/references/voce-cresce.md` | che cosa ti chiede se la voce manca, e come segna una correzione | Claude, solo in quei due casi |
+| `commands/voce.md` | `/voce`, che costruisce la tua voce con te | Claude, quando lo lanci |

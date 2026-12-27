@@ -10,6 +10,7 @@
    vince lui sul gusto di Unslop. Contenuti, funzioni e ordine delle sezioni non cambiano.
 5. **Una copia di com'era** prima della prima modifica, salvo che la cartella sia già sotto git.
 6. **La verifica**: `../impeccable/reference/audit.md` sulla pagina, gli stessi due screenshot di prima, uno accanto
-   all'altro, e `$ARTURO_CODICE/shared/regole-interfaccia.md`, Parte A.
+   all'altro, e `$ARTURO_CODICE/shared/regole-interfaccia.md`, Parte A. Se la modifica tocca il telefono, un pulsante o un
+   modulo, anche "La prova d'uso" in `taste.md`.
 
 Finito quando: la persona ha davanti il prima e il dopo, e sa in tre righe cosa è cambiato.

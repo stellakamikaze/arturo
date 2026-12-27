@@ -1,0 +1,24 @@
+{
+  "nome": "seogeo",
+  "titolo": "Kit SEO e GEO",
+  "serve": "a chi ha un sito, o ci lavora, e vuole farsi trovare su Google e nelle risposte delle IA",
+  "ingresso": "seogeo",
+  "esce": "le parole che Claude cerca vanno al motore di ricerca, e ogni sito controllato vede la visita alle sue pagine. I dati di Search Console che scarichi non vanno a nessun sito.",
+  "skill": [],
+  "dentro": [
+    {
+      "nome": "la sonda",
+      "cosa": "legge un sito come lo riceve un motore di ricerca e dice che cosa gli impedisce di comparire",
+      "autore": "Arturo",
+      "licenza": "MIT",
+      "repository": "https://github.com/stellakamikaze/arturo"
+    },
+    {
+      "nome": "la guida tecnica e quella sulle IA",
+      "cosa": "titoli, link, dati strutturati, più lingue, robot delle IA: riscritte in italiano in parte da marketingskills",
+      "autore": "Corey Haines e Arturo",
+      "licenza": "MIT",
+      "repository": "https://github.com/coreyhaines31/marketingskills"
+    }
+  ]
+}

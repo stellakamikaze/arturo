@@ -9,7 +9,7 @@ argument-hint: "[il tipo di testo da aggiungere, per esempio: email] (opzionale)
 Ogni testo che la persona manda fuori (un'email, un CV, una lettera, un post, una proposta) segue la
 sua voce, mai le regole brevi delle risposte in chat. La voce sta nella sua Orsa, nel file
 `personale/humanizer.md` della config in uso (`CLAUDE_CONFIG_DIR`, se no `~/.claude`), e la legge la skill
-`humanizer` prima di consegnare un testo.
+`humanizer` prima di scrivere un testo e prima di consegnarlo.
 Questo comando costruisce quel file con lei, o lo approfondisce.
 
 Chi ti parla **potrebbe non essere una persona tecnica**. Parla semplice, una domanda per volta.
