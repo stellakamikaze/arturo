@@ -13,6 +13,21 @@ modo di lavorare.
 
 ---
 
+## 2026-12-27 — Scrivi "installa il kit seogeo" e chiedi perché il tuo sito non si trova su Google
+
+**Cosa cambia**: prima, per sapere perché un sito non compare, serviva qualcuno del mestiere. Col kit SEO e GEO chiedi "il mio
+sito non si trova su Google", "conviene fare una pagina su…?", "perché le visite sono calate?" o "ChatGPT ci nomina?". Arturo
+legge il sito come lo riceve un motore di ricerca e ti dice al massimo cinque cose da fare, in ordine, ognuna con la prova.
+C'è un percorso anche per chi ha un negozio o uno studio e vuole comparire su Google Maps.
+
+**Il principio**: prima si toglie ciò che impedisce di comparire, poi si migliora il resto. Un voto su cento non dice che cosa fare.
+
+**A chi serve**: a chi ha un sito, un'attività o un'associazione, e a chi fa siti per gli altri.
+
+**Da sapere**: nessuno può garantirti una posizione, e il kit non lo promette. Non scarica niente. Il sito controllato vede la
+visita, e i dati di Search Console restano fuori da ogni altro sito. Le pagine le pubblichi tu. Fra i dati d'uso, se li hai
+accettati, si aggiunge il nome `seogeo`: i dettagli sono in `docs/privacy.md`.
+
 ## 2026-12-27 — Scrivi "installa il kit ricerca" e ogni fatto arriva con la frase della fonte, ricontrollata
 
 **Cosa cambia**: prima a una ricerca di Claude dovevi credere, o riaprire i link uno per uno. Col kit ricerca chiedi "è vero

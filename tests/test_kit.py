@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""KT01-KT24: `arturo kit`, gruppi di skill che si installano insieme (26/12/2026, #7883).
+"""KT01-KT26: `arturo kit`, gruppi di skill che si installano insieme (26/12/2026, #7883).
 
 Le origini sono due repository git finti in una cartella temporanea: niente rete, niente Cestino vero, niente `claude`.
 
@@ -41,6 +41,10 @@ KT23 lo script del kit ricerca, con un sito finto: una frase cambiata, una cifra
      entità, a capo, accenti, tagli "[...]", rinvii, file accanto al rapporto, separatori delle
      migliaia e numeri in lettere no.
 KT24 il kit ricerca vero, come KT22; `mostra` dice che cosa esce dal computer.
+KT25 la sonda del kit seogeo, con un sito finto: noindex, canonical altrove, titoli doppi, robot vietati, una pagina inventata
+     che risponde 200, un rinvio verso una rete interna escono con la riga giusta. Un sito sano non dà righe, un'anteprima
+     locale non sbaglia per il dominio, un sito che respinge i programmi è NON LETTA e non un difetto.
+KT26 il kit seogeo vero, come KT22; `mostra` dice che cosa esce e di chi sono le guide, con licenza e commit d'origine.
 
 --avvelena rompe le regole su una copia dello script: ogni veleno deve uscire "KTnn ROSSO".
 """
@@ -604,8 +608,9 @@ def kit_vero(b, nome, attesi):
     for f in (*guida.glob("*.md"), *(guida / "flussi").glob("*.md")):
         for rel in re.findall(r"`((?:\.\./)?(?:generi/|flussi/)?[\w-]+\.md)`", f.read_text(encoding="utf-8")):
             assert (f.parent / rel).is_file(), f"{f.name} nomina {rel}, che non c'è"
-    if (guida / "generi").exists():
-        assert re.search(r"(?m)^commit [0-9a-f]{40}$", b.leggi(f"skills/{nome}/generi/ORIGINE")), "ORIGINE senza commit intero"
+    for origine_ in guida.rglob("ORIGINE"):
+        assert re.search(r"(?m)^commit [0-9a-f]{40}$", origine_.read_text(encoding="utf-8")), "ORIGINE senza commit intero"
+        assert (origine_.parent / "LICENSE").is_file(), "ORIGINE senza LICENSE accanto"
     b.bene("togli", nome)
     assert not guida.exists(), "togli lascia la cartella"
     return mostra
@@ -692,7 +697,93 @@ def kt24(b):
     assert "Cosa esce dal computer: le parole che Claude cerca" in testo and "non esce niente" not in testo, testo
 
 
-CASI = {f"KT{n:02}": globals()[f"kt{n:02}"] for n in range(1, 25)}
+def pagina_sana(titolo, canonical, testa="", corpo="<h1>Mobili</h1>"):
+    return (f'<html lang="it"><head><title>{titolo}</title><meta name="description" content="{titolo}: {"cosa si trova " * 6}">'
+            f'<meta name="viewport" content="width=device-width"><meta property="og:image" content="/x.png">'
+            f'<link rel="canonical" href="{canonical}"><script type="application/ld+json">{{"@graph":[{{"@type":"Person"}}]}}</script>'
+            f"{testa}</head><body>{corpo}{'parola ' * 150}<a href='/due'>due</a></body></html>")
+
+
+def kt25(b):
+    script = b.base / "sonda.py"
+    script.write_bytes((RADICE / "kit/seogeo/scripts/sonda.py").read_bytes())
+    spec = importlib.util.spec_from_file_location("sonda_prova", script)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    p = m.permesso
+    assert p("", "Googlebot", "/") and p("User-agent: *\nDisallow:", "Googlebot", "/")
+    assert not p("User-agent: *\nDisallow: /", "Googlebot", "/") and not p("User-agent: A\nUser-agent: B\nDisallow: /", "a", "/x")
+    assert p("User-agent: *\nDisallow: /\nUser-agent: Googlebot\nAllow: /", "Googlebot", "/x")
+    assert p("User-agent: *\nAllow: /p/x\nDisallow: /p", "Bingbot", "/p/x")
+    assert not p("User-agent: *\nDisallow: /*.pdf$", "Bingbot", "/a.pdf") and p("User-agent: *\nDisallow: /*.pdf$", "Bingbot", "/a.pdf?x")
+    assert m.pulito("https://Città.it/perché?a=è") == "https://xn--citt-3na.it/perch%C3%A9?a=%C3%A8"
+
+    # La lettura vera, con curl, su un server di questo computer.
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Sito)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    q, vero = f"http://127.0.0.1:{server.server_port}", m.interno
+    try:
+        r = m.leggi(q + "/gira")
+        assert (r["stato"], r["salti"], r["url"]) == (200, 1, q + "/buona") and "1,234" in r["corpo"], r
+        m.interno = lambda u: "vietato" in u
+        r = m.leggi(q + "/casa")
+        assert r["stato"] == 0 and "rete interna" in r["errore"], r
+        m.interno = vero
+        assert m.controlla_pagina(q + "/no")[1] == [("NON LETTA", "il server risponde 403 a questo controllo: guardala nel browser")]
+        for a, codice in ((("--sola", q + "/no"), 2), (("--sola", q + "/buona"), 1), ((q + "/no",), 2), ((), 2)):
+            r = subprocess.run([sys.executable, str(script), *a], capture_output=True, text=True, encoding="utf-8",
+                               stdin=subprocess.DEVNULL)
+            assert r.returncode == codice, f"{a} esce {r.returncode}, non {codice}: {r.stdout}{r.stderr}"
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert m.interno("http://127.0.0.1/") and m.interno("http://192.168.1.1/") and not m.interno("https://1.1.1.1/")
+
+    # Un sito intero, senza rete: indirizzo -> (stato, corpo) o l'indirizzo a cui porta.
+    def giro(pagine, robot=False, di_casa=False, casa="https://uno.it/"):
+        def leggi(u, agente=""):
+            u, salti = m.pulito(u), 0
+            while isinstance(pagine.get(u), str):
+                u, salti = pagine[u], salti + 1
+            stato, corpo = (403, "") if "PerplexityBot" in agente else pagine.get(u, (404, ""))
+            return {"url": u, "stato": stato, "salti": salti, "robots": "", "tipo": "", "corpo": corpo, "errore": "giù"}
+        m.leggi, m.interno = leggi, lambda u: di_casa
+        sito, voci, esiti = m.controlla_sito(casa, 10, robot)
+        return sito, voci, [v for _, sue in esiti for v in sue]
+    mappa = "<urlset>" + "".join(f"<url><loc>https://uno.it{x}</loc><image:loc>https://uno.it/f.png</image:loc></url>"
+                                 for x in ("/", "/due")) + "</urlset>"
+    sano = {"https://uno.it/": (200, pagina_sana("Restauro di mobili a Lecce", "https://uno.it/")),
+            "https://uno.it/due": (200, pagina_sana("Listino del restauro", "/due")), "https://uno.it/mappa.xml": (200, mappa),
+            "https://uno.it/robots.txt": (200, "User-agent: *\nAllow: /\nSitemap: https://uno.it/mappa.xml"),
+            "http://uno.it/": "https://uno.it/", "https://www.uno.it/": "https://uno.it/"}
+    sito, voci, sue = giro(sano)
+    assert (voci, sue) == ([], []) and "sitemap: 2 · pagine controllate: 2" in sito, (sito, voci, sue)
+    assert giro(sano, robot=True)[1] == [("GIALLO", "coi nomi dei robot delle IA il server risponde diverso: PerplexityBot 403")]
+    assert giro({"http://localhost:3000/": sano["https://uno.it/"]}, di_casa=True, casa="http://localhost:3000/")[2] == []
+    assert giro({"https://uno.it/": (403, "")})[:2] == ("", [("NON LETTA", "il server risponde 403 a questo controllo: guardala nel browser")])
+    rotto = dict(sano, **{
+        "https://uno.it/": (200, pagina_sana("Listino del restauro", "/altra", '<meta name="robots" content="noindex">', "")),
+        "https://uno.it/due": (200, pagina_sana("Listino del restauro", "/due", '<script type="application/ld+json">{rotto</script>')),
+        "https://uno.it" + m.INESISTENTE: (200, "ciao"), "https://www.uno.it/": (0, ""), "http://uno.it/": (200, ""),
+        "https://uno.it/robots.txt": (200, "User-agent: Googlebot\nDisallow: /\nUser-agent: GPTBot\nDisallow: /\nUser-agent: *\n"
+                                           "Sitemap: https://uno.it/mappa.xml\nSitemap: https://uno.it/persa.xml")})
+    _, voci, sue = giro(rotto)
+    detto = "\n".join(f"{a} · {t}" for a, t in voci + sue)
+    for pezzo in ("ROSSO · noindex", "GIALLO · canonical verso un'altra pagina: https://uno.it/altra", "GIALLO · H1 assente",
+                  "ROSSO · dati strutturati (JSON-LD) con un errore", "ROSSO · robots.txt vieta la home a robot di ricerca: Googlebot\n",
+                  "NOTA · robots.txt vieta la home a: GPTBot\n", "ROSSO · una pagina che non esiste risponde 200",
+                  "ROSSO · sitemap https://uno.it/persa.xml: risponde 404", "GIALLO · titolo uguale su 2 pagine",
+                  "GIALLO · www.uno.it non si apre", "GIALLO · l'indirizzo con http non porta a https"):
+        assert pezzo in detto, f"manca {pezzo!r} in:\n{detto}"
+
+
+def kt26(b):
+    testo = kit_vero(b, "seogeo", ("LICENSE", "ORIGINE", "tecnica.md", "scripts/sonda.py",
+                                   *(f"flussi/{f}.md" for f in ("controllo", "pagina", "calo", "zona", "ia"))))
+    assert "Corey Haines" in testo and "Cosa esce dal computer: le parole che Claude cerca" in testo, testo
+
+
+CASI = {f"KT{n:02}": globals()[f"kt{n:02}"] for n in range(1, 27)}
 VELENI = [
     ("KT01", 'if any(fnmatch.fnmatch(rel, f) for f in skill.get("fuori", ())):', "if False:"),
     ("KT01", 'if p.startswith(base + "/"):', "if p.startswith(base):"),

@@ -175,6 +175,8 @@ installo?" Nella domanda di' in due righe cosa esce dal computer, con le parole 
   scarica niente e usa la sua voce. Solo dopo il sì: `python3 ~/.claude/bin/arturo kit installa testi`.
 - Se la persona studia, insegna o deve informarsi per lavoro, nomina allo stesso modo il kit ricerca, che controlla le fonti
   da solo: `python3 ~/.claude/bin/arturo kit installa ricerca`.
+- Se la persona ha un sito, un negozio o lavora sui siti degli altri, nomina il kit SEO e GEO, che dice perché un sito non si
+  trova su Google: `python3 ~/.claude/bin/arturo kit installa seogeo`.
 
 ---
 
