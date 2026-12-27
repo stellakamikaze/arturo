@@ -13,6 +13,22 @@ modo di lavorare.
 
 ---
 
+## 2026-12-27 — Scrivi "installa il kit riunioni" e chiedi che cosa si è deciso, chi fa che cosa e entro quando
+
+**Cosa cambia**: prima il riassunto di una call poteva contenere una decisione che nessuno aveva preso. Col kit riunioni dai ad Arturo la
+trascrizione, o i tuoi appunti, e chiedi "che cosa abbiamo deciso?". Ogni decisione e ogni cosa da fare porta la frase detta e il
+minuto, e un programma controlla che sia stata detta davvero. Puoi anche chiedere di preparare una riunione, di scrivere il
+verbale di un'assemblea, o "che cosa avevamo deciso sul prezzo?".
+
+**Il principio**: se nessuno ha preso un compito, il resoconto dice "non detto". Un nome messo a caso fa più danni di un buco.
+
+**A chi serve**: a chi ha riunioni di lavoro, e a chi tiene i verbali di un'associazione o di un condominio.
+
+**Da sapere**: il programma trova una frase inventata, non una frase vera capita male: rileggi le decisioni che pesano. Non scarica
+niente, e la trascrizione non va a nessun altro sito. Se hai solo l'audio serve un programma in più, `whisper`, che lavora sul
+tuo computer. Mandare il resoconto e firmare il verbale restano a te. Fra i dati d'uso, se li hai accettati, si aggiunge il nome
+`riunioni`: i dettagli sono in `docs/privacy.md`.
+
 ## 2026-12-27 — Scrivi "installa il kit bandi" e chiedi se puoi partecipare, e se è tutto pronto per l'invio
 
 **Cosa cambia**: prima un bando di quaranta pagine lo leggevi da solo, e l'errore lo scoprivi dopo la scadenza. Col kit bandi

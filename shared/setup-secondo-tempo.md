@@ -179,6 +179,8 @@ installo?" Nella domanda di' in due righe cosa esce dal computer, con le parole 
   trova su Google: `python3 ~/.claude/bin/arturo kit installa seogeo`.
 - Se la persona cerca contributi o partecipa a gare, per sé, per un'associazione o per un'impresa, nomina il kit bandi, che
   controlla la domanda prima dell'invio: `python3 ~/.claude/bin/arturo kit installa bandi`.
+- Se la persona fa molte riunioni, o tiene i verbali di un'associazione o di un condominio, nomina il kit riunioni, che dalla
+  trascrizione ricava decisioni e cose da fare: `python3 ~/.claude/bin/arturo kit installa riunioni`.
 
 ---
 
