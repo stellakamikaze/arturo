@@ -42,6 +42,7 @@ il README e `strati.md` lo citano senza copiarlo.
 │  copiati come sono, dentro Arturo:                                        │
 │    diagram-design ........ ◄── cathrynlavery/diagram-design (MIT)         │
 │    anatomy ............... ◄── wheresryan22/anatomy (MIT)                 │
+│    guide del kit testi ... ◄── micheledalsanto/italian-master (MIT)       │
 │                                                                           │
 │  li installi dalla loro fonte, i primi quattro col kit visivo:            │
 │    Impeccable ............ ◄── pbakaus/impeccable (Apache-2.0)            │
@@ -86,6 +87,7 @@ computer stanno in [`memoria.md`](memoria.md).
 | Taste Skill | prova una pagina a cinque larghezze e ne usa i pulsanti | MIT | kit visivo ([`kit.md`](kit.md)), anche da `/setup` | come Impeccable |
 | diagram-design | diagrammi editoriali in HTML e SVG | MIT | nel plugin `arturo-grafica`, copiata com'è ([`diagram-design.md`](diagram-design.md)) | chi mantiene Arturo, con `bin/skill-origine.py` |
 | anatomy | figure isometriche che spiegano un sistema | MIT | nel plugin `arturo-grafica`, copiata com'è ([`diagram-design.md`](diagram-design.md)) | chi mantiene Arturo, con `bin/skill-origine.py` |
+| guide del kit testi | dicono come è fatto un tipo di testo: lettera, newsletter, titolo, scheda | MIT | dentro Arturo, copiate come sono; arrivano nella tua cartella col kit testi ([`kit.md`](kit.md)) | chi mantiene Arturo, a mano dall'origine |
 | scrape | legge una pagina web senza browser | BSD-3 | `/setup`, facoltativo | `tools/scrapling/setup.sh` |
 
 ## Scrivere: tre lavori, tre posti

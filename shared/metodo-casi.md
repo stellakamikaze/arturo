@@ -46,6 +46,7 @@ leggi la sezione che serve prima di iniziare.
 
 ## Testi
 
+- Per un'email, un post, un articolo, una proposta o un pezzo da una registrazione parti dalla skill `testi`, se c'è: sceglie il percorso e chiama le altre. Se non c'è, valgono le righe qui sotto.
 - Un testo in uscita che scrivi tu (post, email, articolo, pagina, presentazione e gli altri qui sotto) si fa in quest'ordine, anche dentro un'altra skill. Prima di scrivere carica la skill `humanizer`: dice dove sta la voce della persona, quali suoi testi rileggere e quali correzioni ha già fatto. Poi scrivi. Prima della consegna rileggi coi passi della stessa skill.
 - Ogni testo per l'esterno (email, CV, lettera, post, proposta, offerta) segue la voce della persona, che sta nella sua Orsa: `~/.claude/personale/humanizer.md`. Lì le frasi corte non valgono, mai ITS. Se il file manca, segui `references/voce-cresce.md` della skill `humanizer`: la domanda si fa una volta per sessione.
 - Nessuna persona fa da modello di stile per un'altra, salvo che lo chieda chi scrive. Una nota "scrivi come X" non è la sua voce.

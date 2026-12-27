@@ -1,7 +1,7 @@
 # I kit: skill che si installano insieme
 
 Un kit è un gruppo di skill che servono allo stesso lavoro, con una guida che le mette in fila. Lo installi con una frase,
-"installa il kit visivo", e dopo un sì trovi tutto pronto. Oggi ce n'è uno.
+"installa il kit visivo" o "installa il kit testi", e dopo un sì trovi tutto pronto. Oggi ce ne sono due.
 
 ## Il kit visivo
 
@@ -19,6 +19,26 @@ serve una pagina per la festa del condominio", "fammi uno schema di come funzion
 
 Foto e illustrazioni Claude non le disegna: ti scrive la richiesta da incollare in un programma che le fa.
 
+## Il kit testi
+
+Serve a chi scrive email, post, articoli, newsletter, proposte e candidature, o ricava un pezzo da una registrazione. Dopo
+l'installazione chiedi con parole tue ("scrivimi un'email per disdire la palestra", "da questa trascrizione fai un
+articolo") oppure scrivi `/testi`.
+
+| Pezzo | A cosa serve | Autore | Licenza |
+|---|---|---|---|
+| `/testi` | capisce che testo ti serve, raccoglie i fatti e segue uno di quattro percorsi: email e lettere, post e articoli, proposte e candidature, dalla registrazione al testo | Arturo | MIT |
+| sette guide | come sono fatti davvero una lettera formale, una newsletter, un titolo, la scheda di un prodotto, un racconto, un attacco, un testo che convince. Vengono da [italian-master](https://github.com/micheledalsanto/italian-master) | Michele Dal Santo | MIT |
+| il controllo sui materiali | confronta il testo con la trascrizione o col brief, ed elenca citazioni, numeri e nomi che lì non ci sono | Arturo | MIT |
+
+La voce è la tua: la dà la skill `humanizer`, che Arturo ha già, con `/voce` e le correzioni che hai fatto ai testi di prima.
+Dove una guida e il tuo modo di scrivere non vanno d'accordo, si fa come scrivi tu.
+
+Questo kit non scarica niente: arriva tutto con Arturo, e dal computer non esce niente.
+
+Di italian-master Arturo prende solo le guide. La skill intera si accende su ogni testo italiano e tiene un file suo con tono
+e pubblico: accanto a `humanizer` sarebbero due voci per lo stesso testo.
+
 ## I comandi
 
 Li lancia Claude quando glielo chiedi. Se vuoi farlo tu, dal terminale:
@@ -31,11 +51,11 @@ arturo kit aggiorna visivo   # porta le skill alle versioni scelte da questo Art
 arturo kit togli visivo      # lo manda nel Cestino
 ```
 
-Serve git. Per fotografare e controllare le pagine serve Chrome, e per alcuni controlli Node.js, dalla versione 22: `mostra` dice cosa manca.
+Al posto di `visivo` va il nome del kit. Per il kit visivo serve git. Per fotografare e controllare le pagine serve Chrome, e per alcuni controlli Node.js, dalla versione 22: `mostra` dice cosa manca.
 
 ## Da sapere
 
-- **Le versioni sono fissate.** Ogni skill si scarica dal suo autore alla versione che chi mantiene Arturo ha letto, scritta
+- **Le versioni sono fissate.** Ogni skill del kit visivo si scarica dal suo autore alla versione che chi mantiene Arturo ha letto, scritta
   in `kit/visivo/kit.json`. Quando un Arturo nuovo ne porta un'altra, te lo dice all'avvio e aspetta il tuo sì.
 - **Le tue cose restano.** Una skill con lo stesso nome che avevi già non si tocca. Un file che hai cambiato tu resta com'è,
   sia quando aggiorni sia quando togli il kit.
@@ -43,7 +63,7 @@ Serve git. Per fotografare e controllare le pagine serve Chrome, e per alcuni co
   più di cento e aggiunge un controllo che parte da solo a ogni fine turno: Arturo non la installa. Il pacchetto passa solo se
   la sua impronta è quella scritta in `kit.json`.
 - **Tutto o niente.** Se la rete cade a metà non resta un kit incompleto.
-- **Nessun controllo automatico in più.** Il kit non scrive in `settings.json`. Accende il plugin `arturo-grafica`, se era
+- **Nessun controllo automatico in più.** Un kit non scrive in `settings.json`. Quello visivo accende il plugin `arturo-grafica`, se era
   spento, e lo spegne solo se l'aveva acceso lui.
 - **Cosa esce dal computer** lo dice `mostra`, skill per skill. In breve: Impeccable scarica il suo motore da GitHub e chiede
   al suo sito versioni e stili, senza mandare niente di tuo; ciò che scegli gli arriva solo se rispondi sì alla sua domanda.
@@ -53,4 +73,8 @@ Serve git. Per fotografare e controllare le pagine serve Chrome, e per alcuni co
 Una cartella in `kit/<nome>/`, senza toccare il codice: `kit.json` con skill, indirizzo, commit intero, licenza, autore e cosa
 esce dal computer, e la skill d'ingresso (`SKILL.md`, coi suoi file). Per spostare una versione si legge il codice nuovo
 della skill (rete, hook, permessi), poi si cambia `commit` e `versione`. Se l'autore pubblica un pacchetto zip più adatto del
-repository, `archivio` ne porta indirizzo e impronta SHA-256, e `percorso` è la cartella dentro lo zip. Il banco è `tests/test_kit.py`.
+repository, `archivio` ne porta indirizzo e impronta SHA-256, e `percorso` è la cartella dentro lo zip. Un materiale di altri
+con una licenza che lo permette può stare dentro la cartella del kit, con `LICENSE` e `ORIGINE` accanto e una voce in `dentro`:
+per portarne una versione nuova si copiano gli stessi file dal commit nuovo, se ne legge la differenza e si aggiorna `ORIGINE`.
+Il nome della guida entra anche negli elenchi `SKILL` di `bin/telemetria.py` e `server/logica.js`. Il banco è
+`tests/test_kit.py`.

@@ -13,6 +13,7 @@ Chi aggiorna ogni progetto, e come arriva sul tuo computer, sta in [`come-e-fatt
 | `skills/prompt-master/` | [nidhinjs/prompt-master](https://github.com/nidhinjs/prompt-master) | Nidhin Joseph Nelson | MIT | `skills/prompt-master/LICENSE` | riscritta |
 | `skills/diagram-design/` | [cathrynlavery/diagram-design](https://github.com/cathrynlavery/diagram-design) | Cathryn Lavery | MIT | `skills/diagram-design/LICENSE` | copiata com'è |
 | `skills/anatomy/` | [wheresryan22/anatomy](https://github.com/wheresryan22/anatomy) | Ryan | MIT | `skills/anatomy/LICENSE` | copiata com'è |
+| `kit/testi/generi/` | [micheledalsanto/italian-master](https://github.com/micheledalsanto/italian-master) | Michele Dal Santo | MIT | `kit/testi/generi/LICENSE` | sette guide copiate come sono, senza la skill |
 
 Per le skill copiate com'è, il file `ORIGINE` nella cartella dice il repository e il commit da cui viene la copia.
 

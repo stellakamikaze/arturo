@@ -12,6 +12,7 @@ d'ingresso, che si copia intera. Un kit nuovo è una cartella in più, il codice
 
 - Le skill di altri autori si scaricano con git al commit scritto in kit.json, che arriva col rilascio firmato di Arturo:
   mai "l'ultima versione". Un collegamento simbolico o un sottomodulo nell'origine ferma tutto.
+- Un kit può anche non scaricare niente: tutto ciò che gli serve sta nella sua cartella, e "dentro" in kit.json dice di chi è.
 - Dove l'autore pubblica un pacchetto più leggero del repository si prende quello ("archivio" in kit.json): passa solo se la
   sua impronta è quella scritta lì.
 - Prima si scarica tutto, poi si copia. Se un passo non riesce torna com'era: non resta un kit a metà.
@@ -410,7 +411,7 @@ def git_c_e() -> bool:
 
 
 def mancanti(kit: dict) -> list:
-    righe = [] if git_c_e() else ["Manca git: senza, il kit non si scarica."]
+    righe = ["Manca git: senza, il kit non si scarica."] if kit["skill"] and not git_c_e() else []
     return righe + [f"Manca {p['nome']}: {p['serve']}" for p in kit.get("programmi", ()) if not trova(p)]
 
 
@@ -466,6 +467,10 @@ def mostra(orsa: Path, kit: dict) -> int:
               f"   Cosa esce dal computer: {s['esce']}")
         if s["nome"] not in messe and os.path.lexists(orsa / "skills" / s["nome"]):
             print("   C'è già una skill tua con questo nome: resta la tua.")
+    for d in kit.get("dentro", ()):
+        print(f"{d['nome']}: {d['cosa']}. Di {d['autore']}, licenza {d['licenza']}, da {d['repository']}.")
+    if not kit["skill"]:
+        print("Non si scarica niente: arriva tutto con Arturo. Dal computer non esce niente.")
     for a in kit.get("aggiunte", ()):
         print(f"{a}: il gruppo di arturo aggiunte, firmato da Arturo. Niente esce dal computer.")
     for riga in mancanti(kit):
@@ -477,7 +482,7 @@ def mostra(orsa: Path, kit: dict) -> int:
 
 def installa(orsa: Path, kit: dict) -> int:
     nome = kit["nome"]
-    if not git_c_e():
+    if kit["skill"] and not git_c_e():
         raise Errore("manca git, e senza git il kit non si scarica. Su Mac si installa con xcode-select --install, "
                      "su Windows da https://git-scm.com. Poi rilancia lo stesso comando.")
     detto = porta(orsa, kit, installa=True)

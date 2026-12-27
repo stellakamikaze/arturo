@@ -83,7 +83,7 @@ export const CAUSE = {
 export const COMANDI = ["aggiorna", "creaskill", "diagnosi", "fine", "guidami", "inizio", "novita", "proponi", "segnala", "setup", "sparring", "voce"];
 // SKILL: le cartelle di skills/ e le skill d'ingresso dei kit, lo stesso elenco di SKILL in bin/telemetria.py (banco TS01, 3/11/2026). Come per i
 // comandi, una skill della persona arriva come "altro".
-export const SKILL = ["anatomy", "arturo", "concetti", "diagram-design", "dichiarazione", "humanizer", "italiano-semplificato", "monitor", "prompt-master", "revisione", "system-audit", "todo", "visivo"];
+export const SKILL = ["anatomy", "arturo", "concetti", "diagram-design", "dichiarazione", "humanizer", "italiano-semplificato", "monitor", "prompt-master", "revisione", "system-audit", "testi", "todo", "visivo"];
 // Le skill uscite (3/11/2026: i mod gws e riscrivi-bash, diventati hook; poi i sei mod diventati parti di skills/arturo):
 // un client fino alla 0.2.x le manda ancora.
 // Restano accettate per non scartare le skill di quei client; da togliere quando nessun client attivo le manda più.

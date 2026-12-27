@@ -13,6 +13,23 @@ modo di lavorare.
 
 ---
 
+## 2026-12-27 — Scrivi "installa il kit testi" e chiedi email, post, articoli e proposte con parole tue
+
+**Cosa cambia**: prima per un testo toccava a te dire a Claude da dove partire e che cosa controllare. Col kit testi chiedi
+"scrivimi un'email per disdire la palestra" o "da questa trascrizione fai un articolo". Arturo sceglie il percorso,
+raccoglie i fatti che mancano e scrive con la tua voce. Se il testo nasce da una trascrizione o da un brief, uno script
+elenca le citazioni, i numeri e i nomi che lì non ci sono.
+
+**Il principio**: la voce è di chi firma, e un fatto che nessuno ha detto non entra nel testo, anche se suona bene.
+
+**A chi serve**: a chi scrive per lavoro email, post, newsletter, proposte e candidature, o ricava pezzi da interviste e
+riunioni.
+
+**Da sapere**: non scarica niente e dal computer non esce niente. Sette guide su come sono fatti lettere, newsletter,
+titoli e altri testi sono di Michele Dal Santo, con licenza libera. Il controllo trova ciò che manca, non il senso: chi ha
+detto che cosa lo guardi tu. Mandare e pubblicare restano a te. Fra i dati d'uso, se li hai accettati, si aggiunge il
+nome `testi`: i dettagli sono in `docs/privacy.md`.
+
 ## 2026-12-27 — Il kit visivo prova la tua pagina prima di consegnartela, anche da telefono
 
 **Cosa cambia**: prima il kit visivo guardava la pagina finita in due fotografie, larga e da telefono, e non premeva niente.
@@ -1955,6 +1972,7 @@ Il disegno di `docs/come-e-fatto.md` le mette fra le parti copiate dentro Arturo
 │  copiati come sono, dentro Arturo:                                        │
 │    diagram-design ........ ◄── cathrynlavery/diagram-design (MIT)         │
 │    anatomy ............... ◄── wheresryan22/anatomy (MIT)                 │
+│    guide del kit testi ... ◄── micheledalsanto/italian-master (MIT)       │
 │                                                                           │
 │  li installi dalla loro fonte, i primi quattro col kit visivo:            │
 │    Impeccable ............ ◄── pbakaus/impeccable (Apache-2.0)            │
