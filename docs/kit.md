@@ -1,8 +1,8 @@
 # I kit: skill che si installano insieme
 
 Un kit è un gruppo di skill che servono allo stesso lavoro, con una guida che le mette in fila. Lo installi con una frase,
-"installa il kit visivo", e dopo un sì trovi tutto pronto. Oggi ce ne sono cinque: visivo, testi,
-ricerca, SEO e GEO, bandi.
+"installa il kit visivo", e dopo un sì trovi tutto pronto. Oggi ce ne sono sei: visivo, testi,
+ricerca, SEO e GEO, bandi, riunioni.
 
 ## Il kit visivo
 
@@ -95,6 +95,25 @@ restano a te.
 Questo kit non scarica niente. Le parole cercate vanno al motore di ricerca e ai portali dei bandi, che vedono la visita; i
 documenti della candidatura non vanno a nessun sito. Per contare le pagine e leggere i PDF servono i programmi `pdfinfo` e
 `pdftotext`, che si installano insieme: senza, quei controlli restano da fare a mano.
+
+## Il kit riunioni
+
+Serve a chi fa riunioni di lavoro, di associazione, di condominio o di gruppo. Si installa con "installa il kit riunioni". Poi
+chiedi con parole tue ("che cosa abbiamo deciso in questa call?", "domani ho la riunione col Comune, che cosa devo chiedere?",
+"scrivi il verbale dell'assemblea", "che cosa avevamo deciso sul prezzo?") oppure scrivi `/riunioni`.
+
+| Pezzo | A cosa serve | Autore | Licenza |
+|---|---|---|---|
+| `/riunioni` | capisce che cosa ti serve e segue uno di quattro percorsi: decisioni e cose da fare, preparare una riunione, il verbale di un'assemblea, ritrovare che cosa si era detto | Arturo | MIT |
+| il controllo del resoconto | guarda se ogni decisione e ogni cosa da fare porta una frase detta davvero, con la persona, il giorno e il minuto giusti, e segnala i pezzi della riunione da cui non viene niente | Arturo | MIT |
+
+Dove nessuno ha preso un compito o dato una data, il resoconto dice "non detto". Il controllo trova una frase inventata, non una
+frase vera capita male: quella la vede chi rilegge. Per un verbale comandano lo statuto e la legge, e il kit non sostituisce un
+avvocato o un notaio.
+
+Questo kit non scarica niente e non manda niente a nessun sito. Serve la trascrizione che fa il programma della chiamata, oppure
+i tuoi appunti. Se hai solo l'audio, il programma `whisper` lo trascrive sul tuo computer: non arriva col kit, e la prima volta
+scarica il suo modello.
 
 ## I comandi
 

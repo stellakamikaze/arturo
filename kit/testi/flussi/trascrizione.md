@@ -15,7 +15,7 @@
    - **Intervista**: le domande si accorciano e si possono riordinare, se il senso delle risposte non cambia. Una breve
      introduzione dice chi è la persona e quando si è parlato.
    - **Resoconto**: prima le decisioni, poi le cose da fare con chi e entro quando, poi i punti rimasti aperti. "Vediamo" e "si
-     potrebbe" non sono decisioni. Dove manca un nome o una data, scrivi che non è stato detto.
+     potrebbe" non sono decisioni. Dove manca un nome o una data, scrivi che non è stato detto. Se c'è la skill `riunioni`, passa da lì: controlla ogni riga.
 5. **Le citazioni.** Fra virgolette stanno solo parole dette. Si possono togliere esitazioni e ripetizioni. Un taglio si segna
    con "[...]", una parola aggiunta sta fra parentesi quadre. Se la frase va aggiustata di più, togli le virgolette e riportala
    con parole tue: "ha spiegato che…". Una battuta o un'ipotesi non diventa una dichiarazione.

@@ -116,7 +116,7 @@ L'intervista comincia da queste quattro, uguali per tutti: che lavoro fai, per c
 **Lavori che tornano:** dopo ogni riunione, le cose da fare; ogni mese, lo stesso report coi dati nuovi.
 
 **Cosa può fare Arturo:**
-- Claude legge la trascrizione di una riunione e ne ricava le decisioni e le cose da fare, ognuna con chi e quando, se la trascrizione lo dice (oggi);
+- Claude legge la trascrizione di una riunione e ne ricava le decisioni e le cose da fare, ognuna con chi e quando, se la trascrizione lo dice; con il kit riunioni ogni riga porta la frase detta, controllata: scrivi "installa il kit riunioni" (oggi);
 - il report mensile che rifai sugli stessi file diventa una routine da rileggere prima dell'invio (Scoperta);
 - se i dati del report stanno in un file .csv o .tsv che cambia ogni mese, Arturo ti propone un cruscotto del report: una pagina che li mostra mese per mese in tabelle e grafici (Scoperta).
 

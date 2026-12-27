@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""KT01-KT28: `arturo kit`, gruppi di skill che si installano insieme (26/12/2026, #7883).
+"""KT01-KT30: `arturo kit`, gruppi di skill che si installano insieme (26/12/2026, #7883).
 
 Le origini sono due repository git finti in una cartella temporanea: niente rete, niente Cestino vero, niente `claude`.
 
@@ -51,6 +51,11 @@ KT27 lo script del kit bandi: una consegna in regola non dà righe, anche firmat
      una casella che non si capisce, una scadenza passata o senza ora. Senza pdfinfo e pdftotext dice che cosa resta a mano.
 KT28 il kit bandi vero, come KT22; `mostra` dice che i documenti non vanno a nessun sito. La tabella scritta come esempio nel
      percorso è quella che lo script legge.
+KT29 lo script del kit riunioni: lo stesso resoconto è in regola su sottotitoli con e senza il nome nel tag, su testo col minuto in
+     testa o accanto al nome, su Word e su appunti senza minuti. Escono con la riga giusta una frase mai detta, un minuto lontano,
+     un nome che non c'era, un giorno sbagliato o prima della riunione, voti che non tornano; e da guardare un "forse", un impegno
+     preso da un altro, un numero mai detto, chi parla e non è fra i presenti, dieci minuti senza righe.
+KT30 il kit riunioni vero, come KT22; gli esempi nei percorsi hanno la forma che lo script legge.
 
 --avvelena rompe le regole su una copia dello script: ogni veleno deve uscire "KTnn ROSSO".
 """
@@ -930,7 +935,154 @@ def kt28(b):
         "Domanda · MANCA", "Relazione · MANCA", "Descrizione del progetto · MANCA", "CONSEGNA"], r.stdout + r.stderr
 
 
-CASI = {f"KT{n:02}": globals()[f"kt{n:02}"] for n in range(1, 29)}
+PARLATO = [  # secondo, chi, che cosa
+    (5, "Marta Rossi", "Allora: partiamo dalla festa, ehm, dalla data."),
+    (62, "Luca", "Io direi il sei giugno, il cortile costa milleottocentocinquanta euro."),
+    (130, "Marta Rossi", "Allora: è deciso, il sei giugno. Magari facciamo anche la musica."),
+    (400, "Luca", "I preventivi li chiedo io entro venerdì, ci vediamo alle 15:30"),
+    (3700, "Ines", "Sull'ingresso però vediamo, qualcuno deve sentire il Comune.")]
+RESOCONTO = """# Festa
+
+Data: 14/01/2027
+**Presenti:** Marta Rossi, Luca e Ines (assente: Ugo)
+- Da: `FONTE`
+
+## Decisioni
+
+| Che cosa | Frase | Minuto |
+|---|---|---|
+| La festa è il 6 giugno e il cortile costa 1.850 euro | "è deciso, il 6 giugno" | 2:10 |
+
+## Cose da fare
+
+| Che cosa | Chi | Entro | Frase | Minuto |
+|---|---|---|---|---|
+| Chiedere i preventivi | Luca | venerdì 15/01/2027 | "I preventivi li chiedo io [...] ci vediamo alle 15:30" | 6:40 |
+| Sentire il Comune | Ugo (assente) | non detto (prima della festa) | "qualcuno deve sentire il comune" | 1:01:40 |
+
+## Punti aperti
+
+| Che cosa | Frase | Minuto |
+|---|---|---|
+| Se far pagare l'ingresso | "sull'ingresso però vediamo" | |
+
+## Votazioni
+
+| Che cosa | Favorevoli | Contrari | Astenuti | Votanti |
+|---|---|---|---|---|
+| Data | 612,50 | 80 | 41,30 | 733,80 |
+"""
+
+
+def kt29(b):
+    script = b.base / "resoconto.py"
+    script.write_bytes((RADICE / "kit/riunioni/scripts/resoconto.py").read_bytes())
+    spec = importlib.util.spec_from_file_location("resoconto_prova", script)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    for p, n in (("venti", 20), ("ventuno", 21), ("trentotto", 38), ("cento", 100), ("centotto", 108), ("duecentoquarantatre", 243),
+                 ("mille", 1000), ("milleottocentocinquanta", 1850), ("duemilacinquecento", 2500), ("centomila", 100000), ("zero", 0)):
+        assert m.in_cifre(p) == n, (p, m.in_cifre(p))
+    for p in ("centro", "seimilano", "ventilatore", "milano", "festa", "trentadieci"):
+        assert m.in_cifre(p) is None, p
+    assert m.parole("Costa 10 mila, anzi diecimila euro") == ["costa", "10000", "anzi", "10000", "euro"]
+
+    def ora(s):
+        return f"{s // 3600:02}:{s // 60 % 60:02}:{s % 60:02}"
+    forme = {
+        "a.vtt": "WEBVTT\n\n" + "".join(f"{i}\n{ora(s)}.000 --> {ora(s + 4)}.000\n<v {c}>{d}</v>\n\n" for i, (s, c, d) in enumerate(PARLATO, 1)),
+        "b.vtt": "WEBVTT\n\n" + "".join(f"{i}\n{ora(s)}.000 --> {ora(s + 4)}.000\n{c}: {d}\n\n" for i, (s, c, d) in enumerate(PARLATO, 1)),
+        "c.srt": "".join(f"{i}\r\n{ora(s)},000 --> {ora(s + 4)},000\r\n{c}: {d}\r\n\r\n" for i, (s, c, d) in enumerate(PARLATO, 1)),
+        "d.txt": "".join(f"[{ora(s)}] {c}: {d}\n" for s, c, d in PARLATO),
+        "e.txt": "".join(f"{c}  {m.orologio(s)}\n{d}\n\n" for s, c, d in PARLATO),
+        "f.md": "".join(f"**{c}** ({m.orologio(s)}): {d}\n" for s, c, d in PARLATO).replace("** (", " (").replace("):", "):**"),
+    }
+    scrivi(b.base, {f"r/{nome}": testo for nome, testo in forme.items()})
+    with zipfile.ZipFile(str(b.base / "r/g.docx"), "w") as z:
+        z.writestr("word/document.xml", "".join(f"<w:p><w:t>{c} </w:t><w:t>{m.orologio(s)}</w:t><w:br/><w:t>{d}</w:t></w:p>" for s, c, d in PARLATO))
+
+    def giro(testo):
+        return m.controlla(testo, b.base / "r")
+    for nome in (*forme, "g.docx"):
+        male, guarda, fine = giro(RESOCONTO.replace("FONTE", nome))
+        assert (male, guarda) == ([], []), (nome, male, guarda)
+        assert fine == ("RESOCONTO: decisioni 1, cose da fare 2, punti aperti 1, votazioni 1. Senza una persona 0, senza una data 1. "
+                        "Da correggere 0, da guardare 0."), fine
+        detto = m.Parlato(m.leggi(b.base / "r" / nome), ["Marta Rossi"])
+        assert detto.nomi == {"Marta Rossi", "Luca"} and "luca" not in detto.fila, (nome, detto.nomi)  # Ines parla una volta e non è detta
+        assert "allora partiamo" in detto.testo, "una parola comune coi due punti presa per un nome"
+    # Gli appunti non hanno né minuti né voci.
+    scrivi(b.base, {"r/appunti.txt": "\n".join(d for _, _, d in PARLATO)})
+    senza = re.sub(r"\| [\d:]+ \|(?=\n)", "| |", RESOCONTO.replace("FONTE", "appunti.txt"))
+    assert giro(senza)[:2] == ([], []), giro(senza)
+    assert giro(RESOCONTO.replace("FONTE", "appunti.txt"))[0][0] == "Decisioni 1 · MINUTO: lì la trascrizione non ha i minuti, lascia vuoto"
+    # Gli errori.
+    lungo = "".join(f"[{ora(500 + i)}] Luca: parola{i} altra{i}\n" for i in range(800))
+    scrivi(b.base, {"r/lunga.txt": forme["d.txt"].replace("[01:01:40]", lungo + "[01:01:40]")})
+    testa = RESOCONTO.split("## Decisioni")[0].replace("FONTE", "lunga.txt")
+    d, c = "\n## Decisioni\n\n| Che cosa | Frase | Minuto |\n|---|---|---|\n", "\n## Cose da fare\n\n| Che cosa | Chi | Entro | Frase | Minuto |\n|---|---|---|---|---|\n"
+    male, guarda, _ = giro(testa.replace(" e Ines", "") + d +
+                           '| La festa è il 7 giugno | "è deciso, il sette giugno" | |\n| | "è deciso" | alle due |\n'
+                           '| Musica, 300 euro | "Magari facciamo anche la musica" | 21:40 |\n' + c +
+                           '| Uno | Marta | giovedì 15/01/2027 | "I preventivi li chiedo io" | |\n'
+                           '| Due | Ugo | 13/01/2027 | "li chiedo io entro venerdì" | |\n| Tre | | presto | "qualcuno deve sentire" | |\n'
+                           '| Quattro | tutti | 31/02/2027 | "sentire [...] qualcuno deve" | |\n'
+                           "\n## Votazioni\n\n| Che cosa | Favorevoli | Contrari | Astenuti | Votanti |\n|---|---|---|---|---|\n"
+                           "| A | 12 | 3 | 1 | 15 |\n| B | tutti | | | 15 |\n")
+    assert male == [
+        "Decisioni 1 · FRASE: non è stata detta così: è deciso, il sette giugno", "Decisioni 2 · VUOTA: manca che cosa",
+        "Decisioni 2 · FRASE: servono almeno tre parole copiate da ciò che è stato detto",
+        'Decisioni 2 · MINUTO: non capisco "alle due": si scrive 12:40', "Decisioni 3 · MINUTO: la frase è a 2:10, non a 21:40",
+        "Cose da fare 1 · ENTRO: il 15/01/2027 è venerdì, non giovedì",
+        'Cose da fare 2 · CHI: Ugo non è fra i presenti: se non c\'era, scrivi "Ugo (assente)"',
+        "Cose da fare 2 · ENTRO: il 13/01/2027 viene prima della riunione",
+        'Cose da fare 3 · CHI: manca: scrivi il nome, o "non detto"',
+        'Cose da fare 3 · ENTRO: non capisco "presto": si scrive 15/01/2027, o "non detto"',
+        "Cose da fare 4 · FRASE: non è stata detta così: sentire [...] qualcuno deve",
+        'Cose da fare 4 · ENTRO: non capisco "31/02/2027": si scrive 15/01/2027, o "non detto"',
+        "Votazioni 1 · VOTI: 12 + 3 + 1 non fa 15", "Votazioni 2 · VOTI: servono quattro numeri, 0 compreso"], "\n".join(male)
+    assert guarda == [
+        "Decisioni 1 · NUMERO: 7 non è stato detto: è un errore, o un conto tuo da spiegare",
+        "Decisioni 3 · NUMERO: 300 non è stato detto: è un errore, o un conto tuo da spiegare",
+        'Decisioni 3 · FORSE: la frase dice "magari": è una decisione o un punto aperto?',
+        "Cose da fare 1 · CHI: la frase la dice Luca, nella tabella c'è Marta",
+        "Cose da fare 2 · CHI: la frase la dice Luca, nella tabella c'è Ugo",
+        "Cose da fare 2 · ENTRO: la frase dice venerdì, il 13/01/2027 è mercoledì",
+        "PEZZO SENZA RIGHE: da 6:40 a 1:01:40 non viene niente: rileggi lì"], "\n".join(guarda)
+    # Chi parla senza essere fra i presenti, e una voce senza nome, che non è un errore.
+    voci = testa.replace("lunga.txt", "h.txt") + d + '| Data | "è deciso, il sei giugno" | |\n'
+    scrivi(b.base, {"r/h.txt": forme["d.txt"].replace("Luca", "Piero")})
+    assert giro(voci)[1] == ["PRESENTI: Piero parla e non è fra i presenti"], giro(voci)
+    scrivi(b.base, {"r/h.txt": forme["d.txt"].replace("Luca", "Speaker 2")})
+    assert giro(voci)[:2] == ([], []), giro(voci)
+    # Il comando.
+    buono = RESOCONTO.replace("FONTE", "a.vtt")
+    scrivi(b.base, {"r/ok.md": buono, "r/male.md": buono.replace("733,80", "734"), "r/vuoto.md": "Data: 14/01/2027\n", "r/x.pdf": "%PDF",
+                    "r/pdf.md": buono.replace("a.vtt", "x.pdf"), "r/colonna.md": buono.replace("| Entro |", "| Quando |"),
+                    "r/larga.md": buono.replace("| Luca |", "| Luca | Ines |"), "r/senza.md": buono.replace("- Da: `a.vtt`", "")})
+    for a, codice in ((None, 2), ("manca.md", 2), ("vuoto.md", 2), ("pdf.md", 2), ("colonna.md", 2), ("larga.md", 2), ("senza.md", 2),
+                      ("male.md", 1), ("ok.md", 0)):
+        r = subprocess.run([sys.executable, str(script), *([str(b.base / "r" / a)] if a else [])], capture_output=True, text=True,
+                           encoding="utf-8", stdin=subprocess.DEVNULL)
+        assert r.returncode == codice, f"{a} esce {r.returncode}, non {codice}: {r.stdout}{r.stderr}"
+
+
+def kt30(b):
+    testo = kit_vero(b, "riunioni", ("trascrizione.md", "scripts/resoconto.py", *(f"flussi/{f}.md" for f in ("prima", "dopo", "verbale", "ritrovare"))),
+                     della_persona=("resoconto.md", "prima.md", "verbale.md"))
+    assert "Dal computer non esce niente" in testo, testo
+    dopo, voti = (re.sub(r"(?m)^ {3}", "", re.search(r"```markdown\n(.*?)```", (RADICE / "kit/riunioni/flussi" / f).read_text(encoding="utf-8"),
+                                                    re.S).group(1)) for f in ("dopo.md", "verbale.md"))
+    detto = "\n".join(f"[{t}] {c}: {d}" for t, c, d in (
+        ("12:40", "Marta Rossi", "allora è deciso, il sei giugno"), ("18:05", "Luca", "i preventivi li chiedo io entro venerdì prossimo"),
+        ("25:30", "Ines", "qualcuno deve sentire il Comune"), ("31:12", "Marta Rossi", "sull'ingresso vediamo quando sappiamo i costi")))
+    scrivi(b.base, {"e/resoconto.md": dopo + voti, "e/trascrizione.vtt": detto})
+    r = subprocess.run([sys.executable, str(RADICE / "kit/riunioni/scripts/resoconto.py"), str(b.base / "e/resoconto.md")],
+                       capture_output=True, text=True, encoding="utf-8", stdin=subprocess.DEVNULL)
+    assert r.returncode == 0 and r.stdout.endswith("Da correggere 0, da guardare 0.\n") and "votazioni 2" in r.stdout, r.stdout + r.stderr
+
+
+CASI = {f"KT{n:02}": globals()[f"kt{n:02}"] for n in range(1, 31)}
 VELENI = [
     ("KT01", 'if any(fnmatch.fnmatch(rel, f) for f in skill.get("fuori", ())):', "if False:"),
     ("KT01", 'if p.startswith(base + "/"):', "if p.startswith(base):"),
