@@ -407,6 +407,11 @@ def main() -> int:
         return avvelena(repo)
     with ThreadPoolExecutor(4) as gruppo:   # ogni caso ha la sua casa finta
         errori = [e for e in gruppo.map(lambda x: prova(x[0], x[1], repo), CASI) if e]
+    if args.baseline_ref:   # la controprova: senza bin/voce.py ogni caso è rosso
+        verdi = [c for c, _ in CASI if not any(e.startswith(c) for e in errori)]
+        assert not verdi, f"baseline non discriminante: verdi {verdi}"
+        print(f"BASELINE_DISCRIMINANTE={','.join(c for c, _ in CASI)}")
+        return 0
     for e in errori:
         print("KO", e)
     if errori:
