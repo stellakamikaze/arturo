@@ -177,6 +177,8 @@ installo?" Nella domanda di' in due righe cosa esce dal computer, con le parole 
   da solo: `python3 ~/.claude/bin/arturo kit installa ricerca`.
 - Se la persona ha un sito, un negozio o lavora sui siti degli altri, nomina il kit SEO e GEO, che dice perché un sito non si
   trova su Google: `python3 ~/.claude/bin/arturo kit installa seogeo`.
+- Se la persona cerca contributi o partecipa a gare, per sé, per un'associazione o per un'impresa, nomina il kit bandi, che
+  controlla la domanda prima dell'invio: `python3 ~/.claude/bin/arturo kit installa bandi`.
 
 ---
 
