@@ -1,0 +1,31 @@
+{
+  "nome": "bandi",
+  "titolo": "Kit bandi",
+  "serve": "a chi partecipa a un bando o a una gara: associazioni, imprese, professionisti, artisti, enti",
+  "ingresso": "bandi",
+  "esce": "le parole che Claude cerca vanno al motore di ricerca e ai portali dei bandi, che vedono la visita. I documenti della candidatura non vanno a nessun sito: li carichi e li invii tu.",
+  "skill": [],
+  "dentro": [
+    {
+      "nome": "il controllo della consegna",
+      "cosa": "prima dell'invio guarda se i file ci sono tutti, con il formato, il peso e la firma chiesti, se i testi stanno nei limiti e se i conti tornano",
+      "autore": "Arturo",
+      "licenza": "MIT",
+      "repository": "https://github.com/stellakamikaze/arturo"
+    },
+    {
+      "nome": "le regole comuni",
+      "cosa": "che cosa dicono la legge, ANAC e la Commissione europea su errori, scadenze, spese e uso dell'IA, con la pagina ufficiale e la data",
+      "autore": "Arturo",
+      "licenza": "MIT",
+      "repository": "https://github.com/stellakamikaze/arturo"
+    }
+  ],
+  "programmi": [
+    {
+      "nome": "pdfinfo",
+      "serve": "serve solo a contare le pagine dei PDF, che senza restano da contare a mano.",
+      "cerca": ["pdfinfo", "/opt/homebrew/bin/pdfinfo", "/usr/local/bin/pdfinfo"]
+    }
+  ]
+}
