@@ -13,6 +13,22 @@ modo di lavorare.
 
 ---
 
+## 2026-12-27 — Scrivi "installa il kit ricerca" e ogni fatto arriva con la frase della fonte, ricontrollata
+
+**Cosa cambia**: prima a una ricerca di Claude dovevi credere, o riaprire i link uno per uno. Col kit ricerca chiedi "è vero
+che…?", "fammi una ricerca su…", "quale stampante mi conviene?" o "in questi contratti quando si può disdire?". Arturo
+sceglie il percorso, risale a chi ha detto la cosa per primo e copia la frase che regge ogni fatto. Quando scrive un
+rapporto, uno script riapre le pagine citate e dice quali frasi non ci sono e quali numeri non tornano.
+
+**Il principio**: una fonte vale se la puoi aprire e ci trovi quello che ti è stato detto. "Non l'ho trovato" è una risposta.
+
+**A chi serve**: a chi studia, scrive, insegna o deve decidere qualcosa, e a chi ha una cartella di documenti da interrogare.
+
+**Da sapere**: non scarica niente. Quando cerchi, le parole vanno al motore di ricerca e ogni sito vede la visita a una sua
+pagina; i tuoi documenti non vanno a nessun sito. Il controllo trova una citazione inventata, non una vera usata male. Per
+le fonti in PDF serve il programma `pdftotext`. Fra i dati d'uso, se li hai accettati, si aggiunge il nome `ricerca`: i
+dettagli sono in `docs/privacy.md`.
+
 ## 2026-12-27 — Scrivi "installa il kit testi" e chiedi email, post, articoli e proposte con parole tue
 
 **Cosa cambia**: prima per un testo toccava a te dire a Claude da dove partire e che cosa controllare. Col kit testi chiedi

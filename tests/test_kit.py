@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""KT01-KT22: `arturo kit`, gruppi di skill che si installano insieme (26/12/2026, #7883).
+"""KT01-KT24: `arturo kit`, gruppi di skill che si installano insieme (26/12/2026, #7883).
 
 Le origini sono due repository git finti in una cartella temporanea: niente rete, niente Cestino vero, niente `claude`.
 
@@ -36,11 +36,17 @@ KT21 lo script del kit testi: una citazione cambiata, un numero e un nome che ne
 KT22 il kit testi vero si installa in una config vuota senza git e senza rete, coi flussi, le guide e la loro licenza, si toglie
      senza lasciare niente, e `mostra` dice di chi sono le guide. Ogni file che la guida e i flussi nominano c'è. Il nome delle
      guide sta negli elenchi dei dati d'uso, di /system-audit e della revisione.
+KT23 lo script del kit ricerca, con un sito finto: una frase cambiata, una cifra che la fonte non porta, una fonte che manca o
+     che nessuno cita, una pagina che non risponde, vuota o di una rete interna escono con la riga e il motivo. Grassetti,
+     entità, a capo, accenti, tagli "[...]", rinvii, file accanto al rapporto, separatori delle
+     migliaia e numeri in lettere no.
+KT24 il kit ricerca vero, come KT22; `mostra` dice che cosa esce dal computer.
 
 --avvelena rompe le regole su una copia dello script: ogni veleno deve uscire "KTnn ROSSO".
 """
 import contextlib
 import hashlib
+import http.server
 import importlib.util
 import io
 import json
@@ -50,6 +56,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import types
 import zipfile
 from concurrent.futures import ProcessPoolExecutor
@@ -579,34 +586,113 @@ def kt21(b):
         assert m.main([str(docx)]) == 2 and m.main([str(docx), str(b.base / "manca.txt")]) == 2
 
 
-def kt22(b):
-    vera = RADICE / "kit/testi"
-    shutil.copytree(str(vera), str(b.codice / "kit/testi"), ignore=shutil.ignore_patterns("__pycache__", ".DS_Store"))
+def kit_vero(b, nome, attesi):
+    """Il kit del repository in una config vuota, senza git e senza rete. Restituisce ciò che dice `mostra`."""
+    shutil.copytree(str(RADICE / "kit" / nome), str(b.codice / "kit" / nome),
+                    ignore=shutil.ignore_patterns("__pycache__", ".DS_Store"))
     b.m.git_c_e = lambda: False
     b.m.scarica = lambda *a: (_ for _ in ()).throw(AssertionError("scarica qualcosa"))
     shutil.rmtree(str(b.orsa))
     b.orsa.mkdir()
-    prima = b.foto()
-    testo = b.bene("mostra", "testi")
-    assert "Michele Dal Santo" in testo and "italian-master" in testo and "Non si scarica niente" in testo, testo
-    testo = b.bene("installa", "testi")
-    assert "Manca git" not in testo and "/testi" in testo, testo
-    file = {f"skills/testi/{p.relative_to(b.codice / 'kit/testi').as_posix()}" for p in (b.codice / "kit/testi").rglob("*") if p.is_file()}
+    prima, mostra = b.foto(), b.bene("mostra", nome)
+    testo = b.bene("installa", nome)
+    assert "Manca git" not in testo and f"/{nome}" in testo, testo
+    origine, guida = b.codice / "kit" / nome, b.orsa / "skills" / nome
+    file = {f"skills/{nome}/{p.relative_to(origine).as_posix()}" for p in origine.rglob("*") if p.is_file()}
     assert nuovi(b, prima) - {"data"} == file, sorted(nuovi(b, prima) ^ file)
-    assert {"skills/testi/generi/LICENSE", "skills/testi/generi/ORIGINE", "skills/testi/scripts/riscontro.py"} <= file
-    assert re.search(r"(?m)^commit [0-9a-f]{40}$", b.leggi("skills/testi/generi/ORIGINE")), "ORIGINE senza commit intero"
-    guida = b.orsa / "skills/testi"
-    for f in (guida / "SKILL.md", *(guida / "flussi").glob("*.md")):
-        for rel in re.findall(r"`((?:\.\./)?(?:generi|flussi)/[\w./-]+|[\w-]+\.md)`", f.read_text(encoding="utf-8")):
+    assert {f"skills/{nome}/{a}" for a in attesi} <= file, sorted(file)
+    for f in (*guida.glob("*.md"), *(guida / "flussi").glob("*.md")):
+        for rel in re.findall(r"`((?:\.\./)?(?:generi/|flussi/)?[\w-]+\.md)`", f.read_text(encoding="utf-8")):
             assert (f.parent / rel).is_file(), f"{f.name} nomina {rel}, che non c'è"
-    b.bene("togli", "testi")
-    assert not (b.orsa / "skills/testi").exists(), "togli lascia la cartella"
+    if (guida / "generi").exists():
+        assert re.search(r"(?m)^commit [0-9a-f]{40}$", b.leggi(f"skills/{nome}/generi/ORIGINE")), "ORIGINE senza commit intero"
+    b.bene("togli", nome)
+    assert not guida.exists(), "togli lascia la cartella"
+    return mostra
+
+
+def kt22(b):
+    testo = kit_vero(b, "testi", ("generi/LICENSE", "generi/ORIGINE", "scripts/riscontro.py"))
+    assert "Michele Dal Santo" in testo and "italian-master" in testo and "Non si scarica niente" in testo, testo
+    assert "Dal computer non esce niente" in testo, testo
     for k in (json.loads(f.read_text(encoding="utf-8")) for f in (RADICE / "kit").glob("*/kit.json")):
         for elenco in ("bin/telemetria.py", "server/logica.js", "bin/skill_sezioni.py", "skills/system-audit/audit.sh"):
             assert f'"{k["ingresso"]}"' in (RADICE / elenco).read_text(encoding="utf-8"), f"{k['ingresso']} manca in {elenco}"
 
 
-CASI = {f"KT{n:02}": globals()[f"kt{n:02}"] for n in range(1, 23)}
+class Sito(http.server.BaseHTTPRequestHandler):
+    LUNGA = "<p>Una riga qualunque per riempire la pagina.</p>" * 9
+    PAGINE = {"/buona": (200, "<html><script>var x = 'frase nello script qui'</script><p>I residenti <b>erano</b> 1,234 &egrave; "
+                              "certo.</p>\n<p>Poi si parte\ncon calma, e la citt\u00e0 cresce.</p>" + LUNGA),
+              "/vuota": (200, "<html><div id=app></div>"), "/no": (403, LUNGA), "/gira": (302, "/buona"),
+              "/casa": (302, "http://vietato.invalid/")}
+
+    def do_GET(self):
+        codice, corpo = self.PAGINE[self.path]
+        self.send_response(codice)
+        self.send_header("Location" if codice == 302 else "Content-Type", corpo if codice == 302 else "text/html")
+        self.end_headers()
+        if codice != 302:
+            self.wfile.write(corpo.encode("utf-8"))
+
+    def log_message(self, *a):
+        pass
+
+
+def kt23(b):
+    script = b.base / "fonti.py"
+    script.write_bytes((RADICE / "kit/ricerca/scripts/fonti.py").read_bytes())
+    spec = importlib.util.spec_from_file_location("fonti_prova", script)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    for u in ("http://127.0.0.1/", "http://192.168.1.1/", "http://[::1]:80/", "http://169.254.169.254/", "file:///etc/hosts"):
+        assert not m.pubblico(u), f"apre {u}"
+    assert m.pubblico("https://1.1.1.1/")
+    m.pubblico = lambda u: "vietato" not in u
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Sito)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    q = f"http://127.0.0.1:{server.server_port}"
+    scrivi(b.base, {"carte/nota (1).txt": "La disdetta va mandata entro trenta\ngiorni.", "finto.pdf": "%PDF-1.4 niente"})
+
+    def giro(testo):
+        return m.controlla(testo.replace("SITO", q), b.base)[0]
+    try:
+        buono = ("# Prova\n\n1. Al 3/11/2026 i residenti erano 1.234\n   in tutto [1]. Nel paese [2][3].\n\nLa carta 7 [altro](x) dice "
+                 "30 [3].\n\n## Fonti\n\n1. [Pagina](SITO/buona), ente, 2026: \"i residenti erano 1,234 è certo\"\n"
+                 "   - \"Poi si parte con calma [...] la citta cresce\"\n2. [Rinvio](SITO/gira), ente: \"I residenti erano\"\n"
+                 "3. [Nota 7](<carte/nota (1).txt>), pagina 1: \"va mandata entro trenta giorni\"\n")
+        assert giro(buono) == [], giro(buono)
+        righe = giro("Erano 1.235 [1]. Anni 40 [2, 3] e [9].\n\n**Fonti**\n\n"
+                     "1. [A](SITO/buona): \"i residenti sono 1,234\"\n   - \"frase nello script qui\"\n2. [B](SITO/vuota): \"una due tre\"\n"
+                     "3. [C](SITO/no): \"una due tre\"\n4. [D](SITO/casa): \"una due tre\"\n5. [E](manca.txt): \"una due tre\"\n"
+                     "6. Senza indirizzo: \"una due tre\"\n7. [G](carte/nota%20(1).txt): \"disdetta\"\n")
+        detto = "\n".join(righe)
+        for pezzo in ("riga 1 · NUMERO che la fonte 1 non porta nell'elenco: 1.235", "NUMERO che la fonte 2, 3 non porta nell'elenco: 40",
+                      "riga 1 · CITA la fonte 9", "fonte 1 · ESTRATTO che nella fonte non c'è: i residenti sono 1,234",
+                      "fonte 1 · ESTRATTO che nella fonte non c'è: frase nello script qui", "fonte 2 · NON APERTA: la pagina è quasi vuota",
+                      "fonte 3 · NON APERTA: il sito risponde 403", "fonte 4 · NON APERTA: non è un indirizzo pubblico",
+                      "fonte 5 · NON APERTA: il file non c'è", "fonte 6 · INCOMPLETA", "fonte 7 · INCOMPLETA", "fonte 7 · CITA"):
+            assert pezzo in detto, f"manca {pezzo!r} in:\n{detto}"
+        assert len(righe) == 15, detto  # le dodici qui sopra, più le fonti 4, 5 e 6 mai citate
+        m.shutil = types.SimpleNamespace(which=lambda _: None)
+        assert "manca pdftotext" in giro('Uno [1].\n\n## Fonti\n1. [P](finto.pdf): "una due tre"\n')[0]
+    finally:
+        server.shutdown()
+        server.server_close()
+    scrivi(b.base, {"r.md": buono.split("## Fonti")[0], "s.md": 'Entro trenta [1].\n\n## Fonti\n1. [N](<carte/nota (1).txt>): '
+                                                              '"entro trenta giorni"\n'})
+    for a, codice in (((), 2), (("manca.md",), 2), (("r.md",), 2), (("s.md",), 0)):
+        r = subprocess.run([sys.executable, str(script), *(str(b.base / x) for x in a)], capture_output=True, text=True,
+                           encoding="utf-8", stdin=subprocess.DEVNULL)
+        assert r.returncode == codice, f"{a} esce {r.returncode}, non {codice}: {r.stdout}{r.stderr}"
+
+
+def kt24(b):
+    testo = kit_vero(b, "ricerca", ("fonti.md", "scripts/fonti.py", *(f"flussi/{f}.md" for f in ("rapporto", "verifica", "scelta", "documenti"))))
+    assert "Cosa esce dal computer: le parole che Claude cerca" in testo and "non esce niente" not in testo, testo
+
+
+CASI = {f"KT{n:02}": globals()[f"kt{n:02}"] for n in range(1, 25)}
 VELENI = [
     ("KT01", 'if any(fnmatch.fnmatch(rel, f) for f in skill.get("fuori", ())):', "if False:"),
     ("KT01", 'if p.startswith(base + "/"):', "if p.startswith(base):"),
@@ -635,6 +721,7 @@ VELENI = [
     ("KT19", "print(avviso(orsa), end=\"\")", "pass"),
     ("KT22", 'if kit["skill"] and not git_c_e():', "if not git_c_e():"),
     ("KT22", 'for d in kit.get("dentro", ()):', "for d in ():"),
+    ("KT24", 'if kit.get("esce") else', "if False else"),
 ]
 
 
