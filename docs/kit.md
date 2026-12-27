@@ -1,8 +1,8 @@
 # I kit: skill che si installano insieme
 
 Un kit è un gruppo di skill che servono allo stesso lavoro, con una guida che le mette in fila. Lo installi con una frase,
-"installa il kit visivo", e dopo un sì trovi tutto pronto. Oggi ce ne sono sei: visivo, testi,
-ricerca, SEO e GEO, bandi, riunioni.
+"installa il kit visivo", e dopo un sì trovi tutto pronto. Oggi ce ne sono sette: visivo, testi,
+ricerca, SEO e GEO, bandi, riunioni, conti di progetto.
 
 ## Il kit visivo
 
@@ -114,6 +114,24 @@ avvocato o un notaio.
 Questo kit non scarica niente e non manda niente a nessun sito. Serve la trascrizione che fa il programma della chiamata, oppure
 i tuoi appunti. Se hai solo l'audio, il programma `whisper` lo trascrive sul tuo computer: non arriva col kit, e la prima volta
 scarica il suo modello.
+
+## Il kit conti di progetto
+
+Serve a chi tiene i soldi di un progetto, di un evento, di un lavoro in casa o di un'associazione. Si installa con "installa il kit
+conti". Poi chiedi con parole tue ("fammi il budget della festa", "controlla le spese con le fatture", "quanto ci resta?",
+"dobbiamo consegnare il rendiconto") oppure scrivi `/conti`.
+
+| Pezzo | A cosa serve | Autore | Licenza |
+|---|---|---|---|
+| `/conti` | capisce che cosa ti serve e segue uno di quattro percorsi: fare un budget, mettere in ordine spese e fatture, dire a che punto sono i soldi, preparare un consuntivo o un rendiconto | Arturo | MIT |
+| il controllo dei conti | confronta le spese col budget e con i documenti: somme sbagliate, doppioni, fatture che mancano o che nessuno ha registrato, scadenze passate, voci oltre il previsto | Arturo | MIT |
+| la lettura delle fatture | ricava una riga da ogni fattura elettronica, anche firmata, e legge i fogli di Excel | Arturo | MIT |
+
+Il tuo foglio non si tocca: il lavoro si fa su file accanto, che si aprono anche con Excel. Il controllo non sa se una spesa è ammessa da
+un bando o deducibile dalle tasse, e il kit non sostituisce un commercialista. Pagare e inviare restano a te.
+
+Questo kit non scarica niente e non manda niente a nessun sito. Per cercare il totale dentro le fatture in PDF serve il programma
+`pdftotext`: senza, quelle si guardano a mano.
 
 ## I comandi
 

@@ -95,7 +95,7 @@ L'intervista comincia da queste quattro, uguali per tutti: che lavoro fai, per c
 **Lavori che tornano:** il consuntivo che mette insieme fogli di calcolo, fatture e software di contabilità, e i solleciti ai fornitori.
 
 **Cosa può fare Arturo:**
-- Claude confronta il foglio delle spese con le fatture della cartella e segna le voci che non tornano (oggi);
+- Claude confronta il foglio delle spese con le fatture della cartella e segna le voci che non tornano; con il kit conti uno script legge le fatture elettroniche, trova i doppioni e dice quanto resta: scrivi "installa il kit conti" (oggi);
 - un contributo o una gara, dal bando letto per intero alla domanda controllata prima dell'invio: scrivi "installa il kit bandi" (oggi);
 - se glielo chiedi, ne fa una pagina in cui il cliente cambia le voci di spesa e vede subito cosa succede al totale, al posto del foglio di calcolo (oggi). Quando il foglio delle spese, in .csv o .tsv, cambia con un ritmo, o il budget torna in chat per più di un mese, Arturo ti propone da solo questo simulatore di spesa (Scoperta);
 - se tieni i solleciti in un foglio che Claude aggiorna ogni settimana, Arturo ti propone la routine che prepara le bozze, e l'invio resta tuo (Scoperta).
