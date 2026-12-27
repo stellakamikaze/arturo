@@ -13,6 +13,22 @@ modo di lavorare.
 
 ---
 
+## 2026-12-27 — Scrivi "installa il kit bandi" e chiedi se puoi partecipare, e se è tutto pronto per l'invio
+
+**Cosa cambia**: prima un bando di quaranta pagine lo leggevi da solo, e l'errore lo scoprivi dopo la scadenza. Col kit bandi
+chiedi "ci sono contributi per…?", "possiamo partecipare a questo bando?", "scriviamo la domanda" o "è tutto pronto?". Arturo
+legge tutti i documenti e porta ogni requisito con la frase e la pagina, poi ti dice se conviene. Prima dell'invio un programma
+guarda se manca un file, se una firma digitale non c'è, se un testo è troppo lungo e se i conti non tornano.
+
+**Il principio**: comanda il documento di quel bando, non il riassunto trovato su un sito.
+
+**A chi serve**: ad associazioni, imprese, professionisti, artisti ed enti che chiedono un contributo o partecipano a una gara.
+
+**Da sapere**: se il bando chiede di dichiarare l'uso dell'IA, e la domanda la scrivi con Claude, la risposta è sì: il kit ti
+aiuta a dirlo con le parole giuste. Il programma vede che una firma c'è, non se è valida. Non scarica niente, e i documenti
+della candidatura non vanno a nessun sito. Per leggere i PDF servono i programmi `pdfinfo` e `pdftotext`. Firmare, pagare e
+inviare restano a te. Fra i dati d'uso, se li hai accettati, si aggiunge il nome `bandi`: i dettagli sono in `docs/privacy.md`.
+
 ## 2026-12-27 — Scrivi "installa il kit seogeo" e chiedi perché il tuo sito non si trova su Google
 
 **Cosa cambia**: prima, per sapere perché un sito non compare, serviva qualcuno del mestiere. Col kit SEO e GEO chiedi "il mio

@@ -17,8 +17,8 @@ artificiale" non si può più scegliere: dillo alla persona appena il bando ne p
    ricostruiscilo con la persona e scrivi che è una ricostruzione. Chiedi anche che cosa ha fatto fuori da qui: traduttori,
    immagini, altri assistenti, consulenti che li usano.
 3. **Scrivi la bozza** con le parole del modulo. Dove il modulo chiede il sistema e le parti, metti nomi e titoli precisi, per
-   esempio "Claude, di Anthropic: prima stesura dei paragrafi 2 e 4, riletti e corretti da chi firma". La revisione la dichiara chi l'ha
-   fatta: se nessuno ha riletto, si rilegge adesso.
+   esempio "Claude, di Anthropic: prima stesura dei paragrafi 2 e 4, riletti e corretti da chi firma". La revisione la dichiara
+   chi l'ha fatta: se nessuno ha riletto, si rilegge adesso.
 4. **L'uso dopo la vittoria.** Molti moduli chiedono anche se l'IA servirà nel lavoro. È una decisione della persona, e la vincola.
 5. **Controlla che regga.** Dichiarare di rispettare le norme sui dati vuol dire che nei testi dati all'IA non sono finiti dati
    personali senza un motivo. Se è successo, dillo alla persona prima che firmi.
@@ -31,8 +31,8 @@ artificiale" non si può più scegliere: dillo alla persona appena il bando ne p
   dichiarazioni nella domanda: se l'IA è servita per scrivere l'offerta tecnica, e se servirà nel lavoro. Per i servizi
   intellettuali resi da un professionista si indicano anche quali sistemi e quali parti dell'offerta. Sotto soglia decide il
   disciplinare di quella gara.
-- **Bandi europei di ricerca, Horizon Europe.** L'IA si può usare. Chi partecipa risponde di tutto il testo, dichiara quali strumenti ha
-  usato e come, controlla le citazioni una per una.
+- **Bandi europei di ricerca, Horizon Europe.** L'IA si può usare. Chi partecipa risponde di tutto il testo, dichiara quali
+  strumenti ha usato e come, controlla le citazioni una per una.
 - **Professionisti.** La legge italiana vuole che il cliente sappia, in parole chiare, quali sistemi di IA usa il professionista.
 - **Fondazioni, Regioni, premi.** Ognuno decide per sé. Cerca ogni volta, anche se l'anno scorso non c'era niente.
 

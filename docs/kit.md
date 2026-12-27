@@ -1,8 +1,8 @@
 # I kit: skill che si installano insieme
 
 Un kit è un gruppo di skill che servono allo stesso lavoro, con una guida che le mette in fila. Lo installi con una frase,
-"installa il kit visivo", e dopo un sì trovi tutto pronto. Oggi ce ne sono quattro: visivo, testi,
-ricerca, SEO e GEO.
+"installa il kit visivo", e dopo un sì trovi tutto pronto. Oggi ce ne sono cinque: visivo, testi,
+ricerca, SEO e GEO, bandi.
 
 ## Il kit visivo
 
@@ -75,6 +75,26 @@ arriva con JavaScript. Se un sito respinge i programmi, la sonda lo dice e la pa
 
 Questo kit non scarica niente. Ogni sito controllato vede la visita alle sue pagine, e le parole cercate vanno al motore di
 ricerca. I dati che scarichi da Search Console, il servizio gratuito di Google per chi ha un sito, non vanno a nessun sito.
+
+## Il kit bandi
+
+Serve a chi partecipa a un bando o a una gara: associazioni, imprese, professionisti, artisti, enti. Si installa con
+"installa il kit bandi". Poi chiedi con parole tue ("ci sono contributi per rifare la sede?", "possiamo partecipare a questo
+bando?", "dobbiamo dire che abbiamo usato l'IA?", "è tutto pronto per l'invio?") oppure scrivi `/bandi`.
+
+| Pezzo | A cosa serve | Autore | Licenza |
+|---|---|---|---|
+| `/bandi` | capisce che cosa ti serve e segue uno di cinque percorsi: trovare un bando, decidere se partecipare, scrivere, dichiarare l'uso dell'IA, consegnare | Arturo | MIT |
+| il controllo della consegna | prima dell'invio guarda se i file ci sono tutti, con il formato, il peso, le pagine e la firma chiesti, se i testi stanno nei limiti e se i conti tornano | Arturo | MIT |
+| le regole comuni | che cosa dicono la legge, ANAC (l'autorità che vigila sugli appalti) e la Commissione europea, con la pagina ufficiale e la data | Arturo | MIT |
+
+Comanda sempre il documento di quel bando: le regole comuni dicono che cosa cercarci dentro. Il controllo vede che una firma
+digitale c'è, non se è valida o di chi è. Il kit non sostituisce un avvocato o un commercialista. Firmare, pagare e inviare
+restano a te.
+
+Questo kit non scarica niente. Le parole cercate vanno al motore di ricerca e ai portali dei bandi, che vedono la visita; i
+documenti della candidatura non vanno a nessun sito. Per contare le pagine e leggere i PDF servono i programmi `pdfinfo` e
+`pdftotext`, che si installano insieme: senza, quei controlli restano da fare a mano.
 
 ## I comandi
 

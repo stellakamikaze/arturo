@@ -31,7 +31,7 @@ Se non è chiaro quale delle due è, lo dice il documento: dillo tu alla persona
 | controllare tutto e inviare | `flussi/consegnare.md` |
 
 La richiesta di solito basta per scegliere: parti, senza chiedere conferma. Se la persona ha un bando in mano e chiede di
-scrivere, passa prima da `decidere.md`: la scheda che nasce lì serve a tutti gli altri percorsi. Se c'è già, rileggila.
+scrivere, passa prima da `flussi/decidere.md`: la scheda che nasce lì serve a tutti gli altri percorsi. Se c'è già, rileggila.
 
 ## La cartella del bando
 

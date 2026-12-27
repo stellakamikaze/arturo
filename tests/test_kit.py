@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""KT01-KT26: `arturo kit`, gruppi di skill che si installano insieme (26/12/2026, #7883).
+"""KT01-KT28: `arturo kit`, gruppi di skill che si installano insieme (26/12/2026, #7883).
 
 Le origini sono due repository git finti in una cartella temporanea: niente rete, niente Cestino vero, niente `claude`.
 
@@ -45,6 +45,12 @@ KT25 la sonda del kit seogeo, con un sito finto: noindex, canonical altrove, tit
      che risponde 200, un rinvio verso una rete interna escono con la riga giusta. Un sito sano non dà righe, un'anteprima
      locale non sbaglia per il dominio, un sito che respinge i programmi è NON LETTA e non un difetto.
 KT26 il kit seogeo vero, come KT22; `mostra` dice che cosa esce e di chi sono le guide, con licenza e commit d'origine.
+KT27 lo script del kit bandi: una consegna in regola non dà righe, anche firmata a blocchi, in base64 o due volte. Escono con la
+     riga giusta un file che manca, vuoto, di un altro formato, troppo pesante, senza firma o con la firma e senza documento, uno
+     che la tabella non nomina, un testo lungo, un totale sbagliato di un centesimo, una quota oltre il massimo, un segnaposto,
+     una casella che non si capisce, una scadenza passata o senza ora. Senza pdfinfo e pdftotext dice che cosa resta a mano.
+KT28 il kit bandi vero, come KT22; `mostra` dice che i documenti non vanno a nessun sito. La tabella scritta come esempio nel
+     percorso è quella che lo script legge.
 
 --avvelena rompe le regole su una copia dello script: ogni veleno deve uscire "KTnn ROSSO".
 """
@@ -63,7 +69,9 @@ import tempfile
 import threading
 import types
 import zipfile
+from base64 import encodebytes
 from concurrent.futures import ProcessPoolExecutor
+from datetime import datetime
 from pathlib import Path
 
 RADICE = Path(__file__).resolve().parents[1]
@@ -590,8 +598,10 @@ def kt21(b):
         assert m.main([str(docx)]) == 2 and m.main([str(docx), str(b.base / "manca.txt")]) == 2
 
 
-def kit_vero(b, nome, attesi):
-    """Il kit del repository in una config vuota, senza git e senza rete. Restituisce ciò che dice `mostra`."""
+def kit_vero(b, nome, attesi, della_persona=()):
+    """Il kit del repository in una config vuota, senza git e senza rete. Restituisce ciò che dice `mostra`.
+
+    `della_persona`: i file che la guida nomina e che nascono nella cartella di chi la usa."""
     shutil.copytree(str(RADICE / "kit" / nome), str(b.codice / "kit" / nome),
                     ignore=shutil.ignore_patterns("__pycache__", ".DS_Store"))
     b.m.git_c_e = lambda: False
@@ -607,7 +617,7 @@ def kit_vero(b, nome, attesi):
     assert {f"skills/{nome}/{a}" for a in attesi} <= file, sorted(file)
     for f in (*guida.glob("*.md"), *(guida / "flussi").glob("*.md")):
         for rel in re.findall(r"`((?:\.\./)?(?:generi/|flussi/)?[\w-]+\.md)`", f.read_text(encoding="utf-8")):
-            assert (f.parent / rel).is_file(), f"{f.name} nomina {rel}, che non c'è"
+            assert rel in della_persona or (f.parent / rel).is_file(), f"{f.name} nomina {rel}, che non c'è"
     for origine_ in guida.rglob("ORIGINE"):
         assert re.search(r"(?m)^commit [0-9a-f]{40}$", origine_.read_text(encoding="utf-8")), "ORIGINE senza commit intero"
         assert (origine_.parent / "LICENSE").is_file(), "ORIGINE senza LICENSE accanto"
@@ -783,7 +793,144 @@ def kt26(b):
     assert "Corey Haines" in testo and "Cosa esce dal computer: le parole che Claude cerca" in testo, testo
 
 
-CASI = {f"KT{n:02}": globals()[f"kt{n:02}"] for n in range(1, 27)}
+def der(tag, *pezzi, aperto=False):
+    """Un elemento ASN.1; `aperto` lascia la lunghezza non detta, come fanno molti programmi di firma."""
+    corpo = b"".join(pezzi)
+    if aperto:
+        return bytes([tag, 0x80]) + corpo + b"\0\0"
+    n = len(corpo)
+    lungo = bytes([n]) if n < 128 else bytes([0x82]) + n.to_bytes(2, "big")
+    return bytes([tag]) + lungo + corpo
+
+
+def p7m(dentro, a_blocchi=False):
+    """Una busta PKCS7 finta: la forma è quella vera, la firma no. `dentro` None è una firma staccata dal documento."""
+    dati, firmati = bytes.fromhex("06092a864886f70d010701"), bytes.fromhex("06092a864886f70d010702")
+    if a_blocchi:
+        testo = der(0x24, *(der(0x04, dentro[i:i + 50]) for i in range(0, len(dentro), 50)), aperto=True)
+    else:
+        testo = der(0x04, dentro or b"")
+    contenuto = der(0x30, dati, *([] if dentro is None else [der(0xa0, testo, aperto=a_blocchi)]), aperto=a_blocchi)
+    return der(0x30, firmati, der(0xa0, der(0x30, der(0x02, b"\1"), der(0x31, der(0x30, dati)), contenuto, der(0x31, b"firma"),
+                                          aperto=a_blocchi), aperto=a_blocchi), aperto=a_blocchi)
+
+
+def kt27(b):
+    script = b.base / "consegna.py"
+    script.write_bytes((RADICE / "kit/bandi/scripts/consegna.py").read_bytes())
+    spec = importlib.util.spec_from_file_location("consegna_prova", script)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    pdf = b"%PDF-1.4 una relazione [DA CHIEDERE] " + b"x" * 200
+    for busta in (p7m(pdf), p7m(pdf, True), encodebytes(p7m(pdf)), b"-----BEGIN PKCS7-----\n" + encodebytes(p7m(pdf))
+                  + b"-----END PKCS7-----\n", p7m(p7m(pdf, True))):
+        assert m.aperto("r.pdf.p7m.p7m" if busta == p7m(p7m(pdf, True)) else "r.pdf.p7m", busta) == ("dentro.pdf", pdf), busta[:40]
+    assert m.busta(p7m(None)) == b"" and m.busta(pdf) is None and m.busta(p7m(pdf)[:90]) is None and m.busta(b"\x30") is None
+    # I due programmi che leggono i PDF, finti: tre pagine, e il testo è il contenuto del file.
+    m.programma = lambda nome: nome
+    m.pagine = lambda dati: 3
+    vero = m.testo_di
+    m.testo_di = lambda nome, dati: dati.decode("latin-1") if nome.endswith(".pdf") else vero(nome, dati)
+    firmato = b"%PDF-1.7 /ByteRange [0 840 960 240] fine"
+    with zipfile.ZipFile(str(b.base / "modulo.docx"), "w") as z:
+        z.writestr("word/document.xml", "<w:p><w:t>Sede: [DA </w:t><w:t>CHIEDERE: via]</w:t></w:p>")
+    modulo = (b.base / "modulo.docx").read_bytes()
+
+    def giro(righe, file, adesso=datetime(2027, 1, 10, 9, 0)):
+        shutil.rmtree(str(b.base / "c"), ignore_errors=True)
+        for nome, dati in file.items():
+            (b.base / "c" / nome).parent.mkdir(parents=True, exist_ok=True)
+            (b.base / "c" / nome).write_bytes(dati)
+        return m.controlla(righe, b.base / "c", adesso)
+    testa = {"File": "| Che cosa | File | Formati | Firma | Peso massimo | Pagine massime |\n|---|---|---|---|---|---|\n",
+             "Testi": "| Campo | File | Caratteri massimi | Spazi |\n|---|---|---|---|\n",
+             "Budget": "| Voce | Importo |\n|:---|---:|\n",
+             "Limiti": "| Che cosa | Quanto | Su quanto | Massimo |\n|---|---|---|---|\n"}
+
+    def scritto(scadenza="Scadenza: 15/01/2027 12:00", **tabelle):
+        return scadenza + "\n" + "".join(f"\n## {t}\n\n{testa[t]}{righe}" for t, righe in tabelle.items())
+    buono = scritto(
+        "**Scadenza:** 15/01/2027, ore 12.00",
+        File="| Domanda | consegna/domanda.pdf.p7m | p7m | sì | 10 MB | 3 |\n| Piano | `consegna/piano.pdf` | pdf | Sì | 1 KB | |\n"
+             "| Foto | [foto](<consegna/la foto.jpg>) | JPG, png | no | | |\n",
+        Testi="| Titolo | testi/t.txt | 7 | sì |\n| Corto | testi/t.txt | 6 caratteri | no |\n| Parole | testi/t.txt | 2 parole | |\n"
+              "| A capo | testi/righe.txt | 3 | sì |\n",
+        Budget="| Personale | € 12.000,00 |\n| Materiali | 3500 |\n| **Totale** | 15.500,00 |\n",
+        Limiti="| Contributo | 12.400,00 | 15.500,00 | 80% |\n| Tetto | 12.400 | | 12.400,00 |\n| Libero | 1 | | |\n")
+    sani = {"consegna/domanda.pdf.p7m": p7m(b"%PDF-1.4 tutto scritto", True), "consegna/piano.pdf": firmato,
+            "consegna/la foto.jpg": b"\xff\xd8", "consegna/.DS_Store": b"x", "testi/t.txt": "\ufeffcittà è\r\n".encode("utf-8"),
+            "testi/righe.txt": b"a\r\nb"}
+    assert giro(buono, sani) == ([], "Restano 5 giorni."), giro(buono, sani)
+    righe, resta = giro(scritto(
+        File="| Uno | consegna/no.pdf | | | | |\n| Due | consegna/vuoto.pdf | | | | |\n| Tre | consegna/a.pdf | p7m | sì | 0,2 KB | 2 |\n"
+             "| Quattro | consegna/b.pdf.p7m | | sì | | |\n| Cinque | consegna/c.pdf.p7m | | sì | | |\n"
+             "| Sei | consegna/modulo.docx | docx | sì | dieci mega | 4 |\n| Sette | | | | | |\n| Otto | consegna/a.pdf | | a mano | 5 | |\n",
+        Testi="| Titolo | testi/t.txt | 6 | sì |\n| Parole | testi/t.txt | 1 parole | |\n| Righe | testi/t.txt | 9 | forse |\n",
+        Budget="| Personale | 12.000,00 |\n| Materiali | 3.500,01 |\n| Totale | 15.500,00 |\n",
+        Limiti="| Contributo | 12.400,01 | 15.500,00 | 80% |\n| Tetto | 100 | | 99,99 |\n| Inglese | 12,400.00 | | 1 |\n"),
+        dict(sani, **{"consegna/vuoto.pdf": b"\n", "consegna/a.pdf": pdf, "consegna/b.pdf.p7m": pdf, "consegna/c.pdf.p7m": p7m(None),
+                      "consegna/modulo.docx": modulo}))
+    assert righe == [
+        "Uno · MANCA: consegna/no.pdf", "Due · MANCA: consegna/vuoto.pdf è vuoto", "Tre · SEGNAPOSTO: [DA CHIEDERE",
+        "Tre · FORMATO: consegna/a.pdf è .pdf, il bando vuole p7m", "Tre · PESO: consegna/a.pdf pesa 0,24 KB, il massimo è 0,2 KB",
+        "Tre · FIRMA: in consegna/a.pdf non c'è una firma digitale", "Tre · PAGINE: consegna/a.pdf ne ha 3, il massimo è 2",
+        "Quattro · FORMATO: consegna/b.pdf.p7m finisce in .p7m ma dentro non c'è una firma digitale",
+        "Cinque · FIRMA: in consegna/c.pdf.p7m c'è la firma ma non il documento: va firmato di nuovo, col documento dentro",
+        "Sei · SEGNAPOSTO: [DA CHIEDERE: via", 'Sei · TABELLA: non capisco il limite "dieci mega"',
+        "Sei · FIRMA: in consegna/modulo.docx non c'è una firma digitale",
+        "Sei · A MANO: le pagine di consegna/modulo.docx vanno contate, massimo 4: non è un PDF",
+        "Sette · MANCA: nella tabella non c'è il nome del file", 'Otto · TABELLA: nel peso "5" manca l\'unità: MB o KB',
+        'Otto · A MANO: la firma "a mano" si guarda aprendo consegna/a.pdf',
+        "Titolo · LUNGO: testi/t.txt ha 7 caratteri con gli spazi, il massimo è 6: ne avanzano 1",
+        "Parole · LUNGO: testi/t.txt ha 2 parole, il massimo è 1 parole: ne avanzano 1",
+        'Righe · TABELLA: nella colonna Spazi va sì o no, non "forse"',
+        "IN PIÙ: consegna/domanda.pdf.p7m non è nella tabella", "IN PIÙ: consegna/la foto.jpg non è nella tabella",
+        "IN PIÙ: consegna/piano.pdf non è nella tabella",
+        "Budget · BUDGET: le voci fanno 15.500,01, il Totale dice 15.500,00: la differenza è 0,01",
+        "Contributo · LIMITE: 12.400,01 supera il massimo, 80% di 15.500,00: si arriva a 12.400,00",
+        "Tetto · LIMITE: 100 supera il massimo, 99,99: si arriva a 99,99",
+        'Inglese · TABELLA: non capisco l\'importo "12,400.00": si scrive 12.000,00'], "\n".join(righe)
+    # Il tempo, e i totali che non si possono sommare.
+    voci = "| A | 10 |\n| Totale | 10 |\n"
+    for scadenza, adesso, riga, detto in (
+            ("Scadenza: 15/01/2027 12:00", datetime(2027, 1, 15, 12, 0), "SCADENZA: passata, era il 15/01/2027 alle 12:00", ""),
+            ("Scadenza: 15/01/2027", datetime(2027, 1, 10), "SCADENZA: manca l'ora, cercala nel bando", "Restano 5 giorni."),
+            ("Scadenza: 15/01/2027 ore 24:00", datetime(2027, 1, 15, 0, 0), "", "Restano 24 ore"),
+            ("Scadenza: 31/02/2027 12:00", datetime(2027, 1, 1), "SCADENZA: non capisco 31/02/2027 12:00", ""),
+            ("Niente", datetime(2027, 1, 1), "SCADENZA: manca la riga", "")):
+        righe, resta = giro(scritto(scadenza, Budget=voci), {"x": b"x"}, adesso)
+        assert len(righe) == bool(riga) and (not riga or righe[0].startswith(riga)) and resta.startswith(detto), (scadenza, righe, resta)
+        assert resta.endswith("Tabelle che non ci sono: File, Testi, Limiti."), resta
+    assert "senza subtotali: ne vedo 2" in giro(scritto(Budget="| Subtotale | 10 |\n" + voci), {"x": b"x"})[0][0]
+    # Senza i programmi per i PDF.
+    m.programma, m.testo_di = (lambda nome: ""), vero
+    righe = giro(buono, sani)[0]
+    assert righe == ["Domanda · A MANO: le pagine di consegna/domanda.pdf.p7m vanno contate, massimo 3: su questo computer manca pdfinfo",
+                     "A MANO: cerca [DA CHIEDERE in Domanda, Piano: su questo computer manca pdftotext"], righe
+    # Il comando.
+    scrivi(b.base / "d", {"ok.md": scritto("Scadenza: 01/01/2999 12:00", Budget=voci), "male.md": scritto(Budget=voci.replace("A | 10", "A | 9")),
+                          "niente.md": "Scadenza: 01/01/2999 12:00\n", "storta.md": scritto(Budget=voci).replace("Importo", "Euro"),
+                          "larga.md": scritto(Budget=voci.replace("A | 10", "A | B | 10"))})
+    for a, codice in (((), 2), (("manca.md",), 2), (("niente.md",), 2), (("storta.md",), 2), (("larga.md",), 2), (("male.md",), 1), (("ok.md",), 0)):
+        r = subprocess.run([sys.executable, str(script), *(str(b.base / "d" / x) for x in a)], capture_output=True, text=True,
+                           encoding="utf-8", stdin=subprocess.DEVNULL)
+        assert r.returncode == codice, f"{a} esce {r.returncode}, non {codice}: {r.stdout}{r.stderr}"
+
+
+def kt28(b):
+    testo = kit_vero(b, "bandi", ("regole.md", "scripts/consegna.py",
+                                 *(f"flussi/{f}.md" for f in ("trovare", "decidere", "scrivere", "dichiarare-ia", "consegnare"))),
+                     della_persona=("scheda.md", "consegna.md"))
+    assert "I documenti della candidatura non vanno a nessun sito" in testo and "non esce niente" not in testo, testo
+    esempio = re.search(r"```markdown\n(.*?)```", (RADICE / "kit/bandi/flussi/consegnare.md").read_text(encoding="utf-8"), re.S).group(1)
+    scrivi(b.base, {"e/consegna.md": re.sub(r"(?m)^ {3}", "", esempio).replace("15/01/2027", "15/01/2999")})
+    r = subprocess.run([sys.executable, str(RADICE / "kit/bandi/scripts/consegna.py"), str(b.base / "e/consegna.md")],
+                       capture_output=True, text=True, encoding="utf-8", stdin=subprocess.DEVNULL)
+    assert [x.split(": ")[0] for x in r.stdout.splitlines()] == [
+        "Domanda · MANCA", "Relazione · MANCA", "Descrizione del progetto · MANCA", "CONSEGNA"], r.stdout + r.stderr
+
+
+CASI = {f"KT{n:02}": globals()[f"kt{n:02}"] for n in range(1, 29)}
 VELENI = [
     ("KT01", 'if any(fnmatch.fnmatch(rel, f) for f in skill.get("fuori", ())):', "if False:"),
     ("KT01", 'if p.startswith(base + "/"):', "if p.startswith(base):"),

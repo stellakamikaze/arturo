@@ -24,7 +24,7 @@
   "programmi": [
     {
       "nome": "pdfinfo",
-      "serve": "serve solo a contare le pagine dei PDF, che senza restano da contare a mano.",
+      "serve": "serve a contare le pagine dei PDF e, con pdftotext che arriva insieme, a cercarci le parti rimaste da scrivere: senza, si guarda a mano.",
       "cerca": ["pdfinfo", "/opt/homebrew/bin/pdfinfo", "/usr/local/bin/pdfinfo"]
     }
   ]

@@ -5,7 +5,8 @@ L'ultimo giorno serve per gli imprevisti. Il piano è inviare almeno due giorni 
 1. **Riapri la pagina ufficiale.** Una proroga, una rettifica o un modello nuovo cambiano la consegna. Scrivi che l'hai guardata, e
    quando.
 2. **Scrivi `consegna.md`** accanto alla cartella `consegna/`, dalla scheda: ogni file, ogni testo da incollare in un modulo, ogni
-   limite di spesa. Una casella che il bando non fissa resta vuota. La forma è questa:
+   limite di spesa. Una casella che il bando non fissa resta vuota. Se il bando conta le parole, scrivi `300 parole`; se il
+   massimo è una cifra e non una quota, scrivila senza `%` e lascia vuoto "Su quanto". La forma è questa:
 
    ```markdown
    Scadenza: 15/01/2027 12:00
@@ -45,8 +46,8 @@ L'ultimo giorno serve per gli imprevisti. Il piano è inviare almeno due giorni 
    ```
 
    Dice che cosa manca, che cosa supera un limite, quale firma non c'è, quale conto non torna, e quanto tempo resta. Correggi e
-   rilancia finché esce pulito. Lo script vede che una firma c'è, non se è valida, né di chi è: quello si guarda con un programma
-   di verifica (`../regole.md`).
+   rilancia finché esce pulito. Una riga `A MANO` resta: guardala tu e di' alla persona che cosa hai visto. Lo script vede che
+   una firma c'è, non se è valida, né di chi è: quello si guarda con un programma di verifica (`../regole.md`).
 4. **Ciò che lo script non vede.** Apri ogni file di `consegna/` e guardalo: è la versione giusta, si legge, ha la data e il nome
    del bando, non ha commenti, revisioni aperte, `[DA CHIEDERE]` o il nome di un altro bando. In una gara cerca i prezzi fuori
    dall'offerta economica. I dati della persona sono gli stessi in ogni documento.

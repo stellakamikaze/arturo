@@ -31,7 +31,7 @@ Chi valuta legge molte domande in poco tempo, con una griglia di punti accanto. 
   documenti amministrativi fa escludere. Cerca importi, ribassi e tariffe nel testo tecnico prima di chiudere.
 - **Le caratteristiche minime del capitolato si rispettano tutte.** Un miglioramento si aggiunge, non sostituisce.
 - **Ciò che offri diventa un obbligo.** Fai l'elenco degli impegni presi e mostralo alla persona: li firma lei.
-- **Un errore nell'offerta tecnica o economica non si ripara dopo** come un documento amministrativo (`regole.md`).
+- **Un errore nell'offerta tecnica o economica non si ripara dopo** come un documento amministrativo (`../regole.md`).
 - Se nell'offerta c'è un segreto tecnico o commerciale, l'oscuramento si chiede consegnando insieme la versione coperta e i motivi.
 
 ## Solo per un progetto con partner
