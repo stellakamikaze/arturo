@@ -89,14 +89,15 @@ Cerca la voce in quest'ordine, e usa tutto quello che trovi, con il primo che vi
    `CLAUDE_CONFIG_DIR` è impostata (`echo "$CLAUDE_CONFIG_DIR"`), la radice è quella e non `~/.claude`.
    Il modello sta in `references/voce-modello.md`. Ha quattro parti: `## I miei testi` (campioni), `## Le mie
    regole` (per esempio "uso le lineette", "mai il punto esclamativo"), `## Per tipo di testo` (email,
-   CV e lettere, post, documenti) e `## Le mie correzioni` (un prima e un dopo per ogni correzione). Un
-   file nato prima di `/voce` può avere solo tre parti. Leggilo per intero ogni volta.
+   CV e lettere, post, documenti) e `## Le mie correzioni` (quelle della prova di `/voce`: le correzioni di dopo le tiene
+   `arturo voce`, qui sotto). Un file nato prima di `/voce` può avere solo tre parti. Leggilo per intero ogni volta.
 3. **La sezione "Come scrivo" del suo `~/.claude/CLAUDE.md`**: solo i tre tratti e l'esempio. Le righe
    su lingua, tono e lunghezza delle risposte in chat dicono come risponde Claude, non la sua voce.
 4. **Il tipo di testo.** Un testo tecnico, legale o di consultazione resta piano. Una proposta può
    essere entusiasta, una richiesta cortese, un reclamo furioso.
 
-Poi lancia `python3 ~/.claude/bin/arturo voce leggi TIPO` (email, post, cv, documento, altro): stampa le correzioni
+Poi lancia `python3 ~/.claude/bin/arturo voce leggi TIPO`. TIPO è `email`, `post` (anche un articolo), `cv` (anche una
+lettera), `documento` (anche una proposta, un'offerta o una relazione) o `altro`. Stampa le correzioni
 recenti della persona sullo stesso tipo di testo, anche quando il file della voce manca. Valgono per situazioni simili a
 quella in cui sono nate, non per ogni testo.
 

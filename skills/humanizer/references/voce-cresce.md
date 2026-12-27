@@ -30,7 +30,8 @@ di Arturo non lo tocca mai.
 
 ## I comandi
 
-TIPO è `email`, `post`, `cv`, `documento` o `altro`. La correzione si passa da stdin, una per volta e solo la frase
+TIPO è `email`, `post`, `cv`, `documento` o `altro`: quale testo va in quale tipo lo dice `../SKILL.md`, "La voce". La
+correzione si passa da stdin, una per volta e solo la frase
 cambiata: le virgolette e gli apostrofi della persona arrivano come sono.
 
 ```bash
