@@ -1,7 +1,8 @@
 # I kit: skill che si installano insieme
 
 Un kit è un gruppo di skill che servono allo stesso lavoro, con una guida che le mette in fila. Lo installi con una frase,
-"installa il kit visivo", e dopo un sì trovi tutto pronto. Oggi ce ne sono tre: visivo, testi e ricerca.
+"installa il kit visivo", e dopo un sì trovi tutto pronto. Oggi ce ne sono quattro: visivo, testi,
+ricerca, SEO e GEO.
 
 ## Il kit visivo
 
@@ -56,6 +57,24 @@ una citazione inventata, non una citazione vera usata male: quella la vede chi l
 Questo kit non scarica niente. Quando cerchi, le parole vanno al motore di ricerca e ogni sito vede la visita a una sua pagina;
 i tuoi documenti non vanno a nessun sito. Per controllare le fonti in PDF serve il programma `pdftotext`: senza, quelle
 restano da guardare a mano.
+
+## Il kit SEO e GEO
+
+Serve a chi ha un sito, o lavora su quello di altri, e vuole farsi trovare su Google e nelle risposte delle IA. Si installa con
+"installa il kit seogeo". Poi chiedi con parole tue ("perché il mio sito non si trova?", "conviene fare una pagina sul
+restauro delle sedie?", "le visite sono calate, che cosa è successo?", "ChatGPT ci nomina?") oppure scrivi `/seogeo`.
+
+| Pezzo | A cosa serve | Autore | Licenza |
+|---|---|---|---|
+| `/seogeo` | capisce che cosa ti serve e segue uno di cinque percorsi: che cosa non va, una pagina per la ricerca, un calo, farsi trovare in zona, farsi citare dalle IA | Arturo | MIT |
+| la sonda | legge il sito come lo riceve un motore di ricerca e dice che cosa gli impedisce di comparire, con la prova | Arturo | MIT |
+| la guida tecnica e quella sulle IA | che cosa vuol dire ogni problema e come si corregge; in parte riscritte in italiano da [marketingskills](https://github.com/coreyhaines31/marketingskills) | Corey Haines e Arturo | MIT |
+
+Nessuno può garantire una posizione su Google, e questo kit non lo fa. La sonda non misura la velocità e non vede il testo che
+arriva con JavaScript. Se un sito respinge i programmi, la sonda lo dice e la pagina si guarda nel browser.
+
+Questo kit non scarica niente. Ogni sito controllato vede la visita alle sue pagine, e le parole cercate vanno al motore di
+ricerca. I dati che scarichi da Search Console, il servizio gratuito di Google per chi ha un sito, non vanno a nessun sito.
 
 ## I comandi
 
