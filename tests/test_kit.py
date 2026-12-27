@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""KT01-KT20: `arturo kit`, gruppi di skill che si installano insieme (26/12/2026, #7883).
+"""KT01-KT22: `arturo kit`, gruppi di skill che si installano insieme (26/12/2026, #7883).
 
 Le origini sono due repository git finti in una cartella temporanea: niente rete, niente Cestino vero, niente `claude`.
 
@@ -31,6 +31,11 @@ KT19 il pacchetto del plugin porta i kit e il comando li trova lì; l'avvio chie
      comando `avviso` stampa la riga di KT17. Il metodo dice cosa fare a "installa il kit visivo".
 KT20 una skill presa da un pacchetto zip: arriva la sua cartella con la licenza, senza i file esclusi. Un'impronta diversa, un
      percorso che esce dalla cartella, un file che non è uno zip o senza licenza: niente installato, col nome della skill.
+KT21 lo script del kit testi: una citazione cambiata, un numero e un nome che nei materiali non ci sono escono con la riga; il
+     taglio "[...]", le esitazioni, gli a capo dei sottotitoli, 1.850,00 e 1850 e le maiuscole di cortesia no.
+KT22 il kit testi vero si installa in una config vuota senza git e senza rete, coi flussi, le guide e la loro licenza, si toglie
+     senza lasciare niente, e `mostra` dice di chi sono le guide. Ogni file che la guida e i flussi nominano c'è. Il nome delle
+     guide sta negli elenchi dei dati d'uso, di /system-audit e della revisione.
 
 --avvelena rompe le regole su una copia dello script: ogni veleno deve uscire "KTnn ROSSO".
 """
@@ -541,7 +546,67 @@ def kt20(b):
     assert b.foto() == prima, f"restano {diff(prima, b.foto())}"
 
 
-CASI = {f"KT{n:02}": globals()[f"kt{n:02}"] for n in range(1, 21)}
+def kt21(b):
+    script = b.base / "riscontro.py"
+    script.write_bytes((RADICE / "kit/testi/scripts/riscontro.py").read_bytes())
+    vtt = ("WEBVTT\n\n1\n00:00:01.000 --> 00:00:04.000\n<v Elena Ferri>Abbiamo ehm aperto nel 2019 con\n\n2\n"
+           "00:00:04.000 --> 00:00:09.000\n<v Elena Ferri>due due persone, e adesso siamo dodici.</v>\n\n3\n"
+           "00:00:10.000 --> 00:00:12.000\n<v Elena Ferri>La fattura era di 1850 euro, alle 10:30, a Rovigo.</v>\n")
+
+    def giro(testo, codice):
+        scrivi(b.base, {"testo.md": testo, "fonte.vtt": vtt})
+        r = subprocess.run([sys.executable, str(script), str(b.base / "testo.md"), str(b.base / "fonte.vtt")],
+                           capture_output=True, text=True, encoding="utf-8", stdin=subprocess.DEVNULL)
+        assert r.returncode == codice, f"esce {r.returncode}, non {codice}: {r.stdout}{r.stderr}"
+        return r.stdout
+    giro('# Il negozio\n\n1. Oggi Elena Ferri racconta: "Abbiamo aperto nel 2019 con due persone [...] siamo dodici".\n\n'
+         '«La fattura era di 1.850,00 euro» [del fornitore], dice. Sono in 12, e alle 10.30 aprono. Scrivo a Lei da Rovigo.\n', 0)
+    testo = giro('Elena Ferri dice: "Abbiamo aperto nel 2018 con due persone".\n\nIl socio Bruno ha 40 clienti, e "va bene".\n'
+                 '“Siamo dodici, e adesso con due persone”.\n', 1)
+    righe = [r.split(": ")[0] for r in testo.splitlines()[:-1]]
+    assert righe == ["riga 1 · CITAZIONE non trovata parola per parola", "riga 1 · NUMERO non trovato nei materiali",
+                     "riga 3 · NOME non trovato nei materiali", "riga 3 · NUMERO non trovato nei materiali",
+                     "riga 4 · CITAZIONE non trovata parola per parola"], testo
+    assert "Bruno" in testo and "2018" in testo and "40" in testo, testo
+    docx = b.base / "fonte.docx"
+    with zipfile.ZipFile(str(docx), "w") as z:
+        z.writestr("word/document.xml", "<w:document><w:p><w:t>Pi&#249; di </w:t><w:t>quaranta soci</w:t></w:p></w:document>")
+    spec = importlib.util.spec_from_file_location("riscontro_prova", script)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    assert m.manca('"più di quaranta soci"', [m.leggi(docx)]) == [], m.leggi(docx)
+    with contextlib.redirect_stderr(io.StringIO()):
+        assert m.main([str(docx)]) == 2 and m.main([str(docx), str(b.base / "manca.txt")]) == 2
+
+
+def kt22(b):
+    vera = RADICE / "kit/testi"
+    shutil.copytree(str(vera), str(b.codice / "kit/testi"), ignore=shutil.ignore_patterns("__pycache__", ".DS_Store"))
+    b.m.git_c_e = lambda: False
+    b.m.scarica = lambda *a: (_ for _ in ()).throw(AssertionError("scarica qualcosa"))
+    shutil.rmtree(str(b.orsa))
+    b.orsa.mkdir()
+    prima = b.foto()
+    testo = b.bene("mostra", "testi")
+    assert "Michele Dal Santo" in testo and "italian-master" in testo and "Non si scarica niente" in testo, testo
+    testo = b.bene("installa", "testi")
+    assert "Manca git" not in testo and "/testi" in testo, testo
+    file = {f"skills/testi/{p.relative_to(b.codice / 'kit/testi').as_posix()}" for p in (b.codice / "kit/testi").rglob("*") if p.is_file()}
+    assert nuovi(b, prima) - {"data"} == file, sorted(nuovi(b, prima) ^ file)
+    assert {"skills/testi/generi/LICENSE", "skills/testi/generi/ORIGINE", "skills/testi/scripts/riscontro.py"} <= file
+    assert re.search(r"(?m)^commit [0-9a-f]{40}$", b.leggi("skills/testi/generi/ORIGINE")), "ORIGINE senza commit intero"
+    guida = b.orsa / "skills/testi"
+    for f in (guida / "SKILL.md", *(guida / "flussi").glob("*.md")):
+        for rel in re.findall(r"`((?:\.\./)?(?:generi|flussi)/[\w./-]+|[\w-]+\.md)`", f.read_text(encoding="utf-8")):
+            assert (f.parent / rel).is_file(), f"{f.name} nomina {rel}, che non c'è"
+    b.bene("togli", "testi")
+    assert not (b.orsa / "skills/testi").exists(), "togli lascia la cartella"
+    for k in (json.loads(f.read_text(encoding="utf-8")) for f in (RADICE / "kit").glob("*/kit.json")):
+        for elenco in ("bin/telemetria.py", "server/logica.js", "bin/skill_sezioni.py", "skills/system-audit/audit.sh"):
+            assert f'"{k["ingresso"]}"' in (RADICE / elenco).read_text(encoding="utf-8"), f"{k['ingresso']} manca in {elenco}"
+
+
+CASI = {f"KT{n:02}": globals()[f"kt{n:02}"] for n in range(1, 23)}
 VELENI = [
     ("KT01", 'if any(fnmatch.fnmatch(rel, f) for f in skill.get("fuori", ())):', "if False:"),
     ("KT01", 'if p.startswith(base + "/"):', "if p.startswith(base):"),
@@ -568,6 +633,8 @@ VELENI = [
     ("KT20", 'if hashlib.sha256(r.stdout).hexdigest() != archivio["impronta"]:', "if False:"),
     ("KT20", 'if any(p in ("", ".", "..") for p in rel.split("/")) or', "if"),
     ("KT19", "print(avviso(orsa), end=\"\")", "pass"),
+    ("KT22", 'if kit["skill"] and not git_c_e():', "if not git_c_e():"),
+    ("KT22", 'for d in kit.get("dentro", ()):', "for d in ():"),
 ]
 
 

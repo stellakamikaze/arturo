@@ -171,6 +171,8 @@ installo?" Nella domanda di' in due righe cosa esce dal computer, con le parole 
 - Poi spiega: "È installato. Riapri Claude Code e chiedi quello che ti serve, per esempio: mi serve una pagina per la festa
   del condominio. Oppure scrivi `/visivo`." Dettagli: `~/.claude/docs/kit.md`.
 - Con un no, o se la persona non fa cose da guardare, salta la fase: più tardi basta scrivere "installa il kit visivo".
+- Se la persona scrive per lavoro (email, post, articoli, proposte), nella stessa domanda nomina anche il kit testi: non
+  scarica niente e usa la sua voce. Solo dopo il sì: `python3 ~/.claude/bin/arturo kit installa testi`.
 
 ---
 

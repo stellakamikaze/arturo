@@ -1,0 +1,23 @@
+{
+  "nome": "testi",
+  "titolo": "Kit testi",
+  "serve": "a chi scrive email, post, articoli, proposte e pezzi da una registrazione",
+  "ingresso": "testi",
+  "skill": [],
+  "dentro": [
+    {
+      "nome": "sette guide per tipo di testo",
+      "cosa": "lettere formali, newsletter, titoli, schede di prodotto, racconti e descrizioni, attacchi e chiusure, testi che convincono",
+      "autore": "Michele Dal Santo",
+      "licenza": "MIT",
+      "repository": "https://github.com/micheledalsanto/italian-master"
+    },
+    {
+      "nome": "il controllo sui materiali",
+      "cosa": "trova nel testo le citazioni, i numeri e i nomi che nei tuoi materiali non ci sono",
+      "autore": "Arturo",
+      "licenza": "MIT",
+      "repository": "https://github.com/stellakamikaze/arturo"
+    }
+  ]
+}
