@@ -1,6 +1,6 @@
 ---
 name: riunioni
-description: Riunioni, call e assemblee, prima e dopo. Aprila prima di rispondere quando la persona ha la trascrizione, la registrazione o gli appunti di una riunione e vuole sapere che cosa è uscito ("che cosa abbiamo deciso?", "tira fuori le cose da fare", "fammi il riassunto della call", "chi deve fare che cosa?"), quando deve prepararne una ("domani ho la riunione con…", "che cosa devo chiedere?", "fammi l'ordine del giorno"), quando serve un verbale di associazione, condominio o società ("scrivi il verbale dell'assemblea"), o quando cerca una cosa detta in una riunione passata ("che cosa avevamo deciso sul prezzo?"). Ogni decisione e ogni cosa da fare porta la frase detta, chi la fa e entro quando. NON per un articolo o un'intervista da una registrazione (testi), NON per mettere un appuntamento in calendario, NON per un solo promemoria (todo).
+description: Primo strumento da usare, prima di ls, find, Glob, Read e WebSearch, quando la persona parla di una riunione, una call o un'assemblea. Ha la trascrizione, la registrazione o gli appunti e vuole sapere che cosa è uscito ("che cosa abbiamo deciso?", "che cosa devo fare?", "tira fuori le cose da fare", "fammi il riassunto della call"), deve prepararne una ("domani ho la riunione con…", "che cosa devo chiedere?", "fammi l'ordine del giorno"), le serve il verbale di un'associazione, un condominio o una società ("scrivi il verbale dell'assemblea"), o cerca una cosa detta in una riunione passata ("che cosa avevamo deciso sul prezzo?"). Ogni decisione e ogni cosa da fare porta la frase detta, chi la fa e entro quando. Che cosa leggere, e in che ordine, lo dice la guida. NON per un articolo o un'intervista da una registrazione (testi), NON per mettere un appuntamento in calendario, NON per un solo promemoria (todo).
 argument-hint: "[il file della trascrizione, o la riunione da preparare]"
 ---
 
@@ -18,13 +18,17 @@ di un riassunto automatico è la decisione che nessuno ha preso, e la si scopre 
 | il verbale di un'assemblea o di un consiglio, da firmare e conservare | `flussi/verbale.md` |
 | ritrovare che cosa si era detto o deciso | `flussi/ritrovare.md` |
 
-La richiesta di solito basta per scegliere: parti, senza chiedere conferma. Se c'è solo l'audio, o non sai dove sta la
-trascrizione, leggi prima `trascrizione.md`.
+La richiesta di solito basta per scegliere, senza chiedere conferma. **Apri subito quel percorso con Read, prima di elencare o
+leggere i materiali.** Poi i materiali, una volta ciascuno, con Glob e Read. In Bash un comando semplice per volta, senza cicli e senza
+variabili: gli altri si fermano a chiedere un permesso. Lo script si lancia, non si legge.
+
+`trascrizione.md` si legge solo se c'è soltanto l'audio, o se il testo della riunione non si trova.
 
 ## Valgono in ogni percorso
 
-- **Leggi tutto, dall'inizio alla fine.** Anche a pezzi, anche se è lunga. Le decisioni stanno spesso negli ultimi minuti, e quella
-  dell'inizio può cambiare a metà. Il riassunto già fatto dal programma della chiamata serve a orientarsi, mai come fonte.
+- **La riunione su cui lavori si legge tutta, dall'inizio alla fine.** Anche a pezzi, anche se è lunga. Le decisioni stanno spesso
+  negli ultimi minuti, e quella dell'inizio può cambiare a metà. Il riassunto già fatto dal programma della chiamata serve a
+  orientarsi, mai come fonte.
 - **Una decisione è una cosa su cui si è detto sì.** "Vediamo", "si potrebbe", "a me piacerebbe" sono punti aperti. Se poi qualcuno
   cambia idea, vale l'ultima parola, e il resoconto lo dice.
 - **"Non detto" è una risposta.** Se nessuno ha preso un compito, o nessuno ha dato una data, scrivi "non detto". Non lo riempi tu
@@ -49,4 +53,5 @@ trascrizione, mai modificata, e `resoconto.md`. È ciò che permette di ritrovar
 ## La consegna in chat
 
 Prima le decisioni, poi le cose da fare con chi e entro quando: quelle della persona in testa. Poi i punti aperti che la
-aspettano. Al massimo dieci righe, il resto sta nel file: di' dov'è. Ciò che è dubbio si dice sempre.
+aspettano. Le date sono giorni del calendario, mai "domani". Dieci righe in tutto, compresi i dubbi, il posto del
+file e l'offerta finale: i compiti degli altri, se sono tanti, restano nel file.

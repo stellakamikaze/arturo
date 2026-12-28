@@ -1,10 +1,10 @@
 # Schema, grafico o figura
 
 1. **Una frase**: cosa deve capire chi guarda. Se la frase ha due idee, i disegni sono due.
-2. **La forma viene dal contenuto.** Passi, tempo, gerarchia, confronto, relazioni, numeri: skill `diagram-design`. Lo
-   stesso per una cosa che funziona a passi, come una caldaia, perché servono frecce e nomi. La skill `anatomy` disegna
-   un oggetto in tre dimensioni, senza scritte né frecce: usala quando basta vederlo. Le due skill arrivano col kit: se
-   non compaiono, chiudere e riaprire Claude Code, o `arturo aggiunte accendi grafica`.
+2. **La forma viene dal contenuto.** Per passi, tempo, gerarchia, confronto, relazioni e numeri chiama `diagram-design` col tool
+   Skill, prima di scrivere il file. Lo stesso per una cosa che funziona a passi, come una caldaia, perché servono frecce e nomi. La
+   skill `anatomy` disegna un oggetto in tre dimensioni, senza scritte né frecce: usala quando basta vederlo. Le due skill arrivano
+   col kit: se non compaiono, chiudere e riaprire Claude Code, o `arturo aggiunte accendi grafica`.
 3. **I fatti.** Se spieghi come funziona una cosa vera (un impianto, una legge, una macchina), controlla i passaggi su una
    fonte prima di disegnare. Uno schema bello e sbagliato è peggio di niente. I numeri di un grafico li dà la persona o una
    fonte citata.

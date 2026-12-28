@@ -16,8 +16,8 @@ Letto il 27/12/2026. Riapri la pagina se il caso è delicato: gli articoli cambi
 | Associazione del Terzo settore | serve un libro delle adunanze e delle deliberazioni delle assemblee (art. 15 del Codice del Terzo settore) | `https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legislativo:2017-07-03;117~art15` |
 | Società per azioni | firme di presidente e segretario, o notaio; data; chi ha votato a favore, contro o si è astenuto; per l'assemblea straordinaria serve il notaio (art. 2375) | `https://www.brocardi.it/codice-civile/libro-quinto/titolo-v/capo-v/sezione-vi/art2375.html` |
 
-Per un altro caso, come una srl, una cooperativa o un consiglio di istituto, cerca la regola e cita la pagina che hai aperto. Una modifica dello
-statuto, una lite o una somma importante vogliono un professionista: prepara la domanda precisa da fargli.
+Per un altro caso, come una srl, una cooperativa o un consiglio di istituto, cerca la regola e cita la pagina che hai aperto. Una
+modifica dello statuto, una lite o una somma importante vogliono un professionista: prepara la domanda precisa da fargli.
 
 ## I passi
 
@@ -25,8 +25,9 @@ statuto, una lite o una somma importante vogliono un professionista: prepara la 
    ordine del giorno copiato dalla convocazione, presidente, segretario, presenti e deleghe. Ciò che manca lo chiedi: `[DA CHIEDERE: …]`.
 2. **Il numero legale.** Quanti sono, su quanti, e la soglia con l'articolo dello statuto o della legge. In condominio contano le
    teste e i millesimi. Se non torna, fermati e dillo: è la prima cosa che si contesta.
-3. **Prima il resoconto, sempre.** Fai `resoconto.md` come in `dopo.md`, anche da appunti di dieci righe: tiene le frasi, e ti dice se
-   una delibera è stata presa davvero. Aggiungi i voti e lancia lo script, che controlla anche la somma:
+3. **Prima il resoconto, sempre.** Fai `resoconto.md` nella forma di `dopo.md`, anche da appunti di dieci righe: tiene le frasi, e ti
+   dice se una delibera è stata presa davvero. In `Da:` va il percorso degli appunti originali, visto da `resoconto.md`: non copiarli.
+   Aggiungi i voti e lancia lo script, che controlla anche la somma:
 
    ```markdown
    ## Votazioni
@@ -37,15 +38,19 @@ statuto, una lite o una somma importante vogliono un professionista: prepara la 
    | Bilancio 2026, millesimi | 612,50 | 80 | 41,30 | 733,80 |
    ```
 
-   Un "siamo tutti d'accordo" non è un conteggio: chiedi i numeri e, dove servono, i nomi di chi ha votato contro o si è astenuto.
-4. **Scrivi `verbale.md`.** Un punto dell'ordine del giorno per volta: che cosa si è discusso in due o tre righe, la proposta messa ai voti con
-   le sue parole, il voto, "l'assemblea approva" o "non approva". Terza persona, passato o presente ma uno solo, nessun aggettivo e
-   nessun giudizio. Le dichiarazioni entrano se chi le ha fatte ha chiesto di metterle a verbale. Una cosa votata fuori dall'ordine del
-   giorno si segna alla persona: può non essere valida.
+   I decimali valgono solo in una riga che ha "millesimi" o "quote" in Che cosa. Un "siamo tutti d'accordo" non è un conteggio: chiedi i
+   numeri e, dove servono, i nomi di chi ha votato contro o si è astenuto. Finché mancano, il verbale riporta le parole degli appunti e
+   l'esito resta `[DA CONFERMARE]`: non scrivere "approva".
+4. **Scrivi `verbale.md`.** Un punto dell'ordine del giorno per volta: che cosa si è discusso in due o tre righe, la proposta messa ai
+   voti con le sue parole, il voto, "l'assemblea approva" o "non approva". Terza persona, passato o presente ma uno solo, nessun
+   aggettivo e nessun giudizio. Le dichiarazioni entrano se chi le ha fatte ha chiesto di metterle a verbale. Una cosa votata fuori
+   dall'ordine del giorno si segna alla persona: può non essere valida.
 5. **La chiusura**: ora, "letto e approvato" solo se è stato letto davvero, spazio per le firme, elenco degli allegati.
-6. **La rilettura.** Voti, nomi, importi e date uguali fra verbale e resoconto. Le frasi e i minuti restano nel resoconto. Finché non è
-   firmato, in testa c'è scritto "Bozza".
+6. **La rilettura, dopo l'ultima modifica.** Lo script guarda solo il resoconto, il verbale lo confronti tu: punto per punto, voti,
+   nomi, importi e date uguali fra i due. Se cambi il resoconto rilancia lo script, se cambi il verbale rifai il confronto. Le frasi e
+   i minuti restano nel resoconto. Finché non è firmato, in testa c'è scritto "Bozza".
 7. **Che cosa resta a loro**: leggerlo, correggerlo, firmarlo, metterlo nel registro, mandarlo a chi deve averlo. Di' in una riga a chi e
    entro quando, se lo statuto o la legge lo dicono.
 
-Finito quando: ogni punto dell'ordine del giorno ha un esito, i voti tornano, e ciò che manca è una domanda e non un'ipotesi.
+Finito quando: ogni punto dell'ordine del giorno ha un esito, anche "da confermare", i voti tornano, e ciò che manca è una domanda e
+non un'ipotesi.

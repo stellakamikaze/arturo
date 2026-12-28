@@ -1,6 +1,6 @@
 ---
 name: testi
-description: La porta d'ingresso per un testo da mandare o da pubblicare - un'email o una lettera, un post, un articolo o una newsletter, una proposta o una candidatura, un pezzo che nasce da una registrazione. Sceglie il percorso, raccoglie i fatti, scrive con la voce di chi firma e controlla citazioni, numeri e nomi sui materiali. Usa quando la persona dice "scrivimi un'email a…", "come rispondo a…", "mi serve un post su…", "prepara la proposta per…", "scrivi la lettera di presentazione", "dalla trascrizione fai un articolo". NON per ripulire un testo già scritto (skill humanizer), NON per istruzioni e manuali (skill italiano-semplificato), NON per presentazioni a slide.
+description: Primo strumento da usare, prima di ls, find, Glob, Read e WebSearch, quando c'è da scrivere un testo da mandare o da pubblicare. Un'email, una lettera, una risposta o un sollecito ("scrivimi un'email a…", "come rispondo a…", "non hanno ancora pagato"), un post, un articolo o una newsletter ("mi serve un post su…"), una proposta o una candidatura ("prepara la proposta per…", "scrivi la lettera di presentazione"), un pezzo da una registrazione o da un'intervista ("dall'intervista fai un articolo"). Sceglie il percorso, chiama humanizer per la voce di chi firma e controlla citazioni, numeri e nomi sui materiali. Che cosa leggere, e in che ordine, lo dice la guida. NON per ripulire un testo già scritto (skill humanizer), NON per istruzioni e manuali (skill italiano-semplificato), NON per presentazioni a slide.
 argument-hint: "[cosa devi scrivere, e per chi]"
 ---
 
@@ -20,13 +20,18 @@ Porti una persona dalla richiesta a un testo che può firmare. Tu scegli il perc
 | sistemare un testo che c'è già | la skill `humanizer`, senza passare da qui |
 | istruzioni, un manuale, un messaggio d'errore | la skill `italiano-semplificato`, senza passare da qui |
 
-La richiesta di solito basta per scegliere: parti, senza chiedere conferma. Senza una richiesta, chiedi in una frase che
+La richiesta di solito basta per scegliere, senza chiedere conferma. **Apri subito quel percorso con Read, prima di elencare o leggere
+i materiali e gli esempi.** Poi i materiali, una volta ciascuno, con Glob e Read. In Bash un comando semplice per volta, senza cicli e
+senza variabili: gli altri si fermano a chiedere un permesso. Lo script si lancia, non si legge.
+
+Senza una richiesta, chiedi in una frase che
 cosa deve scrivere e per chi.
 
 ## Valgono in ogni percorso
 
-- **Prima carica la skill `humanizer`** e segui "Quando il testo lo scrivi tu". Se la voce della persona manca, lì c'è la
-  sola domanda da fare. Le regole delle risposte in chat, come le frasi corte, qui non valgono.
+- **Dopo il percorso chiama `humanizer` col tool Skill**, senza cercarne i file, e segui "Quando il testo lo scrivi tu". Se la
+  persona ha dato testi suoi per questo lavoro, la voce è quella: leggili e non cercare altri campioni. Se la voce manca del tutto, lì
+  c'è la sola domanda da fare. Le regole delle risposte in chat, come le frasi corte, qui non valgono.
 - **Prima i fatti, poi le frasi.** Elenca per te che cosa sai e da dove viene. Un nome, una data, una cifra, un motivo o una
   promessa li dà la persona, o un suo file. Dove manca un dato lascia un segno, "[data da scrivere]", e alla fine elenca i
   segni. Un motivo verosimile che nessuno ha detto è un'invenzione come le altre.
@@ -39,10 +44,10 @@ cosa deve scrivere e per chi.
 
 ## Le guide in `generi/`
 
-Sono di Michele Dal Santo (progetto italian-master, licenza MIT), copiate come sono. Aprine una sola, quella che il
-percorso nomina. Nominano altri file e uno script che qui non ci sono, e una "configurazione" dell'utente: salta quei
-rimandi, il tono lo decide la voce della persona. Le virgolette dei loro esempi non sono una regola: valgono quelle della
-persona, e senza una sua scelta quelle dritte.
+Sono di Michele Dal Santo (progetto italian-master, licenza MIT), copiate come sono. Apri solo quella del tipo di testo che scrivi, e
+delle altre le sole sezioni che il percorso nomina. Nominano altri file e uno script che qui non ci sono, e una "configurazione"
+dell'utente: salta quei rimandi, il tono lo decide la voce della persona. Le virgolette dei loro esempi non sono una regola: valgono
+quelle della persona, e senza una sua scelta quelle dritte.
 
 ## Il controllo sui materiali
 
@@ -53,8 +58,10 @@ python3 <cartella di questa skill>/scripts/riscontro.py TESTO MATERIALE [MATERIA
 ```
 
 Elenca le citazioni che nei materiali non ci sono parola per parola, i numeri e i nomi che non trova. Guarda ogni riga: è un
-errore, oppure un fatto detto dalla persona in chat o un conto fatto da te. Un errore si corregge e si rilancia. Lo script
-non capisce il senso: una citazione giusta attribuita alla persona sbagliata la vedi solo tu.
+errore, oppure un fatto detto dalla persona in chat, un conto fatto da te, o un numero che nel materiale è scritto in lettere
+("novantotto"). Lo script non capisce il senso: una citazione giusta attribuita alla persona sbagliata, o un "gli" al posto di "le", li
+vedi solo tu. **Ogni errore si corregge nel file, anche quelli che trovi rileggendo**: non si passa alla persona. Dopo l'ultima modifica
+rilancia lo script, e consegna quel testo.
 
 ## La consegna
 
