@@ -18,7 +18,7 @@ Una riga per ogni cosa da guardare:
 - NON APERTA la pagina non risponde, è vuota o vuole il browser: il motivo è sulla riga
 - ESTRATTO   la frase nella fonte non c'è. Non contano maiuscole, accenti, spazi e punteggiatura; i numeri devono essere quelli
 - NUMERO     una cifra o una data del testo che la sua fonte, per come è scritta nell'elenco, non porta: valgono la frase copiata,
-             il titolo e la data, non il numero di pagina. 30 e trenta sono lo stesso
+             il titolo e la data, non il numero di pagina. 120 e centoventi sono lo stesso
 
 Esce 0 se è tutto a posto, 1 se c'è qualcosa da guardare, 2 per un errore d'uso. Non scrive niente. Ogni sito vede una visita
 alla sua pagina; gli indirizzi di casa o di una rete interna non si aprono. Il senso lo controlla chi legge: una frase vera
@@ -55,11 +55,10 @@ MESE = {nome: n for n, nomi in enumerate(MESI, 1) for nome in nomi.split()}
 GIORNO = re.compile(rf"\b(\d{{1,2}})(?:[/.](\d{{1,2}})[/.]|[°º]?\s+({'|'.join(MESE)})\s+)(\d{{4}})\b|\b(\d{{4}})-(\d\d)-(\d\d)\b", re.I)
 PAGINA = re.compile(r"\b(?:pagin[ae]|pagg?\.|pp?\.)\s*\d+(?:\s*[-–,e]\s*\d+)*", re.I)
 IN_LINEA = {"a", "abbr", "b", "bdi", "cite", "code", "em", "font", "i", "mark", "q", "s", "small", "span", "strong", "sub", "sup", "u", "wbr"}
-IN_LETTERE = {p: str(n) for n, p in enumerate(
+UNITA = {p: n for n, p in enumerate(
     "zero uno due tre quattro cinque sei sette otto nove dieci undici dodici tredici quattordici quindici sedici diciassette "
-    "diciotto diciannove venti".split())}
-IN_LETTERE.update(trenta="30", quaranta="40", cinquanta="50", sessanta="60", settanta="70", ottanta="80", novanta="90",
-                  cento="100")
+    "diciotto diciannove".split())}
+DECINE = {p: n * 10 for n, p in enumerate("venti trenta quaranta cinquanta sessanta settanta ottanta novanta".split(), 2)}
 
 
 class NonAperta(Exception):
@@ -236,9 +235,37 @@ def apri(indirizzo: str, base: Path) -> Piano:
 
 # --- Il rapporto ----------------------------------------------------------------------------------------------
 
+def sotto_mille(p: str):
+    if not p:
+        return 0
+    if p in UNITA:
+        return UNITA[p]
+    for d, n in DECINE.items():
+        for radice in (d, d[:-1]):  # ventidue, ventuno
+            resto = UNITA.get(p[len(radice):], 0 if p == d else None) if p.startswith(radice) else None
+            if resto is not None and resto < 10:
+                return n + resto
+    m = re.match(r"(due|tre|quattro|cinque|sei|sette|otto|nove)?cento?", p)
+    for fine in ((m.end(), m.end() - 1) if m else ()):  # centodue, centotto
+        resto = sotto_mille(p[fine:])
+        if resto is not None and resto < 100:
+            return UNITA.get(m.group(1), 1) * 100 + resto
+    return None
+
+
+def in_cifre(p: str):
+    """centoventi -> 120, milleduecento -> 1200. None se non è un numero. Uguale a quella di resoconto.py, nel kit riunioni."""
+    p = "".join(c for c in unicodedata.normalize("NFD", p.lower()) if not unicodedata.combining(c))
+    m = re.fullmatch(r"(?:(mille)|(.+?)mila)(.*)", p)
+    if not m:
+        return sotto_mille(p) if p else None
+    migliaia, resto = 1 if m.group(1) else sotto_mille(m.group(2)), sotto_mille(m.group(3))
+    return None if migliaia is None or resto is None else migliaia * 1000 + resto
+
+
 def porta_cifre(corpo: str) -> set:
     """Numeri e date di una voce. Di una data valgono anche il giorno e l'anno da soli."""
-    trovate = {v for _, v in cifre(corpo)} | {IN_LETTERE[p] for p in re.findall(r"\w+", corpo.lower()) if p in IN_LETTERE}
+    trovate = {v for _, v in cifre(corpo)} | {str(n) for n in map(in_cifre, re.findall(r"[^\W\d_]+", corpo)) if n is not None}
     return trovate | {str(x) for v in trovate if isinstance(v, tuple) for x in (v[0], v[2])}
 
 

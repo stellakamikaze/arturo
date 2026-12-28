@@ -1342,7 +1342,12 @@ def kt33(b):
             ("Aumenta di 8 euro", ': "8 euro di aumento"', "nel 2023 8 euro di au-\nmento", 0), ("Cala", ': "vale 5 per cento"', "vale -5 per cento", 1),
             ("Vale", ': "legale il contratto firmato"', "è illegale il contratto firmato", 1),
             ("Aumenta di 50 euro", ', pagina 50: "un euro di aumento"', "un euro di aumento", 1),
-            ("La legge 104 del 1992", ', 5/2/1992, pag. 3: "un euro di aumento"', "un euro di aumento", 0)):
+            ("La legge 104 del 1992", ', 5/2/1992, pag. 3: "un euro di aumento"', "un euro di aumento", 0),
+            ("Entro 120 giorni", ': "portato a centoventi giorni"', "portato a centoventi giorni", 0),
+            ("Entro 121 giorni", ': "portato a centoventi giorni"', "portato a centoventi giorni", 1),
+            ("Costa 1.250 euro", ': "pari a Milleduecentocinquanta euro"', "pari a milleduecentocinquanta euro", 0),
+            ("Ne servono 33", ': "almeno trentatré soci presenti"', "almeno trentatré soci presenti", 0),
+            ("Ne servono 100", ': "nel centro del paese"', "nel centro del paese", 1)):
         assert len(ricerca(testo, voce, fonte)[0]) == quante, (testo, voce, fonte, ricerca(testo, voce, fonte))
     assert ricerca("Uno", ': "una due tre"', "una due tre")[1] == "1 riaperte"
     assert m.controlla('Uno [1].\n\n## Fonti\n\n1. [F](manca.txt): "una due tre"\n', b.base)[1] == "0 riaperte su 1"

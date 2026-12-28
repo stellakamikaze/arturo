@@ -1,8 +1,9 @@
 # Che cosa non va
 
-1. **Lancia la sonda** sul sito, o con `--sola` sulla pagina di cui si parla. Se la persona nomina una pagina che non si trova,
-   parti da quella. Per un sito grande `--pagine 30`. Se il sito è suo, aggiungi `--robot`: prova anche coi nomi dei robot delle
-   IA, che molti servizi di protezione bloccano senza dirlo.
+1. **Lancia la sonda, prima di aprire i file del sito**, sull'indirizzo che la persona ha dato, o con `--sola` sulla pagina di cui si
+   parla. Vale anche per un'anteprima sul computer (`http://127.0.0.1:…`, `http://localhost:…`): leggere i file non la sostituisce.
+   Se la persona nomina una pagina che non si trova, parti da quella. Per un sito grande `--pagine 30`. Se il sito è suo, aggiungi
+   `--robot`: prova anche coi nomi dei robot delle IA, che molti servizi di protezione bloccano senza dirlo.
 2. **Se non si legge** (NON LETTA sulla home), apri nel browser la home, `/robots.txt` e `/sitemap.xml`, se la persona lo ha
    collegato. Altrimenti dille che il controllo è a metà, e che cosa manca.
 3. **Google la conosce?** Se Search Console è collegato o la persona ci può entrare, "Controllo URL" dice se una pagina è
@@ -22,4 +23,5 @@
 
 Per il sito di un altro, un concorrente per esempio, guarda ciò che è pubblico e niente di più: senza `--robot`.
 
-Finito quando: ogni rosso è spiegato o corretto, e la persona sa qual è la prima cosa da fare.
+Finito quando: la sonda ha letto la home e le pagine di cui parli, ogni rosso è spiegato o corretto, e la persona sa qual è la prima
+cosa da fare.

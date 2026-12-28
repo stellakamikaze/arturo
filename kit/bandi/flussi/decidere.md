@@ -29,6 +29,10 @@
    all'articolo. Le invia la persona, nel modo e nei tempi che il bando indica. Nelle gare la risposta la leggono tutti i
    concorrenti: la domanda non deve svelare l'idea.
 
+8. **La risposta in chat, tutta in un messaggio.** Dopo aver salvato la scheda resta solo questo, e la persona legge solo questo. La prima
+   riga è il consiglio ("No, a questo avviso non potete partecipare"), poi il motivo con l'articolo, l'importo, la scadenza con l'ora, i
+   dubbi, che cosa si può fare. "Ho salvato la scheda, ora vi riporto il motivo" non è una risposta: il motivo va scritto lì.
+
 La decisione è della persona. Se decide di sì, crea le cose da fare con la data di ognuna, contate all'indietro.
 
 Finito quando: `scheda.md` è salvata, ogni requisito ha un sì con la prova, un no o una domanda, e in chat hai dato consiglio, motivo,

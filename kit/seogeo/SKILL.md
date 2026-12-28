@@ -20,8 +20,9 @@ sa che cos'è un canonical: ogni termine tecnico ha accanto che cosa vuol dire p
 | sapere se ChatGPT, Claude, Perplexity o Google IA nominano il sito, e farsi citare | `flussi/ia.md` |
 
 La richiesta di solito basta per scegliere, senza chiedere conferma. **Apri subito quel percorso con Read, prima di elencare o leggere
-i file, e prima della sonda.** Poi i materiali, una volta ciascuno, con Glob e Read. In Bash un comando semplice per volta, senza
-cicli e senza variabili: gli altri si fermano a chiedere un permesso. Lo script si lancia, non si legge.
+i file, e prima della sonda.** Poi la sonda, se c'è un indirizzo, e dopo i materiali, una volta ciascuno, con Glob e Read. In Bash un
+comando semplice per volta, senza cicli e senza variabili: gli altri si fermano a chiedere un permesso. Lo script si lancia, non si
+legge.
 
 Se manca l'indirizzo del sito, chiedi quello e nient'altro. Un'anteprima sul computer prova soltanto come è fatta quella copia: non dice
 se il sito è in rete, né che cosa vede Google. Per quello serve l'indirizzo pubblico.

@@ -15,9 +15,20 @@
    scegliere in silenzio.
 6. **La stessa domanda su molti file** (tutte le scadenze, tutti gli importi) diventa una tabella: una riga per file, la frase
    copiata accanto al dato, "non c'è" dove manca. Alla fine il conto delle righe è uguale al conto dei file.
-7. **Controlla, prima di rispondere in chat.** Anche con tre documenti: scrivi la risposta in un file accanto ai documenti, con le
-   fonti nella forma dello script e il percorso del file al posto dell'indirizzo, poi `fonti.py`. Le pagine lette come immagini le
-   ricontrolli a occhio, cifra per cifra.
+7. **Controlla, prima di rispondere in chat.** Anche con tre documenti di poche righe: scrivi la risposta in un file accanto ai
+   documenti, poi lancia `fonti.py` su quel file. L'elenco in fondo ha questa forma, col percorso che parte dalla cartella del file e una
+   frase per riga, compresa quella con la data del documento:
+
+   ```markdown
+   ## Fonti
+
+   1. [Contratto della palestra](<contratti/contratto palestra.pdf>), art. 7: "da inviare almeno novanta giorni prima della scadenza"
+      - "Fra la Polisportiva e il Circolo, 3 marzo 2025"
+   ```
+
+   Una data o una somma calcolata da te va in una frase sua, senza rimando: "Il termine era il 3 dicembre 2026 (conto mio)". Nella
+   frase col rimando restano i numeri del documento. Correggi e rilancia, finché resta solo ciò che sai spiegare. Le pagine lette come
+   immagini le ricontrolli a occhio, cifra per cifra.
 
 I documenti della persona non si caricano su un sito per convertirli o tradurli senza un suo sì.
 
