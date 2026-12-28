@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""KT01-KT33: `arturo kit`, gruppi di skill che si installano insieme (26/12/2026, #7883).
+"""KT01-KT34: `arturo kit`, gruppi di skill che si installano insieme (26/12/2026, #7883).
 
 Le origini sono due repository git finti in una cartella temporanea: niente rete, niente Cestino vero, niente `claude`.
 
@@ -64,6 +64,8 @@ KT31 lo script del kit conti: una cartella in regola non dà righe, con una fatt
 KT32 il kit conti vero, come KT22; gli esempi delle tabelle hanno la forma che lo script legge.
 KT33 i difetti degli script trovati dalla revisione del 28/12/2026 (#7936): ciò che passava e non doveva ora esce, e ciò che gli
      somiglia ma va bene continua a passare.
+KT34 lo script del kit ricerca, dalle prove del 28/12/2026 (#7943): una cifra in una frase senza rimando, che nessuna fonte porta, esce
+     SENZA FONTE; un conto o un dato della persona, detti come tali, e le parti "Da verificare" no.
 
 --avvelena rompe le regole su una copia dello script: ogni veleno deve uscire "KTnn ROSSO".
 """
@@ -1395,7 +1397,37 @@ def kt33(b):
     assert controllo.righe == ["X · LUNGO: t.txt ha 5 caratteri con gli spazi, il massimo è 3: ne avanzano 2"], controllo.righe
 
 
-CASI = {f"KT{n:02}": globals()[f"kt{n:02}"] for n in range(1, 34)}
+def kt34(b):
+    m = script_del_kit("ricerca/scripts/fonti.py")
+    scrivi(b.base, {"f.txt": "I residenti erano 1.234 nel 2024."})
+
+    def righe(testo):
+        return m.controlla(f'{testo}\n\n## Fonti\n\n1. [F](f.txt): "I residenti erano 1.234 nel 2024"\n', b.base)[0]
+    vero = "Erano 1.234 [1]."
+    for testo, attese in (
+            # Senza rimando e senza fonte: esce, anche dopo un rimando, in una tabella, in un elenco, in testa al rapporto.
+            (f"{vero} Il biglietto costa 15 euro.", ["riga 1 · SENZA FONTE: 15"]),
+            (f"{vero}\n\n- Il tetto è di 900 euro\n- Aumenta del 5%", ["riga 3 · SENZA FONTE: 900", "riga 4 · SENZA FONTE: 5"]),
+            ("Erano 1.234 [1], in calo dal 1987.", ["riga 1 · SENZA FONTE: 1987"]),
+            (f"| anno | costo |\n|---|---|\n| primo | 300 euro |\n\n{vero}", ["riga 3 · SENZA FONTE: 300"]),
+            (f"Si chiude il 3 marzo 2025.\n\n{vero}", ["riga 1 · SENZA FONTE: 3 marzo 2025"]),
+            (f"{vero} Secondo una stima dell'ente sono 77.", ["riga 1 · SENZA FONTE: 77"]),
+            # La porta una fonte, è un conto, è della persona, o il lettore sa già che manca.
+            (f"In tutto 1234 persone nel 2024.\n\n{vero}", []),
+            (f"{vero} Sono circa 61 per posto (conto mio). Quindi 61.", []),
+            (f"{vero}\n\n## I conti (stima mia)\n\n### Con 20 kW\n\nRende 340 euro.\n\n## Poi\n\nRende 341 euro.", ["riga 11 · SENZA FONTE: 341"]),
+            (f"La sala ha 60 posti (dato tuo). {vero} Per 60 posti basta [1].", []),
+            (f"{vero}\n\n## Da verificare\n\nIl prezzo sarebbe 772 euro.\n\n**Non trovato**\n\nIl listino del 2019.", []),
+            (f"# Rapporto 99\n\n{vero} Servono 3 prove.\n\n```\nx = 512\n```\n\n2. [Altro](https://a.it/2031) è utile.", []),
+            # Col rimando: il conto dichiarato passa, il resto no.
+            ("Fanno 4,75 a testa, conto mio [1].", []), ("Fanno 4,75 a testa [1] (conto mio).", []),
+            ("| Distanza (conto mio) | 3,9 [1] | 4,5 [1] |", []),
+            ("Erano 1.235 [1] (il 4% in più, conto mio).", ["riga 1 · NUMERO che la fonte 1 non porta nell'elenco: 1.235"]),
+            ("Il conto finale è 1.235 [1].", ["riga 1 · NUMERO che la fonte 1 non porta nell'elenco: 1.235"])):
+        assert righe(testo) == attese, (testo, attese, righe(testo))
+
+
+CASI = {f"KT{n:02}": globals()[f"kt{n:02}"] for n in range(1, 35)}
 VELENI = [
     ("KT01", 'if any(fnmatch.fnmatch(rel, f) for f in skill.get("fuori", ())):', "if False:"),
     ("KT01", 'if p.startswith(base + "/"):', "if p.startswith(base):"),

@@ -19,10 +19,15 @@ Una riga per ogni cosa da guardare:
 - ESTRATTO   la frase nella fonte non c'è. Non contano maiuscole, accenti, spazi e punteggiatura; i numeri devono essere quelli
 - NUMERO     una cifra o una data del testo che la sua fonte, per come è scritta nell'elenco, non porta: valgono la frase copiata,
              il titolo e la data, non il numero di pagina. 120 e centoventi sono lo stesso
+- SENZA FONTE una cifra o una data in una frase senza rimando, che nessuna fonte dell'elenco porta
+
+Un numero tuo o della persona passa se la frase lo dice: "conto mio", "stima mia", "ipotesi mia", "dato tuo", "dati vostri". Se lo
+dice un titolo, vale per le frasi senza rimando di quella parte. Le parti "Da verificare" e "Non trovato" non si guardano: lì il
+lettore sa che la fonte manca.
 
 Esce 0 se è tutto a posto, 1 se c'è qualcosa da guardare, 2 per un errore d'uso. Non scrive niente. Ogni sito vede una visita
 alla sua pagina; gli indirizzi di casa o di una rete interna non si aprono. Il senso lo controlla chi legge: una frase vera
-può non reggere il fatto. Solo libreria standard, più curl. Banco: tests/test_kit.py, KT23.
+può non reggere il fatto. Solo libreria standard, più curl. Banco: tests/test_kit.py, KT23 e KT34.
 """
 from __future__ import annotations
 
@@ -37,6 +42,7 @@ import sys
 import unicodedata
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlsplit
@@ -54,6 +60,16 @@ MESI = ("gennaio january", "febbraio february", "marzo march", "aprile april", "
 MESE = {nome: n for n, nomi in enumerate(MESI, 1) for nome in nomi.split()}
 GIORNO = re.compile(rf"\b(\d{{1,2}})(?:[/.](\d{{1,2}})[/.]|[°º]?\s+({'|'.join(MESE)})\s+)(\d{{4}})\b|\b(\d{{4}})-(\d\d)-(\d\d)\b", re.I)
 PAGINA = re.compile(r"\b(?:pagin[ae]|pagg?\.|pp?\.)\s*\d+(?:\s*[-–,e]\s*\d+)*", re.I)
+# Un numero che non viene da una fonte, e la frase lo dice. "Secondo una stima dell'Istat" non basta: quella la porta la fonte.
+MIO = r"(?:mi[oa]|miei|mie|nostr[oaie])"
+VOSTRO = r"(?:tu[oa]|tuoi|tue|vostr[oaie])"
+TUE = r"(?:cont[oi]|calcol[oi]|stim[ae]|ipotesi)"
+DATE = r"(?:dat[oi]|numer[oi]|misur[ae])"
+DICHIARATO = re.compile(rf"\b(?:{TUE} {MIO}|{MIO} {TUE}|{DATE} {VOSTRO}|{VOSTRO} {DATE})\b", re.I)
+SEZIONE = re.compile(r"(?m)^(?:(#{1,6})[ \t]+(.+)|\*\*([^*\n]+)\*\*:?[ \t]*)$")
+SOSPESA = re.compile(r"\bda (?:verificare|controllare|confermare)\b|\bnon (?:l'ho |ho |è stato )?(?:trovat|verificat|potuto)", re.I)
+RECINTO = re.compile(r"(?ms)^[ \t]*(```|~~~).*?^[ \t]*\1[ \t]*$")
+SOLA_CIFRA = re.compile(r"(?<![\d.,])\d(?![\d.,]*\d)(?!\s*(?:%|€|\$|per ?cento|euro|mila|milion|miliard))", re.I)  # "3 pagine"
 IN_LINEA = {"a", "abbr", "b", "bdi", "cite", "code", "em", "font", "i", "mark", "q", "s", "small", "span", "strong", "sub", "sup", "u", "wbr"}
 UNITA = {p: n for n, p in enumerate(
     "zero uno due tre quattro cinque sei sette otto nove dieci undici dodici tredici quattordici quindici sedici diciassette "
@@ -285,13 +301,48 @@ def leggi_fonti(elenco: str) -> dict:
 
 
 def frasi(testo: str):
-    """(riga, frase, numeri delle fonti) per ogni rimando: la frase va dal punto, o dal rimando di prima, fin lì."""
+    """(riga, frase, numeri delle fonti, dichiarata) per ogni rimando: la frase va dal punto, o dal rimando di prima, fin lì."""
     da = 0
     for g in re.finditer(rf"{RIMANDO.pattern}(?:\s*{RIMANDO.pattern})*", testo):
-        frase = STACCO.split(testo[da:g.start()].rstrip(" .!?"))[-1]
-        yield (testo.count("\n", 0, g.start()) + 1, re.sub(r"^\s*\d+[.)]\s", "", frase),
-               [int(x) for x in re.findall(r"\d+", g.group())])
+        frase = re.sub(r"^\s*\d+[.)]\s", "", STACCO.split(testo[da:g.start()].rstrip(" .!?"))[-1])
+        # "13 centesimi [2] (conto mio)", oppure "conto mio" in testa a una riga di tabella
+        dopo = re.match(r"\s*(\([^)\d]*\))?", testo[g.end():]).group()
+        riga = testo[testo.rfind("\n", 0, g.start()) + 1:].split("\n", 1)[0]
+        yield (testo.count("\n", 0, g.start()) + 1, frase, [int(x) for x in re.findall(r"\d+", g.group())],
+               bool(DICHIARATO.search(riga if riga.lstrip().startswith("|") else frase + dopo)))
         da = g.end()
+
+
+def senza_rimando(testo: str):
+    """(riga, frase, titoli sopra la frase) per ogni pezzo di testo che nessun rimando copre."""
+    testo = RECINTO.sub(lambda m: re.sub(r"[^\n]", " ", m.group()), testo)
+    titoli, da = [], 0
+    for m in [*SEZIONE.finditer(testo), None]:
+        fine = m.start() if m else len(testo)
+        tagli = [da, *(s.start() + 1 for s in STACCO.finditer(testo, da, fine)), fine]
+        for inizio, termine in zip(tagli, tagli[1:]):
+            pezzo = testo[inizio:termine]
+            pezzo = pezzo[max([g.end() for g in RIMANDO.finditer(pezzo)], default=0):].lstrip()
+            yield (testo.count("\n", 0, termine - len(pezzo)) + 1, INDIRIZZO.sub("]", re.sub(r"^(?:\d+[.)]|[-*+>])\s", "", pezzo)),
+                   " · ".join(x for _, x in titoli))
+        if m:
+            livello = len(m.group(1) or "") or 7
+            titoli = [x for x in titoli if x[0] < livello] + [(livello, m.group(2) or m.group(3))]
+            da = m.end()
+
+
+def sospese(testo: str) -> tuple:
+    """([(riga, numeri)] delle frasi senza rimando, i numeri che il testo dichiara suoi o della persona)."""
+    nude, dichiarati, oggi = [], set(), date.today()
+    for n, frase, titoli in senza_rimando(testo):
+        if SOSPESA.search(titoli) or SOSPESA.search(frase):
+            continue
+        if DICHIARATO.search(frase) or DICHIARATO.search(titoli):
+            dichiarati |= porta_cifre(frase)
+            continue
+        giorni = [(g, v) for g, v in cifre(frase) if isinstance(v, tuple) and v != (oggi.year, oggi.month, oggi.day)]
+        nude.append((n, giorni + cifre(SOLA_CIFRA.sub(" ", GIORNO.sub(" ", frase)))))
+    return nude, dichiarati
 
 
 def ha(testo: Piano, estratto: str) -> bool:
@@ -313,14 +364,23 @@ def controlla(rapporto: str, base: Path) -> tuple:
     if not fonti:
         raise ValueError('sotto il titolo "Fonti" manca un elenco numerato')
     righe, usate = [], set()
-    for n, frase, numeri in frasi(testo):
+    nude, dichiarati = sospese(testo)
+    citate = list(frasi(testo))
+    dichiarati = dichiarati.union(*(porta_cifre(frase) for _, frase, _, sua in citate if sua))
+    for n, frase, numeri, sua in citate:
         usate.update(numeri)
         assenti = [x for x in numeri if x not in fonti]
-        righe += [f"riga {n} · CITA la fonte {x}, che nell'elenco non c'è" for x in assenti]
-        if not assenti:
-            loro = set().union(*(fonti[x]["cifre"] for x in numeri))
+        righe += [(n, f"riga {n} · CITA la fonte {x}, che nell'elenco non c'è") for x in assenti]
+        if not assenti and not sua:
+            loro = dichiarati.union(*(fonti[x]["cifre"] for x in numeri))
             mostra = [scritto for scritto, v in cifre(frase) if not porta(loro, v)]
-            righe += [f"riga {n} · NUMERO che la fonte {', '.join(map(str, numeri))} non porta nell'elenco: {v}" for v in mostra]
+            righe += [(n, f"riga {n} · NUMERO che la fonte {', '.join(map(str, numeri))} non porta nell'elenco: {v}") for v in mostra]
+    tutte = dichiarati.union(*(f["cifre"] for f in fonti.values()))
+    for n, numeri in nude:
+        mostra = dict.fromkeys(scritto for scritto, v in numeri if not porta(tutte, v))
+        if mostra:
+            righe.append((n, f"riga {n} · SENZA FONTE: {', '.join(mostra)}"))
+    righe = [r for _, r in sorted(righe, key=lambda x: x[0])]
 
     def prova(voce):
         try:
