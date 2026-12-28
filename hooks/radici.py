@@ -33,6 +33,7 @@ import contextlib
 import json
 import os
 import re
+import stat
 import tempfile
 import time
 import uuid
@@ -664,11 +665,18 @@ def _e_cartella(p: Path) -> bool:
         return False
 
 
+def _collegamento(p: Path) -> bool:
+    """Un link simbolico, o una giunzione di Windows: lì il link chiede i privilegi di amministratore, e al posto
+    vecchio resta una giunzione, che is_symlink() non riconosce (28/12/2026, #7945)."""
+    giunzione = getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", None)
+    return p.is_symlink() or giunzione is not None and getattr(os.lstat(p), "st_reparse_tag", 0) == giunzione
+
+
 def _ponte(p: Path, pb: Path) -> bool:
     """Un collegamento lasciato al posto vecchio verso la stessa cartella nel posto nuovo: non è un secondo
     progetto. Un collegamento verso fuori dalla base (un disco esterno) resta un progetto."""
     try:
-        if not p.is_symlink():
+        if not _collegamento(p):
             return False
         arrivo = p.resolve()
     except OSError:

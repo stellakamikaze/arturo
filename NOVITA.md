@@ -13,6 +13,19 @@ modo di lavorare.
 
 ---
 
+## 2026-12-28 — Su Windows un progetto spostato non compare più due volte
+
+**Cosa cambia**: se sposti un progetto in un'altra cartella e lasci un collegamento al posto vecchio, Arturo lo conta
+una volta sola. Prima, su Windows, `/inizio --tutti` poteva mostrarlo due volte, col posto nuovo e con quello vecchio.
+Su Mac e Linux andava già bene.
+
+**Il principio**: un collegamento porta a un progetto, non è un progetto in più.
+
+**A chi serve**: a chi usa Arturo su Windows e ha riordinato le cartelle dei progetti in aree.
+
+**Da sapere**: un collegamento che porta fuori dalla cartella dei progetti, per esempio a un disco esterno, resta un
+progetto come prima.
+
 ## 2026-12-28 — I messaggi di fine lavoro non si fermano più a cinque righe
 
 **Cosa cambia**: prima il messaggio di fine lavoro aveva un tetto di cinque righe, e un fatto utile poteva restare fuori.
