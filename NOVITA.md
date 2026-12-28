@@ -13,6 +13,21 @@ modo di lavorare.
 
 ---
 
+## 2026-12-28 — I kit partono con la domanda detta a parole tue, e i loro controlli trovano più errori
+
+**Cosa cambia**: prima, se scrivevi "fammi il punto sulle spese" senza nominare il kit, a volte Arturo leggeva i file e
+rispondeva subito, saltando la guida e il controllo. Ora i sette kit dicono di aprire la guida per prima, e il
+controllo gira prima della risposta. I programmi che controllano trovano anche errori che prima passavano: un
+pagamento con la data di domani contato come fatto, un file che sembra firmato e non lo è, una tabella che si dice a
+posto quando manca un importo. E danno meno falsi allarmi: "120 giorni" e "centoventi giorni" ora sono lo stesso.
+
+**Il principio**: un controllo vale sul testo che consegni, non su quello di prima.
+
+**A chi serve**: a chi ha installato un kit, soprattutto se usa un modello piccolo come Haiku.
+
+**Da sapere**: la guida la sceglie Claude, quindi può ancora saltarla: scrivi il suo nome, per esempio `/conti`, e si
+apre di sicuro. Per avere i testi nuovi dopo l'aggiornamento scrivi "aggiorna il kit" col suo nome.
+
 ## 2026-12-27 — Scrivi "installa il kit conti" e chiedi se le spese tornano con le fatture, e quanto resta
 
 **Cosa cambia**: prima il foglio delle spese e la cartella delle fatture li confrontavi a mano, una riga alla volta. Col kit conti di
