@@ -13,6 +13,18 @@ modo di lavorare.
 
 ---
 
+## 2026-12-28 — Su Windows, se cade la rete, Arturo non resta più fermo all'apertura o alla chiusura
+
+**Cosa cambia**: `/inizio`, `/fine` e gli aggiornamenti scaricano dati da internet e hanno un tempo massimo. Prima, su
+Windows, se la rete cadeva a metà potevano restare fermi anche oltre quel tempo. Ora allo scadere del tempo vanno
+avanti, e ti dicono che cosa non hanno scaricato. Su Mac e Linux andava già bene.
+
+**Il principio**: un tempo massimo deve valere davvero, anche quando la rete non risponde.
+
+**A chi serve**: a chi usa Arturo su Windows con una connessione che va e viene.
+
+**Da sapere**: quello che non è stato scaricato arriva al giro dopo, quando la rete torna.
+
 ## 2026-12-28 — Su Windows un progetto spostato non compare più due volte
 
 **Cosa cambia**: se sposti un progetto in un'altra cartella e lasci un collegamento al posto vecchio, Arturo lo conta

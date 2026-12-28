@@ -234,8 +234,8 @@ STOP_REBASE = ("REBASE A METÀ in ~/.claude: STOP, niente commit né push. Guard
 
 def run(cmd, timeout=180, entrata=None, cwd=None, env=None):
     try:
-        p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                           timeout=timeout, input=entrata, cwd=cwd, env=env)
+        p = radici.esegui(cmd, entrata, timeout, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                          encoding="utf-8", errors="replace", cwd=cwd, env=env)
         return p.returncode, p.stdout, p.stderr
     except subprocess.TimeoutExpired:
         return None, "", f"timeout dopo {timeout} s"
