@@ -13,6 +13,19 @@ modo di lavorare.
 
 ---
 
+## 2026-12-28 — I messaggi di fine lavoro non si fermano più a cinque righe
+
+**Cosa cambia**: prima il messaggio di fine lavoro aveva un tetto di cinque righe, e un fatto utile poteva restare fuori.
+Ora contiene tutto ciò che ti serve per decidere, una cosa per riga, e niente altro. Se hai otto cose da scegliere, le
+vedi tutte e otto.
+
+**Il principio**: la misura giusta è ciò che serve a te per decidere, non un numero di righe.
+
+**A chi serve**: a chi usa lo stile Conciso, soprattutto quando un lavoro finisce con più di una scelta da fare.
+
+**Da sapere**: restano fuori il riepilogo dei passi, l'elenco dei file toccati e le spiegazioni che non hai chiesto. Se
+un messaggio ti sembra lungo, scrivi "più corto".
+
 ## 2026-12-28 — I kit partono con la domanda detta a parole tue, e i loro controlli trovano più errori
 
 **Cosa cambia**: prima, se scrivevi "fammi il punto sulle spese" senza nominare il kit, a volte Arturo leggeva i file e
