@@ -292,7 +292,8 @@ def controlla(testo: str, cartella: Path):
         male.append("PRESENTI: manca chi c'era")
     guarda += [f"PRESENTI: {n} parla e non è fra i presenti" for n in sorted(detto.nomi)
                if presenti and not SENZA_NOME.fullmatch(n) and not any(stessa(n, p) for p in presenti)]
-    guarda += [f'TABELLA: quella sotto "{t or 'nessun titolo'}" non la controllo: i titoli sono {", ".join(COLONNE)}' for t in ignote]
+    titoli = ", ".join(COLONNE)
+    guarda += [f'TABELLA: quella sotto "{t}" non la controllo: i titoli sono {titoli}' for t in (x or "nessun titolo" for x in ignote)]
     guarda += [f"TABELLA: manca {t}: non c'era niente, o è rimasto fuori?" for t in ("Decisioni", "Cose da fare") if t not in tab]
     for titolo in ("Decisioni", "Cose da fare", "Punti aperti"):
         for i, r in enumerate(tab.get(titolo, ()), 1):
