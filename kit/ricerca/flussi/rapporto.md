@@ -29,8 +29,9 @@
 
 Serve quasi sempre prima di un incontro. Bastano: che cosa fa e per chi, da quando, chi decide, che cosa è successo nell'ultimo
 anno, che cosa può volere dalla persona. Parti dal suo sito, poi guarda chi ne parla da fuori. Chi decide si prende dalla pagina degli
-organi (consiglio, direzione), con la data: le cariche cambiano. Bandi e avvisi aperti si aprono uno per uno, e la scadenza si copia
-dalla pagina dell'ente. Anche qui la risposta sta in un file. Attenzione agli omonimi: un fatto
+organi (consiglio, direzione), con la data: le cariche cambiano. Bandi e avvisi in corso si aprono uno per uno, e la scadenza si copia
+dalla pagina dell'ente. Anche qui la risposta sta in un file: due pagine per
+l'incontro, non solo la chat. Attenzione agli omonimi: un fatto
 entra solo se due particolari (città, ruolo, anno) dicono che è lo stesso soggetto. Di una persona solo il lavoro pubblico.
 
 Finito quando: ogni domanda ha almeno una pagina aperta, il file c'è e lo script non ha più righe senza una spiegazione, ogni domanda ha una risposta o un "non trovato", e la persona

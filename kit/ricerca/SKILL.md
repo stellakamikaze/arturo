@@ -1,6 +1,6 @@
 ---
 name: ricerca
-description: Primo strumento da usare, prima di ls, find, Glob, Read e WebSearch, quando la persona vuole una risposta di cui fidarsi. Un argomento da capire ("fammi una ricerca su…", "cosa si sa di…"), un ente o una persona da incontrare ("chi sono, chi decide?"), un fatto o un numero da verificare o da pubblicare ("è vero che…?", "controlla questi dati", "mi serve scriverlo in un articolo"), una scelta ("quale mi conviene…", "confronta…", "cosa ne pensa chi lo usa?"), una risposta che sta nei suoi file, anche scadenze, importi o clausole da ricavare da più documenti ("entro quando possiamo disdire?", "in questi documenti dove si parla di…"). Porta una frase copiata per ogni fatto che decide e la ricontrolla con uno script. NON per un fatto semplice che non va verificato né pubblicato (cerca e rispondi col link), NON per ritrovare una conversazione passata (arturo cerca), NON per cercare nel codice.
+description: Primo strumento da usare, prima di ls, find, Glob, Read e WebSearch, quando la persona vuole una risposta di cui fidarsi. Un argomento da capire ("fammi una ricerca su…", "cosa si sa di…"), un ente o una persona da incontrare ("chi sono, chi decide?"), un fatto, un numero o un testo intero da verificare o da pubblicare ("è vero che…?", "controlla se in questo testo è tutto vero", "mi serve scriverlo in un articolo"), una scelta ("quale mi conviene…", "confronta…", "cosa ne pensa chi lo usa?"), una risposta che sta nei suoi file, anche scadenze, importi o clausole da ricavare da più documenti ("entro quando possiamo disdire?", "in questi documenti dove si parla di…"). Porta una frase copiata per ogni fatto che decide e la ricontrolla con uno script. NON per un fatto semplice che non va verificato né pubblicato (cerca e rispondi col link), NON per ritrovare una conversazione passata (arturo cerca), NON per cercare nel codice.
 argument-hint: "[che cosa vuoi sapere, e a che ti serve]"
 ---
 
@@ -23,29 +23,31 @@ La richiesta di solito basta per scegliere, senza chiedere conferma. **Apri subi
 i materiali o cercare sul web.** Poi i materiali, una volta ciascuno, con Glob e Read. In Bash un comando semplice per volta, senza
 cicli e senza variabili: gli altri si fermano a chiedere un permesso. Lo script si lancia, non si legge.
 
-Senza una richiesta, chiedi in una frase che cosa
-vuole sapere e che cosa ci deve fare.
+Senza una richiesta, chiedi in una frase che cosa vuole sapere e che cosa ci deve fare.
 
 ## Tre passi che non si saltano
 
 Valgono per ogni risposta che viene dal web, anche corta, anche se la persona ha fretta.
 
-1. **Apri le pagine prima di scrivere.** WebSearch dà solo indirizzi. Una pagina, o un PDF, si legge così:
+1. **Apri le pagine prima di scrivere.** WebSearch dà solo indirizzi. Una pagina, o un PDF, si legge così, col percorso intero:
 
    ```bash
    python3 <cartella di questa skill>/scripts/fonti.py --leggi INDIRIZZO "parola" "altra parola"
    ```
 
    Stampa i brani veri dove stanno quelle parole, e da lì copi la frase. Senza parole stampa l'inizio. Per più pagine lancia più comandi
-   nello stesso messaggio, uno per pagina. Se dice NON APERTA, o ti serve capire una pagina intera, usa WebFetch; se fra i tuoi
-   strumenti non c'è, Agent con `subagent_type: "web-fetch"`: rispondono con un riassunto, quindi chiedi "copia la frase esatta".
-   Ogni fatto che decide vuole la sua pagina aperta, e una ricerca ne apre almeno tre. Se una pagina non si apre in nessun modo ne
-   cerchi un'altra che dice la stessa cosa.
-2. **Scrivi il file e controllalo, prima di rispondere in chat.** Da tre fatti in su la risposta sta in un file `.md` nella cartella della persona, con le fonti in
-   fondo, e passa da `fonti.py` ("Il controllo delle fonti"). Sotto i tre fatti basta la chat, coi link aperti.
-3. **Rileggi la risposta prima di mandarla.** Se stai per scrivere "non ho aperto la pagina", "dalla mia conoscenza" o "da verificare"
-   su un fatto che decide, non hai finito: torna al passo 1. Resta da verificare solo ciò che hai provato ad aprire e non si apre. Un
-   indirizzo mai aperto non si mette, nemmeno come consiglio.
+   nello stesso messaggio, uno per pagina. Se dice NON APERTA, o ti serve capire una pagina intera, usa Agent con
+   `subagent_type: "web-fetch"`, o WebFetch se è fra i tuoi strumenti: rispondono con un riassunto, quindi chiedi "copia la frase
+   esatta". Ogni fatto che decide vuole la sua pagina aperta, e una ricerca ne apre almeno tre. Se una pagina non si apre in nessun
+   modo ne cerchi un'altra che dice la stessa cosa.
+2. **La risposta è un file, e la chat ne è il riassunto.** Un rapporto, una scelta e le opinioni di chi usa una cosa hanno sempre il file;
+   una verifica quando le affermazioni sono tre o più, o la persona le deve pubblicare. Scrivi un `.md` nella cartella dove stai lavorando,
+   con le fonti in fondo, e lancia `fonti.py` su quel file ("Il controllo delle fonti"). Solo dopo rispondi in chat. Basta la chat per
+   un fatto solo.
+3. **Rileggi la risposta prima di mandarla.** In chat vanno solo fatti e link che stanno nel file, sotto "Fonti". Se stai per scrivere "non
+   ho aperto la pagina", "lo so da fonti generali" o "probabilmente vero" su un fatto che decide, non hai finito: torna al passo 1.
+   Resta da verificare solo ciò che hai provato ad aprire e non si apre. Un indirizzo che non hai aperto non si mette, nemmeno
+   fra le cose da verificare: scrivi il nome del sito.
 
 ## Valgono in ogni percorso
 

@@ -49,6 +49,7 @@ per casa?", "in questi contratti quando si può disdire?") oppure scrivi `/ricer
 | Pezzo | A cosa serve | Autore | Licenza |
 |---|---|---|---|
 | `/ricerca` | capisce che cosa ti serve sapere e segue uno di quattro percorsi: capire un argomento, controllare se è vero, scegliere, cercare nei tuoi documenti | Arturo | MIT |
+| la lettura parola per parola | apre una pagina o un PDF e dà le frasi vere da copiare, non un riassunto | Arturo | MIT |
 | il controllo delle fonti | riapre ogni pagina citata in un rapporto e dice quali frasi non ci sono, quali numeri non tornano o non hanno una fonte, e quali pagine non si aprono | Arturo | MIT |
 
 Ogni fatto che decide porta una frase copiata dalla fonte e il suo indirizzo: lo puoi ricontrollare anche tu. Il controllo trova

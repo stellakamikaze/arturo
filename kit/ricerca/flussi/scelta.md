@@ -10,7 +10,8 @@
 3. **I fatti.** Per ogni scelta rimasta apri la pagina di chi la fa o la vende: prezzo e caratteristiche vengono da lì, con la data di
    oggi, mai dalle due righe del motore di ricerca. Il prezzo è quello totale: spedizione, IVA,
    rinnovo dopo il primo anno, accessori che servono, costo per uscirne.
-4. **Che cosa ne dice chi lo usa.** Apri almeno due posti diversi dove scrive chi lo usa (recensioni, forum). Cerca difetti, non lodi: "problema", "dopo un anno", "reso", "alternativa a". Una lamentela
+4. **Che cosa ne dice chi lo usa.** Apri almeno due posti diversi dove scrive chi lo usa (recensioni, forum). Cerca difetti, non lodi: "problema", "dopo un anno", "reso", "alternativa a". Le grandi
+   raccolte di recensioni spesso non si aprono: allora forum, blog e segnalazioni di chi lo usa. Una lamentela
    sola è un caso; la stessa, da persone diverse in posti diversi, è un difetto. Di' quante ne hai lette e dove. Recensioni tutte
    uguali e tutte nello stesso mese non contano. Riporta il senso e una frase, senza il nome di chi scrive.
 5. **Il confronto.** Una tabella: una riga per scelta, una colonna per ciò che conta, nell'ordine di importanza. In ogni casella un
