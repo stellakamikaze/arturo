@@ -51,7 +51,7 @@ sys.path.insert(0, str(QUI))
 import apertura  # noqa: E402
 import contesto as cx  # noqa: E402
 import todo_store as ts  # noqa: E402
-from radici import avvia_col_pull, comando_git, radice_orsa, senza_controlli  # noqa: E402 - contesto.py mette hooks/ nel percorso
+from radici import avvia_col_pull, comando_git, esegui, radice_orsa, senza_controlli  # noqa: E402 - contesto.py mette hooks/ nel percorso
 
 ARTURO = QUI / "arturo"
 CASI = QUI.parent / "shared" / "inizio-casi.md"
@@ -86,9 +86,9 @@ def lancia(comando: list, cwd: Path | None = None, limite: float = 150, entrata:
            **ambiente: str) -> tuple:
     """(codice, testo) di un comando, stdout e stderr insieme."""
     try:
-        r = subprocess.run(comando, cwd=str(cwd) if cwd else None, timeout=limite, stdout=subprocess.PIPE,
-                           stderr=subprocess.STDOUT, env={**os.environ, "PYTHONIOENCODING": "utf-8", **ambiente},
-                           **({"input": entrata.encode("utf-8")} if entrata is not None else {"stdin": subprocess.DEVNULL}))
+        r = esegui(comando, entrata.encode("utf-8") if entrata is not None else None, limite, stdout=subprocess.PIPE,
+                   stderr=subprocess.STDOUT, env={**os.environ, "PYTHONIOENCODING": "utf-8", **ambiente},
+                   cwd=str(cwd) if cwd else None, **({} if entrata is not None else {"stdin": subprocess.DEVNULL}))
     except subprocess.TimeoutExpired:
         return 124, f"{Path(comando[0]).name} non ha risposto in {limite:g} s"
     except OSError as e:

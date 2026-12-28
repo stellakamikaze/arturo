@@ -138,37 +138,16 @@ MUTA = 7 * 86400  # secondi: la copia che non parte da tanto, perché gh non ris
 REGISTRI_IN_UNIONE = ("data/memory/.melchior-log.jsonl merge=union",)
 
 
-def chiudi_albero(p):
-    """Chiude il processo e, su Windows, anche i suoi figli: git lancia ssh, e kill() da solo chiude solo git."""
-    if os.name == "nt":
-        try:
-            subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True, timeout=10, check=False)
-        except (OSError, subprocess.SubprocessError):
-            pass
-    try:
-        p.kill()
-        p.wait(timeout=5)
-    except (OSError, subprocess.SubprocessError):
-        pass
-
-
 def run(cmd, timeout=120, env=None, cwd=None):
-    """Non usa subprocess.run col timeout: su Windows, dopo aver chiuso git, quello aspetta senza limite la fine delle
-    pipe, che l'ssh rimasto vivo tiene aperte. Il 28/12/2026 un fetch caduto ha tenuto fermo il giro, col lucchetto."""
+    """Con radici.esegui: il 28/12/2026 un fetch caduto ha tenuto fermo il giro su Windows, col lucchetto preso."""
     try:
-        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
-                             errors="replace", env=env, cwd=cwd)
+        p = radici.esegui(cmd, timeout=timeout, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                          encoding="utf-8", errors="replace", env=env, cwd=cwd)
+    except subprocess.TimeoutExpired:
+        return None, "", f"timeout dopo {timeout} s"
     except OSError as e:
         return None, "", str(e)
-    try:
-        out, err = p.communicate(timeout=timeout)
-    except subprocess.TimeoutExpired:
-        chiudi_albero(p)
-        return None, "", f"timeout dopo {timeout} s"
-    except BaseException:
-        chiudi_albero(p)
-        raise
-    return p.returncode, out, err
+    return p.returncode, p.stdout, p.stderr
 
 
 def git(*a, timeout=120, env=None):

@@ -64,6 +64,8 @@ ST37 i registri di Melchior: due macchine allungano .melchior-log.jsonl e il reb
      conflitto; la coda .melchior-crystallize-queue.jsonl esce dal ramo e resta su disco.
 ST38 un comando oltre il suo tempo, con un figlio che tiene aperta l'uscita (il fetch con l'ssh appeso su Windows,
      28/12/2026): run() torna subito dopo il limite, non alla fine del figlio, e su Windows chiude anche il figlio.
+ST39 lo stesso per gli altri script che parlano con la rete: lancia() di bin/avvio.py, run() di bin/fine-coda.py e git()
+     di bin/aggiornamenti.py, che avvisi.py usa per i suoi (28/12/2026, #7938).
 
 La coda di /fine (bin/fine-coda.py) con il ramo sync:
 FY01 con .git-sync migrato: handoff e indice non entrano nel commit su main né vanno sul remote main; li porta
@@ -89,6 +91,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -1179,6 +1182,19 @@ def st37(tmp):
         return f"coda nel ramo o sparita dal disco: remoto={remoto!r}"
 
 
+def appeso(tmp):
+    """(comando, segno): un padre fermo su un figlio che vive 20 secondi con l'uscita ereditata, poi lascia il segno.
+    Se il figlio è stato chiuso, il segno manca."""
+    segno = tmp / "figlio-finito"
+    figlio = tmp / "figlio.py"
+    figlio.write_text(f"import pathlib, time\ntime.sleep(20)\npathlib.Path({str(segno)!r}).write_text('x')\n",
+                      encoding="utf-8")
+    padre = tmp / "padre.py"
+    padre.write_text(f"import subprocess, sys\nsubprocess.Popen([sys.executable, {str(figlio)!r}]).wait()\n",
+                     encoding="utf-8")
+    return [sys.executable, str(padre)], segno
+
+
 def st38(tmp):
     prima = os.environ.get("SYNC_TRANSITO_CLAUDE")
     os.environ["SYNC_TRANSITO_CLAUDE"] = str(tmp)
@@ -1191,16 +1207,9 @@ def st38(tmp):
             os.environ.pop("SYNC_TRANSITO_CLAUDE", None)
         else:
             os.environ["SYNC_TRANSITO_CLAUDE"] = prima
-    # Il figlio vive 20 secondi con l'uscita ereditata, poi lascia un segno: se è stato chiuso, il segno manca.
-    segno = tmp / "figlio-finito"
-    figlio = tmp / "figlio.py"
-    figlio.write_text(f"import pathlib, time\ntime.sleep(20)\npathlib.Path({str(segno)!r}).write_text('x')\n",
-                      encoding="utf-8")
-    padre = tmp / "padre.py"
-    padre.write_text(f"import subprocess, sys\nsubprocess.Popen([sys.executable, {str(figlio)!r}]).wait()\n",
-                     encoding="utf-8")
+    comando, segno = appeso(tmp)
     inizio = time.time()
-    rc, _, err = modulo.run([sys.executable, str(padre)], timeout=3)
+    rc, _, err = modulo.run(comando, timeout=3)
     durata = time.time() - inizio
     if rc is not None or "timeout" not in err or durata > 15:
         return f"rc={rc} err={err!r} durata={durata:.0f}s"
@@ -1210,13 +1219,51 @@ def st38(tmp):
             return "il figlio è rimasto vivo dopo il limite"
 
 
+def st39(tmp):
+    if not SCRIPT.exists():
+        return "manca bin/sync_transito.py"
+    # Ogni script in un processo suo: aggiornamenti.py cambia subprocess.Popen per tutto il processo che lo carica.
+    # git() lancia solo git: il comando appeso arriva da un alias, e passa dalla sh di git come l'ssh vero.
+    prove = {"avvio.py": "m.lancia(comando, limite=3)", "fine-coda.py": "m.run(comando, timeout=3)",
+             "aggiornamenti.py": "m.git(Path.cwd(), '-c', 'alias.fermo=!' + shlex.join(x.replace(chr(92), '/') for x in comando),"
+                                 " 'fermo', timeout=3)"}
+    lanciate = {}
+    for nome, chiamata in prove.items():
+        cartella = tmp / nome
+        (cartella / ".claude").mkdir(parents=True)
+        comando, segno = appeso(cartella)
+        sonda = ("import importlib.util, shlex, sys, time\nfrom pathlib import Path\n"
+                 f"sys.path[:0] = [{str(SCRIPT.parent)!r}, {str(SCRIPT.parent.parent / 'hooks')!r}]\n"
+                 f"spec = importlib.util.spec_from_file_location('sotto_prova', {str(SCRIPT.parent / nome)!r})\n"
+                 "m = importlib.util.module_from_spec(spec); sys.modules['sotto_prova'] = m; spec.loader.exec_module(m)\n"
+                 f"comando = {comando!r}\ninizio = time.time()\nesito = {chiamata}\n"
+                 "print('DURATA', round(time.time() - inizio), repr(esito)[-300:])\n")
+        env = dict(os.environ, HOME=str(cartella), USERPROFILE=str(cartella), PYTHONIOENCODING="utf-8")
+        env.pop("CLAUDE_CONFIG_DIR", None)
+        with open(cartella / "uscita", "wb") as f:  # un file, non una pipe: il figlio rimasto vivo terrebbe ferma anche questa
+            p = subprocess.Popen([sys.executable, "-B", "-c", sonda], cwd=str(cartella), env=env, stdout=f,
+                                 stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+        lanciate[nome] = (p, cartella / "uscita", segno)
+    guasti = []
+    for nome, (p, uscita, segno) in lanciate.items():
+        p.wait(timeout=90)
+        testo = uscita.read_text(encoding="utf-8", errors="replace")
+        durata = re.search(r"^DURATA (\d+) .*(timed out|timeout|non ha risposto)", testo, re.M)
+        if not durata or int(durata.group(1)) > 15:
+            guasti.append(f"{nome}: {testo[-300:]!r}")
+    if os.name == "nt":
+        time.sleep(22)
+        guasti += [f"{nome}: il figlio è rimasto vivo dopo il limite" for nome, (_, _, segno) in lanciate.items() if segno.exists()]
+    return "; ".join(guasti)
+
+
 CASI = [("ST01", st01), ("ST02", st02), ("ST03", st03), ("ST04", st04), ("ST05", st05), ("ST06", st06),
         ("ST07", st07), ("ST08", st08), ("ST09", st09), ("ST10", st10), ("ST11", st11), ("ST12", st12),
         ("ST13", st13), ("ST14", st14), ("ST15", st15), ("ST16", st16), ("ST17", st17),
         ("ST18", st18), ("ST19", st19), ("ST20", st20), ("ST21", st21), ("ST22", st22),
         ("ST23", st23), ("ST24", st24), ("ST25", st25), ("ST26", st26), ("ST27", st27), ("ST28", st28),
         ("ST29", st29), ("ST30", st30), ("ST31", st31), ("ST32", st32), ("ST33", st33), ("ST34", st34),
-        ("ST35", st35), ("ST36", st36), ("ST37", st37), ("ST38", st38),
+        ("ST35", st35), ("ST36", st36), ("ST37", st37), ("ST38", st38), ("ST39", st39),
         ("FY01", fy01), ("FY02", fy02), ("FY03", fy03), ("FY04", fy04), ("FY05", fy05), ("FY06", fy06),
         ("FY07", fy07), ("FY08", fy08), ("FY09", fy09)]
 

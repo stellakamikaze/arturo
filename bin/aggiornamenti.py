@@ -81,6 +81,17 @@ if os.name == "nt":
             kw["creationflags"] = flag | 0x08000000  # CREATE_NO_WINDOW
             super().__init__(*args, **kw)
 
+        def kill(self):
+            """Oltre il tempo subprocess.run chiude git e aspetta senza limite la fine dell'uscita, che l'ssh figlio di
+            git tiene aperta: si chiude tutto l'albero (28/12/2026, #7938). Come chiudi_albero() di hooks/radici.py, ma
+            qui dentro: questo file gira anche da solo, preso dal tag (ARTURO_DA_TAG)."""
+            if self.poll() is None and self.args[0] != "taskkill":
+                try:
+                    subprocess.run(["taskkill", "/T", "/F", "/PID", str(self.pid)], capture_output=True, timeout=10)
+                except (OSError, subprocess.SubprocessError):
+                    pass
+            super().kill()
+
     subprocess.Popen = _SenzaFinestra
 
 sys.path.insert(0, str(Path(os.path.realpath(__file__)).parent.parent / "hooks"))
