@@ -19,7 +19,8 @@ CP07 hooks/scheda-terminale.py: la scheda prende il nome del progetto, non quell
 CP08 hooks/block-dangerous.py: un'area e un progetto dentro un'area sono percorsi protetti, come la base e i
      progetti accanto: `rm -rf` chiede con quel motivo.
 CP09 `arturo diagnosi` senza nome: dentro un progetto di un'area lo trova, da un'area chiede il nome.
-CP10 un collegamento lasciato al posto vecchio non conta come secondo progetto.
+CP10 un collegamento lasciato al posto vecchio non conta come secondo progetto. Su Windows vale anche per una
+     giunzione, che si crea senza i privilegi di amministratore e che is_symlink() non riconosce (28/12/2026, #7945).
 
 Sulla base 9d16ee6, l'ultimo dev prima delle aree, ogni controllo deve fallire con un AssertionError che
 comincia con il suo codice.
@@ -27,6 +28,7 @@ comincia con il suo codice.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import shutil
@@ -234,11 +236,25 @@ def cp09(repo: Path) -> None:
     con_lab(repo, prova)
 
 
+def giunzione(nuovo: Path, bersaglio: Path, cartella: bool = True) -> None:
+    import _winapi
+    _winapi.CreateJunction(str(bersaglio), str(nuovo))
+
+
 def cp10(repo: Path) -> None:
+    if os.name != "nt":
+        return cp10_con(repo, link)
+    cp10_con(repo, giunzione)
+    with contextlib.suppress(SaltoWindows):  # senza i privilegi il link non si crea: la giunzione ha già provato CP10
+        cp10_con(repo, link)
+
+
+def cp10_con(repo: Path, collega) -> None:
     def prova(lab: Lab) -> None:
-        link(lab.base / "sito-rossi", lab.base / "lavoro" / "clienti" / "sito-rossi", cartella=True)
+        collega(lab.base / "sito-rossi", lab.base / "lavoro" / "clienti" / "sito-rossi", cartella=True)
         trovati = lab.elenca("CP10")
-        assert trovati == PRESENTI, f"CP10 col collegamento al posto vecchio elenca dà {trovati}, attesi {PRESENTI}"
+        assert trovati == PRESENTI, \
+            f"CP10 col collegamento ({collega.__name__}) al posto vecchio elenca dà {trovati}, attesi {PRESENTI}"
         sorgente = "import contesto as cx\nprint(json.dumps(str(cx.trova_cartella('sito-rossi')[0])))\n"
         trovata = Path(lab.sonda("CP10", sorgente))
         assert trovata == lab.base / "lavoro" / "clienti" / "sito-rossi", f"CP10 /inizio apre {trovata}"
