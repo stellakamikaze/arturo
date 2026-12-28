@@ -16,8 +16,9 @@ Una riga per ogni cosa da guardare:
 - CITA       un numero di fonte che nell'elenco non c'è, o una fonte che il testo non usa mai
 - INCOMPLETA una fonte senza indirizzo o senza un estratto di almeno tre parole
 - NON APERTA la pagina non risponde, è vuota o vuole il browser: il motivo è sulla riga
-- ESTRATTO   la frase nella fonte non c'è. Non contano maiuscole, accenti, spazi e punteggiatura
-- NUMERO     una cifra del testo che la sua fonte, per come è scritta nell'elenco, non porta. 30 e trenta sono lo stesso
+- ESTRATTO   la frase nella fonte non c'è. Non contano maiuscole, accenti, spazi e punteggiatura; i numeri devono essere quelli
+- NUMERO     una cifra o una data del testo che la sua fonte, per come è scritta nell'elenco, non porta: valgono la frase copiata,
+             il titolo e la data, non il numero di pagina. 30 e trenta sono lo stesso
 
 Esce 0 se è tutto a posto, 1 se c'è qualcosa da guardare, 2 per un errore d'uso. Non scrive niente. Ogni sito vede una visita
 alla sua pagina; gli indirizzi di casa o di una rete interna non si aprono. Il senso lo controlla chi legge: una frase vera
@@ -48,7 +49,12 @@ ESTRATTO = re.compile(r'"(.+)"|“(.+)”|«(.+)»')
 NUMERO = re.compile(r"\d+(?:[.,]\d+)*")
 # Dove comincia una frase: dopo un punto, una riga vuota, o in testa a una voce d'elenco, un titolo, una riga di tabella.
 STACCO = re.compile(r"[.!?]\s+(?=[^\W\d_a-z])|\n[ \t]*\n|\n(?=[ \t]*(?:[-*+#|>]|\d+[.)]\s))")
-GIORNO = re.compile(r"\b\d{1,2}[/.]\d{1,2}[/.](?=\d{4}\b)")
+MESI = ("gennaio january", "febbraio february", "marzo march", "aprile april", "maggio may", "giugno june", "luglio july", "agosto august",
+        "settembre september", "ottobre october", "novembre november", "dicembre december")
+MESE = {nome: n for n, nomi in enumerate(MESI, 1) for nome in nomi.split()}
+GIORNO = re.compile(rf"\b(\d{{1,2}})(?:[/.](\d{{1,2}})[/.]|[°º]?\s+({'|'.join(MESE)})\s+)(\d{{4}})\b|\b(\d{{4}})-(\d\d)-(\d\d)\b", re.I)
+PAGINA = re.compile(r"\b(?:pagin[ae]|pagg?\.|pp?\.)\s*\d+(?:\s*[-–,e]\s*\d+)*", re.I)
+IN_LINEA = {"a", "abbr", "b", "bdi", "cite", "code", "em", "font", "i", "mark", "q", "s", "small", "span", "strong", "sub", "sup", "u", "wbr"}
 IN_LETTERE = {p: str(n) for n, p in enumerate(
     "zero uno due tre quattro cinque sei sette otto nove dieci undici dodici tredici quattordici quindici sedici diciassette "
     "diciotto diciannove venti".split())}
@@ -68,26 +74,78 @@ class Testo(HTMLParser):
         self.pezzi, self.muto = [], ""
 
     def handle_starttag(self, tag, attrs):
+        if not self.muto and tag not in IN_LINEA:
+            self.pezzi.append("\n")
         if not self.muto and tag in ("script", "style", "template"):
             self.muto = tag
 
     def handle_endtag(self, tag):
         if tag == self.muto:
             self.muto = ""
+        elif not self.muto and tag not in IN_LINEA:
+            self.pezzi.append("\n")
 
     def handle_data(self, dato):
         if not self.muto:
             self.pezzi.append(dato)
 
 
-def piana(testo: str) -> str:
-    """Solo lettere e cifre, senza accenti: così un a capo, un trattino di fine riga o un grassetto non contano."""
-    return "".join(c for c in unicodedata.normalize("NFKD", testo).casefold() if c.isalnum())
+class Piano:
+    """Lettere e numeri di fila, senza accenti: un a capo o un trattino di fine riga non contano. Una frase comincia e finisce
+    dove comincia e finisce una parola: "8 euro" non sta in "18 euro"."""
+
+    def __init__(self, testo: str):
+        nudo = "".join(c for c in unicodedata.normalize("NFKD", testo).casefold() if not unicodedata.combining(c))
+        nudo = NUMERO.sub(lambda n: valore(n.group()), nudo)
+        pezzi, self.inizi, self.fini, dove, prima = [], set(), set(), 0, ""
+        for m in re.finditer(r"(?:(?<![\w)\]])[-−])?\d+(?:\.\d+)*|[^\W\d_]+", nudo):
+            p = m.group().replace("−", "-")
+            if prima[-1:].isdigit() and p[-1].isdigit():
+                pezzi.append("|")
+                dove += 1
+            self.inizi.add(dove)
+            dove += len(p)
+            self.fini.add(dove)
+            pezzi.append(p)
+            prima = p
+        self.testo = "".join(pezzi)
+
+    def trova(self, pezzo: str, da: int) -> int:
+        while (trovato := self.testo.find(pezzo, da)) >= 0:
+            if trovato in self.inizi and trovato + len(pezzo) in self.fini:
+                return trovato
+            da = trovato + 1
+        return -1
 
 
-def cifre(testo: str) -> set:
-    """I numeri senza separatori: 1.850, 1,850 e 1850,00 sono lo stesso. Di una data scritta in cifre conta l'anno."""
-    return {re.sub(r"\D", "", re.sub(r"[.,]00?$", "", n)) for n in NUMERO.findall(GIORNO.sub("", testo))}
+def valore(n: str) -> str:
+    """1.850, 1,850 e 1850,00 sono 1850; 1,5 e 1.50 sono 1.5."""
+    segni = [c for c in n if c in ".,"]
+    if not segni:
+        return n
+    if len(set(segni)) == 1 and re.fullmatch(r"\d{1,3}(?:[.,]\d{3})+", n):
+        return re.sub(r"[.,]", "", n)
+    if segni.count(segni[-1]) > 1:
+        return n.replace(",", ".")  # una versione, o un articolo: 1.2.3
+    intero, decimali = n.rsplit(segni[-1], 1)
+    decimali = decimali.rstrip("0")
+    return re.sub(r"[.,]", "", intero) + (f".{decimali}" if decimali else "")
+
+
+def cifre(testo: str) -> list:
+    """[(come è scritto, il numero oppure la data come (anno, mese, giorno))]."""
+    trovati = []
+    for m in GIORNO.finditer(testo):
+        g, mese, nome, anno, a, me, gi = m.groups()
+        trovati.append((m.group(), (int(anno or a), int(me or mese or MESE[nome.lower()]), int(gi or g))))
+    return trovati + [(n, valore(n)) for n in NUMERO.findall(GIORNO.sub(" ", testo))]
+
+
+def porta(fonte: set, cosa) -> bool:
+    """La fonte ha questo numero, o questa data. Se della data dice solo l'anno, basta quello."""
+    if isinstance(cosa, str):
+        return cosa in fonte
+    return cosa in fonte or str(cosa[0]) in fonte and not any(isinstance(x, tuple) and x[0] == cosa[0] for x in fonte)
 
 
 # --- Aprire una fonte -----------------------------------------------------------------------------------------
@@ -148,7 +206,8 @@ def testo_di(corpo: bytes, tipo: str) -> str:
         with zipfile.ZipFile(io.BytesIO(corpo)) as z:
             if "word/document.xml" not in z.namelist():
                 raise NonAperta("non è un formato che so leggere: guardalo tu")
-            return html.unescape(re.sub(r"<[^>]+>", "", z.read("word/document.xml").decode("utf-8")))
+            return html.unescape(re.sub(r"<[^>]+>", "", re.sub(
+                r"</w:p>|<w:(?:br|tab)\b[^>]*>", "\n", z.read("word/document.xml").decode("utf-8"))))
     testo = decodifica(corpo, tipo)
     if "html" in tipo or re.match(r"\s*(?:<\?xml[^>]*>\s*)?<(?:!doctype html|html)\b", testo, re.I):
         pagina = Testo()
@@ -158,17 +217,17 @@ def testo_di(corpo: bytes, tipo: str) -> str:
     return testo
 
 
-def apri(indirizzo: str, base: Path) -> str:
+def apri(indirizzo: str, base: Path) -> Piano:
     """Il testo della fonte nella forma che si confronta."""
     try:
         if re.match(r"https?://", indirizzo, re.I):
             corpo, tipo = scarica(indirizzo)
-            testo = piana(testo_di(corpo, tipo))
-            if len(testo) < 200 and "html" in tipo:
+            testo = Piano(testo_di(corpo, tipo))
+            if len(testo.testo) < 200 and "html" in tipo:
                 raise NonAperta("la pagina è quasi vuota senza browser: guardala lì")
             return testo
         file = base / Path(unquote(indirizzo.split("#")[0])).expanduser()
-        return piana(testo_di(file.read_bytes(), "text/html" if file.suffix.lower() in (".html", ".htm") else ""))
+        return Piano(testo_di(file.read_bytes(), "text/html" if file.suffix.lower() in (".html", ".htm") else ""))
     except FileNotFoundError as e:
         raise NonAperta("manca il programma curl" if e.filename == "curl" else "il file non c'è")
     except (OSError, ValueError, KeyError, zipfile.BadZipFile, subprocess.SubprocessError) as e:
@@ -176,6 +235,12 @@ def apri(indirizzo: str, base: Path) -> str:
 
 
 # --- Il rapporto ----------------------------------------------------------------------------------------------
+
+def porta_cifre(corpo: str) -> set:
+    """Numeri e date di una voce. Di una data valgono anche il giorno e l'anno da soli."""
+    trovate = {v for _, v in cifre(corpo)} | {IN_LETTERE[p] for p in re.findall(r"\w+", corpo.lower()) if p in IN_LETTERE}
+    return trovate | {str(x) for v in trovate if isinstance(v, tuple) for x in (v[0], v[2])}
+
 
 def leggi_fonti(elenco: str) -> dict:
     """{numero: {"dove", "estratti", "cifre"}} dall'elenco in fondo al rapporto."""
@@ -188,8 +253,7 @@ def leggi_fonti(elenco: str) -> dict:
         fonti[int(numero)] = {
             "dove": (dove.group(1) or dove.group(2)).strip("<>") if dove else "",
             "estratti": [next(g for g in m.groups() if g) for m in righe if m],
-            "cifre": cifre(INDIRIZZO.sub(" ", corpo)) | {
-                IN_LETTERE[p] for p in re.findall(r"\w+", corpo.lower()) if p in IN_LETTERE}}
+            "cifre": porta_cifre(PAGINA.sub(" ", INDIRIZZO.sub(" ", corpo)))}
     return fonti
 
 
@@ -203,10 +267,10 @@ def frasi(testo: str):
         da = g.end()
 
 
-def ha(testo: str, estratto: str) -> bool:
+def ha(testo: Piano, estratto: str) -> bool:
     da = 0
-    for pezzo in filter(None, map(piana, re.split(r"\[?(?:\.\.\.|…)\]?", estratto))):
-        trovato = testo.find(pezzo, da)
+    for pezzo in filter(None, (Piano(p).testo for p in re.split(r"\[?(?:\.\.\.|…)\]?", estratto))):
+        trovato = testo.trova(pezzo, da)
         if trovato < 0:
             return False
         da = trovato + len(pezzo)
@@ -214,7 +278,7 @@ def ha(testo: str, estratto: str) -> bool:
 
 
 def controlla(rapporto: str, base: Path) -> tuple:
-    """(righe da guardare, quante fonti)."""
+    """(righe da guardare, quante fonti si sono riaperte)."""
     titoli = list(TITOLO_FONTI.finditer(rapporto))
     if not titoli:
         raise ValueError('nel rapporto manca l\'elenco sotto il titolo "Fonti"')
@@ -227,8 +291,8 @@ def controlla(rapporto: str, base: Path) -> tuple:
         assenti = [x for x in numeri if x not in fonti]
         righe += [f"riga {n} · CITA la fonte {x}, che nell'elenco non c'è" for x in assenti]
         if not assenti:
-            fuori = sorted(cifre(frase) - set().union(*(fonti[x]["cifre"] for x in numeri)))
-            mostra = [v for v in NUMERO.findall(GIORNO.sub("", frase)) if cifre(v) & set(fuori)]
+            loro = set().union(*(fonti[x]["cifre"] for x in numeri))
+            mostra = [scritto for scritto, v in cifre(frase) if not porta(loro, v)]
             righe += [f"riga {n} · NUMERO che la fonte {', '.join(map(str, numeri))} non porta nell'elenco: {v}" for v in mostra]
 
     def prova(voce):
@@ -248,7 +312,8 @@ def controlla(rapporto: str, base: Path) -> tuple:
             righe.append(f"fonte {x} · NON APERTA: {aperte[x]} · {voce['dove']}")
         elif aperte[x] is not None:
             righe += [f"fonte {x} · ESTRATTO che nella fonte non c'è: {e}" for e in buoni if not ha(aperte[x], e)]
-    return righe, len(fonti)
+    riuscite = sum(isinstance(v, Piano) for v in aperte.values())
+    return righe, f"{riuscite} riaperte" + (f" su {len(fonti)}" if riuscite < len(fonti) else "")
 
 
 def main(argv: list) -> int:
@@ -261,8 +326,8 @@ def main(argv: list) -> int:
     except (OSError, ValueError) as e:
         print(f"FONTI: {e}.", file=sys.stderr)
         return 2
-    print("\n".join(righe + [f"FONTI: {quante} riaperte, da guardare {len(righe)}." if righe else
-                             f"FONTI: {quante} riaperte, estratti e numeri tornano."]))
+    print("\n".join(righe + [f"FONTI: {quante}, da guardare {len(righe)}." if righe else
+                             f"FONTI: {quante}, estratti e numeri tornano."]))
     return int(bool(righe))
 
 

@@ -7,14 +7,15 @@ Legge "Scadenza: 15/01/2027 12:00" e le tabelle sotto i titoli File, Testi, Budg
 flussi/consegnare.md. Una casella vuota vuol dire nessun limite. I file si cercano a partire dalla cartella di consegna.md.
 
 Una riga per ogni cosa da guardare:
-- SCADENZA   passata, assente, o senza l'ora
+- SCADENZA   passata, assente, o senza l'ora: il giorno stesso, senza l'ora, non si sa
 - MANCA      il file non c'è, o è vuoto
 - FORMATO    l'estensione non è fra quelle ammesse, o il contenuto non è ciò che l'estensione dice
 - PESO       oltre il massimo. Un MB vale un milione di byte: è la misura più stretta fra le due in uso
-- FIRMA      chiesta, e nel file non c'è. Si vede in un .p7m e dentro un PDF: se è valida, o di chi è, qui non si sa
+- FIRMA      chiesta, e nel file non c'è. Si cerca un firmatario nel .p7m, e il posto di una firma nel PDF: se è valida, di chi è, o
+             se quel posto è ancora vuoto, qui non si sa
 - PAGINE     oltre il massimo
 - IN PIÙ     un file nella cartella consegna/ che la tabella non nomina
-- LUNGO      un testo oltre i caratteri, o le parole se la casella dice "300 parole". Un a capo conta uno
+- LUNGO      un testo oltre i caratteri, o le parole se la casella dice "300 parole". Un a capo conta uno, quello in fondo al file no
 - BUDGET     la somma delle voci non fa il Totale
 - LIMITE     una quota oltre la percentuale, o oltre l'importo se Massimo è scritto senza %
 - SEGNAPOSTO un [DA CHIEDERE rimasto in un file che si riesce a leggere
@@ -71,9 +72,9 @@ def tabella(testo: str, titolo: str) -> list:
             raise ValueError(f'nella tabella {titolo} manca la colonna "{colonna}"')
     voci = []
     for r in filter(any, righe[2:]):
-        if len(r) > len(testa):
-            raise ValueError(f'nella tabella {titolo} la riga "{r[0]}" ha una casella di troppo')
-        caselle = dict(zip(testa, r + [""] * (len(testa) - len(r))))
+        if len(r) != len(testa):  # una casella in meno sposta le altre, e un limite sparisce senza dirlo
+            raise ValueError(f'nella tabella {titolo} la riga "{r[0]}" ha {len(r)} caselle e non {len(testa)}: quelle vuote si scrivono')
+        caselle = dict(zip(testa, r))
         voci.append({c: caselle[c.casefold()] for c in COLONNE[titolo]})
     return voci
 
@@ -129,6 +130,22 @@ def ottetti(d: bytes, i: int) -> bytes:
         pezzi.append(ottetti(d, da))
         da = elemento(d, da)[2]
     return b"".join(pezzi)
+
+
+def firmatari(d: bytes) -> bool:
+    """Vero se in un .p7m che si apre c'è almeno un firmatario. Una busta coi soli certificati si apre lo stesso."""
+    if d[:1] != b"\x30":
+        d = base64.b64decode(re.sub(rb"-----[^-\n]+-----|\s", b"", d))
+    i = elemento(d, elemento(d, 0)[0] + len(FIRMATO))[0]
+    i, fine, _ = elemento(d, i)
+    for _ in range(3):  # versione, algoritmi, contenuto
+        i = elemento(d, i)[2]
+    while i < fine:  # poi certificati e revoche, se ci sono, e in fondo i firmatari
+        da, a, dopo = elemento(d, i)
+        if d[i] == 0x31:
+            return a > da
+        i = dopo
+    return False
 
 
 def busta(d: bytes):
@@ -265,6 +282,8 @@ class Controllo:
         if tipo(nome) == "p7m":
             if busta(dati) == b"":
                 self.dice(chi, "FIRMA", f"in {nome} c'è la firma ma non il documento: va firmato di nuovo, col documento dentro")
+            elif busta(dati) and not firmatari(dati):
+                self.dice(chi, "FIRMA", f"in {nome} c'è la busta ma nessuno l'ha firmata")
         elif tipo(nome) != "pdf" or not FIRMA_PDF.search(dati):
             self.dice(chi, "FIRMA", f"in {nome} non c'è una firma digitale")
 
@@ -291,7 +310,7 @@ class Controllo:
         massimo, unita = misura(casella, "caratteri|battute|parole")
         if tipo(nome) not in PIANI:
             return self.dice(chi, "A MANO", f"la lunghezza di {nome} si conta nel programma che lo apre, massimo {casella}")
-        testo = unicodedata.normalize("NFC", dati.decode("utf-8-sig", "replace").replace("\r\n", "\n")).strip()
+        testo = unicodedata.normalize("NFC", dati.decode("utf-8-sig", "replace").replace("\r\n", "\n")).rstrip("\n")
         if spazi and not re.match(r"s[iì]\b|no\b|con\b|senza\b", spazi, re.I):
             raise ValueError(f'nella colonna Spazi va sì o no, non "{spazi}"')
         senza = bool(re.match("no|senza", spazi, re.I))
@@ -337,11 +356,13 @@ def tempo(testo: str, adesso: datetime) -> tuple:
         return 'SCADENZA: manca la riga "Scadenza: giorno/mese/anno ora"', ""
     giorno, mese, anno, ora, minuto = (int(x or 0) for x in m.groups())
     try:
-        if ora > 24 or minuto > 59:
+        if ora > 24 or minuto > 59 or ora == 24 and minuto:
             raise ValueError
         fine = datetime(anno, mese, giorno) + timedelta(hours=ora, minutes=minuto)  # le 24:00 sono la fine del giorno
     except ValueError:
         return f"SCADENZA: non capisco {m.group().split(':', 1)[1].strip()}", ""
+    if m.group(4) is None and fine <= adesso < fine + timedelta(days=1):
+        return "SCADENZA: è oggi e manca l'ora, cercala adesso nel bando", ""
     if fine <= adesso:
         return f"SCADENZA: passata, era il {fine:%d/%m/%Y alle %H:%M}", ""
     ore = int((fine - adesso).total_seconds() // 3600)

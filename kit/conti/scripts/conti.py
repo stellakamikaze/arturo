@@ -14,12 +14,12 @@ Da correggere:
 - DOPPIA          lo stesso numero dello stesso fornitore, due volte
 - VOCE            una spesa su una voce che nel budget non c'è
 - NON REGISTRATO  un documento della cartella che nessuna riga nomina
-- MANCA           una casella che serve, o un file nominato che non c'è
+- MANCA           una casella che serve, o un file nominato che non c'è. Un importo che manca non diventa uno zero: il quadro lo dice
 - NON CAPISCO     un importo o una data scritti in un altro modo
 Con --rendiconto ogni spesa vuole il documento, la data del pagamento e la sua prova.
 
 GUARDA è una riga da leggere e poi decidere: una spesa senza documento, forse contata due volte, scaduta, con un'IVA insolita, una
-voce oltre il previsto. Esce 0 se non c'è niente da correggere, 1 se c'è, 2 per un errore d'uso. Non scrive e non manda niente. Se una
+voce oltre il previsto. Un pagamento con una data futura resta da pagare. Esce 0 se non c'è niente da correggere, 1 se c'è, 2 per un errore d'uso. Non scrive e non manda niente. Se una
 spesa sia ammessa, o deducibile, qui non si sa. Solo libreria standard. Banco: tests/test_kit.py, KT31.
 """
 from __future__ import annotations
@@ -82,6 +82,11 @@ def stesso_nome(a: str, b: str) -> bool:
     """ROSSI S.R.L. è Rossi srl, e Mario Rossi è Rossi Mario."""
     a, b = (set(re.findall(r"\w+", piana(x).replace(".", ""))) - SOCIETA for x in (a, b))
     return bool(a and b) and (a <= b or b <= a)
+
+
+def di_totale(testo: str) -> bool:
+    """Totale, Totali, Subtotale festa. Non Total Service, che è un fornitore."""
+    return bool(re.match(r"(sub)?total[ei]\b", piana(testo)))
 
 
 def numero(n: str) -> str:
@@ -216,7 +221,7 @@ def tabella(f: Path) -> tuple:
     return righe[0], [{**dict.fromkeys(SPESE, ""), **dict(zip(righe[0], r)), "riga": n} for n, r in enumerate(righe[1:], 2) if any(r)]
 
 
-def movimenti(f: Path, tipo: str, male: list) -> list:
+def movimenti(f: Path, tipo: str, male: list, base: str) -> list:
     """Le righe di spese.csv o entrate.csv con importi e date già letti. Una casella che non si capisce va in `male`."""
     testa, righe = tabella(f)
     mancano = [c for c in SERVONO[tipo] if c not in testa]
@@ -228,10 +233,12 @@ def movimenti(f: Path, tipo: str, male: list) -> list:
         r["qui"] = f"{f.name} riga {r['riga']} ({r['chi'] or 'senza nome'}) · "
         r["fatto il"], r["fatto"] = (r["Pagato il"], r["Pagato"]) if tipo == "spese" else (r.get("Incassato il", ""), r.get("Incassato", ""))
         r["impegno"] = piana(r["Tipo"]).startswith(("impegno", "previst", "preventivo"))
-        if any(piana(r[c]).startswith("total") for c in ("chi", "Voce", "Che cosa", "Data")):
+        if not (r["Numero"] or r["File"]) and any(di_totale(r[c]) for c in ("chi", "Voce", "Che cosa", "Data")):
             male.append(r["qui"] + "TOTALE: una riga di totale dentro le voci si conterebbe due volte: toglila")
             continue
-        vuote = [c for c in SERVONO[tipo] if not r[c] and not (c == "Data" and r["impegno"])]
+        # Di un accordo a voce si sa solo il totale: basta, se i conti si fanno con l'IVA.
+        inutili = (("Data",) + (("Imponibile", "IVA") if base == "totale" else ())) if r["impegno"] else ()
+        vuote = [c for c in SERVONO[tipo] if not r[c] and c not in inutili]
         if vuote:
             male.append(r["qui"] + f"MANCA: {', '.join(vuote)}")
         try:
@@ -252,7 +259,9 @@ def movimenti(f: Path, tipo: str, male: list) -> list:
 
 def controlla_riga(r: dict, male: list, guarda: list, oggi: date) -> None:
     resto = r["totale"] - r["netto"] - r["iva"]
-    if resto == 2 and not r["iva"]:
+    if not (r["Imponibile"] and r["IVA"] and r["Totale"]):
+        pass  # manca una cifra: non c'è una somma da controllare
+    elif resto == 2 and not r["iva"]:
         guarda.append(r["qui"] + "CONTO: il totale ha 2,00 in più: va bene se è la marca da bollo")
     elif resto:
         male.append(r["qui"] + f"CONTO: {italiano(r['netto'])} + {italiano(r['iva'])} fa {italiano(r['netto'] + r['iva'])}, non {italiano(r['totale'])}")
@@ -263,7 +272,8 @@ def controlla_riga(r: dict, male: list, guarda: list, oggi: date) -> None:
     if r["senza giorno"]:
         guarda.append(r["qui"] + "DATA: risulta saldata, ma non si sa quando")
     if r["quando"] and r["quando"] > oggi:
-        guarda.append(r["qui"] + f"DATA: il pagamento del {r['quando']:%d/%m/%Y} è nel futuro")
+        guarda.append(r["qui"] + f"DATA: il pagamento del {r['quando']:%d/%m/%Y} è nel futuro: fino ad allora è da pagare")
+        r["mosso"] = Decimal(0)
     if r["entro"] and r["entro"] < oggi and r["mosso"] != r["dovuto"] and not r["impegno"]:
         guarda.append(r["qui"] + f"SCADUTA: il {r['entro']:%d/%m/%Y}, restano {italiano(r['dovuto'] - r['mosso'])}")
 
@@ -337,7 +347,7 @@ def leggi_budget(f: Path, male: list) -> tuple:
         except ValueError as e:
             male.append(f"budget.csv riga {r['riga']} · NON CAPISCO: {e}")
             continue
-        if piana(r["Voce"]).startswith("total"):
+        if di_totale(r["Voce"]):
             if quanto != sum(voci.values()):
                 male.append(f"budget.csv riga {r['riga']} · CONTO: le voci fanno {italiano(sum(voci.values()))}, il totale dice {italiano(quanto)}")
         elif r["Voce"] in voci:
@@ -353,8 +363,8 @@ def controlla(d: Path, oggi: date, rendiconto: bool = False) -> tuple:
         raise Uso(f"in {d} non c'è spese.csv: la forma è in tabelle.md")
     male, guarda, a_mano, quadro, coperti = [], [], [], [], set()
     voci, base = leggi_budget(d / "budget.csv", male) if (d / "budget.csv").is_file() else ({}, "netto")
-    spese = movimenti(d / "spese.csv", "spese", male)
-    entrate = movimenti(d / "entrate.csv", "entrate", male) if (d / "entrate.csv").is_file() else []
+    spese = movimenti(d / "spese.csv", "spese", male, base)
+    entrate = movimenti(d / "entrate.csv", "entrate", male, base) if (d / "entrate.csv").is_file() else []
     for tipo, righe in (("spese", spese), ("entrate", entrate)):
         for r in righe:
             controlla_riga(r, male, guarda, oggi)
@@ -372,17 +382,29 @@ def controlla(d: Path, oggi: date, rendiconto: bool = False) -> tuple:
                 else:
                     male.append(r["qui"] + f"MANCA: la prova {r['Prova']} non c'è")
         doppie(righe, male, guarda)
-    note = {(numero(r["Numero"]), r["totale"]) for r in (*spese, *entrate) if r["Numero"]}
+
+    def registrata(x):
+        """La riga di questa fattura: stesso numero, totale e anno, e lo stesso nome. Se il nome è un altro e la riga non ha un file, si guarda."""
+        simili = [(r, stesso_nome(x[chi], r["chi"])) for chi, righe in (("Fornitore", spese), ("Cliente", entrate)) for r in righe
+                  if r["Numero"] and numero(r["Numero"]) == numero(x["Numero"]) and r["totale"] == importo(x["Totale"])
+                  and (not r["del"] or r["del"].year == giorno(x["Data"]).year)]
+        dubbia = next((r for r, stesso in simili if not stesso and not r["File"]), None)
+        if dubbia and not any(stesso for _, stesso in simili):
+            guarda.append(dubbia["qui"] + f"NOME: è la fattura di {x['Fornitore']}, n. {x['Numero']}? Numero e totale sono uguali, il nome no")
+        return any(stesso for _, stesso in simili) or dubbia is not None
     radici = {re.sub(r"(\.\w{3,4})+$", "", str(f)).lower() for f in coperti}
     for f in (f for nome in ("documenti", "fatture") if (d / nome).is_dir() for f in nella_cartella(d / nome)):
         if f.resolve() in coperti or re.sub(r"(\.\w{3,4})+$", "", str(f.resolve())).lower() in radici:
-            continue  # il PDF di una fattura elettronica già registrata ha lo stesso nome
-        lette = fatture(f)
+            lette = fatture(f)
+            if len(lette) < 2:
+                continue  # già vista; il PDF di una fattura elettronica già registrata ha lo stesso nome
+        else:
+            lette = fatture(f)
         if not lette and re.search(r"\.xml(\.p7m)?$", f.name.lower()):
             if re.search(r"_(mt|ns|rc|mc|ne|dt|at|se|ec)_\w+\.xml", f.name.lower()):
                 continue  # una ricevuta del sistema che consegna le fatture
             guarda.append(f"DA LEGGERE: {f.relative_to(d).as_posix()} non si apre come fattura elettronica")
-        fuori = [x for x in lette if (numero(x["Numero"]), importo(x["Totale"])) not in note]
+        fuori = [x for x in lette if not registrata(x)]
         if fuori or not lette and not f.name.lower().endswith((".xml", ".xml.p7m")):
             detto = "".join(f": {x['Fornitore']}, n. {x['Numero']}, {x['Totale']}" for x in fuori[:1])
             male.append(f"NON REGISTRATO: {f.relative_to(d).as_posix()}{detto}")
@@ -404,6 +426,9 @@ def controlla(d: Path, oggi: date, rendiconto: bool = False) -> tuple:
         if v in voci and resta < 0:
             guarda.append(f"SFORATA: {v} supera il previsto di {italiano(-resta)}")
     quadro += ["| **Totale** | " + " | ".join(map(italiano, somme)) + " |", ""]
+    colonna = "Imponibile" if base == "netto" else "Totale"
+    if ignoti := [r["riga"] for r in spese if not r[colonna]]:
+        quadro += [f"QUADRO INCOMPLETO: a {len(ignoti)} righe di spese.csv manca {colonna} (riga {', '.join(map(str, ignoti))}). Resta meno di così.", ""]
 
     def aperto(righe, scaduto=False):
         return sum((r["dovuto"] - r["mosso"] for r in righe if not r["impegno"] and (not scaduto or r["entro"] and r["entro"] < oggi)), Decimal(0))

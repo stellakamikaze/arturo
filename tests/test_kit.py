@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""KT01-KT32: `arturo kit`, gruppi di skill che si installano insieme (26/12/2026, #7883).
+"""KT01-KT33: `arturo kit`, gruppi di skill che si installano insieme (26/12/2026, #7883).
 
 Le origini sono due repository git finti in una cartella temporanea: niente rete, niente Cestino vero, niente `claude`.
 
@@ -62,6 +62,8 @@ KT31 lo script del kit conti: una cartella in regola non dà righe, con una fatt
      totale fra le voci, un importo all'inglese; e da guardare un doppione possibile, una scadenza passata, un'IVA insolita, una
      voce sforata. Il quadro torna al centesimo. Un XML con una DTD non si apre. Un foglio di Excel si legge coi valori e le date.
 KT32 il kit conti vero, come KT22; gli esempi delle tabelle hanno la forma che lo script legge.
+KT33 i difetti degli script trovati dalla revisione del 28/12/2026 (#7936): ciò che passava e non doveva ora esce, e ciò che gli
+     somiglia ma va bene continua a passare.
 
 --avvelena rompe le regole su una copia dello script: ogni veleno deve uscire "KTnn ROSSO".
 """
@@ -976,7 +978,7 @@ Data: 14/01/2027
 
 | Che cosa | Favorevoli | Contrari | Astenuti | Votanti |
 |---|---|---|---|---|
-| Data | 612,50 | 80 | 41,30 | 733,80 |
+| Data, millesimi | 612,50 | 80 | 41,30 | 733,80 |
 """
 
 
@@ -1056,7 +1058,7 @@ def kt29(b):
         "Cose da fare 2 · ENTRO: la frase dice venerdì, il 13/01/2027 è mercoledì",
         "PEZZO SENZA RIGHE: da 6:40 a 1:01:40 non viene niente: rileggi lì"], "\n".join(guarda)
     # Chi parla senza essere fra i presenti, e una voce senza nome, che non è un errore.
-    voci = testa.replace("lunga.txt", "h.txt") + d + '| Data | "è deciso, il sei giugno" | |\n'
+    voci = testa.replace("lunga.txt", "h.txt") + d + '| Data | "è deciso, il sei giugno" | |\n' + c
     scrivi(b.base, {"r/h.txt": forme["d.txt"].replace("Luca", "Piero")})
     assert giro(voci)[1] == ["PRESENTI: Piero parla e non è fra i presenti"], giro(voci)
     scrivi(b.base, {"r/h.txt": forme["d.txt"].replace("Luca", "Speaker 2")})
@@ -1207,7 +1209,7 @@ def kt31(b):
     assert [r.replace("spese.csv riga ", "") for r in guarda] == [
         "2 (Neri) · SCADUTA: il 31/01/2027, restano 1.250,00", "2 (Neri) · NOME: nel documento c'è LUCI S.R.L.", "2 (Neri) · DATA: il documento è del 04/01/2027",
         "4 (Luci srl) · IVA: 300,00 su 4.000,00 non è il 4, 5, 10 o 22 per cento: ci sono più aliquote?",
-        "4 (Luci srl) · DATA: il pagamento del 11/02/2027 è nel futuro", "4 (Luci srl) · SENZA DOCUMENTO: di questa riga non c'è il file",
+        "4 (Luci srl) · DATA: il pagamento del 11/02/2027 è nel futuro: fino ad allora è da pagare", "4 (Luci srl) · SENZA DOCUMENTO: di questa riga non c'è il file",
         "5 (Bar Sport) · CONTO: il totale ha 2,00 in più: va bene se è la marca da bollo", "5 (Bar Sport) · DA LEGGERE: in documenti/bar.pdf non trovo 102,00",
         "6 (Bar Sport) · DA LEGGERE: documenti/prova.pdf non ha testo, guardalo come immagine", "10 (Tre) · SENZA DOCUMENTO: di questa riga non c'è il file",
         "6 (Bar Sport) · FORSE DOPPIA: stesso nome e stesso totale della riga 5",
@@ -1260,7 +1262,128 @@ def kt32(b):
     assert "| **Totale** | 7.700,00 | 2.500,00 | 1.000,00 | 4.200,00 |" in r.stdout, r.stdout
 
 
-CASI = {f"KT{n:02}": globals()[f"kt{n:02}"] for n in range(1, 33)}
+def script_del_kit(rel):
+    spec = importlib.util.spec_from_file_location("kit_prova_" + Path(rel).stem, RADICE / "kit" / rel)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def kt33(b):
+    def cartella(file):
+        d = b.base / "kt33"
+        shutil.rmtree(str(d), ignore_errors=True)
+        for nome, dati in file.items():
+            (d / nome).parent.mkdir(parents=True, exist_ok=True)
+            (d / nome).write_bytes(dati if isinstance(dati, bytes) else dati.encode("utf-8"))
+        return d
+    # Conti.
+    m, oggi = script_del_kit("conti/scripts/conti.py"), datetime(2026, 12, 28).date()
+    testa = "Data;Fornitore;Voce;Tipo;Numero;Imponibile;IVA;Totale;Scadenza;Pagato il;File;Prova\n"
+
+    def fatt(chi, giorno="2026-12-01"):
+        return fattura(chi, "1", giorno, [("100.00", "22.00")])
+
+    def conti(righe, rendiconto=False, **altri):
+        return m.controlla(cartella({"spese.csv": testa + righe, **altri}), oggi, rendiconto)
+    alfa = "01/12/2026;Alfa Srl;V;fattura;1;100;22;122;;;{};\n"
+    due = {"documenti/a.xml": fatt("Alfa"), "documenti/b.xml": fatt("Beta")}
+    assert conti(alfa.format("documenti/a.xml"), **due)[0] == ["NON REGISTRATO: documenti/b.xml: Beta, n. 1, 122,00"]
+    assert conti(alfa.format(""), **{"documenti/a.xml": fatt("ALFA S.R.L.")})[0] == []
+    male, guarda, _ = conti(alfa.format(""), **{"documenti/b.xml": fatt("Beta")})
+    assert male == [] and any("NOME: è la fattura di Beta, n. 1?" in r for r in guarda), (male, guarda)
+    assert any("NON REGISTRATO" in r for r in conti(alfa.format(""), **{"documenti/a.xml": fatt("Alfa", "2025-12-01")})[0])
+    doppio = fatt("Alfa").replace(b"</p:FatturaElettronica>", fatt("Alfa").split(b"</FatturaElettronicaHeader>")[1].replace(b"<Numero>1<", b"<Numero>2<"))
+    assert conti(alfa.format("documenti/a.xml"), **{"documenti/a.xml": doppio})[0] == ["NON REGISTRATO: documenti/a.xml: Alfa, n. 2, 122,00"]
+    male, guarda, quadro = conti("01/12/2026;Alfa;V;fattura;1;100;22;122;;01/01/2027;documenti/a.xml;documenti/p.txt\n", True,
+                                 **{"documenti/a.xml": fatt("Alfa"), "documenti/p.txt": b"x"})
+    assert [r.split(" · ")[1] for r in male] == ["RENDICONTO: pagati 0,00 su 122,00"] and any(r.startswith("Da pagare 122,00") for r in quadro), (male, quadro)
+    forno = ";Forno;V;impegno;;;;480;;;;\n"
+    male, _, quadro = conti(forno)
+    assert male == ["spese.csv riga 2 (Forno) · MANCA: Imponibile, IVA"] and any(r.startswith("QUADRO INCOMPLETO: a 1 righe") for r in quadro), (male, quadro)
+    male, _, quadro = conti(forno, **{"budget.csv": "Voce;Previsto con IVA\nV;1.000\n"})
+    assert male == [] and "| V | 1.000,00 | 480,00 | 0,00 | 520,00 |" in quadro and "INCOMPLETO" not in str(quadro), (male, quadro)
+    for chi, esce in (("Total Service", False), ("Totale", True), ("TOTALI", True), ("Subtotale festa", True)):
+        assert any("TOTALE" in r for r in conti(f"01/12/2026;{chi};V;;;100;22;122;;;;\n")[0]) == esce, chi
+    # Riunioni.
+    m = script_del_kit("riunioni/scripts/resoconto.py")
+    inizio, d, c, v = ("Data: 14/01/2027\nPresenti: Marta, Luca\nDa: a.txt\n", "\n## Decisioni\n\n| Che cosa | Frase | Minuto |\n|---|---|---|\n",
+                       "\n## Cose da fare\n\n| Che cosa | Chi | Entro | Frase | Minuto |\n|---|---|---|---|---|\n",
+                       "\n## Votazioni\n\n| Che cosa | Favorevoli | Contrari | Astenuti | Votanti |\n|---|---|---|---|---|\n")
+    detto = "Marta: Io propongo di rinviare la gita\nLuca: Approviamo la spesa\nMarta: sì\nLuca: sì va bene per me\nMarta: Costo 2,50 euro, io propongo la spesa\n"
+
+    def riunione(testo):
+        return m.controlla(testo, cartella({"a.txt": detto}))[:2]
+    for frase, va in (("Io propongo di rinviare [...] approviamo la spesa", False), ("la gita approviamo la spesa", False),
+                      ("Io propongo di rinviare [...] costo 2,50 euro", True), ("sì va bene per me", True), ("io propongo la spesa", True)):
+        assert riunione(inizio + d + f'| X | "{frase}" | |\n' + c) == ([] if va else [f"Decisioni 1 · FRASE: non è stata detta così: {frase}"], []), frase
+    assert len(riunione(inizio + d + '| Costa 2 euro | "costo 2,50 euro" | |\n' + c)[1]) == 1
+    male, guarda = riunione(inizio.replace(" Marta, Luca", "") + d + c.replace("Cose da fare", "Azioni"))
+    assert male == ["PRESENTI: manca chi c'era"] and [r.split(":")[0] for r in guarda] == ["TABELLA", "TABELLA"] and '"Azioni"' in guarda[0], (male, guarda)
+    assert len(riunione(inizio + d + c + v + "| | 1,5 | 0,5 | 0 | 2 |\n")[0]) == 2
+    assert riunione(inizio + d + c + v + "| Bilancio | 2 | 0 | 0 | 2 |\n| Bilancio, quote | 1,5 | 0,5 | 0 | 2 |\n") == ([], [])
+    # Ricerca.
+    m = script_del_kit("ricerca/scripts/fonti.py")
+
+    def ricerca(testo, voce, fonte):
+        return m.controlla(f"{testo} [1].\n\n## Fonti\n\n1. [Legge 104](f.txt){voce}\n", cartella({"f.txt": fonte}))
+    for testo, voce, fonte, quante in (
+            ("Costa 1,5 euro", ': "il prezzo è 15 euro"', "il prezzo è 15 euro", 1), ("Costa 1.50 euro", ': "il prezzo è 1,5 euro"', "il prezzo è 1,50 euro", 0),
+            ("Firmato il 03/02/2026", ': "firmato il 10/12/2026 a Roma"', "firmato il 10/12/2026 a Roma", 1),
+            ("Firmato il 3/2/2026", ': "firmato il 3 febbraio 2026 a Roma"', "firmato il 3 febbraio 2026 a Roma", 0),
+            ("Aumenta di 8 euro", ': "8 euro di aumento"', "18 euro di aumento", 1), ("Nel 2023 8 euro", ': "8 euro di aumento"', "nel 2023 8 euro di au-\nmento", 1),
+            ("Aumenta di 8 euro", ': "8 euro di aumento"', "nel 2023 8 euro di au-\nmento", 0), ("Cala", ': "vale 5 per cento"', "vale -5 per cento", 1),
+            ("Vale", ': "legale il contratto firmato"', "è illegale il contratto firmato", 1),
+            ("Aumenta di 50 euro", ', pagina 50: "un euro di aumento"', "un euro di aumento", 1),
+            ("La legge 104 del 1992", ', 5/2/1992, pag. 3: "un euro di aumento"', "un euro di aumento", 0)):
+        assert len(ricerca(testo, voce, fonte)[0]) == quante, (testo, voce, fonte, ricerca(testo, voce, fonte))
+    assert ricerca("Uno", ': "una due tre"', "una due tre")[1] == "1 riaperte"
+    assert m.controlla('Uno [1].\n\n## Fonti\n\n1. [F](manca.txt): "una due tre"\n', b.base)[1] == "0 riaperte su 1"
+    pagina = m.Testo()
+    pagina.feed("<p>finisce qui</p><p>Ri<b>co</b>mincia</p>")
+    assert "".join(pagina.pezzi).split() == ["finisce", "qui", "Ricomincia"]
+    # Testi.
+    manca = script_del_kit("testi/scripts/riscontro.py").manca
+    for testo, fonte, quante in (
+            ('Dice: "questa frase è\ninventata del tutto".', "niente", 1), ('Dice: "questa frase è\ndetta".', "questa frase è detta", 0),
+            ('Dice: "[questa frase aggiunta]".', "niente", 1), ("Vale -5%", "vale 5%", 1), ("Cala del 5%", "vale -5%", 0), ("Vale -5%", "vale −5%", 0),
+            ("Fra 10-20 giorni", "da 10 a 20", 0), ("Alle 10:00", "costa 10 euro", 1), ("Alle 10:00", "ci vediamo alle dieci", 0), ("Alle 9:00", "ore 9", 0),
+            ("Sono 6", "Tu sei bravo", 1), ("Sono 6", "eravamo in sei", 0)):
+        assert len(manca(testo, [fonte])) == quante, (testo, fonte, manca(testo, [fonte]))
+    # SEO e GEO.
+    m = script_del_kit("seogeo/scripts/sonda.py")
+    for riga, dentro in (("bingbot: noindex", False), ("noindex", True), ("googlebot: noindex, nofollow", True), ("bingbot: noindex, nofollow\nnoindex", True),
+                         ("max-snippet: 0, noindex", True), ("unavailable_after: wed, 03 feb 2027 10:00:00 gmt, noindex", True), ("bingbot: max-snippet: 0, noindex", False)):
+        assert ("noindex" in m.per_google(riga)) == dentro, (riga, m.per_google(riga))
+    letti = []
+
+    def leggi(u, agente=""):
+        letti.append(u)
+        stato = 503 if "robots" in u or "sitemap" in u else 200 if u.endswith("/") else 404
+        return {"url": u, "stato": stato, "salti": 0, "robots": "", "tipo": "", "corpo": pagina_sana("Restauro di mobili", "/") if stato == 200 else "", "errore": ""}
+    m.leggi, m.interno = leggi, lambda u: True
+    _, voci, _ = m.controlla_sito("http://localhost/", 10, False)
+    assert [(x, t.split(":")[0]) for x, t in voci] == [("ROSSO", "robots.txt risponde 503"), ("NON LETTA", "sitemap")] and letti.count("http://localhost/") == 1, (voci, letti)
+    # Bandi.
+    m = script_del_kit("bandi/scripts/consegna.py")
+    nessuno = der(0x30, m.FIRMATO, der(0xa0, der(0x30, der(2, b"\1"), der(0x31), der(0x30, bytes.fromhex("06092a864886f70d010701"), der(0xa0, der(4, b"%PDF x"))),
+                                              der(0xa0, b"certificato"), der(0x31))))
+    assert m.firmatari(p7m(b"x", True)) and m.firmatari(encodebytes(p7m(b"x"))) and m.busta(nessuno) and not m.firmatari(nessuno)
+    for scadenza, detto in (("29/01/2027", "SCADENZA: è oggi e manca l'ora"), ("28/01/2027", "SCADENZA: passata"), ("29/01/2027 24:30", "SCADENZA: non capisco"),
+                            ("29/01/2027 24:00", "")):
+        riga = m.tempo("Scadenza: " + scadenza, datetime(2027, 1, 29, 9))[0]
+        assert riga.startswith(detto) and bool(riga) == bool(detto), (scadenza, riga)
+    limiti = "Scadenza: 29/01/2027 12:00\n\n## Limiti\n\n| Che cosa | Quanto | Su quanto | Massimo |\n|---|---|---|---|\n| Aiuto | 4400 | 80% |\n"
+    try:
+        raise AssertionError(m.controlla(limiti, b.base, datetime(2027, 1, 1)))
+    except ValueError as e:
+        assert "ha 3 caselle e non 4" in str(e), e
+    controllo = m.Controllo(b.base)
+    controllo.lungo("X", "3", "sì", "t.txt", b" abc \n")
+    assert controllo.righe == ["X · LUNGO: t.txt ha 5 caratteri con gli spazi, il massimo è 3: ne avanzano 2"], controllo.righe
+
+
+CASI = {f"KT{n:02}": globals()[f"kt{n:02}"] for n in range(1, 34)}
 VELENI = [
     ("KT01", 'if any(fnmatch.fnmatch(rel, f) for f in skill.get("fuori", ())):', "if False:"),
     ("KT01", 'if p.startswith(base + "/"):', "if p.startswith(base):"),

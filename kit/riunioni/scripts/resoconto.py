@@ -9,15 +9,15 @@ in flussi/dopo.md. Legge testo semplice, Markdown, sottotitoli (.vtt, .srt) e Wo
 
 Da correggere:
 - FRASE: ogni riga porta una frase detta, tre parole o più, uguale parola per parola. Non contano maiuscole, punteggiatura,
-  accenti, esitazioni e un numero scritto in lettere; "[...]" segna un taglio.
+  accenti, esitazioni e un numero scritto in lettere; "[...]" segna un taglio. È di una persona sola.
 - MINUTO: se c'è, la frase sta lì, con uno scarto di un minuto.
 - CHI: un presente, un "Nome (assente)", "tutti" o "non detto".
 - ENTRO: una data col suo giorno giusto, non prima della riunione, oppure "non detto".
-- VOTI: favorevoli, contrari e astenuti fanno i votanti.
+- VOTI: favorevoli, contrari e astenuti fanno i votanti. Mezzo voto c'è solo dove si contano millesimi o quote.
 
 GUARDA è una riga da leggere e poi decidere: una decisione detta con "forse", un impegno preso da un'altra persona, un giorno
 diverso da quello della frase, un numero che non si trova, chi parla e non è fra i presenti, un pezzo lungo da cui non viene
-niente. Il senso lo controlla chi legge. Esce 0 se non c'è niente da correggere, 1 se c'è, 2 per un errore d'uso.
+niente, una tabella col titolo sbagliato o che manca. Il senso lo controlla chi legge. Esce 0 se non c'è niente da correggere, 1 se c'è, 2 per un errore d'uso.
 Solo libreria standard. Banco: tests/test_kit.py, KT29.
 """
 from __future__ import annotations
@@ -51,6 +51,7 @@ NON_NOMI = set("allora quindi dunque ok okay bene perfetto poi ecco insomma cioe
                "terzo conclusione attenzione decisione decisioni".split())  # parole che a inizio riga portano i due punti
 FORSE = re.compile(r" (forse|magari|vediamo|vedremo|potremmo|potrebbe|potrebbero|sarebbe|ci penso|ci pensiamo|da vedere) ")
 IO = re.compile(r" (io|me ne occupo|mi occupo|ci penso|(?:te|ve|glie)?(?:lo|la|li|le|ne)? ?mando) ")
+A_PESO = re.compile(r"millesim|quot[ae]|capitale|azioni|per cento|%", re.I)  # qui un voto può non essere intero
 UNITA = {p: n for n, p in enumerate(
     "zero uno due tre quattro cinque sei sette otto nove dieci undici dodici tredici quattordici quindici sedici diciassette "
     "diciotto diciannove".split())}
@@ -122,7 +123,8 @@ def parole(testo: str) -> list:
 
 
 def numeri(testo: str) -> set:
-    return {valore(n) for n in NUMERO.findall(mila(testo))} | {p for p in parole(testo) if p.isdigit()}
+    in_lettere = (in_cifre(p) for p in re.findall(r"[a-z]+", piana(mila(testo))))
+    return {valore(n) for n in NUMERO.findall(mila(testo))} | {str(n) for n in in_lettere if n is not None}
 
 
 def stessa(a: str, b: str) -> bool:
@@ -187,7 +189,7 @@ class Parlato:
                 voce, riga = riga, ""
             detto.append(riga)
             for p in parole(riga):
-                if not self.fila or self.fila[-1] != p:
+                if not self.fila or self.fila[-1] != p or self.chi[-1] != voce:
                     self.fila.append(p)
                     self.chi.append(voce)
                     self.quando.append(adesso)
@@ -206,29 +208,35 @@ class Parlato:
             return riga[:m.start()].strip(" *"), "", secondi(m.group(1))
         return "", riga, None
 
+    def trova(self, pezzo: str, da: int, voce: str = ""):
+        """(inizio, fine, posizione della prima parola, chi parla) del primo punto in cui una persona sola dice il pezzo."""
+        while (inizio := self.testo.find(f" {pezzo} ", da)) >= 0:
+            posto = self.testo.count(" ", 0, inizio)
+            voci = {v for v in (voce, *self.chi[posto:posto + pezzo.count(" ") + 1]) if v}
+            if len(voci) < 2:
+                return inizio, inizio + len(pezzo) + 1, posto, "".join(voci)
+            da = inizio + 1
+        return None
+
     def dove(self, frase: str) -> list:
-        """La posizione della prima parola, per ogni punto in cui la frase è stata detta."""
+        """La posizione della prima parola, per ogni punto in cui la frase è stata detta, tutta dalla stessa persona."""
         pezzi = [" ".join(p) for p in map(parole, re.split(r"\[?(?:\.\.\.|…)\]?", frase)) if p]
         posti, da = [], 0
-        while pezzi:
-            inizio = da = self.testo.find(f" {pezzi[0]} ", da)
-            if inizio < 0:
-                break
-            fine = inizio + len(pezzi[0]) + 1
+        while pezzi and (primo := self.trova(pezzi[0], da)):
+            punto = primo
             for pezzo in pezzi[1:]:
-                trovato = self.testo.find(f" {pezzo} ", fine)
-                fine = trovato + len(pezzo) + 1 if trovato >= 0 else -1
-                if fine < 0:
-                    return posti
-            posti.append(self.testo.count(" ", 0, inizio))
-            da += 1
+                punto = punto and self.trova(pezzo, punto[1], punto[3])
+            if punto:
+                posti.append(primo[2])
+            da = primo[0] + 1
         return posti
 
 
 # --- il resoconto ---
 
-def tabelle(testo: str) -> dict:
-    trovate, titolo, testa = {}, "", None
+def tabelle(testo: str) -> tuple:
+    """({titolo: righe}, i titoli delle tabelle che non conosco)."""
+    trovate, ignote, titolo, testa = {}, [], "", None
     for riga in testo.splitlines():
         if riga.startswith("#"):
             titolo, testa = riga.strip("# *").capitalize(), None
@@ -244,7 +252,9 @@ def tabelle(testo: str) -> dict:
                 if len(celle) != len(testa):
                     raise Uso(f"nella tabella {titolo} una riga ha {len(celle)} caselle e non {len(testa)}: {riga.strip()[:80]}")
                 trovate[titolo].append(dict(zip(testa, celle)))
-    return trovate
+        elif riga.strip().startswith("|") and titolo not in ignote:
+            ignote.append(titolo)
+    return trovate, ignote
 
 
 def giorno(testo: str):
@@ -262,9 +272,9 @@ def persone(testo: str) -> list:
 def controlla(testo: str, cartella: Path):
     """(da correggere, da guardare, la riga finale)."""
     def campo(nome):
-        m = re.search(rf"(?mi)^[*\s-]*{nome}\s*:[*\s]*(.*?)[*\s]*$", testo)
+        m = re.search(rf"(?mi)^[* \t-]*{nome}[ \t]*:[* \t]*(.*?)[* \t]*$", testo)
         return m.group(1) if m else ""
-    tab = tabelle(testo)
+    tab, ignote = tabelle(testo)
     if not tab:
         raise Uso("nel resoconto non c'è nessuna tabella: la forma è in flussi/dopo.md")
     fonte = campo("Da").strip("`<>")
@@ -282,6 +292,8 @@ def controlla(testo: str, cartella: Path):
         male.append("PRESENTI: manca chi c'era")
     guarda += [f"PRESENTI: {n} parla e non è fra i presenti" for n in sorted(detto.nomi)
                if presenti and not SENZA_NOME.fullmatch(n) and not any(stessa(n, p) for p in presenti)]
+    guarda += [f'TABELLA: quella sotto "{t or 'nessun titolo'}" non la controllo: i titoli sono {", ".join(COLONNE)}' for t in ignote]
+    guarda += [f"TABELLA: manca {t}: non c'era niente, o è rimasto fuori?" for t in ("Decisioni", "Cose da fare") if t not in tab]
     for titolo in ("Decisioni", "Cose da fare", "Punti aperti"):
         for i, r in enumerate(tab.get(titolo, ()), 1):
             qui, frase = f"{titolo} {i} · ", r["Frase"].strip('"“”«» ')
@@ -343,6 +355,10 @@ def controlla(testo: str, cartella: Path):
         if not all(re.fullmatch(r"\d+(\.\d{3})*(,\d+)?", c) for c in celle):
             male.append(f"Votazioni {i} · VOTI: servono quattro numeri, 0 compreso")
             continue
+        if not r["Che cosa"]:
+            male.append(f"Votazioni {i} · VUOTA: manca che cosa si è votato")
+        if any("," in c for c in celle) and not A_PESO.search(r["Che cosa"]):
+            male.append(f"Votazioni {i} · VOTI: mezzo voto non esiste: se sono millesimi o quote, scrivilo in Che cosa")
         *voti, votanti = [Decimal(c.replace(".", "").replace(",", ".")) for c in celle]
         if sum(voti) != votanti:
             male.append(f"Votazioni {i} · VOTI: {' + '.join(celle[:3])} non fa {celle[3]}")

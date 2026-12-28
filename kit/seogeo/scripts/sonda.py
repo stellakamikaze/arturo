@@ -96,7 +96,7 @@ def leggi(url: str, agente: str = AGENTE) -> dict:
             except zlib.error:
                 pass
         r["stato"], r["tipo"] = stato, " ".join(v for k, v in campi if k == "content-type").lower()
-        r["robots"] = " ".join(v for k, v in campi if k == "x-robots-tag")
+        r["robots"] = "\n".join(v for k, v in campi if k == "x-robots-tag")
         r["corpo"] = decodifica(dati, r["tipo"])
         return r
 
@@ -217,15 +217,27 @@ def stesso(a: str, b: str, di_casa: bool) -> bool:
     return norma(a)[2:] == norma(b)[2:] if di_casa else norma(a) == norma(b)
 
 
+def per_google(intestazioni: str) -> str:
+    """Le direttive di X-Robots-Tag che valgono per Google: "bingbot: noindex" riguarda solo Bing, "noindex" tutti."""
+    sue = []
+    for riga in intestazioni.lower().splitlines():
+        chi = ""
+        for pezzo in riga.split(","):
+            m = re.match(r"\s*(?!max-|unavailable_after)([a-z][\w-]*)\s*:(.*)", pezzo)
+            chi, pezzo = m.groups() if m else (chi, pezzo)
+            sue += [pezzo] if chi in ("", "googlebot") else []
+    return ", ".join(sue)
+
+
 def non_letta(r: dict) -> tuple:
     if r["stato"] in RESPINTO:
         return "NON LETTA", f"il server risponde {r['stato']} a questo controllo: guardala nel browser"
     return "ROSSO", f"risponde {r['stato']}" if r["stato"] else f"non risponde: {r['errore']}"
 
 
-def controlla_pagina(url: str) -> tuple:
-    """({dati della pagina}, [(livello, testo)])."""
-    r, voci = leggi(url), []
+def controlla_pagina(url: str, r: dict = None) -> tuple:
+    """({dati della pagina}, [(livello, testo)]). `r` è la risposta, se è già stata letta."""
+    r, voci = r or leggi(url), []
     dati = {"url": r["url"], "stato": r["stato"]}
 
     def v(livello, testo):
@@ -240,7 +252,7 @@ def controlla_pagina(url: str) -> tuple:
     p, qui = Pagina(r["corpo"]), r["url"]
     titolo, h1 = " ".join(p.titolo.split()), [" ".join(x.split()) for x in p.h1]
     descr = " ".join(p.meta.get("description", "").split())
-    direttive = " ".join((p.meta.get("robots", ""), p.meta.get("googlebot", ""), r["robots"])).lower()
+    direttive = " ".join((p.meta.get("robots", ""), p.meta.get("googlebot", ""), per_google(r["robots"]))).lower()
     dati.update(titolo=titolo, descrizione=descr, parole=p.parole, jsonld=[])
     dati["fatto_con"] = next((nome for segno, nome in FATTO_CON if segno in r["corpo"]), "") or p.meta.get("generator", "")
     dati["link"] = len({norma(u) for u in (urljoin(qui, a) for a in p.ancore if not a.startswith(("mailto:", "tel:", "javascript:")))
@@ -347,7 +359,7 @@ def controlla_sito(url: str, quante: int, robot: bool) -> tuple:
     r, robots = lette["robots"], ""
     if r["stato"] == 200 and not re.match(r"\s*<", r["corpo"]):
         robots = r["corpo"]
-    elif r["stato"] in RESPINTO:
+    elif r["stato"] in RESPINTO and r["stato"] < 500:  # un 503 qui conta: Google può smettere di passare
         v("NON LETTA", f"robots.txt: il server risponde {r['stato']} a questo controllo")
     elif r["stato"] >= 500 or not r["stato"]:
         v("ROSSO", f"robots.txt {'risponde ' + str(r['stato']) if r['stato'] else 'non risponde'}: finché dura Google può smettere di passare")
@@ -372,6 +384,8 @@ def controlla_sito(url: str, quante: int, robot: bool) -> tuple:
               f"sitemap {s}: " + (f"risponde {x['stato']}" if x["stato"] != 200 else "non è una sitemap"))
     elif pagine:
         v("NOTA", "robots.txt non indica la sitemap, che però c'è")
+    elif strane := sorted({str(x["stato"] or "nessuna risposta") for _, x in errori if x["stato"] not in (200, 404, 410)}):
+        v("NON LETTA", f"sitemap: agli indirizzi soliti il server risponde {', '.join(strane)}, quindi non so se c'è")
     else:
         v("GIALLO", "sitemap non trovata")
     if altrove:
@@ -381,7 +395,7 @@ def controlla_sito(url: str, quante: int, robot: bool) -> tuple:
     for u in pagine[::passo][:quante]:
         campione.setdefault(norma(u), u)
     with ThreadPoolExecutor(6) as squadra:
-        esiti = list(squadra.map(controlla_pagina, campione.values()))
+        esiti = [controlla_pagina(casa["url"], casa), *squadra.map(controlla_pagina, list(campione.values())[1:])]
     for campo in ("titolo", "descrizione"):
         gruppi = {}
         for d, _ in esiti:
