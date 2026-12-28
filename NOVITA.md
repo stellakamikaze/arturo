@@ -13,6 +13,21 @@ modo di lavorare.
 
 ---
 
+## 2026-12-28 — Il kit ricerca apre le pagine prima di risponderti, e ti dice quale numero non ha una fonte
+
+**Cosa cambia**: prima, con un modello piccolo come Haiku, una ricerca poteva fermarsi ai titoli dei risultati: "vero,
+ma non ho aperto la pagina". Ora ogni fatto che conta vuole la sua pagina aperta, anche quello che sembra ovvio. Arturo
+legge le pagine e i PDF parola per parola, e copia la frase vera. Da tre fatti in su la risposta sta in un file, e un
+programma lo ricontrolla: trova anche un numero scritto senza dire da dove viene, e una pagina che Arturo ammette di non
+aver aperto. I conti fatti da Arturo sono segnati "conto mio", i numeri che gli hai dato tu "dato tuo".
+
+**Il principio**: il titolo di una pagina dice dove guardare, non che cosa è vero.
+
+**A chi serve**: a chi pubblica, compra o decide in base a una ricerca, soprattutto con un modello piccolo.
+
+**Da sapere**: molti negozi e siti di recensioni rifiutano i programmi: lì il prezzo lo controlli tu. Ogni sito aperto
+vede la visita. Per avere i testi nuovi dopo l'aggiornamento scrivi "aggiorna il kit ricerca".
+
 ## 2026-12-28 — I messaggi di fine lavoro non si fermano più a cinque righe
 
 **Cosa cambia**: prima il messaggio di fine lavoro aveva un tetto di cinque righe, e un fatto utile poteva restare fuori.
