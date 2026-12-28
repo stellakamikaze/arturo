@@ -25,8 +25,10 @@ Data;Fornitore;Che cosa;Voce;Tipo;Numero;Imponibile;IVA;Totale;Trattenute;Scaden
 ```
 
 - **Voce**: una di quelle del budget, scritta uguale.
-- **Tipo**: `fattura`, `ricevuta`, `scontrino`, `nota di credito` (con gli importi negativi), oppure `impegno` per un accordo preso e non ancora
-  fatturato. Quando arriva la fattura, l'impegno si toglie; se copre solo una parte, si abbassa a ciò che manca.
+- **Tipo**: `fattura`, `ricevuta`, `scontrino`, `nota di credito` (con gli importi negativi), oppure `impegno` per un accordo preso e
+  non ancora fatturato. Quando arriva la fattura, l'impegno si toglie; se copre solo una parte, si abbassa a ciò che manca. Di un
+  accordo a voce si sa spesso solo il totale: basta quello, se il budget è con IVA. Se il budget è senza IVA serve l'imponibile, e lo
+  si chiede.
 - **Trattenute**: ciò che è nel totale ma non va al fornitore, come la ritenuta d'acconto.
 - **Pagato**: solo se è stata pagata una parte. Con la data e senza la cifra vuol dire pagata tutta. Se la
   persona sa che è pagata ma non quando, in `Pagato il` va `sì`: la data resta da trovare.
@@ -52,3 +54,4 @@ python3 <cartella di questa skill>/scripts/conti.py controlla . --rendiconto    
 
 `documenti` lascia vuote la voce e le colonne del pagamento: una fattura dice quando scade, non se è stata pagata. Dei file che
 non sono fatture elettroniche dà l'elenco, e quelli li leggi tu. In `controlla` le righe `GUARDA` possono restare, dopo che le hai lette.
+`QUADRO INCOMPLETO` vuol dire che a una spesa manca l'importo sulla base del budget: ciò che resta davvero è meno della cifra scritta.

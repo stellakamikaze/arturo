@@ -1,11 +1,12 @@
 # Dalla riunione alle cose da fare
 
-1. **Il testo e la data.** Trova la trascrizione o gli appunti (`../trascrizione.md`), il giorno della riunione, chi c'era. Se la persona
+1. **Il testo e la data.** Trova la trascrizione o gli appunti, il giorno della riunione, chi c'era. Se la persona
    parla di "me" e non sai quale voce è la sua, chiedilo.
 2. **Leggi tutto e segna.** Per ogni cosa che conta: la frase, chi la dice, il minuto. Segui ogni argomento fino in fondo: una
    proposta delle dieci può diventare un no alle dieci e quaranta.
 3. **Dividi in tre.**
-   - **Decisione**: qualcuno ha proposto e chi doveva dire sì l'ha detto, o nessuno si è opposto a una conclusione detta chiara.
+   - **Decisione**: qualcuno ha proposto e chi doveva dire sì l'ha detto. Vale anche una conclusione detta chiara
+     davanti a chi doveva dire sì, se nessuno si è opposto. Se quella persona non c'era, è un punto aperto.
    - **Cosa da fare**: un'azione che una persona può spuntare. "Pensare al sito" non lo è: scrivi l'azione detta, o mettila fra i
      punti aperti. Chi la fa è chi l'ha presa, o chi l'ha avuta e ha risposto sì. Se Marta dice "Luca, ci pensi tu?" e Luca
      non risponde, il nome è "non detto".
@@ -56,7 +57,7 @@
    `GUARDA` possono restare, ma leggile una per una. "PEZZO SENZA RIGHE" vuol dire dieci minuti senza niente: rileggi quel tratto.
 6. **Il senso lo guardi tu.** Per ogni decisione rileggi le righe prima e dopo la frase: era ironica, era una citazione, è stata
    ritirata dopo? Lo script non lo vede.
-7. **La consegna.** In chat come dice la guida. Poi, in una riga sola, offri ciò che serve:
+7. **La consegna.** In chat come dice la guida. L'ultima delle dieci righe offre ciò che serve:
    - le cose da fare della persona nei suoi todo, una per una, con la data (`arturo todo aggiungi`, come dice la skill `todo`). Se te
      le ha chieste lei, segnale subito. Quelle degli altri restano nel resoconto;
    - il messaggio per chi c'era: decisioni, compiti, e la domanda sui "non detto". Senza la colonna Frase, che serve alla

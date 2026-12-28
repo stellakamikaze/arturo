@@ -12,11 +12,12 @@
    quinto.
 5. **Gli imprevisti** sono una voce, dichiarata. Quanto, lo decide la persona: più stime ci sono, più serve.
 6. **Scrivi `budget.csv`** nella forma di `../tabelle.md`, con la riga Totale, e accanto `budget.md` con una riga per voce: come si
-   arriva alla cifra ("3 musicisti per 2 giornate, prezzo dell'anno scorso"), la fonte, che cosa è ancora stima. Calcola con Python,
-   e fai controllare la somma: se non c'è ancora `spese.csv`, creane uno con la sola prima riga e lancia `conti.py controlla`.
+   arriva alla cifra ("3 musicisti per 2 giornate, prezzo dell'anno scorso"), la fonte, che cosa è ancora stima. Poi
+   lancia `conti.py controlla .`: se non c'è ancora `spese.csv`, creane prima uno con la sola riga dei nomi delle colonne.
 7. **Le entrate**, se ci sono, in `entrate.csv`: chi mette quanto, da quando è sicuro. Un contributo chiesto e non ancora avuto non è
    un'entrata.
 8. **Che cosa dire.** Il totale con la sua base, le tre voci che pesano di più, quanto è certo e quanto è stima, che cosa si taglia per
    primo se i soldi non bastano. Se il budget non sta nel tetto, dillo subito, prima delle voci.
 
-Finito quando: ogni cifra ha una fonte o la parola "stima", la somma l'ha fatta lo script, e la persona sa quanto è solida.
+Finito quando: ogni cifra ha una fonte o la parola "stima", `conti.py controlla .` ha girato sul budget finito, anche senza spese, e la
+persona sa quanto è solida.

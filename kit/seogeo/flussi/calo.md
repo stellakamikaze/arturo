@@ -17,7 +17,8 @@ I conti li fa Python sui file, non tu a mente. E valgono quattro cautele:
 
 ## Un calo
 
-Cerca la causa in quest'ordine, e fermati alla prima che spiega i numeri:
+Cerca la causa in quest'ordine, coi conti fatti da Python. Fermati quando una prova la distingue dalle altre: che spieghi i numeri non
+basta, spesso li spiegano in due. Se la prova manca, scrivi le ipotesi rimaste e il controllo che le separa.
 
 1. **È vero?** Confronta con lo stesso periodo dell'anno prima, non solo col mese prima: molte ricerche vanno a stagioni. Guarda
    l'elenco degli errori qui sopra. Se calano le visite ma non i clic da Google, il problema è altrove: social, email, pubblicità, o

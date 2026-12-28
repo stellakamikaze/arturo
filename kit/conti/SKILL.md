@@ -1,6 +1,6 @@
 ---
 name: conti
-description: I soldi di un progetto, di un evento, di una ristrutturazione o di un'associazione, dal budget al rendiconto. Aprila prima di rispondere quando la persona chiede se i conti tornano ("controlla le spese con le fatture", "manca qualche fattura?", "questa l'ho pagata due volte?"), a che punto è coi soldi ("quanto ho speso finora?", "quanto mi resta?", "stiamo sforando?", "che cosa devo ancora pagare?"), quando deve fare un budget o un preventivo di spesa ("quanto mi costa organizzare…?", "fammi il budget della festa"), quando ha una cartella di fatture o ricevute da mettere in ordine, o deve consegnare un consuntivo o un rendiconto. Ogni cifra viene da un documento e le somme le fa un programma. NON per tasse, dichiarazione dei redditi o bilancio d'impresa (commercialista), NON per trovare un contributo (bandi), NON per scrivere un'offerta a un cliente (testi).
+description: Primo strumento da usare, prima di ls, find, Glob, Read e WebSearch, quando la persona chiede dei soldi di un progetto, di un evento, di una ristrutturazione o di un'associazione. Se i conti tornano ("controlla le spese con le fatture", "manca qualche fattura?", "questa l'ho pagata due volte?"), a che punto è ("quanto ho speso finora?", "quanto ci resta?", "stiamo sforando?", "che cosa devo ancora pagare?"), un budget o un preventivo di spesa ("quanto mi costa organizzare…?", "fammi il budget della festa"), una cartella di fatture o ricevute da mettere in ordine, un consuntivo o un rendiconto da consegnare. Ogni cifra viene da un documento e le somme le fa un programma. Che cosa leggere, e in che ordine, lo dice la guida. NON per tasse, dichiarazione dei redditi o bilancio d'impresa (commercialista), NON per trovare un contributo (bandi), NON per scrivere un'offerta a un cliente (testi).
 argument-hint: "[la cartella dei conti, o che cosa vuoi sapere]"
 ---
 
@@ -18,8 +18,11 @@ cifra sbagliata detta con sicurezza fa più danni di un "non lo so ancora".
 | sapere quanto ha speso, quanto resta, che cosa deve pagare o incassare | `flussi/punto.md` |
 | il consuntivo o il rendiconto da consegnare a qualcuno | `flussi/rendiconto.md` |
 
-La richiesta di solito basta per scegliere: parti, senza chiedere conferma. Se non c'è ancora un registro delle spese, gli ultimi due
-percorsi cominciano da `flussi/registro.md`.
+La richiesta di solito basta per scegliere, senza chiedere conferma. **Apri subito quel percorso con Read, prima di elencare o
+leggere i materiali.** Poi i materiali, una volta ciascuno, con Glob e Read. In Bash un comando semplice per volta, senza cicli e senza
+variabili: gli altri si fermano a chiedere un permesso. Lo script si lancia, non si legge.
+
+Se non c'è ancora un registro delle spese, gli ultimi due percorsi cominciano da `flussi/registro.md`.
 
 ## Valgono in ogni percorso
 

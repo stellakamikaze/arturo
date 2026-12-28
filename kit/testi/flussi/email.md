@@ -26,9 +26,11 @@
 5. **L'oggetto** dice il fatto e, se c'è, la data: "Contratto Rossi, bozza da rivedere entro giovedì". Le regole stanno in
    `../generi/titoli.md`, sezione 8. In una risposta l'oggetto resta quello che c'è.
 6. **Rileggi come chi la riceve.** Che cosa deve fare si capisce dopo dieci secondi? C'è una frase che nello scambio è già
-   stata detta? Poi i quattro passi di "Come lavori" in `humanizer`.
-7. **La consegna.** Oggetto e testo. Se la posta è collegata, proponi di metterla fra le bozze, nello scambio giusto. L'invio
-   è della persona.
+   stata detta? Poi i quattro passi di "Come lavori" in `humanizer`. Se date, importi o nomi vengono da un file, come una
+   fattura, salva l'email in un file e passa `riscontro.py`: una cifra sbagliata in un sollecito costa la figura.
+7. **La consegna.** Due o tre oggetti (uno solo se rispondi nello stesso scambio), il testo, e sotto al massimo tre righe di cose da
+   riempire o da controllare. Niente premesse e niente spiegazioni sullo stile. Se la posta è collegata, proponi di metterla fra le
+   bozze, nello scambio giusto. L'invio è della persona.
 
 Finito quando: ogni domanda ricevuta ha una risposta o un segno, la richiesta è nelle prime righe, e la persona ha il testo o
 la bozza davanti.

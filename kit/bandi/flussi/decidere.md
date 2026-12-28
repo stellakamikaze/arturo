@@ -13,8 +13,9 @@
    - che cosa succede dopo: tempi, rendiconto, obblighi, garanzie, chi possiede i risultati;
    - che cosa dice sull'uso dell'IA. Se non dice niente, scrivi "non ne parla".
 3. **Requisito per requisito: sì, no, da chiedere.** Per un "sì" ci vuole la prova: visura, statuto, bilancio, contratto, certificato
-   di buona esecuzione. "Dovremmo averlo" è "da chiedere". Un solo no su un requisito obbligatorio ferma tutto, finché
+   di buona esecuzione. "Dovremmo averlo" è "da chiedere". Un solo no su un requisito obbligatorio chiude la decisione, finché
    non si trova un modo permesso dal bando: un partner, un'altra impresa che presta il requisito, un'altra edizione.
+   Il no ferma i conti del punto 4, non la scheda: quella si salva lo stesso.
 4. **Conviene?** Metti in fila i numeri, calcolati con uno script:
    - quanto entra e quanto si mette di tasca propria, IVA compresa se la persona non la recupera;
    - quanto si anticipa e per quanti mesi. Un contributo che paga a fine lavori va retto fino a lì;
@@ -30,4 +31,5 @@
 
 La decisione è della persona. Se decide di sì, crea le cose da fare con la data di ognuna, contate all'indietro.
 
-Finito quando: ogni requisito ha un sì con la prova, un no o una domanda, e la persona ha un consiglio solo, coi conti.
+Finito quando: `scheda.md` è salvata, ogni requisito ha un sì con la prova, un no o una domanda, e in chat hai dato consiglio, motivo,
+importo, scadenza con l'ora e dubbi rimasti, senza rimandare a un messaggio dopo.

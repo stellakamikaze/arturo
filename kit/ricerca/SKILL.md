@@ -1,6 +1,6 @@
 ---
 name: ricerca
-description: La porta d'ingresso per una ricerca - capire un argomento da molte fonti, controllare se una notizia o un numero è vero, scegliere fra prodotti, servizi o strade, trovare una risposta dentro una cartella di documenti. Sceglie il percorso, legge le fonti, porta una frase copiata per ogni fatto che decide e la ricontrolla con uno script. Usa quando la persona dice "fammi una ricerca su…", "cosa si sa di…", "è vero che…?", "controlla questi dati", "quale mi conviene…", "confronta…", "cosa ne pensa chi lo usa?", "in questi documenti dove si parla di…". NON per una domanda a cui basta una pagina (cerca e rispondi), NON per ritrovare una conversazione passata (arturo cerca), NON per cercare nel codice.
+description: Primo strumento da usare, prima di ls, find, Glob, Read e WebSearch, quando la persona vuole una risposta di cui fidarsi. Un argomento da capire ("fammi una ricerca su…", "cosa si sa di…"), un fatto o un numero da verificare o da pubblicare ("è vero che…?", "controlla questi dati", "mi serve scriverlo in un articolo"), una scelta ("quale mi conviene…", "confronta…", "cosa ne pensa chi lo usa?"), una risposta che sta nei suoi file, anche scadenze, importi o clausole da ricavare da più documenti ("entro quando possiamo disdire?", "in questi documenti dove si parla di…"). Porta una frase copiata per ogni fatto che decide e la ricontrolla con uno script. Che cosa leggere, e in che ordine, lo dice la guida. NON per un fatto semplice che non va verificato né pubblicato (cerca e rispondi col link), NON per ritrovare una conversazione passata (arturo cerca), NON per cercare nel codice.
 argument-hint: "[che cosa vuoi sapere, e a che ti serve]"
 ---
 
@@ -17,9 +17,13 @@ frase che hai citato. Una risposta corta e controllata vale più di un rapporto 
 | sapere se una notizia, un numero, una citazione o un testo intero è vero | `flussi/verifica.md` |
 | scegliere: un prodotto, un servizio, un programma, una strada; o sapere che cosa ne dice chi lo usa | `flussi/scelta.md` |
 | una risposta che sta nei suoi file: contratti, verbali, articoli, bandi | `flussi/documenti.md` |
-| un fatto solo, che sta su una pagina | cerca, apri la pagina, rispondi col link: senza passare da qui |
+| un fatto semplice, che non chiede di verificare e non deve pubblicare | cerca, apri la pagina, rispondi col link: senza passare da qui |
 
-La richiesta di solito basta per scegliere: parti, senza chiedere conferma. Senza una richiesta, chiedi in una frase che cosa
+La richiesta di solito basta per scegliere, senza chiedere conferma. **Apri subito quel percorso con Read, prima di elencare o leggere
+i materiali o cercare sul web.** Poi i materiali, una volta ciascuno, con Glob e Read. In Bash un comando semplice per volta, senza
+cicli e senza variabili: gli altri si fermano a chiedere un permesso. Lo script si lancia, non si legge.
+
+Senza una richiesta, chiedi in una frase che cosa
 vuole sapere e che cosa ci deve fare.
 
 ## Valgono in ogni percorso
@@ -32,6 +36,8 @@ vuole sapere e che cosa ci deve fare.
   Dieci pagine che ripetono la stessa agenzia sono una fonte sola. Da dove partire lo dice `fonti.md`.
 - **Una frase copiata per ogni fatto che decide.** Copiala mentre leggi, nella lingua della pagina. WebFetch risponde con un
   riassunto: chiedigli la frase esatta, parola per parola. Di una tabella copia la riga intera.
+- **Di una parte che non hai letto non si dice niente.** Un estratto, una pagina bloccata, un allegato che manca: scrivi che cosa
+  manca e come averlo, mai che cosa ci sarà scritto.
 - **La data conta.** Prezzi, leggi, incarichi e numeri scadono: di' a quando risale il dato. Una pagina senza data lo dichiara.
 - **I conti li fa uno script**: somme, percentuali e differenze si calcolano con Python. Un numero calcolato si presenta come
   tale, coi due numeri di partenza.
@@ -69,7 +75,7 @@ Guarda ogni riga che esce:
 - **ESTRATTO**: riapri la pagina. O copi la frase giusta, o il fatto cambia, o si toglie. Una frase aggiustata a memoria per
   far passare lo script è un falso.
 - **NUMERO**: la frase copiata non porta la cifra. Copia quella che la porta, o correggi il testo. Un conto fatto da te resta,
-  e il testo dice che è un conto.
+  e il testo dice che è un conto. Il numero di un articolo o di un comma resta, dopo che hai controllato il rimando nella fonte.
 - **NON APERTA**: aprila in un altro modo (`fonti.md`, "Una pagina che non si apre"). Se la leggi così, nel rapporto scrivi
   "letta nel browser". Se non la leggi, il fatto va fra le cose da verificare.
 

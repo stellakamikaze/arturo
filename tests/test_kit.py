@@ -519,6 +519,13 @@ def kt18(b):
             assert all(s.get(c) for c in ("licenza", "autore", "esce", "cosa", "versione")) and "LICENSE" in s["in_piu"], s["nome"]
         testa = (f.parent / "SKILL.md").read_text(encoding="utf-8").split("\n---", 1)[0]
         assert f"name: {k['ingresso']}\n" in testa, f"{f.parent.name}: la skill d'ingresso ha un altro nome"
+        descrizione = re.search(r"(?m)^description: (.*)$", testa).group(1)
+        assert descrizione.startswith("Primo strumento da usare, prima di ls, find, Glob, Read e WebSearch, quando ") and len(descrizione) <= 1024 and ": " not in descrizione, \
+            f"{f.parent.name}: la descrizione non dice di aprire la guida per prima, o passa i 1024 caratteri ({len(descrizione)})"
+    # Con sette kit insieme la sola descrizione non basta a un modello piccolo: 35 scelte giuste su 52, 52 con questa riga (28/12/2026).
+    riga = next(r for r in (RADICE / "shared/metodo.md").read_text(encoding="utf-8").splitlines() if r.startswith("Un kit è un gruppo di skill"))
+    regola = riga.split("Se nell'elenco delle skill c'è già la guida di un kit (", 1)[1].split(")", 1)
+    assert set(re.findall(r"`([a-z]+)`", regola[0])) == {f.parent.name for f in veri} and "il primo strumento è Skill" in regola[1], regola
     citati = {c for f in (RADICE / "kit/visivo/flussi").glob("*.md")
               for c in re.findall(r"`impeccable ([a-z-]+)", f.read_text(encoding="utf-8"))}
     assert citati and citati <= {"context", "concept-seed", "serve-question", "shot", "detect"}, f"comandi inesistenti: {citati}"
