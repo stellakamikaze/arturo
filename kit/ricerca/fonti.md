@@ -32,8 +32,8 @@ parte si può usare, dicendo di chi è. Due fonti contano per due solo se non co
 
 ## Una pagina che non si apre
 
-1. WebFetch, o l'agente `web-fetch`, con l'indirizzo esatto.
-2. Il comando `scrape`, se c'è: legge anche alcune pagine che rifiutano WebFetch.
+1. `fonti.py --leggi` con l'indirizzo esatto, poi WebFetch o l'agente `web-fetch`.
+2. Il comando `scrape`, se c'è: legge anche alcune pagine che rifiutano gli altri.
 3. La copia su web.archive.org, con la data.
 4. Lo stesso documento sul sito di chi lo ha scritto, o in PDF.
 5. Il browser, se la persona lo ha collegato. Un sito che chiede l'accesso lo apre lei, col suo.

@@ -17,7 +17,8 @@
    fatto con la sua fonte, o "non detto". Niente voti in stelle e niente somme di punti inventati.
 6. **Il consiglio.** Una scelta sola, con il motivo. Poi "se invece per te conta di più…, allora…", al massimo due volte. E la cosa che
    ti farebbe cambiare idea. Se due sono pari, di' che sono pari e scegli la più facile da disfare.
-7. **Scrivi e controlla.** Consiglio, tabella, ciò che resta incerto e fonti vanno in un file, che poi passa da `fonti.py`. I siti dei
+7. **Scrivi il file e controllalo, prima di rispondere in chat.** Anche per una scelta piccola: consiglio, tabella, ciò che resta
+   incerto e fonti vanno in un file, poi lancia `fonti.py` su quel file. I siti dei
    negozi spesso non si aprono dallo script: quei prezzi rileggili uno per uno prima della consegna.
 
 Comprare, iscriversi e scrivere a un venditore restano della persona. Per salute, soldi e questioni legali prepari le informazioni e

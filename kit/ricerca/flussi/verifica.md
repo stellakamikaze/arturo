@@ -30,7 +30,7 @@
    dato provvisorio, o letto solo nei risultati di ricerca, resta fuori dalla frase da pubblicare.
 6. **La consegna.** In chat: il giudizio per primo, la frase della fonte, il link. Se le affermazioni sono tre o più, o la persona deve
    pubblicarle, prima un file accanto al testo: una riga per affermazione con giudizio e numero della fonte, la correzione pronta da
-   incollare, le fonti. Poi `fonti.py`. Il testo della persona non si tocca.
+   incollare, le fonti. Poi `fonti.py`, prima di rispondere in chat. Il testo della persona non si tocca.
 
 Più di cinque affermazioni si possono dividere: l'agente `fact-checker` di Arturo ne controlla un gruppo per conto suo. I giudizi
 "falso" li rifai tu prima di dirli alla persona.

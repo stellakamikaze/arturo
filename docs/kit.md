@@ -49,7 +49,7 @@ per casa?", "in questi contratti quando si può disdire?") oppure scrivi `/ricer
 | Pezzo | A cosa serve | Autore | Licenza |
 |---|---|---|---|
 | `/ricerca` | capisce che cosa ti serve sapere e segue uno di quattro percorsi: capire un argomento, controllare se è vero, scegliere, cercare nei tuoi documenti | Arturo | MIT |
-| il controllo delle fonti | riapre ogni pagina citata in un rapporto e dice quali frasi non ci sono, quali numeri non tornano e quali pagine non si aprono | Arturo | MIT |
+| il controllo delle fonti | riapre ogni pagina citata in un rapporto e dice quali frasi non ci sono, quali numeri non tornano o non hanno una fonte, e quali pagine non si aprono | Arturo | MIT |
 
 Ogni fatto che decide porta una frase copiata dalla fonte e il suo indirizzo: lo puoi ricontrollare anche tu. Il controllo trova
 una citazione inventata, non una citazione vera usata male: quella la vede chi legge.

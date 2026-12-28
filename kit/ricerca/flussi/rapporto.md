@@ -21,7 +21,8 @@
 
    Una o due pagine bastano quasi sempre. Una tabella solo per confrontare le stesse cose. Niente introduzione sull'importanza
    del tema.
-6. **Controlla** con `fonti.py` e correggi, anche se il rapporto è di mezza pagina. Poi rileggi la risposta in testa: ogni sua parola sta in una parte del rapporto, e non
+6. **Controlla, prima di rispondere in chat**: lancia `fonti.py` sul file e correggi, anche se il rapporto è di mezza pagina. Una frase
+   che viene da un riassunto la ritrovi parola per parola con `--leggi`. Poi rileggi la risposta in testa: ogni sua parola sta in una parte del rapporto, e non
    è più sicura di quella parte.
 
 ## Un'azienda, un ente, una persona con un ruolo

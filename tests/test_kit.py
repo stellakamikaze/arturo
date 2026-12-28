@@ -65,7 +65,8 @@ KT32 il kit conti vero, come KT22; gli esempi delle tabelle hanno la forma che l
 KT33 i difetti degli script trovati dalla revisione del 28/12/2026 (#7936): ciò che passava e non doveva ora esce, e ciò che gli
      somiglia ma va bene continua a passare.
 KT34 lo script del kit ricerca, dalle prove del 28/12/2026 (#7943): una cifra in una frase senza rimando, che nessuna fonte porta, esce
-     SENZA FONTE; un conto o un dato della persona, detti come tali, e le parti "Da verificare" no.
+     SENZA FONTE; un conto o un dato della persona, detti come tali, e le parti "Da verificare" no. `--leggi` stampa i brani veri di
+     una pagina con le parole chieste.
 
 --avvelena rompe le regole su una copia dello script: ogni veleno deve uscire "KTnn ROSSO".
 """
@@ -1412,6 +1413,7 @@ def kt34(b):
             (f"| anno | costo |\n|---|---|\n| primo | 300 euro |\n\n{vero}", ["riga 3 · SENZA FONTE: 300"]),
             (f"Si chiude il 3 marzo 2025.\n\n{vero}", ["riga 1 · SENZA FONTE: 3 marzo 2025"]),
             (f"{vero} Secondo una stima dell'ente sono 77.", ["riga 1 · SENZA FONTE: 77"]),
+            (f"{vero}\n\n| 7 | nati 1.234 | 300 [1] |\n", ["riga 3 · NUMERO che la fonte 1 non porta nell'elenco: 300"]),
             # La porta una fonte, è un conto, è della persona, o il lettore sa già che manca.
             (f"In tutto 1234 persone nel 2024.\n\n{vero}", []),
             (f"{vero} Sono circa 61 per posto (conto mio). Quindi 61.", []),
@@ -1425,6 +1427,17 @@ def kt34(b):
             ("Erano 1.235 [1] (il 4% in più, conto mio).", ["riga 1 · NUMERO che la fonte 1 non porta nell'elenco: 1.235"]),
             ("Il conto finale è 1.235 [1].", ["riga 1 · NUMERO che la fonte 1 non porta nell'elenco: 1.235"])):
         assert righe(testo) == attese, (testo, attese, righe(testo))
+    # --leggi: i brani con le parole chieste, uguali alla pagina, coi numeri di pagina di un PDF.
+    pdf = "\n".join(["Testata", *["riempie"] * 9, "La tariffa non può", "superare 120 euro.", "", *["riempie"] * 9]) + "\fPagina dopo\nLa TARIFFA del 2027"
+    assert m.brani(pdf, ["tariffa", "120"]) == ["[pagina 1] riempie riempie La tariffa non può superare 120 euro. riempie"], m.brani(pdf, ["tariffa", "120"])
+    assert [x[:10] for x in m.brani(pdf, ["tariffa"])] == ["[pagina 1]", "[pagina 2]"] and m.brani(pdf, ["assente"]) == []
+    lungo = "a " * 900 + "il perché è qui " + "b " * 900
+    assert "il perché è qui" in m.brani(lungo, ["PERCHE"])[0] and len(m.brani(lungo, ["PERCHE"])[0]) < 1050
+    assert m.brani("uno\ndue", []) == ["uno\ndue"]
+    for a, codice, detto in ((("f.txt", "residenti"), 0, "I residenti erano 1.234"), (("f.txt", "zeta"), 0, "zeta non c'è"), (("manca.txt",), 1, "NON APERTA"), ((), 2, "")):
+        r = subprocess.run([sys.executable, str(RADICE / "kit/ricerca/scripts/fonti.py"), "--leggi", *a], cwd=str(b.base), capture_output=True,
+                           text=True, encoding="utf-8", stdin=subprocess.DEVNULL)
+        assert r.returncode == codice and detto in r.stdout, (a, r.returncode, r.stdout, r.stderr)
 
 
 CASI = {f"KT{n:02}": globals()[f"kt{n:02}"] for n in range(1, 35)}

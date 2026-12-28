@@ -30,11 +30,18 @@ vuole sapere e che cosa ci deve fare.
 
 Valgono per ogni risposta che viene dal web, anche corta, anche se la persona ha fretta.
 
-1. **Apri le pagine prima di scrivere.** WebSearch dà solo indirizzi. Per leggere una pagina usa WebFetch; se fra i tuoi strumenti non
-   c'è, usa Agent con `subagent_type: "web-fetch"`: gli dai fino a quattro indirizzi e, per ognuno, che cosa cerchi e "copia la
-   frase esatta, parola per parola". Più agenti partono insieme. Ogni fatto che decide vuole la sua pagina aperta, e una ricerca ne apre
-   almeno tre. Se una pagina non si apre ne cerchi un'altra che dice la stessa cosa.
-2. **Scrivi il file e controllalo.** Da tre fatti in su la risposta sta in un file `.md` nella cartella della persona, con le fonti in
+1. **Apri le pagine prima di scrivere.** WebSearch dà solo indirizzi. Una pagina, o un PDF, si legge così:
+
+   ```bash
+   python3 <cartella di questa skill>/scripts/fonti.py --leggi INDIRIZZO "parola" "altra parola"
+   ```
+
+   Stampa i brani veri dove stanno quelle parole, e da lì copi la frase. Senza parole stampa l'inizio. Per più pagine lancia più comandi
+   nello stesso messaggio, uno per pagina. Se dice NON APERTA, o ti serve capire una pagina intera, usa WebFetch; se fra i tuoi
+   strumenti non c'è, Agent con `subagent_type: "web-fetch"`: rispondono con un riassunto, quindi chiedi "copia la frase esatta".
+   Ogni fatto che decide vuole la sua pagina aperta, e una ricerca ne apre almeno tre. Se una pagina non si apre in nessun modo ne
+   cerchi un'altra che dice la stessa cosa.
+2. **Scrivi il file e controllalo, prima di rispondere in chat.** Da tre fatti in su la risposta sta in un file `.md` nella cartella della persona, con le fonti in
    fondo, e passa da `fonti.py` ("Il controllo delle fonti"). Sotto i tre fatti basta la chat, coi link aperti.
 3. **Rileggi la risposta prima di mandarla.** Se stai per scrivere "non ho aperto la pagina", "dalla mia conoscenza" o "da verificare"
    su un fatto che decide, non hai finito: torna al passo 1. Resta da verificare solo ciò che hai provato ad aprire e non si apre. Un
