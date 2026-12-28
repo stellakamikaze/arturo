@@ -62,6 +62,8 @@ ST36 una macchina migrata col codice vecchio (autocrlf=false nel ramo sync) ha i
      a core.autocrlf=true il giro rifà lo stage, e sul remote non arriva nessun CR.
 ST37 i registri di Melchior: due macchine allungano .melchior-log.jsonl e il rebase unisce le righe senza
      conflitto; la coda .melchior-crystallize-queue.jsonl esce dal ramo e resta su disco.
+ST38 un comando oltre il suo tempo, con un figlio che tiene aperta l'uscita (il fetch con l'ssh appeso su Windows,
+     28/12/2026): run() torna subito dopo il limite, non alla fine del figlio, e su Windows chiude anche il figlio.
 
 La coda di /fine (bin/fine-coda.py) con il ramo sync:
 FY01 con .git-sync migrato: handoff e indice non entrano nel commit su main né vanno sul remote main; li porta
@@ -1177,13 +1179,44 @@ def st37(tmp):
         return f"coda nel ramo o sparita dal disco: remoto={remoto!r}"
 
 
+def st38(tmp):
+    prima = os.environ.get("SYNC_TRANSITO_CLAUDE")
+    os.environ["SYNC_TRANSITO_CLAUDE"] = str(tmp)
+    try:
+        spec = importlib.util.spec_from_file_location("sync_transito_st38", SCRIPT)
+        modulo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(modulo)
+    finally:
+        if prima is None:
+            os.environ.pop("SYNC_TRANSITO_CLAUDE", None)
+        else:
+            os.environ["SYNC_TRANSITO_CLAUDE"] = prima
+    # Il figlio vive 20 secondi con l'uscita ereditata, poi lascia un segno: se è stato chiuso, il segno manca.
+    segno = tmp / "figlio-finito"
+    figlio = tmp / "figlio.py"
+    figlio.write_text(f"import pathlib, time\ntime.sleep(20)\npathlib.Path({str(segno)!r}).write_text('x')\n",
+                      encoding="utf-8")
+    padre = tmp / "padre.py"
+    padre.write_text(f"import subprocess, sys\nsubprocess.Popen([sys.executable, {str(figlio)!r}]).wait()\n",
+                     encoding="utf-8")
+    inizio = time.time()
+    rc, _, err = modulo.run([sys.executable, str(padre)], timeout=3)
+    durata = time.time() - inizio
+    if rc is not None or "timeout" not in err or durata > 15:
+        return f"rc={rc} err={err!r} durata={durata:.0f}s"
+    if os.name == "nt":
+        time.sleep(max(0.0, 22 - durata))
+        if segno.exists():
+            return "il figlio è rimasto vivo dopo il limite"
+
+
 CASI = [("ST01", st01), ("ST02", st02), ("ST03", st03), ("ST04", st04), ("ST05", st05), ("ST06", st06),
         ("ST07", st07), ("ST08", st08), ("ST09", st09), ("ST10", st10), ("ST11", st11), ("ST12", st12),
         ("ST13", st13), ("ST14", st14), ("ST15", st15), ("ST16", st16), ("ST17", st17),
         ("ST18", st18), ("ST19", st19), ("ST20", st20), ("ST21", st21), ("ST22", st22),
         ("ST23", st23), ("ST24", st24), ("ST25", st25), ("ST26", st26), ("ST27", st27), ("ST28", st28),
         ("ST29", st29), ("ST30", st30), ("ST31", st31), ("ST32", st32), ("ST33", st33), ("ST34", st34),
-        ("ST35", st35), ("ST36", st36), ("ST37", st37),
+        ("ST35", st35), ("ST36", st36), ("ST37", st37), ("ST38", st38),
         ("FY01", fy01), ("FY02", fy02), ("FY03", fy03), ("FY04", fy04), ("FY05", fy05), ("FY06", fy06),
         ("FY07", fy07), ("FY08", fy08), ("FY09", fy09)]
 
