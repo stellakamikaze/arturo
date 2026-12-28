@@ -461,7 +461,7 @@ def controlla(rapporto: str, base: Path) -> tuple:
             righe += [f"fonte {x} · ESTRATTO che nella fonte non c'è: {e}" for e in buoni if not ha(aperte[x], e)]
     web = sum(bool(re.match(r"https?://", v["dove"], re.I)) for v in fonti.values())
     if web == len(fonti) < 3:
-        righe.append(f"POCHE fonti: {web}. Una ricerca ne apre almeno tre: cercane altre, o scrivi nel testo perché basta così")
+        righe.append(f"POCHE fonti: {web}. Una ricerca ne apre almeno tre: cercane un'altra adesso, che non copi da queste")
     riuscite = sum(isinstance(v, Piano) for v in aperte.values())
     return righe, f"{riuscite} riaperte" + (f" su {len(fonti)}" if riuscite < len(fonti) else "")
 
