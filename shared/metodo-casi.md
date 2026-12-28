@@ -8,6 +8,8 @@ leggi la sezione che serve prima di iniziare.
 - Per una ricerca su più fonti, "è vero che…?", una scelta da confrontare o una domanda su una cartella di documenti parti dalla skill `ricerca`, se c'è.
 - Per un sito che non si trova su Google, un calo di visite, una pagina per la ricerca o "ChatGPT ci cita?" parti dalla skill `seogeo`, se c'è.
 - Per un bando, un contributo, una gara o una domanda da consegnare a un ente parti dalla skill `bandi`, se c'è.
+- Per la trascrizione o gli appunti di una riunione, un verbale o una riunione da preparare parti dalla skill `riunioni`, se c'è.
+- Per un budget, le spese e le fatture di un progetto, "quanto resta?" o un rendiconto parti dalla skill `conti`, se c'è.
 - Una pagina che non si apre (404, blocco) non è una fonte.
 - Un file locale che uno script legge (xlsx, docx, csv) si controlla nel contenuto, senza screenshot.
 - Una cattura dello schermo del Mac (`screencapture`) fa chiedere a macOS il permesso di registrare schermo e audio. Per vedere un documento usa prima `qlmanage -t` o il PDF. Se la cattura serve davvero, dillo prima in una riga, col motivo e col permesso che macOS chiederà.

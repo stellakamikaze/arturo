@@ -15,7 +15,8 @@
    - **Intervista**: le domande si accorciano e si possono riordinare, se il senso delle risposte non cambia. Una breve
      introduzione dice chi è la persona e quando si è parlato.
    - **Resoconto**: prima le decisioni, poi le cose da fare con chi e entro quando, poi i punti rimasti aperti. "Vediamo" e "si
-     potrebbe" non sono decisioni. Dove manca un nome o una data, scrivi che non è stato detto.
+     potrebbe" non sono decisioni. Dove manca un nome o una data, scrivi che non è stato detto. Se c'è la skill `riunioni`, passa da
+     lì: controlla ogni riga.
 5. **Le citazioni.** Fra virgolette stanno solo parole dette. Si possono togliere esitazioni e ripetizioni. Un taglio si segna
    con "[...]", una parola aggiunta sta fra parentesi quadre. Se la frase va aggiustata di più, togli le virgolette e riportala
    con parole tue: "ha spiegato che…". Una battuta o un'ipotesi non diventa una dichiarazione.
@@ -23,7 +24,10 @@
    non entrano nel testo. Elencali alla persona in poche parole, e decide lei.
 7. **Controlla.** `riscontro.py` col testo e con la trascrizione. Per ogni citazione torna al punto e guarda chi la dice e che
    cosa viene prima. Poi i quattro passi di "Come lavori" in `humanizer`, che nelle citazioni non tocca niente.
-8. **La consegna.** Il testo, poi i nomi e i punti da confermare. Se va pubblicato, ricorda in una riga che chi ha parlato può
+8. **La consegna.** Due o tre titoli, il testo, poi i nomi e i punti da confermare. Se la persona ha chiesto una lunghezza, conta le
+   parole con `wc -w` prima di consegnare: un testo corto si allunga con altre cose dette nella registrazione, mai con parole tue. Se il
+   materiale non basta, di' quante parole sono e perché. Se va pubblicato, ricorda in una riga che chi ha parlato può
    chiedere di rileggere le sue parole, se era nei patti.
 
-Finito quando: lo script non trova citazioni senza riscontro, ogni frase è della persona giusta, e i dubbi sono elencati.
+Finito quando: lo script non trova citazioni senza riscontro, ogni frase è della persona giusta, la lunghezza è quella chiesta o lo
+scarto è detto, e i dubbi sono elencati.

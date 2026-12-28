@@ -33,6 +33,7 @@ import contextlib
 import json
 import os
 import re
+import stat
 import tempfile
 import time
 import uuid
@@ -89,6 +90,38 @@ def comando_git(cartella, *argomenti: str) -> list:
     elif sotto in _LETTURE:
         argomenti = (*argomenti[:dove + 1], *_LETTURE[sotto], *argomenti[dove + 1:])
     return ["git", *OPZIONI_GIT, *(filtri or ()), "-C", str(cartella), *argomenti]
+
+
+def chiudi_albero(p) -> None:
+    """Chiude il processo e, su Windows, anche i suoi figli: git lancia ssh, e kill() da solo chiude solo git."""
+    import subprocess  # noqa: PLC0415 - gli hook che importano radici.py a ogni comando non lo pagano
+    if os.name == "nt":
+        try:
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True, timeout=10, check=False,
+                           creationflags=0x08000000)  # CREATE_NO_WINDOW
+        except (OSError, subprocess.SubprocessError):
+            pass
+    try:
+        p.kill()
+        p.wait(timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def esegui(comando, entrata=None, timeout=None, **altro):
+    """subprocess.run per un comando che parla con la rete: stesso risultato e stesse eccezioni, ma il limite di tempo
+    vale davvero. Su Windows subprocess.run, dopo aver chiuso git, aspetta senza limite la fine delle pipe, che l'ssh
+    rimasto vivo tiene aperte (28/12/2026, #7938)."""
+    import subprocess  # noqa: PLC0415 - gli hook che importano radici.py a ogni comando non lo pagano
+    if entrata is not None:
+        altro["stdin"] = subprocess.PIPE
+    p = subprocess.Popen(comando, **altro)
+    try:
+        uscita, errori = p.communicate(entrata, timeout=timeout)
+    except BaseException:
+        chiudi_albero(p)
+        raise
+    return subprocess.CompletedProcess(p.args, p.returncode, uscita, errori)
 
 
 def senza_controlli(testo: str) -> str:
@@ -664,11 +697,18 @@ def _e_cartella(p: Path) -> bool:
         return False
 
 
+def _collegamento(p: Path) -> bool:
+    """Un link simbolico, o una giunzione di Windows: lì il link chiede i privilegi di amministratore, e al posto
+    vecchio resta una giunzione, che is_symlink() non riconosce (28/12/2026, #7945)."""
+    giunzione = getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", None)
+    return p.is_symlink() or giunzione is not None and getattr(os.lstat(p), "st_reparse_tag", 0) == giunzione
+
+
 def _ponte(p: Path, pb: Path) -> bool:
     """Un collegamento lasciato al posto vecchio verso la stessa cartella nel posto nuovo: non è un secondo
     progetto. Un collegamento verso fuori dalla base (un disco esterno) resta un progetto."""
     try:
-        if not p.is_symlink():
+        if not _collegamento(p):
             return False
         arrivo = p.resolve()
     except OSError:

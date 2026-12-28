@@ -1,0 +1,23 @@
+{
+  "nome": "riunioni",
+  "titolo": "Kit riunioni",
+  "serve": "a chi fa riunioni di lavoro, di associazione, di condominio o di gruppo, e poi deve ricordare che cosa si è deciso",
+  "ingresso": "riunioni",
+  "skill": [],
+  "dentro": [
+    {
+      "nome": "il controllo del resoconto",
+      "cosa": "guarda se ogni decisione e ogni cosa da fare porta una frase detta davvero, con la persona, il giorno e il minuto giusti",
+      "autore": "Arturo",
+      "licenza": "MIT",
+      "repository": "https://github.com/stellakamikaze/arturo"
+    }
+  ],
+  "programmi": [
+    {
+      "nome": "whisper",
+      "serve": "serve solo se hai l'audio e nessuna trascrizione: lo trasforma in testo su questo computer. Con una trascrizione o con gli appunti non serve.",
+      "cerca": ["whisper", "/opt/homebrew/bin/whisper", "/usr/local/bin/whisper", "mlx_whisper", "/opt/homebrew/bin/mlx_whisper"]
+    }
+  ]
+}

@@ -139,14 +139,15 @@ REGISTRI_IN_UNIONE = ("data/memory/.melchior-log.jsonl merge=union",)
 
 
 def run(cmd, timeout=120, env=None, cwd=None):
+    """Con radici.esegui: il 28/12/2026 un fetch caduto ha tenuto fermo il giro su Windows, col lucchetto preso."""
     try:
-        p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                           timeout=timeout, env=env, cwd=cwd)
-        return p.returncode, p.stdout, p.stderr
+        p = radici.esegui(cmd, timeout=timeout, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                          encoding="utf-8", errors="replace", env=env, cwd=cwd)
     except subprocess.TimeoutExpired:
         return None, "", f"timeout dopo {timeout} s"
     except OSError as e:
         return None, "", str(e)
+    return p.returncode, p.stdout, p.stderr
 
 
 def git(*a, timeout=120, env=None):

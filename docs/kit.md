@@ -1,8 +1,8 @@
 # I kit: skill che si installano insieme
 
 Un kit è un gruppo di skill che servono allo stesso lavoro, con una guida che le mette in fila. Lo installi con una frase,
-"installa il kit visivo", e dopo un sì trovi tutto pronto. Oggi ce ne sono cinque: visivo, testi,
-ricerca, SEO e GEO, bandi.
+"installa il kit visivo", e dopo un sì trovi tutto pronto. Oggi ce ne sono sette: visivo, testi,
+ricerca, SEO e GEO, bandi, riunioni, conti di progetto.
 
 ## Il kit visivo
 
@@ -49,7 +49,8 @@ per casa?", "in questi contratti quando si può disdire?") oppure scrivi `/ricer
 | Pezzo | A cosa serve | Autore | Licenza |
 |---|---|---|---|
 | `/ricerca` | capisce che cosa ti serve sapere e segue uno di quattro percorsi: capire un argomento, controllare se è vero, scegliere, cercare nei tuoi documenti | Arturo | MIT |
-| il controllo delle fonti | riapre ogni pagina citata in un rapporto e dice quali frasi non ci sono, quali numeri non tornano e quali pagine non si aprono | Arturo | MIT |
+| la lettura parola per parola | apre una pagina o un PDF e dà le frasi vere da copiare, non un riassunto | Arturo | MIT |
+| il controllo delle fonti | riapre ogni pagina citata in un rapporto e dice quali frasi non ci sono, quali numeri non tornano o non hanno una fonte, e quali pagine non si aprono | Arturo | MIT |
 
 Ogni fatto che decide porta una frase copiata dalla fonte e il suo indirizzo: lo puoi ricontrollare anche tu. Il controllo trova
 una citazione inventata, non una citazione vera usata male: quella la vede chi legge.
@@ -95,6 +96,43 @@ restano a te.
 Questo kit non scarica niente. Le parole cercate vanno al motore di ricerca e ai portali dei bandi, che vedono la visita; i
 documenti della candidatura non vanno a nessun sito. Per contare le pagine e leggere i PDF servono i programmi `pdfinfo` e
 `pdftotext`, che si installano insieme: senza, quei controlli restano da fare a mano.
+
+## Il kit riunioni
+
+Serve a chi fa riunioni di lavoro, di associazione, di condominio o di gruppo. Si installa con "installa il kit riunioni". Poi
+chiedi con parole tue ("che cosa abbiamo deciso in questa call?", "domani ho la riunione col Comune, che cosa devo chiedere?",
+"scrivi il verbale dell'assemblea", "che cosa avevamo deciso sul prezzo?") oppure scrivi `/riunioni`.
+
+| Pezzo | A cosa serve | Autore | Licenza |
+|---|---|---|---|
+| `/riunioni` | capisce che cosa ti serve e segue uno di quattro percorsi: decisioni e cose da fare, preparare una riunione, il verbale di un'assemblea, ritrovare che cosa si era detto | Arturo | MIT |
+| il controllo del resoconto | guarda se ogni decisione e ogni cosa da fare porta una frase detta davvero, con la persona, il giorno e il minuto giusti, e segnala i pezzi della riunione da cui non viene niente | Arturo | MIT |
+
+Dove nessuno ha preso un compito o dato una data, il resoconto dice "non detto". Il controllo trova una frase inventata, non una
+frase vera capita male: quella la vede chi rilegge. Per un verbale comandano lo statuto e la legge, e il kit non sostituisce un
+avvocato o un notaio.
+
+Questo kit non scarica niente e non manda niente a nessun sito. Serve la trascrizione che fa il programma della chiamata, oppure
+i tuoi appunti. Se hai solo l'audio, il programma `whisper` lo trascrive sul tuo computer: non arriva col kit, e la prima volta
+scarica il suo modello.
+
+## Il kit conti di progetto
+
+Serve a chi tiene i soldi di un progetto, di un evento, di un lavoro in casa o di un'associazione. Si installa con "installa il kit
+conti". Poi chiedi con parole tue ("fammi il budget della festa", "controlla le spese con le fatture", "quanto ci resta?",
+"dobbiamo consegnare il rendiconto") oppure scrivi `/conti`.
+
+| Pezzo | A cosa serve | Autore | Licenza |
+|---|---|---|---|
+| `/conti` | capisce che cosa ti serve e segue uno di quattro percorsi: fare un budget, mettere in ordine spese e fatture, dire a che punto sono i soldi, preparare un consuntivo o un rendiconto | Arturo | MIT |
+| il controllo dei conti | confronta le spese col budget e con i documenti: somme sbagliate, doppioni, fatture che mancano o che nessuno ha registrato, scadenze passate, voci oltre il previsto | Arturo | MIT |
+| la lettura delle fatture | ricava una riga da ogni fattura elettronica, anche firmata, e legge i fogli di Excel | Arturo | MIT |
+
+Il tuo foglio non si tocca: il lavoro si fa su file accanto, che si aprono anche con Excel. Il controllo non sa se una spesa è ammessa da
+un bando o deducibile dalle tasse, e il kit non sostituisce un commercialista. Pagare e inviare restano a te.
+
+Questo kit non scarica niente e non manda niente a nessun sito. Per cercare il totale dentro le fatture in PDF serve il programma
+`pdftotext`: senza, quelle si guardano a mano.
 
 ## I comandi
 

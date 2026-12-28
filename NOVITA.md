@@ -13,6 +13,106 @@ modo di lavorare.
 
 ---
 
+## 2026-12-28 — Su Windows, se cade la rete, Arturo non resta più fermo all'apertura o alla chiusura
+
+**Cosa cambia**: `/inizio`, `/fine` e gli aggiornamenti scaricano dati da internet e hanno un tempo massimo. Prima, su
+Windows, se la rete cadeva a metà potevano restare fermi anche oltre quel tempo. Ora allo scadere del tempo vanno
+avanti, e ti dicono che cosa non hanno scaricato. Su Mac e Linux andava già bene.
+
+**Il principio**: un tempo massimo deve valere davvero, anche quando la rete non risponde.
+
+**A chi serve**: a chi usa Arturo su Windows con una connessione che va e viene.
+
+**Da sapere**: quello che non è stato scaricato arriva al giro dopo, quando la rete torna.
+
+## 2026-12-28 — Su Windows un progetto spostato non compare più due volte
+
+**Cosa cambia**: se sposti un progetto in un'altra cartella e lasci un collegamento al posto vecchio, Arturo lo conta
+una volta sola. Prima, su Windows, `/inizio --tutti` poteva mostrarlo due volte, col posto nuovo e con quello vecchio.
+Su Mac e Linux andava già bene.
+
+**Il principio**: un collegamento porta a un progetto, non è un progetto in più.
+
+**A chi serve**: a chi usa Arturo su Windows e ha riordinato le cartelle dei progetti in aree.
+
+**Da sapere**: un collegamento che porta fuori dalla cartella dei progetti, per esempio a un disco esterno, resta un
+progetto come prima.
+
+## 2026-12-28 — Il kit ricerca apre le pagine prima di risponderti, e ti dice quale numero non ha una fonte
+
+**Cosa cambia**: prima, con un modello piccolo come Haiku, una ricerca poteva fermarsi ai titoli dei risultati: "vero,
+ma non ho aperto la pagina". Ora ogni fatto che conta vuole la sua pagina aperta, anche quello che sembra ovvio. Arturo
+legge le pagine e i PDF parola per parola, e copia la frase vera. Da tre fatti in su la risposta sta in un file, e un
+programma lo ricontrolla: trova anche un numero scritto senza dire da dove viene, e una pagina che Arturo ammette di non
+aver aperto. I conti fatti da Arturo sono segnati "conto mio", i numeri che gli hai dato tu "dato tuo".
+
+**Il principio**: il titolo di una pagina dice dove guardare, non che cosa è vero.
+
+**A chi serve**: a chi pubblica, compra o decide in base a una ricerca, soprattutto con un modello piccolo.
+
+**Da sapere**: molti negozi e siti di recensioni rifiutano i programmi: lì il prezzo lo controlli tu. Ogni sito aperto
+vede la visita. Per avere i testi nuovi dopo l'aggiornamento scrivi "aggiorna il kit ricerca".
+
+## 2026-12-28 — I messaggi di fine lavoro non si fermano più a cinque righe
+
+**Cosa cambia**: prima il messaggio di fine lavoro aveva un tetto di cinque righe, e un fatto utile poteva restare fuori.
+Ora contiene tutto ciò che ti serve per decidere, una cosa per riga, e niente altro. Se hai otto cose da scegliere, le
+vedi tutte e otto.
+
+**Il principio**: la misura giusta è ciò che serve a te per decidere, non un numero di righe.
+
+**A chi serve**: a chi usa lo stile Conciso, soprattutto quando un lavoro finisce con più di una scelta da fare.
+
+**Da sapere**: restano fuori il riepilogo dei passi, l'elenco dei file toccati e le spiegazioni che non hai chiesto. Se
+un messaggio ti sembra lungo, scrivi "più corto".
+
+## 2026-12-28 — I kit partono con la domanda detta a parole tue, e i loro controlli trovano più errori
+
+**Cosa cambia**: prima, se scrivevi "fammi il punto sulle spese" senza nominare il kit, a volte Arturo leggeva i file e
+rispondeva subito, saltando la guida e il controllo. Ora i sette kit dicono di aprire la guida per prima, e il
+controllo gira prima della risposta. I programmi che controllano trovano anche errori che prima passavano: un
+pagamento con la data di domani contato come fatto, un file che sembra firmato e non lo è, una tabella che si dice a
+posto quando manca un importo. E danno meno falsi allarmi: "120 giorni" e "centoventi giorni" ora sono lo stesso.
+
+**Il principio**: un controllo vale sul testo che consegni, non su quello di prima.
+
+**A chi serve**: a chi ha installato un kit, soprattutto se usa un modello piccolo come Haiku.
+
+**Da sapere**: la guida la sceglie Claude, quindi può ancora saltarla: scrivi il suo nome, per esempio `/conti`, e si
+apre di sicuro. Per avere i testi nuovi dopo l'aggiornamento scrivi "aggiorna il kit" col suo nome.
+
+## 2026-12-27 — Scrivi "installa il kit conti" e chiedi se le spese tornano con le fatture, e quanto resta
+
+**Cosa cambia**: prima il foglio delle spese e la cartella delle fatture li confrontavi a mano, una riga alla volta. Col kit conti di
+progetto chiedi "controlla le spese con le fatture", "quanto ci resta?", "fammi il budget della festa" o "prepara il
+rendiconto". Un programma legge le fatture elettroniche e trova una somma sbagliata, una fattura contata due volte, una che
+nessuno ha registrato, una scadenza passata. Poi dice quanto resta per ogni voce, tolto anche ciò che hai già ordinato.
+
+**Il principio**: una differenza si spiega, non si aggiusta. Le somme le fa un programma, mai Claude a mente.
+
+**A chi serve**: a chi tiene i soldi di un progetto, di un evento, di una ristrutturazione o di un'associazione.
+
+**Da sapere**: il tuo foglio non viene toccato, il lavoro si fa su file accanto. Il programma non sa se una spesa è deducibile o
+ammessa da un bando: per quello c'è il commercialista. Non scarica niente, e le fatture non vanno a nessun altro sito. Per le fatture
+in PDF serve `pdftotext`, se no si guardano a mano. Pagare e inviare restano a te. Fra i dati d'uso, se li hai accettati, si
+aggiunge il nome `conti`: i dettagli sono in `docs/privacy.md`.
+
+## 2026-12-27 — Scrivi "installa il kit riunioni" e chiedi che cosa si è deciso, chi fa che cosa e entro quando
+
+**Cosa cambia**: prima il riassunto di una call poteva contenere una decisione che nessuno aveva preso. Col kit riunioni dai ad Arturo la
+trascrizione, o i tuoi appunti, e chiedi "che cosa abbiamo deciso?". Ogni decisione e ogni cosa da fare porta la frase detta e il
+minuto, e un programma controlla che sia stata detta davvero. Puoi anche chiedere di preparare una riunione, di scrivere il
+verbale di un'assemblea, o "che cosa avevamo deciso sul prezzo?".
+
+**Il principio**: se nessuno ha preso un compito, il resoconto dice "non detto". Un nome messo a caso fa più danni di un buco.
+
+**A chi serve**: a chi ha riunioni di lavoro, e a chi tiene i verbali di un'associazione o di un condominio.
+
+**Da sapere**: il programma trova una frase inventata, non una frase vera capita male: rileggi le decisioni che pesano. Non scarica
+niente, e la trascrizione non va a nessun altro sito. Se hai solo l'audio serve un programma in più, `whisper`, che lavora sul
+tuo computer. Mandare il resoconto e firmare il verbale restano a te. Fra i dati d'uso, se li hai accettati, si aggiunge il nome
+`riunioni`: i dettagli sono in `docs/privacy.md`.
+
 ## 2026-12-27 — Scrivi "installa il kit bandi" e chiedi se puoi partecipare, e se è tutto pronto per l'invio
 
 **Cosa cambia**: prima un bando di quaranta pagine lo leggevi da solo, e l'errore lo scoprivi dopo la scadenza. Col kit bandi

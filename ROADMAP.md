@@ -263,6 +263,7 @@ Queste voci aspettano una scelta di chi mantiene Arturo. Il lavoro collegato par
 
 ## Uscito di recente
 
+- 27 dicembre 2026, versione 0.2.58: quattro kit nuovi, da installare con una frase. "Installa il kit testi" per email, post e proposte con la tua voce; "ricerca" per rapporti e verifiche con le fonti ricontrollate; "seogeo" per farti trovare su Google e nelle risposte delle IA; "bandi" per contributi e gare, fino al controllo prima dell'invio. Il kit visivo prova la pagina anche da telefono prima di consegnartela.
 - 27 dicembre 2026, versione 0.2.57: Arturo si ricorda come correggi i tuoi testi e ti propone una regola solo quando una correzione si ripete. Per ripartire scrivi "riprendiamo", per chiudere "basta per oggi". Se tieni già le cose da fare in un tuo database o in un foglio, puoi chiedergli di usare quello, e puoi avere una copia privata su GitHub di memoria e riepiloghi.
 - 26 dicembre 2026, versione 0.2.56: scrivi "installa il kit visivo" e fai pagine, schemi e immagini con parole tue. Le cose che Arturo ti suggerisce di fare diventano proposte, chieste tutte insieme.
 - 25 dicembre 2026, versione 0.2.55: Claude ritrova una cosa detta in una conversazione passata, e le note che dicono una cosa non più vera vengono a galla. Un documento generato tiene un nome solo, e a fine lavoro le prove vanno nel Cestino con un sì. Di un progetto ricevuto da un'altra persona Claude legge senza chiedere solo l'essenziale. Il passaggio al plugin si propone anche su Windows.

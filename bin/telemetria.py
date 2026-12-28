@@ -206,9 +206,9 @@ COMANDI = frozenset({"aggiorna", "creaskill", "diagnosi", "fine", "guidami", "in
 # Le skill di Arturo, le uniche di cui parte il nome (3/11/2026, #4540). Una skill della persona o di un plugin
 # esce come `altro`, come un comando. Il banco TS01 (tests/test_telemetria_fase2_2026_11_03.py) controlla che
 # l'elenco coincida con skills/ del repository, più le skill d'ingresso dei kit, e con SKILL in server/logica.js.
-SKILL = frozenset({"anatomy", "arturo", "bandi", "concetti", "diagram-design", "dichiarazione", "humanizer",
-                   "italiano-semplificato", "monitor", "prompt-master", "revisione", "ricerca", "seogeo", "system-audit",
-                   "testi", "todo", "visivo"})
+SKILL = frozenset({"anatomy", "arturo", "bandi", "concetti", "conti", "diagram-design", "dichiarazione", "humanizer",
+                   "italiano-semplificato", "monitor", "prompt-master", "revisione", "ricerca", "riunioni", "seogeo",
+                   "system-audit", "testi", "todo", "visivo"})
 # Un transcript più grande non si legge alla chiusura: la sessione esce senza durata, turni e skill.
 TRANSCRIPT_MASSIMO = 64 * 1024 * 1024
 # Le sessioni già contate da fine_sessione: una sessione ripresa con --resume e chiusa di nuovo non si conta due volte.
