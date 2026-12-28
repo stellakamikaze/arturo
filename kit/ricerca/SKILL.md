@@ -107,6 +107,8 @@ Guarda ogni riga che esce:
   è mai un conto tuo.
 - **DA APRIRE**: il testo dice che una pagina non l'hai aperta, o che un fatto viene dai risultati di ricerca. Aprila adesso con
   `--leggi`. Se ci hai provato e non risponde, scrivi "non si apre".
+- **POCHE**: due pagine non bastano quasi mai. Apri quella di chi lo ha detto per primo, e una che non copia dalle altre. Se una sola
+  basta davvero, come una legge per la sua data, scrivi perché e la riga resta.
 - **NON APERTA**: aprila in un altro modo (`fonti.md`, "Una pagina che non si apre"). Se la leggi così, nel rapporto scrivi
   "letta nel browser". Se non la leggi, il fatto va fra le cose da verificare.
 

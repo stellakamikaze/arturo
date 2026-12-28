@@ -25,6 +25,15 @@ quale. In chat ne va il riassunto.
    incerto e fonti vanno in un file, poi lancia `fonti.py` su quel file. I siti dei
    negozi spesso non si aprono dallo script: quei prezzi rileggili uno per uno prima della consegna.
 
+Prima di rispondere in chat, quattro sì:
+- di almeno due scelte hai aperto la pagina di chi la fa? Se il negozio non si apre, cerca il nome preciso del modello o del servizio e apri
+  quella del produttore;
+- ogni prezzo ha una pagina e una data, o è scritto "non trovato"?
+- il file c'è?
+- `fonti.py` l'ha riletto?
+
+Con un no non rispondere: torna a quel passo.
+
 Comprare, iscriversi e scrivere a un venditore restano della persona. Per salute, soldi e questioni legali prepari le informazioni e
 le domande da fare: la scelta passa da un medico, un consulente o un avvocato, e lo dici in una riga.
 

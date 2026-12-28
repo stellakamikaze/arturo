@@ -712,6 +712,9 @@ def kt23(b):
                       "fonte 5 · NON APERTA: il file non c'è", "fonte 6 · INCOMPLETA", "fonte 7 · INCOMPLETA", "fonte 7 · CITA"):
             assert pezzo in detto, f"manca {pezzo!r} in:\n{detto}"
         assert len(righe) == 15, detto  # le dodici qui sopra, più le fonti 4, 5 e 6 mai citate
+        due = 'Uno [1]. Due [2].\n\n## Fonti\n1. [A](SITO/buona): "i residenti erano"\n2. [B](SITO/gira): "i residenti erano"\n'
+        assert [r[:14] for r in giro(due)] == ["POCHE fonti: 2"], giro(due)
+        assert giro(due.replace("Due [2]", "Due [2]. Tre [3]") + '3. [C](SITO/buona): "i residenti erano"\n') == []
         m.shutil = types.SimpleNamespace(which=lambda _: None)
         assert "manca pdftotext" in giro('Uno [1].\n\n## Fonti\n1. [P](finto.pdf): "una due tre"\n')[0]
     finally:

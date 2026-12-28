@@ -20,6 +20,7 @@ Una riga per ogni cosa da guardare:
 - ESTRATTO   la frase nella fonte non c'è. Non contano maiuscole, accenti, spazi e punteggiatura; i numeri devono essere quelli
 - NUMERO     una cifra o una data del testo che la sua fonte, per come è scritta nell'elenco, non porta: valgono la frase copiata,
              il titolo e la data, non il numero di pagina. 120 e centoventi sono lo stesso
+- POCHE      le fonti vengono tutte dal web e sono meno di tre
 - DA APRIRE  il testo dice che una pagina non è stata aperta, o che un fatto viene dai risultati di ricerca
 - SENZA FONTE una cifra o una data in una frase senza rimando, che nessuna fonte dell'elenco porta
 
@@ -457,6 +458,9 @@ def controlla(rapporto: str, base: Path) -> tuple:
             righe.append(f"fonte {x} · NON APERTA: {aperte[x]} · {voce['dove']}")
         elif aperte[x] is not None:
             righe += [f"fonte {x} · ESTRATTO che nella fonte non c'è: {e}" for e in buoni if not ha(aperte[x], e)]
+    web = sum(bool(re.match(r"https?://", v["dove"], re.I)) for v in fonti.values())
+    if web == len(fonti) < 3:
+        righe.append(f"POCHE fonti: {web}. Una ricerca ne apre almeno tre: cercane altre, o scrivi nel testo perché basta così")
     riuscite = sum(isinstance(v, Piano) for v in aperte.values())
     return righe, f"{riuscite} riaperte" + (f" su {len(fonti)}" if riuscite < len(fonti) else "")
 
