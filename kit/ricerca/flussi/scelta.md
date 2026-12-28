@@ -1,5 +1,8 @@
 # Scegliere
 
+Alla fine c'è un file: il consiglio, la tabella, ciò che manca, le fonti. Si scrive anche quando un prezzo non si trova, perché dice
+quale. In chat ne va il riassunto.
+
 1. **Che cosa conta per la persona.** Prima delle scelte, i vincoli: quanto può spendere, che cosa deve fare per forza, che cosa ha
    già, quando le serve. Se nella richiesta ci sono già, parti; se ne manca uno che cambia
    la scelta, chiedili insieme, al massimo tre domande. Un vincolo elimina, una preferenza ordina: tieni

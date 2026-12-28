@@ -20,6 +20,7 @@ Una riga per ogni cosa da guardare:
 - ESTRATTO   la frase nella fonte non c'è. Non contano maiuscole, accenti, spazi e punteggiatura; i numeri devono essere quelli
 - NUMERO     una cifra o una data del testo che la sua fonte, per come è scritta nell'elenco, non porta: valgono la frase copiata,
              il titolo e la data, non il numero di pagina. 120 e centoventi sono lo stesso
+- DA APRIRE  il testo dice che una pagina non è stata aperta, o che un fatto viene dai risultati di ricerca
 - SENZA FONTE una cifra o una data in una frase senza rimando, che nessuna fonte dell'elenco porta
 
 Un numero tuo o della persona passa se la frase lo dice: "conto mio", "stima mia", "ipotesi mia", "dato tuo", "dati vostri". Se lo
@@ -69,6 +70,8 @@ DATE = r"(?:dat[oi]|numer[oi]|misur[ae])"
 DICHIARATO = re.compile(rf"\b(?:{TUE} {MIO}|{MIO} {TUE}|{DATE} {VOSTRO}|{VOSTRO} {DATE})\b", re.I)
 SEZIONE = re.compile(r"(?m)^(?:(#{1,6})[ \t]+(.+)|\*\*([^*\n]+)\*\*:?[ \t]*)$")
 SOSPESA = re.compile(r"\bda (?:verificare|controllare|confermare)\b|\bnon (?:l'ho |ho |è stato )?(?:trovat|verificat|potuto)", re.I)
+MAI_APERTA = re.compile(r"\bnon (?:l[' ]?|la |le )?(?:ho (?:ancora |mai )?|(?:è|sono) (?:ancora )?stat[aeio] )?apert[aeio]\b|\b(?:risultati|riassunti|fonti|riassunto) (?:di|della) ricerca\b"
+                        r"|\b(?:lo dicono|secondo) le ricerche\b|\b(?:dalla mia conoscenza|da fonti generali)\b", re.I)
 RECINTO = re.compile(r"(?ms)^[ \t]*(```|~~~).*?^[ \t]*\1[ \t]*$")
 SOLA_CIFRA = re.compile(r"(?<![\d.,])\d(?![\d.,]*\d)(?!\s*(?:%|€|\$|per ?cento|euro|mila|milion|miliard))", re.I)  # "3 pagine"
 IN_LINEA = {"a", "abbr", "b", "bdi", "cite", "code", "em", "font", "i", "mark", "q", "s", "small", "span", "strong", "sub", "sup", "u", "wbr"}
@@ -178,15 +181,21 @@ def pubblico(indirizzo: str) -> bool:
     return all(ipaddress.ip_address(t[4][0].split("%")[0]).is_global for t in trovati)
 
 
+def curl(indirizzo: str, *altro) -> subprocess.CompletedProcess:
+    return subprocess.run(["curl", "-qgsS", *altro, "--max-time", "20", "--max-filesize", str(TETTO),
+                           "-A", "Mozilla/5.0 (compatible; controllo-fonti)", "-H", "Accept-Language: it,en;q=0.8",
+                           "-w", "\n%{http_code}\t%{redirect_url}\t%{content_type}", indirizzo],
+                          capture_output=True, timeout=30, stdin=subprocess.DEVNULL)
+
+
 def scarica(indirizzo: str) -> tuple:
     """(contenuto, tipo). Con curl: il Python di python.org su Mac nasce senza certificati."""
     for _ in range(6):  # i rinvii si seguono a mano, per guardare dove portano
         if not pubblico(indirizzo):
             raise NonAperta("non è un indirizzo pubblico")
-        r = subprocess.run(["curl", "-qgsS", "--compressed", "--max-time", "20", "--max-filesize", str(TETTO),
-                            "-A", "Mozilla/5.0 (compatible; controllo-fonti)", "-H", "Accept-Language: it,en;q=0.8",
-                            "-w", "\n%{http_code}\t%{redirect_url}\t%{content_type}", indirizzo],
-                           capture_output=True, timeout=30, stdin=subprocess.DEVNULL)
+        r = curl(indirizzo, "--compressed")
+        if r.returncode in (23, 61):  # il sito comprime in un modo che curl non sa aprire
+            r = curl(indirizzo)
         corpo, _, coda = r.stdout.rpartition(b"\n")
         codice, rinvio, tipo = (coda.decode("utf-8", "replace").split("\t") + ["", ""])[:3]
         if r.returncode:
@@ -412,6 +421,8 @@ def controlla(rapporto: str, base: Path) -> tuple:
         raise ValueError('sotto il titolo "Fonti" manca un elenco numerato')
     righe, usate = [], set()
     nude, dichiarati = sospese(testo)
+    righe += [(testo.count("\n", 0, m.start()) + 1, f"riga {testo.count(chr(10), 0, m.start()) + 1} · DA APRIRE: {m.group()}")
+              for m in MAI_APERTA.finditer(testo)]
     citate = list(frasi(testo))
     dichiarati = dichiarati.union(*(porta_cifre(frase) for _, frase, _, sua in citate if sua))
     for n, frase, numeri, sua in citate:

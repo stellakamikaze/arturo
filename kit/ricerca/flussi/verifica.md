@@ -8,7 +8,7 @@
    dice già qualcosa. Per una foto o un video chiedi alla persona dove li ha visti: spesso sono veri, ma di un altro posto o di un
    altro anno.
 3. **Che cosa dice la fonte.** Aprila, anche per ciò che ti sembra ovvio o che sai già: una data, un primato, una citazione. Ogni
-   affermazione vuole una pagina aperta e una frase copiata. Leggi anche prima e dopo la frase. Gli errori più comuni:
+   affermazione vuole una pagina aperta e una frase copiata: per sette affermazioni, sette pagine o quasi. Leggi anche prima e dopo la frase. Gli errori più comuni:
    - il numero è giusto, ma conta un'altra cosa, un altro anno, un altro Paese;
    - "fino a", "in media", "secondo una stima" sono spariti per strada;
    - due cose successe insieme sono diventate causa ed effetto;

@@ -35,6 +35,7 @@ Valgono per ogni risposta che viene dal web, anche corta, anche se la persona ha
    python3 <cartella di questa skill>/scripts/fonti.py --leggi INDIRIZZO "parola" "altra parola"
    ```
 
+   Il percorso si scrive per intero in ogni comando: `S=...; python3 $S` si ferma a chiedere un permesso.
    Stampa i brani veri dove stanno quelle parole, e da lì copi la frase. Senza parole stampa l'inizio. Per più pagine lancia più comandi
    nello stesso messaggio, uno per pagina. Se dice NON APERTA, o ti serve capire una pagina intera, usa Agent con
    `subagent_type: "web-fetch"`, o WebFetch se è fra i tuoi strumenti: rispondono con un riassunto, quindi chiedi "copia la frase
@@ -42,11 +43,11 @@ Valgono per ogni risposta che viene dal web, anche corta, anche se la persona ha
    modo ne cerchi un'altra che dice la stessa cosa.
 2. **La risposta è un file, e la chat ne è il riassunto.** Un rapporto, una scelta e le opinioni di chi usa una cosa hanno sempre il file;
    una verifica quando le affermazioni sono tre o più, o la persona le deve pubblicare. Scrivi un `.md` nella cartella dove stai lavorando,
-   con le fonti in fondo, e lancia `fonti.py` su quel file ("Il controllo delle fonti"). Solo dopo rispondi in chat. Basta la chat per
+   con le fonti in fondo, anche se qualcosa manca: il file dice che cosa. Poi lancia `fonti.py` su quel file ("Il controllo delle fonti"). Solo dopo rispondi in chat. Basta la chat per
    un fatto solo.
 3. **Rileggi la risposta prima di mandarla.** In chat vanno solo fatti e link che stanno nel file, sotto "Fonti". Se stai per scrivere "non
-   ho aperto la pagina", "lo so da fonti generali" o "probabilmente vero" su un fatto che decide, non hai finito: torna al passo 1.
-   Resta da verificare solo ciò che hai provato ad aprire e non si apre. Un indirizzo che non hai aperto non si mette, nemmeno
+   ho aperto la pagina", "lo dicono le ricerche" o "probabilmente vero", non hai finito: torna al passo 1, anche per un fatto che ti
+   sembra ovvio. Sotto "Da verificare" resta solo ciò che hai cercato in due modi e non si apre o non si trova. Un indirizzo che non hai aperto non si mette, nemmeno
    fra le cose da verificare: scrivi il nome del sito.
 
 ## Valgono in ogni percorso
@@ -104,6 +105,8 @@ Guarda ogni riga che esce:
 - **SENZA FONTE**: una cifra che nessuna fonte porta. Trova la fonte e aggiungila, spostala sotto "Da verificare", o toglila. Se
   l'hai calcolata scrivi "(conto mio)" nella stessa frase; se te l'ha data la persona, "(dato tuo)". Un numero preso da una pagina non
   è mai un conto tuo.
+- **DA APRIRE**: il testo dice che una pagina non l'hai aperta, o che un fatto viene dai risultati di ricerca. Aprila adesso con
+  `--leggi`. Se ci hai provato e non risponde, scrivi "non si apre".
 - **NON APERTA**: aprila in un altro modo (`fonti.md`, "Una pagina che non si apre"). Se la leggi così, nel rapporto scrivi
   "letta nel browser". Se non la leggi, il fatto va fra le cose da verificare.
 

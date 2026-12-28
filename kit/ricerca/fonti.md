@@ -6,7 +6,7 @@
 |---|---|---|
 | una legge italiana | normattiva.it, che dà il testo in vigore oggi; gazzettaufficiale.it per il testo uscito quel giorno | un articolo può essere cambiato dopo: guarda la data di vigenza |
 | una regola europea | eur-lex.europa.eu, in italiano | un regolamento vale subito, una direttiva attraverso la legge italiana che la applica |
-| un numero sull'Italia | istat.it e le sue tavole; il ministero o l'ente che raccoglie quel dato | leggi chi è contato e in che periodo: due numeri diversi spesso contano cose diverse |
+| un numero sull'Italia | istat.it: il comunicato di quell'anno, o il capitolo dell'Annuario statistico italiano, in PDF, che riporta anche l'anno prima; il ministero o l'ente che raccoglie quel dato | leggi chi è contato e in che periodo: due numeri diversi spesso contano cose diverse |
 | un confronto fra Paesi | Eurostat, Ocse, Banca mondiale | non mettere insieme numeri presi da enti diversi |
 | uno studio | l'articolo, dalla rivista o da PubMed e arXiv; `https://api.crossref.org/works?query=PAROLE` cerca fra i titoli di tutte le riviste | un articolo su arXiv non è ancora stato rivisto da altri; il riassunto promette più dei risultati |
 | chi decide in un ente | la pagina degli organi sul suo sito (consiglio, direzione) o lo statuto | le cariche cambiano: scrivi la data |

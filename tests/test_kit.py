@@ -1414,6 +1414,9 @@ def kt34(b):
             (f"Si chiude il 3 marzo 2025.\n\n{vero}", ["riga 1 · SENZA FONTE: 3 marzo 2025"]),
             (f"{vero} Secondo una stima dell'ente sono 77.", ["riga 1 · SENZA FONTE: 77"]),
             (f"{vero}\n\n| 7 | nati 1.234 | 300 [1] |\n", ["riga 3 · NUMERO che la fonte 1 non porta nell'elenco: 300"]),
+            # "Non l'ho aperta" esce anche sotto "Da verificare"; "non si apre" no.
+            (f"{vero}\n\n## Da verificare\n\nIl listino: pagina non aperta.\nIl resto non si apre: il bando non è ancora aperto.", ["riga 5 · DA APRIRE: non aperta"]),
+            (f"{vero} Lo dicono le ricerche, ma non l'ho ancora aperta.", ["riga 1 · DA APRIRE: Lo dicono le ricerche", "riga 1 · DA APRIRE: non l'ho ancora aperta"]),
             # La porta una fonte, è un conto, è della persona, o il lettore sa già che manca.
             (f"In tutto 1234 persone nel 2024.\n\n{vero}", []),
             (f"{vero} Sono circa 61 per posto (conto mio). Quindi 61.", []),
