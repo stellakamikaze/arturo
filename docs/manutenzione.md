@@ -76,6 +76,12 @@ I lavori col tag `chiuso` si guardano solo alla fine (`--chiusi`): se uno serve 
 aperti, e se ne scrive uno nuovo. Una riga del metodo riscritta va aggiornata anche in `evals/regole.json`, o
 `tests/test_evals.py` è rosso. Nel gate gira solo quello, che non apre sessioni.
 
+**I lavori difficili dicono se resta qualcosa da migliorare** (dal 29/12/2026, `evals/difficili.py`). Cinque lavori lunghi
+con materiali inventati, con e senza Arturo: scadenzario, consuntivo, fonti che si copiano, progetto ripreso, dossier.
+`--giri 1 --esiti FILE` aggiunge un giro di dieci sessioni, `--tabella --esiti FILE` li conta. `--prova` controlla i
+giudici con risposte giuste e sbagliate, senza sessioni: si lancia dopo ogni modifica ai materiali. Un "no" si crede
+solo dopo aver letto le mosse della sessione, che restano accanto al file degli esiti.
+
 **Mentre si lavora** (dal 16/12/2026). Sul proprio computer si lancia solo il banco del componente toccato
 (`python3 tests/test_<cosa>.py --repo .`, e `--avvelena` se cambia il banco). Il giro `--toccati` lo fa la CI al push su
 `dev`, sui tre sistemi: rifarlo prima in locale costa fino a 20 minuti, e il lucchetto ferma le altre sessioni dello

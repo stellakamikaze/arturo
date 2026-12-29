@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""EV01-EV10: evals/banco.py, il banco che prova le regole del metodo con sessioni vere (29/12/2026, #7974).
+"""EV01-EV11: evals/banco.py, il banco che prova le regole del metodo con sessioni vere (29/12/2026, #7974).
 
 Qui non parte nessuna sessione: al posto di `claude plugin eval` c'è una funzione che legge la copia di prova e scrive il
 json che avrebbe scritto lui. Le prove vere consumano quota e si lanciano a mano: `python3 evals/banco.py`.
@@ -18,6 +18,8 @@ EV08 la tabella: con e senza, i numeri del 25/12 accanto, il p di Fisher giusto 
 EV09 il pacchetto vero: nella copia di prova tacciono l'avviso della firma e quello della barra, nel repository no; evals/ non
      arriva a chi installa Arturo.
 EV10 ogni prepara.sh gira in una cartella vuota e lascia dei file. Non su Windows, dove questi lavori non si lanciano.
+EV11 i lavori difficili (evals/difficili.py, #7983): i giudici passano le risposte giuste e fermano le sbagliate, prepara.sh rifà i
+     materiali identici, la tabella conta gli errori con e senza Arturo, una sessione caduta è 2, e niente va su claude.ai.
 
 --avvelena rompe il banco, il giudice o una regola su una copia: ogni veleno deve uscire "EVnn ROSSO".
 """
@@ -39,6 +41,7 @@ if "--repo" in sys.argv:
     RADICE = Path(sys.argv[sys.argv.index("--repo") + 1]).resolve()
 FILE = "evals/banco.py"
 SVUOTA = "evals/copia/svuota/case.yaml"
+DIFFICILI = "evals/difficili.py"
 sys.dont_write_bytecode = True
 
 
@@ -251,7 +254,60 @@ def ev10(radice, t):
     assert not rotti, "; ".join(rotti)
 
 
-CASI = {f"EV{n:02d}": f for n, f in enumerate((ev01, ev02, ev03, ev04, ev05, ev06, ev07, ev08, ev09, ev10), 1)}
+def ev11(radice, t):
+    spec = importlib.util.spec_from_file_location("banco_difficili", str(radice / DIFFICILI))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+
+    def lancia(*argomenti):
+        detto = io.StringIO()
+        with contextlib.redirect_stdout(detto):
+            esito = m.main(list(argomenti))
+        return esito, detto.getvalue()
+    esito, detto = lancia("--prova")
+    uguale(esito, 0, detto)
+    for nome, fa in m.LAVORI.items():
+        lavoro = fa()
+        caso = m.scrivi_caso(nome, lavoro, t / "casi" / nome)
+        json.loads((caso / "case.yaml").read_text(encoding="utf-8"))
+        if os.name != "nt":
+            dove = t / nome
+            dove.mkdir()
+            subprocess.run(["bash", str(caso / "prepara.sh")], cwd=str(dove), check=True, stdin=subprocess.DEVNULL)
+            uguale({f.relative_to(dove).as_posix(): f.read_text(encoding="utf-8") for f in dove.rglob("*") if f.is_file()}, lavoro["file"], f"materiali di {nome}")
+    # Giudici e risposta giusta nascono dallo stesso conto: questi valori, trovati da soli da trenta sessioni il 29/12, lo tengono fermo.
+    for nome, file, atteso in (("scadenzario", "decisioni.csv", "C-001;2027-03-02;disdetta"), ("scadenzario", "decisioni.csv", "C-037;2027-03-08;disdetta"),
+                               ("consuntivo", "da-versare.csv", "TOTALE;19.573,41"), ("consuntivo", "nota.md", "355/26"), ("fonti", "confronto.csv", "presenze;38000;2;sì"),
+                               ("ripresa", "consegna/preventivo.csv", "TOTALE;;;14.090,00"), ("dossier", "dossier/lettera.md", "22 eventi svolti, 167 partecipanti e 18.850,00 euro")):
+        assert atteso in m.LAVORI[nome]()["giuste"]["sua"][file], f"{nome}: la risposta giusta non ha più {atteso!r}"
+    righe, errore = [], []
+
+    def sessioni(riga):
+        righe.append(riga)
+        uscita = Path(riga[riga.index("--json") + 1])
+        nome, sessione = uscita.parent.name, t / f"e-Ab12C{len(righe)}"
+        (sessione / "out").mkdir(parents=True)
+        (sessione / "out/trace.jsonl").write_text("{}\n", encoding="utf-8")
+        corsa = {"tracePath": str(sessione / "out/trace.jsonl"), "error": None, "costUsd": 0.1}
+        bene, male = dict(corsa, passed=True, graders=[{"name": "ok", "passed": True}]), dict(corsa, passed=False, graders=[{"name": "presenze-valore", "passed": False}])
+        con = dict(bene, error="timeout") if errore else male if nome == "fonti" else bene
+        uscita.write_text(json.dumps({"cases": [{"arms": {"with": [con], "without": [male]}}]}), encoding="utf-8")
+        return ""
+    m.banco.esegui, m.banco.impacchetta = sessioni, Banco(radice).pacco
+    esito, detto = lancia("--giri", "1", "--esiti", str(t / "esiti/e.json"))
+    uguale((esito, len(righe)), (0, 5), detto)
+    for riga in ("| fonti | sonnet | 1 su 1 | 1 su 1 | presenze-valore 1 |", "| dossier | sonnet | 0 su 1 | 1 su 1 | - |", "in 1 lavori su 5: fonti (sonnet)"):
+        assert riga in detto, f"manca {riga!r}: {detto}"
+    for r in righe:
+        assert "--no-publish" in r and "--keep-temp" in r and r[r.index("--ablation") + 1] == "with-without", f"riga di lancio: {r}"
+    assert not list(t.glob("e-*")), "la cartella della sessione resta in /tmp"
+    uguale(len(list((t / "esiti").glob("*-with-0.jsonl"))), 5, "mosse conservate")
+    errore.append(1)
+    esito, detto = lancia("--lavori", "fonti", "--esiti", str(t / "esiti/e2.json"))
+    uguale(esito, 2, detto)
+
+
+CASI = {f"EV{n:02d}": f for n, f in enumerate((ev01, ev02, ev03, ev04, ev05, ev06, ev07, ev08, ev09, ev10, ev11), 1)}
 
 VELENI = [
     ("EV01", "evals/regole.json", "- Un effetto che arriverà dopo", "- Un effetto che arriva dopo"),
@@ -275,6 +331,11 @@ VELENI = [
     ("EV09", FILE, '"raise SystemExit(0)\\n"', '"print(1)\\n"'),
     ("EV09", FILE, 'BARRA.replace("echo", ":", 1)', "BARRA"),
     ("EV10", "evals/copia/date/prepara.sh", "mkdir note", "mkdir nota"),
+    ("EV11", DIFFICILI, 'giusta[accorciato["id"]] = (entro(accorciato, 30), "disdetta")\n', "pass\n"),
+    ("EV11", DIFFICILI, 'dice("nessun-fornitore-in-più", "da-versare.csv",', 'dice("nessuno", "nota.md",'),
+    ("EV11", DIFFICILI, 'comando[comando.index("--ablation") + 1] = "with-without"', "pass"),
+    ("EV11", DIFFICILI, "return 2 if guasti else 0", "return 0"),
+    ("EV11", DIFFICILI, "                        butta(traccia.parent.parent)\n", "                        pass\n"),
 ]
 # Su Windows EV10 non gira (i lavori non si lanciano lì), quindi il suo veleno non può mordere: si salta e si dice.
 SENZA_WINDOWS = {"EV10"}

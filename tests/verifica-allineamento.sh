@@ -408,7 +408,7 @@ BANCHI=(
   test_aggiunte.py
   # arturo kit, gruppi di skill che si installano insieme (26/12/2026, #7883): KT01-KT19.
   test_kit.py
-  # evals/banco.py, le regole del metodo provate con sessioni vere: qui senza sessioni (29/12/2026, #7974): EV01-EV10.
+  # evals/banco.py, le regole del metodo provate con sessioni vere: qui senza sessioni (29/12/2026, #7974): EV01-EV11.
   test_evals.py
   # Le proposte di todo che aspettano un sì, dalla CLI a /inizio e /fine (26/12/2026, #7364): PR01-PR10.
   test_todo_proposte.py
