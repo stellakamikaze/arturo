@@ -10,7 +10,8 @@ handoff esce senza essere letto.
 Per ogni handoff in uscita lo script stampa i Vicoli ciechi e le righe dei task senza ID. Per ogni voce
 scegli:
 - **Promuovi.** Il vicolo cieco che può tornare va in due righe nel `CLAUDE.md` del progetto ("NON
-  fare X: causa Y"). Un task ancora valido diventa un todo adesso.
+  fare X: causa Y"), insieme agli altri e con un Edit solo. Se a chiudere non è la persona va nella
+  scheda, con `arturo memoria scheda <slug> --errore`. Un task ancora valido diventa un todo adesso.
 - **Già coperto.** Dici dove, dopo una ricerca vera: `grep` sul `CLAUDE.md` del progetto,
   `arturo todo`, `arturo memoria cerca "parole"`.
 - **Muore.** Era una tantum o è superato, e lo dici.

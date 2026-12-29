@@ -1703,12 +1703,38 @@ def _sed_in_place(t):
     return bool(re.match(r"^-[a-zA-Z]*[iI]", t)) or (len(lunga) >= 4 and "--in-place".startswith(lunga))
 
 
+_TAG_HTML = re.compile(r"</?[A-Za-z][^<>]*>")
+
+
+def _senza_tag_citati(testo):
+    """Il testo coi tag HTML fra virgolette coperti da `_`: in `echo '<code>CLAUDE.md</code>' >> pagina.html` il `>`
+    del tag non è una redirezione (#7934, 29/12/2026). Fuori dalle virgolette `cat <code>CLAUDE.md` scrive davvero, e
+    `bash -c` esegue il testo che riceve: il tag si copre solo se il comando si legge con certezza (`_livelli`, senza
+    sostituzioni) e ogni programma stampa o cerca testo senza eseguirlo. In ogni altro caso il testo torna com'era."""
+    try:
+        if len(_livelli(testo)) != 1:
+            return testo
+        programmi = _fc.programmi(testo)
+        if not programmi or any(n != "cd" and n not in _TESTO_INERTE for n, _ in programmi) or _sed_esegue(testo):
+            return testo
+        if any(n == "tee" and re.search(r"CLAUDE(?:\.local)?\.md$", a, re.IGNORECASE) for n, args in programmi for a in args):
+            return testo  # `tee $X/CLAUDE.md`: il percorso non si risolve, e lo vede solo questa riserva
+        mascherato = _maschera_virgolette(testo)
+    except Exception:
+        return testo
+    return _TAG_HTML.sub(lambda m: "_" * len(m.group(0)) if mascherato[m.start()] == mascherato[m.end() - 1] == "_"
+                         else m.group(0), testo)
+
+
 def _claude_md_testuale(testo):
     """La regex di riserva sui CLAUDE.md, senza i falsi del sed: se ogni `sed -i` del comando ha i suoi file
     scritti per intero e nessuno si chiama CLAUDE.md, il nome che la regex vede sta nel testo del sed (20/11/2026:
-    `s/.../- Ultimo commit: 2a8289d - CLAUDE.md di Post Office/` su un handoff). Le redirezioni contano sempre."""
-    m = CLAUDE_MD_WRITE_RE.search(testo)
-    if not m:
+    `s/.../- Ultimo commit: 2a8289d - CLAUDE.md di Post Office/` su un handoff). Le redirezioni contano sempre,
+    tranne il `>` di un tag HTML citato (_senza_tag_citati)."""
+    if not CLAUDE_MD_WRITE_RE.search(testo):
+        return False
+    testo = _senza_tag_citati(testo)
+    if not CLAUDE_MD_WRITE_RE.search(testo):
         return False
     if re.search(r">>?\s*" + r"\S*CLAUDE\.md", testo):
         return True
