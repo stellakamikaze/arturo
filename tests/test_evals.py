@@ -234,6 +234,9 @@ def ev09(radice, t):
 
 
 def ev10(radice, t):
+    script = sorted(radice.glob("evals/*/*/prepara.sh"))
+    # prima dell'uscita di Windows: senza evals/ la controprova deve trovarlo rosso su ogni sistema
+    assert script, "nessun prepara.sh: evals/ manca"
     if os.name == "nt":
         return
 
@@ -244,7 +247,7 @@ def ev10(radice, t):
         solo_logo = script.parent.name == "logo"  # parte da una cartella vuota
         return "" if r.returncode == 0 and (solo_logo or any(dove.iterdir())) else f"{script}: {r.returncode} {r.stderr[-200:]}"
     with ThreadPoolExecutor(4) as insieme:
-        rotti = [x for x in insieme.map(uno, sorted(radice.glob("evals/*/*/prepara.sh"))) if x]
+        rotti = [x for x in insieme.map(uno, script) if x]
     assert not rotti, "; ".join(rotti)
 
 
