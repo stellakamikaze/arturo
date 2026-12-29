@@ -13,6 +13,18 @@ modo di lavorare.
 
 ---
 
+## 2026-12-29 — Fai il login e Arturo riparte da solo
+
+**Cosa cambia**: quando Arturo lavora in Chrome e un sito chiede l'accesso, apre la pagina e ti dice dove entrare. Prima
+aspettava che tornassi a scrivergli "entrato". Ora guarda da solo se sei dentro, e riprende il lavoro.
+
+**Il principio**: se una cosa si vede sullo schermo, Arturo la guarda invece di chiedertela.
+
+**A chi serve**: a chi fa lavorare Arturo su siti con un accesso, come la posta, un gestionale o un negozio online.
+
+**Da sapere**: Arturo guarda la scheda dopo 1, 2, 4, 8 e 15 minuti, poi smette e ti dice cosa manca. La password la
+scrivi sempre tu. Per un codice sul telefono o un'impronta ti chiede ancora di avvisarlo.
+
 ## 2026-12-29 — Niente più falso allarme quando Arturo usa Chrome
 
 **Cosa cambia**: mentre Claude lavorava in Chrome, a ogni passaggio poteva comparire "Possibile prompt injection", cioè

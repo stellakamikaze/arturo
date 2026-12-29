@@ -36,6 +36,16 @@ l'account è sbagliato, cambia browser prima di agire. Se un connettore Google r
 Chrome con l'account giusto, senza chiedere alla persona di ricollegarlo. Il login lo fa la persona,
 nel Chrome giusto.
 
+Quando una pagina aspetta il login della persona, te ne accorgi tu: non chiederle di scrivere
+"entrato" o "fatto". Apri la pagina nel Chrome che piloti, di' in una riga dove entrare e a che serve,
+e aggiungi che riparti da solo. Prima di chiudere il turno lancia `sleep 60` col tool Bash e
+`run_in_background`: quando finisce, Claude Code ti risveglia. Allora guarda indirizzo e titolo della
+scheda con `tabs_context_mcp`, e leggi la pagina solo se non bastano. Se la persona è entrata, riprendi
+il lavoro. Se no, rilancia l'attesa con `sleep` 60, 120, 240 e 420: sono controlli a 1, 2, 4, 8 e 15
+minuti dall'inizio. Dopo l'ultimo smetti, e lascia scritto cosa manca. Se intanto la persona scrive,
+vale quello che scrive. La parola la chiedi solo per ciò che la scheda non mostra: una chiave copiata
+negli appunti, un codice 2FA, l'impronta, un'app sul telefono, un browser che non piloti.
+
 Con più Chrome collegati, o dopo un account sbagliato, lancia `arturo browser`: è la mappa dei profili che la
 persona ha già confermato, e dice da quale Chrome cominciare. L'account lo controlli lo stesso, ogni volta.
 Quando trovi il Chrome giusto e la mappa non lo dice, chiedi una volta se ricordarlo. Scrivi solo dopo il suo
