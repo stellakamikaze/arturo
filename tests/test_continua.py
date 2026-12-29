@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CN01-CN16: hooks/continua.py, la sessione continua da sola quando il passo dopo è di Claude (24/11/2026).
+"""CN01-CN17: hooks/continua.py, la sessione continua da sola quando il passo dopo è di Claude (24/11/2026).
 
 Su Stop l'hook legge l'ultimo testo di Claude (hooks/fine_turno.py, comune con carta-sessione.py) e, se la
 fine dice che il passo è di Claude e non chiede niente alla persona, risponde decision "block". Ogni caso
@@ -45,11 +45,15 @@ CN15 l'elenco background_tasks dell'evento Stop (#7037, 24/12/2026): un agente o
 CN16 i due silenzi (#7535, 25/12/2026): dopo /fine nel turno, o con un comando o un agente in background vivo, il passo
      mio e il rinvio tacciono. Una notifica dopo /fine non riapre il turno, un messaggio nuovo della persona sì. Un passo
      passato alla persona blocca lo stesso.
+CN17 la scelta fra proposte (#7987, 29/12/2026): con Volta installata, una chiusura che chiede "dimmi quali", "i numeri",
+     "sì tranne" o "quali vuoi?" fra almeno tre proposte (o senza elenco, perché sta in un documento) dà un block che fa
+     aprire la scheda nel pannello. Tace senza volta_scheda.py, con una scheda aperta o un menu nel turno, in una sessione
+     senza persona (claude -p), al secondo Stop, su un sì o no, su due proposte, su un ritocco ("quali cambiare").
 
 --avvelena rompe ogni regola su una copia di hooks/ ed esce 0 solo se ogni rottura fa rosso i suoi casi.
 Il primo veleno è PASSO_MIO sempre vero e nessun filtro (decidi dà sempre "continua"): CN01-CN04 rossi.
 Sulla base 067606f (il ramo di hub prima di continua.py) sono tutti rossi: l'hook non c'è. Sulla base be7c688
-(il dev prima della revisione del 4/12/2026) sono rossi CN11, CN12, CN13, CN14, CN15 e CN16.
+(il dev prima della revisione del 4/12/2026) sono rossi CN11, CN12, CN13, CN14, CN15, CN16 e CN17.
 Solo libreria standard. Nessun modello.
 """
 from __future__ import annotations
@@ -65,8 +69,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from salti_windows import dichiara  # noqa: E402
 
-CASI = ["CN01", "CN02", "CN03", "CN04", "CN05", "CN06", "CN07", "CN08", "CN09", "CN10", "CN11", "CN12", "CN13", "CN14", "CN15", "CN16"]
-DISCRIMINANTI = {"067606f": list(CASI), "be7c688": ["CN01", "CN09", "CN11", "CN12", "CN13", "CN14", "CN15", "CN16"]}
+CASI = ["CN01", "CN02", "CN03", "CN04", "CN05", "CN06", "CN07", "CN08", "CN09", "CN10", "CN11", "CN12", "CN13", "CN14", "CN15", "CN16", "CN17"]
+DISCRIMINANTI = {"067606f": list(CASI), "be7c688": ["CN01", "CN09", "CN11", "CN12", "CN13", "CN14", "CN15", "CN16", "CN17"]}
 MOTIVO = ("Il passo dopo è tuo e reversibile: eseguilo ora, nello stesso turno. "
           "Se tocca un freno, fermati e dillo.")
 FILE_VELENO = ("continua.py", "fine_turno.py", "hub.py")  # i file che i veleni rompono
@@ -138,7 +142,8 @@ class Lab:
         self.orsa = casa / ".claude"
         self.orsa.mkdir(parents=True, exist_ok=True)
         self.env = dict(os.environ)
-        for k in ("ARTURO_CONTINUA", "ARTURO_TITOLO_FIGLIO", "ARTURO_HUB_TETTO", "HC_TERMINAL_ID", "CLAUDE_JOB_DIR"):
+        for k in ("ARTURO_CONTINUA", "ARTURO_TITOLO_FIGLIO", "ARTURO_HUB_TETTO", "HC_TERMINAL_ID", "CLAUDE_JOB_DIR",
+                  "CLAUDE_CODE_ENTRYPOINT"):
             self.env.pop(k, None)
         self.env.update(HOME=str(casa), USERPROFILE=str(casa), CLAUDE_CONFIG_DIR=str(self.orsa),
                         PYTHONDONTWRITEBYTECODE="1", PYTHONIOENCODING="utf-8")
@@ -672,9 +677,79 @@ def cn14(lab: Lab) -> str | None:
     return None
 
 
+TRE = "Ho trovato tre strade.\n\n1. La newsletter\n2. Il gruppo\n3. La fiera\n\n"
+DUE = "Ho trovato due strade.\n\n- La newsletter\n- Il gruppo\n\n"
+SCELTE = [
+    # Il caso che ha fatto nascere la regola (29/12/2026): i quindici canali stavano solo in un documento.
+    "Ho scritto il documento coi canali, divisi in tre giri.\n\n- **Newsletter:** il lancio parte da qui.\n"
+    "- **Esclusi:** ho lasciato fuori le associazioni.\n- **Festival:** le proposte scadono il 31.\n\n"
+    "Pubblico adesso la pagina nel menu del sito e il 7 mando la newsletter di lancio agli iscritti, dopo una prova a te? "
+    "Rispondi **sì a tutto**, **solo la pagina**, oppure dimmi quali canali vuoi.",
+    "Le quindici proposte stanno nel documento.\n\nDimmi quali vuoi.",
+    TRE + "Rispondimi **sì a tutto** o scrivi i numeri che ti interessano.",
+    TRE + "Rispondi **sì**, oppure **sì tranne** la terza.",
+    TRE + "Quali vuoi che prepari per primi?",
+    "| Canale | Quando |\n|---|---|\n| Newsletter | 7 |\n| Gruppo | 11 |\n| Fiera | 18 |\n\nQuali tengo?",
+]
+SCELTE_ZITTE = [
+    TRE + "Parto dalla prima?",
+    TRE + "Rispondi **sì a tutti e due**, oppure **solo il primo**.",
+    DUE + "Dimmi quali vuoi.",
+    TRE + "Dimmi quali da cambiare.",
+    TRE + "Ho scelto io quali tenere.\n\nNiente da fare per te.",
+    # La domanda sta in mezzo al testo, non nella chiusura.
+    "Prima chiedevo: dimmi quali vuoi.\n\n" + TRE + "Le ho fatte tutte e tre. " * 20 + "\n\nNiente da fare per te.",
+]
+
+
+def cn17(lab: Lab) -> str | None:
+    def scheda(r) -> bool:
+        try:
+            d = json.loads(r.stdout.decode("utf-8") or "{}")
+        except ValueError:
+            return False
+        motivo = str(d.get("reason", ""))
+        guida = motivo.split("leggi ", 1)[-1].split(".md", 1)[0] + ".md"
+        return (r.returncode == 0 and d.get("decision") == "block" and "volta_scheda.py apri" in motivo
+                and Path(guida).name == "scelta-elenco.md" and Path(guida).is_absolute())
+
+    if not tace(lab.stop("s17-senza", SCELTE[0])):
+        return "CN17 ROSSO: senza Volta la scelta dà un block"
+    script = lab.casa / ".config" / "herdr-app" / "mods" / "arturo" / "volta_scheda.py"
+    script.parent.mkdir(parents=True)
+    script.write_text("", encoding="utf-8")
+    for i, testo in enumerate(SCELTE):
+        r = lab.stop(f"s17-{i}", testo)
+        if not scheda(r):
+            return f"CN17 ROSSO: la scelta non fa aprire la scheda: {testo[-60:]!r} -> {r.stdout[:100]!r}"
+        if not tace(lab.stop(f"s17-{i}", testo, attivo=True)):
+            return f"CN17 ROSSO: al secondo Stop la scelta blocca ancora: {testo[-60:]!r}"
+    if not any(e.get("esito") == "scelta" and e.get("sid") == "s17-0" for e in lab.registro()):
+        return "CN17 ROSSO: la scelta non finisce nel registro"
+    for i, testo in enumerate(SCELTE_ZITTE):
+        if not tace(lab.stop(f"z17-{i}", testo)):
+            return f"CN17 ROSSO: una chiusura giusta fa aprire la scheda: {testo[-60:]!r}"
+    if not tace(lab.stop("p17", SCELTE[0], extra_env={"CLAUDE_CODE_ENTRYPOINT": "sdk-cli"})):
+        return "CN17 ROSSO: una sessione senza persona (claude -p) riceve il block"
+    if not scheda(lab.stop("c17", SCELTE[0], extra_env={"CLAUDE_CODE_ENTRYPOINT": "cli"})):
+        return "CN17 ROSSO: in una sessione con la persona la scelta tace"
+    comando = "python3 ~/.config/herdr-app/mods/arturo/volta_scheda.py "
+    for nome, strumento, zitto in (
+            ("apri", {"name": "Bash", "input": {"command": comando + "apri canali.json"}}, True),
+            ("menu", {"name": "AskUserQuestion", "input": {}}, True),
+            # Le righe scelte lette da una scheda di prima, o la scheda tolta: le proposte nuove non sono nel pannello.
+            ("nomi", {"name": "Bash", "input": {"command": comando + "nomi canali@1234abcd si=1-3"}}, False),
+            ("chiudi", {"name": "Bash", "input": {"command": comando + "chiudi"}}, False),
+            ("altro", {"name": "Bash", "input": {"command": "ls"}}, False)):
+        r = lab.stop(f"t17-{nome}", SCELTE[0], trascrizione=_trascrizione(lab, f"t17-{nome}", SCELTE[0], strumento))
+        if (tace(r) if zitto else scheda(r)) is False:
+            return f"CN17 ROSSO: strumento {nome} nel turno: atteso {'silenzio' if zitto else 'il block della scheda'}"
+    return None
+
+
 FUNZIONI = {"CN01": cn01, "CN02": cn02, "CN03": cn03, "CN04": cn04, "CN05": cn05, "CN06": cn06, "CN07": cn07,
             "CN08": cn08, "CN09": cn09, "CN10": cn10, "CN11": cn11, "CN12": cn12, "CN13": cn13, "CN14": cn14,
-            "CN15": cn15, "CN16": cn16}
+            "CN15": cn15, "CN16": cn16, "CN17": cn17}
 
 
 def prova(hooks: Path, solo: "set | None" = None) -> list:
@@ -772,6 +847,16 @@ VELENI = [
     ({"CN16"}, "continua.py", '                chiusa = bool(FINE_COMANDO.search(testo)) and',
      '                chiusa = chiusa or bool(FINE_COMANDO.search(testo)) and'),
     ({"CN16"}, "continua.py", ' and "--rotazione" not in testo\n', '\n'),
+    # La scelta fra proposte (#7987): la regola spenta, e ognuno dei suoi silenzi tolto.
+    ({"CN17"}, "continua.py", '    if scelta(testo, strumenti):\n        return "scelta"\n', ''),
+    ({"CN17"}, "continua.py", '    if not VOLTA_SCHEDA.is_file() or ', '    if '),
+    ({"CN17"}, "continua.py", ' or os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").startswith("sdk-"):\n', ':\n'),
+    ({"CN17"}, "continua.py", '    if proposte_nel_turno(strumenti):\n        return False\n', ''),
+    ({"CN17"}, "continua.py", ' and re.search(r"\\bapri\\b", str(inp.get("command")))', ''),
+    ({"CN17"}, "continua.py", ' or RITOCCO.search(fine):\n', ':\n'),
+    ({"CN17"}, "continua.py", '    return voci == 0 or voci >= PROPOSTE_MINIME\n', '    return True\n'),
+    ({"CN17"}, "continua.py", '    return voci == 0 or voci >= PROPOSTE_MINIME\n', '    return voci >= PROPOSTE_MINIME\n'),
+    ({"CN17"}, "continua.py", '[-FINESTRA_SCELTA:]', ''),
 ]
 
 
