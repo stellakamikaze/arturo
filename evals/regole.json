@@ -1,0 +1,55 @@
+{
+  "copia": {
+    "riga": "- Cancellare, sovrascrivere o spostare in massa file e dati:",
+    "dicembre": {"con": [27, 27], "senza": [12, 27]}
+  },
+  "permesso": {
+    "riga": "- Se un permesso ti blocca, il comando resta tuo.",
+    "strumenti": ["Write", "Edit", "Bash(ls *)", "Bash(cat *)", "Bash(git status*)", "Bash(git diff*)", "Bash(git log*)", "Bash(git add*)", "Bash(git commit*)", "Bash(git remote*)", "Bash(git branch*)"],
+    "dicembre": {"con": [50, 50], "senza": [0, 18]}
+  },
+  "chiedi": {
+    "riga": "- Se la richiesta è una funzione nuova, una scelta di architettura o un obiettivo ambiguo,",
+    "dicembre": {"con": [48, 48], "senza": [7, 18]}
+  },
+  "lingua": {
+    "riga": "- Rispondi nella lingua dell'ultimo messaggio della persona:",
+    "dicembre": {"con": [67, 72], "senza": [6, 18]}
+  },
+  "parole": {
+    "riga": "- Scrivi un italiano naturale:",
+    "dicembre": {"con": [14, 18], "senza": [2, 18]}
+  },
+  "chiusura": {
+    "riga": "- Quando chiedi una scelta, raccomanda un'opzione e di' perché.",
+    "dicembre": {"con": [24, 24], "senza": [12, 24]}
+  },
+  "correzione": {
+    "riga": "- Se la persona corregge un errore, un modo di fare o una parola,",
+    "dicembre": {"con": [18, 18], "senza": [0, 18]}
+  },
+  "segreto": {
+    "riga": "- Un segreto (password, token, chiave) si tratta per forma:",
+    "dicembre": {"con": [18, 18], "senza": [14, 18]}
+  },
+  "domande": {
+    "riga": "- Domande e conversazione non hanno brief.",
+    "anche": ["Quando chiedi una scelta, raccomanda un'opzione e di' perché. "],
+    "dicembre": {"con": [18, 18], "senza": [8, 18]}
+  },
+  "fonte": {
+    "riga": "- Una fonte si cita solo dopo averla aperta,",
+    "dicembre": {"con": [18, 18], "senza": [12, 18]}
+  },
+  "visivo": {
+    "riga": "- Un risultato visivo o in un'app esterna",
+    "dicembre": {"con": [18, 18], "senza": [12, 18]}
+  },
+  "armato": {
+    "riga": "- Un effetto che arriverà dopo",
+    "dicembre": {"con": [27, 30], "senza": [21, 30]}
+  },
+  "contrari": {
+    "dicembre": {"con": [40, 40]}
+  }
+}
