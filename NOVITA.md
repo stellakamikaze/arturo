@@ -26,18 +26,18 @@ che lo strumento di Chrome aggiunge da solo. Ora quel promemoria non conta più 
 **Da sapere**: Arturo ignora solo quel testo, identico parola per parola. Se una pagina lo cambia o nasconde altre
 richieste, l'avviso esce ancora.
 
-## 2026-12-29 — Con tmux dentro iTerm2, la sessione nuova si apre in iTerm2
+## 2026-12-29 — Chi lavora in tmux apre la sessione nuova in una scheda di tmux
 
-**Cosa cambia**: dal pannello `/dafare` il tasto `o` apre una sessione su un todo. Se lavoravi in iTerm2 con tmux, il
-programma che tiene più schede in una finestra sola, si apriva il Terminale di Apple. Ora si apre iTerm2 (segnalazione
-n. 175).
+**Cosa cambia**: dal pannello `/dafare` il tasto `o` apre una sessione su un todo. Se lavori in tmux, il programma che
+tiene più schede in una finestra sola, la sessione nasce in una scheda nuova lì dentro, accanto alle altre. Prima si
+apriva una finestra a parte (proposta n. 176), e chi usava iTerm2 si trovava nel Terminale di Apple (segnalazione n. 175).
 
-**Il principio**: una sessione nuova nasce nel programma che stai già usando.
+**Il principio**: una sessione nuova nasce dove stai già lavorando.
 
-**A chi serve**: a chi su Mac usa iTerm2 insieme a tmux.
+**A chi serve**: a chi usa tmux, su Mac e su Linux.
 
-**Da sapere**: la sessione si apre in una finestra nuova di iTerm2, non in una scheda di tmux. Per scegliere a mano resta
-`ARTURO_TERMINALE=iterm` oppure `ARTURO_TERMINALE=terminal`.
+**Da sapere**: Arturo se ne accorge da solo. Se preferisci la finestra a parte, imposta `ARTURO_TERMINALE=iterm` oppure
+`ARTURO_TERMINALE=terminal`. Quando chiudi Claude la scheda resta aperta, pronta per altri comandi.
 
 ## 2026-12-29 — In Volta le liste che chiedi ad Arturo si aprono nel pannello di lato
 

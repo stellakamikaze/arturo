@@ -6,6 +6,7 @@ del todo dopo "--" quando c'è un todo: il titolo si legge dall'archivio per num
 passato da fuori.
 
 Il terminale cambia col sistema, e il comando passa sempre come argv:
+- dentro tmux, su Mac e Linux: una scheda nuova (finestra di tmux) nella sessione in uso (proposta n. 176);
 - macOS: Terminal, con osascript e il comando come argomento (mai dentro l'AppleScript);
 - Windows: Windows Terminal (wt) se c'è, altrimenti una finestra di cmd con start;
 - Linux: gnome-terminal, konsole o x-terminal-emulator, il primo che trova.
@@ -40,8 +41,9 @@ AIUTO = """arturo sessione: una finestra nuova del terminale con Claude già par
   arturo sessione spostata SID --su MACCHINA    segna che la sessione è stata spostata
                                          il file ha un solo padrone: docs/scheda-sessione.md
 
-Lo usa il pannello /dafare (tasto o). Sul Mac apre la finestra in iTerm2 se il comando parte da iTerm2,
-altrimenti in Terminale; ARTURO_TERMINALE=iterm oppure ARTURO_TERMINALE=terminal sceglie a mano."""
+Lo usa il pannello /dafare (tasto o). Dentro tmux apre una scheda nuova di tmux. Fuori, sul Mac apre la
+finestra in iTerm2 se il comando parte da iTerm2, altrimenti in Terminale. ARTURO_TERMINALE sceglie a mano:
+tmux, iterm oppure terminal. Su Linux terminal vuol dire una finestra separata."""
 
 SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 ATTESA_CLAUDE = 6  # secondi di attesa della CLI mentre npm la reinstalla (#6683, come hooks/titolo-sessione.py)
@@ -97,16 +99,40 @@ def cartella() -> Path:
     return base if base.is_dir() else Path.home()
 
 
-def terminale_mac(env=None) -> str:
-    """Il terminale del Mac in cui aprire la sessione: "iterm" o "terminal". Vale ARTURO_TERMINALE, se c'è;
-    altrimenti il terminale da cui parte il comando (TERM_PROGRAM=iTerm.app dentro iTerm2). Segnalazione n. 80.
-    Dentro tmux TERM_PROGRAM vale "tmux": lì parlano le variabili che iTerm2 lascia alla sessione. Segnalazione n. 175."""
-    env = os.environ if env is None else env
+def scelto_a_mano(env) -> str:
+    """ARTURO_TERMINALE letto con i suoi sinonimi: "tmux", "iterm", "terminal", o "" se manca o non si capisce."""
     scelta = str(env.get("ARTURO_TERMINALE") or "").strip().lower()
     if scelta in ("iterm", "iterm2", "iterm.app"):
         return "iterm"
     if scelta in ("terminal", "terminale", "terminal.app"):
         return "terminal"
+    return "tmux" if scelta == "tmux" else ""
+
+
+def in_tmux(env=None) -> bool:
+    """Vero se la sessione va in una scheda di tmux: il comando parte dentro tmux (TMUX), o la persona l'ha chiesto con
+    ARTURO_TERMINALE=tmux. Una scelta diversa vince, e senza il programma tmux si apre una finestra. Proposta n. 176."""
+    env = os.environ if env is None else env
+    scelta = scelto_a_mano(env)
+    return (scelta == "tmux" or (not scelta and bool(env.get("TMUX")))) and bool(shutil.which("tmux"))
+
+
+def argv_tmux(a_mano: str, env=None) -> list:
+    """La scheda nuova parte con la shell della persona, interattiva e di login: trova claude come in una scheda aperta
+    a mano. Alla fine di claude resta la shell, nella cartella dei progetti: senza, la scheda si chiuderebbe da sola."""
+    env = os.environ if env is None else env
+    shell = env.get("SHELL") or "/bin/sh"
+    return ["tmux", "new-window", shell, "-l", "-i", "-c", f"{a_mano}; exec {shlex.quote(shell)} -l"]
+
+
+def terminale_mac(env=None) -> str:
+    """Il terminale del Mac in cui aprire la sessione: "iterm" o "terminal". Vale ARTURO_TERMINALE, se c'è;
+    altrimenti il terminale da cui parte il comando (TERM_PROGRAM=iTerm.app dentro iTerm2). Segnalazione n. 80.
+    Dentro tmux TERM_PROGRAM vale "tmux": lì parlano le variabili che iTerm2 lascia alla sessione. Segnalazione n. 175."""
+    env = os.environ if env is None else env
+    scelta = scelto_a_mano(env)
+    if scelta in ("iterm", "terminal"):
+        return scelta
     programma = env.get("TERM_PROGRAM")
     if programma == "tmux":
         in_iterm = env.get("LC_TERMINAL") == "iTerm2" or env.get("__CFBundleIdentifier") == "com.googlecode.iterm2"
@@ -117,6 +143,8 @@ def terminale_mac(env=None) -> str:
 def comando(sis: str, dove: Path, prompt: str) -> tuple:
     """(argv da lanciare, riga da scrivere a mano). argv vuoto: nessun terminale trovato."""
     a_mano = f"cd {shlex.quote(str(dove))} && claude {shlex.quote(prompt)}"
+    if sis != "windows" and in_tmux():
+        return argv_tmux(a_mano), a_mano
     if sis == "darwin":
         if terminale_mac() == "iterm":
             script = ["on run argv", 'tell application "iTerm"', "activate",

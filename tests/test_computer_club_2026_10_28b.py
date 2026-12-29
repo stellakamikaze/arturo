@@ -67,8 +67,10 @@ def banco_telemetria():
     return modulo("telemetria_banco", "test_telemetria.py")
 
 
-def stampa(lab, sistema: str, path: str, *argomenti: str):
-    lab.env.update(ARTURO_SISTEMA=sistema, PATH=path)
+def stampa(lab, sistema: str, path: str, *argomenti: str, **ambiente: str):
+    for k in ("TMUX", "ARTURO_TERMINALE"):  # chi lancia il banco può stare dentro tmux
+        lab.env.pop(k, None)
+    lab.env.update(ARTURO_SISTEMA=sistema, PATH=path, **ambiente)
     r = lab.arturo("sessione", *argomenti, "--stampa")
     assert r.returncode == 0, f"CC06 arturo sessione non risponde su {sistema}: {r.stdout!r} {r.stderr!r}"
     return json.loads(r.stdout)
@@ -106,6 +108,26 @@ def test_cc06(repo: Path) -> None:
     nessuno = stampa(lab, "linux", str(vuota), "libro")
     assert nessuno["argv"] == [] and "claude '/inizio libro'" in nessuno["a_mano"], \
         f"CC06 senza terminale manca il comando a mano: {nessuno}"
+    if os.name != "nt":  # tmux c'è solo su Mac e Linux, e which("tmux") su Windows vuole un .exe
+        tmux = finti / "tmux"
+        tmux.write_text("#!/bin/sh\n", encoding="utf-8")
+        tmux.chmod(0o755)
+        dentro = {"TMUX": "/tmp/tmux-501/default,1,0", "SHELL": "/bin/zsh"}
+        for sistema in ("darwin", "linux"):
+            t = stampa(lab, sistema, str(finti), "--todo", "1", **dentro)
+            assert t["argv"][:6] == ["tmux", "new-window", "/bin/zsh", "-l", "-i", "-c"] \
+                and t["argv"][6] == t["a_mano"] + "; exec /bin/zsh -l" and t["a_mano"].endswith(mac["argv"][-1][-60:]), \
+                f"CC06 dentro tmux non si apre una scheda su {sistema}: {t['argv']}"
+        casi = (("la scelta a mano non vince", "darwin", finti, {**dentro, "ARTURO_TERMINALE": "iterm"}, "osascript"),
+                ("la scelta a mano non vince", "linux", finti, {**dentro, "ARTURO_TERMINALE": "terminal"}, "gnome-terminal"),
+                ("tmux chiesto a mano non vale", "darwin", finti, {"ARTURO_TERMINALE": "tmux"}, "tmux"),
+                ("senza il programma tmux", "darwin", vuota, dentro, "osascript"),
+                ("tmux fuori da Mac e Linux", "windows", vuota, dentro, "cmd"))
+        for cosa, sistema, path, ambiente, atteso in casi:
+            t = stampa(lab, sistema, str(path), "libro", **ambiente)
+            assert t["argv"][0] == atteso, f"CC06 {cosa} su {sistema}: {t['argv']}"
+        for k in ("TMUX", "ARTURO_TERMINALE"):
+            lab.env.pop(k, None)
     r = lab.arturo("sessione", "--stampa")
     assert r.returncode == 2, f"CC06 un progetto vuoto non si rifiuta: {r.returncode} {r.stdout!r}"
 
@@ -296,6 +318,8 @@ def test_cc13(repo: Path) -> None:
         f.chmod(0o755)
     (finti / "claude").write_text("#!/bin/sh\n", encoding="utf-8")
     (finti / "claude").chmod(0o755)
+    for k in ("TMUX", "ARTURO_TERMINALE"):
+        lab.env.pop(k, None)
     lab.env.update(ARTURO_SISTEMA="darwin", PATH=str(finti) + os.pathsep + "/usr/bin" + os.pathsep + "/bin")
     for rc, atteso in ((1, 1), (0, 0)):
         (finti / "osascript").write_text(FINTO_OSASCRIPT.format(rc=rc), encoding="utf-8")
