@@ -13,6 +13,22 @@ modo di lavorare.
 
 ---
 
+## 2026-12-29 — Arturo ti chiede una volta sola di cambiare le tue istruzioni
+
+**Cosa cambia**: le istruzioni che Claude legge a ogni avvio stanno in un file, `CLAUDE.md`. Quando Arturo voleva
+aggiungerci una riga te lo chiedeva in chat, e poi compariva anche la finestra di conferma. Ora, per una riga, c'è solo
+la finestra, che ti mostra il testo. Più righe insieme fanno una modifica sola, quindi una finestra sola. Con `/setup`
+approvi ancora in chat la bozza intera, poi confermi una volta. Se scrivi il nome di quel file in una pagina web,
+Arturo non lo scambia più per una modifica.
+
+**Il principio**: una conferma protegge se la leggi. Due conferme per la stessa cosa insegnano a dire sì senza leggere.
+
+**A chi serve**: a chi usa `/setup`, `/inizio`, `/fine` e `/diagnosi`.
+
+**Da sapere**: ogni modifica a quel file chiede ancora il tuo sì. Se `/fine` parte senza di te, Arturo non tocca le
+istruzioni del progetto: scrive la nota nella sua scheda, così non resta fermo ad aspettarti. Uno script lungo che cita
+quel file in una pagina può ancora farti una domanda di troppo.
+
 ## 2026-12-29 — Una nota con un indirizzo del tuo computer si salva
 
 **Cosa cambia**: se lavori con un programma aperto sul tuo computer, il suo indirizzo comincia con `127.0.0.1` o
