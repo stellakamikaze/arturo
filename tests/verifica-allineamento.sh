@@ -408,6 +408,8 @@ BANCHI=(
   test_aggiunte.py
   # arturo kit, gruppi di skill che si installano insieme (26/12/2026, #7883): KT01-KT19.
   test_kit.py
+  # evals/banco.py, le regole del metodo provate con sessioni vere: qui senza sessioni (29/12/2026, #7974): EV01-EV10.
+  test_evals.py
   # Le proposte di todo che aspettano un sì, dalla CLI a /inizio e /fine (26/12/2026, #7364): PR01-PR10.
   test_todo_proposte.py
   # arturo collega, i todo in un database della persona, col suo collaudo (26/12/2026, #6982): CL01-CL13.
@@ -833,6 +835,8 @@ BASELINE=(
   "test_browser.py 7339930"
   # I kit (26/12/2026, #7883): senza bin/kit.py rossi tutti. 22f28982, l'ultimo dev prima.
   "test_kit.py 22f28982"
+  # Il banco delle regole (29/12/2026, #7974): 19f48965, l'ultimo dev prima di evals/.
+  "test_evals.py 19f48965"
   # Le proposte di todo (26/12/2026, #7364): e0c4da58, l'ultimo dev prima di bin/todo_proposte.py.
   "test_todo_proposte.py e0c4da58"
   # I todo in un database della persona (26/12/2026, #6982): 8c07a863, l'ultimo dev prima di bin/collega.py.
@@ -871,6 +875,8 @@ VELENI=(
   test_collega.py
   # arturo copia (27/12/2026, #6982): ogni rottura di copia.py o sync_transito.py fa rosso il suo caso CP.
   test_copia.py
+  # Il banco delle regole (29/12/2026, #7974): ogni rottura di banco.py o di un lavoro fa rosso il suo caso EV.
+  test_evals.py
   # arturo kit (26/12/2026, #7883): ogni rottura di kit.py fa rosso il suo caso KT.
   test_kit.py
   test_memoria.py
