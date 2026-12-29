@@ -13,6 +13,18 @@ modo di lavorare.
 
 ---
 
+## 2026-12-29 — Senza un kit, Arturo parte subito dai tuoi file
+
+**Cosa cambia**: se chiedevi un lavoro da kit, per esempio confrontare fatture o fonti, e quel kit non era installato,
+Arturo apriva spesso uno strumento che non c'entrava, come la lista delle cose da fare. Ora comincia dai tuoi file. Se il
+kit c'è, la sua guida si apre per prima, come adesso.
+
+**Il principio**: un'istruzione deve arrivare solo a chi ha lo strumento di cui parla.
+
+**A chi serve**: a chi usa Arturo senza kit, o ne ha installato uno solo.
+
+**Da sapere**: dopo aver installato un kit chiudi e riapri Claude Code, così Arturo sa che c'è.
+
 ## 2026-12-29 — Arturo ti chiede una volta sola di cambiare le tue istruzioni
 
 **Cosa cambia**: le istruzioni che Claude legge a ogni avvio stanno in un file, `CLAUDE.md`. Quando Arturo voleva

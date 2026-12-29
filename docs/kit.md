@@ -172,6 +172,8 @@ repository, `archivio` ne porta indirizzo e impronta SHA-256, e `percorso` è la
 con una licenza che lo permette può stare dentro la cartella del kit, con `LICENSE` e `ORIGINE` accanto e una voce in `dentro`:
 per portarne una versione nuova si copiano gli stessi file dal commit nuovo, se ne legge la differenza e si aggiorna `ORIGINE`.
 Se usando un kit che non scarica niente qualcosa esce lo stesso dal computer, lo dice `esce` in testa a `kit.json`.
+`lavoro` dice in tre parole che cosa fa il kit, uguale in `kit.json` e nell'elenco di `shared/metodo.md`: chi ha il kit
+riceve all'avvio la regola che ne apre la guida per prima, con quelle parole.
 Il nome della guida entra anche negli elenchi `SKILL` di `bin/telemetria.py` e `server/logica.js`, e negli `UPSTREAM` di
 `bin/skill_sezioni.py` e `skills/system-audit/audit.sh`. Il banco è
 `tests/test_kit.py`.
