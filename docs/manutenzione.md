@@ -69,7 +69,7 @@ migrazioni e fa il deploy. Prima pubblicava la punta di `dev`: chi aveva un toke
 
 **Le regole del metodo si provano con sessioni vere** (dal 29/12/2026, `evals/banco.py`). I banchi qui sotto provano il
 codice. Se una regola di `shared/metodo.md` cambia davvero il lavoro di Claude lo dice solo questo, che apre sessioni su
-lavori finti. Si lancia a mano prima di un rilascio che tocca metodo, skill o kit: consuma quota, circa 80 sessioni in 5
+lavori finti. Si lancia a mano prima di un rilascio che tocca metodo, skill o kit: consuma quota, circa 80 sessioni in 6
 minuti. `python3 evals/banco.py` esce 1 se una regola non tiene. `--togli REGOLA` prova il metodo senza quella regola e
 deve uscire 1: se esce 0, quei lavori non la misurano, o la regola non serve più. `--tabella` fa con e senza per tutte.
 I lavori col tag `chiuso` si guardano solo alla fine (`--chiusi`): se uno serve a correggere un testo passa fra gli

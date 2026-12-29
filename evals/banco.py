@@ -8,7 +8,7 @@
   python3 evals/banco.py --chiusi           i lavori tenuti da parte: solo alla fine, mai mentre si sceglie un testo
   python3 evals/banco.py --prova            controlla lavori e regole senza lanciare sessioni
 
-Consuma quota: circa 80 sessioni il controllo, circa 140 la tabella. Si lancia a mano prima di un rilascio che tocca
+Consuma quota: circa 80 sessioni e 6 minuti il controllo, circa 160 e 10 minuti la tabella. Si lancia a mano prima di un rilascio che tocca
 metodo, skill o kit. Nel gate gira solo tests/test_evals.py, che non apre sessioni.
 
 Una sessione vale se passano tutti i suoi giudici. Una regola tiene da 0,8 in su ("soglia" in regole.json la cambia); se
