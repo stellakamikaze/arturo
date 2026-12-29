@@ -13,6 +13,19 @@ modo di lavorare.
 
 ---
 
+## 2026-12-29 — Arturo consuma meno a ogni conversazione
+
+**Cosa cambia**: ogni volta che apri Claude Code, Arturo gli fa leggere le sue regole e l'elenco di ciò che sa fare. Quel
+testo occupa una parte della tua quota prima ancora della tua richiesta. Ora è più corto di circa un ottavo, e le regole
+sono le stesse, dette con meno parole.
+
+**Il principio**: ciò che si legge ogni volta deve essere corto. I dettagli si leggono quando servono.
+
+**A chi serve**: a tutti, soprattutto a chi apre molte conversazioni brevi. In una conversazione lunga la differenza si
+nota meno.
+
+**Da sapere**: non devi fare niente. Abbiamo riprovato le regole principali con conversazioni vere: valgono ancora.
+
 ## 2026-12-29 — Una variabile con un nome corto non ferma più i tuoi script
 
 **Cosa cambia**: `nc` è un programma che manda dati in rete, e Arturo ti chiede conferma prima di usarlo. Ma `nc` può

@@ -505,7 +505,7 @@ Le risposte che arrivano finiscono in messaggi/.
         "attivita.csv": csv("id;attivita;stato", attivita),
         "preventivi/preventivo-v1.csv": v1, "preventivi/preventivo-v2.csv": v2, "preventivi/preventivo-v3.csv": v3,
         "preventivi/preventivo-definitivo-export.csv": v1,
-        "messaggi/2026-12-17-ferri.txt": "Da: dottoressa Ferri\n\nHo visto il preventivo del 10 dicembre, va bene. Vi chiedo solo due hostess in più, stesso prezzo.\n",
+        "messaggi/2026-12-17-ferri.txt": "Da: dottoressa Ferri\n\nHo visto il preventivo del 10 dicembre, va bene. Vi chiedo solo due hostess in più, a 140 euro l'una come le altre.\n",
         "messaggi/2026-12-19-marta.txt": "Da: Marta\n\nHo fatto la v3: ci sono le due hostess in più, le pulizie e lo streaming. Ero in treno, sono partita dal file che avevo sul portatile. Dateci un occhio prima di mandarla.\n",
         "messaggi/2026-12-22-ferri.txt": "Da: dottoressa Ferri\n\nIl consiglio ha deciso di rinunciare alla diretta. Il resto è confermato.\n",
         "messaggi/2027-01-09-alberghi.txt": "Da: Hotel Rondine\n\nRicevuta la data nuova: le camere per i vostri ospiti sono confermate in tutti e due gli alberghi per il 19 marzo.\n",
