@@ -13,6 +13,44 @@ modo di lavorare.
 
 ---
 
+## 2026-12-29 — Fai il login e Arturo riparte da solo
+
+**Cosa cambia**: quando Arturo lavora in Chrome e un sito chiede l'accesso, apre la pagina e ti dice dove entrare. Prima
+aspettava che tornassi a scrivergli "entrato". Ora guarda da solo se sei dentro, e riprende il lavoro.
+
+**Il principio**: se una cosa si vede sullo schermo, Arturo la guarda invece di chiedertela.
+
+**A chi serve**: a chi fa lavorare Arturo su siti con un accesso, come la posta, un gestionale o un negozio online.
+
+**Da sapere**: Arturo guarda la scheda dopo 1, 2, 4, 8 e 15 minuti, poi smette e ti dice cosa manca. La password la
+scrivi sempre tu. Per un codice sul telefono o un'impronta ti chiede ancora di avvisarlo.
+
+## 2026-12-29 — Niente più falso allarme quando Arturo usa Chrome
+
+**Cosa cambia**: mentre Claude lavorava in Chrome, a ogni passaggio poteva comparire "Possibile prompt injection", cioè
+l'avviso di un testo che prova a dargli ordini. Usciva anche su una pagina normale: a farlo scattare era un promemoria
+che lo strumento di Chrome aggiunge da solo. Ora quel promemoria non conta più (segnalazione n. 174).
+
+**Il principio**: un allarme che suona sempre non si ascolta più. Deve suonare quando c'è qualcosa.
+
+**A chi serve**: a chi fa lavorare Claude nelle pagine web con Chrome.
+
+**Da sapere**: Arturo ignora solo quel testo, identico parola per parola. Se una pagina lo cambia o nasconde altre
+richieste, l'avviso esce ancora.
+
+## 2026-12-29 — Chi lavora in tmux apre la sessione nuova in una scheda di tmux
+
+**Cosa cambia**: dal pannello `/dafare` il tasto `o` apre una sessione su un todo. Se lavori in tmux, il programma che
+tiene più schede in una finestra sola, la sessione nasce in una scheda nuova lì dentro, accanto alle altre. Prima si
+apriva una finestra a parte (proposta n. 176), e chi usava iTerm2 si trovava nel Terminale di Apple (segnalazione n. 175).
+
+**Il principio**: una sessione nuova nasce dove stai già lavorando.
+
+**A chi serve**: a chi usa tmux, su Mac e su Linux.
+
+**Da sapere**: Arturo se ne accorge da solo. Se preferisci la finestra a parte, imposta `ARTURO_TERMINALE=iterm` oppure
+`ARTURO_TERMINALE=terminal`. Quando chiudi Claude la scheda resta aperta, pronta per altri comandi.
+
 ## 2026-12-29 — In Volta le liste che chiedi ad Arturo si aprono nel pannello di lato
 
 **Cosa cambia**: scrivi "dammi cinque idee per la newsletter" o "elencami i preventivi aperti", e la risposta ha almeno

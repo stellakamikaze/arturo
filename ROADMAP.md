@@ -146,15 +146,15 @@ Strato: Metodo, con la Memoria.
 
 ### Il passaggio al plugin per chi usa già Arturo {#passaggio}
 
-Stato: pronto, anche per chi usa più computer. Il comando è `arturo migra`. Su Mac l'avvio propone la prova, e il passaggio lo lanci tu, a mano. Data proposta per lo spegnimento della copia: 31 gennaio 2027.
+Stato: pronto, anche per chi usa più computer. Il comando è `arturo migra`. Su Mac l'avvio propone la prova, e il passaggio lo lanci tu, a mano. Data decisa per lo spegnimento della copia: 31 gennaio 2027.
 
 Strato: Ingresso.
 
 Un comando fa il passaggio in modo guidato: prima una prova che non tocca niente e ti mostra cosa cambia, poi una copia di sicurezza, poi il passaggio. Un secondo comando riporta tutto com'era. Il passaggio vero parte solo se lo lanci tu da un Terminale. Con più computer si passa un computer alla volta, coi passi di `docs/migrazione.md`.
 
-Le persone nuove entrano dal plugin: lo script d'installazione installa il plugin al posto della copia dentro `~/.claude`. La copia riceve gli aggiornamenti firmati fino al 31 gennaio 2027. Dopo quella data i rilasci escono solo come plugin, e l'avvio della copia ricorda il passaggio. La data è una proposta, e la conferma chi mantiene Arturo (voce "Da decidere").
+Le persone nuove entrano dal plugin: lo script d'installazione installa il plugin al posto della copia dentro `~/.claude`. La copia riceve gli aggiornamenti firmati fino al 31 gennaio 2027. Dopo quella data i rilasci escono solo come plugin, e l'avvio della copia ricorda il passaggio.
 
-<!-- task: #4534 -->
+<!-- task: #4534 #5270 -->
 
 ### Dove Arturo si blocca, detto dai numeri {#telemetria}
 
@@ -256,13 +256,13 @@ Queste voci aspettano una scelta di chi mantiene Arturo. Il lavoro collegato par
 
 - Su quale Mac e con quale account fare la prova del plugin da zero. <!-- task: #4565 -->
 - Quando far partire il passaggio al plugin per chi usa già Arturo. <!-- task: #4534 -->
-- Se spegnere la copia dentro `~/.claude` il 31 gennaio 2027, come propone la voce "Il passaggio al plugin per chi usa già Arturo". <!-- task: #5270 -->
 - Quale vista dei progetti tenere, e se tenere la pagina `/dafare`. <!-- task: #3330 #3850 -->
 - Se i vecchi compiti di migrazione della configurazione personale sono superati dalla voce "Chi mantiene Arturo lo usa come voi". <!-- task: #4292 #4293 #4294 -->
 - Se i segnali di oggi per Melchior e l'Orsa sono quelli giusti, e con quali soglie (voce "Arturo ti propone uno spazio quando ti serve"). <!-- task: #5711 -->
 
 ## Uscito di recente
 
+- 29 dicembre 2026, versione 0.2.61: Arturo consuma meno a ogni conversazione, perché il testo che Claude legge all'avvio è più corto di circa un ottavo e le regole restano le stesse. In Volta una lista che chiedi tu si apre nel pannello di lato, e la commenti una riga alla volta. Una sessione chiusa resta sotto il progetto che avevi scelto.
 - 29 dicembre 2026, versione 0.2.60: quando correggi Arturo, lui cerca lo stesso errore anche negli altri passi del lavoro e ti dice quali ha trovato. Prima di farti toccare un apparecchio legge la guida del produttore. Per cambiare le tue istruzioni ti chiede una volta sola. In Volta le proposte si aprono da sole nel pannello di lato, ognuna col suo perché.
 - 28 dicembre 2026, versione 0.2.59: due kit nuovi. "Installa il kit riunioni" per sapere che cosa si è deciso e chi fa che cosa, con la frase detta; "conti" per controllare le spese con le fatture e sapere quanto resta. Il kit ricerca apre le pagine prima di risponderti e ti dice quale numero non ha una fonte, e tutti i kit partono anche con una domanda a parole tue. Il messaggio di fine lavoro non ha più un tetto di righe. Su Windows, se cade la rete, Arturo va avanti.
 - 27 dicembre 2026, versione 0.2.58: quattro kit nuovi, da installare con una frase. "Installa il kit testi" per email, post e proposte con la tua voce; "ricerca" per rapporti e verifiche con le fonti ricontrollate; "seogeo" per farti trovare su Google e nelle risposte delle IA; "bandi" per contributi e gare, fino al controllo prima dell'invio. Il kit visivo prova la pagina anche da telefono prima di consegnartela.
