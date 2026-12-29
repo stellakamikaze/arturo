@@ -49,11 +49,15 @@ CN17 la scelta fra proposte (#7987, 29/12/2026): con Volta installata, una chius
      "sì tranne" o "quali vuoi?" fra almeno tre proposte (o senza elenco, perché sta in un documento) dà un block che fa
      aprire la scheda nel pannello. Tace senza volta_scheda.py, con una scheda aperta o un menu nel turno, in una sessione
      senza persona (claude -p), al secondo Stop, su un sì o no, su due proposte, su un ritocco ("quali cambiare"). Vale anche in modo ombra.
+CN18 la lista chiesta dalla persona e la domanda al singolare (#7990, 29/12/2026): "dammi 5 idee" o "elencami" con almeno
+     tre voci nella risposta danno un block che fa aprire la scheda, anche senza domanda in fondo; "quale vuoi?" pure. Tace
+     un elenco non chiesto, con due voci, dopo un messaggio nuovo che non chiede liste, dopo un comando o una notifica, su
+     una richiesta lunga, e una domanda fra due sole opzioni.
 
 --avvelena rompe ogni regola su una copia di hooks/ ed esce 0 solo se ogni rottura fa rosso i suoi casi.
 Il primo veleno è PASSO_MIO sempre vero e nessun filtro (decidi dà sempre "continua"): CN01-CN04 rossi.
 Sulla base 067606f (il ramo di hub prima di continua.py) sono tutti rossi: l'hook non c'è. Sulla base be7c688
-(il dev prima della revisione del 4/12/2026) sono rossi CN11, CN12, CN13, CN14, CN15, CN16 e CN17.
+(il dev prima della revisione del 4/12/2026) sono rossi CN11, CN12, CN13, CN14, CN15, CN16, CN17 e CN18.
 Solo libreria standard. Nessun modello.
 """
 from __future__ import annotations
@@ -69,8 +73,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from salti_windows import dichiara  # noqa: E402
 
-CASI = ["CN01", "CN02", "CN03", "CN04", "CN05", "CN06", "CN07", "CN08", "CN09", "CN10", "CN11", "CN12", "CN13", "CN14", "CN15", "CN16", "CN17"]
-DISCRIMINANTI = {"067606f": list(CASI), "be7c688": ["CN01", "CN09", "CN11", "CN12", "CN13", "CN14", "CN15", "CN16", "CN17"]}
+CASI = ["CN01", "CN02", "CN03", "CN04", "CN05", "CN06", "CN07", "CN08", "CN09", "CN10", "CN11", "CN12", "CN13", "CN14", "CN15", "CN16", "CN17", "CN18"]
+DISCRIMINANTI = {"067606f": list(CASI), "be7c688": ["CN01", "CN09", "CN11", "CN12", "CN13", "CN14", "CN15", "CN16", "CN17", "CN18"]}
 MOTIVO = ("Il passo dopo è tuo e reversibile: eseguilo ora, nello stesso turno. "
           "Se tocca un freno, fermati e dillo.")
 FILE_VELENO = ("continua.py", "fine_turno.py", "hub.py")  # i file che i veleni rompono
@@ -702,6 +706,80 @@ SCELTE_ZITTE = [
 ]
 
 
+UNA = [
+    TRE + "Quale vuoi che approfondisca?",
+    TRE + "Quale preferisci?",
+    TRE + "Da quale parto: **newsletter**, **gruppo** o **fiera**?",
+    TRE + "Quale tengo, **A** (raccomandato), **B** o **C**?",
+]
+UNA_ZITTE = [
+    TRE + "Quale prendo: **newsletter** o **fiera**?",
+    TRE + "Quale scegli, newsletter o fiera, e confermi la data?",
+    TRE + "Quale delle due preferisci?",
+    TRE + "Se il sito chiede un numero di telefono, quale devo mettere?",
+    DUE + "Quale preferisci?",
+    "Le proposte stanno nel documento.\n\nQuale preferisci?",
+]
+CHIESTE = ["Dammi 5 idee nuove per la newsletter", "fammi elenco kit attuali", "elencami i canali aperti",
+           "ho fatto login. proponimi un po' di immagini", "Quali alternative abbiamo?", "mi fai una lista dei canali?"]
+NON_CHIESTE = ["Sistema la newsletter", "fammi vedere le opzioni", "vorrei tenere entrambe le opzioni",
+               "la lista dei canali è sbagliata, correggila", "Dammi 5 idee nuove. " + "Contesto lungo. " * 70,
+               "<command-name>/inizio</command-name> <command-args>sito -- dammi 5 idee</command-args>",
+               "<task-notification>dammi 5 idee</task-notification>"]
+
+
+def apre_la_scheda(r) -> bool:
+    try:
+        d = json.loads(r.stdout.decode("utf-8") or "{}")
+    except ValueError:
+        return False
+    return r.returncode == 0 and d.get("decision") == "block" and "volta_scheda.py apri" in str(d.get("reason", ""))
+
+
+def cn18(lab: Lab) -> str | None:
+    def turno(nome: str, testo: str, *righe: dict, **altro):
+        tr = lab.casa / f"{nome}.jsonl"
+        tr.write_text("\n".join(json.dumps(r) for r in righe) + "\n", encoding="utf-8")
+        return lab.stop(nome, testo, trascrizione=tr, **altro)
+
+    def persona(testo: str) -> dict:
+        return {"type": "user", "message": {"role": "user", "content": testo}}
+
+    fine = TRE + "Niente da fare per te."
+    if not tace(turno("senza18", fine, persona(CHIESTE[0]))):
+        return "CN18 ROSSO: senza Volta la lista chiesta dà un block"
+    script = lab.casa / ".config" / "herdr-app" / "mods" / "arturo" / "volta_scheda.py"
+    script.parent.mkdir(parents=True)
+    script.write_text("", encoding="utf-8")
+    for i, testo in enumerate(UNA):
+        if not apre_la_scheda(lab.stop(f"u18-{i}", testo)):
+            return f"CN18 ROSSO: la domanda al singolare non apre la scheda: {testo[-50:]!r}"
+    for i, testo in enumerate(UNA_ZITTE):
+        if not tace(lab.stop(f"uz18-{i}", testo)):
+            return f"CN18 ROSSO: una domanda che non sceglie fra tre apre la scheda: {testo[-50:]!r}"
+    for i, chiesto in enumerate(CHIESTE):
+        if not apre_la_scheda(turno(f"l18-{i}", fine, persona(chiesto))):
+            return f"CN18 ROSSO: la lista chiesta non apre la scheda: {chiesto!r}"
+    if not any(e.get("esito") == "lista" and e.get("sid") == "l18-0" for e in lab.registro()):
+        return "CN18 ROSSO: la lista chiesta non finisce nel registro"
+    for i, chiesto in enumerate(NON_CHIESTE):
+        if not tace(turno(f"n18-{i}", fine, persona(chiesto))):
+            return f"CN18 ROSSO: una lista non chiesta apre la scheda: {chiesto[:60]!r}"
+    apri = {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": {
+        "command": "python3 ~/.config/herdr-app/mods/arturo/volta_scheda.py apri idee.json"}}]}}
+    for nome, testo, righe, altro in (
+            ("due", DUE + "Niente da fare per te.", [persona(CHIESTE[0])], {}),
+            ("dopo", fine, [persona(CHIESTE[0]), persona("Ora sistema il sito")], {}),
+            ("aperta", fine, [persona(CHIESTE[0]), apri], {}),
+            ("secondo", fine, [persona(CHIESTE[0])], {"attivo": True}),
+            ("sdk", fine, [persona(CHIESTE[0])], {"extra_env": {"CLAUDE_CODE_ENTRYPOINT": "sdk-cli"}})):
+        if not tace(turno(f"z18-{nome}", testo, *righe, **altro)):
+            return f"CN18 ROSSO: la lista chiesta non tace nel caso {nome}"
+    if not apre_la_scheda(turno("o18", fine, persona(CHIESTE[0]), extra_env={"ARTURO_CONTINUA": "ombra"})):
+        return "CN18 ROSSO: in modo ombra la lista chiesta non apre la scheda"
+    return None
+
+
 def cn17(lab: Lab) -> str | None:
     def scheda(r) -> bool:
         try:
@@ -753,7 +831,7 @@ def cn17(lab: Lab) -> str | None:
 
 FUNZIONI = {"CN01": cn01, "CN02": cn02, "CN03": cn03, "CN04": cn04, "CN05": cn05, "CN06": cn06, "CN07": cn07,
             "CN08": cn08, "CN09": cn09, "CN10": cn10, "CN11": cn11, "CN12": cn12, "CN13": cn13, "CN14": cn14,
-            "CN15": cn15, "CN16": cn16, "CN17": cn17}
+            "CN15": cn15, "CN16": cn16, "CN17": cn17, "CN18": cn18}
 
 
 def prova(hooks: Path, solo: "set | None" = None) -> list:
@@ -789,8 +867,8 @@ VELENI = [
      '    if False:\n'),
     ({"CN09"}, "continua.py", '    if righe_via and not frenato and not SPESA.search(righe_via)', '    if False and righe_via'),
     ({"CN09"}, "continua.py", '    if promessa and not armato_nel_turno(strumenti):\n', '    if False:\n'),
-    ({"CN09"}, "continua.py", '        difetto = "niente" if attivo else chiusura(testo, strumenti, frenato)\n',
-     '        difetto = chiusura(testo, strumenti, frenato)\n'),
+    ({"CN09"}, "continua.py", '        difetto = "niente" if attivo else chiusura(testo, strumenti, frenato, richiesta(str(dati.get("transcript_path") or "")))\n',
+     '        difetto = chiusura(testo, strumenti, frenato, richiesta(str(dati.get("transcript_path") or "")))\n'),
     ({"CN09"}, "continua.py", '    if promessa and not armato_nel_turno(strumenti):\n', '    if promessa:\n'),
     ({"CN09"}, "continua.py", '    if righe_via and not frenato and not SPESA.search(righe_via)', '    if righe_via and not frenato'),
     # Il commit a richiesta (segnalazione n. 141): la regola ignorata in ognuno dei due rami, o letta dove non c'è.
@@ -853,15 +931,24 @@ VELENI = [
     ({"CN16"}, "continua.py", ' and "--rotazione" not in testo\n', '\n'),
     # La scelta fra proposte (#7987): la regola spenta, e ognuno dei suoi silenzi tolto.
     ({"CN17"}, "continua.py", '    if scelta(testo, strumenti):\n        return "scelta"\n', ''),
-    ({"CN17"}, "continua.py", '    if not VOLTA_SCHEDA.is_file() or ', '    if '),
-    ({"CN17"}, "continua.py", ' or os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").startswith("sdk-"):\n', ':\n'),
-    ({"CN17"}, "continua.py", '    if proposte_nel_turno(strumenti):\n        return False\n', ''),
+    ({"CN17", "CN18"}, "continua.py", '    return (VOLTA_SCHEDA.is_file() and not ', '    return (not '),
+    ({"CN17", "CN18"}, "continua.py", ' and not os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").startswith("sdk-")\n', '\n'),
+    ({"CN17", "CN18"}, "continua.py", '\n            and not proposte_nel_turno(strumenti))\n', ')\n'),
     ({"CN17"}, "continua.py", ' and re.search(r"\\bapri\\b", str(inp.get("command")))', ''),
-    ({"CN17"}, "continua.py", ' or RITOCCO.search(fine):\n', ':\n'),
-    ({"CN17"}, "continua.py", '    return voci == 0 or voci >= PROPOSTE_MINIME\n', '    return True\n'),
-    ({"CN17"}, "continua.py", '    return voci == 0 or voci >= PROPOSTE_MINIME\n', '    return voci >= PROPOSTE_MINIME\n'),
+    ({"CN17"}, "continua.py", '    if RITOCCO.search(fine):\n        return False\n', ''),
+    ({"CN17"}, "continua.py", '        return voci == 0 or voci >= PROPOSTE_MINIME\n', '        return True\n'),
+    ({"CN17"}, "continua.py", '        return voci == 0 or voci >= PROPOSTE_MINIME\n', '        return voci >= PROPOSTE_MINIME\n'),
     ({"CN17"}, "continua.py", '[-FINESTRA_SCELTA:]', ''),
-    ({"CN17"}, "continua.py", '"ombra" and esito != "scelta":\n', '"ombra":\n'),
+    ({"CN17", "CN18"}, "continua.py", '"ombra" and esito not in ("scelta", "lista"):\n', '"ombra":\n'),
+    # La lista chiesta e la domanda al singolare (#7990).
+    ({"CN18"}, "continua.py", '    if lista(chiesto, testo, strumenti):\n        return "lista"\n', ''),
+    ({"CN18"}, "continua.py", '    return bool(una) and voci >= PROPOSTE_MINIME and not FRA_DUE.match(una.group(0))\n', '    return False\n'),
+    ({"CN18"}, "continua.py", ' and not FRA_DUE.match(una.group(0))\n', '\n'),
+    ({"CN18"}, "continua.py", '    return bool(una) and voci >= PROPOSTE_MINIME and ', '    return bool(una) and '),
+    ({"CN18"}, "continua.py", 'bool(LISTA_CHIESTA.search(chiesto)) and ', ''),
+    ({"CN18"}, "continua.py", ' and len(VOCE.findall(str(testo or ""))) >= PROPOSTE_MINIME\n', '\n'),
+    ({"CN18"}, "continua.py", 'testo.startswith("<") or ', ''),
+    ({"CN18"}, "continua.py", ' or len(testo) > RICHIESTA_CORTA else', ' else'),
 ]
 
 
