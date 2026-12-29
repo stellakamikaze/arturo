@@ -374,9 +374,11 @@ export function archivio(db, { interne = [] } = {}) {
         errori: await tutte(
           `SELECT valore, COUNT(*) AS n, COUNT(DISTINCT installazione) AS installazioni FROM eventi
            WHERE evento = 'errore' AND ${trenta} AND ${ESTERNE} GROUP BY valore ORDER BY n DESC LIMIT 20`, al, al),
+        // Solo gli esiti non riusciti: "automatico" è un aggiornamento installato alla chiusura, come "applicato". Fino al
+        // 29/12/2026 occupava 18 delle 20 righe, e un bloccato-firma di una sola installazione non si vedeva (#7935).
         aggiornaStorti: await tutte(
-          `SELECT versione, valore, COUNT(*) AS n FROM eventi
-           WHERE evento = 'aggiorna' AND valore <> 'applicato' AND ${trenta} AND ${ESTERNE} GROUP BY versione, valore ORDER BY n DESC LIMIT 20`, al, al),
+          `SELECT versione, valore, COUNT(*) AS n, COUNT(DISTINCT installazione) AS installazioni FROM eventi
+           WHERE evento = 'aggiorna' AND valore NOT IN ('applicato', 'automatico') AND ${trenta} AND ${ESTERNE} GROUP BY versione, valore ORDER BY n DESC LIMIT 20`, al, al),
         // La finestra della ritenzione sta in ritenzione() (logica.js). Senza il filtro VISTE: chi è stato visto un giorno
         // solo è chi non è tornato.
         ritenzione: ritenzione((await tutte(

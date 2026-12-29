@@ -234,6 +234,9 @@ def ev09(radice, t):
 
 
 def ev10(radice, t):
+    script = sorted(radice.glob("evals/*/*/prepara.sh"))
+    # prima dell'uscita di Windows: senza evals/ la controprova deve trovarlo rosso su ogni sistema
+    assert script, "nessun prepara.sh: evals/ manca"
     if os.name == "nt":
         return
 
@@ -244,7 +247,7 @@ def ev10(radice, t):
         solo_logo = script.parent.name == "logo"  # parte da una cartella vuota
         return "" if r.returncode == 0 and (solo_logo or any(dove.iterdir())) else f"{script}: {r.returncode} {r.stderr[-200:]}"
     with ThreadPoolExecutor(4) as insieme:
-        rotti = [x for x in insieme.map(uno, sorted(radice.glob("evals/*/*/prepara.sh"))) if x]
+        rotti = [x for x in insieme.map(uno, script) if x]
     assert not rotti, "; ".join(rotti)
 
 
@@ -273,6 +276,8 @@ VELENI = [
     ("EV09", FILE, 'BARRA.replace("echo", ":", 1)', "BARRA"),
     ("EV10", "evals/copia/date/prepara.sh", "mkdir note", "mkdir nota"),
 ]
+# Su Windows EV10 non gira (i lavori non si lanciano lì), quindi il suo veleno non può mordere: si salta e si dice.
+SENZA_WINDOWS = {"EV10"}
 
 
 def prova(codice, radice):
@@ -288,11 +293,14 @@ def prova(codice, radice):
 
 def avvelena():
     morsi = 0
+    veleni = [v for v in VELENI if not (v[0] in SENZA_WINDOWS and os.name == "nt")]
+    if len(veleni) != len(VELENI):
+        print(f"SALTATI su Windows: {', '.join(sorted(SENZA_WINDOWS))}")
     base = Path(tempfile.mkdtemp(prefix="evals-veleni-")).resolve()
     try:
         copia = base / "arturo"
         shutil.copytree(str(RADICE), str(copia), ignore=shutil.ignore_patterns(".git", ".claude", "node_modules", "__pycache__", "tests", "server"))
-        for codice, file, vecchio, nuovo in VELENI:
+        for codice, file, vecchio, nuovo in veleni:
             dove = copia / file
             sano = dove.read_bytes()
             testo = sano.decode("utf-8")
@@ -306,9 +314,9 @@ def avvelena():
             morsi += morde
     finally:
         shutil.rmtree(str(base), ignore_errors=True)
-    print(f"veleni rossi {morsi}/{len(VELENI)}")
-    print(f"VELENI_ROSSI={','.join(sorted({v[0] for v in VELENI}))} veleni={len(VELENI)}")
-    return int(morsi != len(VELENI))
+    print(f"veleni rossi {morsi}/{len(veleni)}")
+    print(f"VELENI_ROSSI={','.join(sorted({v[0] for v in veleni}))} veleni={len(veleni)}")
+    return int(morsi != len(veleni))
 
 
 def main():
