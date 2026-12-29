@@ -63,9 +63,9 @@ mkdir -p "$BASE/$NOME" && cd "$BASE/$NOME" && git init -q -b main &&
 ```
 
 Se il blocco fallisce, fermati e dillo: la cartella del progetto non c'è. Se la cartella aveva già un `CLAUDE.md`, non
-riscriverlo. Altrimenti scrivi un `CLAUDE.md` breve: cosa è il progetto in due righe, e una sezione "Materiali" con i
-percorsi dei file che stanno fuori dal repo (all'inizio può essere vuota). Poi il primo commit, con l'identità di Git
-scelta da `/setup`:
+riscriverlo. Altrimenti scrivi con Write un `CLAUDE.md` breve: cosa è il progetto in due righe, e una sezione
+"Materiali" con i percorsi dei file che stanno fuori dal repo (all'inizio può essere vuota). Poi il primo commit, con
+l'identità di Git scelta da `/setup`:
 `bash ~/.claude/bin/identita-git.sh . && git add .gitignore CLAUDE.md && git commit -q -m "inizio del progetto"`. Gli
 handoff non entrano mai nel repo del progetto.
 

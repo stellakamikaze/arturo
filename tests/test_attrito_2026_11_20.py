@@ -14,6 +14,9 @@ AT04 testo preso per comando: "CLAUDE.md" dentro il testo di un sed su un handof
      dentro il codice che si modifica, `trash` contato come cancellazione. I comandi veri chiedono ancora.
 AT10 segnalazione 113: l'invito di un collaboratore (`gh api -X PUT repos/o/r/collaborators/u`) chiede invece di
      bloccare, e il testo di una bozza scritta con cat e heredoc quotato tace. Gli altri PUT e i DELETE bloccano.
+AT11 (29/12/2026, #7934) il `>` di un tag HTML fra virgolette non è una redirezione: `<code>CLAUDE.md</code>` scritto in
+     un'altra pagina con echo, printf, tee o sed tace. Chiede ancora se il tag è fuori dalle virgolette, se il testo
+     arriva a una shell, se il file scritto è un CLAUDE.md o se il comando non si legge con certezza.
 
 Sulla base BASE ogni gruppo fallisce con un AssertionError che comincia col suo codice (--avvelena).
 """
@@ -347,8 +350,43 @@ def at10(b: Banco) -> int:
     return verifica("AT10", casi)
 
 
+TAG = "<code>CLAUDE.md</code>"
+TAG_CITATI = [
+    f"echo '{TAG}' >> pagina.html",
+    f'echo "<p class=nota>{TAG} e altro</p>" >> pagina.html',
+    f"cd sito && printf '%s\\n' '<b>~/.claude/CLAUDE.md</b>' | tee -a pagina.html",
+    f"sed -i '' 's#regole#{TAG}#' pagina.html",
+    f"sed -i 's#regole#{TAG}#' pagina.html",
+    f"grep -n '{TAG}' pagina.html",
+]
+TAG_VERI = [
+    # fuori dalle virgolette, o in un testo che una shell esegue
+    "cat <code>CLAUDE.md", f"cat {TAG}x", f"echo '{TAG}'; cat <code>CLAUDE.md",
+    f"bash -c 'cat {TAG}x'", f"eval 'cat {TAG}x'", f"ssh casa 'cat {TAG}x'", f"echo 'cat {TAG}x' | bash",
+    f"echo '{TAG}' > x.sh && ./x.sh", f"sed 's#x#cat {TAG}x#e' a.txt", f'echo "$(cat {TAG}x)"',
+    # virgolette che un lettore frettoloso chiude nel posto sbagliato
+    f"echo $'\\'' {TAG}'x'", f"echo a # it's\ncat {TAG}'x'", f'echo "a\\"" {TAG}"x"',
+    # il tag è citato, ma il file scritto è un CLAUDE.md
+    f"echo '{TAG}' > CLAUDE.md", f"echo '{TAG}' >> \"CLAUDE.md\"", "echo '<b>' >CLAUDE.md '</b>'",
+    f"echo '{TAG}' > \"$X/CLAUDE.md\"", f"echo '{TAG}' | tee $X/CLAUDE.md", f"sed -i '' 's#a#{TAG}#' $X/CLAUDE.md",
+    f"sed -i '' 's#a#{TAG}#' pagina.html CLAUDE.md",
+]
+
+
+@gruppo
+def at11(b: Banco) -> int:
+    sito = b.home / "progetto" / "sito"
+    sito.mkdir(parents=True)
+    for nome in ("CLAUDE.md", "pagina.html"):  # `sed -i` su un file che manca non lo crea, e tace
+        (sito / nome).write_text("a\n", encoding="utf-8")
+    return verifica("AT11", [(c, b.guardia(BD, c, sito), "silent") for c in TAG_CITATI] +
+                    [(c, b.guardia(BD, c, sito), "ask") for c in TAG_VERI] +
+                    [("dispatcher", b.dispatcher(TAG_CITATI[0], sito), "silent"),
+                     ("dispatcher-vero", b.dispatcher(TAG_VERI[0], sito), "ask")])
+
+
 TESTS = {"AT01": at01, "AT02": at02, "AT03": at03, "AT04": at04, "AT05": at05, "AT06": at06, "AT07": at07,
-         "AT08": at08, "AT09": at09, "AT10": at10}
+         "AT08": at08, "AT09": at09, "AT10": at10, "AT11": at11}
 # AT09 prova che gli allentamenti non aprono buchi: sulla base quei comandi chiedevano già, quindi il veleno lì è
 # verde di proposito. Il suo rosso si prova togliendo la correzione: vedi la riga del commit.
 SOLO_REGRESSIONE = {"AT09"}
