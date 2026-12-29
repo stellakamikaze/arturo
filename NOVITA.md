@@ -13,6 +13,42 @@ modo di lavorare.
 
 ---
 
+## 2026-12-29 — Una correzione vale anche per i passi già fatti
+
+**Cosa cambia**: quando correggi Arturo, lui segna la regola e la tiene per tutta la sessione. Ora, appena l'ha segnata,
+cerca anche gli altri punti dello stesso lavoro che non la seguono, li corregge e ti dice quali ha trovato
+(segnalazione n. 173).
+
+**Il principio**: un errore corretto in un punto solo torna dagli altri.
+
+**A chi serve**: a chi fa lavori lunghi, con molti passi uno dopo l'altro.
+
+**Da sapere**: la ricerca riguarda il lavoro in corso, non gli altri progetti.
+
+## 2026-12-29 — Prima di farti toccare un apparecchio, Arturo legge la guida del produttore
+
+**Cosa cambia**: se un router, una stampante o un altro apparecchio non funziona, Arturo cerca prima la guida del
+produttore per quel modello. Prima di ogni cambio ti dice che cosa può smettere di funzionare e come tornare indietro
+(segnalazione n. 170).
+
+**Il principio**: chi ha costruito l'apparecchio lo conosce meglio di un consiglio generico.
+
+**A chi serve**: a chi chiede aiuto per la rete di casa o per un dispositivo che si blocca.
+
+**Da sapere**: aiuta dire subito marca e modello.
+
+## 2026-12-29 — Il titolo della scheda compare anche se avvii Claude con la maiuscola
+
+**Cosa cambia**: su Mac puoi aprire Claude Code scrivendo `Claude` invece di `claude`. Prima, in quel caso, la scheda del
+terminale restava senza il nome del progetto. Ora il nome compare. Arturo riconosce quella sessione anche quando deve
+aggiornarsi, e aspetta che tu l'abbia chiusa (segnalazione n. 169).
+
+**Il principio**: due modi di scrivere lo stesso comando devono dare lo stesso risultato.
+
+**A chi serve**: a chi lavora su Mac con più schede aperte, una per progetto.
+
+**Da sapere**: l'app di Claude per il computer non conta come sessione aperta, quindi non ferma gli aggiornamenti.
+
 ## 2026-12-28 — Su Windows, se cade la rete, Arturo non resta più fermo all'apertura o alla chiusura
 
 **Cosa cambia**: `/inizio`, `/fine` e gli aggiornamenti scaricano dati da internet e hanno un tempo massimo. Prima, su

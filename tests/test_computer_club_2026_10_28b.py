@@ -14,7 +14,8 @@ CC10 /proponi porta una tua skill come proposta, ripulita e dopo il sì; è nei 
 CC11 una correzione detta una volta vale per tutta la sessione ([0:01:09], #4099): arturo correzione la
      scrive per la sessione di CLAUDE_CODE_SESSION_ID, e torna a ogni messaggio (inject-now.sh), dopo
      una compattazione (session-start.sh) e nei subagenti; un'altra sessione non la vede. Come scriverla
-     lo dice il metodo all'avvio: dal 9/12/2026 nessun promemoria a ogni messaggio.
+     lo dice il metodo all'avvio: dal 9/12/2026 nessun promemoria a ogni messaggio. Appena scritta, chiede di
+     cercare gli altri punti dello stesso lavoro che non la seguono (segnalazione 173, 29/12/2026).
 CC12 prima di provarci Claude dice dove non arriva ([0:08:46]-[0:09:09], #4102): il brief di
      prompt-master ha la riga "Dove non arrivo:" con la parte che resta alla persona e quella che fa
      Claude al suo posto, vale anche quando la persona chiede solo se può aiutarla, e si omette per un
@@ -202,6 +203,7 @@ def test_cc11(repo: Path) -> None:
     lab.env["CLAUDE_CODE_SESSION_ID"] = "sessione-uno"
     r = lab.arturo("correzione", "aggiungi", "Le date in forma 4/11, mai 04/11")
     assert r.returncode == 0 and "tutta la sessione" in r.stdout, f"CC11 correzione non scritta: {r.stdout!r} {r.stderr!r}"
+    assert "altri punti di questo lavoro" in r.stdout, f"CC11 la correzione non manda a cercare gli altri punti: {r.stdout!r}"
     r = lab.arturo("correzione", "aggiungi", "le date in forma 4/11, mai 04/11")
     assert r.returncode == 0 and r.stdout.startswith("Già scritta"), f"CC11 la stessa correzione entra due volte: {r.stdout!r}"
     testa = "CORREZIONI DI QUESTA SESSIONE"

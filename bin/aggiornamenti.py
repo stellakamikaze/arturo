@@ -540,13 +540,20 @@ def processi_claude() -> int:
 SERVIZI_CLAUDE = re.compile(r"(?:daemon run|bg-spare --bg-spare|bg-pty-host --bg-pty-host)(?=\s|$)")
 
 
+def e_claude(prog: str) -> bool:
+    """Il programma è Claude Code, anche avviato come "Claude": su macOS il nome vale con ogni maiuscola (segnalazione
+    169, 29/12/2026). L'app desktop, /Applications/Claude.app/…/Claude, non è una sessione e resta fuori."""
+    nome = os.path.basename(prog)
+    return nome == "claude" or (nome.lower() == "claude" and ".app/" not in prog)
+
+
 def programma(riga: str) -> str:
     """Il programma di una riga di `ps -Ao args=`: il primo pezzo, oppure un percorso con spazi che finisce in
     /claude e che esiste. Con una home come "/Users/Mario Rossi" il primo pezzo era "/Users/Mario": la sessione
     non contava, e migra partiva con una sessione aperta (revisione del 20/11, bug 20)."""
     riga = riga.strip()
     primo = riga.split(None, 1)[0] if riga else ""
-    if os.path.basename(primo) == "claude":
+    if e_claude(primo):
         return primo
     for m in re.finditer(r"/claude(?=\s|$)", riga):
         candidato = riga[:m.end()]
@@ -585,7 +592,7 @@ def conta_sessioni(righe: list, windows: bool) -> int:
         prog = programma(riga)
         if SERVIZI_CLAUDE.match(_dopo_il_programma(riga, prog)):
             continue
-        if os.path.basename(prog) == "claude" or "@anthropic-ai/claude-code" in riga:
+        if e_claude(prog) or "@anthropic-ai/claude-code" in riga:
             conta += 1
     return conta
 
