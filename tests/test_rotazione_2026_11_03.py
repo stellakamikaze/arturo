@@ -124,7 +124,7 @@ VELENI = [
     (["RT06"], "bin/contesto.py", 'if p != "--tutti"]', 'if p not in ("--tutti", "--rotazione")]'),
     (["RT07"], "hooks/session-start.sh", "solo dopo l'avviso CONTEXT WARNING, che dice la soglia,",
      "a ogni compito chiuso"),
-    (["RT07"], "skills/arturo/hooks/rotazione/register.ts", "dopo l'avviso CONTEXT WARNING, che dice la soglia, o dalle 18",
+    (["RT07"], "skills/arturo/hooks/rotazione/register.ts", "dopo l'avviso CONTEXT WARNING o dalle 18",
      "a contesto oltre la soglia (50% di default, avviso CONTEXT WARNING) o dalle 18"),
     (["RT07"], "shared/fine-rotazione.md", "anche sotto la soglia, come fine completo", "anche sotto il 50%, come fine completo"),
     (["RT07"], "hooks/statusline.js", "la regola della rotazione (3/10/2026;", "la regola della rotazione al ~50% (3/10/2026;"),

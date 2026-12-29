@@ -1,15 +1,13 @@
 ---
 name: humanizer
 description: >-
-  Riscrive un testo che suona scritto da un'IA perché suoni di chi lo firma, senza cambiare cosa
-  dice: toglie contrasti inventati, chiuse a sentenza, terne, lineette, parole gonfie, tono da
-  brochure e resti della chat. Segue la voce della persona: un suo campione vince sulle regole.
+  Riscrive un testo che suona scritto da un'IA perché suoni di chi lo firma, con la sua voce e senza cambiare
+  cosa dice.
 when_to_use: >-
-  Usa quando la persona passa un testo e dice "rendilo umano", "suona da IA", "togli i tic",
-  "de-slop", "riscrivilo come lo scriverei io", "rileggi questo post", oppure prima di consegnare
-  un testo in uscita scritto da te: post, email, proposte, articoli, pagine, presentazioni, testi
-  personali. Non per manuali, runbook e messaggi d'errore (skill italiano-semplificato), non per
-  le risposte in chat, non per il codice.
+  Usa quando la persona passa un testo e dice "rendilo umano", "suona da IA", "togli i tic", "de-slop",
+  "riscrivilo come lo scriverei io", "rileggi questo post", e prima di consegnare un testo in uscita scritto
+  da te: post, email, proposte, articoli, pagine, presentazioni. Non per manuali e messaggi d'errore (skill
+  italiano-semplificato), risposte in chat o codice.
 version: 2.0.0
 license: MIT
 metadata:
