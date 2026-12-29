@@ -1,14 +1,13 @@
 ---
 name: todo
 description: >-
-  Legge e modifica i todo della persona con la CLI `arturo todo`: un archivio locale che
-  sopravvive alla sessione, diviso per progetto, scadenza e chi agisce (la persona o Claude).
+  Legge e modifica i todo della persona con la CLI `arturo todo`: restano fra una sessione e l'altra, divisi
+  per progetto e scadenza.
 when_to_use: >-
-  Usa quando la persona dice "ricordami di…", "segnati che…", "mettilo tra le cose da fare",
-  "cosa c'è da fare?", "cosa scade questa settimana?", o chiede di chiudere, spostare o fermare
-  un todo. Usa anche quando la persona chiede di vedere i todo in una pagina del browser, o vuole tenerli in uno strumento che usa già
-  ("collega il mio database", "metti i todo su Notion", Airtable, Trello, un foglio). Non per i passi interni di questa
-  sola sessione (quelli sono TaskCreate e spariscono alla chiusura).
+  Usa quando la persona dice "ricordami di…", "segnati che…", "mettilo tra le cose da fare", "cosa c'è da
+  fare?", "cosa scade questa settimana?", chiede di chiudere, spostare o fermare un todo, di vederli in una
+  pagina, o di tenerli in uno strumento suo ("collega il mio database", Notion, Airtable, Trello, un foglio).
+  Non per i passi interni di questa sessione (TaskCreate).
 version: 1.0.0
 license: MIT
 ---

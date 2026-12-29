@@ -1,13 +1,13 @@
 ---
 name: dichiarazione
 description: >-
-  Prepara la dichiarazione d'uso dell'IA per una consegna a un cliente, e controlla i file che escono:
-  dati personali, tracce del metodo, marcature dell'IA.
+  Prepara la dichiarazione d'uso dell'IA per una consegna a un cliente, e controlla i file che escono: dati
+  personali, tracce del metodo, marcature dell'IA.
 when_to_use: >-
-  Usa quando la persona dice "il cliente chiede dove abbiamo usato l'IA", "prepara la dichiarazione
-  d'uso dell'IA", "dobbiamo dire che è fatto con l'IA", o prima di una consegna chiede "controlla i file
-  che mando", "c'è il mio nome nei file?", "togli l'autore dal documento". Non per togliere i segni
-  dell'IA da un testo (skill humanizer) e non per un parere legale sull'AI Act.
+  Usa quando la persona dice "il cliente chiede dove abbiamo usato l'IA", "dobbiamo dire che è fatto con
+  l'IA", o prima di una consegna chiede "controlla i file che mando", "c'è il mio nome nei file?", "togli
+  l'autore dal documento". Non per togliere i segni dell'IA da un testo (skill humanizer), né per un parere
+  legale sull'AI Act.
 version: 1.0.0
 license: MIT
 ---

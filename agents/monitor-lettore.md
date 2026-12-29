@@ -1,6 +1,6 @@
 ---
 name: monitor-lettore
-description: Lettore di /monitor. Legge la posta e il calendario della persona (un file già scaricato, oppure i connettori Gmail e Calendar di claude.ai in sola lettura) e consegna righe JSON con le cose da fare. Solo per il giro di /monitor.
+description: Lettore di /monitor, solo per il suo giro. Legge posta e calendario della persona e consegna righe JSON con le cose da fare.
 tools: Read, mcp__claude_ai_Gmail__search_threads, mcp__claude_ai_Gmail__get_thread, mcp__claude_ai_Gmail__get_message, mcp__claude_ai_Google_Calendar__list_events, mcp__claude_ai_Google_Calendar__get_event
 model: sonnet
 omitClaudeMd: true

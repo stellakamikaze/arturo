@@ -1,14 +1,12 @@
 ---
 name: prompt-master
 description: >-
-  Due modalità: PROMPT ESTERNO produce un prompt pronto da incollare in un altro tool AI; BRIEF
-  INTERNO ricostruisce il contesto che una richiesta sintetica a Claude Code non contiene e lo mostra
-  come brief verificabile prima di lavorare.
+  Due modalità: PROMPT ESTERNO scrive un prompt da incollare in un altro strumento IA; BRIEF INTERNO riscrive
+  una richiesta sintetica come brief da verificare prima di lavorare.
 when_to_use: >-
-  Usa il PROMPT ESTERNO quando l'utente chiede esplicitamente un prompt per ChatGPT, Gemini, Cursor,
-  Midjourney, Sora, ElevenLabs, Codex o agenti di coding. Usa il BRIEF INTERNO prima di una richiesta
-  di lavoro ambigua, a più passi o che tocca un freno. Non per una richiesta chiara e piccola, né per
-  la conversazione: domande, commenti, risposte a un menu.
+  PROMPT ESTERNO quando la persona chiede un prompt per ChatGPT, Gemini, Cursor, Midjourney, Sora, ElevenLabs,
+  Codex o agenti di coding. BRIEF INTERNO prima di una richiesta di lavoro ambigua, a più passi o che tocca un
+  freno. Non per una richiesta chiara e piccola, né per la conversazione.
 version: 1.9.0
 upstream: nidhinjs/prompt-master@49b3a72
 ---

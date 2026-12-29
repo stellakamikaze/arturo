@@ -4,6 +4,10 @@ Una versione è uno stato consegnato e usabile. Ogni versione ha il suo tag git 
 
 Questo file parte il 30/11/2026 dagli ultimi tag; le versioni prima stanno nei tag e in `NOVITA.md`.
 
+## v0.2.60 · 29/12/2026
+Una correzione vale per tutto il lavoro: Arturo cerca gli altri punti con lo stesso errore, li corregge e dice quali ha trovato. Davanti a un apparecchio legge la guida del produttore prima di proporre prove. Una modifica alle istruzioni della persona costa un sì solo. La regola "la guida per prima" arriva solo a chi ha un kit. In Volta, se le proposte sono almeno tre, si aprono nel pannello di lato. Una nota con un indirizzo del proprio computer si salva, una variabile che si chiama nc non ferma più uno script, e il titolo della scheda compare anche se Claude parte con la maiuscola. Nel riepilogo di chi mantiene Arturo restano i soli aggiornamenti non riusciti.
+Dove: plugin firmato, tag v0.2.60 · server server-66d769a10086 · grafica ferma alla v0.2.40
+
 ## v0.2.59 · 28/12/2026
 Due kit nuovi. Riunioni: decisioni e cose da fare con la frase detta e il minuto, verbali e preparazione di una riunione. Conti di progetto: budget, spese confrontate con le fatture, quanto resta per ogni voce, rendiconto. I sette kit sono stati rivisti: la guida parte per prima e i controlli trovano più errori. Il kit ricerca apre le pagine prima di rispondere e segnala le cifre senza fonte. Lo stile Conciso non ha più il tetto di cinque righe alla chiusura. Su Windows un progetto spostato si conta una volta sola, e se cade la rete l'apertura, la chiusura e gli aggiornamenti rispettano il loro tempo massimo.
 Dove: plugin firmato, tag v0.2.59 · server server-158d1c263bf1 · grafica ferma alla v0.2.40
