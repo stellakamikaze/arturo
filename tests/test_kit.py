@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""KT01-KT34: `arturo kit`, gruppi di skill che si installano insieme (26/12/2026, #7883).
+"""KT01-KT35: `arturo kit`, gruppi di skill che si installano insieme (26/12/2026, #7883).
 
 Le origini sono due repository git finti in una cartella temporanea: niente rete, niente Cestino vero, niente `claude`.
 
@@ -67,6 +67,8 @@ KT33 i difetti degli script trovati dalla revisione del 28/12/2026 (#7936): ciò
 KT34 lo script del kit ricerca, dalle prove del 28/12/2026 (#7943): una cifra in una frase senza rimando, che nessuna fonte porta, esce
      SENZA FONTE; un conto o un dato della persona, detti come tali, e le parti "Da verificare" no. `--leggi` stampa i brani veri di
      una pagina con le parole chieste.
+KT35 `regola` nomina i soli kit installati e la cui guida c'è: tace senza kit, con lo stato rotto, con la guida tolta e con una skill
+     della persona che ha lo stesso nome. hooks/metodo.sh la mette in coda al metodo solo a chi ha un kit (#7984).
 
 --avvelena rompe le regole su una copia dello script: ogni veleno deve uscire "KTnn ROSSO".
 """
@@ -95,6 +97,7 @@ if "--repo" in sys.argv:
     RADICE = Path(sys.argv[sys.argv.index("--repo") + 1]).resolve()
 FILE = "bin/kit.py"
 WINDOWS = os.name == "nt"
+BASH = shutil.which("bash") or "bash"
 
 
 # --- le origini finte ---
@@ -186,7 +189,7 @@ class Banco:
                  dict(nome="due", cosa="fa due", repository=repo_due or str(self.orig / "due.git"), versione="1",
                       percorso="s/due", commit=self.c.get(due, due), in_piu=["LICENSE"], licenza="CC", autore="Caio",
                       esce="Niente.")]
-        dati = dict(nome="prova", titolo="Kit di prova", serve="a provare", ingresso="entra", aggiunte=list(aggiunte),
+        dati = dict(nome="prova", titolo="Kit di prova", serve="a provare", lavoro="prove finte", ingresso="entra", aggiunte=list(aggiunte),
                     skill=skill, programmi=[dict(nome="Boh", serve="serve a niente.", cerca=["non-esiste-xyz"])])
         scrivi(self.codice, {"kit/prova/kit.json": json.dumps(dati)})
 
@@ -525,10 +528,11 @@ def kt18(b):
         descrizione = re.search(r"(?m)^description: (.*)$", testa).group(1)
         assert descrizione.startswith("Primo strumento da usare, prima di ls, find, Glob, Read e WebSearch, quando ") and len(descrizione) <= 1024 and ": " not in descrizione, \
             f"{f.parent.name}: la descrizione non dice di aprire la guida per prima, o passa i 1024 caratteri ({len(descrizione)})"
-    # Con sette kit insieme la sola descrizione non basta a un modello piccolo: 35 scelte giuste su 52, 52 con questa riga (28/12/2026).
-    riga = next(r for r in (RADICE / "shared/metodo.md").read_text(encoding="utf-8").splitlines() if r.startswith("Un kit è un gruppo di skill"))
-    regola = riga.split("Se nell'elenco delle skill c'è già la guida di un kit (", 1)[1].split(")", 1)
-    assert set(re.findall(r"`([a-z]+)`", regola[0])) == {f.parent.name for f in veri} and "il primo strumento è Skill" in regola[1], regola
+    # Il metodo elenca i kit e non dice di aprirne la guida: lo leggeva anche chi non ha un kit, e apriva una skill qualunque (KT35).
+    metodo = (RADICE / "shared/metodo.md").read_text(encoding="utf-8")
+    riga = next(r for r in metodo.splitlines() if r.startswith("Un kit è un gruppo di "))
+    assert dict(re.findall(r"`([a-z]+)` \(([^)]+)\)", riga)) == {f.parent.name: json.loads(f.read_text(encoding="utf-8"))["lavoro"] for f in veri}, riga
+    assert "primo strumento" not in metodo, "la regola della guida è tornata nel metodo di tutti (#7984)"
     citati = {c for f in (RADICE / "kit/visivo/flussi").glob("*.md")
               for c in re.findall(r"`impeccable ([a-z-]+)", f.read_text(encoding="utf-8"))}
     assert citati and citati <= {"context", "concept-seed", "serve-question", "shot", "detect"}, f"comandi inesistenti: {citati}"
@@ -1446,7 +1450,41 @@ def kt34(b):
         assert r.returncode == codice and detto in r.stdout, (a, r.returncode, r.stdout, r.stderr)
 
 
-CASI = {f"KT{n:02}": globals()[f"kt{n:02}"] for n in range(1, 35)}
+def kt35(b):
+    assert b.bene("regola") == "", "parla senza un kit"
+    scrivi(b.codice, {"kit/altro/SKILL.md": "x\n", "kit/altro/kit.json": json.dumps(dict(
+        nome="altro", titolo="Altro", serve="a niente", lavoro="un lavoro altrui", ingresso="altro", skill=[]))})
+    b.bene("installa", "prova")
+    detto = b.bene("regola")
+    assert "`entra` (prove finte)" in detto and "il primo strumento è Skill" in detto and "altro" not in detto.split("Per ogni altro")[0], detto
+    b.scrivi("skills/altro/SKILL.md", "della persona\n")
+    b.bene("installa", "altro")
+    assert "`altro`" not in b.bene("regola"), "manda alla skill della persona che ha il nome della guida"
+    (b.orsa / "skills/entra/SKILL.md").unlink()
+    assert b.bene("regola") == "", "nomina una guida che non c'è più"
+    b.scrivi("data/arturo-kit.json", "[")
+    assert b.bene("regola") == "", "parla con lo stato rotto"
+    # L'hook vero, col kit conti vero: chi non ha un kit riceve il solo metodo.
+    orsa = b.base / "vera"
+    orsa.mkdir()
+    env = dict(os.environ, CLAUDE_CONFIG_DIR=str(orsa), PYTHONIOENCODING="utf-8", ARTURO_TELEMETRIA="0")
+    env.pop("ARTURO_RADICE", None)
+
+    def lancia(*comando):
+        r = subprocess.run(list(map(str, comando)), capture_output=True, text=True, encoding="utf-8", env=env, stdin=subprocess.DEVNULL)
+        assert r.returncode == 0, (comando, r.stdout[-300:], r.stderr[-300:])
+        return r.stdout
+    metodo = (BASH, RADICE / "hooks/metodo.sh")
+    senza = lancia(*metodo)
+    lancia(sys.executable, RADICE / "bin/kit.py", "installa", "conti")
+    con = lancia(*metodo)
+    assert "primo strumento" not in senza and con.startswith(senza) and "`conti` (budget, spese e fatture)" in con[len(senza):], con[len(senza):]
+    assert "`ricerca`" not in con[len(senza):] and len(con) < 10000, "l'hook passa i 10.000 caratteri, o nomina un kit che non c'è"
+    scrivi(orsa, {"data/arturo-kit.json": "{}\n"})  # così lo lascia `togli`, che qui userebbe il Cestino vero
+    assert lancia(*metodo) == senza, "la regola resta dopo aver tolto il kit"
+
+
+CASI = {f"KT{n:02}": globals()[f"kt{n:02}"] for n in range(1, 36)}
 VELENI = [
     ("KT01", 'if any(fnmatch.fnmatch(rel, f) for f in skill.get("fuori", ())):', "if False:"),
     ("KT01", 'if p.startswith(base + "/"):', "if p.startswith(base):"),
@@ -1476,6 +1514,10 @@ VELENI = [
     ("KT22", 'if kit["skill"] and not git_c_e():', "if not git_c_e():"),
     ("KT22", 'for d in kit.get("dentro", ()):', "for d in ():"),
     ("KT24", 'if kit.get("esce") else', "if False else"),
+    ("KT35", "for n in nomi_kit() if n in stato):", "for n in nomi_kit()):"),
+    ("KT35", 'guida in stato[kit["nome"]].get("skill", {}) and', ""),
+    ("KT35", 'and (orsa / "skills" / guida / "SKILL.md").is_file()', ""),
+    ("KT35", 'print(regola(orsa), end="")', "pass"),
 ]
 
 

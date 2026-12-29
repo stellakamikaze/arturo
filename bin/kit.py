@@ -20,6 +20,7 @@ d'ingresso, che si copia intera. Un kit nuovo è una cartella in più, il codice
 - Una skill con lo stesso nome messa dalla persona non si tocca. data/arturo-kit.json tiene commit e impronta di ogni file
   messo da Arturo, e un file con un'altra impronta è della persona.
 - Nessun hook, nessuna voce in settings.json.
+- `regola` la chiama solo hooks/metodo.sh: dice al modello di aprire per prima la guida dei kit installati.
 
 Solo libreria standard e git, Python 3.8 o successivo. Banco: tests/test_kit.py.
 """
@@ -577,17 +578,38 @@ def avviso(orsa: Path) -> str:
             f"col suo sì lancia arturo kit aggiorna {nuovi[0]}")
 
 
+def regola(orsa: Path) -> str:
+    """Il paragrafo che hooks/metodo.sh aggiunge al metodo, "" senza kit. Nomina i soli kit installati: scritta nel metodo per
+    tutti, la regola faceva aprire una skill qualunque a chi il kit non l'ha (5 sessioni su 6 con Sonnet, 29/12/2026, #7984)."""
+    try:
+        stato, guide = leggi_stato(orsa), []
+        for kit in (leggi_kit(n) for n in nomi_kit() if n in stato):
+            guida = kit.get("ingresso", "")
+            if guida and guida in stato[kit["nome"]].get("skill", {}) and (orsa / "skills" / guida / "SKILL.md").is_file():
+                guide.append(f"`{guida}` ({kit['lavoro']})")
+    except (Errore, OSError, ValueError, KeyError, TypeError, AttributeError):
+        return ""
+    if not guide:
+        return ""
+    return (f"Kit già installati, con la guida nell'elenco delle skill: {', '.join(guide)}. Se la richiesta è uno di questi lavori, il "
+            "primo strumento è Skill con quel nome, prima di `ls`, Glob o Read: i file da leggere, e in che ordine, li dice la guida. "
+            "Per ogni altro lavoro parti dai file.\n")
+
+
 def main(argv: list) -> int:
     if argv and argv[0] in ("-h", "--help", "aiuto"):
         print(__doc__)
         return 0
     azione, resto = (argv[0], argv[1:]) if argv else ("elenco", [])
-    if (azione not in ("elenco", "stato", "avviso") or resto) and (azione not in ("mostra", "installa", "aggiorna", "togli") or len(resto) != 1):
+    if (azione not in ("elenco", "stato", "avviso", "regola") or resto) and (azione not in ("mostra", "installa", "aggiorna", "togli") or len(resto) != 1):
         print(__doc__.split("\n\n")[1], file=sys.stderr)
         return 2
     orsa = radice_orsa()
     if azione == "avviso":  # lo chiama solo l'avvio
         print(avviso(orsa), end="")
+        return 0
+    if azione == "regola":  # la chiama solo hooks/metodo.sh
+        print(regola(orsa), end="")
         return 0
     try:
         if azione in ("elenco", "stato"):

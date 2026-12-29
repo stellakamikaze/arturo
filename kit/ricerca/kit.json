@@ -2,6 +2,7 @@
   "nome": "ricerca",
   "titolo": "Kit ricerca",
   "serve": "a chi deve capire un argomento, controllare una notizia, scegliere fra più cose o trovare un dato nei suoi documenti",
+  "lavoro": "rapporti, verifiche, confronti",
   "ingresso": "ricerca",
   "esce": "le parole che Claude cerca vanno al motore di ricerca, e ogni sito vede la visita a una sua pagina. I tuoi documenti non vanno a nessun sito.",
   "skill": [],
