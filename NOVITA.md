@@ -26,6 +26,32 @@ fermarsi. Ogni riga ha il suo perché e la scelta che ti consiglia: scegli con u
 **Da sapere**: un sì o un no, e una scelta fra due cose, restano in chat. Il pannello non esegue niente: le tue scelte
 arrivano ad Arturo come un messaggio. Senza Volta non cambia nulla.
 
+## 2026-12-29 — Una variabile con un nome corto non ferma più i tuoi script
+
+**Cosa cambia**: `nc` è un programma che manda dati in rete, e Arturo ti chiede conferma prima di usarlo. Ma `nc` può
+essere anche il nome che uno script Python dà alle note di credito. Se Arturo scriveva uno script così per i tuoi
+conti, compariva una domanda su un invio che non esisteva. Ora riconosce che lì è solo un nome, e lo script parte.
+
+**Il principio**: una domanda serve quando qualcosa sta per uscire dal computer. Se compare a caso, si impara a
+ignorarla.
+
+**A chi serve**: a chi fa fare ad Arturo conti e tabelle, per esempio con fatture e note di credito.
+
+**Da sapere**: un invio vero con `nc` verso un altro computer chiede ancora il tuo sì, anche se è scritto dentro uno
+script. Uno script che lancia altri programmi può ancora farti una domanda di troppo.
+
+## 2026-12-29 — Senza un kit, Arturo parte subito dai tuoi file
+
+**Cosa cambia**: se chiedevi un lavoro da kit, per esempio confrontare fatture o fonti, e quel kit non era installato,
+Arturo apriva spesso uno strumento che non c'entrava, come la lista delle cose da fare. Ora comincia dai tuoi file. Se il
+kit c'è, la sua guida si apre per prima, come adesso.
+
+**Il principio**: un'istruzione deve arrivare solo a chi ha lo strumento di cui parla.
+
+**A chi serve**: a chi usa Arturo senza kit, o ne ha installato uno solo.
+
+**Da sapere**: dopo aver installato un kit chiudi e riapri Claude Code, così Arturo sa che c'è.
+
 ## 2026-12-29 — Arturo ti chiede una volta sola di cambiare le tue istruzioni
 
 **Cosa cambia**: le istruzioni che Claude legge a ogni avvio stanno in un file, `CLAUDE.md`. Quando Arturo voleva
