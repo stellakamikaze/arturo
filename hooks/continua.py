@@ -24,7 +24,8 @@ Stop che blocca ogni turno chiude la sessione in un giro infinito (errore-comune
 La scelta fra proposte (#7987, 29/12/2026, scelta()) è la quarta forma, solo per chi usa Volta: la chiusura chiede di
 scegliere fra almeno tre proposte e nel turno nessuno le ha messe nel pannello laterale. Il block fa scrivere la scheda
 a Claude, che conosce le proposte: nel caso di partenza stavano solo in un documento. La regola scritta
-(shared/scelta-elenco.md) c'era già e la sessione non l'aveva seguita.
+(shared/scelta-elenco.md) c'era già e la sessione non l'aveva seguita. Agisce anche con ARTURO_CONTINUA=ombra: l'ombra
+misura le altre forme, che fermavano spesso a torto; questa è misurata sui transcript e la persona l'ha chiesta.
 
 Le deleghe (#7535, 14/12/2026, delega()): un comando da lanciare, l'apertura o la chiusura di una sessione, l'unione di
 una PR lasciati alla persona senza un motivo. Per ora si misurano e basta: una riga "ombra-delega-<forma>" nel registro,
@@ -55,7 +56,7 @@ Monitor) manda "working": prima Volta diceva "Aspetta un comando" mentre la shel
 Dopo, se il turno finisce, guarda le guardie della persona sulla risposta (#7526, guardie_persona()), anche con
 ARTURO_CONTINUA=0.
 
-Si spegne con ARTURO_CONTINUA=0. Con ARTURO_CONTINUA=ombra non blocca, ma scrive nel registro "ombra-<esito>"
+Si spegne con ARTURO_CONTINUA=0. Con ARTURO_CONTINUA=ombra blocca solo la scelta, e per il resto scrive nel registro "ombra-<esito>"
 per ogni turno che avrebbe fatto continuare: misura se l'hook serve (snellimento, 9/12/2026). Non gira dentro
 la chiamata al modello di titolo-sessione.py (ARTURO_TITOLO_FIGLIO), dove tace anche verso Herdr. Ogni errore: exit 0 in silenzio. Solo libreria standard,
 Python 3.8+. Banco: tests/test_continua.py (CN01-CN17).
@@ -588,7 +589,7 @@ def passo_di_claude(dati: dict) -> bool:
                                    "scelta": MOTIVO_SCELTA}[difetto]
     if esito != "passato" and (chiusa_con_fine(str(dati.get("transcript_path") or ""), strumenti) or lavoro_vivo()):
         return False
-    if os.environ.get("ARTURO_CONTINUA") == "ombra":
+    if os.environ.get("ARTURO_CONTINUA") == "ombra" and esito != "scelta":
         # Prova di una settimana (snellimento, fase 5, 9/12/2026): niente block, il registro conta i casi.
         registra("ombra-" + esito, sessione, 0, attivo)
         return False

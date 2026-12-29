@@ -48,7 +48,7 @@ CN16 i due silenzi (#7535, 25/12/2026): dopo /fine nel turno, o con un comando o
 CN17 la scelta fra proposte (#7987, 29/12/2026): con Volta installata, una chiusura che chiede "dimmi quali", "i numeri",
      "sì tranne" o "quali vuoi?" fra almeno tre proposte (o senza elenco, perché sta in un documento) dà un block che fa
      aprire la scheda nel pannello. Tace senza volta_scheda.py, con una scheda aperta o un menu nel turno, in una sessione
-     senza persona (claude -p), al secondo Stop, su un sì o no, su due proposte, su un ritocco ("quali cambiare").
+     senza persona (claude -p), al secondo Stop, su un sì o no, su due proposte, su un ritocco ("quali cambiare"). Vale anche in modo ombra.
 
 --avvelena rompe ogni regola su una copia di hooks/ ed esce 0 solo se ogni rottura fa rosso i suoi casi.
 Il primo veleno è PASSO_MIO sempre vero e nessun filtro (decidi dà sempre "continua"): CN01-CN04 rossi.
@@ -733,6 +733,10 @@ def cn17(lab: Lab) -> str | None:
         return "CN17 ROSSO: una sessione senza persona (claude -p) riceve il block"
     if not scheda(lab.stop("c17", SCELTE[0], extra_env={"CLAUDE_CODE_ENTRYPOINT": "cli"})):
         return "CN17 ROSSO: in una sessione con la persona la scelta tace"
+    if not scheda(lab.stop("o17", SCELTE[0], extra_env={"ARTURO_CONTINUA": "ombra"})):
+        return "CN17 ROSSO: in modo ombra la scelta non apre la scheda"
+    if not tace(lab.stop("0-17", SCELTE[0], extra_env={"ARTURO_CONTINUA": "0"})):
+        return "CN17 ROSSO: ARTURO_CONTINUA=0 non spegne la scelta"
     comando = "python3 ~/.config/herdr-app/mods/arturo/volta_scheda.py "
     for nome, strumento, zitto in (
             ("apri", {"name": "Bash", "input": {"command": comando + "apri canali.json"}}, True),
@@ -857,6 +861,7 @@ VELENI = [
     ({"CN17"}, "continua.py", '    return voci == 0 or voci >= PROPOSTE_MINIME\n', '    return True\n'),
     ({"CN17"}, "continua.py", '    return voci == 0 or voci >= PROPOSTE_MINIME\n', '    return voci >= PROPOSTE_MINIME\n'),
     ({"CN17"}, "continua.py", '[-FINESTRA_SCELTA:]', ''),
+    ({"CN17"}, "continua.py", '"ombra" and esito != "scelta":\n', '"ombra":\n'),
 ]
 
 
