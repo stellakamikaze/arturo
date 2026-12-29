@@ -90,7 +90,7 @@ for nome, env in (("iterm", {"TERM_PROGRAM": "iTerm.app"}), ("scelta", {"ARTURO_
                   ("tmux_app", {"TERM_PROGRAM": "tmux", "__CFBundleIdentifier": "com.googlecode.iterm2"}),
                   ("tmux_terminale", {"TERM_PROGRAM": "tmux", "__CFBundleIdentifier": "com.apple.Terminal"}),
                   ("tmux_forzato", {"TERM_PROGRAM": "tmux", "LC_TERMINAL": "iTerm2", "ARTURO_TERMINALE": "terminal"})):
-    for k in ("TERM_PROGRAM", "ARTURO_TERMINALE", "LC_TERMINAL", "__CFBundleIdentifier"):
+    for k in ("TERM_PROGRAM", "ARTURO_TERMINALE", "LC_TERMINAL", "__CFBundleIdentifier", "TMUX"):
         os.environ.pop(k, None)
     os.environ.update(env)
     argv, _ = sessione.comando("darwin", Path("/Users/x/Documents/ClaudeCode"), prompt)
