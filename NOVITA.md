@@ -26,6 +26,19 @@ nota meno.
 
 **Da sapere**: non devi fare niente. Abbiamo riprovato le regole principali con conversazioni vere: valgono ancora.
 
+## 2026-12-29 — In Volta le proposte di Arturo si aprono da sole nel pannello di lato
+
+**Cosa cambia**: a fine lavoro Arturo a volte ti chiede "dimmi quali vuoi", e le proposte stanno più su nella
+conversazione o in un documento. Ora, se le proposte sono almeno tre, le mette nel pannello di lato di Volta prima di
+fermarsi. Ogni riga ha il suo perché e la scelta che ti consiglia: scegli con un clic e mandi tutto insieme.
+
+**Il principio**: per scegliere bene devi vedere le proposte accanto alla domanda, non andarle a cercare.
+
+**A chi serve**: a chi lavora con Volta. Volta è una prova di chi mantiene Arturo: per ora non è disponibile per tutti.
+
+**Da sapere**: un sì o un no, e una scelta fra due cose, restano in chat. Il pannello non esegue niente: le tue scelte
+arrivano ad Arturo come un messaggio. Senza Volta non cambia nulla.
+
 ## 2026-12-29 — Una variabile con un nome corto non ferma più i tuoi script
 
 **Cosa cambia**: `nc` è un programma che manda dati in rete, e Arturo ti chiede conferma prima di usarlo. Ma `nc` può
