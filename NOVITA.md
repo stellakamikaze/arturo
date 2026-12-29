@@ -13,6 +13,18 @@ modo di lavorare.
 
 ---
 
+## 2026-12-29 — Il titolo della scheda compare anche se avvii Claude con la maiuscola
+
+**Cosa cambia**: su Mac puoi aprire Claude Code scrivendo `Claude` invece di `claude`. Prima, in quel caso, la scheda del
+terminale restava senza il nome del progetto. Ora il nome compare. Arturo riconosce quella sessione anche quando deve
+aggiornarsi, e aspetta che tu l'abbia chiusa (segnalazione n. 169).
+
+**Il principio**: due modi di scrivere lo stesso comando devono dare lo stesso risultato.
+
+**A chi serve**: a chi lavora su Mac con più schede aperte, una per progetto.
+
+**Da sapere**: l'app di Claude per il computer non conta come sessione aperta, quindi non ferma gli aggiornamenti.
+
 ## 2026-12-28 — Su Windows, se cade la rete, Arturo non resta più fermo all'apertura o alla chiusura
 
 **Cosa cambia**: `/inizio`, `/fine` e gli aggiornamenti scaricano dati da internet e hanno un tempo massimo. Prima, su
