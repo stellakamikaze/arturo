@@ -62,6 +62,19 @@ try:
 except Exception:
     def _nomi_sciolti(testo, nomi):
         return testo
+
+
+def _senza_variabili(cmd: str) -> str:
+    """Il comando coi nomi degli script python coperti: in `cat > x.py <<'EOF'` la riga
+    `print('nc tot', sum(nc.values()))` parla delle note di credito, non di nc verso l'host nc.values
+    (29/12/2026, #7985). Le regole sono in heredoc.py, nomi_coperti(). Se manca, il comando resta com'è."""
+    try:
+        spec = _iu.spec_from_file_location("heredoc", os.path.join(os.path.dirname(os.path.abspath(__file__)), "heredoc.py"))
+        hd = _iu.module_from_spec(spec)
+        spec.loader.exec_module(hd)
+        return hd.togli(cmd, lambda h: h.nomi_coperti())
+    except Exception:
+        return cmd
 PROGRAMMI_RETE = frozenset(("curl", "wget", "nc", "ncat", "netcat", "socat"))
 
 
@@ -524,6 +537,9 @@ def main() -> int:
         if not cmd.strip():
             return 0
 
+    # Il ramo A legge il comando intero, i canali grezzi quello coi nomi coperti: `nc` è anche una variabile.
+    grezzi = _senza_variabili(cmd) if "<<" in cmd else cmd
+    grezzi = _nomi_sciolti(grezzi, PROGRAMMI_RETE)
     # Per bash `cu''rl -F f=@x` è `curl -F f=@x`: il nome si legge nudo, gli argomenti restano scritti (#6202).
     cmd = _nomi_sciolti(cmd, PROGRAMMI_RETE)
 
@@ -556,12 +572,12 @@ def main() -> int:
             return _ask("dev-tcp", "Redirezione bash /dev/tcp verso un host esterno o che non si legge "
                         "(canale di esfiltrazione). Conferma solo se voluto.")
     # Una pipe verso nc/ncat/netcat/socat: i dati del comando prima escono dalla macchina.
-    for m in NC_PIPE.finditer(cmd):
+    for m in NC_PIPE.finditer(grezzi):
         if not _solo_fidati(_destinazioni_nc(m.group(1), m.group(2))):
             return _ask("pipe-rete", f"Pipe verso {m.group(1)}: i dati del comando prima vanno a un host esterno, o a "
                         "uno che non si legge. Conferma solo se l'invio è voluto.")
     # nc/ncat verso host esterno
-    m = NC_HOST.search(cmd)
+    m = NC_HOST.search(grezzi)
     if m and _external_host(m.group(2)):
         return _ask("nc-esterno", "nc/ncat verso un host esterno (canale di esfiltrazione). "
                     "Conferma solo se voluto.")

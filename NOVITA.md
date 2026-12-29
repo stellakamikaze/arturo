@@ -13,6 +13,20 @@ modo di lavorare.
 
 ---
 
+## 2026-12-29 — Una variabile con un nome corto non ferma più i tuoi script
+
+**Cosa cambia**: `nc` è un programma che manda dati in rete, e Arturo ti chiede conferma prima di usarlo. Ma `nc` può
+essere anche il nome che uno script Python dà alle note di credito. Se Arturo scriveva uno script così per i tuoi
+conti, compariva una domanda su un invio che non esisteva. Ora riconosce che lì è solo un nome, e lo script parte.
+
+**Il principio**: una domanda serve quando qualcosa sta per uscire dal computer. Se compare a caso, si impara a
+ignorarla.
+
+**A chi serve**: a chi fa fare ad Arturo conti e tabelle, per esempio con fatture e note di credito.
+
+**Da sapere**: un invio vero con `nc` verso un altro computer chiede ancora il tuo sì, anche se è scritto dentro uno
+script. Uno script che lancia altri programmi può ancora farti una domanda di troppo.
+
 ## 2026-12-29 — Senza un kit, Arturo parte subito dai tuoi file
 
 **Cosa cambia**: se chiedevi un lavoro da kit, per esempio confrontare fatture o fonti, e quel kit non era installato,
