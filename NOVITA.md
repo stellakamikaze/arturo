@@ -13,6 +13,19 @@ modo di lavorare.
 
 ---
 
+## 2026-12-29 — In Volta le liste che chiedi ad Arturo si aprono nel pannello di lato
+
+**Cosa cambia**: scrivi "dammi cinque idee per la newsletter" o "elencami i preventivi aperti", e la risposta ha almeno
+tre voci. Ora la lista si apre nel pannello di lato di Volta: ogni riga ha il suo perché, e la commenti una per una.
+Prima succedeva solo quando Arturo ti chiedeva "dimmi quali vuoi". Vale anche per una domanda come "quale preferisci?".
+
+**Il principio**: se chiedi una lista è per ragionarci sopra, e una riga alla volta è più facile che in un testo lungo.
+
+**A chi serve**: a chi lavora con Volta. Volta è una prova di chi mantiene Arturo: per ora non è disponibile per tutti.
+
+**Da sapere**: gli elenchi che non hai chiesto, come i passi fatti o i file toccati, restano in chat. Anche una scelta fra
+due cose. Il pannello non esegue niente: scelte e commenti arrivano ad Arturo come un messaggio.
+
 ## 2026-12-29 — Arturo consuma meno a ogni conversazione
 
 **Cosa cambia**: ogni volta che apri Claude Code, Arturo gli fa leggere le sue regole e l'elenco di ciò che sa fare. Quel
