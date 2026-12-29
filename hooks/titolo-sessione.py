@@ -23,6 +23,7 @@ Gira come hook asincrono su UserPromptSubmit e su Stop. Legge l'evento da stdin 
     Scrive "progetto" e "candidato": il primo verdetto vale subito, un cambio solo se il modello lo ripete
     al giro dopo, e "nessuno" non toglie mai un progetto. Vale anche sotto un nome scritto dalla persona.
     Lo legge volta_sonda.py, sopra un file scritto e la cartella, sotto /inizio e la scelta della persona.
+    Se il progetto l'ha scelto /inizio, la persona, Volta o il teletrasporto, si scrive quello, non il verdetto.
     ARTURO_TITOLI_PROGETTI=<file json> dà l'elenco (banchi). Portato dalla copia della config (#6717).
 Il file è a parte da quello della scheda (cache/scheda), che scheda-terminale.py riscrive per intero e
 toglie a fine sessione. Lo leggono la sonda di Volta (volta_sonda.py) e chi elenca le sessioni.
@@ -454,6 +455,10 @@ def main() -> int:
     if t or s:
         # vota sul progetto solo una risposta nel formato giusto
         progetto, candidato = accetta(nuovo, progetto_scelto(risposta, noti))
+        # un progetto scelto vince sul modello: a fine sessione la scheda sparisce e resta questo file, e una
+        # sessione di uf-fiscale finiva sotto un altro cliente (29/12/2026)
+        if scelto:
+            progetto = candidato = scelto
         if progetto:
             nuovo.update(progetto=progetto, candidato=candidato)
     scrivi(f, nuovo)
