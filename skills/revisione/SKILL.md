@@ -1,15 +1,12 @@
 ---
 name: revisione
 description: >-
-  Rilegge le sessioni di Claude Code della persona e propone cosa migliorare: lavori ripetuti senza
-  una skill, attriti che tornano, igiene e consolidamenti, ognuno con le prove. Le proposte scelte
-  partono verso chi mantiene Arturo solo dopo il sì sull'anteprima.
+  Rilegge le sessioni di Claude Code della persona e propone cosa migliorare, con le prove: lavori ripetuti
+  senza una skill, attriti che tornano, consolidamenti. Niente parte senza il suo sì.
 when_to_use: >-
-  Usa con /revisione (per chi mantiene Arturo rivede prima le segnalazioni ricevute), o quando la
-  persona chiede "rivedi come uso Arturo", "cosa posso migliorare",
-  "cosa non funziona nel mio modo di lavorare con te", "fai una revisione generale". Non per la review del
-  codice di un progetto (/code-review), non per controllare la config (/system-audit), non per mandare
-  un problema singolo (/segnala).
+  Usa con /revisione, o quando la persona chiede "rivedi come uso Arturo", "cosa posso migliorare", "cosa non
+  funziona nel mio modo di lavorare con te", "fai una revisione generale". Non per il codice di un progetto
+  (/code-review), la config (/system-audit) o un problema singolo (/segnala).
 argument-hint: "[giorni, di default 30]"
 ---
 
