@@ -13,6 +13,20 @@ modo di lavorare.
 
 ---
 
+## 2026-12-29 — Una sessione chiusa resta sotto il progetto che avevi scelto
+
+**Cosa cambia**: quando apri una sessione con `/inizio` e il nome di un progetto, Arturo la tiene sotto quel nome. A
+sessione chiusa però contava il progetto indovinato dal contenuto, e un lavoro sui conti poteva finire sotto un
+cliente che non c'entrava. Ora resta il progetto scelto da te.
+
+**Il principio**: una scelta tua vale più di un'ipotesi di Arturo, anche dopo la fine del lavoro.
+
+**A chi serve**: a chi segue più progetti e ritrova le sessioni di ieri nell'elenco di Volta. Volta è una prova di chi
+mantiene Arturo: per ora non è disponibile per tutti.
+
+**Da sapere**: se apri una sessione senza dire il progetto, Arturo lo deduce ancora dal contenuto. Le sessioni già
+chiuse non cambiano.
+
 ## 2026-12-29 — Arturo consuma meno a ogni conversazione
 
 **Cosa cambia**: ogni volta che apri Claude Code, Arturo gli fa leggere le sue regole e l'elenco di ciò che sa fare. Quel
