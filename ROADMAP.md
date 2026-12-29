@@ -1,6 +1,6 @@
 # La strada di Arturo
 
-Aggiornata il 2026-12-28
+Aggiornata il 2026-12-29
 
 Questa pagina dice su cosa lavora Arturo adesso, cosa viene dopo e cosa aspetta una decisione. La aggiorna chi mantiene Arturo, a ogni giro di lavoro. Le versioni uscite e le loro novità stanno in `NOVITA.md`. Ogni blocco ha il numero della versione con cui esce: oggi Arturo è alla 0.2, e la 1.0 sarà il rilascio pubblico. Ogni voce dice il suo strato: Protezione, Metodo, Memoria, Collegamenti, Scoperta e Orsa, oppure Ingresso e Misura, che servono a tutti (`docs/strati.md`).
 
@@ -263,6 +263,7 @@ Queste voci aspettano una scelta di chi mantiene Arturo. Il lavoro collegato par
 
 ## Uscito di recente
 
+- 29 dicembre 2026, versione 0.2.60: quando correggi Arturo, lui cerca lo stesso errore anche negli altri passi del lavoro e ti dice quali ha trovato. Prima di farti toccare un apparecchio legge la guida del produttore. Per cambiare le tue istruzioni ti chiede una volta sola. In Volta le proposte si aprono da sole nel pannello di lato, ognuna col suo perché.
 - 28 dicembre 2026, versione 0.2.59: due kit nuovi. "Installa il kit riunioni" per sapere che cosa si è deciso e chi fa che cosa, con la frase detta; "conti" per controllare le spese con le fatture e sapere quanto resta. Il kit ricerca apre le pagine prima di risponderti e ti dice quale numero non ha una fonte, e tutti i kit partono anche con una domanda a parole tue. Il messaggio di fine lavoro non ha più un tetto di righe. Su Windows, se cade la rete, Arturo va avanti.
 - 27 dicembre 2026, versione 0.2.58: quattro kit nuovi, da installare con una frase. "Installa il kit testi" per email, post e proposte con la tua voce; "ricerca" per rapporti e verifiche con le fonti ricontrollate; "seogeo" per farti trovare su Google e nelle risposte delle IA; "bandi" per contributi e gare, fino al controllo prima dell'invio. Il kit visivo prova la pagina anche da telefono prima di consegnartela.
 - 27 dicembre 2026, versione 0.2.57: Arturo si ricorda come correggi i tuoi testi e ti propone una regola solo quando una correzione si ripete. Per ripartire scrivi "riprendiamo", per chiudere "basta per oggi". Se tieni già le cose da fare in un tuo database o in un foglio, puoi chiedergli di usare quello, e puoi avere una copia privata su GitHub di memoria e riepiloghi.
