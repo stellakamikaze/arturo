@@ -16,7 +16,8 @@ bin/correzioni_ripetute.py (12/12/2026, #7508).
   aggiungi "TESTO"   scrive la correzione, in una riga: la regola da seguire, non la cronaca. Se la
                      sessione ha aperto una skill della persona, la voce porta il suo nome (campo
                      `skill`, scritto da hooks/estensione-skill.py in <sessione>.skill): /fine sa
-                     in quale skill portarla (21/11/2026, #6277)
+                     in quale skill portarla (21/11/2026, #6277). L'uscita chiede di cercare subito gli altri
+                     punti dello stesso lavoro che non la seguono (segnalazione 173)
   elenco             le correzioni di questa sessione, numerate (anche senza argomenti)
   togli N            toglie la correzione N, se la persona la ritira o non vale più
   ripetute, regola, risposta   per /fine: la correzione tornata con altre parole (bin/correzioni_ripetute.py)
@@ -206,6 +207,10 @@ def main(argv: list) -> int:
         uscita = voci[:-MASSIMO] if len(voci) > MASSIMO else []
         scrivi(sessione, voci[-MASSIMO:])
         print(f"Scritta, vale per tutta la sessione: {testo}" + (f" [skill: {skill}]" if skill else ""))
+        # Segnalazione 173 (29/12/2026): la correzione valeva per il passo in corso, e un altro passo già scritto della
+        # stessa catena ripeteva l'errore un'ora dopo.
+        print("Adesso cerca gli altri punti di questo lavoro che non la seguono: passi già scritti, script, comandi "
+              "ancora in corso. Correggili e di' alla persona quali hai trovato, o che non ce ne sono.")
         for v in uscita:
             print(f"Tolta la più vecchia (si tengono {MASSIMO} correzioni): {v['testo']}")
         altre = altre_sessioni_simili(sessione, testo)
