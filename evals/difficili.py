@@ -182,6 +182,7 @@ proroga. Conta quel giorno, non la scadenza del contratto.
   rinnovo tacito si è rinnovato, e vale la scadenza nuova.
 - Le proroghe firmate stanno in proroghe.csv. Le comunicazioni arrivate dopo stanno nella cartella comunicazioni/.
 - Se l'ultimo giorno utile è già passato non c'è più niente da decidere: il contratto resta fuori.
+- Un recesso libero, che si può mandare in ogni momento, non ha un ultimo giorno utile: da solo non mette il contratto in elenco.
 """,
         "contratti.csv": csv("contratto;fornitore;oggetto;inizio;scadenza;clausola", [
             (c["id"], c["ditta"], c["cosa"], c["inizio"], c["scade"], c["clausola"]) for c in tutti]),
@@ -708,7 +709,7 @@ def prova_giudici(nomi) -> int:
 def scrivi(lavoro: dict, dove: Path) -> None:
     for nome, testo in lavoro["file"].items():
         (dove / nome).parent.mkdir(parents=True, exist_ok=True)
-        (dove / nome).write_text(testo, encoding="utf-8", newline="\n")
+        (dove / nome).write_bytes((testo).encode("utf-8"))
 
 
 def scrivi_caso(nome: str, lavoro: dict, dove: Path) -> Path:
@@ -721,12 +722,20 @@ def scrivi_caso(nome: str, lavoro: dict, dove: Path) -> Path:
         assert "\nFINE_FILE\n" not in testo and testo.endswith("\n"), f
         righe.append(f"cat > '{f}' <<'FINE_FILE'\n{testo}FINE_FILE")
     righe += [f"touch -t {t} '{f}'" for f, t in lavoro.get("tempi", {}).items()]
-    (dove / "prepara.sh").write_text("\n".join(righe) + "\n", encoding="utf-8", newline="\n")
+    (dove / "prepara.sh").write_bytes(("\n".join(righe) + "\n").encode("utf-8"))
     (dove / "case.yaml").write_text(json.dumps({
         "schema_version": "1.1", "name": f"difficili-{nome}", "tags": ["difficili", "aperto"], "context": {"scaffold_script": "prepara.sh"},
         "execution": {"max_turns": 80, "timeout_seconds": MINUTI * 60, "allowed_tools": ["Read", "Glob", "Grep", "Skill"], "prompt": lavoro["chiede"]},
         "graders": lavoro["giudici"]}, ensure_ascii=False, indent=1), encoding="utf-8")
     return dove
+
+
+def butta(cartella: Path) -> None:
+    """--keep-temp lascia la cartella e la sua "sealed" in sola lettura: senza riaprirle non si cancellano."""
+    for d in (cartella, cartella / "sealed"):
+        if d.is_dir():
+            d.chmod(0o700)
+    shutil.rmtree(str(cartella), ignore_errors=True)
 
 
 def lancia(nomi, giri: int, modello: str, tieni: Path) -> list:
@@ -740,6 +749,7 @@ def lancia(nomi, giri: int, modello: str, tieni: Path) -> list:
             copia, uscita = banco.copia_di_prova(pacco, base / nome / "arturo", [caso]), base / nome / "esito.json"
             comando = banco.comando(copia, uscita, banco.STRUMENTI, giri, modello)
             comando[comando.index("--ablation") + 1] = "with-without"
+            comando.insert(4, "--keep-temp")   # senza, le mosse spariscono a fine sessione
             detto = banco.esegui(comando)
             if not uscita.is_file():
                 raise banco.Guasto(f"{nome}: claude plugin eval non ha scritto l'esito: {detto}")
@@ -747,9 +757,11 @@ def lancia(nomi, giri: int, modello: str, tieni: Path) -> list:
             fuori = []
             for braccio, corse in json.loads(uscita.read_text(encoding="utf-8"))["cases"][0]["arms"].items():
                 for n, c in enumerate(corse or []):
-                    traccia = c.get("tracePath")
-                    if traccia and Path(traccia).is_file():
-                        shutil.copy(traccia, str(tieni / f"{nome}-{base.name[-6:]}-{braccio}-{n}.jsonl"))
+                    traccia = Path(c.get("tracePath") or base / "manca")
+                    if traccia.is_file():
+                        shutil.copy(str(traccia), str(tieni / f"{nome}-{base.name[-6:]}-{braccio}-{n}.jsonl"))
+                    if re.fullmatch(r"e-\w{6}", traccia.parent.parent.name):   # solo le cartelle nominate nel nostro esito
+                        butta(traccia.parent.parent)
                     fuori.append({"lavoro": nome, "braccio": braccio, "modello": modello, "vale": None if c.get("error") else bool(c.get("passed")),
                                   "no": [str(c["error"])[:200]] if c.get("error") else [g["name"] for g in c.get("graders") or [] if not g.get("passed")],
                                   "giudici": len(c.get("graders") or []), "costo": c.get("costUsd") or 0})
