@@ -17,8 +17,8 @@ TP06 il README installa il plugin (D2, passo 5b): la sezione Installazione dà i
      il clone in ~/.claude, il blocco B= né il remote da rinominare.
 TP07 chi usa più computer ha i suoi passi: docs/migrazione.md ha la sezione "Con più computer" col pull e lo script
      d'installazione, e i due messaggi di bin/migra.py rimandano lì invece di "si fa a mano".
-TP08 lo spegnimento della copia ha una data in ROADMAP: la voce del passaggio la dice, e "Da decidere" la porta
-     col task che la conferma (#5270).
+TP08 lo spegnimento della copia ha una data decisa in ROADMAP: la voce del passaggio la dice come decisa, e
+     "Da decidere" non la porta più (#5270, data confermata il 13/12/2026).
 TP17 (revisione del 4/12/2026, apertura pubblica) ogni comando `arturo <nome>` citato nel README esiste in
      bin/arturo. Dove ci sono i moduli di bin/, anche la seconda parola (`arturo telemetria spegni`) esiste nel codice.
 TP18 il primo arrivo: il README ha "In breve" prima delle promesse, con un rimando a ognuna delle sezioni
@@ -174,9 +174,9 @@ def test_tp08(repo: Path) -> None:
     data = re.search(r"\b\d{1,2} (gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|"
                      r"novembre|dicembre) 20\d\d\b", voce)
     assert data and "spegnimento della copia" in voce, "TP08 la voce del passaggio non dà la data di spegnimento della copia"
+    assert "Data decisa" in voce and "è una proposta" not in voce, "TP08 la voce del passaggio dà la data come proposta"
     decidere = sezione(roadmap, "Da decidere")
-    riga = next((r for r in decidere.splitlines() if data.group(0) in r), "")
-    assert "#5270" in riga, "TP08 Da decidere non porta la data di spegnimento col task che la conferma"
+    assert data.group(0) not in decidere and "#5270" not in decidere, "TP08 Da decidere porta ancora la data già decisa"
 
 
 def ancora(titolo: str) -> str:
@@ -374,7 +374,8 @@ VELENI = (
     ("TP06", [("README.md", "claude plugin install arturo@arturo", "git clone https://github.com/stellakamikaze/arturo.git")],
      "installa"),
     ("TP07", [("bin/migra.py", "docs/migrazione.md, sezione Con più computer", "si fa a mano")], "più computer"),
-    ("TP08", [("ROADMAP.md", "<!-- task: #5270 -->", "")], "Da decidere"),
+    ("TP08", [("ROADMAP.md", "- Quando far partire il passaggio", "- Se spegnere la copia il 31 gennaio 2027.\n"
+               "- Quando far partire il passaggio")], "Da decidere"),
     ("TP09", [("README.md", INSTALLA_GITHUB, "https://" + INSTALLA_SITO)], "da GitHub"),
     ("TP10", [("docs/migrazione.md", "4 se il computer non sa verificare la firma", "o 3 per il catalogo")], "uscite"),
     ("TP11", [("README.md", "lancia `arturo impostazioni togli`", "togli i permessi a mano")], "togliere"),

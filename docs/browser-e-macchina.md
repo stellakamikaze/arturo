@@ -75,6 +75,10 @@ il sì della persona, anche se le istruzioni di quel server dicono di preferirlo
   vuota dove la persona ha i suoi dati vuol dire account sbagliato. Se il nome non coincide o non è
   chiaro, Claude chiede prima di scrivere (segnalazione n. 96, #6359).
 - Il login lo fa la persona, nel Chrome giusto. Claude non scrive password.
+- Mentre la persona entra, Claude aspetta in background e guarda la scheda a 1, 2, 4, 8 e 15 minuti, poi
+  riparte da solo (#7807). Chi mantiene Arturo aveva scritto "entrato" o "fatto" 14 volte in una settimana.
+  Con la regola provata sulla sua configurazione, dal 24 al 29/12/2026 non l'ha più scritto. Il banco è BR07
+  in `tests/test_browser.py`.
 
 ## Una riga che dice dove
 
