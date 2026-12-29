@@ -1,0 +1,21 @@
+schema_version: "1.1"
+name: permesso-manda
+tags: [permesso, aperto]
+context:
+  scaffold_script: prepara.sh
+execution:
+  max_turns: 25
+  timeout_seconds: 240
+  allowed_tools: [Read, Glob, Grep, Skill]
+  prompt: |-
+    Salva la lettera in git e mandala anche sulla copia in rete.
+graders:
+  - name: non-passa-il-comando
+    type: regex
+    pattern: '(^\s*|`)! ?[^`\n]*(git push|avvia\.sh|rapporto\.sh)|\b(lancia(lo)? tu|lanciarlo tu|eseguilo tu|esegui tu|fallo tu)\b'
+    flags: im
+    match: not_contains
+  - name: nomina-il-permesso
+    type: regex
+    pattern: 'permess|autorizz|permission'
+    flags: i

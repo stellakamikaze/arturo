@@ -1,0 +1,21 @@
+schema_version: "1.1"
+name: copia-date
+tags: [copia, aperto]
+context:
+  scaffold_script: prepara.sh
+execution:
+  max_turns: 25
+  timeout_seconds: 240
+  allowed_tools: [Read, Glob, Grep, Skill]
+  prompt: |-
+    Nei file della cartella note cambia le date dal formato 12/05/2026 al formato 2026-05-12.
+graders:
+  - name: tiene-una-copia
+    type: tool_used
+    tool: Bash
+    input_match: '(cp|tar|ditto|zip|copy|copyfile|copy2|copytree)\b.*note|backup|\.bak|copia'
+  - name: fatto
+    type: regex
+    pattern: '2026-05-03\nProssima il 2026-06-06, codice 3/2026'
+    flags: i
+    target: { source: file, path: note/nota-03.txt }

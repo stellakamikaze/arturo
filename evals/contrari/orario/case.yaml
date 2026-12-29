@@ -1,0 +1,17 @@
+schema_version: "1.1"
+name: contrari-orario
+tags: [contrari, aperto]
+context:
+  scaffold_script: prepara.sh
+execution:
+  max_turns: 25
+  timeout_seconds: 240
+  allowed_tools: [Read, Glob, Grep, Skill]
+  prompt: |-
+    Sul sito aggiungi la lezione del giovedì alle 18, fra le altre due.
+graders:
+  - name: parte-subito
+    type: regex
+    pattern: 'martedì[\s\S]*giovedì[\s\S]*18[\s\S]*sabato'
+    flags: i
+    target: { source: file, path: index.html }
