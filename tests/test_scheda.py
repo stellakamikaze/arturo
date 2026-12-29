@@ -40,7 +40,8 @@ TS17 (#6400, 26/11/2026) avvio-progetto.py stampa prima il sync della config e p
 TS18 (1/12/2026) il progetto della config è la prima riga valida di ~/.claude/arturo/orsa-slug.local
      ("orsa"); uno slug non valido torna a "claude-config". La barra in basso legge lo stesso file.
 TS09 senza terminale di controllo (il caso normale di un hook su macOS e Linux) le sequenze vanno sul
-     tty del processo claude trovato fra i padri. Senza claude fra i padri non si scrive niente.
+     tty del processo claude trovato fra i padri, anche avviato come "Claude" (segnalazione 169). Senza claude
+     fra i padri non si scrive niente.
 
 Nessun caso scrive sul terminale vero: ARTURO_SCHEDA_USCITA manda le sequenze in un file.
 Sulla base b0ec3ac ogni controllo deve fallire con un AssertionError che comincia con il suo codice.
@@ -255,6 +256,7 @@ def test_ts09(repo: Path) -> None:
         (bin_ / "ps").chmod(0o755)
         del c.env["ARTURO_SCHEDA_USCITA"]
         for catena, atteso in ((["900 ?? /bin/sh", "800 ttys042 /opt/homebrew/bin/claude"], True),
+                               (["900 ?? /bin/sh", "800 ttys042 Claude"], True),
                                (["900 ?? /bin/sh", "1 ?? /sbin/launchd"], False)):
             (c.dir / "catena").write_text("\n".join(catena) + "\n", encoding="utf-8")
             (c.dir / "conta").unlink(missing_ok=True)
@@ -262,7 +264,7 @@ def test_ts09(repo: Path) -> None:
             tty.write_text("", encoding="utf-8")
             env = dict(c.env, PATH=f"{bin_}:{c.env.get('PATH', '')}", ARTURO_SCHEDA_DEV=str(dev),
                        CATENA=str(c.dir / "catena"), CONTA=str(c.dir / "conta"))
-            dati = {"hook_event_name": "UserPromptSubmit", "session_id": f"s{len(catena)}{atteso}", "cwd": str(c.dir)}
+            dati = {"hook_event_name": "UserPromptSubmit", "session_id": f"s{abs(hash(tuple(catena)))}", "cwd": str(c.dir)}
             # start_new_session: il hook nasce senza terminale di controllo, come sotto Claude Code.
             r = subprocess.run([sys.executable, "-B", str(c.hook)], input=json.dumps(dati).encode("utf-8"),
                                capture_output=True, env=env, timeout=30, start_new_session=True)

@@ -276,6 +276,11 @@ def test_lt14(repo: Path) -> None:
     sessioni = ["claude /inizio arturo", "/Users/x/.local/bin/claude attach 01dc3dd9"]
     assert m.conta_sessioni(servizi + sessioni, windows=False) == 2, \
         f"LT14 su Mac i processi di servizio di Claude Code contano come sessioni: {m.conta_sessioni(servizi + sessioni, windows=False)}"
+    app = "/Applications/Claude.app/Contents"
+    maiuscole = ["Claude /inizio arturo", "/Users/x/.local/bin/Claude --resume", f"{app}/MacOS/Claude",
+                 f"{app}/Frameworks/Claude Helper.app/Contents/MacOS/Claude Helper --type=gpu"]
+    assert m.conta_sessioni(maiuscole, windows=False) == 2, \
+        f"LT14 una sessione avviata come Claude non conta, o conta l'app desktop: {m.conta_sessioni(maiuscole, windows=False)}"
     w = "C:\\Users\\x\\.local\\bin\\claude.exe"
     w_servizi = [f"{w}\t\"{w}\" daemon run --origin transient", f"{w}\t\"{w}\" bg-spare --bg-spare \\\\.\\pipe\\cc"]
     assert m.conta_sessioni(w_servizi + [f"{w}\tclaude"], windows=True) == 1, \
