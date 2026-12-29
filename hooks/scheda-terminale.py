@@ -414,7 +414,9 @@ def tty_di_claude() -> str:
         if len(parti) < 3:
             return ""
         padre, tty, nome = parti
-        if Path(nome.strip()).name == "claude" and re.fullmatch(r"(ttys?|pts/)\w+", tty):
+        # Senza maiuscole: su macOS "Claude" apre lo stesso programma (segnalazione 169, 29/12/2026). L'app desktop
+        # si chiama "Claude" anche lei, ma non ha un tty.
+        if Path(nome.strip()).name.lower() == "claude" and re.fullmatch(r"(ttys?|pts/)\w+", tty):
             return str(Path(os.environ.get("ARTURO_SCHEDA_DEV") or "/dev") / tty)
         if not padre.isdigit() or int(padre) <= 1:
             return ""

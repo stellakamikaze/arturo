@@ -74,14 +74,14 @@ Cosa di questa sessione serve fra tre mesi e può ripresentarsi? Anche le CORREZ
 Una chiamata per voce, senza heredoc, e nel testo niente `"`, `$` o apici rovesciati.
 - **Vale per questo progetto**: la scheda, che `/inizio` rilegge ovunque. Senza chiedere, solo i fatti che
   le NOTE DI CLAUDE CODE non hanno: `python3 "$ARTURO_CODICE/bin/arturo" memoria scheda <slug> --cosa "<cos'è, solo la prima volta>"
-  --cartella "<cartella>" --decisione "<scelta chiusa>" --errore "NON fare X: causa Y"`. Una trappola va anche nel suo
-  `CLAUDE.md`, se c'è, prima del commit.
+  --cartella "<cartella>" --decisione "<scelta chiusa>" --errore "NON fare X: causa Y"`. Se a chiudere è la persona,
+  una trappola va anche nel suo `CLAUDE.md`, se c'è, con un Edit solo prima del commit.
 - **Vale per ogni progetto**: una nota. Prima `arturo memoria cerca "parole"`: se c'è, aggiorna quella. Poi `python3
   "$ARTURO_CODICE/bin/arturo" memoria nota --tipo user|feedback|project|reference --nome <nome-coi-trattini> --descrizione "<una riga>"
   --testo "<il fatto, con **Why:** e **How to apply:** se è un feedback>"`. La salvi senza chiedere.
 - **Vale per una skill della persona**: la correzione, anche quella con `[skill: <nome>]`, nata mentre quella skill era in uso,
   va in `~/.claude/skills/<nome>/` e non in memoria. Mostra la riga e scrivila dopo il sì. Una skill di Arturo non si tocca: `/segnala`.
-- **Vale in ogni sessione**: una riga nel `CLAUDE.md` personale, l'unica che chiede il sì (`$ARTURO_CODICE/shared/fine-opzionali.md`).
+- **Vale in ogni sessione**: una riga nel `CLAUDE.md` personale (`$ARTURO_CODICE/shared/fine-opzionali.md`).
 
 Exit 4: memoria spenta, non chiedi. 5: un segreto, riscrivi senza. 6: la nota c'è già. Exit 7: la voce di un'altra persona, non si salva.
 Mai todo, password, dati sensibili (salute, politica, religione, terzi), né come scrive la persona (skill `humanizer`).
@@ -110,4 +110,4 @@ dimmi ritirala".
 Se hai scritto memoria segue **Memoria applicata**, una frase per voce. Poi ciò che la chiamata ha detto di mettere, e il blocco
 di una proposta (`SCOPERTA`, `REGOLA`, igiene con coppie da unire: le unisci dopo un sì), uno solo. Con le note ricordate la
 riga finale è "scrivimi **togli N** per toglierne una": al "togli N" lanci `arturo memoria togli N` e di nuovo la FASE 5. Le righe
-in attesa del `CLAUDE.md` personale, anche di handoff vecchi, chiudono con "scrivimi **salva** per scriverle".
+del `CLAUDE.md` personale ancora in attesa chiudono con "scrivimi **salva** per scriverle".

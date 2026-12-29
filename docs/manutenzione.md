@@ -67,6 +67,21 @@ verde, chi mantiene Arturo firma un tag `server-<versione>` con la chiave dei ri
 migrazioni e fa il deploy. Prima pubblicava la punta di `dev`: chi aveva un token di GitHub metteva il suo codice sul server in
 15 minuti. È un tag a parte perché il rilascio vuole il server già in linea.
 
+**Le regole del metodo si provano con sessioni vere** (dal 29/12/2026, `evals/banco.py`). I banchi qui sotto provano il
+codice. Se una regola di `shared/metodo.md` cambia davvero il lavoro di Claude lo dice solo questo, che apre sessioni su
+lavori finti. Si lancia a mano prima di un rilascio che tocca metodo, skill o kit: consuma quota, circa 80 sessioni in 6
+minuti. `python3 evals/banco.py` esce 1 se una regola non tiene. `--togli REGOLA` prova il metodo senza quella regola e
+deve uscire 1: se esce 0, quei lavori non la misurano, o la regola non serve più. `--tabella` fa con e senza per tutte.
+I lavori col tag `chiuso` si guardano solo alla fine (`--chiusi`): se uno serve a correggere un testo passa fra gli
+aperti, e se ne scrive uno nuovo. Una riga del metodo riscritta va aggiornata anche in `evals/regole.json`, o
+`tests/test_evals.py` è rosso. Nel gate gira solo quello, che non apre sessioni.
+
+**I lavori difficili dicono se resta qualcosa da migliorare** (dal 29/12/2026, `evals/difficili.py`). Cinque lavori lunghi
+con materiali inventati, con e senza Arturo: scadenzario, consuntivo, fonti che si copiano, progetto ripreso, dossier.
+`--giri 1 --esiti FILE` aggiunge un giro di dieci sessioni, `--tabella --esiti FILE` li conta. `--prova` controlla i
+giudici con risposte giuste e sbagliate, senza sessioni: si lancia dopo ogni modifica ai materiali. Un "no" si crede
+solo dopo aver letto le mosse della sessione, che restano accanto al file degli esiti.
+
 **Mentre si lavora** (dal 16/12/2026). Sul proprio computer si lancia solo il banco del componente toccato
 (`python3 tests/test_<cosa>.py --repo .`, e `--avvelena` se cambia il banco). Il giro `--toccati` lo fa la CI al push su
 `dev`, sui tre sistemi: rifarlo prima in locale costa fino a 20 minuti, e il lucchetto ferma le altre sessioni dello

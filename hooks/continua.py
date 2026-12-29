@@ -21,6 +21,12 @@ persona, il via chiesto per un lavoro di Claude, un controllo promesso a un'ora 
 turno. Ognuna dà un block col suo motivo una volta sola: col secondo Stop (stop_hook_active) tace, perché un hook
 Stop che blocca ogni turno chiude la sessione in un giro infinito (errore-comune-impeccable-stop-hook-blocca-turni).
 
+La scelta fra proposte (#7987, 29/12/2026, scelta()) è la quarta forma, solo per chi usa Volta: la chiusura chiede di
+scegliere fra almeno tre proposte e nel turno nessuno le ha messe nel pannello laterale. Il block fa scrivere la scheda
+a Claude, che conosce le proposte: nel caso di partenza stavano solo in un documento. La regola scritta
+(shared/scelta-elenco.md) c'era già e la sessione non l'aveva seguita. Agisce anche con ARTURO_CONTINUA=ombra: l'ombra
+misura le altre forme, che fermavano spesso a torto; questa è misurata sui transcript e la persona l'ha chiesta.
+
 Le deleghe (#7535, 14/12/2026, delega()): un comando da lanciare, l'apertura o la chiusura di una sessione, l'unione di
 una PR lasciati alla persona senza un motivo. Per ora si misurano e basta: una riga "ombra-delega-<forma>" nel registro,
 mai un block, qualunque sia ARTURO_CONTINUA (con 0 l'hook è spento). Un permesso negato nel turno, un blocco nominato
@@ -50,10 +56,10 @@ Monitor) manda "working": prima Volta diceva "Aspetta un comando" mentre la shel
 Dopo, se il turno finisce, guarda le guardie della persona sulla risposta (#7526, guardie_persona()), anche con
 ARTURO_CONTINUA=0.
 
-Si spegne con ARTURO_CONTINUA=0. Con ARTURO_CONTINUA=ombra non blocca, ma scrive nel registro "ombra-<esito>"
+Si spegne con ARTURO_CONTINUA=0. Con ARTURO_CONTINUA=ombra blocca solo la scelta, e per il resto scrive nel registro "ombra-<esito>"
 per ogni turno che avrebbe fatto continuare: misura se l'hook serve (snellimento, 9/12/2026). Non gira dentro
 la chiamata al modello di titolo-sessione.py (ARTURO_TITOLO_FIGLIO), dove tace anche verso Herdr. Ogni errore: exit 0 in silenzio. Solo libreria standard,
-Python 3.8+. Banco: tests/test_continua.py (CN01-CN14).
+Python 3.8+. Banco: tests/test_continua.py (CN01-CN17).
 """
 from __future__ import annotations
 
@@ -148,6 +154,30 @@ RINVIO_MIO = [
                + RINVIO_ORA.pattern, re.I),
 ]
 ARMA = {"Monitor", "ScheduleWakeup", "CronCreate", "RemoteTrigger"}
+
+# La scelta fra proposte (#7987, 29/12/2026). Misura sui transcript dal 7 al 29/12: 66 chiusure su 4317, circa tre al
+# giorno, quasi tutte scelte vere. "Sì a tutto" da solo non basta: prende i sì o no doppi ("sì a tutti e due"), 129 scatti.
+VOLTA_SCHEDA = Path(os.path.expanduser("~")) / ".config" / "herdr-app" / "mods" / "arturo" / "volta_scheda.py"
+GUIDA_SCELTA = Path(os.path.realpath(__file__)).parent.parent / "shared" / "scelta-elenco.md"
+FINESTRA_SCELTA = 350   # la domanda con le risposte in grassetto è più lunga di FINESTRA
+PROPOSTE_MINIME = 3
+MOTIVO_SCELTA = (f"La chiusura chiede di scegliere fra più proposte, ma il pannello laterale di Volta non le mostra. Aprilo ora: "
+                 f"leggi {GUIDA_SCELTA}, scrivi una riga per proposta col suo perché e la scelta che consigli, poi lancia "
+                 "volta_scheda.py apri. Dopo richiudi con la stessa domanda in breve. Se le proposte sono meno di tre, o il "
+                 "pannello mostra già proprio queste, chiudi com'era.")
+SCELTA = [
+    re.compile(r"\b(?:dimmi|scrivimi|indicami|indica)\W+(?:solo\s+)?(?:quali|quelle\s+che|quelli\s+che)\b", re.I),
+    re.compile(r"\b(?:rispondi(?:mi)?|scrivi(?:mi)?|scegli|oppure|qui)\b[^\n?]{0,60}?\bi\s+numeri\b", re.I),
+    re.compile(r"\bs[iì]\s+tranne\b", re.I),
+    re.compile(r"\bquali\b[^\n?]{0,90}?\b(?:vuoi|preferisci|scegli|approvi|tieni|tengo|teniamo|faccio|facciamo|metto|tolgo|togli"
+               r"|scarto|mando|pubblico|applico|apro|chiudo|costruisco|ti\s+(?:interessano|piacciono|convincono|servono))\b"
+               r"[^\n?]{0,90}\?", re.I),
+]
+# Un ritocco su un lavoro già fatto non è una scelta: "dimmi quali cambiare".
+RITOCCO = re.compile(r"\bquali\s+(?:\w+\s+)?(?:da\s+)?(?:cambiare|correggere|non\s+ti)\b"
+                     r"|\bi\s+numeri\s+da\s+(?:cambiare|correggere)\b", re.I)
+# Una voce d'elenco o una riga di tabella, non la riga dei trattini.
+VOCE = re.compile(r"^\s*(?:[-*•]|\*{0,2}\d+[.)]|\|(?!\s*:?-))\s*\S", re.M)
 
 # Un passo di Claude lasciato alla persona (#7535, 14/12/2026). Sui transcript del 26/11-14/12 le deleghe evitabili ("fallo
 # tu, sempre") stavano accanto a quelle giuste: il comando con `!` dopo un blocco del classificatore, che il metodo
@@ -330,8 +360,30 @@ def armato_nel_turno(strumenti: list) -> bool:
     return any(nome in ARMA or (nome == "Bash" and inp.get("run_in_background")) for nome, inp in strumenti)
 
 
+def proposte_nel_turno(strumenti: list) -> bool:
+    """Vero se nel turno le proposte sono già davanti alla persona: una scheda aperta, o un menu. `nomi` e `chiudi` di
+    volta_scheda.py non aprono niente."""
+    return any(nome == "AskUserQuestion" or ("volta_scheda" in str(inp.get("command"))
+                                             and re.search(r"\bapri\b", str(inp.get("command")))) for nome, inp in strumenti)
+
+
+def scelta(testo: str, strumenti: list) -> bool:
+    """Vero se la chiusura chiede di scegliere fra almeno tre proposte che il pannello di Volta non mostra (#7987).
+    Senza nemmeno una voce nel testo le proposte stanno altrove, di solito in un documento."""
+    if not VOLTA_SCHEDA.is_file() or os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").startswith("sdk-"):
+        return False
+    if proposte_nel_turno(strumenti):
+        return False
+    tutto = str(testo or "")
+    fine = tutto[-FINESTRA_SCELTA:].replace("*", "")
+    if not any(r.search(fine) for r in SCELTA) or RITOCCO.search(fine):
+        return False
+    voci = len(VOCE.findall(tutto))
+    return voci == 0 or voci >= PROPOSTE_MINIME
+
+
 def chiusura(testo: str, strumenti: list, frenato: bool = False) -> str:
-    """Il difetto della chiusura del turno (#6403): 'passato', 'via', 'rinvio', oppure 'niente'."""
+    """Il difetto della chiusura del turno (#6403): 'passato', 'via', 'rinvio', 'scelta', oppure 'niente'."""
     fine = str(testo or "")[-FINESTRA:]
     passati = [r for r in PASSATO if r.search(fine)]
     if passati == [PASSATO[3]] and RISPOSTA_SUA.search(fine):
@@ -344,6 +396,8 @@ def chiusura(testo: str, strumenti: list, frenato: bool = False) -> str:
     promessa = any(r.search(fine) for r in RINVIO_MIO) or (passo_mio(fine) and RINVIO_ORA.search(righe_del_passo(fine)))
     if promessa and not armato_nel_turno(strumenti):
         return "rinvio"
+    if scelta(testo, strumenti):
+        return "scelta"
     return "niente"
 
 
@@ -531,10 +585,11 @@ def passo_di_claude(dati: dict) -> bool:
             if forma != "niente" and not negato_nel_turno(str(dati.get("transcript_path") or "")):
                 registra("ombra-delega-" + forma, sessione, 0, attivo)
             return False
-        esito, motivo = difetto, {"passato": MOTIVO_PASSATO, "via": MOTIVO_VIA, "rinvio": MOTIVO_RINVIO}[difetto]
+        esito, motivo = difetto, {"passato": MOTIVO_PASSATO, "via": MOTIVO_VIA, "rinvio": MOTIVO_RINVIO,
+                                   "scelta": MOTIVO_SCELTA}[difetto]
     if esito != "passato" and (chiusa_con_fine(str(dati.get("transcript_path") or ""), strumenti) or lavoro_vivo()):
         return False
-    if os.environ.get("ARTURO_CONTINUA") == "ombra":
+    if os.environ.get("ARTURO_CONTINUA") == "ombra" and esito != "scelta":
         # Prova di una settimana (snellimento, fase 5, 9/12/2026): niente block, il registro conta i casi.
         registra("ombra-" + esito, sessione, 0, attivo)
         return False

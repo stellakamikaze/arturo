@@ -71,7 +71,11 @@ ls -la ~/.claude/CLAUDE.md 2>/dev/null && echo "ESISTE già" || echo "non esiste
 - **Senza ritratto**, fai la breve intervista di `$ARTURO_CODICE/shared/setup-claude-md.md`, poi la stessa bozza.
 - Se il `CLAUDE.md` esiste già, proponi solo le aggiunte, come diff.
 
-Scrivi `~/.claude/CLAUDE.md` solo dopo "ok". La cartella dei progetti e il nome per Git vengono dal primo tempo:
+Scrivi `~/.claude/CLAUDE.md` solo dopo "ok", in una modifica sola e mai dalla shell: Write se il file non c'è; se c'è, un
+Edit solo, che va dalla prima all'ultima riga da cambiare. Ogni modifica apre una finestra di conferma: di' prima alla
+persona che ne vedrà una, con lo stesso testo appena approvato.
+
+La cartella dei progetti e il nome per Git vengono dal primo tempo:
 se il ritratto indica un'altra cartella, proponila coi passi della FASE 3 di `/setup`. Se la persona rifiuta la bozza o
 salta la FASE 5 e la cartella o il nome per Git mancano ancora, chiedili a parte, ognuno col suo sì, e impostali.
 

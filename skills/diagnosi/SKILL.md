@@ -153,7 +153,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/bin/arturo" diagnosi percorsi "<progetto>"; echo 
 
 Ogni riga `MANCA:` è un file che l'ultimo handoff o il `CLAUDE.md` danno per esistente, e non c'è
 più. Per ognuno chiedi alla persona se l'ha spostato, rinominato o cancellato. Se l'ha
-spostato, cerca il file col suo nome e proponi di correggere la riga del `CLAUDE.md`. Un
+spostato, cerca il file col suo nome e tieni da parte la riga giusta: il `CLAUDE.md` si corregge una
+volta sola, alla fine della Parte 4. Un
 handoff vecchio non si riscrive: la correzione va nel prossimo.
 
 ---
@@ -176,8 +177,9 @@ Per ogni file lo script propone un destino, con le stesse regole di `/fine`:
 - **scarto**: un file temporaneo. Lo nomini e basta: non si cancella.
 
 Mostra la tabella, poi chiedi: **tutto come proposto**, i numeri da cambiare, oppure **niente**.
-Sposta con `mv` solo dopo il sì, e aggiorna la sezione "Materiali" del `CLAUDE.md` per ogni
-file che non entra nel repo.
+Sposta con `mv` solo dopo il sì. Poi aggiorna la sezione "Materiali" del `CLAUDE.md` con un Edit solo, mai
+dalla shell: i file che non entrano nel repo e le righe da correggere della Parte 3, anche se qui la risposta è
+**niente**. La finestra di conferma mostra le righe ed è il sì: non chiederlo prima in chat.
 
 ---
 
@@ -206,8 +208,8 @@ test che riproduce il bug.
   serve un'altra strategia, non un quarto tentativo. Chiedi alla persona.
 - **Correzione minima**: solo quella, niente miglioramenti a lato.
 - **Commit selettivo**: `git add` dei soli file toccati, messaggio `fix:` con la causa in una riga.
-- Per un errore che può tornare, proponi una riga in `## Errori Comuni` del `CLAUDE.md` del
-  progetto ("NON fare X — causa Y").
+- Per un errore che può tornare, aggiungi con un Edit una riga in `## Errori Comuni` del `CLAUDE.md` del
+  progetto ("NON fare X — causa Y"). Anche qui il sì è la finestra di conferma.
 
 ---
 

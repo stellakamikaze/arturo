@@ -13,6 +13,121 @@ modo di lavorare.
 
 ---
 
+## 2026-12-29 — In Volta le proposte di Arturo si aprono da sole nel pannello di lato
+
+**Cosa cambia**: a fine lavoro Arturo a volte ti chiede "dimmi quali vuoi", e le proposte stanno più su nella
+conversazione o in un documento. Ora, se le proposte sono almeno tre, le mette nel pannello di lato di Volta prima di
+fermarsi. Ogni riga ha il suo perché e la scelta che ti consiglia: scegli con un clic e mandi tutto insieme.
+
+**Il principio**: per scegliere bene devi vedere le proposte accanto alla domanda, non andarle a cercare.
+
+**A chi serve**: a chi lavora con Volta. Volta è una prova di chi mantiene Arturo: per ora non è disponibile per tutti.
+
+**Da sapere**: un sì o un no, e una scelta fra due cose, restano in chat. Il pannello non esegue niente: le tue scelte
+arrivano ad Arturo come un messaggio. Senza Volta non cambia nulla.
+
+## 2026-12-29 — Una variabile con un nome corto non ferma più i tuoi script
+
+**Cosa cambia**: `nc` è un programma che manda dati in rete, e Arturo ti chiede conferma prima di usarlo. Ma `nc` può
+essere anche il nome che uno script Python dà alle note di credito. Se Arturo scriveva uno script così per i tuoi
+conti, compariva una domanda su un invio che non esisteva. Ora riconosce che lì è solo un nome, e lo script parte.
+
+**Il principio**: una domanda serve quando qualcosa sta per uscire dal computer. Se compare a caso, si impara a
+ignorarla.
+
+**A chi serve**: a chi fa fare ad Arturo conti e tabelle, per esempio con fatture e note di credito.
+
+**Da sapere**: un invio vero con `nc` verso un altro computer chiede ancora il tuo sì, anche se è scritto dentro uno
+script. Uno script che lancia altri programmi può ancora farti una domanda di troppo.
+
+## 2026-12-29 — Senza un kit, Arturo parte subito dai tuoi file
+
+**Cosa cambia**: se chiedevi un lavoro da kit, per esempio confrontare fatture o fonti, e quel kit non era installato,
+Arturo apriva spesso uno strumento che non c'entrava, come la lista delle cose da fare. Ora comincia dai tuoi file. Se il
+kit c'è, la sua guida si apre per prima, come adesso.
+
+**Il principio**: un'istruzione deve arrivare solo a chi ha lo strumento di cui parla.
+
+**A chi serve**: a chi usa Arturo senza kit, o ne ha installato uno solo.
+
+**Da sapere**: dopo aver installato un kit chiudi e riapri Claude Code, così Arturo sa che c'è.
+
+## 2026-12-29 — Arturo ti chiede una volta sola di cambiare le tue istruzioni
+
+**Cosa cambia**: le istruzioni che Claude legge a ogni avvio stanno in un file, `CLAUDE.md`. Quando Arturo voleva
+aggiungerci una riga te lo chiedeva in chat, e poi compariva anche la finestra di conferma. Ora, per una riga, c'è solo
+la finestra, che ti mostra il testo. Più righe insieme fanno una modifica sola, quindi una finestra sola. Con `/setup`
+approvi ancora in chat la bozza intera, poi confermi una volta. Se scrivi il nome di quel file in una pagina web,
+Arturo non lo scambia più per una modifica.
+
+**Il principio**: una conferma protegge se la leggi. Due conferme per la stessa cosa insegnano a dire sì senza leggere.
+
+**A chi serve**: a chi usa `/setup`, `/inizio`, `/fine` e `/diagnosi`.
+
+**Da sapere**: ogni modifica a quel file chiede ancora il tuo sì. Se `/fine` parte senza di te, Arturo non tocca le
+istruzioni del progetto: scrive la nota nella sua scheda, così non resta fermo ad aspettarti. Uno script lungo che cita
+quel file in una pagina può ancora farti una domanda di troppo.
+
+## 2026-12-29 — Una nota con un indirizzo del tuo computer si salva
+
+**Cosa cambia**: se lavori con un programma aperto sul tuo computer, il suo indirizzo comincia con `127.0.0.1` o
+`localhost`. Prima Arturo poteva rifiutare una nota del progetto che lo conteneva, perché la scambiava per un invio di
+dati a un sito. Ora la nota si salva (segnalazione n. 171).
+
+**Il principio**: un controllo deve fermare ciò che esce dal computer, non ciò che resta dentro.
+
+**A chi serve**: a chi costruisce pagine o usa programmi che si aprono nel browser ma girano sul proprio computer.
+
+**Da sapere**: un indirizzo esterno accanto a un ordine come "invia" ferma ancora la nota.
+
+## 2026-12-29 — Un aggiornamento non riuscito si vede anche se capita a una persona sola
+
+**Cosa cambia**: chi mantiene Arturo riceve ogni settimana l'elenco degli aggiornamenti non riusciti. Prima quelli
+riusciti occupavano quasi tutto l'elenco, e un guasto raro restava fuori. Ora ci sono solo i guasti, con il numero di
+installazioni che li hanno avuti.
+
+**Il principio**: un elenco di guasti deve contenere solo guasti.
+
+**A chi serve**: a chi resta fermo a una versione vecchia senza saperlo.
+
+**Da sapere**: i dati inviati restano gli stessi di prima.
+
+## 2026-12-29 — Una correzione vale anche per i passi già fatti
+
+**Cosa cambia**: quando correggi Arturo, lui segna la regola e la tiene per tutta la sessione. Ora, appena l'ha segnata,
+cerca anche gli altri punti dello stesso lavoro che non la seguono, li corregge e ti dice quali ha trovato
+(segnalazione n. 173).
+
+**Il principio**: un errore corretto in un punto solo torna dagli altri.
+
+**A chi serve**: a chi fa lavori lunghi, con molti passi uno dopo l'altro.
+
+**Da sapere**: la ricerca riguarda il lavoro in corso, non gli altri progetti.
+
+## 2026-12-29 — Prima di farti toccare un apparecchio, Arturo legge la guida del produttore
+
+**Cosa cambia**: se un router, una stampante o un altro apparecchio non funziona, Arturo cerca prima la guida del
+produttore per quel modello. Prima di ogni cambio ti dice che cosa può smettere di funzionare e come tornare indietro
+(segnalazione n. 170).
+
+**Il principio**: chi ha costruito l'apparecchio lo conosce meglio di un consiglio generico.
+
+**A chi serve**: a chi chiede aiuto per la rete di casa o per un dispositivo che si blocca.
+
+**Da sapere**: aiuta dire subito marca e modello.
+
+## 2026-12-29 — Il titolo della scheda compare anche se avvii Claude con la maiuscola
+
+**Cosa cambia**: su Mac puoi aprire Claude Code scrivendo `Claude` invece di `claude`. Prima, in quel caso, la scheda del
+terminale restava senza il nome del progetto. Ora il nome compare. Arturo riconosce quella sessione anche quando deve
+aggiornarsi, e aspetta che tu l'abbia chiusa (segnalazione n. 169).
+
+**Il principio**: due modi di scrivere lo stesso comando devono dare lo stesso risultato.
+
+**A chi serve**: a chi lavora su Mac con più schede aperte, una per progetto.
+
+**Da sapere**: l'app di Claude per il computer non conta come sessione aperta, quindi non ferma gli aggiornamenti.
+
 ## 2026-12-28 — Su Windows, se cade la rete, Arturo non resta più fermo all'apertura o alla chiusura
 
 **Cosa cambia**: `/inizio`, `/fine` e gli aggiornamenti scaricano dati da internet e hanno un tempo massimo. Prima, su

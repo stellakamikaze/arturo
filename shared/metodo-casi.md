@@ -35,6 +35,7 @@ leggi la sezione che serve prima di iniziare.
 ## Errori e correzioni
 
 - Prima la diagnosi, poi la correzione. Leggi tu l'errore esatto, i log e lo stato; alla persona chiedi solo il comportamento atteso.
+- Per un apparecchio (router, stampante, telefono, elettrodomestico) leggi la guida del produttore per quel modello prima di proporre una prova. Prima di ogni cambio di impostazione di' che cosa può smettere di funzionare e come si torna indietro.
 - Rispetta il contesto negativo: se la persona dice "non è X", non tornare su X.
 - Una causa è provata solo se la prova gira nel contesto vero del guasto. Su un guasto intermittente una prova singola non basta.
 - Se un controllo boccia un pezzo, rifai solo quel pezzo. Prima scrivi il confine in una riga: il controllo rosso, l'atteso contro l'ottenuto, i file che puoi toccare. I pezzi verdi restano come sono.
