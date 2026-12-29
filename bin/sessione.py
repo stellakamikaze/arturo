@@ -99,14 +99,19 @@ def cartella() -> Path:
 
 def terminale_mac(env=None) -> str:
     """Il terminale del Mac in cui aprire la sessione: "iterm" o "terminal". Vale ARTURO_TERMINALE, se c'è;
-    altrimenti il terminale da cui parte il comando (TERM_PROGRAM=iTerm.app dentro iTerm2). Segnalazione n. 80."""
+    altrimenti il terminale da cui parte il comando (TERM_PROGRAM=iTerm.app dentro iTerm2). Segnalazione n. 80.
+    Dentro tmux TERM_PROGRAM vale "tmux": lì parlano le variabili che iTerm2 lascia alla sessione. Segnalazione n. 175."""
     env = os.environ if env is None else env
     scelta = str(env.get("ARTURO_TERMINALE") or "").strip().lower()
     if scelta in ("iterm", "iterm2", "iterm.app"):
         return "iterm"
     if scelta in ("terminal", "terminale", "terminal.app"):
         return "terminal"
-    return "iterm" if env.get("TERM_PROGRAM") == "iTerm.app" else "terminal"
+    programma = env.get("TERM_PROGRAM")
+    if programma == "tmux":
+        in_iterm = env.get("LC_TERMINAL") == "iTerm2" or env.get("__CFBundleIdentifier") == "com.googlecode.iterm2"
+        return "iterm" if in_iterm else "terminal"
+    return "iterm" if programma == "iTerm.app" else "terminal"
 
 
 def comando(sis: str, dove: Path, prompt: str) -> tuple:

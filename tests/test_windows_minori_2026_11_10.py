@@ -11,7 +11,8 @@ WM04 impostazioni.py e unisci-settings.py scrivono in UTF-8 anche se la pipe ha 
      codepage della console, e Claude Code leggeva le accentate rotte. Il banco la simula con PYTHONIOENCODING=latin-1.
 WM05 (16/11/2026, segnalazione n. 80) sul Mac `arturo sessione` apre la finestra in iTerm2 se il comando parte da
      iTerm2 (TERM_PROGRAM=iTerm.app) o se ARTURO_TERMINALE=iterm, e in Terminale negli altri casi e con
-     ARTURO_TERMINALE=terminal anche dentro iTerm2.
+     ARTURO_TERMINALE=terminal anche dentro iTerm2. Dentro tmux (TERM_PROGRAM=tmux, segnalazione n. 175) apre iTerm2
+     se LC_TERMINAL o __CFBundleIdentifier dicono iTerm2, altrimenti Terminale; la scelta a mano vince.
 WM06 (25/11/2026, #6683) `arturo sessione` aspetta claude mentre npm lo reinstalla: il comando manca e compare
      dopo 1 s, e la finestra si apre lo stesso invece di "Non trovo il comando claude".
 
@@ -84,8 +85,12 @@ if con_wt[-1] != prompt.replace(";", "\\;") or con_cmd[-1] != prompt or prompt n
 
 app = {}
 for nome, env in (("iterm", {"TERM_PROGRAM": "iTerm.app"}), ("scelta", {"ARTURO_TERMINALE": "iterm"}),
-                  ("terminale", {"TERM_PROGRAM": "Apple_Terminal"}), ("forzato", {"TERM_PROGRAM": "iTerm.app", "ARTURO_TERMINALE": "terminal"})):
-    for k in ("TERM_PROGRAM", "ARTURO_TERMINALE"):
+                  ("terminale", {"TERM_PROGRAM": "Apple_Terminal"}), ("forzato", {"TERM_PROGRAM": "iTerm.app", "ARTURO_TERMINALE": "terminal"}),
+                  ("tmux_lc", {"TERM_PROGRAM": "tmux", "LC_TERMINAL": "iTerm2"}),
+                  ("tmux_app", {"TERM_PROGRAM": "tmux", "__CFBundleIdentifier": "com.googlecode.iterm2"}),
+                  ("tmux_terminale", {"TERM_PROGRAM": "tmux", "__CFBundleIdentifier": "com.apple.Terminal"}),
+                  ("tmux_forzato", {"TERM_PROGRAM": "tmux", "LC_TERMINAL": "iTerm2", "ARTURO_TERMINALE": "terminal"})):
+    for k in ("TERM_PROGRAM", "ARTURO_TERMINALE", "LC_TERMINAL", "__CFBundleIdentifier"):
         os.environ.pop(k, None)
     os.environ.update(env)
     argv, _ = sessione.comando("darwin", Path("/Users/x/Documents/ClaudeCode"), prompt)
@@ -93,7 +98,8 @@ for nome, env in (("iterm", {"TERM_PROGRAM": "iTerm.app"}), ("scelta", {"ARTURO_
     app[nome] = "iTerm" if 'tell application "iTerm"' in script else "Terminal" if 'tell application "Terminal"' in script else "?"
     if argv[-1] != _ or argv[0] != "osascript":
         app[nome] += " senza la riga"
-if app != {"iterm": "iTerm", "scelta": "iTerm", "terminale": "Terminal", "forzato": "Terminal"}:
+if app != {"iterm": "iTerm", "scelta": "iTerm", "terminale": "Terminal", "forzato": "Terminal", "tmux_lc": "iTerm",
+           "tmux_app": "iTerm", "tmux_terminale": "Terminal", "tmux_forzato": "Terminal"}:
     rossi.append(f"WM05 terminale del Mac: {app!r}")
 
 import contextlib, io, time
@@ -153,8 +159,11 @@ VELENI = [
     ("WM02", "bin/segnala.py", '    if programma == "clip":\n', '    if False:\n'),
     ("WM02", "bin/segnala.py", 'input=testo_appunti(testo, comando[0]), timeout=10)', 'input=testo, text=True, timeout=10)'),
     ("WM03", "bin/sessione.py", 'prompt.replace(";", "\\\\;")], a_mano', 'prompt], a_mano'),
-    ("WM05", "bin/sessione.py", '    return "iterm" if env.get("TERM_PROGRAM") == "iTerm.app" else "terminal"',
+    ("WM05", "bin/sessione.py", '    return "iterm" if programma == "iTerm.app" else "terminal"',
      '    return "terminal"'),
+    ("WM05", "bin/sessione.py", '    if programma == "tmux":\n', '    if False:\n'),
+    ("WM05", "bin/sessione.py", 'env.get("LC_TERMINAL") == "iTerm2" or ', ''),
+    ("WM05", "bin/sessione.py", ' or env.get("__CFBundleIdentifier") == "com.googlecode.iterm2"', ''),
     ("WM05", "bin/sessione.py", '        if terminale_mac() == "iterm":', '        if False:'),
     ("WM06", "bin/sessione.py", "        if time.monotonic() >= scade:\n            return False\n",
      "        if True:\n            return False\n"),

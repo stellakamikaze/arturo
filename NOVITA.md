@@ -13,6 +13,32 @@ modo di lavorare.
 
 ---
 
+## 2026-12-29 — Niente più falso allarme quando Arturo usa Chrome
+
+**Cosa cambia**: mentre Claude lavorava in Chrome, a ogni passaggio poteva comparire "Possibile prompt injection", cioè
+l'avviso di un testo che prova a dargli ordini. Usciva anche su una pagina normale: a farlo scattare era un promemoria
+che lo strumento di Chrome aggiunge da solo. Ora quel promemoria non conta più (segnalazione n. 174).
+
+**Il principio**: un allarme che suona sempre non si ascolta più. Deve suonare quando c'è qualcosa.
+
+**A chi serve**: a chi fa lavorare Claude nelle pagine web con Chrome.
+
+**Da sapere**: Arturo ignora solo quel testo, identico parola per parola. Se una pagina lo cambia o nasconde altre
+richieste, l'avviso esce ancora.
+
+## 2026-12-29 — Con tmux dentro iTerm2, la sessione nuova si apre in iTerm2
+
+**Cosa cambia**: dal pannello `/dafare` il tasto `o` apre una sessione su un todo. Se lavoravi in iTerm2 con tmux, il
+programma che tiene più schede in una finestra sola, si apriva il Terminale di Apple. Ora si apre iTerm2 (segnalazione
+n. 175).
+
+**Il principio**: una sessione nuova nasce nel programma che stai già usando.
+
+**A chi serve**: a chi su Mac usa iTerm2 insieme a tmux.
+
+**Da sapere**: la sessione si apre in una finestra nuova di iTerm2, non in una scheda di tmux. Per scegliere a mano resta
+`ARTURO_TERMINALE=iterm` oppure `ARTURO_TERMINALE=terminal`.
+
 ## 2026-12-29 — In Volta le liste che chiedi ad Arturo si aprono nel pannello di lato
 
 **Cosa cambia**: scrivi "dammi cinque idee per la newsletter" o "elencami i preventivi aperti", e la risposta ha almeno
