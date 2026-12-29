@@ -13,6 +13,30 @@ modo di lavorare.
 
 ---
 
+## 2026-12-29 — Una nota con un indirizzo del tuo computer si salva
+
+**Cosa cambia**: se lavori con un programma aperto sul tuo computer, il suo indirizzo comincia con `127.0.0.1` o
+`localhost`. Prima Arturo poteva rifiutare una nota del progetto che lo conteneva, perché la scambiava per un invio di
+dati a un sito. Ora la nota si salva (segnalazione n. 171).
+
+**Il principio**: un controllo deve fermare ciò che esce dal computer, non ciò che resta dentro.
+
+**A chi serve**: a chi costruisce pagine o usa programmi che si aprono nel browser ma girano sul proprio computer.
+
+**Da sapere**: un indirizzo esterno accanto a un ordine come "invia" ferma ancora la nota.
+
+## 2026-12-29 — Un aggiornamento non riuscito si vede anche se capita a una persona sola
+
+**Cosa cambia**: chi mantiene Arturo riceve ogni settimana l'elenco degli aggiornamenti non riusciti. Prima quelli
+riusciti occupavano quasi tutto l'elenco, e un guasto raro restava fuori. Ora ci sono solo i guasti, con il numero di
+installazioni che li hanno avuti.
+
+**Il principio**: un elenco di guasti deve contenere solo guasti.
+
+**A chi serve**: a chi resta fermo a una versione vecchia senza saperlo.
+
+**Da sapere**: i dati inviati restano gli stessi di prima.
+
 ## 2026-12-29 — Una correzione vale anche per i passi già fatti
 
 **Cosa cambia**: quando correggi Arturo, lui segna la regola e la tiene per tutta la sessione. Ora, appena l'ha segnata,

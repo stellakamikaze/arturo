@@ -236,8 +236,8 @@ export function recapSettimana(r, { lunedi, domenica } = {}) {
       { nota: "\"Dove\" è il numero di installazioni. Una guardia non si allenta sulla sola base di questi numeri." })),
     se((m.errori || []).length, "guardie che si rompono", () => sezione("Guardie che si rompono", tabella(["Guardia", "Volte", "Dove"],
       (m.errori || []).slice(0, DIECI).map((x) => [codice(x.valore), x.n, x.installazioni]), { numeriche: [1, 2] }))),
-    se((m.aggiornaStorti || []).length, "aggiornamenti non applicati", () => sezione("Aggiornamenti non applicati", tabella(["Versione", "Esito", "Volte"],
-      (m.aggiornaStorti || []).slice(0, DIECI).map((x) => [x.versione, x.valore, x.n]), { numeriche: [2] }))),
+    se((m.aggiornaStorti || []).length, "aggiornamenti non applicati", () => sezione("Aggiornamenti non applicati", tabella(["Versione", "Esito", "Volte", "Dove"],
+      (m.aggiornaStorti || []).slice(0, DIECI).map((x) => [x.versione, x.valore, x.n, x.installazioni]), { numeriche: [2, 3] }))),
     se(m.memoria, "memoria", () => {
       // M7 della memoria (15/11/2026): le due misure del piano in cima, poi stato, richiamo e salvataggi.
       const x = misureMemoria(m.memoria);

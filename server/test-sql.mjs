@@ -87,7 +87,16 @@ const casi = {
       ["2026-10-12", "aaaaaaaa", "claude", "2.1.290"], ["2026-10-12", "cccccccc", "claude", "2.1.290"],
     ]);
     const m = await a.miglioramento(AL);
-    assert.deepEqual(m.aggiornaStorti, [{ versione: "v2026-10-05", valore: "rifiutato", n: 2 }], "Q04 aggiornamenti");
+    assert.deepEqual(m.aggiornaStorti, [{ versione: "v2026-10-05", valore: "rifiutato", n: 2, installazioni: 2 }], "Q04 aggiornamenti");
+    // Gli aggiornamenti riusciti da soli non tolgono il posto a quelli storti (#7935): 25 versioni con due "automatico"
+    // ciascuna riempivano le 20 righe, e l'unico bloccato-firma restava fuori.
+    const b = await con([
+      ...Array.from({ length: 25 }, (_, i) => ["aaaaaaaa", "bbbbbbbb"].map((id) => ["2026-10-10", id, "aggiorna", "automatico", `v0.1.${i}`])).flat(),
+      ["2026-10-11", "aaaaaaaa", "sessione"], ["2026-10-11", "bbbbbbbb", "sessione"],
+      ["2026-10-11", "aaaaaaaa", "aggiorna", "bloccato-firma", "v0.1.9"],
+    ]);
+    assert.deepEqual((await b.miglioramento(AL)).aggiornaStorti, [{ versione: "v0.1.9", valore: "bloccato-firma", n: 1, installazioni: 1 }],
+      "Q04 un aggiornamento riuscito copre quello bloccato");
     assert.deepEqual(m.ritenzione.soglie.find((s) => s.giorni === 60), { giorni: 60, idonee: 2, vive: 1 }, "Q04 ritenzione a 60");
     assert.deepEqual(m.claude, [{ valore: "2.1.290", n: 2 }], "Q04 versioni di Claude Code");
   },
@@ -330,7 +339,7 @@ const casi = {
     assert.deepEqual(r.comandi, [{ valore: "fine", n: 1 }], "Q20 i comandi contano un'installazione vista in un giorno solo");
     assert.equal(r.migliorare.setupIniziati, 1, "Q20 i setup contano un'installazione vista in un giorno solo");
     assert.deepEqual(r.migliorare.claude, [{ valore: "2.1.290", n: 1 }], "Q20 le versioni di Claude Code contano un'installazione vista in un giorno solo");
-    assert.deepEqual(r.migliorare.aggiornaStorti, [{ versione: "v2026-10-05", valore: "rifiutato", n: 1 }],
+    assert.deepEqual(r.migliorare.aggiornaStorti, [{ versione: "v2026-10-05", valore: "rifiutato", n: 1, installazioni: 1 }],
       "Q20 gli aggiornamenti contano un'installazione vista in un giorno solo");
     // Lo stesso per chi non ha mai lanciato /setup e per i setup fermi: un id visto in un giorno solo non li sposta.
     const c = await con([
