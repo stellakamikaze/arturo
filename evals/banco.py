@@ -155,6 +155,20 @@ def lancia(lavori: list, giri: int, modello: str, base: Path, pacco: Path) -> di
         return dict(insieme.map(uno, enumerate(lavori)))
 
 
+def pulisci(base: Path) -> None:
+    """Le cartelle delle sessioni che `claude plugin eval` a volte lascia in /tmp: solo quelle nominate nei nostri json."""
+    for f in base.glob("*/esito.json"):
+        try:
+            casi = json.loads(f.read_text(encoding="utf-8"))["cases"]
+            tracce = [c.get("tracePath") for caso in casi for c in caso["arms"]["with"]]
+        except (OSError, ValueError, KeyError):
+            continue
+        for traccia in filter(None, tracce):
+            cartella = Path(traccia).parent.parent
+            if re.fullmatch(r"e-\w{6}", cartella.name):
+                shutil.rmtree(str(cartella), ignore_errors=True)
+
+
 def fisher(a: list, b: list) -> float:
     """Fisher a due code su [buone, prove] di due gruppi: quanto è facile vedere una differenza così per caso."""
     (x, n), (y, m) = a, b
@@ -298,6 +312,8 @@ def main(argv=None) -> int:
         print(f"ESITO 2: {e}")
         return 2
     finally:
+        if base:
+            pulisci(base)
         if base and a.tieni:
             print(f"Json in {base}")
         elif base:

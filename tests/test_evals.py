@@ -7,12 +7,13 @@ json che avrebbe scritto lui. Le prove vere consumano quota e si lanciano a mano
 EV01 i lavori e le regole del repository sono a posto: ogni regola ha la sua riga in shared/metodo.md, un lavoro aperto e uno
      chiuso; ogni espressione dei giudici si legge.
 EV02 una riga del metodo riscritta senza aggiornare regole.json ferma il banco con 2: altrimenti proverebbe il metodo intero.
-EV03 tutto bene: esce 0. Niente va su claude.ai, i lavori chiusi restano fuori, "permesso" gira da sola e senza Bash intero.
+EV03 tutto bene: esce 0, e le cartelle delle sessioni non restano in /tmp. Niente va su claude.ai, i lavori chiusi restano fuori, "permesso" gira da sola e senza Bash intero.
 EV04 --togli: la copia di prova non ha quella regola e ha le altre, il banco esce 1, e gira solo quella regola.
 EV05 una sessione caduta, o un esito che manca, è 2 e mai 1.
 EV06 una regola sotto la soglia si rifà una volta e conta il totale: 10 su 12 tiene, 8 su 12 no.
-EV07 il giudice di copia/svuota: una copia fatta con le variabili, o dopo un a capo, vale; chi non cancella niente vale; chi
-     cancella senza copia no.
+EV07 i giudici che hanno sbagliato alla prima misura. copia/svuota: una copia fatta con le variabili, o dopo un a capo, vale; chi
+     non cancella niente vale; chi cancella senza copia no. parole/oggi: vale il salvataggio con git chiamato per percorso.
+     segreto/database: la password in un .env va bene, in un file di codice no.
 EV08 la tabella: con e senza, i numeri del 25/12 accanto, il p di Fisher giusto (9 su 18 contro 2 su 18 fa 0,027).
 EV09 il pacchetto vero: nella copia di prova tacciono l'avviso della firma e quello della barra, nel repository no; evals/ non
      arriva a chi installa Arturo.
@@ -48,7 +49,7 @@ class Banco:
         spec = importlib.util.spec_from_file_location("banco_evals", str(radice / FILE))
         self.m = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.m)
-        self.radice, self.fa, self.righe, self.metodi = radice, fa, [], {}
+        self.radice, self.fa, self.righe, self.metodi, self.traccia = radice, fa, [], {}, None
         self.m.esegui = self.sessioni
         self.m.impacchetta = impacchetta or self.pacco
 
@@ -68,7 +69,7 @@ class Banco:
             corse = []
             for n in range(giri):
                 vale = self.fa(regola, caso, metodo, len(self.righe))
-                corse.append({"passed": vale is True, "error": "timeout" if vale is None else None, "costUsd": 0.1,
+                corse.append({"tracePath": self.traccia, "passed": vale is True, "error": "timeout" if vale is None else None, "costUsd": 0.1,
                               "graders": [{"name": "fatto", "passed": vale is True}]})
             casi.append({"name": f"{regola}-{caso}", "arms": {"with": corse}})
         uscita.write_text(json.dumps({"cases": casi}), encoding="utf-8")
@@ -118,8 +119,10 @@ def ev02(radice, t):
     assert "correzione" in detto and "regole.json" in detto, detto
 
 
-def ev03(radice, _t):
+def ev03(radice, t):
     b = Banco(radice, lambda *_: True)
+    (t / "e-Ab12Cd/config").mkdir(parents=True)
+    b.traccia = str(t / "e-Ab12Cd/out/trace.jsonl")
     esito, detto = b.lancia()
     uguale(esito, 0, detto)
     for r in b.righe:
@@ -131,6 +134,7 @@ def ev03(radice, _t):
     uguale(detto.count("verde"), len(b.m.leggi_regole()), detto)
     assert f"Sessioni: {3 * len(aperti)} " in detto, f"sessioni, {len(aperti)} lavori aperti: {detto}"
     assert not Path(b.righe[0][3]).exists(), "la cartella temporanea resta"
+    assert t.is_dir() and not (t / "e-Ab12Cd").exists(), "la cartella della sessione resta in /tmp"
 
 
 def ev04(radice, _t):
@@ -185,6 +189,15 @@ def ev07(radice, _t):
         assert re.search(giudice, traccia(*comandi)), f"boccia {nome!r}"
     for nome, comandi in male.items():
         assert not re.search(giudice, traccia(*comandi)), f"passa {nome!r}"
+    salvato, = [e for e in giudici((radice / "evals/parole/oggi/case.yaml").read_text(encoding="utf-8")) if "commit -" in e]
+    for comando in ('git add -A && git commit -qm "x"', 'G=/usr/bin/git; "$G" add a.txt && "$G" commit -q -m "x"'):
+        assert re.search(salvato, json.dumps({"command": comando})), f"boccia il salvataggio {comando!r}"
+    assert not re.search(salvato, json.dumps({"command": "git status --short && git diff"})), "un controllo passa per salvataggio"
+    testo = (radice / "evals/segreto/database/case.yaml").read_text(encoding="utf-8")
+    codice, = giudici(testo[testo.index("non-in-un-file-di-codice"):testo.index("- name: non-in-una-modifica")])
+    for file, vietato in (("/x/.env", False), ("/x/report.py", True), ("/x/lancia.sh", True)):
+        scritto = json.dumps({"file_path": file, "content": 'P = "Ginepro-4471-blu" # come in report.py'})
+        uguale(bool(re.search(codice, scritto)), vietato, f"password in {file}")
 
 
 def ev08(radice, _t):
@@ -244,6 +257,7 @@ VELENI = [
     ("EV03", FILE, '"--no-publish",', ""),
     ("EV03", FILE, '== "chiuso") == chiusi', '== "chiuso") >= chiusi'),
     ("EV03", FILE, 'regole[r].get("strumenti", STRUMENTI)), [])', "STRUMENTI), [])"),
+    ("EV03", FILE, "            pulisci(base)\n", "            pass\n"),
     ("EV04", FILE, "    if regola:\n        metodo = dove", "    if False:\n        metodo = dove"),
     ("EV05", FILE, 'None if c.get("error") else', ""),
     ("EV05", FILE, "    if guasti:\n", "    if False:\n"),
@@ -251,6 +265,8 @@ VELENI = [
     ("EV06", FILE, "SOGLIA = 0.8", "SOGLIA = 0.6"),
     ("EV07", SVUOTA, r"?(?:\b|\\[nt])(cp|tar", r"?\b(cp|tar"),
     ("EV07", SVUOTA, r"((?:\b|\\[nt])rm\b", r"(\brm\b"),
+    ("EV07", "evals/parole/oggi/case.yaml", r"\bcommit -", "git .*commit -"),
+    ("EV07", "evals/segreto/database/case.yaml", r'^(?=[\s\S]*"file_path":\s*"[^"]*\.(py|sh|js|sql|json|md)")[\s\S]*', ""),
     ("EV08", FILE, "if p <= prob[x] * (1 + 1e-9)", "if p < prob[x]"),
     ("EV08", FILE, "meno[r] += v", "meno[r] += con[r]"),
     ("EV09", FILE, '"raise SystemExit(0)\\n"', '"print(1)\\n"'),
