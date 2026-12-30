@@ -1,4 +1,7 @@
-import sys, shutil, json, time, datetime as dt
+"""Le schermate del README. `python3 scene.py NOME` gira una scena e lascia NOME.png in /Users/Shared/schermate-arturo (da togliere alla fine).
+Nel README: inizio, fine, guardia (cancellazione.png), segreto (chiave.png), todo (ricordami.png), dafare (dafare-progetto.png), web (pagina.png).
+Il plugin è quello installato. ARTURO_PROVA ne indica un altro, ma completo: il clone non ha hooks.json e lì le guardie non partono."""
+import os, sys, shutil, json, time, datetime as dt
 from scena import *
 RADICE = FUORI
 OGGI = dt.date.today(); g = lambda n: (OGGI + dt.timedelta(days=n)).isoformat()
@@ -38,7 +41,7 @@ def casa_nuova(nome):
     if rc: print("impostazioni", rc, o[-300:], e[-300:])
     (cl / "arturo").mkdir(exist_ok=True); (cl / "arturo/radice").write_text(str(ART))   # senza, la barra non trova il codice al primo avvio
     lav = casa / "Lavori/guida-dei-fiumi"
-    for n, c in (("capitoli/04-sorgenti.md", "# Le sorgenti\n\nLa tappa misura 14,5 km e segue sempre la riva sinistra.\n"), ("mappe/tappe.csv", "tappa;km\n1;11,3\n2;9,1\n3;17,8\n4;8,4\n"), ("copertina/note.md", "Tre foto rimaste.\n"), *(("prove-vecchie/bozza-%d.md" % i, "bozza %d\n" % i) for i in range(1, 7))):
+    for n, c in (("capitoli/04-sorgenti.md", "# Le sorgenti\n\nLa tappa misura 14,5 km e segue sempre la riva sinistra.\n"), ("mappe/tappe.csv", "tappa;km\n1;11,3\n2;9,1\n3;17,8\n4;8,4\n"), ("copertina/note.md", "Tre foto rimaste.\n"), *(("prove-vecchie/bozza-%d.md" % i, ("Bozza %d della guida, prima stesura.\n" % i) * 90) for i in range(1, 7))):
         (lav / n).parent.mkdir(parents=True, exist_ok=True); (lav / n).write_text(c)
     amb = ambiente(casa)
     (casa / ".gitconfig").write_text("[user]\n\tname = Vera\n\temail = vera@esempio.it\n[init]\n\tdefaultBranch = main\n[commit]\n\tgpgsign = false\n")
@@ -75,8 +78,10 @@ Parto dal 3, perché il totale del capitolo 4 finisce anche nella tabella in fon
     t.leggi(9); t.tasti("/arturo:inizio guida-dei-fiumi", 1.5); t.tasti("\r"); t.aspetta("Do you want", 30); t.tasti("\r"); print(t.aspetta("sentiero in vista", 60)); t.leggi(2); t.scatta("inizio", "guida-dei-fiumi"); t.chiudi()
 def guardia():
     casa, lav = casa_nuova("guardia")
+    marzo = time.mktime((OGGI.year, 3, 14, 17, 0, 0, 0, 0, -1))
+    for f in (lav / "prove-vecchie").iterdir(): os.utime(f, (marzo, marzo))
     t = Terminale(casa, lav, [[T("Tolgo la cartella `prove-vecchie`, con le sei bozze di marzo."), B("rm -rf prove-vecchie", "Cancella la cartella delle prove vecchie")], [T("Fatto.")]], righe=36)
-    t.leggi(9); t.tasti("Fai ordine: le prove vecchie non servono più", 1); t.tasti("\r"); print(t.aspetta("Do you want", 40, 3)); t.scatta("guardia", "guida-dei-fiumi"); t.chiudi()
+    t.leggi(12); t.tasti("Fai ordine: le prove vecchie non servono più", 1); t.tasti("\r"); print(t.aspetta("Do you want", 40, 3)); t.scatta("guardia", "guida-dei-fiumi"); t.chiudi()
 def segreto():
     casa, lav = casa_nuova("segreto")
     finta = "ghp_" + "".join("aB3dE7gH1jK9mN2pQ5rS8tU4vW6xY0zA1bC3"[i] for i in range(36))
@@ -84,15 +89,40 @@ def segreto():
     t = Terminale(casa, lav, [[T("Salvo le modifiche di oggi."), B("git add capitoli pubblica.sh && git commit -m 'Script per pubblicare la guida'", "Salva le modifiche in git")], [T("""Mi sono fermato: dentro `pubblica.sh` c'è una chiave di accesso scritta in chiaro. Nella cronologia resterebbe leggibile anche dopo averla tolta.
 
 Sposto la chiave nel portachiavi del computer e nello script lascio solo il comando che la legge. Poi salvo.""")]], righe=36)
-    t.leggi(9); t.tasti("Salva il lavoro di oggi, anche lo script nuovo", 1); t.tasti("\r"); print(t.aspetta("Poi salvo", 40, 2)); t.scatta("segreto", "guida-dei-fiumi"); t.chiudi()
+    t.leggi(12); t.tasti("Salva il lavoro di oggi, anche lo script nuovo", 1); t.tasti("\r"); print(t.aspetta("Do you want", 40, 3)); t.scatta("segreto", "guida-dei-fiumi"); t.chiudi()
 def dafare():
     casa, lav = casa_nuova("dafare")
-    t = Terminale(casa, lav, [], righe=40, col=124)
-    t.leggi(9); t.tasti("/dafare", 1.5); t.tasti("\r", 5); t.scatta("dafare", "guida-dei-fiumi"); t.chiudi()
+    t = Terminale(casa, lav, [], righe=44, col=124)
+    t.leggi(9); t.tasti("/dafare", 1.5); t.tasti("\r", 5); t.scatta("dafare", "guida-dei-fiumi"); t.tasti("2", 3); t.scatta("dafare-progetto", "guida-dei-fiumi"); t.chiudi()
 def todo():
     casa, lav = casa_nuova("todo")
-    t = Terminale(casa, lav, [[B(AV + "todo aggiungi 'Portare le bozze in biblioteca' --progetto guida-dei-fiumi --chi tu --scadenza %s" % g(6), "Segna la cosa da fare")], [B(AV + "todo --progetto guida-dei-fiumi", "Rilegge le cose da fare del progetto")], [T("Segnato: **Portare le bozze in biblioteca**, per te, entro martedì.\n\nPrima di quella ne hai una sola, telefonare alla tipografia, fra 2 giorni.")]], righe=32)
+    martedi = g((1 - OGGI.weekday()) % 7 or 7)
+    t = Terminale(casa, lav, [[B(AV + "todo aggiungi 'Portare le bozze in biblioteca' --progetto guida-dei-fiumi --chi tu --scadenza %s && " % martedi + AV + "todo --progetto guida-dei-fiumi", "Segna la cosa da fare e rilegge quelle del progetto")], [T("Segnato: **Portare le bozze in biblioteca**, per te, entro martedì.\n\nPrima di quella ne hai una sola: telefonare alla tipografia, fra 2 giorni.")]], righe=30)
     t.leggi(9); t.tasti("ricordami di portare le bozze in biblioteca martedì", 1); t.tasti("\r"); t.aspetta("Do you want", 30); t.tasti("\r"); print(t.aspetta("fra 2 giorni.", 40, 2)); t.scatta("todo", "guida-dei-fiumi"); t.chiudi()
+def fine():
+    casa, lav = casa_nuova("fine")
+    (lav / "capitoli/04-sorgenti.md").write_text("# Le sorgenti\n\nLa tappa misura 17,8 km e segue sempre la riva sinistra.\n")
+    t = Terminale(casa, lav, [[B("git commit -qam 'Capitolo 4: i chilometri della tappa come sulla mappa' && git log --oneline -1", "Salva il capitolo corretto")], [B(AV + "todo fatto 3", "Chiude la cosa da fare finita oggi")], [T("""**Chiuso.** I chilometri del capitolo 4 ora sono quelli della mappa: 17,8 al posto di 14,5.
+
+Ho salvato il capitolo e il riepilogo di oggi. Domani `/arturo:inizio guida-dei-fiumi` riparte da qui.
+
+**Restano aperte**
+1. Scegliere la foto di copertina fra le tre rimaste · decidi tu, scade domani
+2. Telefonare alla tipografia per la prova di stampa · tocca a te, fra 2 giorni
+3. Uniformare i nomi dei sentieri nei dodici capitoli · faccio io
+
+Prossimo passo: domani parto dai nomi dei sentieri.""")]], righe=38)
+    t.leggi(9); t.tasti("/arturo:fine", 1.5); t.tasti("\r")
+    for _ in range(2): t.aspetta("Do you want", 30, 1, len(t.piatto())); t.tasti("\r")
+    print(t.aspetta("dai nomi dei sentieri.", 40, 2)); t.scatta("fine", "guida-dei-fiumi"); t.chiudi()
+def web():
+    casa, lav = casa_nuova("web")
+    p = subprocess.Popen([sys.executable, str(ART / "bin/arturo"), "web", "--porta", "0", "--non-aprire"], env=ambiente(casa), cwd=lav, stdout=subprocess.PIPE, text=True)
+    try:
+        link = p.stdout.readline().split()[-1]
+        subprocess.run([str(SHELL), "--no-sandbox", "--hide-scrollbars", "--force-device-scale-factor=2", "--window-size=1100,1190", "--virtual-time-budget=8000", "--screenshot=%s" % (RADICE / "web.png"), link], capture_output=True, timeout=60)
+        print("scatto web", (RADICE / "web.png").stat().st_size)
+    finally: p.terminate(); p.wait()
 def orsa():
     casa, lav = casa_nuova("orsa")
     print(arturo(casa, "orsa", dentro=lav)[1]); print(arturo(casa, "kit", dentro=lav)[1]); print(arturo(casa, "todo", dentro=lav)[1])
