@@ -2737,7 +2737,7 @@ def _effetto(percorsi):
         quando = datetime.date.fromtimestamp(esito["ultimo"])
         giorni = (datetime.date.today() - quando).days
         data = {0: "oggi", 1: "ieri"}.get(giorni, f"il {quando.day}/{quando.month}/{quando.year}")
-        frase += f", modificat{'o' if quanti == 1 else 'i'} {'' if quanti == 1 else 'fino a '}{data}"
+        frase += f", modificat{'o' if quanti == 1 else 'i'} {'' if quanti == 1 else 'fino a '}{data}".replace("fino a il ", "fino al ")
     return frase + ". "
 
 
