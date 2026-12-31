@@ -58,7 +58,7 @@ import tempfile
 from pathlib import Path
 
 CASI = ["FC01", "FC02", "FC03", "FC04", "FC05", "FC06", "FC07", "FC08", "FC09", "FC10", "FC11", "FC12", "FC13",
-        "FC14", "FC15", "FC16", "FC17", "FC18", "FC19", "FC20"]
+        "FC14", "FC15", "FC16", "FC17", "FC18", "FC19", "FC20", "FC21"]
 FILE = ["bin/fine-coda.py", "bin/handoff-gate.sh", "bin/handoff-retention.py", "bin/handoff_profilo.py",
         "bin/index-rigenera.py", "bin/todo_store.py", "bin/todo_proposte.py", "hooks/melchior_match.py",
         "hooks/radici.py", "hooks/controlla-config.py",
@@ -559,6 +559,23 @@ def fc20(lab):
         return f"identità sbagliate: {firme}"
 
 
+def fc21(lab):
+    # Un commit fatto quando il repository era privato, o a mano, e mai spinto: ora il repository è pubblico.
+    lab.scrivi("CLAUDE.md", "mie regole\n")
+    lab.scrivi("data/memory/nota.md", "nota\n")
+    lab.git(lab.cl, "add", "-f", "CLAUDE.md", "data/memory/nota.md")
+    lab.git(lab.cl, "commit", "-q", "-m", "mio")
+    r = lab.coda(lab.handoff())
+    if r.returncode != 9 or "FILE PERSONALI" not in r.stdout or "CLAUDE.md, data/memory/nota.md" not in r.stdout \
+            or "CLAUDE.md" in lab.nel_remoto():
+        return f"pubblico: rc={r.returncode} remoto={'CLAUDE.md' in lab.nel_remoto()} {r.stdout.strip()[-300:]!r}"
+    (lab.tmp / "finti" / "gh").write_text("#!/bin/sh\necho PRIVATE\n", encoding="utf-8")
+    (lab.tmp / "finti" / "gh.cmd").write_text("@echo PRIVATE\r\n", encoding="utf-8")
+    r = lab.coda(lab.handoff())
+    if r.returncode != 0 or "CLAUDE.md" not in lab.nel_remoto():
+        return f"tornato privato: rc={r.returncode} {r.stdout.strip()[-300:]!r}"
+
+
 def prova(repo: Path, ref: str | None) -> list:
     rossi = []
     for codice, fn, k in (("FC01", fc01, {}), ("FC02", fc02, {}), ("FC03", fc03, {"visibilita": "PUBLIC"}),
@@ -566,7 +583,7 @@ def prova(repo: Path, ref: str | None) -> list:
                           ("FC08", fc08, {}), ("FC09", fc09, {}), ("FC10", fc10, {}), ("FC11", fc11, {}),
                           ("FC12", fc12, {}), ("FC13", fc13, {}), ("FC14", fc14, {}), ("FC15", fc15, {}),
                           ("FC16", fc16, {}), ("FC17", fc17, {}), ("FC18", fc18, {}),
-                          ("FC19", fc19, {}), ("FC20", fc20, {})):
+                          ("FC19", fc19, {}), ("FC20", fc20, {}), ("FC21", fc21, {"visibilita": "PUBLIC"})):
         esito = con_lab(repo, ref, fn, **k)
         if esito:
             rossi.append(f"{codice} {esito}")

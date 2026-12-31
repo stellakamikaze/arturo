@@ -101,7 +101,7 @@ from datetime import date
 from pathlib import Path
 sys.path.append(str(Path(os.path.realpath(__file__)).parent.parent / "hooks"))
 import radici  # noqa: E402
-from radici import processo_vivo, radice_orsa  # noqa: E402
+from radici import processo_vivo, radice_orsa, repo_di_arturo  # noqa: E402
 
 CL = Path(os.environ.get("FINE_CODA_CLAUDE") or radice_orsa())
 QUI = Path(__file__).resolve().parent
@@ -113,7 +113,6 @@ BASH = shutil.which("bash") or "bash"
 RE_APRE = re.compile(r"^\+<<<<<<< ", re.M)
 RE_CHIUDE = re.compile(r"^\+>>>>>>> ", re.M)
 RE_FILE_DIFF = re.compile(r"^diff --git (?:a/.* b/)?(.*)$", re.M)
-RE_ARTURO = re.compile(r"github\.com[:/]stellakamikaze/arturo(\.git)?/?$")
 ARTURO = ["settings.json", ".gitattributes", ".gitignore", "bin", "commands", "agents", "hooks", "kit", "shared",
           "docs", "tools", "tests", "output-styles", "NOVITA.md", "README.md", "package.json"]
 PRIVATI = ["CLAUDE.md", "data/todo", "personale", "data/memory"]
@@ -304,10 +303,23 @@ def destinazione(origin):
     può mandare altrove (23/12/2026). Con più indirizzi vale il meno privato."""
     dove = git("remote", "get-url", "--push", "--all", "origin")[1].split("\n") if origin else []
     dove = list(dict.fromkeys([origin, *(u.strip() for u in dove if u.strip())])) if origin else []
-    if any(RE_ARTURO.search(u) for u in dove):
+    if any(repo_di_arturo(u) for u in dove):
         return True, ""
     viste = [visibilita(u) for u in dove]
     return False, next((v for v in viste if v != "PRIVATE"), "PRIVATE" if viste else "")
+
+
+def personali_in_uscita():
+    """I file personali nei commit che il push manderebbe, o None se git non risponde. Conta ogni commit in attesa, anche
+    quello fatto a mano o quando il repository era privato, e non solo quello di questa coda (#8042). -c mostra di
+    un'unione solo i file diversi da tutti e due i lati: un aggiornamento di Arturo unito non nomina quelli già usciti."""
+    rc, out, _ = git("log", "-c", "--format=", "--name-only", "--diff-filter=d", "--no-renames", "-z",
+                     "HEAD", "--not", "--remotes=origin")
+    if rc != 0:
+        return None
+    posti = [*PRIVATI, "data/handoffs"]
+    nomi = dict.fromkeys(p.strip("\n") for p in out.split("\0"))
+    return [p for p in nomi if p and any(p == x or p.startswith(x + "/") for x in posti)]
 
 
 def handoff_della_sessione():
@@ -1173,7 +1185,16 @@ def coda(a, ap, suoi):
                 print("coda: " + " · ".join(esiti))
                 print("\n".join(ferma))
                 return 7
-            ok, perche = push(origin)
+            personali = [] if vis == "PRIVATE" else personali_in_uscita()
+            if personali is None or personali:
+                quali = ("non riesco a leggere i commit in attesa" if personali is None else
+                         f"i commit in attesa portano {', '.join(personali[:5])}"
+                         + (f" e altri {len(personali) - 5}" if len(personali) > 5 else ""))
+                ok, perche = False, (f"FILE PERSONALI: il remote non risulta privato (visibilità: {vis or 'sconosciuta'}) e "
+                                     f"{quali}. I commit restano su questa macchina: il push riparte da solo quando il "
+                                     "repository è privato")
+            else:
+                ok, perche = push(origin)
             esiti.append("config: push riuscito" if ok else f"config: push non riuscito ({perche}), "
                          f"{avanti or '?'} commit da ritentare")
             if not ok:

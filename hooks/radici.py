@@ -20,6 +20,8 @@ proprio codice in ~/.claude/bin o ~/.claude/hooks funziona solo col clone: passa
   comando_git(), avvia_col_pull(), repository(), senza_controlli()
                     git in una cartella di progetto, senza i programmi che la sua configurazione avvia
                     (revisione di sicurezza del 23/12/2026).
+  repo_di_arturo(url)
+                    l'indirizzo è il repository pubblico di Arturo, comunque sia scritto.
   prendi_lucchetto(), lascia_lucchetto(), togli_se_uguale(), processo_vivo()
                     il lucchetto fra processi di fine-coda, sync_transito e aggiornamenti: uno solo, qui
                     (revisione del 4/12/2026, rilievi n. 17 e 38).
@@ -122,6 +124,17 @@ def esegui(comando, entrata=None, timeout=None, **altro):
         chiudi_albero(p)
         raise
     return subprocess.CompletedProcess(p.args, p.returncode, uscita, errori)
+
+
+_REPO_ARTURO = re.compile(r"github\.com(?::\d+)?[:/]+stellakamikaze/arturo(?:\.git)?/*$", re.I)
+
+
+def repo_di_arturo(url) -> bool:
+    """Vero se `url` è il repository pubblico di Arturo: https, ssh o scp, con o senza .git, barra in fondo, porta e
+    maiuscole. La domanda è una sola per /inizio, /fine e il ramo sync: lì non si spinge niente, e quello che arriva si
+    applica solo se è un rilascio firmato. Con tre espressioni diverse una barra in fondo bastava a farlo sembrare il
+    repository della persona (#8042)."""
+    return bool(_REPO_ARTURO.search(str(url or "").strip()))
 
 
 def senza_controlli(testo: str) -> str:
@@ -765,6 +778,9 @@ if __name__ == "__main__":
         _perche = avvia_col_pull(sys.argv[2])  # bin/sync-progetti.sh: una riga col motivo, niente se il pull può partire
         if _perche:
             sys.stdout.buffer.write((_perche + "\n").encode("utf-8"))
+    if sys.argv[1:] == ["di-arturo"]:
+        # bin/sync-config.sh: l'indirizzo arriva da stdin, perché Git Bash su Windows riscrive gli argomenti con le barre
+        print("arturo" if repo_di_arturo(sys.stdin.read()) else "altro")
     if sys.argv[1:2] == ["progetti"]:
         for _p in cartelle_progetti(Path(sys.argv[2]) if len(sys.argv) > 2 else None):
             print(_p.as_posix())  # barre dritte anche su Windows: le legge bash
