@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""C07-C09: la copia di prova resta e /aggiorna indietro gira nella copia di prova (15/10/2026).
+"""C07-C10: la copia di prova resta e /aggiorna indietro gira nella copia di prova (15/10/2026).
 
 C07 la copia di prova in attesa sta dentro la cartella .git, non nella cartella temporanea che il
 sistema svuota da solo. C08 /aggiorna indietro con un commit suo successivo che tocca la stessa riga
 dell'aggiornamento: nessun marcatore nei file in uso, ~/.claude com'era, l'esito lo dice. C09
 /aggiorna indietro con un commit suo su un altro file: si torna alla versione di prima, il suo commit
-resta, la riga del registro sparisce, la copia di prova non resta.
+resta, la riga del registro sparisce, la copia di prova non resta. C10 un'altra sessione salva un commit mentre
+/aggiorna indietro prepara la copia: quel commit resta in cima al ramo, e l'esito dice di rilanciare (#8042).
 
 Riusa il laboratorio di test_aggiorna_copia.py. Sulla base 4515e63 ogni controllo deve fallire con un
 AssertionError che comincia con il suo codice.
@@ -87,7 +88,28 @@ def test_c09(repo: Path) -> None:
     per_shell(prova, repo)
 
 
-TESTS: Dict[str, Callable[[Path], None]] = {"C07": test_c07, "C08": test_c08, "C09": test_c09}
+def test_c10(repo: Path) -> None:
+    def prova(lab: Lab) -> None:
+        applicato_poi_commit(lab, repo, "C10", "mio.md", lambda t: "mio\n")
+        # git lancia post-checkout quando nasce la copia di prova: lì l'altra sessione fa il suo commit, una volta sola.
+        gancio, segno = lab.utente / ".git" / "hooks" / "post-checkout", lab.utente / ".git" / "altra-sessione"
+        gancio.parent.mkdir(exist_ok=True)
+        gancio.write_text(f"#!/bin/sh\n[ -e '{segno.as_posix()}' ] && exit 0\n: > '{segno.as_posix()}'\n"
+                          "unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE\n"
+                          f"git -C '{lab.utente.as_posix()}' commit -q --allow-empty -m 'di un-altra sessione'\n",
+                          encoding="utf-8", newline="\n")
+        gancio.chmod(0o755)
+        uscita = indietro(lab, repo, "C10")
+        assert segno.exists(), f"C10 prova: l'altra sessione non ha fatto il commit: {uscita[-300:]!r}"
+        cima = lab.git(lab.utente, "log", "-1", "--format=%s")
+        assert cima == "di un-altra sessione", f"C10 con {lab.shell} il commit dell'altra sessione sparisce: in cima {cima!r}"
+        assert "RITORNO ANNULLATO" in uscita and "rilancia" in uscita, f"C10 con {lab.shell} l'esito non dice cosa fare: {uscita[-300:]!r}"
+        assert lab.config_integra() and len(lab.git(lab.utente, "worktree", "list").splitlines()) == 1, \
+            f"C10 con {lab.shell} config rotta o worktree rimasto"
+    per_shell(prova, repo)
+
+
+TESTS: Dict[str, Callable[[Path], None]] = {"C07": test_c07, "C08": test_c08, "C09": test_c09, "C10": test_c10}
 
 
 def main() -> int:

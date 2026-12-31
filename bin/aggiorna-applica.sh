@@ -115,6 +115,27 @@ leggi_stato() {  # imposta S_COPIA, S_PRIMA, S_MODO e S_NATA; esce 1 se il regis
   [ -n "$S_COPIA" ]
 }
 
+salva_in_attesa() {  # $1 = la copia, $2 = la ref, $3 = la patch. Esce 1 se il salvataggio non è completo
+  # Tutti i file della copia in un commit suo, sopra i commit già fatti lì dentro: anche i file nuovi, quelli che
+  # .gitignore salta (personale/) e i binari. Fino al 31/12/2026 restava solo la patch di "git diff HEAD", che dei file
+  # nuovi teneva il nome e dei binari niente, e poi la copia si cancellava (#8042). L'indice è a parte: quello della
+  # copia non cambia, e un salvataggio che non riesce la lascia com'era.
+  local indice prima albero salvato
+  indice="$(dirname "$1")/indice-salvataggio"
+  prima=$(git -C "$1" rev-parse HEAD 2>/dev/null) || return 1
+  rm -f "$indice"
+  GIT_INDEX_FILE="$indice" git -C "$1" read-tree "$prima" 2>/dev/null \
+    && GIT_INDEX_FILE="$indice" git -C "$1" add -A -f -- . >/dev/null 2>&1 \
+    && albero=$(GIT_INDEX_FILE="$indice" git -C "$1" write-tree 2>/dev/null) \
+    && salvato=$(git -C "$1" commit-tree "$albero" -p "$prima" -m "copia di prova in attesa, salvata da Arturo" 2>/dev/null) \
+    && git update-ref "$2" "$salvato" 2>/dev/null \
+    && git -C "$1" status --short > "$3" 2>/dev/null && echo >> "$3" \
+    && git -C "$1" diff --binary --no-ext-diff --no-textconv "$prima" "$salvato" >> "$3" 2>/dev/null
+  local esito=$?
+  rm -f "$indice"
+  return $esito
+}
+
 segna_esito() {  # $1 = applicato|conflitto|fallito|scartato, $2 = il modo. Un evento della telemetria di
   # Arturo (bin/telemetria.py): dice se gli aggiornamenti arrivano integri. Il sync fra le macchine
   # della persona non è un aggiornamento di Arturo e non si conta. Non fallisce mai.
@@ -320,6 +341,12 @@ rimetti_omonimi() {  # i file della persona messi da parte per gli omonimi, se l
   done
 }
 
+rimetti() {  # $1 = il commit messo da questa operazione, $2 = quello di prima. Torna indietro solo dal proprio commit:
+  # se HEAD è un altro, un'altra sessione ha salvato intanto, e il ritorno le toglieva il commit dal ramo (#8042).
+  [ "$(git rev-parse HEAD)" = "$1" ] || return 1
+  git reset -q --keep "$2" 2>/dev/null || git reset -q --merge "$2" 2>/dev/null
+}
+
 porta_dentro() {  # $1 = il commit della copia, $2 = HEAD di ~/.claude quando è nata, $3 = il modo
   local nuovo=$1 prima=$2 modo=$3
   if [ "$(git rev-parse HEAD)" != "$prima" ]; then
@@ -344,7 +371,8 @@ porta_dentro() {  # $1 = il commit della copia, $2 = HEAD di ~/.claude quando è
       return 1
     fi
   fi
-  if [ "$(git rev-parse HEAD)" = "$nuovo" ] && pulita && controlla "$RADICE"; then
+  # Un commit che un'altra sessione ha fatto subito dopo la sostituzione sta sopra $nuovo: l'aggiornamento è entrato.
+  if git merge-base --is-ancestor "$nuovo" HEAD 2>/dev/null && pulita && controlla "$RADICE"; then
     if [ "$modo" != sync ]; then  # /aggiorna indietro torna solo sugli aggiornamenti di Arturo
       mkdir -p session-env
       printf '%s %s %s\n' "$prima" "$nuovo" "$(date +%Y-%m-%d_%H-%M)" >> session-env/aggiornamenti
@@ -369,7 +397,7 @@ porta_dentro() {  # $1 = il commit della copia, $2 = HEAD di ~/.claude quando è
     return 0
   fi
   # Non dovrebbe succedere: la copia era integra. Si torna a prima e lo si controlla.
-  git reset -q --keep "$prima" 2>/dev/null || git reset -q --merge "$prima" 2>/dev/null
+  rimetti "$nuovo" "$prima"
   segna_esito fallito "$modo"
   if [ "$(git rev-parse HEAD)" = "$prima" ] && pulita && controlla "$RADICE"; then
     echo "APPLICAZIONE ANNULLATA: dopo l'applicazione la config risultava rotta. La copia è tornata esattamente a prima"
@@ -414,7 +442,11 @@ if [ "$MODO" = indietro ]; then
   fi
   NUOVO=$(git -C "$COPIA" rev-parse HEAD)
   togli_copia "$COPIA"
-  if [ "$(git rev-parse HEAD)" = "$ADESSO" ] && git reset -q --keep "$NUOVO" && pulita && controlla "$RADICE"; then
+  if [ "$(git rev-parse HEAD)" != "$ADESSO" ]; then
+    echo "RITORNO ANNULLATO: mentre preparavo il ritorno un'altra sessione ha salvato un commit. Non ho toccato niente: rilancia /aggiorna indietro."
+    exit 1
+  fi
+  if git reset -q --keep "$NUOVO" && pulita && controlla "$RADICE"; then
     sed -i.bak '$d' session-env/aggiornamenti && rm -f session-env/aggiornamenti.bak
     # Il rilascio tolto non torna da solo alla chiusura dopo (7/11/2026): bin/aggiornamenti.py lo lascia a
     # /aggiorna. Un rilascio più nuovo si installa come sempre.
@@ -428,7 +460,7 @@ if [ "$MODO" = indietro ]; then
     echo "RITORNO ANNULLATO: git non ha potuto sostituire i file (vedi sopra). ~/.claude è com'era prima"
     exit 1
   fi
-  git reset -q --keep "$ADESSO" 2>/dev/null || git reset -q --merge "$ADESSO" 2>/dev/null
+  rimetti "$NUOVO" "$ADESSO"
   if [ "$(git rev-parse HEAD)" = "$ADESSO" ] && pulita && controlla "$RADICE"; then
     echo "RITORNO ANNULLATO: dopo il ritorno la config risultava rotta. ~/.claude è tornata com'era prima"
     exit 1
@@ -521,13 +553,10 @@ if leggi_stato; then
     # stato, col lavoro di chi la stava risolvendo, va in una patch nell'Orsa; poi la copia si toglie e
     # l'aggiornamento riparte, con i conflitti risolti come sopra.
     SALVA="$RADICE/personale/conflitti/$(date +%Y-%m-%d_%H-%M)"
-    # Anche i commit già fatti nella copia restano, in una ref: la patch tiene solo quello non ancora salvato.
     RIF="refs/arturo/copie-in-attesa/$(date +%Y%m%d-%H%M%S)"
-    git update-ref "$RIF" "$(git -C "$VECCHIA" rev-parse HEAD 2>/dev/null)" 2>/dev/null || RIF=""
-    if mkdir -p "$SALVA" && { git -C "$VECCHIA" status --short; echo; git -C "$VECCHIA" diff HEAD; } > "$SALVA/copia-in-attesa.patch" 2>/dev/null \
-        && grep -q '[^[:space:]]' "$SALVA/copia-in-attesa.patch"; then
+    if mkdir -p "$SALVA" && salva_in_attesa "$VECCHIA" "$RIF" "$SALVA/copia-in-attesa.patch"; then
       togli_copia "$VECCHIA"; rm -f "$STATO"
-      echo "Una copia di prova con un conflitto aspettava${NATA:+ dal ${NATA/_/ alle }}: il suo stato è in $SALVA/copia-in-attesa.patch${RIF:+, i suoi commit in $RIF}, e l'aggiornamento riparte."
+      echo "Una copia di prova con un conflitto aspettava${NATA:+ dal ${NATA/_/ alle }}: il suo stato è in $SALVA/copia-in-attesa.patch, tutti i suoi file in $RIF, e l'aggiornamento riparte."
     else
       echo "APPLICAZIONE NON PARTITA: una copia di prova con un conflitto aspetta, e non riesco a salvarla in personale/conflitti: $VECCHIA. ~/.claude non è stata toccata."
       exit 1
