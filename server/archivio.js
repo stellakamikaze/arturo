@@ -202,6 +202,11 @@ export function archivio(db, { interne = [] } = {}) {
         .bind(giorno, chiave).first();
       return r.n === 1;
     },
+    // Il valore di un contatore del giorno, senza scrivere (31/12/2026): zero se non c'è.
+    async conta(giorno, chiave) {
+      const r = await db.prepare("SELECT n FROM contatori WHERE giorno = ? AND chiave = ?").bind(giorno, chiave).first();
+      return r ? r.n : 0;
+    },
     // Un contatore del giorno: torna il valore dopo l'aggiunta. Tiene i tetti di eventi, email, avvisi, feedback e download.
     async incrementa(giorno, chiave, quanti = 1) {
       const r = await db.prepare(
