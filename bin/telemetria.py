@@ -800,9 +800,12 @@ def _scrivi_coda_atomica(righe: list) -> None:
         raise
 
 
+ILLEGGIBILE = {"illeggibile": True}  # una risposta tagliata, o la pagina di un proxy al suo posto
+
+
 def posta_json(rotta: str, dati: dict, timeout: float = 5) -> tuple:
-    """POST JSON. Torna (status HTTP, risposta in JSON): (0, {}) se la rete non risponde, {} se la
-    risposta non è un oggetto JSON. /segnala ne legge il numero della segnalazione."""
+    """POST JSON. Torna (status HTTP, risposta in JSON): (0, {}) se la rete non risponde, ILLEGGIBILE se il server ha detto
+    sì ma la risposta non è un oggetto JSON. /segnala ne legge il numero della segnalazione."""
     return chiedi_json(rotta, "POST", dati, timeout=timeout)
 
 
@@ -829,8 +832,8 @@ def chiedi_json(rotta: str, metodo: str = "GET", dati: dict | None = None, intes
             try:
                 risposta = json.loads(r.read(65536).decode("utf-8"))
             except (OSError, ValueError, UnicodeDecodeError):
-                risposta = {}
-            return status, risposta if isinstance(risposta, dict) else {}
+                risposta = None
+            return status, risposta if isinstance(risposta, dict) else dict(ILLEGGIBILE)
     except urllib.error.HTTPError as e:
         return e.code, {}
     except (urllib.error.URLError, OSError, ValueError):
@@ -901,12 +904,10 @@ def salva_codice(numero, codice) -> bool:
 
 def ricevuta_da_riprendere(risposta: dict) -> bool:
     """Dopo un salva_codice che non riesce: vero se un secondo invio con lo stesso numero può ancora dare la ricevuta, cioè
-    la risposta del server non si è letta o il codice non si è scritto sul disco. Un server di prima dà il numero e non il
-    codice: lì non c'è niente da riprendere."""
-    numero, codice = risposta.get("numero"), risposta.get("codice")
-    if not isinstance(numero, int) or isinstance(numero, bool) or numero <= 0:
-        return True
-    return isinstance(codice, str) and bool(CODICE.match(codice))
+    la risposta del server non si è letta o il codice non si è scritto sul disco. Un server di prima non dà il codice: lì non
+    c'è niente da riprendere, e la segnalazione tornerebbe a ogni sessione."""
+    codice = risposta.get("codice")
+    return risposta == ILLEGGIBILE or (isinstance(codice, str) and bool(CODICE.match(codice)))
 
 
 # Gli stati in cui la segnalazione non cambia più: il controllo in background smette di chiederla.

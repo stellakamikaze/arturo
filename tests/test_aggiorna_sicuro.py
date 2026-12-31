@@ -130,6 +130,8 @@ class Lab:
         (seme / "NOVITA.md").write_text("# Novita\n\n## 2026-09-01 — Prima\n", encoding="utf-8")
         (seme / "hooks" / "guardia.py").write_text("blocca = True\n", encoding="utf-8")
         shutil.copy(str(repo / "hooks" / "controlla-config.py"), str(seme / "hooks" / "controlla-config.py"))
+        if (repo / "hooks" / "radici.py").exists():  # sync-config.sh le chiede se origin è il repository di Arturo (#8042)
+            shutil.copy(str(repo / "hooks" / "radici.py"), str(seme / "hooks" / "radici.py"))
         # Dal 12/10/2026 il Passo 3 legge la procedura dalla versione in arrivo; dal 2/12/2026 la FASE 0 di
         # /inizio lancia bin/sync-config.sh (INI-4).
         for script in ("aggiorna-applica.sh", "sync-config.sh"):

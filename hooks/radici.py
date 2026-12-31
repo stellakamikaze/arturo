@@ -780,7 +780,7 @@ if __name__ == "__main__":
             sys.stdout.buffer.write((_perche + "\n").encode("utf-8"))
     if sys.argv[1:] == ["di-arturo"]:
         # bin/sync-config.sh: l'indirizzo arriva da stdin, perché Git Bash su Windows riscrive gli argomenti con le barre
-        print("arturo" if repo_di_arturo(sys.stdin.read()) else "altro")
+        print("arturo" if repo_di_arturo(sys.stdin.buffer.read().decode("utf-8", "replace")) else "altro")
     if sys.argv[1:2] == ["progetti"]:
         for _p in cartelle_progetti(Path(sys.argv[2]) if len(sys.argv) > 2 else None):
             print(_p.as_posix())  # barre dritte anche su Windows: le legge bash
