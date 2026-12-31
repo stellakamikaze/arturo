@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""C07-C10: la copia di prova resta e /aggiorna indietro gira nella copia di prova (15/10/2026).
+"""C07-C11: la copia di prova resta e /aggiorna indietro gira nella copia di prova (15/10/2026).
 
 C07 la copia di prova in attesa sta dentro la cartella .git, non nella cartella temporanea che il
 sistema svuota da solo. C08 /aggiorna indietro con un commit suo successivo che tocca la stessa riga
@@ -7,6 +7,7 @@ dell'aggiornamento: nessun marcatore nei file in uso, ~/.claude com'era, l'esito
 /aggiorna indietro con un commit suo su un altro file: si torna alla versione di prima, il suo commit
 resta, la riga del registro sparisce, la copia di prova non resta. C10 un'altra sessione salva un commit mentre
 /aggiorna indietro prepara la copia: quel commit resta in cima al ramo, e l'esito dice di rilanciare (#8042).
+C11 un'altra sessione salva un commit appena l'aggiornamento è entrato: l'aggiornamento vale e quel commit resta (#8042).
 
 Riusa il laboratorio di test_aggiorna_copia.py. Sulla base 4515e63 ogni controllo deve fallire con un
 AssertionError che comincia con il suo codice.
@@ -109,7 +110,31 @@ def test_c10(repo: Path) -> None:
     per_shell(prova, repo)
 
 
-TESTS: Dict[str, Callable[[Path], None]] = {"C07": test_c07, "C08": test_c08, "C09": test_c09, "C10": test_c10}
+def test_c11(repo: Path) -> None:
+    def prova(lab: Lab) -> None:
+        lab.pubblica(lab.autore, {"NOVITA.md": lambda t: SECONDA}, "v1")
+        testo = aggiorna(repo)
+        lab.lancia(blocco(testo, "## Passo 1", "C11"))
+        # git lancia reference-transaction quando il ramo si è spostato: lì l'altra sessione fa il suo commit, una volta sola.
+        gancio, segno = lab.utente / ".git" / "hooks" / "reference-transaction", lab.utente / ".git" / "altra-sessione"
+        gancio.parent.mkdir(exist_ok=True)
+        gancio.write_text("#!/bin/sh\n[ \"$1\" = committed ] || exit 0\n"
+                          f"grep -q ' refs/heads/main$' || exit 0\n[ -e '{segno.as_posix()}' ] && exit 0\n: > '{segno.as_posix()}'\n"
+                          "unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE\n"
+                          f"git -C '{lab.utente.as_posix()}' commit -q --allow-empty -m 'di un-altra sessione'\n",
+                          encoding="utf-8", newline="\n")
+        gancio.chmod(0o755)
+        uscita = lab.lancia(blocco(testo, "## Passo 3", "C11"))
+        assert segno.exists(), f"C11 prova: l'altra sessione non ha fatto il commit: {uscita[-300:]!r}"
+        cima = lab.git(lab.utente, "log", "-1", "--format=%s")
+        assert cima == "di un-altra sessione", f"C11 con {lab.shell} il commit dell'altra sessione sparisce: in cima {cima!r} {uscita[-300:]!r}"
+        assert "APPLICATO" in uscita and "Seconda" in read(lab.utente / "NOVITA.md") and lab.config_integra(), \
+            f"C11 con {lab.shell} l'aggiornamento entrato non conta: {uscita[-300:]!r}"
+    per_shell(prova, repo)
+
+
+TESTS: Dict[str, Callable[[Path], None]] = {"C07": test_c07, "C08": test_c08, "C09": test_c09, "C10": test_c10,
+                                               "C11": test_c11}
 
 
 def main() -> int:
