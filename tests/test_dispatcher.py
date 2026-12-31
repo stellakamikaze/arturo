@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DP01-DP07: il dispatcher delle guardie di Bash in Python, dentro hooks/hub.py (#6492, 23/11/2026).
+"""DP01-DP08: il dispatcher delle guardie di Bash in Python, dentro hooks/hub.py (#6492, 23/11/2026).
 
 bash-dispatcher.sh è diventato un guscio di hooks/dispatcher.py, e settings.json lancia hub.py su ogni evento
 di strumento: prima delle guardie di Bash partivano bash, un python per il pre-filtro e uno per guardia.
@@ -17,6 +17,8 @@ DP06 settings.json: nessuna voce lancia ancora bash-dispatcher.sh, la voce di Ba
      stesso evento.
 DP07 con zsh un glob in un'opzione (`--include=*.md`) si blocca anche se SHELL arriva come percorso Windows
      (`C:\\...\\usr\\bin\\zsh`, come lo passa Git Bash a Python): su Windows R12 e MP04 erano rossi.
+DP08 un comando composto con un gesto che chiede conferma (un'email) e uno vietato (gh repo delete) si blocca: la domanda
+     della prima guardia non chiude il giro. Senza il gesto vietato resta la domanda della prima guardia (#8042).
 
 Sulla base bcb3907 (hub senza dispatcher) sono tutti rossi.
 """
@@ -35,7 +37,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from salti_windows import dichiara  # noqa: E402
 
-CASI = ["DP01", "DP02", "DP03", "DP04", "DP05", "DP06", "DP07"]
+CASI = ["DP01", "DP02", "DP03", "DP04", "DP05", "DP06", "DP07", "DP08"]
 DISCRIMINANTI = list(CASI)
 WINDOWS = os.name == "nt"
 BASH = shutil.which("bash") or "bash"
@@ -182,6 +184,15 @@ def prova(repo: Path) -> list[str]:
             esiti[shell] = p.returncode
         if list(esiti.values()) != [2, 2, 2, 0]:
             rossi.append(f"DP07 il glob in un'opzione con zsh non si blocca con ogni forma di SHELL: {esiti}")
+
+        esiti = {}
+        email = "gws gmail +send --to a@b.it --subject x --body y"
+        for nome, comando in (("vietato", email + "; gh repo delete a/b --yes"), ("domanda", email + "; ls")):
+            p = subprocess.run([sys.executable, str(hooks / "hub.py"), "pre"], input=_evento(comando, str(casa)).encode(),
+                               capture_output=True, env=env, timeout=60)
+            esiti[nome] = _esito(p)
+        if esiti["vietato"][0] != 2 or esiti["domanda"][:2] != (0, "ask"):
+            rossi.append(f"DP08 una richiesta di conferma nasconde un blocco, o la domanda non esce: {esiti}")
 
     s = json.loads((repo / "settings.json").read_text(encoding="utf-8")).get("hooks", {})
     voci = [(e, g.get("matcher"), h) for e, gruppi in s.items() for g in gruppi for h in g.get("hooks", [])]

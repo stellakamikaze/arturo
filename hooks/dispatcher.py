@@ -15,7 +15,9 @@ Ogni guardia può:
   - uscire con altro codice -> guardia rotta: si chiede conferma (fail-closed);
   - stampare il JSON di permissionDecision e uscire con 0 -> ask, allow o deny esplicito;
   - non stampare niente e uscire con 0 -> tace, e si passa alla guardia seguente.
-Al massimo una decisione esce: la prima guardia che decide chiude il giro.
+Al massimo una decisione esce. Un blocco chiude il giro subito. Una richiesta di conferma aspetta le guardie che restano,
+perché una di loro può bloccare: fino al 31/12/2026 chiudeva il giro, e in un comando composto il sì alla prima domanda
+faceva partire anche l'operazione che un'altra guardia vieta (#8042). Se nessuna blocca, esce la prima domanda.
 
 Il tetto: tutto il giro ha 25 secondi (TETTO), come le guardie di bash-dispatcher.sh con ARTURO_RESTANTE
 (#6363). Lo conta faulthandler da un suo thread, anche dentro una regex: oltre, il processo esce con 1, e il
@@ -100,6 +102,7 @@ class Dispatcher:
         self.senza_allow = False
         self.bd_fatto = False
         self.locali = []                 # (punto, guardia, argomenti)
+        self.domanda = ""                # la prima richiesta di conferma: esce solo se nessuna guardia dopo blocca
         self.comando = self.guardie = self.copia = self.uso = self.ridotto = ""
         self.viste = set()
         self.viste_testo = []
@@ -153,10 +156,9 @@ class Dispatcher:
                 pass
 
     # --- telemetria e conferme ---
-    def ask_guardia(self, nome=""):
-        if nome:
-            self.telemetria("registra", "errore", nome)
-        raise Fine(0, ASK_GUARDIA)
+    def ask_guardia(self, nome):
+        self.telemetria("registra", "errore", nome)
+        self.domanda = self.domanda or ASK_GUARDIA
 
     def segna_errore(self, nome, causa):
         self.telemetria("registra", "errore", "%s.%s" % (nome, causa))
@@ -241,24 +243,30 @@ class Dispatcher:
             raise Fine(2)
         if codice != 0:
             self.ask_guardia(nome)
+            return
         if not out:
             return
         try:
             valida = json.loads(out)["hookSpecificOutput"]["permissionDecision"] in ("ask", "allow", "deny")
         except Exception:
             valida = False
-        if not valida:
+        if not valida or (senza_allow and '"allow"' in out):
             self.ask_guardia(nome)
-        if senza_allow and '"allow"' in out:
-            self.ask_guardia(nome)
+            return
         if causa and '"ask"' in out:
             self.segna_errore(nome, causa)
         if '"ask"' in out and nome in self.attenuabili and self.attenua(nome, out):
             return
         if '"deny"' in out:
             self.segna_guardia(nome)
+            raise Fine(0, out)
         if '"ask"' in out:
-            self.segna_chiede(nome, regola)
+            if not self.domanda:  # la persona vede una domanda sola: conta quella
+                self.domanda = out
+                self.segna_chiede(nome, regola)
+            return
+        if self.domanda:
+            return
         raise Fine(0, out)
 
     def danger_una_volta(self):
@@ -353,7 +361,7 @@ class Dispatcher:
         if self.vista("git-puro"):
             if self.vista("nascosto"):
                 self.danger_una_volta()
-            raise Fine(0)
+            raise Fine(0, self.domanda)
         if self.vista("git-opzioni"):
             self.danger_una_volta()
         if self.vista("comms"):
@@ -387,12 +395,12 @@ class Dispatcher:
             for nome, argomenti in self.di_punto("finale"):
                 self.run_guard(nome, *argomenti)
         # Ramo memoria e handoff: nessuna guardia ha deciso, e forma_comando.py ammette il comando.
-        if self.vista("memoria"):
+        if self.vista("memoria") and not self.domanda:
             codice, _o, _e = self.py(os.path.join(self.hooks, "forma_comando.py"), ["ramo-memoria"],
                                      (self.grezzo + "\n").encode("utf-8", "replace"))
             if codice == 0:
                 raise Fine(0, ALLOW_MEMORIA)
-        raise Fine(0)
+        raise Fine(0, self.domanda)
 
 
 def _arma_tetto():
