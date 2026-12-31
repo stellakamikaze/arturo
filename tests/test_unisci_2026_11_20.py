@@ -41,6 +41,10 @@ UN25 --solo-memoria (#7384): due repo diversi si uniscono. Todo e scheda passano
 UN26 senza --solo-memoria il rifiuto dei repo diversi nomina l'opzione; un repo solo (senza memoria) con
      --solo-memoria entra negli alias del vincitore con la riga della cartella.
 UN27 --solo-memoria con un vincitore senza scheda e un perdente con scheda: exit 2, niente scritto.
+UN28 una decisione che un'altra sessione aggiunge alla scheda del vincitore durante l'unione resta nella scheda, ed è
+     anche nella copia di sicurezza (#8042).
+UN29 la fonte che cade dopo la scrittura annulla l'unione, ma una scheda che un'altra sessione ha riscritto intanto
+     resta com'è, e il messaggio la nomina.
 
 Veleno: --avvelena rompe bin/unisci.py nella copia di prova, un punto per caso, ed esce 0 solo se ogni
 rottura fa rosso il suo caso.
@@ -63,7 +67,7 @@ from salti_windows import dichiara  # noqa: E402
 
 CASI = ["UN01", "UN02", "UN03", "UN04", "UN05", "UN06", "UN07", "UN08", "UN09", "UN10", "UN11", "UN12", "UN13",
         "UN14", "UN15", "UN16", "UN17", "UN18", "UN19", "UN20",
-        "UN21", "UN22", "UN23", "UN24", "UN25", "UN26", "UN27"]
+        "UN21", "UN22", "UN23", "UN24", "UN25", "UN26", "UN27", "UN28", "UN29"]
 # caso -> (file in bin/, testo, testo rotto)
 VELENI = {
     "UN01": ("unisci.py", 'ts.normalizza({"progetto": vincitore})', 'ts.normalizza({"titolo": "x"})'),
@@ -93,6 +97,8 @@ VELENI = {
     "UN25": ("unisci.py", "    for c in () if archivio or codice else CAMPI_CODICE:", "    for c in () if archivio else CAMPI_CODICE:"),
     "UN26": ("unisci.py", "        if nota and not re.search(", "        if False and not re.search("),
     "UN27": ("unisci.py", "    if codice_altrove and sch_p and sch_v is None:", "    if False:"),
+    "UN28": ("unisci.py", "        if adesso != testi[f]:\n", "        if False:\n"),
+    "UN29": ("unisci.py", "        return str(f) in scritti and f.is_file()", "        return False and f.is_file()"),
 }
 
 HANDOFF = ("# Session Handoff - {data}\n## Progetto\n- Nome: {nome} / Branch: nessuno / Status: in progress\n"
@@ -113,6 +119,13 @@ if modo == "rifiuta":
 if modo == "giu":
     print("Errore: lo strumento non risponde", file=sys.stderr)
     sys.exit(3)
+if modo in ("scrive-prima", "scrive-dopo") and ("--backup" in a) == (modo == "scrive-dopo"):
+    # un'altra sessione, mentre l'unione aspetta la fonte
+    scheda = Path(os.environ["HOME"]) / ".claude" / "data" / "memory" / "progetti" / f"progetto-{a[2]}.md"
+    with open(scheda, "a", encoding="utf-8") as f:
+        f.write("Decisione arrivata intanto.\n")
+    if modo == "scrive-dopo":
+        sys.exit(3)
 if "--backup" in a:
     Path(a[a.index("--backup") + 1]).mkdir(parents=True, exist_ok=True)
 print(json.dumps({"task": 4, "riassunto": "4 task", "avvisi": ["la commessa vecchia resta in Progetti"]}))
@@ -536,6 +549,25 @@ def casi(repo: Path, rompi, rossi: list) -> None:
         r = lab.arturo("progetti", "unisci", "bozza-codice", "senza-scheda", "--solo-memoria")
         if r.returncode != 2 or lab.impronta() != prima:
             rossi.append(f"UN27 vincitore senza scheda: rc={r.returncode}, albero cambiato={lab.impronta() != prima}")
+
+        # UN28 e UN29: un'altra sessione scrive nella scheda del vincitore prima e dopo le scritture dell'unione
+        for caso, modo, rc in (("UN28", "scrive-prima", 0), ("UN29", "scrive-dopo", 3)):
+            perde, vince = f"bozza-{modo}", f"libro-{modo}"
+            for nome in (perde, vince):
+                (p / f"progetto-{nome}.md").write_text(
+                    f"---\nname: progetto-{nome}\nstatus: active\n---\nCorpo di {nome}.\n", encoding="utf-8")
+            lab.fonte(modo)
+            r = lab.arturo("progetti", "unisci", perde, vince)
+            lab.fonte(None)
+            sch = (p / f"progetto-{vince}.md").read_text(encoding="utf-8")
+            copie = [f.read_text(encoding="utf-8") for f in (lab.cl / "data" / "progetti" / "unioni").glob(
+                f"*{perde}-in-{vince}/file/*progetto-{vince}.md")]
+            if r.returncode != rc or sch.count("Decisione arrivata intanto.") != 1:
+                rossi.append(f"{caso} la decisione dell'altra sessione si perde: rc={r.returncode} {sch!r} {r.stderr[-200:]}")
+            elif caso == "UN28" and (f"## Da {perde}" not in sch or not any("Decisione arrivata" in c for c in copie)):
+                rossi.append(f"UN28 la scheda non è unita o la copia di sicurezza è vecchia: {sch!r} {copie}")
+            elif caso == "UN29" and (f"progetto-{vince}.md" not in r.stderr or not (p / f"progetto-{perde}.md").exists()):
+                rossi.append(f"UN29 il messaggio non nomina la scheda, o quella del perdente non torna: {r.stderr[-300:]}")
 
 
 def main() -> int:

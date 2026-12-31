@@ -19,8 +19,9 @@ case "$ROOT" in "~"*) ROOT="$HOME${ROOT#\~}" ;; esac
 # Un pull che chiede una password aspetterebbe per sempre: meglio un errore che si legge.
 export GIT_TERMINAL_PROMPT=0
 # Git senza i programmi che la configurazione di una cartella può nominare: OPZIONI_GIT di hooks/radici.py (E3 della
-# revisione di sicurezza del 23/12/2026).
-gitp() { git -c core.fsmonitor=false -c log.showSignature=false "$@"; }
+# revisione di sicurezza del 23/12/2026). Anche gli hook restano spenti: core.hooksPath può indicare una cartella dentro
+# il progetto (husky), che arriva col progetto, e questo giro entra in cartelle che nessuno ha ancora aperto (#8042).
+gitp() { git -c core.fsmonitor=false -c log.showSignature=false -c core.hooksPath=/dev/null "$@"; }
 UPDATED=0
 ERRORS=0
 
@@ -63,7 +64,11 @@ while IFS= read -r dir <&3; do
 
   # Questo giro entra anche in cartelle mai aperte: se git avvierebbe un programma scelto dalla cartella, si salta prima
   # di leggerne lo stato, perché anche git status avvia i filtri.
-  PERCHE=$(python3 "$QUI/../hooks/radici.py" pull "$dir" 2>/dev/null)
+  if ! PERCHE=$(python3 "$QUI/../hooks/radici.py" pull "$dir" 2>/dev/null); then
+    echo "ERRORE: $name saltato: il controllo della sua configurazione di git non è riuscito. Aggiornalo con /inizio $name"
+    ERRORS=$((ERRORS + 1))
+    continue
+  fi
   if [ -n "$PERCHE" ]; then
     echo "  SALTATO: ${PERCHE%$'\r'}. Se il progetto è tuo e lo riconosci, aggiornalo con /inizio $name"
     continue

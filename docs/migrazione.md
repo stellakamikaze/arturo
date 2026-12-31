@@ -4,6 +4,8 @@ Questa pagina dice come `arturo migra` porta Arturo dal clone in `~/.claude` al 
 
 ## Come funziona (F4, 5/11/2026)
 
+Il clone riceve gli aggiornamenti firmati fino al 31 gennaio 2027. Dopo quella data i rilasci escono solo come plugin, e l'avvio del clone continua a ricordare il passaggio. La data è quella della [roadmap](../ROADMAP.md#passaggio), e la dice anche l'avviso all'avvio (`FINE_COPIA` in `bin/migra.py`).
+
 Chi ha Arturo come clone in `~/.claude` passa al plugin con `arturo migra` (`bin/migra.py`). Prima si lancia la prova, che non tocca niente; poi la migrazione vera, con Claude Code chiuso, da un Terminale.
 
 ```

@@ -108,7 +108,6 @@ SYNC = CL / ".git-sync"
 ELENCO = QUI.parent / "data" / "transito.paths"
 GUARDIA = QUI.parent / "hooks" / "commit-secret-gate.py"
 RAMO = "sync"
-RE_ARTURO = re.compile(r"github\.com[:/]stellakamikaze/arturo(\.git)?/?$")
 RE_FILE_DIFF = re.compile(r"^diff --git (?:a/.* b/)?(.*)$", re.M)
 RE_SEGNO_APRE = re.compile(r"^\+<<<<<<< ", re.M)
 RE_SEGNO_CHIUDE = re.compile(r"^\+>>>>>>> ", re.M)
@@ -257,14 +256,20 @@ def visibilita(url):
     return out.strip() if rc == 0 else ""
 
 
+def destinazioni(url):
+    """`url` e ogni indirizzo a cui .git-sync spinge davvero: un pushurl, o un pushInsteadOf della persona, manda il push
+    altrove, e va guardato anche quello. Li dice il repository che spinge, come in destinazione() di fine-coda.py (#8042)."""
+    rc, out, _ = git("remote", "get-url", "--push", "--all", "origin")
+    return list(dict.fromkeys([url, *(x.strip() for x in out.splitlines() if x.strip())] if rc == 0 else [url]))
+
+
 def origine_copia():
     """Come origine(), per la copia privata: ogni indirizzo a cui .git-sync spinge, chiesto adesso e senza ricordi."""
     url = git("config", "--get", "remote.origin.url")[1].strip()
     if not url:
         return "", False, "nessun repository"
-    altri = git("config", "--get-all", "remote.origin.pushurl")[1].splitlines()
-    for u in dict.fromkeys([url, *(x.strip() for x in altri if x.strip())]):
-        if RE_ARTURO.search(u):
+    for u in destinazioni(url):
+        if radici.repo_di_arturo(u):
             return url, False, "è il repository pubblico di Arturo"
         vis = visibilita(u)
         if vis != "PRIVATE":
@@ -280,7 +285,8 @@ def origine(adesso=False):
     url = git_main("remote", "get-url", "origin")[1].strip()
     if not url:
         return "", False, "nessun remote origin"
-    if RE_ARTURO.search(url):
+    dove = destinazioni(url)
+    if any(radici.repo_di_arturo(u) for u in dove):
         return url, False, "origin è il repository pubblico di Arturo"
     forzata = os.environ.get("SYNC_TRANSITO_VISIBILITA")
     if forzata is not None:
@@ -290,15 +296,17 @@ def origine(adesso=False):
     try:
         if time.time() - cache.stat().st_mtime < 3600:
             vis, _, chi = cache.read_text(encoding="utf-8").partition(" ")
-            nota = vis if chi.strip() == url else ""
+            nota = vis if chi.strip() == " ".join(dove) else ""
     except OSError:
         pass
     if nota and not adesso:
         return url, nota == "PRIVATE", f"visibilità {nota}"
-    vis = visibilita(url)
+    # Con più indirizzi vale il meno privato, e uno che gh non sa dire non passa.
+    viste = [visibilita(u) for u in dove]
+    vis = next((v for v in viste if v and v != "PRIVATE"), "" if "" in viste else "PRIVATE")
     if vis:
         try:
-            cache.write_text(f"{vis} {url}\n", encoding="utf-8")
+            cache.write_text(f"{vis} {' '.join(dove)}\n", encoding="utf-8")
         except OSError:
             pass
     vis = vis or nota  # gh che non risponde: vale la risposta dell'ultima ora

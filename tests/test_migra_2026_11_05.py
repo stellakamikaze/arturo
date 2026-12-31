@@ -789,6 +789,10 @@ def prova(repo: Path, solo: str | None = None) -> list:
         avvio = (repo / "hooks" / "session-start.sh").read_text(encoding="utf-8")
         if 'passo "$ARTURO_CODICE/bin/migra.py" avviso' not in avvio:
             rossi.append("MG08 avviso: hooks/session-start.sh non lancia migra.py avviso")
+        # La data in cui la copia smette di aggiornarsi, la stessa della roadmap (#8042).
+        data = "31 gennaio 2027"
+        if any(data not in x for x in (primo, con_upstream)) or data not in (repo / "ROADMAP.md").read_text(encoding="utf-8"):
+            rossi.append(f"MG08 l'avviso non dice fino a quando la copia si aggiorna, o la data non è quella di ROADMAP.md: {primo[:300]!r}")
         if "ARTURO PLUGIN" not in primo or "migra --prova" not in primo or "migra indietro" not in primo \
                 or secondo.strip() or "sezione Con più computer" not in con_upstream or fuori.strip():
             rossi.append(f"MG08 avviso: primo {primo[:80]!r}, secondo {secondo[:60]!r}, upstream {con_upstream[-80:]!r}, "

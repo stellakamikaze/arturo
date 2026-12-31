@@ -32,9 +32,10 @@ if [ "$PLUGIN" = 1 ]; then
   esac
 else
 ORIGIN_URL=$(git -C "$ORSA" remote get-url origin 2>/dev/null || echo "")
-case "$ORIGIN_URL" in
-  *github.com[:/]stellakamikaze/arturo|*github.com[:/]stellakamikaze/arturo.git) ORIGIN_ARTURO=1 ;;
-  *) ORIGIN_ARTURO=0 ;;
+# Senza una risposta vale come Arturo: si scarica e basta, e niente si applica senza la firma (#8042).
+case "$(printf '%s' "$ORIGIN_URL" | python3 "$CODICE/hooks/radici.py" di-arturo 2>/dev/null)" in
+  altro*) ORIGIN_ARTURO=0 ;;
+  *) ORIGIN_ARTURO=1 ;;
 esac
 # Il ramo sync dei dati di passaggio (docs/ramo-sync.md), solo su un computer migrato (.git-sync/HEAD): senza, i dati
 # delle altre macchine arrivavano solo al primo push (revisione del 22/11/2026, passo 11, #6483).

@@ -13,6 +13,50 @@ modo di lavorare.
 
 ---
 
+## 2026-12-31 — Due sessioni insieme non si cancellano più il lavoro
+
+**Cosa cambia**: se tieni aperte più sessioni, una poteva scrivere sopra il lavoro dell'altra. Succedeva quando univi
+due progetti mentre un'altra sessione segnava una decisione, o quando tornavi alla versione di prima di Arturo mentre
+un'altra salvava. Ora chi arriva dopo rilegge, e quello che ha scritto l'altra resta. Anche un aggiornamento lasciato
+a metà si mette da parte per intero, coi file nuovi e le immagini.
+
+**Il principio**: quello che hai scritto vale più di quello che sta facendo Arturo.
+
+**A chi serve**: a chi lavora con più sessioni aperte, e a chi ha modificato i file di Arturo.
+
+**Da sapere**: se Arturo trova un lavoro nuovo a metà strada si ferma e ti dice di rilanciare. Un comando che contiene
+insieme una cosa da confermare e una vietata adesso si blocca, invece di chiederti un sì. E se una segnalazione arriva
+ma la ricevuta si perde per strada, Arturo la riprende da solo alla sessione dopo.
+
+## 2026-12-31 — Quello che è personale parte solo verso un posto privato
+
+**Cosa cambia**: `/fine` salva la tua configurazione nel tuo repository su GitHub. Se quel repository non è privato,
+appunti, passaggi di consegne e `CLAUDE.md` restano sul tuo computer. Fin qui Arturo guardava solo i file da salvare
+in quel momento. Ora guarda anche quelli che aspettavano di partire, per esempio da quando il repository era privato:
+se ce n'è uno personale non manda niente, e ti dice quale. Lo stesso controllo vale per ogni indirizzo a cui il
+salvataggio arriva davvero. E quando chiedi di essere dimenticato, Arturo aspetta che finisca ogni invio in corso,
+anche quello di nome ed email.
+
+**Il principio**: prima di mandare una cosa si guarda dove va e che cosa c'è dentro, tutto.
+
+**A chi serve**: a chi tiene la configurazione su GitHub, e a chi ha dato il suo nome a chi mantiene Arturo.
+
+**Da sapere**: se `/fine` si ferma qui, rendi privato il repository e il salvataggio dopo parte da solo. Se GitHub non
+risponde, Arturo aspetta la volta dopo. Cosa esce dal tuo computer sta in `docs/privacy.md`.
+
+## 2026-12-31 — Il passaggio al plugin ha una data: 31 gennaio 2027
+
+**Cosa cambia**: chi ha installato Arturo prima del plugin ha ancora la copia dentro `~/.claude`. All'avvio Arturo
+proponeva già il passaggio, ma non diceva entro quando. Ora la data è nell'avviso: la copia riceve aggiornamenti fino
+al 31 gennaio 2027, poi i rilasci escono solo come plugin.
+
+**Il principio**: una scadenza si dice prima, e nel posto dove la persona guarda ogni giorno.
+
+**A chi serve**: a chi ha installato Arturo prima del plugin. Se hai già il plugin non devi fare niente.
+
+**Da sapere**: `arturo migra --prova` ti mostra cosa cambierebbe senza toccare niente. Dopo la data la tua copia
+continua a funzionare, ma non riceve più correzioni. I passi sono in `docs/migrazione.md`.
+
 ## 2026-12-29 — Fai il login e Arturo riparte da solo
 
 **Cosa cambia**: quando Arturo lavora in Chrome e un sito chiede l'accesso, apre la pagina e ti dice dove entrare. Prima

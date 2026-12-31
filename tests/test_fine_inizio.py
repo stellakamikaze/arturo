@@ -2605,7 +2605,8 @@ def test_f56(repo: Path) -> None:
     assert "fine-handoff.md" not in leggero, "F56 il fine leggero fa ancora leggere il modello lungo"
     modello = leggero.split("```markdown\n", 1)[1].split("```", 1)[0]
     with tempfile.TemporaryDirectory() as tmp:
-        f = Path(tmp) / "HANDOFF_2026-12-16_10-00.md"
+        f = Path(tmp) / ".claude" / "data" / "handoffs" / "libro" / "HANDOFF_2026-12-16_10-00.md"  # altrove si rifiuta (#8042)
+        f.parent.mkdir(parents=True)
         testo = modello.replace("<le righe di INTESTAZIONE>", "- Nome: libro / Branch: main / Status: in progress")
         f.write_text(re.sub(r"<[^>\n]*>", "compilato", testo), encoding="utf-8")
         # Una casa vuota: il profilo della persona (colonne sue) non entra nella prova.

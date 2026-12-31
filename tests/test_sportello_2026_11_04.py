@@ -22,6 +22,8 @@ SP10 il codice di lettura (27/11/2026, #6770, rilievo S12): stato e controllo in
      lettura, mai col codice intero; si ricava come in server/logica.js (lo stesso vettore di V70).
 SP13 il limite del server, dieci richieste al minuto (#7819, 25/12/2026): stato legge dalla più nuova, salta quelle
      chiuse e si ferma a otto, così un seguito subito dopo parte; un 429 dice di riprovare fra un minuto.
+SP14 il server accetta la segnalazione, ma la risposta non si legge o il codice non si scrive: resta in coda con lo stesso
+     numero d'invio, e il giro dopo ne riprende numero e ricevuta (#8042).
 SP12 revisione del 13/12/2026 (#7523, T01): escono DB_PASSWORD=, dbPassword:, le cartelle sotto la home, il progetto in
      data/handoffs e in projects, un documento tutto maiuscolo; restano ~/.claude, CLAUDE.md e i file di Arturo;
      ripulire due volte non cambia niente; la versione è quella di Arturo, non un tag v* del repository della persona.
@@ -59,6 +61,7 @@ class Server:
     def __init__(self):
         self.richieste = []
         self.giu = False
+        self.illeggibili = 0  # quante risposte alle segnalazioni arrivano rovinate: il server l'ha presa lo stesso
         self.massimo = 0  # come LIMITE_MODULI: oltre questo numero di richieste risponde 429; 0 = senza limite
         fuori = self
 
@@ -94,6 +97,9 @@ class Server:
                 self._registra()
                 if self._oltre():
                     return self._rispondi(429, {"errore": "troppe richieste"})
+                if self.path == "/v1/segnalazioni" and fuori.illeggibili:
+                    fuori.illeggibili -= 1
+                    return self._rispondi(201, "pagina di un proxy")
                 if self.path == "/v1/segnalazioni":
                     return self._rispondi(201, {"numero": NUMERO, "email": True, "codice": CODICE})
                 if self.path.startswith(f"/v1/contributi/{NUMERO}/") and self.headers.get("x-arturo-codice") == CODICE:
@@ -464,9 +470,35 @@ def test_sp12(repo: Path) -> None:
     assert "Arturo: v0.2.35" in r.stdout and "vacanze" not in r.stdout, f"SP12 parte il tag della persona: {r.stdout!r}"
 
 
+def test_sp14(repo: Path) -> None:
+    for guasto in ("risposta", "disco"):
+        server = Server()
+        lab = lab_con_cache(repo, server)
+        cartella = lab.claude / "data" / "segnalazioni"
+        _, _, pronta = lab.prepara("Non parte.")
+        if guasto == "risposta":
+            server.illeggibili = 1
+        else:
+            (cartella / "ricevute.json").mkdir(parents=True)  # una cartella al posto del file: la scrittura non riesce
+        r = lab.arturo("segnala", "invia", "--canale", "arturo", "--file", pronta)
+        attesa = list(cartella.glob("*.attesa.json"))
+        assert r.returncode == 0 and len(attesa) == 1 and "la ricevuta" in r.stdout, \
+            f"SP14 ({guasto}) la segnalazione esce dalla coda senza ricevuta: {r.returncode} {attesa} {r.stdout[-300:]!r}"
+        if guasto == "disco":
+            lab.telemetria("segnalazioni")
+            assert attesa[0].exists(), "SP14 (disco) il giro in background toglie il file senza aver salvato la ricevuta"
+            (cartella / "ricevute.json").rmdir()
+        lab.telemetria("segnalazioni")
+        invii = {x["corpo"].get("invio") for x in server.richieste if x["percorso"] == "/v1/segnalazioni"}
+        assert not attesa[0].exists() and lab.codici() == {str(NUMERO): CODICE} and len(invii) == 1, \
+            f"SP14 ({guasto}) la ricevuta non si riprende: {attesa[0].exists()} {lab.codici()} invii diversi {len(invii)}"
+        copia = next(cartella.glob("*_problema.md")).read_text(encoding="utf-8")
+        assert f"n. {NUMERO}" in copia, f"SP14 ({guasto}) la copia non prende il numero: {copia[:200]!r}"
+
+
 TESTS = {"SP01": test_sp01, "SP02": test_sp02, "SP03": test_sp03, "SP04": test_sp04, "SP05": test_sp05,
          "SP06": test_sp06, "SP07": test_sp07, "SP08": test_sp08, "SP09": test_sp09, "SP10": test_sp10, "SP11": test_sp11,
-         "SP12": test_sp12, "SP13": test_sp13}
+         "SP12": test_sp12, "SP13": test_sp13, "SP14": test_sp14}
 
 
 def main() -> int:
