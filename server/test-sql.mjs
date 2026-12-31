@@ -115,7 +115,10 @@ const casi = {
     const a = await con([]);
     const n = await a.salvaFeedback({ tipo: "idea", testo: "Un comando per le bozze.", email: "" }, "2026-10-13T10:00:00Z");
     assert.equal(n, 1, "Q08 il feedback non ha un numero");
+    assert.equal(await a.conta("2026-10-13", "feedback"), 0, "Q08 un contatore che non c'è non vale zero");
     assert.equal(await a.incrementa("2026-10-13", "feedback"), 1, "Q08 il contatore non parte da 1");
+    assert.deepEqual([await a.conta("2026-10-13", "feedback"), await a.conta("2026-10-13", "feedback"), await a.conta("2026-10-14", "feedback")],
+      [1, 1, 0], "Q08 leggere il contatore lo cambia, oppure mescola i giorni");
     assert.equal(await a.incrementa("2026-10-13", "feedback"), 2, "Q08 il contatore non sale");
     assert.equal(await a.incrementa("2026-10-14", "feedback"), 1, "Q08 il contatore non riparte il giorno dopo");
     assert.equal(await a.incrementa("2026-10-14", "eventi", 40), 40, "Q08 il contatore non aggiunge un lotto intero");
