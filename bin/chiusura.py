@@ -26,7 +26,7 @@ altre sessioni; bin/fine-coda.py; nel fine completo le note da annunciare, le pr
 (bin/todo_proposte.py) e la domanda della settimana.
 
 Exit di prepara: 0 pronto · 3 uso sbagliato. Exit di chiudi: quelli di bin/fine-coda.py (0 fatto, 1 gate rosso, 5 uso
-sbagliato...) · 2 handoff assente o archivio dei todo illeggibile · 10 ci sono sessioni da avvisare, niente è partito.
+sbagliato o percorso che non è un handoff...) · 2 handoff assente o illeggibile, o archivio dei todo illeggibile · 10 ci sono sessioni da avvisare, niente è partito.
 Solo libreria standard, Python 3.8 o successivo. Banco: tests/test_chiusura.py.
 """
 from __future__ import annotations
@@ -488,7 +488,19 @@ def chiudi(argv: list) -> int:
         if not f.is_file():
             print(f"chiusura: l'handoff non c'è: {f}. Scrivilo con Write, poi rilancia.", file=sys.stderr)
             return 2
-        testo = f.read_text(encoding="utf-8", errors="replace")
+        # Prima di leggere e di scrivere: con un percorso sbagliato la tabella dei task finiva in un file qualsiasi, e il
+        # controllo di fine-coda.py arrivava dopo (#8042). La cartella è la stessa che controlla lei.
+        radice = Path(os.environ.get("FINE_CODA_CLAUDE") or radice_orsa()) / "data" / "handoffs"
+        if f.suffix != ".md" or f.name == "INDEX.md" or not dentro(f, radice):
+            print(f"chiusura: {f} non è un handoff di {radice}: non l'ho toccato. Passa il file che arturo chiusura prepara ha "
+                  "indicato.", file=sys.stderr)
+            return 5
+        try:
+            testo = f.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as e:
+            print(f"chiusura: l'handoff non si legge ({type(e).__name__}): {f}. Non l'ho toccato: riscrivilo con Write in "
+                  "UTF-8, poi rilancia.", file=sys.stderr)
+            return 2
         if hp.vero(hp.carica()["archivio"]) and not ts.comando_fonte():
             m = re.search(r"(?m)^- Nome:[ \t]*([^/\n]+)", testo)
             nuovo = con_i_todo(testo, m.group(1).strip() if m else f.parent.name)
