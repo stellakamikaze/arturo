@@ -13,6 +13,20 @@ modo di lavorare.
 
 ---
 
+## 2026-12-31 — Esempi più fedeli per togliere il tono da IA dai tuoi testi
+
+**Cosa cambia**: gli esempi da cui Arturo impara a riscrivere un testo a volte ci mettevano un particolare in più. Da
+"puoi mettere in pausa l'abbonamento fino a tre mesi" usciva "se stai via per un po', puoi mettere in pausa
+l'abbonamento". Ora gli esempi dicono solo quello che c'era nella bozza. In più Arturo guarda il genere del testo: una
+nota di servizio si ferma al dato, un post può tenere anche il fastidio o la gioia che hai scritto tu.
+
+**Il principio**: un testo che firmi tu contiene solo cose che hai detto tu.
+
+**A chi serve**: a chi fa rileggere ad Arturo email, post e proposte prima di mandarli.
+
+**Da sapere**: la parte per i testi in inglese è aggiornata alla versione 5.0.2 di humanizer, il progetto da cui nasce
+questa funzione. La tua voce e le tue correzioni restano come sono.
+
 ## 2026-12-31 — Arturo non ti chiede più di scrivere /clear al posto suo
 
 **Cosa cambia**: quando una conversazione è quasi piena, il lavoro riparte in una pulita, e a farlo dev'essere Arturo.
