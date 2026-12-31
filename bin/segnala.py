@@ -816,6 +816,13 @@ def invia(opz: dict, riporta: dict | None = None, automatica: bool = False) -> i
         # Il contatto parte anche a telemetria spenta: la persona l'ha dato per le segnalazioni (10/11/2026).
         if contatto:
             dati_server["contatto"] = contatto
+
+        def metti_in_attesa() -> None:
+            attesa = telemetria.cartella_attesa()
+            attesa.mkdir(mode=0o700, parents=True, exist_ok=True)
+            ts.scrivi_json_atomico(attesa / f"{nome}.attesa.json",
+                                   dict(dati_server, **{telemetria.AUTOMATICA: True}) if automatica else dati_server)
+
         status, risposta = telemetria.posta_json("/v1/segnalazioni", dati_server, timeout=10)
         if 200 <= status < 300:
             esito = "arrivata a chi mantiene Arturo"
@@ -828,20 +835,29 @@ def invia(opz: dict, riporta: dict | None = None, automatica: bool = False) -> i
                 # La ricevuta (4/11/2026): col codice la persona legge la risposta. Un server di prima non lo manda.
                 if telemetria.salva_codice(numero, risposta.get("codice")):
                     ricevuta = True
+            da_riprendere = not ricevuta and telemetria.ricevuta_da_riprendere(risposta)
+            if da_riprendere and arrivata is None:
+                esito = "in attesa della ricevuta: è arrivata a chi mantiene Arturo, ma la risposta del server non si è letta"
             if contatto and risposta.get("contatto") == "scartato":
                 esito += " (il server non ha accettato il contatto: controllalo con arturo contatto)"
             # Il server risponde: partono anche quelle rimaste in attesa (27/10/2026).
             partite = telemetria.invia_segnalazioni_in_attesa()
             if partite:
                 esito += f", con {partite} rimast{'a' if partite == 1 else 'e'} in attesa"
+            if da_riprendere:
+                # Resta in coda con lo stesso numero d'invio: il server la riconosce e ridà la stessa ricevuta (#8042).
+                try:
+                    metti_in_attesa()
+                    print("Il server ha la segnalazione, ma la ricevuta per leggere la risposta non è ancora su questo "
+                          "computer: Arturo la riprende da solo alla prossima sessione.")
+                except OSError:
+                    print("Il server ha la segnalazione, ma su questo computer non riesco a scrivere la ricevuta per leggere "
+                          "la risposta: controlla lo spazio sul disco.")
         elif status in (400, 413):
             print(f"Non inviata: il server l'ha rifiutata ({status}). Prova il canale web o email.", file=sys.stderr)
             return 1
         else:
-            attesa = telemetria.cartella_attesa()
-            attesa.mkdir(mode=0o700, parents=True, exist_ok=True)
-            ts.scrivi_json_atomico(attesa / f"{nome}.attesa.json",
-                                   dict(dati_server, **{telemetria.AUTOMATICA: True}) if automatica else dati_server)
+            metti_in_attesa()
             # Il codice dice a chi mantiene Arturo dove guardare: rete o server (segnalazione del 27/10/2026).
             motivo = f"risposta {status}" if status else "nessuna risposta dalla rete"
             print(f"Il server ora non risponde ({motivo}): la segnalazione è salvata e parte da sola "
