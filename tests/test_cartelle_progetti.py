@@ -308,7 +308,8 @@ def cp12(repo: Path) -> None:
             assert r.returncode == 0, f"CP12 preparazione {argv}: {esito(r)}"
         (rel / ".husky").mkdir()
         for nome in ("post-merge", "reference-transaction", "post-checkout", "post-rewrite"):
-            (rel / ".husky" / nome).write_text(f"#!/bin/sh\necho {nome} >> '{segno.as_posix()}'\n", encoding="utf-8", newline="\n")
+            (rel / ".husky" / nome).write_bytes(  # write_text(newline=) vuole Python 3.10
+                f"#!/bin/sh\necho {nome} >> '{segno.as_posix()}'\n".encode("utf-8"))
             (rel / ".husky" / nome).chmod(0o755)
         lab.run(["git", "-C", str(rel), "config", "core.hooksPath", ".husky"])
         r = lab.run([BASH, str(repo / "bin" / "sync-progetti.sh")])
