@@ -13,6 +13,20 @@ modo di lavorare.
 
 ---
 
+## 2026-12-31 — Arturo non ti chiede più di scrivere /clear al posto suo
+
+**Cosa cambia**: quando una conversazione è quasi piena, il lavoro riparte in una pulita, e a farlo dev'essere Arturo.
+Una regola fermava già le chiusure come "scrivi /clear e poi /inizio", ma le sfuggivano le frasi con qualche parola in
+mezzo, per esempio "scrivi tu, qui sul Mac, /clear". Ora riconosce anche quelle, e la sessione fa il passo da
+sola. Se invece in fondo c'è una domanda per te, aspetta la tua risposta.
+
+**Il principio**: un passo che Arturo può fare da solo non torna a te.
+
+**A chi serve**: a chi fa lavori lunghi, che passano da una conversazione all'altra.
+
+**Da sapere**: la regola ferma ogni risposta una volta sola. Se la ripartenza non può partire, Arturo continua lì oppure
+ti dice che cosa la blocca.
+
 ## 2026-12-31 — Due sessioni insieme non si cancellano più il lavoro
 
 **Cosa cambia**: se tieni aperte più sessioni, una poteva scrivere sopra il lavoro dell'altra. Succedeva quando univi

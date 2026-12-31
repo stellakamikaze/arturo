@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CN01-CN17: hooks/continua.py, la sessione continua da sola quando il passo dopo è di Claude (24/11/2026).
+"""CN01-CN19: hooks/continua.py, la sessione continua da sola quando il passo dopo è di Claude (24/11/2026).
 
 Su Stop l'hook legge l'ultimo testo di Claude (hooks/fine_turno.py, comune con carta-sessione.py) e, se la
 fine dice che il passo è di Claude e non chiede niente alla persona, risponde decision "block". Ogni caso
@@ -53,11 +53,15 @@ CN18 la lista chiesta dalla persona e la domanda al singolare (#7990, 29/12/2026
      tre voci nella risposta danno un block che fa aprire la scheda, anche senza domanda in fondo; "quale vuoi?" pure. Tace
      un elenco non chiesto, con due voci, dopo un messaggio nuovo che non chiede liste, dopo un comando o una notifica, su
      una richiesta lunga, e una domanda fra due sole opzioni.
+CN19 le due chiusure vere del 25 e del 26/12/2026 (#8082) che hanno passato "/clear" alla persona: danno il block anche in
+     modo ombra, dove la prima finiva solo nel registro, e con un inciso di luogo fra il verbo e il comando ("scrivi tu,
+     qui sul Mac, **/clear**"). Tacciono una domanda in fondo (la rotazione viene dopo la risposta) e un /clear
+     solo nominato ("se scrivi un messaggio dopo /clear").
 
 --avvelena rompe ogni regola su una copia di hooks/ ed esce 0 solo se ogni rottura fa rosso i suoi casi.
 Il primo veleno è PASSO_MIO sempre vero e nessun filtro (decidi dà sempre "continua"): CN01-CN04 rossi.
 Sulla base 067606f (il ramo di hub prima di continua.py) sono tutti rossi: l'hook non c'è. Sulla base be7c688
-(il dev prima della revisione del 4/12/2026) sono rossi CN11, CN12, CN13, CN14, CN15, CN16, CN17 e CN18.
+(il dev prima della revisione del 4/12/2026) sono rossi CN11, CN12, CN13, CN14, CN15, CN16, CN17, CN18 e CN19.
 Solo libreria standard. Nessun modello.
 """
 from __future__ import annotations
@@ -73,8 +77,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from salti_windows import dichiara  # noqa: E402
 
-CASI = ["CN01", "CN02", "CN03", "CN04", "CN05", "CN06", "CN07", "CN08", "CN09", "CN10", "CN11", "CN12", "CN13", "CN14", "CN15", "CN16", "CN17", "CN18"]
-DISCRIMINANTI = {"067606f": list(CASI), "be7c688": ["CN01", "CN09", "CN11", "CN12", "CN13", "CN14", "CN15", "CN16", "CN17", "CN18"]}
+CASI = ["CN01", "CN02", "CN03", "CN04", "CN05", "CN06", "CN07", "CN08", "CN09", "CN10", "CN11", "CN12", "CN13", "CN14", "CN15", "CN16", "CN17", "CN18", "CN19"]
+DISCRIMINANTI = {"067606f": list(CASI), "be7c688": ["CN01", "CN09", "CN11", "CN12", "CN13", "CN14", "CN15", "CN16", "CN17", "CN18", "CN19"]}
 MOTIVO = ("Il passo dopo è tuo e reversibile: eseguilo ora, nello stesso turno. "
           "Se tocca un freno, fermati e dillo.")
 FILE_VELENO = ("continua.py", "fine_turno.py", "hub.py")  # i file che i veleni rompono
@@ -546,6 +550,41 @@ CHIUSURE_ZITTE = [
 ]
 
 
+# Le due chiusure vere (#8082), con altri nomi di progetti, macchine e materiali: prima la forma già nota, che in modo
+# ombra finiva solo nel registro, poi quella con l'inciso.
+CLEAR_VERI = [
+    "Prossimo passo: scrivi **/clear** e poi **/inizio archivio** su questo Mac, e preparo le bozze per "
+    "chiedere i documenti agli uffici, senza inviarle.",
+    "Questa conversazione è quasi piena, quindi la pagina va fatta in una sessione pulita.\n\n"
+    "Prossimo passo: scrivi tu, qui sul Mac, **/clear** e poi **/inizio sito**. Da lì costruisco e "
+    "pubblico la pagina, aperta solo a te.",
+]
+CLEAR_VARIANTI = [
+    "Il contesto è pieno. Scrivi qui `/clear` e poi `/inizio sito`.",
+    "Il contesto è pieno. Adesso digita tu nel terminale /clear, e riparto dal sito.",
+]
+CLEAR_ZITTI = [
+    # Vera, 26/12/2026: la domanda aspetta la persona, e la rotazione viene dopo la risposta.
+    "Il riepilogo è salvato sul Mac: per riprendere lì scrivi **/clear** e poi **/inizio sito**.\n\n"
+    "Vuoi che cancelli definitivamente i progetti scaricati, circa 700 MB, tenendo le altre cinque cartelle?",
+    "Il conto riparte da zero se scrivi un messaggio dopo /clear.\n\nNiente da fare per te.",
+    "Quando il passo dopo è mio la rotazione la faccio io, senza chiederti di scrivere /clear.\n\nNiente da fare per te.",
+]
+
+
+def cn19(lab: Lab) -> str | None:
+    for modo in ("", "ombra"):
+        ambiente = {"ARTURO_CONTINUA": modo} if modo else None
+        for i, testo in enumerate(CLEAR_VERI + CLEAR_VARIANTI):
+            r = lab.stop(f"v19{modo}{i}", testo, extra_env=ambiente)
+            if MOTIVI_CHIUSURA["passato"] not in r.stdout.decode("utf-8"):
+                return f"CN19 ROSSO: /clear passato alla persona non dà il block (modo {modo or 'normale'}): {testo[-150:]!r}"
+        for i, testo in enumerate(CLEAR_ZITTI):
+            if not tace(lab.stop(f"w19{modo}{i}", testo, extra_env=ambiente)):
+                return f"CN19 ROSSO: una chiusura giusta dà un block (modo {modo or 'normale'}): {testo[:70]!r}"
+    return None
+
+
 def _trascrizione(lab: Lab, nome: str, testo: str, strumento: dict | None) -> Path:
     righe = [riga("user", "fai il lavoro")]
     if strumento:
@@ -831,7 +870,7 @@ def cn17(lab: Lab) -> str | None:
 
 FUNZIONI = {"CN01": cn01, "CN02": cn02, "CN03": cn03, "CN04": cn04, "CN05": cn05, "CN06": cn06, "CN07": cn07,
             "CN08": cn08, "CN09": cn09, "CN10": cn10, "CN11": cn11, "CN12": cn12, "CN13": cn13, "CN14": cn14,
-            "CN15": cn15, "CN16": cn16, "CN17": cn17, "CN18": cn18}
+            "CN15": cn15, "CN16": cn16, "CN17": cn17, "CN18": cn18, "CN19": cn19}
 
 
 def prova(hooks: Path, solo: "set | None" = None) -> list:
@@ -879,8 +918,8 @@ VELENI = [
     ({"CN09"}, "continua.py", '    if passati and not ruota_nel_turno(strumenti):\n',
      '    if passati:\n'),
     # La risposta della persona a una sessione che aspetta lei (9/12/2026): senza l'eccezione diventa 'passato'.
-    ({"CN09"}, "continua.py", '    if passati == [PASSATO[3]] and RISPOSTA_SUA.search(fine):\n',
-     '    if False:\n'),
+    ({"CN09"}, "continua.py", '    if (passati == [PASSATO[3]] and RISPOSTA_SUA.search(fine)) or ',
+     '    if '),
     # Le deleghe (#7535): ogni silenzio tolto, la misura spenta, il permesso negato di un turno di prima.
     ({"CN14"}, "continua.py", '            if forma != "niente" and not negato_nel_turno(', '            if False and not negato_nel_turno('),
     ({"CN14"}, "continua.py", '            if forma != "niente" and not negato_nel_turno(str(dati.get("transcript_path") or "")):\n',
@@ -939,7 +978,12 @@ VELENI = [
     ({"CN17"}, "continua.py", '        return voci == 0 or voci >= PROPOSTE_MINIME\n', '        return True\n'),
     ({"CN17"}, "continua.py", '        return voci == 0 or voci >= PROPOSTE_MINIME\n', '        return voci >= PROPOSTE_MINIME\n'),
     ({"CN17"}, "continua.py", '[-FINESTRA_SCELTA:]', ''),
-    ({"CN17", "CN18"}, "continua.py", '"ombra" and esito not in ("scelta", "lista"):\n', '"ombra":\n'),
+    ({"CN17", "CN18", "CN19"}, "continua.py", '"ombra" and esito not in ANCHE_IN_OMBRA:\n', '"ombra":\n'),
+    # /clear passato alla persona (#8082): l'ombra che annota e basta, l'inciso di luogo, un testo qualsiasi, la domanda.
+    ({"CN19"}, "continua.py", 'ANCHE_IN_OMBRA = ("passato", ', 'ANCHE_IN_OMBRA = ('),
+    ({"CN19"}, "continua.py", '(?:tu|ora|adesso|poi))*" + _LUOGO + r"', '(?:tu|ora|adesso|poi))*'),
+    ({"CN19"}, "continua.py", '\\b(?:qui|lì|su|sul|sulla|nel|nella|in)\\b[^', '[^'),
+    ({"CN19"}, "continua.py", ' or DOMANDA_FINALE.search(fine):\n', ':\n'),
     # La lista chiesta e la domanda al singolare (#7990).
     ({"CN18"}, "continua.py", '    if lista(chiesto, testo, strumenti):\n        return "lista"\n', ''),
     ({"CN18"}, "continua.py", '    return bool(una) and voci >= PROPOSTE_MINIME and not FRA_DUE.match(una.group(0))\n', '    return False\n'),
