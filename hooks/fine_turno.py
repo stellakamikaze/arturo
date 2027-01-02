@@ -18,6 +18,11 @@ from __future__ import annotations
 import json
 import os
 import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from radici import radice_orsa  # noqa: E402
 
 CODA = 3000000       # byte della trascrizione letti dal fondo, come la sonda di Volta
 
@@ -84,3 +89,24 @@ def ultimo_testo(trascrizione: str) -> str:
 def testo_del_turno(dati: dict) -> str:
     """L'ultimo testo di Claude per un evento Stop: il campo dell'evento, o la trascrizione se manca."""
     return str(dati.get("last_assistant_message") or "") or ultimo_testo(str(dati.get("transcript_path") or ""))
+
+
+# Il conto delle continuazioni di continua.py. Sta qui perché hub.py lo azzera a ogni messaggio della persona:
+# da continua.py caricava per questo anche le sue 48 espressioni regolari.
+def sessione_di(sid) -> str:
+    return re.sub(r"[^\w-]", "", str(sid or ""))[:64]
+
+
+def cartella() -> Path:
+    return Path(str(radice_orsa())) / "cache" / "continua"
+
+
+def azzera(sid) -> None:
+    """Un messaggio della persona: il conto delle continuazioni riparte da zero (lo chiama hub.py prompt)."""
+    s = sessione_di(sid)
+    if not s:
+        return
+    try:
+        (cartella() / s).unlink()
+    except OSError:
+        pass

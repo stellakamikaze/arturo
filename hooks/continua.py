@@ -82,7 +82,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-from fine_turno import CODA, busta, chiede, testo_del_turno, testo_di  # noqa: E402
+from fine_turno import CODA, busta, cartella, chiede, sessione_di, testo_del_turno, testo_di  # noqa: E402
 from radici import radice_orsa  # noqa: E402
 
 FINESTRA = 300       # battute dal fondo del testo
@@ -482,25 +482,6 @@ def delega(testo: str) -> str:
             if not PASSO_SUO.search(passo) and not SPESA.search(passo) and not any(f.search(passo) for f in FRENO[:2]):
                 return forma
     return "niente"
-
-
-def sessione_di(sid) -> str:
-    return re.sub(r"[^\w-]", "", str(sid or ""))[:64]
-
-
-def cartella() -> Path:
-    return Path(str(radice_orsa())) / "cache" / "continua"
-
-
-def azzera(sid) -> None:
-    """Un messaggio della persona: il conto delle continuazioni riparte da zero (lo chiama hub.py prompt)."""
-    s = sessione_di(sid)
-    if not s:
-        return
-    try:
-        (cartella() / s).unlink()
-    except OSError:
-        pass
 
 
 def leggi_conto(f: Path) -> int:

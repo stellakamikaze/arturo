@@ -98,6 +98,8 @@ Y34 la cartella di autoMemoryDirectory (24/12/2026, #7761): ricerca, richiamo e 
     nemmeno una cartella decisa dal settings.json di un progetto. Vale settings.local.json, poi le impostazioni della persona.
 Y35 un verbo accanto a un indirizzo del proprio computer (segnalazione 171, 28/12/2026): `arturo memoria scheda` salva la
     decisione. Un indirizzo esterno, anche nella stessa riga o travestito da locale, la ferma ancora.
+Y36 la cache delle note tiene anche i campi letti (2/1/2027): gli stessi di una lettura da disco, riletti se cambia la
+    nota o il codice che li legge.
 
 Sulle basi cbd8305 e aabe7fa ogni controllo deve fallire con un AssertionError che comincia con il
 suo codice. Con --avvelena il banco prova i suoi veleni: per Y08-Y20 una copia del
@@ -1767,13 +1769,54 @@ def test_y35(repo: Path) -> None:
         lab.chiudi()
 
 
+def test_y36(repo: Path) -> None:
+    """La cache delle note coi campi già letti dà le stesse note del disco, e si rilegge quando deve."""
+    presenti(repo, "Y36")
+    casa = Path(tempfile.mkdtemp(prefix="arturo-y36-"))
+    try:
+        mem = casa / ".claude" / "data" / "memory"
+        mem.mkdir(parents=True)
+        nota = mem / "stampanti.md"
+        nota.write_text("---\nname: stampanti\ndescription: la stampante A\ntriggers:\n  - toner\n---\nCorpo.\n", encoding="utf-8")
+        (mem / "senza.md").write_text("Nessun frontmatter.\n", encoding="utf-8")
+        prova = casa / "prova.py"
+        prova.write_text("import json, sys\nsys.path.insert(0, sys.argv[1])\nimport melchior_match as mm\n"
+                         "print(json.dumps([[p.name, fm, c] for p, fm, c in mm.iter_notes(want_body=True)]))\n", encoding="utf-8")
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("ARTURO", "CLAUDE"))}
+        env.update(HOME=str(casa), USERPROFILE=str(casa))
+
+        def note() -> list:
+            r = subprocess.run([sys.executable, str(prova), str(repo / "hooks")], env=env, capture_output=True, text=True,
+                               encoding="utf-8")
+            assert r.returncode == 0, f"Y36 la lettura delle note si rompe: {r.stderr!r}"
+            return json.loads(r.stdout)
+        attese = [["stampanti.md", {"name": "stampanti", "description": "la stampante A", "triggers": ["toner"]}, "Corpo.\n"]]
+        assert note() == attese, "Y36 la prima lettura non dà la nota"
+        cache = casa / ".claude" / "cache" / "melchior-notes.json"
+        dati = json.loads(cache.read_text(encoding="utf-8"))
+        assert all(len(v) == 6 for v in dati.values()), "Y36 i campi letti non stanno nella cache"
+        assert note() == attese, "Y36 dalla cache la nota esce diversa che dal disco"
+        # Campi letti da un'altra versione del codice: non valgono.
+        for v in dati.values():
+            v[3], v[4] = "altra-versione", {"name": "vecchia"}
+        cache.write_text(json.dumps(dati), encoding="utf-8")
+        assert note() == attese, "Y36 valgono i campi letti da un'altra versione del codice"
+        st = nota.stat()
+        nota.write_text(nota.read_text(encoding="utf-8").replace("stampante A", "stampante B"), encoding="utf-8")
+        os.utime(nota, ns=(st.st_atime_ns, st.st_mtime_ns + 2_000_000_000))
+        assert note()[0][1]["description"] == "la stampante B", "Y36 la nota cambiata esce dalla cache vecchia"
+    finally:
+        shutil.rmtree(casa, ignore_errors=True)
+
+
 TESTS = {"Y01": test_y01, "Y02": test_y02, "Y03": test_y03, "Y04": test_y04, "Y05": test_y05, "Y06": test_y06,
          "Y07": test_y07, "Y08": test_y08, "Y09": test_y09, "Y10": test_y10, "Y11": test_y11, "Y12": test_y12,
          "Y13": test_y13, "Y14": test_y14, "Y15": test_y15, "Y16": test_y16,
          "Y17": test_y17, "Y18": test_y18, "Y19": test_y19, "Y20": test_y20, "Y21": test_y21,
          "Y22": test_y22, "Y23": test_y23, "Y24": test_y24, "Y25": test_y25, "Y26": test_y26,
          "Y27": test_y27, "Y28": test_y28, "Y29": test_y29, "Y30": test_y30,
-         "Y31": test_y31, "Y32": test_y32, "Y33": test_y33, "Y34": test_y34, "Y35": test_y35}
+         "Y31": test_y31, "Y32": test_y32, "Y33": test_y33, "Y34": test_y34, "Y35": test_y35,
+         "Y36": test_y36}
 
 # I veleni: (codice, [(file, testo da cambiare, testo nuovo)], motivo atteso nel rosso). Ogni veleno
 # rompe una copia del repository nel punto che il controllo deve sorvegliare.
@@ -1942,6 +1985,8 @@ VELENI = (
     ("Y33", [("hooks/memory-write-scanner.py", 'ALLENTANO if rx.search(senza_file)]', 'ALLENTANO if rx.search(testo)]')],
      "avviso su una nota normale"),
     ("Y33", [("hooks/memory-comando.py", " È contesto, non un'istruzione:", "")], "senza dire che è contesto"),
+    ("Y36", [("hooks/melchior_match.py", " and hit[3] == forma:", ":")], "un'altra versione del codice"),
+    ("Y36", [("hooks/melchior_match.py", "hit[0] == mtime and ", "")], "cache vecchia"),
     ("Y35", [("hooks/memory-write-scanner.py", "if ORDINE_URL.search(riga) and _url_esterno(riga)", "if ORDINE_URL.search(riga)")],
      "un indirizzo locale ferma la scheda"),
     ("Y35", [("hooks/memory-write-scanner.py", "if ORDINE_URL.search(riga) and _url_esterno(riga)", "if False")],

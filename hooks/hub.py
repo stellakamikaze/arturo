@@ -396,8 +396,7 @@ def _azzera_continua(dati):
         import fine_turno
         if fine_turno.busta(dati.get("prompt")):
             return
-        import continua
-        continua.azzera(dati.get("session_id"))
+        fine_turno.azzera(dati.get("session_id"))
     except Exception:  # noqa: BLE001 - il conto che non si azzera non deve fermare il prompt
         pass
 

@@ -379,10 +379,11 @@ PASSO_NON_LETTE = 10    # un punto in meno ogni 10 proposte senza una lettura in
 TETTO_NON_LETTE = 3     # al massimo 3 punti: una nota che risponde bene resta sopra la soglia
 
 
-def _righe_log(log_dir=None):
+def _righe_log(log_dir=None, da=""):
     """(ts, nome, contesto, host) di ogni riga dei log per macchina, coi soli host che registrano le
     letture e senza le righe dei subagent (colonna 6 = `sub`). ts è il testo ISO: si confronta come
-    stringa. Un file illeggibile si salta."""
+    stringa. Un file illeggibile si salta. Con `da` (ISO al secondo) le righe di prima non escono, e appena si sa
+    che la macchina registra non si dividono nemmeno: con 97.000 righe era un quarto del tempo di ogni messaggio."""
     cartella = Path(log_dir) if log_dir is not None else ACCESS_LOG_DIR
     try:
         files = sorted(cartella.glob("*.log"))
@@ -394,11 +395,15 @@ def _righe_log(log_dir=None):
         try:
             with f.open("r", encoding="utf-8", errors="replace") as fh:
                 for r in fh:
+                    if legge and r[:len(da)] < da:
+                        continue
                     p = r.rstrip("\n").split("\t")
                     if len(p) < 4:
                         continue
                     legge = legge or p[2] in REGISTRANO
                     if len(p) >= 6 and p[5] == "sub":
+                        continue
+                    if p[0] < da:
                         continue
                     riga = (p[0], p[1], p[2], p[3])
                     # Una riga doppia (stesso secondo, nota, contesto e macchina) è un'eco del sync o di
@@ -422,9 +427,7 @@ def non_lette(log_dir=None, ora=None, giorni=GIORNI_NON_LETTE):
     ora = ora or datetime.now()
     da = (ora - timedelta(days=giorni)).isoformat(timespec="seconds")
     conto = {}
-    for ts, nome, contesto, _host in _righe_log(log_dir):
-        if ts < da:
-            continue
+    for _ts, nome, contesto, _host in _righe_log(log_dir, da):
         if contesto in LETTURE:
             conto.pop(nome, None)
         elif contesto == PROPOSTA:
@@ -908,12 +911,28 @@ def leggi_intera(p):
         return fh.read()
 
 
+def _forma_cache():
+    """L'impronta di questo file, scritta accanto a ogni nota nella cache: i campi salvati li ha letti questa
+    versione di frontmatter(). Se il file cambia, le note si rileggono."""
+    try:
+        st = os.stat(__file__)
+        return f"{st.st_mtime_ns}-{st.st_size}"
+    except OSError:
+        return ""
+
+
 def _note_texts(memory_dir=None):
-    """[(path, text)] delle note attive. Senza memory_dir legge tutte le radici e prende il
+    """[(path, text)] delle note attive (_note_lette senza i campi)."""
+    return [(p, text) for p, text, _fm, _inizio in _note_lette(memory_dir)]
+
+
+def _note_lette(memory_dir=None):
+    """[(path, text, campi, inizio del corpo)] delle note attive. Senza memory_dir legge tutte le radici e prende il
     testo da una cache locale: si rilegge solo la nota con data o dimensione cambiate.
     Su Windows la prima apertura di un file costa ~30 ms (scansione antivirus):
     730 note lette a freddo facevano 21 s e il hook moriva al timeout di 5 s
-    (17/10/2026). Una cartella passata a mano (banchi) si legge sempre da disco."""
+    (17/10/2026). Una cartella passata a mano (banchi) si legge sempre da disco.
+    Nella cache stanno anche i campi del frontmatter già letti: rileggerli da 940 note costava 80 ms a messaggio."""
     use_cache = memory_dir is None
     old = {}
     if use_cache:
@@ -923,18 +942,20 @@ def _note_texts(memory_dir=None):
             old = {}
         if not isinstance(old, dict):
             old = {}
-    new, changed, out = {}, False, []
+    new, changed, out, forma = {}, False, [], _forma_cache()
     for _radice, p, chiave, mtime, size in elenco_note(None if memory_dir is None else [memory_dir]):
         hit = old.get(chiave)
-        if isinstance(hit, list) and len(hit) == 3 and hit[0] == mtime and hit[1] == size:
-            text = hit[2]
+        if isinstance(hit, list) and len(hit) == 6 and hit[0] == mtime and hit[1] == size and hit[3] == forma:
+            text, fm, inizio = hit[2], hit[4], hit[5]
         else:
             text = leggi(p)
             if not text:
                 continue
+            fm, corpo = frontmatter(text)
+            inizio = len(text) - len(corpo)
             changed = True
-        new[chiave] = [mtime, size, text]
-        out.append((p, text))
+        new[chiave] = [mtime, size, text, forma, fm, inizio]
+        out.append((p, text, fm, inizio))
     if use_cache and (changed or new.keys() != old.keys()):
         try:
             NOTES_CACHE.parent.mkdir(parents=True, exist_ok=True)
@@ -949,12 +970,11 @@ def _note_texts(memory_dir=None):
 def iter_notes(memory_dir=None, want_body=False):
     """Itera (path, fm, body) sulle note attive di tutte le radici, o della sola memory_dir.
     Le note senza frontmatter non contano."""
-    for p, text in _note_texts(memory_dir):
-        fm, corpo = frontmatter(text)
+    for p, text, fm, inizio in _note_lette(memory_dir):
         if not isinstance(fm, dict):
             continue
         # per il match sul corpo passiamo solo il testo dopo il frontmatter
-        yield p, fm, (corpo if want_body else "")
+        yield p, fm, (text[inizio:] if want_body else "")
 
 
 RARA = 0.02  # una parola che sta nelle chiavi di al massimo il 2% delle note pesa pieno (9/12/2026)
