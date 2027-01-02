@@ -68,7 +68,7 @@ SEGNI_CODA = ("SKILL TUE NON SALVATE", "FILE TUOI NON SALVATI", "SEGRETO")
 
 # Com'è finito un lavoro (2/1/2027, #7816): qui e non nel testo di /fine, che ha un tetto di peso.
 ESITO = ["ESITI DEI LAVORI", 'Solo se in questa sessione un lavoro della persona è stato consegnato, o è arrivata la risposta: '
-         'python3 ~/.claude/bin/arturo esito segna "<lavoro>" --per "<chi>" --stato consegnato|accettato|rifiutato|finito '
+         'arturo esito segna "<lavoro>" --per "<chi>" --stato consegnato|accettato|rifiutato|finito '
          '--cifra "<se c\'è>" --imparato "<una cosa>" --parole "<tema, settore>" --file "<quello consegnato>" --fonte "<da dove '
          'si sa>". Solo ciò che hai visto o che ha detto la persona: un invio è consegnato, mai accettato.']
 
