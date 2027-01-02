@@ -210,7 +210,7 @@ def ev08(radice, _t):
         assert abs(b.m.fisher(a, c) - atteso) < 0.0005, f"fisher {a} {c}: {b.m.fisher(a, c)}"
     esito, detto = b.lancia("--tabella")
     uguale(esito, 0, detto)
-    for riga in ("| copia | 6 su 6 | 0 su 6 | 0.002 | 27 su 27 | 12 su 27 |", "| contrari | 12 su 12 | - | - | 40 su 40 | - |"):
+    for riga in ("| copia | 6 su 6 | 0 su 6 | 0.002 | 27 su 27 | 12 su 27 |", "| contrari | 15 su 15 | - | - | 40 su 40 | - |"):
         assert riga in detto, f"manca {riga!r}: {detto}"
     esito, detto = Banco(radice, lambda r, *_: r != "fonte").lancia("--tabella", "--regole", "copia", "fonte")
     uguale(esito, 1, detto)

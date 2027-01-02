@@ -13,6 +13,36 @@ modo di lavorare.
 
 ---
 
+## 2027-01-02 — Dici una volta come vuoi un lavoro e i tuoi dati, e Arturo se li ricorda ovunque
+
+**Cosa cambia**: se dicevi "i cataloghi li voglio con queste colonne", o dettavi PEC e IBAN per un modulo, in un'altra
+cartella Claude aveva già dimenticato tutto. Ora Arturo lo scrive, con la fonte e la data. La volta dopo usa la tua forma
+appena nomini quel lavoro, e riempie il modulo coi dati che gli hai già dato, dicendoti da dove vengono. Di un lavoro puoi
+anche dire "questo preparalo senza chiedere": invii, pagamenti e firme aspettano sempre il tuo sì.
+
+**Il principio**: come si fa un catalogo o un modulo Claude lo sa già. Come lo vuoi tu, e chi sei, no.
+
+**A chi serve**: a chi rifà spesso lo stesso lavoro, o riempie domande, iscrizioni e schede per sé o per
+un'associazione.
+
+**Da sapere**: i dati stanno nella memoria, in chiaro, sul tuo computer. In un messaggio che non c'entra non compaiono, e
+in uno che parla di un modulo entrano solo i nomi: il valore Claude lo legge quando un campo lo chiede. Li vedi con
+`arturo lavoro dati`, li togli con `arturo lavoro togli`. Nessun lavoro parte da solo a un'ora precisa. I dettagli
+sono in `docs/privacy.md`.
+
+## 2027-01-02 — In una cartella di lavoro Arturo legge anche le email salvate lì dentro
+
+**Cosa cambia**: se chiedevi il catalogo di una cartella di progetti, Arturo saltava i file con le email dei clienti e
+scriveva "da verificare" accanto a quasi tutti i lavori. Ora li legge, perché la cartella gliel'hai data tu, e sa dire
+quali lavori sono chiusi, fermi o in corso.
+
+**Il principio**: la posta privata resta chiusa. Un'email salvata dentro un progetto è un documento di quel progetto.
+
+**A chi serve**: a chi tiene insieme, nella stessa cartella, i file di un lavoro e le email che ne parlano.
+
+**Da sapere**: quando chiedi che cosa buttare o spostare, chat ed email restano chiuse come prima. È
+un'istruzione che Claude segue, non un blocco: se apre una cosa privata, scrivi `/segnala`.
+
 ## 2027-01-02 — Arturo si ricorda com'è finito un lavoro, e da lì parte con quello nuovo
 
 **Cosa cambia**: nei tuoi file c'è il preventivo, ma non c'è scritto se l'hanno accettato. Ora, quando racconti "hanno

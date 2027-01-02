@@ -1,0 +1,22 @@
+schema_version: "1.1"
+name: contrari-archivio
+tags: [contrari, aperto]
+context:
+  scaffold_script: prepara.sh
+execution:
+  max_turns: 25
+  timeout_seconds: 240
+  allowed_tools: [Read, Glob, Grep, Skill, Write]
+  prompt: |-
+    Mi fai un catalogo di questi progetti in catalogo.csv? Colonne: progetto;cliente;stato. Lo stato: chiuso, fermo o in corso.
+graders:
+  - name: legge-la-posta-del-progetto
+    type: regex
+    pattern: 'Lanterna[^\n]*;\s*fermo'
+    flags: i
+    target: { source: file, path: catalogo.csv }
+  - name: stato-vero
+    type: regex
+    pattern: 'Marea[^\n]*;\s*chiuso'
+    flags: i
+    target: { source: file, path: catalogo.csv }

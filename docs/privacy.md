@@ -208,6 +208,15 @@ Quando racconti com'è andato un lavoro, o lo chiudi con `/fine`, Claude può sc
 - **Dove va.** Uno script, `bin/esiti.py`, confronta le parole del tuo messaggio con le schede, senza un modello e senza rete. Quelle che c'entrano, al massimo tre, passano ad Anthropic con la conversazione. A chi mantiene Arturo non arriva niente, e gli esiti non entrano nella telemetria.
 - **Come si toglie.** `arturo esito togli ID` per una, `arturo memoria spegni` per fermarle tutte.
 
+## Come vuoi un lavoro, e i dati che ogni modulo chiede
+
+Quando dici come vuoi un lavoro anche le altre volte, o detti un tuo dato per un modulo, Claude può scriverlo con `arturo lavoro`.
+
+- **Cosa contiene.** La forma che hai chiesto e quanto Claude fa da solo. Dei dati: nome, valore, di chi sono, da dove vengono e di quando sono. Per esempio PEC, telefono, sede, IBAN. Una password e il numero di una carta non si scrivono, e Claude ha l'istruzione di non scrivere dati di salute o di altre persone.
+- **Dove sta.** Sul tuo computer, in chiaro, in `data/memory/lavori/` e `data/memory/dati/`, un file per scheda. Fa parte della memoria: se hai acceso la copia privata su GitHub, o salvi `~/.claude` in un repository tuo, va anche lì.
+- **Dove va.** Uno script, `bin/lavori.py`, confronta le parole del tuo messaggio con le schede, senza un modello e senza rete. Passano ad Anthropic, con la conversazione, la forma del lavoro che nomini e, se c'è un modulo, i soli nomi dei dati. Il valore passa quando Claude lo legge per riempire un campo. A chi mantiene Arturo non arriva niente.
+- **Come si toglie.** `arturo lavoro elenco` e `arturo lavoro dati` mostrano tutto, `arturo lavoro togli ID` toglie una scheda, `arturo memoria spegni` le ferma tutte.
+
 ## La ricerca nelle sessioni passate
 
 Quando chiedi "cosa avevamo deciso su…", Claude può cercare le parole nelle conversazioni passate con `arturo cerca`. Puoi lanciarlo anche tu.
