@@ -79,9 +79,6 @@ Una chiamata per voce, senza heredoc, e nel testo niente `"`, `$` o apici rovesc
 - **Vale per ogni progetto**: una nota. Prima `arturo memoria cerca "parole"`: se c'è, aggiorna quella. Poi `python3
   ~/.claude/bin/arturo memoria nota --tipo user|feedback|project|reference --nome <nome-coi-trattini> --descrizione "<una riga>"
   --testo "<il fatto, con **Why:** e **How to apply:** se è un feedback>"`. La salvi senza chiedere.
-- **Un lavoro consegnato, o la risposta di chi lo ha ricevuto**: `python3 ~/.claude/bin/arturo esito segna "<lavoro>" --per
-  "<chi>" --stato consegnato|accettato|rifiutato|finito --cifra "<se c'è>" --imparato "<una cosa>" --file "<quello consegnato>"
-  --parole "<tema, settore, tipo>" --fonte "<da dove si sa>"`. Solo ciò che hai visto o che ha detto la persona: un invio è `consegnato`, mai `accettato`.
 - **Vale per una skill della persona**: la correzione, anche quella con `[skill: <nome>]`, nata mentre quella skill era in uso,
   va in `~/.claude/skills/<nome>/` e non in memoria. Mostra la riga e scrivila dopo il sì. Una skill di Arturo non si tocca: `/segnala`.
 - **Vale in ogni sessione**: una riga nel `CLAUDE.md` personale (`~/.claude/shared/fine-opzionali.md`).

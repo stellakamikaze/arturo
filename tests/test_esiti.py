@@ -168,7 +168,7 @@ def es08(lab: Lab):
     comando = "<command-name>/inizio</command-name>\n<command-args>Lanterna</command-args>"
     if "ESITI:" in hook(comando, "h2").stdout or "ESITI:" in hook("/inizio Lanterna", "h3").stdout:
         return "un comando porta gli esiti"
-    for f, pezzo in (("shared/fine-completo.md", "arturo esito segna"), ("shared/fine-rotazione.md", "arturo esito segna"),
+    for f, pezzo in (("bin/chiusura.py", "righe += [\"\", *ESITO]"), ("bin/chiusura.py", "arturo esito segna"),
                      ("shared/metodo-casi.md", "`arturo esito cerca"), ("docs/riferimento.md", "`arturo esito`"),
                      ("docs/privacy.md", "## Com'è finito un lavoro")):
         if pezzo not in (lab.repo / f).read_text(encoding="utf-8"):
@@ -203,6 +203,7 @@ VELENI = [
     ("ES07", F, ' or len(testo) > 8000', ''),
     ("ES08", "hooks/inject-now.py", '        script("bin/esiti.py", ["blocco"], entrata)\n', '        pass\n'),
     ("ES08", "hooks/inject-now.py", '    if not re.search(RE_COMANDO, grezzo):\n        script("bin/esiti.py"', '    if True:\n        script("bin/esiti.py"'),
+    ("ES08", "bin/chiusura.py", '    righe += ["", *ESITO]\n', ''),
     ("ES08", "bin/arturo", '    "esito": ("esiti"', '    "finale": ("esiti"'),
 ]
 
