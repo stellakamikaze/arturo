@@ -26,8 +26,8 @@ come una buona notizia.
 **A chi serve**: a chi riapre spesso gli stessi dati, come vendite, spese, iscritti o scorte.
 
 **Da sapere**: serve il kit visivo. Se l'hai già, all'avvio Arturo ti propone di aggiornarlo. Il cruscotto non si
-aggiorna da solo: quando i dati cambiano, chiedi a Claude di rifarlo. Le regole sui numeri vengono in parte da Joy
-Dashboards, una raccolta libera di Masudur Rahman.
+aggiorna da solo: quando i dati cambiano glieli ridai tu, con un pulsante nella pagina o chiedendo a Claude. Le regole
+sui numeri vengono in parte da Joy Dashboards, una raccolta libera di Masudur Rahman.
 
 ## 2027-01-02 — Dici una volta come vuoi un lavoro e i tuoi dati, e Arturo se li ricorda ovunque
 
