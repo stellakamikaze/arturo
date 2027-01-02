@@ -38,7 +38,7 @@ from fine_testo import testo_fine  # noqa: E402
 
 CASI = ["FP01", "FP02", "FP03", "FP04", "FP05", "FP06", "FP07", "FP08", "FP09", "FP10", "FP11", "FP12"]
 BASH = shutil.which("bash") or "bash"
-FILE = ["bin/handoff-gate.sh", "bin/handoff-retention.py", "bin/index-rigenera.py", "bin/todo_store.py",
+FILE = ["bin/handoff-gate.sh", "bin/handoff-retention.py", "bin/index-rigenera.py", "bin/todo_store.py", "bin/todo_proposte.py",
         "bin/handoff_profilo.py", "hooks/melchior_match.py", "hooks/radici.py",
         "bin/inventario-sessione.py", "commands/fine.md", "shared/fine-completo.md"]
 PROFILO = ("# il profilo della config di Federico\n"

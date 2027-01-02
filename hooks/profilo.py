@@ -23,6 +23,10 @@ Hook, dentro hub.py:
 Con un profilo.json illeggibile, o se il controllo si rompe, lo strumento chiede conferma: tacere lascerebbe
 passare la lettura.
 
+Il fascicolo di un'altra persona (25/12/2026, #5710), anche senza profilo.json: dopo `arturo fascicolo importa` Claude
+legge da solo i todo, i riepiloghi e la scheda del progetto. Per gli altri testi arrivati col fascicolo
+(data/fascicoli/ e data/memory/importati/) chiede conferma (fascicolo_altrui()). È il limite già deciso per Codex.
+
 È una guardia contro lo sbaglio, non contro chi vuole aggirarla: un percorso costruito a pezzi da uno script, o
 una variabile che non si risolve, passa. Solo libreria standard, Python 3.8 o successivo.
 """
@@ -383,7 +387,11 @@ def giudica(regole: Regole, dati: dict) -> Optional[Tuple[str, str, str]]:
 
 # --- L'hook -------------------------------------------------------------------------------------------------
 
+DECISO = []  # le decisioni già scritte su stdout in questo evento
+
+
 def _decidi(decisione: str, motivo: str) -> None:
+    DECISO.append(decisione)
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": decisione,
                                              "permissionDecisionReason": motivo}}, ensure_ascii=False))
 
@@ -432,6 +440,30 @@ def prompt(dati: dict, radice) -> int:
     return 2
 
 
+def fascicolo_altrui(dati: dict, radice) -> str:
+    """Il percorso di un testo arrivato col fascicolo di un'altra persona, se lo strumento lo legge; altrimenti ""."""
+    if dati.get("tool_name") not in ("Read", "Grep", "Bash", "Monitor"):
+        return ""
+    ingresso = dati.get("tool_input") if isinstance(dati.get("tool_input"), dict) else {}
+    cwd = str(dati.get("cwd") or "")
+    if dati.get("tool_name") in ("Bash", "Monitor"):
+        comando = str(ingresso.get("command") or "")
+        # Senza uno dei due nomi non c'è niente da guardare: è il caso di quasi ogni comando.
+        if "fascicoli" not in comando and "importati" not in comando:
+            return ""
+        # `arturo fascicolo` e la pulizia di una nota non leggono i testi: hanno i loro controlli.
+        candidati = [p for p in re.split(r"[\s\"'`;|&()<>=]+", comando) if "fascicoli" in p or "importati" in p]
+    else:
+        candidati = [str(ingresso.get("file_path") or ingresso.get("path") or cwd)]
+    basi = [Path(str(radice)) / "data" / "fascicoli", Path(str(radice)) / "data" / "memory" / "importati"]
+    for c in candidati:
+        for forma in forme(c, cwd):
+            for base in basi:
+                if any(dentro(forma, b) for b in forme(str(base))) and not re.search(r"(?:^|[/\\])scheda(?:-importata)?\.md$", forma):
+                    return c
+    return ""
+
+
 def main() -> int:
     try:
         dati = json.loads(sys.stdin.buffer.read().decode("utf-8"))
@@ -440,11 +472,18 @@ def main() -> int:
     if not isinstance(dati, dict):
         return 0
     radice = radice_di(dati)
-    if not (radice / "arturo" / FILE).exists():
-        return 0
-    if dati.get("hook_event_name") == "UserPromptSubmit":
-        return prompt(dati, radice)
-    return strumento(dati, radice)
+    evento = dati.get("hook_event_name")
+    if (radice / "arturo" / FILE).exists():
+        if evento == "UserPromptSubmit":
+            return prompt(dati, radice)
+        esito = strumento(dati, radice)
+        if esito or DECISO:  # il no del profilo vince sulla domanda
+            return esito
+    testo = "" if evento == "UserPromptSubmit" else fascicolo_altrui(dati, radice)
+    if testo:
+        _decidi("ask", f"{testo} è arrivato col fascicolo di un'altra persona. Claude legge da solo todo, riepiloghi e scheda "
+                       "del progetto; gli altri testi li legge se dici sì, e da lì passano ad Anthropic con la conversazione.")
+    return 0
 
 
 if __name__ == "__main__":

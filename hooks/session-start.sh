@@ -339,7 +339,7 @@ fi
 # Reminder context management
 # La soglia vera viene da bin/rotazione.py (arturo rotazione N, 23/11/2026), che stampa anche, una volta,
 # l'avviso della rotazione nuova per chi usava già Arturo. Senza python3 resta la riga di Arturo.
-CONTEXT_RISERVA="CONTEXT: a compito chiuso con una traccia (commit, file, decisione, todo) Arturo fa commit, push e chiude il todo, poi parte col passo dopo nello stesso contesto. /fine --rotazione parte solo dopo l'avviso CONTEXT WARNING, che dice la soglia, o dalle 18. Il tool ruota (mod rotazione) segue, e parte da solo se resta un passo di Arturo: con la sola domanda alla persona la sessione resta, e ruota dopo la risposta. Senza il mod, all'avviso il compito si chiude e si salva con /fine."
+CONTEXT_RISERVA="CONTEXT: a compito chiuso con una traccia (commit, file, decisione, todo) fai commit e push, chiudi il todo e parti col passo dopo nello stesso contesto. /fine --rotazione parte solo dopo l'avviso CONTEXT WARNING, che dice la soglia, o dalle 18. Poi chiami il tool ruota, se resta un passo tuo: con la sola domanda alla persona la sessione resta. Se il tool manca, salvi con /fine."
 [ "$RIPRESA" = 1 ] || passo --riserva="$CONTEXT_RISERVA" "$ARTURO_CODICE/bin/rotazione.py" riga
 
 # La riga RUOLI (strati F6, #4536) è uscita dall'avvio il 9/12/2026 (snellimento, fase 5): la descrizione di
@@ -589,7 +589,9 @@ if [ -f "$S_SEGNO" ] && [ "$ADESSO" -gt 0 ]; then
   S_MIN=$(( (ADESSO - S_DAL) / 60 ))
   if [ "$S_DAL" -gt 0 ] && [ "$S_MIN" -ge 10 ]; then
     if [ "$S_MIN" -ge 2880 ]; then S_DA="$(( S_MIN / 1440 )) giorni"; elif [ "$S_MIN" -ge 120 ]; then S_DA="$(( S_MIN / 60 )) ore"; else S_DA="$S_MIN minuti"; fi
-    echo "SYNC: il salvataggio della config verso le altre macchine è fermo da $S_DA${S_MOTIVO:+ ($S_MOTIVO)}: note e handoff restano su questo computer. Dillo a Claude: legge data/logs/sync-transito.log, toglie il blocco e lancia sync_transito.py --subito."
+    S_COSA="della config verso le altre macchine"
+    [ -e "$ORSA_RADICE/.git" ] || S_COSA="di note e handoff nella copia privata su GitHub"
+    echo "SYNC: il salvataggio $S_COSA è fermo da $S_DA${S_MOTIVO:+ ($S_MOTIVO)}: note e handoff restano su questo computer. Dillo a Claude: legge data/logs/sync-transito.log, toglie il blocco e lancia sync_transito.py --subito."
   fi
 fi
 
@@ -668,6 +670,12 @@ fi
 # Col plugin migra.py non stampa niente.
 if [ "$SENZA_PERSONA" = 0 ] && [ -f "$ARTURO_CODICE/bin/migra.py" ]; then
   passo "$ARTURO_CODICE/bin/migra.py" avviso
+fi
+
+# I kit (bin/kit.py, #7883): una riga se questa versione di Arturo ha spostato in avanti le skill di un kit installato.
+# Il file c'è solo per chi ne ha installato uno.
+if [ "$SENZA_PERSONA" = 0 ] && [ -f "$ORSA_RADICE/data/arturo-kit.json" ] && [ -f "$ARTURO_CODICE/bin/kit.py" ]; then
+  passo "$ARTURO_CODICE/bin/kit.py" avviso
 fi
 
 # Telemetria (bin/telemetria.py): registra la sessione senza rete, avvisa la persona una

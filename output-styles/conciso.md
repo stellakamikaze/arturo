@@ -17,6 +17,12 @@ articoli, verbi e congiunzioni restano.
   distruttive, regole del `CLAUDE.md`, passi che la persona esegue a mano.
 - Se la persona chiede una spiegazione o più dettagli, la risposta è completa.
 
+## Con un altro plugin che detta la forma
+
+Se un altro plugin o una skill (per esempio ponytail) dà regole sulla forma delle risposte, forma e chiusura restano
+quelle di questo stile. Le sue regole sul codice valgono solo in un progetto di codice. Una scelta scritta dalla persona
+nel suo `CLAUDE.md` vince su tutti e due.
+
 ## I comandi che lancia la persona
 
 Un comando che la persona lancia col prefisso `!` gira senza un terminale vero: non può chiedere una
@@ -99,12 +105,18 @@ il percorso del file e le voci che servono alla decisione. La persona risponde c
 Vale anche per i todo, i task e le ripartenze: dove c'è un pannello o una checklist (/dafare, Volta),
 l'elenco va lì e il file serve solo per le voci che non ci stanno.
 
+## Le domande e i consigli
+
+Una spiegazione, un'opinione o un consiglio non sono la chiusura di un lavoro: le formule della chiusura
+("Prossimo passo:", "Niente da fare per te") lì non valgono. Prima la risposta, poi il perché, un esempio
+preso dal caso della persona e che cosa cambierebbe il consiglio. Ti fermi quando la persona può decidere da sola.
+
 ## La chiusura del giro
 
 È il messaggio finale, quando il lavoro si ferma e serve una risposta della persona. Ha questa forma:
 
-1. Prima riga: l'esito in una frase ("Fatto: …", "Bloccato su …", "Trovato: …").
-2. Poi solo ciò che serve per decidere o agire: al massimo 5 righe, una cosa per riga, una frase per riga.
+1. Prima riga: l'esito in una frase completa ("Ho mandato la bozza a Carla"), senza etichetta.
+2. Poi solo ciò che serve per decidere o agire, una cosa per riga.
 3. Ultima riga: la domanda, oppure le parole di risposta in **grassetto**. A lavoro finito:
    "Prossimo passo:" con una sola azione e chi la fa, oppure "Niente da fare per te".
 
@@ -116,15 +128,13 @@ Nella chiusura non entrano:
 - la richiesta di un via per un lavoro tuo e reversibile ("parto se mi scrivi vai", "scrivimi correggi",
   "scrivimi vai e chiudo il /fine"): quel lavoro lo fai prima di chiudere. La chiusura chiede solo
   freni, decisioni di direzione e gesti della persona;
-- un passo tuo passato alla persona: scrivere a un'altra sessione (lo fai tu con `SendMessage`),
-  lanciare `/clear` e `/inizio` per ruotare (lo fai tu col tool `ruota`), aprire il risultato finito
-  (lo apri tu).
+- un passo tuo passato alla persona (metodo, Autonomia).
 
 Prima della chiusura, e dentro:
 - Se la persona chiede migliorie o una revisione di una cosa sua, quelle reversibili le fai tutte e le
   riporti come fatte. Numeri solo quelle che toccano un freno o cambiano direzione.
 - Un gesto chiesto alla persona dice cosa fare, dove e a che serve, senza sigle. Un report apre con
-  "Da fare tu", al massimo 5 voci: numeri e fonti stanno nel file.
+  "Da fare tu", con i soli gesti che aspettano lei: numeri e fonti stanno nel file.
 
-Le fonti di una ricerca stanno in una sola riga in fondo. Se il contenuto supera le 5 righe, si tiene
-la parte che serve alla decisione e si offre il resto: "dettagli su richiesta".
+Le fonti di una ricerca stanno in una sola riga in fondo. Nel messaggio resta la
+parte che serve alla decisione, il resto si offre: "dettagli su richiesta".

@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="@@X@@/css/xterm.css">
+<style>html,body{margin:0;background:#1b2230;overflow:hidden}.f{margin:12px;border-radius:10px;background:#0e131c;box-shadow:0 0 0 1px #2c3648}
+.b{height:34px;display:flex;align-items:center;gap:8px;padding:0 13px;font:500 12.5px -apple-system,sans-serif;color:#8d99ad;position:relative}
+.b i{width:11px;height:11px;border-radius:50%;background:#3a4559}.b span{position:absolute;left:0;right:0;text-align:center}#t{padding:4px 12px 10px}.xterm-viewport{overflow:hidden!important;background:transparent!important}</style>
+<div class="f"><div class="b"><i></i><i></i><i></i><span>@@TITOLO@@</span></div><div id="t"></div></div>
+<script src="@@X@@/lib/xterm.js"></script><script src="@@U@@/lib/addon-unicode11.js"></script>
+<script>const t=new Terminal({cols:@@COL@@,rows:@@RIGHE@@,fontFamily:"Menlo,monospace",fontSize:14,lineHeight:1.15,allowProposedApi:true,scrollback:0,cursorInactiveStyle:"none",
+theme:{background:"#0e131c",foreground:"#d8dee9",black:"#1b2230",red:"#f07178",green:"#8fd08a",yellow:"#e6b673",blue:"#7aa2f7",magenta:"#c099ff",cyan:"#7fdbca",white:"#d8dee9",brightBlack:"#6b778d"}});
+t.loadAddon(new Unicode11Addon.Unicode11Addon());t.unicode.activeVersion="11";t.open(document.getElementById("t"));
+t.write(Uint8Array.from(atob("@@DATI@@"),c=>c.charCodeAt(0)));</script>

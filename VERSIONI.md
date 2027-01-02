@@ -4,6 +4,46 @@ Una versione è uno stato consegnato e usabile. Ogni versione ha il suo tag git 
 
 Questo file parte il 30/11/2026 dagli ultimi tag; le versioni prima stanno nei tag e in `NOVITA.md`.
 
+## v0.2.62 · 29/12/2026
+Quando una pagina in Chrome aspetta il login della persona, Arturo guarda la scheda da solo per 15 minuti e riparte, senza farsi scrivere "entrato". Il promemoria che lo strumento di Chrome aggiunge a ogni passaggio non fa più scattare l'avviso di prompt injection. Dentro tmux il tasto `o` di `/dafare` apre la sessione in una scheda di tmux; chi vuole la finestra a parte trova iTerm2 al posto del Terminale. La vecchia copia dentro `~/.claude` si spegne il 31 gennaio 2027: la data è decisa.
+Dove: plugin firmato, tag v0.2.62 · server server-66d769a10086 · grafica ferma alla v0.2.40
+
+## v0.2.61 · 29/12/2026
+Il testo che Claude legge a ogni avvio pesa circa un ottavo in meno, con le stesse regole. Il progetto scelto con `/inizio` resta il progetto della sessione anche dopo la chiusura, al posto di quello dedotto dal contenuto. In Volta anche le liste chieste dalla persona, da tre voci in su, si aprono nel pannello di lato, dove si commentano una per una.
+Dove: plugin firmato, tag v0.2.61 · server server-66d769a10086 · grafica ferma alla v0.2.40
+
+## v0.2.60 · 29/12/2026
+Una correzione vale per tutto il lavoro: Arturo cerca gli altri punti con lo stesso errore, li corregge e dice quali ha trovato. Davanti a un apparecchio legge la guida del produttore prima di proporre prove. Una modifica alle istruzioni della persona costa un sì solo. La regola "la guida per prima" arriva solo a chi ha un kit. In Volta, se le proposte sono almeno tre, si aprono nel pannello di lato. Una nota con un indirizzo del proprio computer si salva, una variabile che si chiama nc non ferma più uno script, e il titolo della scheda compare anche se Claude parte con la maiuscola. Nel riepilogo di chi mantiene Arturo restano i soli aggiornamenti non riusciti.
+Dove: plugin firmato, tag v0.2.60 · server server-66d769a10086 · grafica ferma alla v0.2.40
+
+## v0.2.59 · 28/12/2026
+Due kit nuovi. Riunioni: decisioni e cose da fare con la frase detta e il minuto, verbali e preparazione di una riunione. Conti di progetto: budget, spese confrontate con le fatture, quanto resta per ogni voce, rendiconto. I sette kit sono stati rivisti: la guida parte per prima e i controlli trovano più errori. Il kit ricerca apre le pagine prima di rispondere e segnala le cifre senza fonte. Lo stile Conciso non ha più il tetto di cinque righe alla chiusura. Su Windows un progetto spostato si conta una volta sola, e se cade la rete l'apertura, la chiusura e gli aggiornamenti rispettano il loro tempo massimo.
+Dove: plugin firmato, tag v0.2.59 · server server-158d1c263bf1 · grafica ferma alla v0.2.40
+
+## v0.2.58 · 27/12/2026
+Quattro kit nuovi, ognuno con una guida e i percorsi già pronti. Testi: email, post, articoli e proposte, con citazioni, numeri e nomi confrontati coi materiali. Ricerca: rapporti, verifiche e confronti, con le fonti riaperte da uno script. SEO e GEO: perché un sito non si trova su Google o nelle risposte delle IA. Bandi: dal bando letto per intero alla domanda controllata prima dell'invio, compresa la dichiarazione sull'uso dell'IA. Il kit visivo prende Taste Skill, che prova la pagina a cinque larghezze.
+Dove: plugin firmato, tag v0.2.58 · server server-03e74e167b94 · grafica ferma alla v0.2.40
+
+## v0.2.57 · 27/12/2026
+Arturo si segna come la persona corregge i testi da mandare fuori, e dopo tre correzioni uguali propone una regola; se non sa ancora come scrive, prima le chiede un testo suo. Una giornata si apre con "riprendiamo" e si chiude con "basta per oggi". Le cose da fare possono stare nel database o nel foglio che la persona usa già, e dove stanno si dice una volta sola. Memoria, cose da fare e riepiloghi possono avere una copia privata su GitHub. La guardia non ferma più la lettura di dati da un'app del computer, e la schermata di apertura dice la versione giusta.
+Dove: plugin firmato, tag v0.2.57 · server server-74ee08620c8e · grafica ferma alla v0.2.40
+
+## v0.2.56 · 26/12/2026
+Arturo ha il primo kit, un gruppo di skill che si installa con una frase: scrivendo "installa il kit visivo" la persona fa pagine, schemi e figure con parole sue. Le idee di Arturo non entrano più da sole fra le cose da fare: diventano proposte, chieste tutte insieme. Prima di eliminare un controllo automatico di GitHub Claude chiede. A chi vuole un consiglio Arturo spiega anche il perché. Su Windows l'avviso di un aggiornamento sospetto resta finché la copia non torna in regola.
+Dove: plugin firmato, tag v0.2.56 · server server-74ee08620c8e · grafica ferma alla v0.2.40
+
+## v0.2.55 · 25/12/2026
+Claude ritrova una cosa detta in una conversazione passata con `arturo cerca`, e una volta a settimana Arturo segnala le note che dicono una cosa non più vera. Un documento generato tiene un nome solo, e `/fine` manda prove e copie superate nel Cestino con un sì. Chat, posta e catture dello schermo restano chiuse finché la persona non lo chiede. Di un progetto ricevuto da un'altra persona Claude legge senza chiedere solo todo, riepiloghi e scheda. Il passaggio al plugin si propone anche su Windows, e gli aggiornamenti per email si chiedono anche dal sito.
+Dove: plugin firmato, tag v0.2.55 · server server-4be9dc8becef · grafica ferma alla v0.2.40
+
+## v0.2.54 · 25/12/2026
+Le copie di Arturo ferme da settimane tornano a ricevere gli aggiornamenti: quando git non conosce il nome di chi salva, Arturo usa quello scelto in `/setup`, oppure il suo. Se git si ferma per un altro motivo, la riga all'avvio lo riporta. `arturo migra` arriva in fondo anche da una versione prima della 0.2.30.
+Dove: plugin firmato, tag v0.2.54 · grafica ferma alla v0.2.40
+
+## v0.2.53 · 25/12/2026
+Chi mantiene Arturo legge nell'email anche il testo che una persona aggiunge a una segnalazione già partita; nome, email e dati tecnici restano sul server. In `/inizio` ogni cosa da fare ha un numero solo, quello del todo. Arturo cerca le note anche nella cartella scelta dalla persona, e `/fine` scrive lo stato sul progetto giusto.
+Dove: plugin firmato, tag v0.2.53 · server server-3b271b9a5177 · grafica ferma alla v0.2.40
+
 ## v0.2.52 · 24/12/2026
 Chi mantiene Arturo legge titolo e testo di una segnalazione dentro l'email che riceve; nome, email e dati tecnici restano sul server. Una segnalazione ritirata gli arriva la mattina dopo fra le copie da cancellare. La pagina sulla privacy lo dice.
 Dove: plugin firmato, tag v0.2.52 · server server-7a767f60e02b · grafica ferma alla v0.2.40

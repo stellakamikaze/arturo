@@ -72,9 +72,19 @@ import sys
 import tempfile
 from pathlib import Path
 sys.path.append(str(Path(os.path.realpath(__file__)).parent.parent / "hooks"))
-from radici import in_orsa, radice_orsa  # noqa: E402
 
 CODICE = Path(__file__).resolve().parent.parent
+
+try:
+    from radici import in_orsa, radice_orsa  # noqa: E402
+except ImportError:
+    # `arturo migra` di un clone vecchio carica questo file dal plugin nuovo, con in memoria il suo radici.py. Prima della
+    # 0.2.30 in_orsa non c'era: la migrazione si fermava qui e tornava indietro (24/12/2026, MG23). Si prende il
+    # radici.py accanto a questo file, e quello in memoria resta al codice del clone.
+    _spec = importlib.util.spec_from_file_location("radici_del_plugin", CODICE / "hooks" / "radici.py")
+    _radici = importlib.util.module_from_spec(_spec)
+    _spec.loader.exec_module(_radici)
+    in_orsa, radice_orsa = _radici.in_orsa, _radici.radice_orsa
 
 
 def orsa() -> Path:

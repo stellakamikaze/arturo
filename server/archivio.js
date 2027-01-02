@@ -202,6 +202,11 @@ export function archivio(db, { interne = [] } = {}) {
         .bind(giorno, chiave).first();
       return r.n === 1;
     },
+    // Il valore di un contatore del giorno, senza scrivere (31/12/2026): zero se non c'è.
+    async conta(giorno, chiave) {
+      const r = await db.prepare("SELECT n FROM contatori WHERE giorno = ? AND chiave = ?").bind(giorno, chiave).first();
+      return r ? r.n : 0;
+    },
     // Un contatore del giorno: torna il valore dopo l'aggiunta. Tiene i tetti di eventi, email, avvisi, feedback e download.
     async incrementa(giorno, chiave, quanti = 1) {
       const r = await db.prepare(
@@ -374,9 +379,11 @@ export function archivio(db, { interne = [] } = {}) {
         errori: await tutte(
           `SELECT valore, COUNT(*) AS n, COUNT(DISTINCT installazione) AS installazioni FROM eventi
            WHERE evento = 'errore' AND ${trenta} AND ${ESTERNE} GROUP BY valore ORDER BY n DESC LIMIT 20`, al, al),
+        // Solo gli esiti non riusciti: "automatico" è un aggiornamento installato alla chiusura, come "applicato". Fino al
+        // 29/12/2026 occupava 18 delle 20 righe, e un bloccato-firma di una sola installazione non si vedeva (#7935).
         aggiornaStorti: await tutte(
-          `SELECT versione, valore, COUNT(*) AS n FROM eventi
-           WHERE evento = 'aggiorna' AND valore <> 'applicato' AND ${trenta} AND ${ESTERNE} GROUP BY versione, valore ORDER BY n DESC LIMIT 20`, al, al),
+          `SELECT versione, valore, COUNT(*) AS n, COUNT(DISTINCT installazione) AS installazioni FROM eventi
+           WHERE evento = 'aggiorna' AND valore NOT IN ('applicato', 'automatico') AND ${trenta} AND ${ESTERNE} GROUP BY versione, valore ORDER BY n DESC LIMIT 20`, al, al),
         // La finestra della ritenzione sta in ritenzione() (logica.js). Senza il filtro VISTE: chi è stato visto un giorno
         // solo è chi non è tornato.
         ritenzione: ritenzione((await tutte(

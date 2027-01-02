@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ST01-ST12: bin/storico.py legge lo storico delle chat e lascia su disco solo l'indice approvato (15/11/2026).
+"""ST01-ST15: bin/storico.py legge lo storico delle chat e lascia su disco solo l'indice approvato (15/11/2026).
 
 La voce "Arturo parte da quello che hai già fatto con l'IA" (ROADMAP.md, #5700) e la sezione "Lo storico
 delle chat" di docs/privacy.md promettono: zip letto senza estrarlo, filtri di ritratto.py, conversazioni
@@ -19,6 +19,10 @@ ST09 senza gli scanner di hooks/ non esce nessun lavoro.
 ST10 lo script non importa rete né telemetria.
 ST11 arturo storico mostra passa da bin/arturo.
 ST12 privacy, /setup e setup-ritratto.md raccontano la fase 2a, e la 2a viene prima della 2b.
+ST13 i formati del 2026 danno gli stessi quattro lavori: ChatGPT diviso in conversations-000.json e -001, con una
+     voce vuota in testa, e Takeout in italiano, coi nomi e i prefissi tradotti.
+ST14 una conversazione presente nello zip e nella cartella estratta conta una volta, nella copia più recente.
+ST15 se non legge niente, leggi dice perché: manifest di Claude.ai, attività in HTML, .tgz, cartella senza chat.
 
 Con --avvelena ogni controllo riceve una copia del repository rotta nel punto che sorveglia, e deve
 fallire col suo codice e il motivo atteso (VELENI).
@@ -252,10 +256,63 @@ def test_st12(b: Banco) -> None:
     assert "2a" in fasi and fasi.index("2a") < fasi.index("2b"), f"ST12 la FASE 2a non viene prima della 2b: {fasi}"
 
 
+def _zip(percorso: Path, file: Dict[str, bytes]) -> None:
+    with zipfile.ZipFile(percorso, "w") as z:
+        for nome, dati in file.items():
+            z.writestr(nome, dati)
+
+
+def _svuota(b: Banco) -> None:
+    for voce in b.export.iterdir():
+        voce.unlink()
+
+
+def test_st13(b: Banco) -> None:
+    chat = json.loads(_chatgpt())
+    _zip(b.export / "chatgpt.zip", {"conversations-000.json": json.dumps([{}] + chat[:4]).encode("utf-8"),
+                                    "conversations-001.json": json.dumps(chat[4:]).encode("utf-8")})
+    righe = [dict(v, header="App Gemini", title=v["title"].replace("Prompted ", "Prompt inserito: "))
+             for v in json.loads(_gemini())]
+    _zip(b.export / "takeout.zip", {"Takeout/La mia attività/App Gemini/LaMiaAttività.json":
+                                    json.dumps(righe).encode("utf-8")})
+    r = b.leggi()
+    assert "STORICO: 4 lavori, 10 conversazioni" in r.stdout, \
+        f"ST13 i formati nuovi non danno quattro lavori: {r.stdout[:200]} {r.stderr[-200:]}"
+    assert "inserito" not in r.stdout, "ST13 il prefisso di Takeout finisce nei titoli o nei temi"
+
+
+def test_st14(b: Banco) -> None:
+    prima = b.leggi().stdout.splitlines()[0]
+    estratta = b.export / "claude-estratta"
+    estratta.mkdir()
+    nuove = json.loads(_claude())
+    nuove[0].update(name="Podcast puntata montaggio finale", updated_at="2025-06-01T10:00:00Z")
+    (estratta / "conversations.json").write_text(json.dumps(nuove), encoding="utf-8")
+    (b.export / "manifest-finto.json").write_text("{}", encoding="utf-8")
+    uscita = b.leggi().stdout
+    assert uscita.splitlines()[0] == prima, f"ST14 conversazioni contate due volte: {uscita[:200]} (prima: {prima})"
+    assert "montaggio finale" in uscita, "ST14 non resta la copia più recente"
+
+
+def test_st15(b: Banco) -> None:
+    for nome, contenuto, atteso in (
+            ("manifest-finto.json", b'{"data_files": [{"export_url": "https://esempio.it/LINK"}]}', "manifest"),
+            ("takeout.zip", None, "HTML"), ("takeout.tgz", b"finto", ".tgz"), ("vuota.csv", b"a,b", "script riconosce")):
+        _svuota(b)
+        if contenuto is None:
+            _zip(b.export / nome, {"Takeout/La mia attività/App Gemini/LaMiaAttività.html": b"<html></html>"})
+        else:
+            (b.export / nome).write_bytes(contenuto)
+        r = b.leggi()
+        assert r.returncode == 0 and "nessuna conversazione" in r.stdout and atteso in r.stdout, \
+            f"ST15 {nome}: leggi non dice perché è vuota: {r.stdout[:300]} {r.stderr[-200:]}"
+        assert "esempio.it" not in r.stdout, "ST15 un link del manifest esce nell'uscita"
+
+
 CASI: List[Tuple[str, Callable[[Banco], None]]] = [
     ("ST01", test_st01), ("ST02", test_st02), ("ST03", test_st03), ("ST04", test_st04), ("ST05", test_st05),
     ("ST06", test_st06), ("ST07", test_st07), ("ST08", test_st08), ("ST09", test_st09), ("ST10", test_st10),
-    ("ST11", test_st11), ("ST12", test_st12),
+    ("ST11", test_st11), ("ST12", test_st12), ("ST13", test_st13), ("ST14", test_st14), ("ST15", test_st15),
 ]
 
 # I veleni: (codice, [(file, testo da cambiare, testo nuovo)], motivo atteso nel rosso).
@@ -280,6 +337,9 @@ VELENI = (
     ("ST11", [("bin/arturo", '    "storico": ("storico",', '    "storico-vecchio": ("storico",')],
      "non arriva"),
     ("ST12", [("shared/setup-secondo-tempo.md", "## FASE 2a ", "## FASE 2z ")], "2a"),
+    ("ST13", [("bin/storico.py", r"conversations(?:-\d+)?\.json$", r"conversations\.json$")], "formati nuovi"),
+    ("ST14", [("bin/storico.py", "return _senza_doppie(tutte)", "return tutte")], "due volte"),
+    ("ST15", [("bin/storico.py", "if not gruppi and not sparse and not escluse:", "if False:")], "perché è vuota"),
 )
 
 

@@ -3,16 +3,42 @@
 Arturo tiene i todo in `~/.claude/data/todo/`. Se li tieni già in un altro strumento (un database, un
 tracker, un foglio), Arturo può leggerli e scriverli lì, senza cambiare `/inizio` e `/fine`.
 
-## Come si collega
+## Il modo semplice: chiedilo ad Arturo
 
-Scrivi in `~/.claude/arturo/fonte-task.local` una riga:
+Di' "collega i miei todo a Notion" (o ad Airtable, Trello, un foglio). Arturo legge come risponde oggi quel servizio, scrive un
+adattatore corto in `~/.claude/personale/fonti/` e ti mostra tre todo veri prima di scrivere qualunque cosa. La guida che segue è
+`~/.claude/shared/collega-database.md`. Da terminale sono gli stessi passi:
+
+| Comando | Cosa fa |
+|---|---|
+| `arturo collega` | dice dove stanno i todo adesso |
+| `arturo collega chiave NOME` | chiede la chiave del servizio e la mette nel portachiavi del sistema |
+| `arturo collega prova FILE` | legge e mostra tre todo, senza scrivere |
+| `arturo collega collauda FILE` | aggiunge una riga di prova, la cambia, la ferma e la chiude, rileggendo ogni volta |
+| `arturo collega accendi FILE` | da qui i todo stanno nel database; rifiuta senza un collaudo riuscito negli ultimi 7 giorni |
+| `arturo collega porta [--prova]` | copia nel database i todo aperti di questo computer |
+| `arturo collega spegni` | i todo tornano quelli di questo computer; il database non cambia |
+
+L'adattatore è un file Python con `leggi()`, `aggiungi(campi)` e `cambia(chiave, campi)`. Ai verbi qui sotto risponde il ponte,
+`bin/fonte_ponte.py`, che tiene una copia del database in `~/.claude/data/todo/fonti/<nome>/`: lì stanno i numeri dei todo e ciò che
+il database non ha, come le note. Per i campi che il database ha, vince lui. I numeri valgono su un computer solo.
+
+`accendi` scrive in `~/.claude/arturo/fonte-task.local` la riga `adattatore = <file>` e il nome dello strumento.
+
+## Con un programma tuo
+
+Se hai già un programma che risponde ai verbi di questa pagina, scrivi in `~/.claude/arturo/fonte-task.local` una riga:
 
 ```
 comando = python3 ~/.claude/personale/mia_fonte.py
 ```
 
+Per provarlo prima: `arturo collega collauda --comando "python3 ~/.claude/personale/mia_fonte.py"`. `accendi`, con lo stesso
+`--comando`, scrive la riga al posto tuo.
+
 Da quel momento `arturo todo <argomenti>` lancia il tuo programma con gli stessi argomenti, senza shell,
 e restituisce la sua uscita e il suo codice. Nei percorsi usa le barre dritte (`/`), anche su Windows.
+Con una seconda riga, `nome = Notion`, Arturo e Volta chiamano il tuo strumento per nome: "I task vanno in: Notion".
 Il file è tuo: gli aggiornamenti di Arturo non lo toccano. Per tornare all'archivio di Arturo, toglilo.
 La pagina `arturo web` legge solo l'archivio di Arturo: con una fonte esterna non parte e rimanda a `/dafare`.
 Arturo lo cerca sempre lì, nella tua cartella di casa, anche se lanci Arturo da un'altra cartella: un banco con una casa di prova non trova la tua fonte e non scrive sul tuo strumento.
@@ -22,7 +48,14 @@ Il file lo legge un punto solo, `fonte_locale()` di `bin/todo_store.py`: lo usan
 La cartella è quella di Claude Code: `CLAUDE_CONFIG_DIR` se l'hai impostata, altrimenti `~/.claude`.
 `ARTURO_HOME` e la cartella del codice di Arturo non contano. Se scrivi un file `fonte-task.local` accanto
 al codice, Arturo lo ignora. Il vecchio posto, `~/.claude/bin/fonte-task.local`, vale finché manca quello
-nuovo. Un file senza una riga `comando` vale come nessun file: i todo restano nell'archivio di Arturo.
+nuovo. Un file senza una riga `comando` o `adattatore` vale come nessun file: i todo restano nell'archivio di Arturo.
+
+## La scelta fatta in Volta
+
+Al primo "Nuovo progetto" Volta chiede dove tieni le cose da fare, una volta sola per tutti i progetti. La risposta sta in
+`~/.claude/data/todo/dove.json` e si legge con `arturo progetti dove`. Se scegli un database che usi già, Arturo ricorda la
+descrizione e i campi che hai approvato su un esempio inventato. I todo restano sul tuo computer finché non chiedi ad Arturo
+di collegare il database: parte da quella descrizione, e accende solo dopo un collaudo riuscito. Con una fonte già collegata la domanda non compare.
 
 ## Cosa deve fare il tuo programma
 
@@ -47,6 +80,13 @@ I verbi qui sotto sono facoltativi: se il tuo programma non li conosce, esce con
 | `chiavi --json` | le impronte dei todo, aperti e chiusi | `{"chiavi": [{"chiave": "1a2b3c4d", "id": 12, "stato": "fatto"}]}` |
 | `chiudi --chiave <hash> [--motivo "<testo>"]` | chiude il todo aperto con quell'impronta | `Chiuso #<numero>`, oppure `Nessun todo aperto` con exit 0 |
 | `decisioni [--n 10] --json` | i todo della persona da decidere, scaduti prima | `{"data": "2026-12-15", "voci": [{"id": 12, "progetto": "sito", "motivo": "fermo", "ultima": "2026-10-20", "scadenza": "", "titolo": "…"}]}` |
+
+### Le proposte restano in Arturo
+
+Dal 26/12/2026 ciò che la persona non ha chiesto nasce come proposta, non come todo: `arturo todo proponi`, `proposte`,
+`accetta`, `rifiuta`, `generi`. Questi verbi non arrivano al tuo programma: Arturo tiene le proposte in
+`~/.claude/data/todo/proposte.jsonl` e ti manda solo quelle accettate, con `aggiungi "<titolo>" --progetto … --chi …` e,
+se c'è una nota, `nota <numero> "<testo>"`. Se il tuo programma non risponde, la proposta resta in attesa.
 
 ### Due regole per chi crea todo da solo
 

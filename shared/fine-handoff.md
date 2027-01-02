@@ -35,7 +35,7 @@ La riga "- Sessione:" serve: `/fine` rilanciato ritrova da lì il suo handoff.
 - **Un elenco si scrive per intero**: se un task o la Ripartenza rimanda a un elenco ("le tre cose di
   oggi", "i file rimasti"), le voci stanno nelle note del todo o in Decisioni, una per riga. Un rimando
   senza le voci non basta a riprendere (segnalazione n. 92).
-- **Ogni idea ha un destino**: un'idea già vista prima non resta idea una terza volta. "→ memoria"
+- **Ogni idea ha un destino**: un'idea già vista prima non resta idea una terza volta. Una cosa da fare è una proposta (`→ P4`). "→ memoria"
   nomina con `[[nome]]` la nota dove l'idea è finita: il gate cerca quella nota nella memoria o in
   `_in-attesa.md`, e senza nota esce rosso.
 
@@ -43,11 +43,16 @@ La riga "- Sessione:" serve: `/fine` rilanciato ritrova da lì il suo handoff.
 
 Valgono per i comandi `arturo todo` della FASE 3.
 
-- **Freno alla nascita** (8/12/2026: Arturo creava più todo di quanti ne chiudesse). Un todo nuovo nasce
-  solo così:
+- **Freno alla nascita** (8/12/2026: Arturo creava più todo di quanti ne chiudesse). Dal 26/12/2026 un todo nasce da
+  solo in due casi: la persona ha chiesto la cosa, oppure è il resto di un lavoro che ha chiesto (segnalazione n. 153).
+  Un test rosso o un rilievo su quel lavoro è il suo resto. Tutto ciò che viene in mente a te (una prova in più, una
+  miglioria, una guida, un riordino) è una proposta: `arturo todo proponi "titolo" --genere G --note "perché serve"`. Le
+  chiede tutte insieme la chiusura del `/fine` scritto dalla persona, o il primo `/inizio`; in rotazione nessuno risponde e
+  aspettano. Nel dubbio proponi. Exit 5: genere spento dopo tre no, no già detto o troppe in attesa, e non insisti. Non
+  aggirarlo con `aggiungi` o con un altro genere. Per i todo:
   - un passo di Claude, piccolo e reversibile, si fa nella sessione e non diventa un todo;
   - più rilievi della stessa sessione o della stessa revisione vanno in **un solo todo**, con l'elenco nelle note;
-  - una cosa detta di sfuggita diventa un todo solo se la persona lo chiede o se blocca un passo;
+  - una cosa detta di sfuggita diventa un todo solo se la persona lo chiede o se blocca un passo, altrimenti è una proposta;
   - le prove a mano per la persona vanno nel todo "Prove da fare": se c'è già, la prova nuova è una `nota`;
   - al massimo **3 todo nuovi** per /fine: oltre, li unisci in uno.
 

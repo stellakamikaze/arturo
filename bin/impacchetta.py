@@ -11,6 +11,7 @@ ne ricava una cartella pronta per Claude Code come plugin:
   impostazioni/arturo.json        il resto di settings.json: lo applica /setup col file di blocco
   skills/<comando>/SKILL.md       ogni commands/<comando>.md, con name: (il nome resta senza prefisso)
   workflows/<nome>.workflow.js    i workflow salvati: Claude Code li carica da qui col nome arturo:<nome>
+  kit/<nome>/                     i kit di `arturo kit`: Claude Code non li carica da qui, li copia bin/kit.py
   .gitattributes                  "* -text": il ramo plugin si scarica senza riscrivere gli a capo
   .claude-plugin/MANIFEST         sha256 e percorso di ogni file (strati F3, hooks/fiducia.py); con --firma
                                   anche MANIFEST.sig, firmato con la chiave dei rilasci
@@ -56,7 +57,7 @@ NOME = "arturo"
 # telemetria, si pubblica a parte), settings.json (diventa hooks.json più impostazioni/arturo.json).
 # workflows: i workflow salvati del tool Workflow (19/12/2026, #7682). Claude Code legge solo il primo livello
 # della cartella, e il nome viene dal campo meta.name dello script.
-CARTELLE = ["agents", "bin", "docs", "firme", "hooks", "output-styles", "scripts", "shared", "skills", "tools",
+CARTELLE = ["agents", "bin", "docs", "firme", "hooks", "kit", "output-styles", "scripts", "shared", "skills", "tools",
             "workflows"]
 # data/transito.paths: l'elenco dei path del ramo sync, che bin/sync_transito.py legge accanto a sé (0.2.24 non
 # l'aveva, e lo script installato non trovava nessun path di transito: #6621, 24/11/2026).
@@ -66,7 +67,7 @@ IGNORA = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store", "node_modul
 # Cartelle e file di ~/.claude che nel clone sono codice di Arturo e nel plugin stanno nella sua cartella.
 # output-styles resta fuori: nei testi ~/.claude/output-styles/ è la cartella degli stili della persona
 # (review del 7/11/2026, finding 78).
-CODICE = ("bin", "hooks", "shared", "tools", "scripts", "docs", "firme", "agents",
+CODICE = ("bin", "hooks", "shared", "tools", "scripts", "docs", "firme", "agents", "kit",
           "commands", "tests", "NOVITA.md", "README.md", "VERSIONI.md")
 # Un rimando a shared/ o docs/ senza ~/.claude davanti il pacchetto non lo riscrive: col plugin non si trova
 # (finding 77). Vale tra i backtick, dove un testo dà un percorso da aprire.
@@ -460,7 +461,7 @@ def verifica(cartella: Path, firmato: bool = False) -> list[str]:
         for n, riga in enumerate(md.read_text(encoding="utf-8").splitlines(), 1):
             if fisso.search(riga):
                 errori.append(f"{nome}:{n} {riga.strip()[:100]}")
-            elif relativo.parts[0] in ("skills", "shared", "agents") and RELATIVO.search(riga):
+            elif relativo.parts[0] in ("skills", "shared", "agents", "kit") and RELATIVO.search(riga):
                 errori.append(f"{nome}:{n} percorso senza ~/.claude: {riga.strip()[:90]}")
     hooks = json.loads((cartella / "hooks" / "hooks.json").read_text(encoding="utf-8"))
     for comando in re.findall(r'"command": "([^"]*)"', json.dumps(hooks)):

@@ -63,9 +63,9 @@ mkdir -p "$BASE/$NOME" && cd "$BASE/$NOME" && git init -q -b main &&
 ```
 
 Se il blocco fallisce, fermati e dillo: la cartella del progetto non c'è. Se la cartella aveva già un `CLAUDE.md`, non
-riscriverlo. Altrimenti scrivi un `CLAUDE.md` breve: cosa è il progetto in due righe, e una sezione "Materiali" con i
-percorsi dei file che stanno fuori dal repo (all'inizio può essere vuota). Poi il primo commit, con l'identità di Git
-scelta da `/setup`:
+riscriverlo. Altrimenti scrivi con Write un `CLAUDE.md` breve: cosa è il progetto in due righe, e una sezione
+"Materiali" con i percorsi dei file che stanno fuori dal repo (all'inizio può essere vuota). Poi il primo commit, con
+l'identità di Git scelta da `/setup`:
 `bash ~/.claude/bin/identita-git.sh . && git add .gitignore CLAUDE.md && git commit -q -m "inizio del progetto"`. Gli
 handoff non entrano mai nel repo del progetto.
 
@@ -192,6 +192,17 @@ Prima della riga di risposta metti due righe con parole tue: cosa hai visto (il 
 numeri) e cosa proponi (la "proposta"). Per la voce: i testi che manda fuori seguono regole generali, e `/voce`
 costruisce la sua voce con qualche testo suo. Sotto: "Se ti va, scrivimi **sì**; se no, **no** e non te lo ripropongo".
 Anche la proposta non ferma il lavoro.
+
+## Proposte di todo
+
+La sezione `PROPOSTE CHE ASPETTANO UN SÌ` porta le cose che Arturo vorrebbe segnare e che la persona non ha chiesto: non sono
+todo. Prima della riga di risposta mettile tutte insieme, una riga ciascuna col suo numero e parole tue, poi: "Queste
+cose non me le hai chieste. Quali tengo? **tutte**, i numeri (**P4 P6**) o **nessuna**: quelle che non nomini le lascio perdere".
+Non entrano fra i todo della lista né nella checklist di Volta. La domanda non ferma il lavoro: con un compito parti lo stesso.
+
+Alla risposta lancia `python3 ~/.claude/bin/arturo todo accetta P4 P6` e `arturo todo rifiuta` con le altre, col suo motivo in
+`--motivo` se lo dice. Se il comando dice che un genere si è spento, riportalo in una riga. Senza una risposta sulle proposte non
+rifiutare niente: tornano al prossimo avvio, e dopo 30 giorni escono da sole.
 
 ## Il pannello
 

@@ -247,7 +247,7 @@ BANCHI=(
   test_humanizer_origine.py
   # diagram-design e anatomy agganciate all'origine (2/12/2026, #4684): UP01-UP06.
   test_skill_origine.py
-  # Una config che usa file di un'altra config (2/12/2026, #7120): PR01-PR07.
+  # Una config che usa file di un'altra config (2/12/2026, #7120), o la config vecchia rimasta in uso (#7821): PR01-PR09.
   test_profili.py
   # Il profilo lega una config a un committente (11/12/2026, #7123): PF01-PF13.
   test_profilo_config.py
@@ -285,6 +285,12 @@ BANCHI=(
   test_intervista_2026_11_15.py
   # Il fascicolo di un progetto: esporta senza segreti, importa coi testi altrui come dati (15/11/2026, #5710).
   test_fascicolo_2026_11_15.py
+  # La ricerca nelle sessioni passate: brani senza segreti, niente indice, niente rete (25/12/2026, #7529).
+  test_cerca_sessioni.py
+  # I fatti non più veri nelle note: percorsi, comandi, todo (25/12/2026, #7530).
+  test_fatti_note.py
+  # Un file solo per lavoro: le versioni degli script e il Cestino (25/12/2026, #7652).
+  test_versioni.py
   # Gli spazi proposti col segnale, una volta sola, e il nome scelto per Arturo (16/11/2026, Fase F1 e F3, #5711).
   test_spazi_2026_11_16.py
   # La correzione che torna con altre parole, proposta da /fine (12/12/2026, #7508).
@@ -388,6 +394,8 @@ BANCHI=(
   test_hub.py
   # cmp o diff con un download non sono un'esecuzione (30/11/2026, segnalazione n. 114, #6939).
   test_guardia_confronto_download_2026_11_30.py
+  # Virgolette annidate in "$( )": un JSON letto da localhost passa, curl | bash no (26/12/2026, segnalazione n. 167).
+  test_guardia_virgolette_annidate_2026_12_26.py
   # git push oltre 300 commit: la guardia dei segreti chiede invece di tacere (1/12/2026, #6875).
   test_segreti_push_oltre_tetto_2026_12_01.py
   # Percorsi ~/.claude fissi che ignorano CLAUDE_CONFIG_DIR (revisione del 10/12/2026, proposta 5): CD01-CD04.
@@ -398,6 +406,18 @@ BANCHI=(
   test_guardia_persona.py
   # arturo aggiunte, i permessi della modalità auto a gruppi (16/12/2026, #7545): AG01-AG14.
   test_aggiunte.py
+  # arturo kit, gruppi di skill che si installano insieme (26/12/2026, #7883): KT01-KT19.
+  test_kit.py
+  # evals/banco.py, le regole del metodo provate con sessioni vere: qui senza sessioni (29/12/2026, #7974): EV01-EV11.
+  test_evals.py
+  # Le proposte di todo che aspettano un sì, dalla CLI a /inizio e /fine (26/12/2026, #7364): PR01-PR10.
+  test_todo_proposte.py
+  # arturo collega, i todo in un database della persona, col suo collaudo (26/12/2026, #6982): CL01-CL13.
+  test_collega.py
+  # arturo voce, le correzioni ai testi della persona e le regole che ne nascono (26/12/2026, #7701): VC01-VC12.
+  test_voce.py
+  # arturo copia, la copia privata su GitHub per chi ha il plugin (27/12/2026, #6982): CP01-CP12.
+  test_copia.py
   # Il plugin a parte con anatomy e diagram-design (16/12/2026, #7545): GR01-GR10.
   test_grafica.py
   # I workflow salvati e i loro blocchi comuni, col motore finto tests/workflow_finto.mjs (19/12/2026, #7682): WS01-WS13.
@@ -456,7 +476,7 @@ IN_FILA=(
 
 # Il minimo dichiarato è Python 3.8: la CLI e la pagina girano anche con quello. I banchi
 # lanciano la CLI con l'interprete che li esegue (sys.executable).
-PY38_BANCHI=(test_autoaggiorna.py test_aggiorna_firmato.py test_review_struttura.py test_todo.py test_web.py test_segnala.py test_domande.py test_telemetria.py test_deriva.py test_deriva_allineata.py test_personale.py test_memoria.py test_fine_inizio.py test_script.py test_guardie_unite.py test_heredoc.py test_heredoc_confini.py test_diagnosi.py test_hook_utf8.py test_scheda.py test_schede_mac_2026_10_29.py test_ritratto_2026_11_01.py test_setup_ritratto_2026_11_01.py test_telemetria_fase2_2026_11_03.py test_amend_2026_11_03.py test_sportello_2026_11_04.py test_contatto_2026_11_10.py test_bash32_2026_11_10.py test_progetti_memoria_2026_11_11.py test_rinomina_2026_11_19.py test_unisci_2026_11_20.py test_elimina_nuovo_2026_11_22.py test_injection_scanner.py test_scheda_file.py test_carta_sessione.py test_continua.py test_storico_2026_11_15.py test_intervista_2026_11_15.py test_fascicolo_2026_11_15.py test_spazi_2026_11_16.py test_correzioni_ripetute.py test_scoperta_forme_2026_11_16.py test_ripartenza_2026_11_17.py test_telemetria_log_dimentica_2026_11_20.py test_fine_gia_chiusa.py test_fine_avvisi.py test_note_finestra.py test_browser.py test_permessi.py test_aggiunte.py test_orsa.py test_guardia_persona.py test_cartelle_progetti.py test_avvisi.py)
+PY38_BANCHI=(test_voce.py test_collega.py test_copia.py test_autoaggiorna.py test_aggiorna_firmato.py test_review_struttura.py test_todo.py test_web.py test_segnala.py test_domande.py test_telemetria.py test_deriva.py test_deriva_allineata.py test_personale.py test_memoria.py test_fine_inizio.py test_script.py test_guardie_unite.py test_heredoc.py test_heredoc_confini.py test_diagnosi.py test_hook_utf8.py test_scheda.py test_schede_mac_2026_10_29.py test_ritratto_2026_11_01.py test_setup_ritratto_2026_11_01.py test_telemetria_fase2_2026_11_03.py test_amend_2026_11_03.py test_sportello_2026_11_04.py test_contatto_2026_11_10.py test_bash32_2026_11_10.py test_progetti_memoria_2026_11_11.py test_rinomina_2026_11_19.py test_unisci_2026_11_20.py test_elimina_nuovo_2026_11_22.py test_injection_scanner.py test_scheda_file.py test_carta_sessione.py test_continua.py test_storico_2026_11_15.py test_intervista_2026_11_15.py test_fascicolo_2026_11_15.py test_spazi_2026_11_16.py test_correzioni_ripetute.py test_scoperta_forme_2026_11_16.py test_ripartenza_2026_11_17.py test_telemetria_log_dimentica_2026_11_20.py test_fine_gia_chiusa.py test_fine_avvisi.py test_note_finestra.py test_browser.py test_permessi.py test_aggiunte.py test_orsa.py test_guardia_persona.py test_cartelle_progetti.py test_avvisi.py test_cerca_sessioni.py test_fatti_note.py test_versioni.py test_todo_proposte.py test_kit.py)
 if [[ -z "$PY38" && -n "$RILASCIO" ]]; then
   # Un rilascio prova il minimo dichiarato: senza 3.8 i suoi banchi salterebbero in silenzio (review del
   # 7/11/2026, finding 91).
@@ -789,6 +809,8 @@ BASELINE=(
   "test_hook_sessione_2026_10_30.py c8b3a55 radice"
   # cmp install.sh con un download bloccato come esecuzione (30/11/2026, segnalazione n. 114). 884c1fd, il dev prima.
   "test_guardia_confronto_download_2026_11_30.py 884c1fd"
+  # Le virgolette annidate in "$( )" lette male (26/12/2026, segnalazione n. 167). bff8463, il dev prima.
+  "test_guardia_virgolette_annidate_2026_12_26.py bff8463"
   # Il terzo /fine di fila senza handoff nuovo (30/11/2026, segnalazione n. 115). 884c1fd, il dev prima.
   "test_fine_gia_chiusa.py 884c1fd"
   # Il terzo /fine di fila senza handoff della sessione (4/12/2026, rilievo n. 6). be7c688, il dev prima.
@@ -811,6 +833,18 @@ BASELINE=(
   "test_permessi.py 8b10ed8"
   # La mappa dei profili Chrome (11/12/2026, #5692): senza bin/browser.py BR01-BR06 rossi. 7339930, il dev prima.
   "test_browser.py 7339930"
+  # I kit (26/12/2026, #7883): senza bin/kit.py rossi tutti. 22f28982, l'ultimo dev prima.
+  "test_kit.py 22f28982"
+  # Il banco delle regole (29/12/2026, #7974): 19f48965, l'ultimo dev prima di evals/.
+  "test_evals.py 19f48965"
+  # Le proposte di todo (26/12/2026, #7364): e0c4da58, l'ultimo dev prima di bin/todo_proposte.py.
+  "test_todo_proposte.py e0c4da58"
+  # I todo in un database della persona (26/12/2026, #6982): 8c07a863, l'ultimo dev prima di bin/collega.py.
+  "test_collega.py 8c07a863"
+  # Le correzioni ai testi (26/12/2026, #7701): 5ef32817, l'ultimo dev prima di bin/voce.py.
+  "test_voce.py 5ef32817"
+  # La copia privata (27/12/2026, #6982): c3695b07, l'ultimo dev prima di bin/copia.py.
+  "test_copia.py c3695b07"
   # Le aggiunte (16/12/2026, #7545): senza bin/aggiunte.py AG01-AG14 rossi. 5c714dd, il dev prima.
   "test_aggiunte.py 5c714dd"
   # La grafica in un plugin a parte (16/12/2026, #7545): senza bin/plugin_aggiunti.py GR01-GR10 rossi.
@@ -835,6 +869,16 @@ BASELINE=(
 # La rotazione della sessione (3/11/2026): ogni copia rotta (retention col fine leggero, segno, marca
 # non tagliata, riga sempre accesa, marca prima di " -- ") fa rosso il caso RT che la sorveglia.
 VELENI=(
+  # arturo voce (26/12/2026, #7701): ogni rottura di voce.py o dei testi che lo nominano fa rosso il suo caso VC.
+  test_voce.py
+  # arturo collega (26/12/2026, #6982): ogni rottura di collega.py o fonte_ponte.py fa rosso il suo caso CL.
+  test_collega.py
+  # arturo copia (27/12/2026, #6982): ogni rottura di copia.py o sync_transito.py fa rosso il suo caso CP.
+  test_copia.py
+  # Il banco delle regole (29/12/2026, #7974): ogni rottura di banco.py o di un lavoro fa rosso il suo caso EV.
+  test_evals.py
+  # arturo kit (26/12/2026, #7883): ogni rottura di kit.py fa rosso il suo caso KT.
+  test_kit.py
   test_memoria.py
   test_lavoro_proprio_2026_10_31.py
   test_amend_2026_11_03.py
@@ -935,6 +979,12 @@ VELENI=(
   test_intervista_2026_11_15.py
   # Il fascicolo (15/11/2026): ogni rottura di fascicolo.py, del comando o dei testi fa rosso il suo caso FA.
   test_fascicolo_2026_11_15.py
+  # La ricerca nelle sessioni passate (25/12/2026): ogni rottura di cerca_sessioni.py o del comando fa rosso il suo caso CS.
+  test_cerca_sessioni.py
+  # I fatti delle note (25/12/2026): ogni rottura di fatti_note.py o dell'igiene fa rosso il suo caso FN.
+  test_fatti_note.py
+  # Le versioni e il Cestino (25/12/2026): ogni rottura di versioni.py fa rosso il suo caso VE.
+  test_versioni.py
   # Gli spazi e il nome (16/11/2026): ogni rottura di spazi.py, nome.py, contesto.py, dell'avvio o dei testi fa rosso il suo caso SP.
   test_spazi_2026_11_16.py
   # Le correzioni ripetute (#7508): ogni rottura di correzioni_ripetute.py, di spazi.py o di /fine fa rosso il suo caso CR.

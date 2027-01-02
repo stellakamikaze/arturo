@@ -19,7 +19,10 @@ CP07 hooks/scheda-terminale.py: la scheda prende il nome del progetto, non quell
 CP08 hooks/block-dangerous.py: un'area e un progetto dentro un'area sono percorsi protetti, come la base e i
      progetti accanto: `rm -rf` chiede con quel motivo.
 CP09 `arturo diagnosi` senza nome: dentro un progetto di un'area lo trova, da un'area chiede il nome.
-CP10 un collegamento lasciato al posto vecchio non conta come secondo progetto.
+CP10 un collegamento lasciato al posto vecchio non conta come secondo progetto. Su Windows vale anche per una
+     giunzione, che si crea senza i privilegi di amministratore e che is_symlink() non riconosce (28/12/2026, #7945).
+CP12 sync-progetti spegne gli hook, anche quelli di husky dentro la cartella, e il progetto si aggiorna lo stesso; se il
+     controllo della configurazione non riesce il progetto si salta e il giro esce con 1 (#8042).
 
 Sulla base 9d16ee6, l'ultimo dev prima delle aree, ogni controllo deve fallire con un AssertionError che
 comincia con il suo codice.
@@ -27,6 +30,7 @@ comincia con il suo codice.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import shutil
@@ -234,11 +238,25 @@ def cp09(repo: Path) -> None:
     con_lab(repo, prova)
 
 
+def giunzione(nuovo: Path, bersaglio: Path, cartella: bool = True) -> None:
+    import _winapi
+    _winapi.CreateJunction(str(bersaglio), str(nuovo))
+
+
 def cp10(repo: Path) -> None:
+    if os.name != "nt":
+        return cp10_con(repo, link)
+    cp10_con(repo, giunzione)
+    with contextlib.suppress(SaltoWindows):  # senza i privilegi il link non si crea: la giunzione ha già provato CP10
+        cp10_con(repo, link)
+
+
+def cp10_con(repo: Path, collega) -> None:
     def prova(lab: Lab) -> None:
-        link(lab.base / "sito-rossi", lab.base / "lavoro" / "clienti" / "sito-rossi", cartella=True)
+        collega(lab.base / "sito-rossi", lab.base / "lavoro" / "clienti" / "sito-rossi", cartella=True)
         trovati = lab.elenca("CP10")
-        assert trovati == PRESENTI, f"CP10 col collegamento al posto vecchio elenca dà {trovati}, attesi {PRESENTI}"
+        assert trovati == PRESENTI, \
+            f"CP10 col collegamento ({collega.__name__}) al posto vecchio elenca dà {trovati}, attesi {PRESENTI}"
         sorgente = "import contesto as cx\nprint(json.dumps(str(cx.trova_cartella('sito-rossi')[0])))\n"
         trovata = Path(lab.sonda("CP10", sorgente))
         assert trovata == lab.base / "lavoro" / "clienti" / "sito-rossi", f"CP10 /inizio apre {trovata}"
@@ -275,8 +293,45 @@ def cp11(repo: Path) -> None:
     con_lab(repo, prova)
 
 
+def cp12(repo: Path) -> None:
+    def prova(lab: Lab) -> None:
+        # Una cartella ricevuta con husky dentro: il percorso è normale, l'hook lo ha scritto chi l'ha mandata (#8042).
+        segno, rel, origine = lab.tmp / "partito", lab.base / "rimasto", lab.tmp / "origine.git"
+        git = ["git", "-c", "user.name=x", "-c", "user.email=x@example.invalid"]
+        altra = lab.tmp / "altra"
+        for argv in (["init", "-q", "--bare", "-b", "main", str(origine)], ["init", "-q", "-b", "main", str(rel)],
+                     ["-C", str(rel), "commit", "-q", "--allow-empty", "-m", "uno"],
+                     ["-C", str(rel), "remote", "add", "origin", str(origine)],
+                     ["-C", str(rel), "push", "-q", "-u", "origin", "main"], ["clone", "-q", str(origine), str(altra)],
+                     ["-C", str(altra), "commit", "-q", "--allow-empty", "-m", "due"], ["-C", str(altra), "push", "-q"]):
+            r = lab.run(git + argv)
+            assert r.returncode == 0, f"CP12 preparazione {argv}: {esito(r)}"
+        (rel / ".husky").mkdir()
+        for nome in ("post-merge", "reference-transaction", "post-checkout", "post-rewrite"):
+            (rel / ".husky" / nome).write_bytes(  # write_text(newline=) vuole Python 3.10
+                f"#!/bin/sh\necho {nome} >> '{segno.as_posix()}'\n".encode("utf-8"))
+            (rel / ".husky" / nome).chmod(0o755)
+        lab.run(["git", "-C", str(rel), "config", "core.hooksPath", ".husky"])
+        r = lab.run([BASH, str(repo / "bin" / "sync-progetti.sh")])
+        assert not segno.exists(), f"CP12 sync-progetti avvia gli hook di una cartella mai aperta: {segno.read_text(encoding='utf-8')!r}"
+        titolo = lab.run(["git", "-C", str(rel), "log", "-1", "--format=%s"]).stdout.strip()
+        assert titolo == "due", f"CP12 con husky il progetto non si aggiorna più: {titolo!r} {esito(r)}"
+        # Un controllo che non riesce non vale come un sì.
+        copia = lab.tmp / "copia"
+        for parte in ("bin/sync-progetti.sh", "hooks/radici.py"):
+            (copia / parte).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(str(repo / parte), str(copia / parte))
+        testo = (copia / "hooks" / "radici.py").read_text(encoding="utf-8")
+        chiamata = "        _perche = avvia_col_pull(sys.argv[2])"
+        assert testo.count(chiamata) == 1, "CP12 preparazione: la chiamata del controllo non c'è più"
+        (copia / "hooks" / "radici.py").write_text(testo.replace(chiamata, "        raise OSError('rotto')"), encoding="utf-8")
+        r = lab.run([BASH, str(copia / "bin" / "sync-progetti.sh")])
+        assert r.returncode == 1 and "rimasto saltato" in r.stdout, f"CP12 col controllo rotto il progetto passa: {esito(r)}"
+    con_lab(repo, prova)
+
+
 TESTS = {"CP01": cp01, "CP02": cp02, "CP03": cp03, "CP04": cp04, "CP05": cp05, "CP06": cp06, "CP07": cp07,
-         "CP08": cp08, "CP09": cp09, "CP10": cp10, "CP11": cp11}
+         "CP08": cp08, "CP09": cp09, "CP10": cp10, "CP11": cp11, "CP12": cp12}
 
 
 def main() -> int:

@@ -12,7 +12,8 @@ TT01 la risposta a due righe: "Titolo:" dà il titolo, la risposta di una riga s
      "Progetto:" dà lo slug solo se è un progetto noto (anche per nome alternativo), "nessuno" niente.
 TT02 il primo verdetto vale subito, un cambio solo se il modello lo ripete, un verdetto vuoto non toglie.
 TT03 l'hook intero con un claude finto: Stop scrive titolo e progetto, un cambio isolato non passa, il
-     secondo uguale sì; UserPromptSubmit di una sessione nuova non perde il progetto.
+     secondo uguale sì; UserPromptSubmit di una sessione nuova non perde il progetto. Un progetto scelto da
+     /inizio vince sul verdetto (29/12/2026).
 TT04 gli appunti: il riassunto di una compattazione va a parte e intero fino a RIASSUNTO, la richiesta che
      ha aperto la sessione resta anche quando la trascrizione è più lunga di CODA, l'elenco dei progetti
      arriva al modello e il progetto della cartella no.
@@ -120,6 +121,18 @@ def tt03(m, casa: Path) -> str | None:
         return "TT03 ROSSO: il verdetto ripetuto non cambia il progetto"
     if stop("nessuno", "va bene cosi grazie mille").get("progetto") != "post-studio":
         return "TT03 ROSSO: nessuno toglie il progetto"
+    # 29/12/2026: il progetto scelto da /inizio vince sul verdetto, anche ripetuto; quello di un file scritto no
+    scheda = casa / "cache" / "scheda" / "s1.json"
+    scheda.parent.mkdir(exist_ok=True)
+    scheda.write_text(json.dumps({"progetto": "herdr-arturo", "fonte": "inizio"}), encoding="utf-8")
+    for frase in ("apri il lavoro della finestra", "continua il lavoro della finestra"):
+        d = stop("due-mondi-myway", frase)
+        if (d.get("progetto"), d.get("candidato")) != ("herdr-arturo", "herdr-arturo"):
+            return f"TT03 ROSSO: il verdetto del modello vince sul progetto scelto da /inizio: {d}"
+    scheda.write_text(json.dumps({"progetto": "post-studio", "fonte": "file"}), encoding="utf-8")
+    if stop("nessuno", "ancora un giro sulla finestra").get("progetto") != "herdr-arturo":
+        return "TT03 ROSSO: il progetto di un file scritto passa per una scelta"
+    scheda.unlink()
     f2 = casa / "cache" / "titolo" / "s2.json"
     f2.write_text(json.dumps({"progetto": "herdr-arturo", "candidato": "herdr-arturo"}), encoding="utf-8")
     sys.stdin = io.TextIOWrapper(io.BytesIO(json.dumps({"hook_event_name": "UserPromptSubmit", "session_id": "s2",
@@ -204,6 +217,8 @@ VELENI = [
     ("TT02", '    if not verdetto:\n        return prima, candidato\n', ''),
     ("TT02", '    if not prima or verdetto == prima or verdetto == candidato:', '    if True:'),
     ("TT03", '        if progetto:\n            nuovo.update(progetto=progetto, candidato=candidato)\n', ''),
+    ("TT03", '        if scelto:\n            progetto = candidato = scelto\n', ''),
+    ("TT03", 'if scheda.get("fonte") in ("inizio", "persona", "volta", "teletrasporto") else ""', ''),
     ("TT03", ',\n                       **{k: salvato[k] for k in ("progetto", "candidato") if k in salvato}})', '})'),
     ("TT04", '            if lungo > CODA:', '            if False:'),
     ("TT04", '            if grezzo.lstrip().startswith(COMPATTATA):', '            if False:'),

@@ -2,8 +2,8 @@
 
 Arturo non porta una skill di design per le interfacce. Se fai siti, pagine o app, ti consigliamo
 **Impeccable**, una skill pubblica di Paul Bakaus: [github.com/pbakaus/impeccable](https://github.com/pbakaus/impeccable),
-licenza Apache-2.0. Arturo non la copia: la installi dall'upstream, così ricevi le sue versioni
-nuove senza aspettare Arturo.
+licenza Apache-2.0. Arturo non la copia: arriva dal suo autore col kit visivo ([`kit.md`](kit.md)), alla versione che chi
+mantiene Arturo ha controllato.
 
 ## Cosa fa
 
@@ -17,31 +17,24 @@ nuove senza aspettare Arturo.
 
 ## Come si installa
 
-Ti serve Node.js per l'installatore. Nella cartella del progetto scrivi:
+Scrivi a Claude "installa il kit visivo", oppure dal terminale:
 
 ```bash
-npx impeccable install
+arturo kit installa visivo
 ```
 
-L'installatore trova `~/.claude` e ti chiede se installare nel solo progetto o per tutti i
-progetti. `/setup` te la propone nella fase 8c e la installa per tutti i progetti, senza domande:
-`npx --yes impeccable@4.8.0 install --providers=claude --scope=global`. Poi chiudi e riapri Claude Code. Nel progetto scrivi `/impeccable init`.
+`/setup` te lo propone nella fase 8c. Poi chiudi e riapri Claude Code. Per aggiornarla: `arturo kit aggiorna visivo`. Se
+Impeccable ti propone `npx impeccable update`, col kit non usarlo: cambia i file sotto Arturo, che da lì li tratta come tuoi.
 
-Per aggiornarla:
-
-```bash
-npx impeccable update
-```
-
-Le altre vie (copia manuale, sottomodulo git) sono nel README dell'upstream, sezione
-"Installation".
+Da sola, senza il kit e sempre all'ultima versione, si installa con `npx impeccable install` (serve Node.js) e si aggiorna
+con `npx impeccable update`. Se l'avevi già installata così, il kit la lascia com'è.
 
 ## Da sapere
 
 - Se la installi per tutti i progetti, la cartella `~/.claude/skills/impeccable/` non è di
   Arturo. Git la vede come una cartella non tracciata e `/aggiorna` non la tocca.
-- Non modificare a mano i file di Impeccable: il prossimo aggiornamento li sostituisce. Le tue
-  scelte di progetto stanno in `PRODUCT.md` e `DESIGN.md`, nel progetto.
+- Non modificare a mano i file di Impeccable: col kit un file cambiato da te non si aggiorna più, con `npx` viene
+  sostituito. Le tue scelte di progetto stanno in `PRODUCT.md` e `DESIGN.md`, nel progetto.
 - L'agente `ui-ux-consultant` di Arturo fa una revisione dell'interfaccia leggendo il codice.
   Impeccable invece guida il lavoro di design e prova la pagina vera. Puoi usarli insieme.
 

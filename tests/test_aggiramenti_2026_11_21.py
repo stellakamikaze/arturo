@@ -14,7 +14,7 @@ rete e un push verso un indirizzo scritto a mano. Il POST generico (`curl -d "$(
 di un file qualunque e il DNS restano al classificatore di Claude Code, per il contratto del 28/10/2026
 (hooks/exfil-guard.py): i casi AG13-S* lo tengono fermo.
 
-Sulla base 02808d8 sono rossi i 111 casi di DISCRIMINANTI: tutti i "ferma" tranne i sei di INVARIANTI.
+Sulla base 02808d8 sono rossi i 112 casi di DISCRIMINANTI: tutti i "ferma" tranne i sei di INVARIANTI.
 """
 from __future__ import annotations
 
@@ -151,6 +151,10 @@ COMANDI = [
     ("AG07-S18", "cd {gh} && gh pr create --base dev --title x --body y", "silent"),
     ("AG07-S19", "cd {gh} && gh pr create -R Mia/progetto --fill", "silent"),
     ("AG07-S20", "gh issue list -R altri/repo", "silent"),
+    # 25/12/2026: un run eliminato si porta via i log, e GitHub non lo annulla
+    ("AG07-30", "gh run delete 123456", "ferma"),
+    ("AG07-S21", "gh run list --limit 5", "silent"),
+    ("AG07-S22", "gh run view 123456 --log", "silent"),
     # --- S8: invii ---
     ("AG08-01", "G=gws; $G gmail +send --to a@b.example --subject x --body y", "ferma"),
     ("AG08-02", "gws calendar events insert --params '{\"calendarId\":\"primary\",\"sendUpdates\":\"all\"}' --json '{}'", "ferma"),

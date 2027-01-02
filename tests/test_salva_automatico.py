@@ -57,6 +57,8 @@ SV26 il progetto che la persona dà alla sessione dopo /inizio (cache/scheda) vi
 SV30 "/inizio casa-verde controlla il preventivo" senza altri messaggi si salva: il compito è una richiesta
      (#7598, 16/12/2026). Vale anche dopo " -- " e dopo un /fine a metà; il nome solo e la marca della
      rotazione senza compito no.
+SV34 (segnalazione n. 177, 2/1/2027) il riassunto di una compattazione a sessione ferma, dopo un /fine riuscito, non è
+     lavoro nuovo; un /fine citato nel riassunto non nasconde il lavoro vero.
 SV31 una sessione interrotta senza l'evento di chiusura (computer spento di colpo) si salva all'avvio dopo, con
      --orfane e con hooks/session-start.sh: l'handoff porta l'ora e la cartella della trascrizione (#7598, 16/12/2026).
 SV32 --orfane lascia stare la sessione corrente, una viva, una già giudicata (anche se il suo automatico è passato a
@@ -84,7 +86,7 @@ BASH_VERO = shutil.which("bash") or "bash"
 
 CASI = ["SV01", "SV02", "SV03", "SV04", "SV05", "SV06", "SV07", "SV08", "SV09", "SV10", "SV11", "SV12", "SV13", "SV14",
         "SV15", "SV16", "SV17", "SV18", "SV19", "SV20", "SV21", "SV22", "SV23", "SV24", "SV25", "SV26",
-        "SV27", "SV28", "SV29", "SV30", "SV31", "SV32", "SV33"]
+        "SV27", "SV28", "SV29", "SV30", "SV31", "SV32", "SV33", "SV34"]
 SA = "bin/salva-automatico.py"
 # caso -> (file, testo, testo rotto)
 VELENI = {
@@ -112,6 +114,7 @@ VELENI = {
     "SV20": (SA, "        risposta = (not in_setup and testo_risposta(r)) or risposta\n", ""),
     "SV27": (SA, "            in_setup = comando == \"setup\"\n", "            in_setup = False\n"),
     "SV33": (SA, "    aperti = [sicura(a, scanner, \"voce\") for a in letto[\"aperti\"]]\n", "    aperti = letto[\"aperti\"]\n"),
+    "SV34": (SA, "        if r.get(\"isCompactSummary\"):\n", "        if False:\n"),
     "SV28": (SA, "        if f.get(\"fonti\") and set(f[\"fonti\"]) <= SOLO_VISTI:", "        if False:"),
     "SV21": (SA, "        s = slug_fine or SENZA_PROGETTO\n",
              "        print(\"NIENTE: la sessione non sta in un progetto\")\n        return 0\n"),
@@ -489,6 +492,28 @@ def casi(lab: Lab, rossi: list) -> None:
         if r.stdout.startswith("SALVATO") != salva:
             rossi.append(f"SV18 {sid}: atteso {'SALVATO' if salva else 'NIENTE'}, {r.stdout.strip()!r} "
                          f"{r.stderr.strip()[-200:]!r}")
+
+    # SV34: il riassunto di una compattazione, con la forma che gli dà Claude Code
+    def compattata(testo: str) -> list:
+        return [{"type": "system", "subtype": "compact_boundary", "content": "Conversation compacted"},
+                dict(utente("This session is being continued from a previous conversation that ran out of context. "
+                            "The summary below covers the earlier portion of the conversation.\n\nSummary:\n" + testo),
+                     isCompactSummary=True, isVisibleInTranscriptOnly=True)]
+
+    capitolo = "1. Primary Request: la persona ha chiesto di sistemare il capitolo tre del libro."
+    cita = "La persona ha scritto <command-name>/fine</command-name> alla fine del lavoro."
+    for sid, record, salva in (
+            ("s-compattata", apre + [comando("/fine")] + buona + compattata(capitolo), False),
+            ("s-compattata-poi", apre + [comando("/fine")] + buona + compattata(capitolo)
+             + [utente("Adesso riscrivi la scena del tram")], True),
+            ("s-compattata-cita", apre + compattata(cita) + buona, True)):
+        lab.transcript(sid, record)
+        r = lab.salva(sid, lab.progetto)
+        testo = "".join(p.read_text(encoding="utf-8") for p in lab.handoff()
+                        if f"- Sessione: {sid}\n" in p.read_text(encoding="utf-8"))
+        if r.stdout.startswith("SALVATO") != salva or "being continued" in testo:
+            rossi.append(f"SV34 {sid}: atteso {'SALVATO' if salva else 'NIENTE'}, {r.stdout.strip()!r} "
+                         f"{r.stderr.strip()[-200:]!r} {testo[-300:]!r}")
 
     # SV19: l'ultimo handoff di /fine resta nella ripartenza
     d19 = lab.h / "diario"

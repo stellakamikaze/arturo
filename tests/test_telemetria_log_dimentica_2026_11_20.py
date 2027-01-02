@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SD01-SD07: il resto dello sportello lato client (20/11/2026, #4793; piano della telemetria del 24/10/2026, F3).
+"""SD01-SD08: il resto dello sportello lato client (20/11/2026, #4793; piano della telemetria del 24/10/2026, F3).
 
 La persona vede cosa partirebbe senza mandarlo (ARTURO_TELEMETRIA=log), vede gli ultimi lotti partiti davvero e
 cancella da sola i suoi dati dal server (`arturo telemetria dimentica`, POST /v1/dimentica). Il server finto risponde
@@ -15,6 +15,8 @@ SD03 `dimentica` manda l'id della installazione a /v1/dimentica, anche con la te
 SD04 `dimentica` col server giù esce 1 e tiene l'id, così si riprova; senza un id non chiama il server.
 SD06 `dimentica` durante un invio aspetta che finisca: dopo la cancellazione non arriva nessun evento (23/12/2026).
 SD07 un rinvio (302) del server è un errore: niente va all'altro indirizzo, e dimentica non dice di aver cancellato.
+SD08 `dimentica` mentre parte il nome dell'installazione (arturo persona) aspetta: dopo la cancellazione non arrivano né
+     nome né email (#8042).
 SD05 bin/arturo, docs/privacy.md e server/README.md raccontano dimentica e il modo log.
 
 Sulla base 0cc681e ogni controllo fallisce con un AssertionError che comincia con il suo codice.
@@ -38,7 +40,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from server_locale import ServerLocale  # noqa: E402
 
-CASI = ["SD01", "SD02", "SD03", "SD04", "SD05", "SD06", "SD07"]
+CASI = ["SD01", "SD02", "SD03", "SD04", "SD05", "SD06", "SD07", "SD08"]
 
 
 class Server:
@@ -69,6 +71,10 @@ class Server:
                     time.sleep(attesa)
                     fuori.richieste.append({"metodo": "POST", "percorso": "eventi salvati", "corpo": {}})
                     return self._rispondi(202, {"accettati": len(corpo.get("eventi") or [])})
+                if self.path == "/v1/persona" and not rinvio:
+                    time.sleep(attesa)
+                    fuori.richieste.append({"metodo": "POST", "percorso": "persona salvata", "corpo": {}})
+                    return self._rispondi(200, {"collegata": True})
                 if rinvio:
                     self.send_response(302)
                     self.send_header("location", rinvio + self.path)
@@ -216,6 +222,26 @@ def sd06(repo: Path) -> None:
     assert not dopo, f"SD06 dopo la cancellazione arrivano ancora eventi: {ordine}"
 
 
+def sd08(repo: Path) -> None:
+    server = Server(attesa=1.5)
+    lab = Lab(repo, server)
+    lab.tel("accendi")
+    lab.tel("registra", "sessione")
+    lab.tel("invia")
+    invio = subprocess.Popen([sys.executable, "-B", str(repo / "bin" / "persona.py"), "si", "--email", "mario.rossi@esempio.org"],
+                             env=lab.env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    fine = time.monotonic() + 30
+    while not server.a("/v1/persona") and time.monotonic() < fine:
+        time.sleep(0.05)
+    r = lab.tel("dimentica")
+    invio.wait(timeout=60)
+    ordine = [x["percorso"] for x in server.richieste]
+    assert "persona salvata" in ordine, f"SD08 prova: il nome non parte: {ordine}"
+    assert r.returncode == 0 and ordine[-1] == "/v1/dimentica", f"SD08 il nome arriva dopo la cancellazione: {r.returncode} {ordine}"
+    persona = json.loads((lab.claude / "session-env" / "persona.json").read_text(encoding="utf-8"))
+    assert persona.get("stato") == "no" and "email" not in persona and "id" not in persona, f"SD08 il nome resta sul computer: {persona}"
+
+
 def sd07(repo: Path) -> None:
     altro = Server()
     lab = Lab(repo, Server(rinvio=altro.url))
@@ -253,7 +279,7 @@ def sd05(repo: Path) -> None:
     assert "/v1/dimentica" in server, "SD05 il README del server non racconta /v1/dimentica"
 
 
-TESTS = {"SD01": sd01, "SD02": sd02, "SD03": sd03, "SD04": sd04, "SD05": sd05, "SD06": sd06, "SD07": sd07}
+TESTS = {"SD01": sd01, "SD02": sd02, "SD03": sd03, "SD04": sd04, "SD05": sd05, "SD06": sd06, "SD07": sd07, "SD08": sd08}
 
 
 def prova(repo: Path) -> list:
@@ -273,8 +299,10 @@ VELENI = (
     ("SD01", "bin/telemetria.py", "        if log:\n", "        if False:\n", "in modo log il lotto parte"),
     ("SD01", "bin/telemetria.py", "    if modo_log():\n        return 0\n    with _UnInvio(\"segnalazioni-invio\")",
      "    with _UnInvio(\"segnalazioni-invio\")", "parte una segnalazione"),
-    ("SD06", "bin/telemetria.py", "            if preso:\n                return _dimentica()", "            return _dimentica()",
-     "arrivano ancora eventi"),
+    ("SD06", "bin/telemetria.py", "            if eventi and segnalazioni and persona:\n                return _dimentica()",
+     "            return _dimentica()", "arrivano ancora eventi"),
+    ("SD08", "bin/telemetria.py", "            if eventi and segnalazioni and persona:\n", "            if eventi and segnalazioni:\n",
+     "arriva dopo la cancellazione"),
     ("SD07", "bin/telemetria.py", "urllib.request.build_opener(_NessunRinvio).open(", "urllib.request.urlopen(", "altro indirizzo"),
     ("SD02", "bin/telemetria.py", "        for vecchio in sorted(cartella.glob(\"*.json\"))[:-LOTTI_TENUTI]:\n",
      "        for vecchio in []:\n", "ultimi 10"),

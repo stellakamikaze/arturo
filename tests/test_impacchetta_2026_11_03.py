@@ -345,7 +345,7 @@ def casi(repo: Path, tmp: Path, pacchetto: Path, solo: str | None, rossi: list) 
         regole = {f: (repo / f).read_text(encoding="utf-8") for f in
                   ("shared/metodo.md", "shared/setup-claude-md.md")}
         regole = {f: " ".join(x.split()) for f, x in regole.items()}
-        if any(eccezione not in testo or "cerca un'altra via" not in testo for testo in regole.values()):
+        if any(eccezione not in testo or "cerca un'altra via" not in testo.lower() for testo in regole.values()):
             rossi.append(f"IP19 regola del passo bloccato diversa: {[f for f, x in regole.items() if eccezione not in x]}")
         # Lo stile Conciso rimanda al metodo e non ne tiene una copia (revisione del 4/12/2026, doppione 6).
         conciso = " ".join((repo / "output-styles" / "conciso.md").read_text(encoding="utf-8").split())
@@ -397,7 +397,7 @@ def casi(repo: Path, tmp: Path, pacchetto: Path, solo: str | None, rossi: list) 
         nel_clone = any("metodo.sh" in c for c in comandi_hook(settings.get("hooks", {})))
         if sum("hooks/metodo.sh" in c for c in avvii) != 1 or nel_clone or metodo.returncode != 0 \
                 or "# Il metodo di Arturo" not in metodo.stdout or "$ARTURO_CODICE" in metodo.stdout \
-                or f"{visto}/shared/lavori-lunghi.md" not in metodo.stdout or len(metodo.stdout) > 9000:
+                or f"{visto}/shared/metodo-casi.md" not in metodo.stdout or len(metodo.stdout) > 9000:
             rossi.append(f"IP09 metodo all'avvio: {sum('hooks/metodo.sh' in c for c in avvii)} hook, nel clone "
                          f"{nel_clone}, {len(metodo.stdout)} caratteri, {metodo.stdout[:80]!r}")
 
@@ -834,7 +834,7 @@ VELENI = [
     ("IP09", "hooks/metodo.sh", 'printf \'%s\\n\' "${testo//\\$ARTURO_CODICE/$CODICE}"', 'printf \'%s\\n\' "$testo"'),
     ("IP10", "bin/impostazioni.py", "                if any(u in registrati for u in usati):", "                if False:"),
     ("IP15", "bin/sync-config.sh", '!= "$(cd "$ORSA" 2>/dev/null && pwd -P)" ] && PLUGIN=1', '] && PLUGIN=0'),
-    ("IP16", "bin/impacchetta.py", 'elif relativo.parts[0] in ("skills", "shared", "agents") and RELATIVO.search(riga):',
+    ("IP16", "bin/impacchetta.py", 'elif relativo.parts[0] in ("skills", "shared", "agents", "kit") and RELATIVO.search(riga):',
      "elif False:"),
     ("IP17", "commands/creaskill.md", ' "${ARTURO_CODICE:-$HOME/.claude}/skills/$NOME"; do', "; do"),
     ("IP17", "bin/impacchetta.py", '(?!commands/\\")", radice_codice', '", radice_codice'),

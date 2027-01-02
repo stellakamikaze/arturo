@@ -16,21 +16,21 @@ sua LICENSE), collegata dalla skill ITS; il vecchio catalogo di ITS non c'è pi�
 Q06 nomi e licenze allineati dopo humanizer (#4721, 4/11/2026): la sezione della voce nel CLAUDE.md ha il
 nome che scrive /setup ("Come scrivo"), italiano-semplificato ha la LICENSE di AminBlg/SimpleEnglish, il
 README cita le licenze delle tre skill adattate e la copia del disegno in NOVITA.md è uguale all'originale.
-Q07 Impeccable è un rimando all'upstream: la nota in docs/ c'è, la skill non è copiata.
+Q07 Impeccable è un rimando all'upstream: la nota in docs/ c'è e porta al kit visivo, la skill non è copiata.
 Q08 prompt-master non dice più che il brief si mostra anche per una richiesta breve.
 Q09 prompt-master e il promemoria di inject-now.sh caricano il corpo una volta per sessione e dopo
 una compattazione, non a ogni richiesta (segnalazione n. 17, 27/10/2026).
 Q10 Hallmark è un rimando all'upstream come Impeccable (30/10/2026): la nota in docs/ dice da dove
-    installarla e come lavora con Impeccable, /setup fase 8c la propone con la regola per CLAUDE.md
-    scritta solo dopo il sì, l'audit la conosce, la skill non è copiata.
+    installarla e come lavora con Impeccable, /setup fase 8c propone il kit visivo e lo installa solo dopo il
+    sì (26/12/2026, #7883), senza npx; l'audit la conosce, la skill non è copiata.
 Q11 shared/regole-interfaccia.md (6/11/2026): tre parti, chi vince, ogni regola col tipo e con una fonte
     che ha un URL, virgolette dritte, e chi fa design ci arriva da agente, metodo e docs (/setup porta a docs/hallmark.md: è al tetto di SR08).
 
 Q12 le description di skill e comandi dicono cosa fanno e quando, senza la chiusa "Segui tutti i passi
     nell'ordine" e sotto i 1024 caratteri del limite delle Agent Skills (guide Anthropic, 19/11/2026).
 Q14 /voce costruisce la voce della persona (27/11/2026, #6815): il comando c'è, il modello del file ha le
-    quattro parti nell'ordine con la riga delle virgolette, humanizer e voce-cresce.md rimandano a /voce
-    invece dell'intervista a metà lavoro, e /setup FASE 10 lo propone.
+    quattro parti nell'ordine con la riga delle virgolette, /setup FASE 10 lo propone. Se la voce manca,
+    voce-cresce.md chiede un testo solo e aspetta (26/12/2026, #7701): in 30 giorni nessuno aveva usato /voce.
 Q16 shared/libreria-visiva.md (13/12/2026): ogni voce delle tabelle ha uno stato dell'elenco e una licenza, la scheda
     di svgdiagram dice cosa esce dal computer, e metodo, regole, docs e riferimento portano alla libreria.
 
@@ -257,7 +257,7 @@ def test_q07(repo: Path) -> None:
     nota = repo / "docs" / "impeccable.md"
     assert nota.is_file(), "Q07 manca docs/impeccable.md"
     testo = read(nota)
-    assert "pbakaus/impeccable" in testo and "npx impeccable install" in testo, "Q07 la nota non dice da dove installarla"
+    assert "pbakaus/impeccable" in testo and "arturo kit installa visivo" in testo, "Q07 la nota non dice da dove installarla"
     assert not (repo / "skills" / "impeccable").exists(), "Q07 la skill impeccable è copiata in Arturo"
 
 
@@ -292,7 +292,7 @@ def test_q10(repo: Path) -> None:
     nota = repo / "docs" / "hallmark.md"
     assert nota.is_file(), "Q10 manca docs/hallmark.md"
     testo = read(nota)
-    assert "nutlope/hallmark" in testo and "npx --yes skills add nutlope/hallmark -g -a claude-code --copy -y" in testo, \
+    assert "nutlope/hallmark" in testo and "arturo kit installa visivo" in testo, \
         "Q10 la nota non dice da dove installarla"
     assert "impeccable document" in testo and "lock the system" in testo, "Q10 la nota non dice chi scrive DESIGN.md"
     assert "install-hook.mjs" in testo, "Q10 la nota non avvisa dell'hook che scrive in settings.json"
@@ -301,10 +301,9 @@ def test_q10(repo: Path) -> None:
     fase = setup.split("## FASE 8c", 1)[-1].split("## FASE 9", 1)[0]
     assert "## La regola per il tuo CLAUDE.md" in testo and "impeccable guida, hallmark costruisce" in testo, \
         "Q10 la nota non porta la regola della catena per CLAUDE.md"
-    assert "nutlope/hallmark" in fase and "La regola per il tuo CLAUDE.md" in fase, \
-        "Q10 /setup fase 8c non propone Hallmark con la regola della catena"
-    regola = fase.split("- Con tutte", 1)[-1].split("\n- ", 1)[0].split("\n## ", 1)[0]
-    assert "solo dopo il sì" in regola, "Q10 /setup scrive la regola nel CLAUDE.md senza chiedere"
+    assert "arturo kit mostra visivo" in fase and "npx" not in fase, "Q10 /setup fase 8c non propone il kit visivo"
+    assert re.search(r"[Ss]olo dopo il sì: `[^`]*arturo kit installa visivo`", fase), "Q10 /setup installa il kit senza chiedere"
+    assert "cosa esce dal computer" in fase, "Q10 /setup non dice cosa esce dal computer prima del sì"
     assert re.search(r'UPSTREAM = \{[^}]*"hallmark"', read(repo / "skills" / "system-audit" / "audit.sh")), \
         "Q10 l'audit non conosce hallmark come skill dell'upstream"
     assert not (repo / "skills" / "hallmark").exists(), "Q10 la skill hallmark è copiata in Arturo"
@@ -393,8 +392,8 @@ def test_q14(repo: Path) -> None:
     assert -1 not in posti and posti == sorted(posti), f"Q14 il modello non ha le quattro parti in ordine: {posti}"
     assert "- Virgolette: dritte." in testo, "Q14 il modello non ha la riga delle virgolette"
     cresce = read(repo / "skills" / "humanizer" / "references" / "voce-cresce.md")
-    assert "proponi `/voce`" in cresce and "breve intervista" not in cresce, \
-        "Q14 voce-cresce.md fa ancora l'intervista a metà lavoro invece di proporre /voce"
+    assert "fai una domanda sola e chiudi il turno" in " ".join(cresce.split()) and "breve intervista" not in cresce, \
+        "Q14 voce-cresce.md non chiede un testo solo prima di scrivere, o fa l'intervista a metà lavoro"
     assert "references/voce-modello.md" in read(repo / "skills" / "humanizer" / "SKILL.md"), \
         "Q14 humanizer non nomina il modello della voce"
     assert "col sì lancia `/voce`" in testo_setup(repo), "Q14 /setup non propone /voce alla fine del secondo tempo"

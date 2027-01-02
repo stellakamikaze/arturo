@@ -51,6 +51,7 @@ from pathlib import Path
 
 QUI = Path(os.path.realpath(__file__)).parent
 sys.path.insert(0, str(QUI))
+import todo_proposte as tp  # noqa: E402
 import todo_store as ts  # noqa: E402
 import riporti  # noqa: E402
 sys.path.append(str(Path(os.path.realpath(__file__)).parent.parent / "hooks"))
@@ -1224,6 +1225,8 @@ def main(argv: list) -> int:
     else:
         righe += sezione_non_verificata(elenco, ir, errore)
     if not rotazione and not anteprima:
+        # In rotazione nessuno risponde: le proposte aspettano il primo avvio con la persona davanti (#7364).
+        righe += tp.sezione((ts.nome_progetto(s), "generale"))
         domanda = sezione_intervista()
         righe += domanda or sezione_spazio()
     if avvisi:

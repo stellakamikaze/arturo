@@ -150,6 +150,9 @@ F56 un giro della rotazione carica solo commands/fine.md e shared/fine-rotazione
 dell'handoff che porta passa il gate.
 F57 segnalazione n. 159 (#7661, 19/12/2026): dopo la rotazione lo schermo è pulito e la persona crede perse le
 richieste di prima. /inizio in rotazione dice in una frase quali sono fatte e quali restano, senza percorsi.
+F59 una modifica al CLAUDE.md costa un sì solo (#7934, 29/12/2026): /setup, /inizio, /fine e /diagnosi fanno un Edit
+solo, e fuori dalla bozza di /setup il sì è la finestra di conferma. In /fine la trappola va nel CLAUDE.md del progetto
+solo se a chiudere è la persona.
 
 Dal 3/11/2026 (#4190) /fine tiene in shared/ i blocchi di un caso solo: il modello dell'handoff
 (shared/fine-handoff.md) e il passo del worktree (shared/fine-worktree.md). Dal 22/12/2026 (#7750) i passi senza
@@ -2602,7 +2605,8 @@ def test_f56(repo: Path) -> None:
     assert "fine-handoff.md" not in leggero, "F56 il fine leggero fa ancora leggere il modello lungo"
     modello = leggero.split("```markdown\n", 1)[1].split("```", 1)[0]
     with tempfile.TemporaryDirectory() as tmp:
-        f = Path(tmp) / "HANDOFF_2026-12-16_10-00.md"
+        f = Path(tmp) / ".claude" / "data" / "handoffs" / "libro" / "HANDOFF_2026-12-16_10-00.md"  # altrove si rifiuta (#8042)
+        f.parent.mkdir(parents=True)
         testo = modello.replace("<le righe di INTESTAZIONE>", "- Nome: libro / Branch: main / Status: in progress")
         f.write_text(re.sub(r"<[^>\n]*>", "compilato", testo), encoding="utf-8")
         # Una casa vuota: il profilo della persona (colonne sue) non entra nella prova.
@@ -2676,6 +2680,42 @@ def test_f57(repo: Path) -> None:
         assert pezzo in rotazione, f"F57 dopo la rotazione /inizio non dice che fine hanno fatto le richieste: manca {pezzo!r}"
 
 
+def test_f58(repo: Path) -> None:
+    # "Riprendiamo" al primo messaggio fa aprire /inizio (#7643). A metà lavoro, o su un testo, no.
+    inject = repo / "hooks" / "inject-now.py"
+
+    def avviso(frase: str, righe: str = "") -> bool:
+        with tempfile.TemporaryDirectory() as d:
+            t = Path(d) / "t.jsonl"
+            t.write_text(righe, encoding="utf-8")
+            r = subprocess.run([sys.executable, str(inject)], capture_output=True, text=True, encoding="utf-8", timeout=120,
+                               input=json.dumps({"prompt": frase, "transcript_path": str(t), "session_id": "f58", "cwd": d}))
+            return "APERTURA:" in r.stdout
+    for frase in ("riprendiamo", "Da dove ripartiamo?", "continuiamo col festival", "dove eravamo rimasti?"):
+        assert avviso(frase), f"F58 al primo messaggio {frase!r} non apre /inizio"
+    assert not avviso("riprendiamo", '{"type":"assistant"}\n'), "F58 a metà lavoro \"riprendiamo\" apre /inizio"
+    for frase in ("riprendiamo la frase 'il mare' e accorciala", "scrivi una lista", "/inizio festival"):
+        assert not avviso(frase), f"F58 {frase!r} apre /inizio"
+
+
+def test_f59(repo: Path) -> None:
+    """Una modifica al CLAUDE.md è una sola e costa un sì solo (#7934)."""
+    def testo(nome: str) -> str:
+        return " ".join(read(serve(repo, nome, "F59")).split())
+    finestra = "non chiederlo prima in chat"
+    for nome, pezzi in (
+            ("shared/setup-secondo-tempo.md", ("in una modifica sola e mai dalla shell", "un Edit solo", "ne vedrà una")),
+            ("shared/inizio-risposta.md", ("con un Edit solo", finestra)),
+            ("shared/fine-completo.md", ("Se a chiudere è la persona, una trappola va anche nel suo `CLAUDE.md`", "con un Edit solo")),
+            ("shared/fine-opzionali.md", ("con un Edit solo e mai dalla shell", finestra, "Se a chiudere non è la persona")),
+            ("shared/fine-retention.md", ("con un Edit solo", "Se a chiudere non è la persona va nella scheda")),
+            ("commands/diagnosi.md", ("con un Edit solo, mai dalla shell", finestra, "il `CLAUDE.md` si corregge una volta sola"))):
+        corpo = testo(nome)
+        for pezzo in pezzi:
+            assert pezzo in corpo, f"F59 {nome}: manca {pezzo!r}"
+    assert "l'unica che chiede il sì" not in testo("shared/fine-completo.md"), "F59 /fine dice che chiede un sì solo per il CLAUDE.md personale"
+
+
 TESTS = {"F01": test_f01, "F02": test_f02, "F03": test_f03, "F04": test_f04, "F05": test_f05,
          "F06": test_f06, "F07": test_f07, "F08": test_f08, "F09": test_f09, "F10": test_f10,
          "F11": test_f11, "F12": test_f12, "F13": test_f13, "F14": test_f14, "F15": test_f15,
@@ -2688,7 +2728,7 @@ TESTS = {"F01": test_f01, "F02": test_f02, "F03": test_f03, "F04": test_f04, "F0
          "F43": test_f43, "F44": test_f44, "F45": test_f45, "F46": test_f46,
          "F47": test_f47, "F48": test_f48, "F49": test_f49, "F50": test_f50, "F51": test_f51,
          "F52": test_f52, "F53": test_f53, "F54": test_f54, "F55": test_f55, "F56": test_f56,
-         "F57": test_f57}
+         "F57": test_f57, "F58": test_f58, "F59": test_f59}
 
 
 def main() -> int:

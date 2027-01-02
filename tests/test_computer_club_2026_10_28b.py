@@ -14,7 +14,8 @@ CC10 /proponi porta una tua skill come proposta, ripulita e dopo il sì; è nei 
 CC11 una correzione detta una volta vale per tutta la sessione ([0:01:09], #4099): arturo correzione la
      scrive per la sessione di CLAUDE_CODE_SESSION_ID, e torna a ogni messaggio (inject-now.sh), dopo
      una compattazione (session-start.sh) e nei subagenti; un'altra sessione non la vede. Come scriverla
-     lo dice il metodo all'avvio: dal 9/12/2026 nessun promemoria a ogni messaggio.
+     lo dice il metodo all'avvio: dal 9/12/2026 nessun promemoria a ogni messaggio. Appena scritta, chiede di
+     cercare gli altri punti dello stesso lavoro che non la seguono (segnalazione 173, 29/12/2026).
 CC12 prima di provarci Claude dice dove non arriva ([0:08:46]-[0:09:09], #4102): il brief di
      prompt-master ha la riga "Dove non arrivo:" con la parte che resta alla persona e quella che fa
      Claude al suo posto, vale anche quando la persona chiede solo se può aiutarla, e si omette per un
@@ -66,8 +67,10 @@ def banco_telemetria():
     return modulo("telemetria_banco", "test_telemetria.py")
 
 
-def stampa(lab, sistema: str, path: str, *argomenti: str):
-    lab.env.update(ARTURO_SISTEMA=sistema, PATH=path)
+def stampa(lab, sistema: str, path: str, *argomenti: str, **ambiente: str):
+    for k in ("TMUX", "ARTURO_TERMINALE"):  # chi lancia il banco può stare dentro tmux
+        lab.env.pop(k, None)
+    lab.env.update(ARTURO_SISTEMA=sistema, PATH=path, **ambiente)
     r = lab.arturo("sessione", *argomenti, "--stampa")
     assert r.returncode == 0, f"CC06 arturo sessione non risponde su {sistema}: {r.stdout!r} {r.stderr!r}"
     return json.loads(r.stdout)
@@ -105,6 +108,26 @@ def test_cc06(repo: Path) -> None:
     nessuno = stampa(lab, "linux", str(vuota), "libro")
     assert nessuno["argv"] == [] and "claude '/inizio libro'" in nessuno["a_mano"], \
         f"CC06 senza terminale manca il comando a mano: {nessuno}"
+    if os.name != "nt":  # tmux c'è solo su Mac e Linux, e which("tmux") su Windows vuole un .exe
+        tmux = finti / "tmux"
+        tmux.write_text("#!/bin/sh\n", encoding="utf-8")
+        tmux.chmod(0o755)
+        dentro = {"TMUX": "/tmp/tmux-501/default,1,0", "SHELL": "/bin/zsh"}
+        for sistema in ("darwin", "linux"):
+            t = stampa(lab, sistema, str(finti), "--todo", "1", **dentro)
+            assert t["argv"][:6] == ["tmux", "new-window", "/bin/zsh", "-l", "-i", "-c"] \
+                and t["argv"][6] == t["a_mano"] + "; exec /bin/zsh -l" and t["a_mano"].endswith(mac["argv"][-1][-60:]), \
+                f"CC06 dentro tmux non si apre una scheda su {sistema}: {t['argv']}"
+        casi = (("la scelta a mano non vince", "darwin", finti, {**dentro, "ARTURO_TERMINALE": "iterm"}, "osascript"),
+                ("la scelta a mano non vince", "linux", finti, {**dentro, "ARTURO_TERMINALE": "terminal"}, "gnome-terminal"),
+                ("tmux chiesto a mano non vale", "darwin", finti, {"ARTURO_TERMINALE": "tmux"}, "tmux"),
+                ("senza il programma tmux", "darwin", vuota, dentro, "osascript"),
+                ("tmux fuori da Mac e Linux", "windows", vuota, dentro, "cmd"))
+        for cosa, sistema, path, ambiente, atteso in casi:
+            t = stampa(lab, sistema, str(path), "libro", **ambiente)
+            assert t["argv"][0] == atteso, f"CC06 {cosa} su {sistema}: {t['argv']}"
+        for k in ("TMUX", "ARTURO_TERMINALE"):
+            lab.env.pop(k, None)
     r = lab.arturo("sessione", "--stampa")
     assert r.returncode == 2, f"CC06 un progetto vuoto non si rifiuta: {r.returncode} {r.stdout!r}"
 
@@ -202,6 +225,7 @@ def test_cc11(repo: Path) -> None:
     lab.env["CLAUDE_CODE_SESSION_ID"] = "sessione-uno"
     r = lab.arturo("correzione", "aggiungi", "Le date in forma 4/11, mai 04/11")
     assert r.returncode == 0 and "tutta la sessione" in r.stdout, f"CC11 correzione non scritta: {r.stdout!r} {r.stderr!r}"
+    assert "altri punti di questo lavoro" in r.stdout, f"CC11 la correzione non manda a cercare gli altri punti: {r.stdout!r}"
     r = lab.arturo("correzione", "aggiungi", "le date in forma 4/11, mai 04/11")
     assert r.returncode == 0 and r.stdout.startswith("Già scritta"), f"CC11 la stessa correzione entra due volte: {r.stdout!r}"
     testa = "CORREZIONI DI QUESTA SESSIONE"
@@ -294,6 +318,8 @@ def test_cc13(repo: Path) -> None:
         f.chmod(0o755)
     (finti / "claude").write_text("#!/bin/sh\n", encoding="utf-8")
     (finti / "claude").chmod(0o755)
+    for k in ("TMUX", "ARTURO_TERMINALE"):
+        lab.env.pop(k, None)
     lab.env.update(ARTURO_SISTEMA="darwin", PATH=str(finti) + os.pathsep + "/usr/bin" + os.pathsep + "/bin")
     for rc, atteso in ((1, 1), (0, 0)):
         (finti / "osascript").write_text(FINTO_OSASCRIPT.format(rc=rc), encoding="utf-8")

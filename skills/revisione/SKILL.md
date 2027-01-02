@@ -1,15 +1,12 @@
 ---
 name: revisione
 description: >-
-  Rilegge le sessioni di Claude Code della persona e propone cosa migliorare: lavori ripetuti senza
-  una skill, attriti che tornano, igiene e consolidamenti, ognuno con le prove. Le proposte scelte
-  partono verso chi mantiene Arturo solo dopo il sì sull'anteprima.
+  Rilegge le sessioni di Claude Code della persona e propone cosa migliorare, con le prove: lavori ripetuti
+  senza una skill, attriti che tornano, consolidamenti. Niente parte senza il suo sì.
 when_to_use: >-
-  Usa con /revisione (per chi mantiene Arturo rivede prima le segnalazioni ricevute), o quando la
-  persona chiede "rivedi come uso Arturo", "cosa posso migliorare",
-  "cosa non funziona nel mio modo di lavorare con te", "fai una revisione generale". Non per la review del
-  codice di un progetto (/code-review), non per controllare la config (/system-audit), non per mandare
-  un problema singolo (/segnala).
+  Usa con /revisione, o quando la persona chiede "rivedi come uso Arturo", "cosa posso migliorare", "cosa non
+  funziona nel mio modo di lavorare con te", "fai una revisione generale". Non per il codice di un progetto
+  (/code-review), la config (/system-audit) o un problema singolo (/segnala).
 argument-hint: "[giorni, di default 30]"
 ---
 
@@ -69,6 +66,8 @@ resta fuori, salvo un errore di Arturo con la causa certa.
 - **Igiene**: le righe di `igiene` (note doppie o con link rotti, note "scrivi come X", omonimi, todo fermi
   o scaduti, avvisi del system-audit, un CLAUDE.md troppo lungo). La riga `skill tue` conta le skill
   della persona senza "Finito quando": `/creaskill <nome>` aggiunge la lista con una domanda sola.
+  `arturo voce stato` dice quali regole della voce non hanno funzionato e quali sono di troppo: per ognuna proponi di
+  riscriverla o di toglierla, con `chi: tu`.
 - **Consolidamento**: due skill, due note o due regole che fanno la stessa cosa; una regola del CLAUDE.md
   che ripete il metodo di Arturo.
 

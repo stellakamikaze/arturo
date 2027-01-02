@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PC01-PC31: col plugin un rilascio firmato si installa da solo alla chiusura della sessione (10/11/2026).
+"""PC01-PC34: col plugin un rilascio firmato si installa da solo alla chiusura della sessione (10/11/2026).
 
 Dal 6/11/2026 Arturo è un plugin di Claude Code, e da allora un rilascio nuovo arrivava solo con /aggiorna:
 hooks/session-end.sh lanciava ~/.claude/bin/aggiornamenti.py, che col plugin non c'è, e `applica` col plugin non
@@ -59,6 +59,9 @@ PC32 (16/12/2026, #7598) `claude plugin update` che esce con un errore: prima di
      metà: torna la voce di prima, senza l'allarme della firma. La copia di prima rovinata: lo dice.
 PC33 (21/12/2026, segnalazione n. 160) Arturo installato per l'utente e per un progetto: `claude plugin update` senza
      --scope aggiorna quella di progetto. /aggiorna applica senza allarme, e tutte e due arrivano al rilascio nuovo.
+PC34 (26/12/2026, #7876) su Windows un file che un altro processo sta sostituendo dà un errore di permesso a chi lo legge o
+     lo sostituisce. L'allarme sulla firma resta: una lettura o una scrittura fallita una volta si riprova, e se lo stato non si
+     legge proprio il controllo non lo riscrive.
 
 Rilasci, catalogo, chiavi e CLI finta sono quelli di test_fiducia_2026_11_05.py: niente rete, niente CLI vera.
 Sulla base 62786fd sono tutti rossi. --avvelena: ogni copia rotta fa rosso il caso suo.
@@ -82,7 +85,7 @@ from salti_windows import attesi_senza_salti, dichiara  # noqa: E402
 
 CASI = ["PC01", "PC02", "PC03", "PC04", "PC05", "PC06", "PC07", "PC08", "PC09", "PC10", "PC11", "PC12", "PC13",
         "PC14", "PC15", "PC16", "PC17", "PC18", "PC19", "PC20", "PC21", "PC22", "PC23", "PC24", "PC25", "PC26", "PC27",
-        "PC28", "PC29", "PC30", "PC31", "PC32", "PC33"]
+        "PC28", "PC29", "PC30", "PC31", "PC32", "PC33", "PC34"]
 DISCRIMINANTI = list(CASI)
 BASH = shutil.which("bash") or "bash"
 
@@ -842,7 +845,55 @@ def caso_pc33(repo, tmp, chiavi) -> list:
     return []
 
 
-GRUPPI = [(("PC33",), caso_pc33), (("PC32",), caso_pc32), (("PC31",), caso_pc31), (("PC30",), caso_pc30), (("PC29",), caso_pc29), (("PC28",), caso_pc28), (("PC27",), caso_pc27), (("PC26",), caso_pc26), (("PC24",), caso_pc24), (("PC25",), caso_pc25), (("PC23",), caso_pc23), (("PC01", "PC02"), caso_pc01_pc02), (("PC03",), caso_pc03), (("PC04",), caso_pc04), (("PC05",), caso_pc05),
+# Il file di stato occupato da un altro processo, come su Windows: le prime N letture, o sostituzioni, danno un errore di
+# permesso. Le letture si guastano dopo lo scarico del catalogo: è lì che l'allarme si rilegge.
+GUASTO = """
+import os, pathlib, sys
+sys.path.insert(0, sys.argv[1])
+import aggiornamenti as a
+cosa, volte, resta = sys.argv[2], int(sys.argv[3]), [0]
+leggi_vera, sostituisci_vera, scarica = pathlib.Path.read_text, os.replace, a.aggiorna_catalogo
+def occupato(percorso, chi):
+    if cosa == chi and resta[0] > 0 and os.path.basename(str(percorso)) == "aggiornamento.json":
+        resta[0] -= 1
+        raise PermissionError(13, "in uso da un altro processo", str(percorso))
+def read_text(self, *k, **kw):
+    occupato(self, "lettura")
+    return leggi_vera(self, *k, **kw)
+def replace(da, verso, *k, **kw):
+    occupato(verso, "scrittura")
+    return sostituisci_vera(da, verso, *k, **kw)
+def aggiorna_catalogo(*k, **kw):
+    esito = scarica(*k, **kw)
+    resta[0] = volte
+    return esito
+pathlib.Path.read_text, os.replace, a.aggiorna_catalogo = read_text, replace, aggiorna_catalogo
+sys.exit(a.main(sys.argv[4:]))
+"""
+
+
+def caso_pc34(repo, tmp, chiavi) -> list:
+    rossi = []
+
+    def guasto(s, cosa, volte, *argomenti):
+        return fd.esegui([sys.executable, "-B", "-c", GUASTO, s.prima / "bin", cosa, str(volte), *argomenti], env=s.env)
+
+    s = Scena(repo, tmp / "pc34", chiavi, firma="altra")
+    s.agg("applica")
+    for volte in (1, 10 ** 6):
+        prima = s.file_stato.read_bytes()
+        p = guasto(s, "lettura", volte, "controlla", "--subito")
+        dopo = leggi(s.file_stato)
+        if p.returncode != 0 or not dopo.get("compromesso") or volte > 1 and s.file_stato.read_bytes() != prima:
+            rossi.append(f"PC34 lettura fallita {volte} volte: rc {p.returncode}, stato {dopo}, {p.stderr[-200:]!r}")
+    s = Scena(repo, tmp / "pc34-scrittura", chiavi, firma="altra")
+    p = guasto(s, "scrittura", 1, "applica")
+    if not leggi(s.file_stato).get("compromesso"):
+        rossi.append(f"PC34 scrittura fallita una volta: rc {p.returncode}, stato {leggi(s.file_stato)}, {p.stderr[-200:]!r}")
+    return rossi
+
+
+GRUPPI = [(("PC34",), caso_pc34), (("PC33",), caso_pc33), (("PC32",), caso_pc32), (("PC31",), caso_pc31), (("PC30",), caso_pc30), (("PC29",), caso_pc29), (("PC28",), caso_pc28), (("PC27",), caso_pc27), (("PC26",), caso_pc26), (("PC24",), caso_pc24), (("PC25",), caso_pc25), (("PC23",), caso_pc23), (("PC01", "PC02"), caso_pc01_pc02), (("PC03",), caso_pc03), (("PC04",), caso_pc04), (("PC05",), caso_pc05),
           (("PC06",), caso_pc06), (("PC07",), caso_pc07), (("PC08",), caso_pc08), (("PC09",), caso_pc09),
           (("PC10",), caso_pc10), (("PC11",), caso_pc11), (("PC12",), caso_pc12), (("PC13",), caso_pc13),
           (("PC14",), caso_pc14), (("PC15",), caso_pc15), (("PC16",), caso_pc16), (("PC17",), caso_pc17),
@@ -931,6 +982,9 @@ VELENI = [
      '        print("APPLICAZIONE NON PARTITA. Non ho toccato niente.")\n        return 1\n'),
     ("PC33", AGG, 'aggiorna = _claude("update", NOME_PLUGIN, *ambito)', 'aggiorna = _claude("update", NOME_PLUGIN)'),
     ("PC33", AGG, "        print(impostazioni)\n    _allinea_copie(orsa, sha)\n", "        print(impostazioni)\n"),
+    ("PC34", AGG, "            if not resta:\n                raise\n", "            raise\n"),
+    ("PC34", AGG, "    if vecchio is None:\n        return 0  # l'allarme", "    vecchio = vecchio or {}\n    if False:\n        return 0  # l'allarme"),
+    ("PC34", AGG, "insisti(lambda: os.replace(tmp, str(f)))", "os.replace(tmp, str(f))"),
     ("PC28", AGG, "            funzione(percorso)\n        except (OSError, TypeError):", "            pass\n        except (OSError, TypeError):"),
 ]
 

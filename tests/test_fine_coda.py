@@ -40,6 +40,9 @@ FC18 l'aggancio riceve "leggero" e "rotazione"; mette in stage da sé, senza "pa
 Revisione del 10/11/2026, step 11 (FIN-3), sulla base 985856f rosso:
 FC19 un push rifiutato dal remote, o una retention senza dry-run, esce 9 con la riga "fatto a metà:" che
      dice cosa manca; il commit resta in locale. Prima usciva 0, e la rotazione ripartiva.
+FC20 (#7749, 24/12/2026) senza un nome e un'email di git la config si salva lo stesso, con l'identità scelta in /setup
+     (arturo/git-identita) o con quella di Arturo. Prima usciva 6 a ogni /fine e gli aggiornamenti si fermavano. Sulla
+     base 96c1bea è rosso.
 
 Sulla base 875109c bin/fine-coda.py non esiste: rossi tutti i casi.
 """
@@ -55,9 +58,10 @@ import tempfile
 from pathlib import Path
 
 CASI = ["FC01", "FC02", "FC03", "FC04", "FC05", "FC06", "FC07", "FC08", "FC09", "FC10", "FC11", "FC12", "FC13",
-        "FC14", "FC15", "FC16", "FC17", "FC18", "FC19"]
+        "FC14", "FC15", "FC16", "FC17", "FC18", "FC19", "FC20", "FC21"]
 FILE = ["bin/fine-coda.py", "bin/handoff-gate.sh", "bin/handoff-retention.py", "bin/handoff_profilo.py",
-        "bin/index-rigenera.py", "bin/todo_store.py", "hooks/melchior_match.py", "hooks/radici.py", "hooks/controlla-config.py",
+        "bin/index-rigenera.py", "bin/todo_store.py", "bin/todo_proposte.py", "hooks/melchior_match.py",
+        "hooks/radici.py", "hooks/controlla-config.py",
         # dal 21/11/2026 (#6249) la coda carica la guardia dei segreti, e senza si ferma
         "hooks/commit-secret-gate.py", "hooks/heredoc.py", "hooks/forma_comando.py", ".gitignore"]
 GIT_ENV = {"GIT_AUTHOR_NAME": "Prova", "GIT_AUTHOR_EMAIL": "p@example.com", "GIT_COMMITTER_NAME": "Prova",
@@ -534,6 +538,44 @@ def fc19(lab: Lab):
                 f"retention rc={r2.returncode} {r2.stdout.strip()[-160:]!r}")
 
 
+def fc20(lab):
+    # useConfigOnly vieta a git di ricavare l'email dal nome del computer: su Windows di solito non ci riesce comunque.
+    for chiave in GIT_ENV:
+        if chiave != "GIT_CONFIG_NOSYSTEM":
+            lab.ambiente.pop(chiave)
+    lab.ambiente.pop("EMAIL", None)
+    lab.ambiente["GIT_CONFIG_GLOBAL"] = str(lab.tmp / "gitconfig")
+    (lab.tmp / "gitconfig").write_text("[user]\n\tuseConfigOnly = true\n", encoding="utf-8")
+    firme = []
+    for n, scelta in enumerate(("", "[user]\n\tname = Rossi\n\temail = rossi@arturo.local\n")):
+        if scelta:
+            lab.scrivi("arturo/git-identita", scelta)
+        lab.scrivi("CLAUDE.md", f"mie regole {n}\n")
+        r = lab.coda(lab.handoff())
+        if r.returncode:
+            return f"rc={r.returncode} {(r.stdout + r.stderr).strip()[-200:]!r}"
+        firme.append(lab.git(lab.cl, "log", "-1", "--format=%an <%ae> %cn").strip())
+    if firme != ["Arturo <arturo@localhost> Arturo", "Rossi <rossi@arturo.local> Rossi"]:
+        return f"identità sbagliate: {firme}"
+
+
+def fc21(lab):
+    # Un commit fatto quando il repository era privato, o a mano, e mai spinto: ora il repository è pubblico.
+    lab.scrivi("CLAUDE.md", "mie regole\n")
+    lab.scrivi("data/memory/nota.md", "nota\n")
+    lab.git(lab.cl, "add", "-f", "CLAUDE.md", "data/memory/nota.md")
+    lab.git(lab.cl, "commit", "-q", "-m", "mio")
+    r = lab.coda(lab.handoff())
+    if r.returncode != 9 or "FILE PERSONALI" not in r.stdout or "CLAUDE.md, data/memory/nota.md" not in r.stdout \
+            or "CLAUDE.md" in lab.nel_remoto():
+        return f"pubblico: rc={r.returncode} remoto={'CLAUDE.md' in lab.nel_remoto()} {r.stdout.strip()[-300:]!r}"
+    (lab.tmp / "finti" / "gh").write_text("#!/bin/sh\necho PRIVATE\n", encoding="utf-8")
+    (lab.tmp / "finti" / "gh.cmd").write_text("@echo PRIVATE\r\n", encoding="utf-8")
+    r = lab.coda(lab.handoff())
+    if r.returncode != 0 or "CLAUDE.md" not in lab.nel_remoto():
+        return f"tornato privato: rc={r.returncode} {r.stdout.strip()[-300:]!r}"
+
+
 def prova(repo: Path, ref: str | None) -> list:
     rossi = []
     for codice, fn, k in (("FC01", fc01, {}), ("FC02", fc02, {}), ("FC03", fc03, {"visibilita": "PUBLIC"}),
@@ -541,7 +583,7 @@ def prova(repo: Path, ref: str | None) -> list:
                           ("FC08", fc08, {}), ("FC09", fc09, {}), ("FC10", fc10, {}), ("FC11", fc11, {}),
                           ("FC12", fc12, {}), ("FC13", fc13, {}), ("FC14", fc14, {}), ("FC15", fc15, {}),
                           ("FC16", fc16, {}), ("FC17", fc17, {}), ("FC18", fc18, {}),
-                          ("FC19", fc19, {})):
+                          ("FC19", fc19, {}), ("FC20", fc20, {}), ("FC21", fc21, {"visibilita": "PUBLIC"})):
         esito = con_lab(repo, ref, fn, **k)
         if esito:
             rossi.append(f"{codice} {esito}")

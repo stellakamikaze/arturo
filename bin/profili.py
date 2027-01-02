@@ -2,7 +2,7 @@
 """arturo profili: avvisa quando una config di Claude Code usa file di un'altra config (#7120).
 
   arturo profili controlla [--json]   i collegamenti della config verso fuori, con dove portano
-  arturo profili riga                 per session-start.sh: le righe PROFILI e PROFILO, o niente
+  arturo profili riga                 per session-start.sh: le righe PROFILI, PROFILO e CONFIG VECCHIA, o niente
   arturo profili mostra               il profilo di questa config e se l'account e la cartella tornano
   arturo profili lega --committente NOME [--cartella P] [--vieta P] [--rigido]
                                       scrive il profilo, con l'organizzazione del login di adesso
@@ -23,6 +23,11 @@ Due config dello stesso committente possono condividere file apposta. Le eccezio
 <config>/arturo/collegamenti-ammessi.txt: un percorso per riga (anche con ~), # per i commenti. Un bersaglio
 dentro un percorso ammesso non dà avviso.
 
+La riga CONFIG VECCHIA (#7821, 25/12/2026): chi passa da una CLAUDE_CONFIG_DIR separata a ~/.claude può avere la
+variabile ancora nel terminale o nell'env di ~/.claude/settings.json. Claude Code e Arturo usano allora insieme la
+cartella vecchia, e la persona non lo sa. La riga esce una volta sola per config (arturo/config-vecchia-detta), e
+tace se la config ha un profilo: lì le due cartelle sono una scelta.
+
 Il profilo (#7123) sta in <config>/arturo/profilo.json e lo applica hooks/profilo.py, che dice anche i campi.
 `lega` lo scrive una volta sola: un profilo che c'è già lo cambia la persona a mano, perché cambiarlo può
 togliere un divieto. Solo libreria standard, Python 3.8 o successivo.
@@ -31,13 +36,15 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
+from datetime import date
 from pathlib import Path
 from typing import Dict, List, Optional
 
 sys.path.insert(0, str(Path(os.path.realpath(__file__)).parent.parent / "hooks"))
 import profilo as _profilo  # noqa: E402
-from radici import _corto, comando_arturo, radice_orsa, scrivi_atomico  # noqa: E402
+from radici import _corto, comando_arturo, radice_orsa, scrivi_atomico, senza_persona  # noqa: E402
 
 # Le parti della config dove un collegamento porta testi dentro le sessioni. Le ricorsive si visitano fino a
 # PROFONDITA livelli; le puntuali solo loro stesse.
@@ -46,6 +53,15 @@ PUNTUALI = ("CLAUDE.md", "data", "projects")
 PROFONDITA = 6
 TETTO_VOCI = 20000  # all'avvio il controllo resta sotto il decimo di secondo anche con una memoria grande
 AMMESSI = "collegamenti-ammessi.txt"
+DETTA = "config-vecchia-detta"
+# Dove un terminale prende le variabili, e come le scrive: NOME=valore, $env:NOME = valore, set -gx NOME valore.
+AVVII = (".zshenv", ".zprofile", ".zshrc", ".zlogin", ".bash_profile", ".bash_login", ".bashrc", ".bash_aliases",
+         ".profile", ".config/fish/config.fish", ".config/powershell/profile.ps1",
+         ".config/powershell/Microsoft.PowerShell_profile.ps1", "Documents/PowerShell/profile.ps1",
+         "Documents/PowerShell/Microsoft.PowerShell_profile.ps1", "Documents/WindowsPowerShell/profile.ps1",
+         "Documents/WindowsPowerShell/Microsoft.PowerShell_profile.ps1")
+ASSEGNA = re.compile(r"^(?!\s*#).*(?:\bCLAUDE_CONFIG_DIR\s*=|\bset(?:env)?\s(?:-\S+\s+)*CLAUDE_CONFIG_DIR\s+\S)")
+TETTO_AVVIO = 1_000_000  # byte: oltre, non è un file di avvio scritto da una persona
 
 USO = __doc__.split("\n\n")[1]
 
@@ -206,6 +222,65 @@ def riga_profilo() -> str:
             f"alla persona come prima cosa, e non leggere file finché non risponde. Il profilo sta in {dove}.")
 
 
+def dove_variabile(casa: Path) -> List[str]:
+    """I posti che danno CLAUDE_CONFIG_DIR alle sessioni: file e riga, mai il testo della riga."""
+    posti = []
+    for rel in AVVII:
+        f = casa / rel
+        try:
+            if not f.is_file() or f.stat().st_size > TETTO_AVVIO:
+                continue
+            righe = f.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            continue
+        posti += [f"{_corto(f)} alla riga {n}" for n, r in enumerate(righe, 1) if ASSEGNA.search(r)]
+    f = casa / ".claude" / "settings.json"
+    try:
+        d = json.loads(f.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        d = None
+    env = d.get("env") if isinstance(d, dict) else None
+    if isinstance(env, dict) and env.get("CLAUDE_CONFIG_DIR"):
+        posti.append(f"{_corto(f)} alla voce env")
+    if os.name == "nt":
+        try:
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as k:
+                winreg.QueryValueEx(k, "CLAUDE_CONFIG_DIR")
+            posti.append("le variabili d'ambiente dell'utente di Windows")
+        except (ImportError, OSError):
+            pass
+    return posti
+
+
+def riga_vecchia() -> str:
+    """La riga d'avvio, una volta sola, se CLAUDE_CONFIG_DIR tiene la sessione fuori da ~/.claude e Arturo è
+    anche lì. Tace, e non consuma la volta, quando nessuno legge la sessione."""
+    if not os.environ.get("CLAUDE_CONFIG_DIR") or senza_persona():
+        return ""
+    radice, casa = radice_orsa(), Path.home()
+    normale = casa / ".claude"
+    segno = radice / "arturo" / DETTA
+    if reale(str(radice)) == reale(str(normale)) or segno.exists() \
+            or os.path.lexists(str(radice / "arturo" / _profilo.FILE)) \
+            or not ((normale / "data" / "setup-fatto").is_file() or (normale / "arturo" / "radice").is_file()):
+        return ""
+    try:
+        scrivi_atomico(segno, date.today().isoformat() + "\n")
+    except OSError:
+        pass  # config in sola lettura: meglio l'avviso ripetuto che nessun avviso
+    posti = dove_variabile(casa)
+    dove = (f"La variabile è scritta in: {'; '.join(posti)}." if posti else
+            "Non ho trovato dove è scritta la variabile: può stare in uno script o in un'app che apre Claude Code.")
+    qui = _corto(radice)
+    return (f"CONFIG VECCHIA: questa sessione usa la cartella {qui}, perché CLAUDE_CONFIG_DIR la indica, ma Arturo "
+            f"c'è anche in ~/.claude. Se la persona è passata a ~/.claude, impostazioni, memoria e todo finiscono "
+            f"ancora in {qui} senza che lei lo sappia. {dove} Dillo alla persona una volta, all'inizio, e chiedile "
+            "quale cartella vuole usare. Se vuole ~/.claude: dopo il suo sì togli la variabile da lì, poi lei chiude "
+            f"Claude Code e lo riapre da un terminale nuovo. {qui} non si cancella: può avere memoria e handoff che "
+            "in ~/.claude mancano. Se le usa tutte e due apposta, non c'è niente da fare: questo avviso non torna.")
+
+
 def mostra() -> int:
     radice = radice_orsa()
     try:
@@ -273,7 +348,7 @@ def main(argv: List[str]) -> int:
             flusso.reconfigure(encoding="utf-8", errors="replace")
     comando = argv[0] if argv else ""
     if comando == "riga" and len(argv) == 1:
-        for testo in (riga(), riga_profilo()):
+        for testo in (riga(), riga_profilo(), riga_vecchia()):
             if testo:
                 print(testo)
         return 0

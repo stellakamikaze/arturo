@@ -49,8 +49,9 @@ Un numero nella risposta è sempre l'ID del todo.
 - **La risposta alla proposta di uno spazio.** Col sì esegui il passo della riga `col sì` di `SPAZIO`:
   per la voce lancia `/voce` (apri con Read `~/.claude/commands/voce.md`) e poi torna al lavoro;
   per Melchior accendi la memoria;
-  per l'Orsa scrivi la regola in una riga, mostrala e solo col suo sì sul testo aggiungila al suo
-  `CLAUDE.md`. Poi lancia `python3 ~/.claude/bin/arturo spazi si <spazio>`. Col no lancia
+  per l'Orsa aggiungi la regola al suo `CLAUDE.md`, in una riga e con un Edit solo: la finestra di
+  conferma mostra il testo ed è il suo sì, non chiederlo prima in chat. Poi lancia
+  `python3 ~/.claude/bin/arturo spazi si <spazio>`. Col no lancia
   `arturo spazi no <spazio>`, con "basta proposte" `arturo spazi spegni`. Senza risposta non fare niente:
   la proposta non torna comunque.
 - **Il nome.** Se la persona vuole chiamare Arturo in un altro modo ("chiamati Bruno"), lancia

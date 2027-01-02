@@ -40,7 +40,8 @@ andava e a che cosa serviva: la skill sceglie da qui i testi da rileggere prima 
 
 ## Le mie correzioni
 
-(Una riga per correzione, con la situazione, il prima e il dopo. Tre correzioni uguali diventano una regola.)
+(Quella della prova di /voce, al Passo 5: una riga con la situazione, il prima e il dopo. Le correzioni che arrivano
+dopo, lavorando, le tiene `arturo voce` e non entrano qui.)
 - (email a un collega) Prima: "..." — Dopo: "..."
 ```
 

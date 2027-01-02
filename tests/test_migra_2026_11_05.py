@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MG01-MG21: arturo migra, dal clone in ~/.claude al plugin (strati F4, #4534, docs/migrazione.md).
+"""MG01-MG23: arturo migra, dal clone in ~/.claude al plugin (strati F4, #4534, docs/migrazione.md).
 
 Un clone di prova con le modifiche tipiche di chi usa Arturo da settimane: una riga aggiunta a /inizio,
 una guardia cambiata, un hook e un permesso suoi in settings.json, CLAUDE.md, todo e una skill sua.
@@ -52,6 +52,8 @@ MG20 `claude plugin install` che fallisce su SSH riprova una volta via HTTPS, co
 MG21 il blocco scritto dalla migrazione distingue le voci che la persona aveva aggiunto da quelle del settings.json
      del clone: senza, `impostazioni togli` non toglieva niente (#7523, 13/12/2026).
 MG22 due copie di sicurezza nello stesso secondo: la seconda aspetta e prende un nome suo (gate 51573979841).
+MG23 un clone di prima della 0.2.30 migra al plugin di oggi: il suo radici.py non ha in_orsa, e impostazioni.py del
+     plugin, caricato nello stesso processo, si fermava con un ImportError (24/12/2026, clone vero alla 0.2.26).
 
 Sulla base 53450c6 (il dev prima di F4) sono tutti rossi: arturo migra non c'è. Su a442b38 (prima del lotto L4)
 sono rossi MG09, MG11, MG15 e MG16. Con --avvelena una copia
@@ -72,8 +74,9 @@ import tempfile
 from pathlib import Path
 
 CASI = ["MG01", "MG02", "MG03", "MG04", "MG05", "MG06", "MG07", "MG08",
-        "MG09", "MG10", "MG11", "MG12", "MG13", "MG14", "MG15", "MG16", "MG17", "MG18", "MG19", "MG20", "MG21", "MG22"]
-UNITA = CASI[8:17] + ["MG19", "MG20", "MG21", "MG22"]
+        "MG09", "MG10", "MG11", "MG12", "MG13", "MG14", "MG15", "MG16", "MG17", "MG18", "MG19", "MG20", "MG21", "MG22",
+        "MG23"]
+UNITA = CASI[8:17] + ["MG19", "MG20", "MG21", "MG22", "MG23"]
 DISCRIMINANTI = list(CASI)
 CLAUDE = shutil.which("claude")
 RIGA_MIA = "Riga mia della prova: i miei progetti stanno in ~/lavoro.\n"
@@ -401,6 +404,26 @@ def prova_unita(repo: Path, solo: str | None = None) -> list:
                     gia = leggi(orsa / "data" / "arturo-impostazioni.lock").get("gia")
                     if gia != {"permissions": {"allow": ["Bash(mio:*)"]}}:
                         rossi.append(f"MG21 il blocco non distingue le voci della persona da quelle del clone: gia {gia}")
+                elif caso == "MG23":
+                    # Il radici.py di prima della 0.2.30, ridotto alle funzioni che migra.py usava: è quello già in
+                    # memoria quando la migrazione carica impostazioni.py del plugin.
+                    vecchio = tmp / "radici.py"
+                    vecchio.write_text("def radice_arturo(): ...\ndef radice_orsa(): ...\ndef comando_arturo(): ...\n",
+                                       encoding="utf-8")
+                    di_oggi = sys.modules["radici"]
+                    sys.modules["radici"] = m._modulo("radici", vecchio)
+                    try:
+                        impostazioni = m._modulo("impostazioni_migra", repo / "bin" / "impostazioni.py")
+                        scrittura = {"sandbox": {"filesystem": {"allowWrite": ["~/.claude/data"]}}}
+                        esito = "" if impostazioni.locale(scrittura) and impostazioni.orsa() == orsa else "Orsa sbagliata"
+                        if sys.modules["radici"].__file__ != str(vecchio):
+                            esito += " il radici del clone non è più quello in memoria"
+                    except ImportError as e:
+                        esito = str(e)
+                    finally:
+                        sys.modules["radici"] = di_oggi
+                    if esito:
+                        rossi.append(f"MG23 clone di prima della 0.2.30 col plugin di oggi: {esito}")
                 elif caso == "MG13":
                     (orsa / "settings.json").write_text(json.dumps({"cleanupPeriodDays": 30, "statusLine": {
                         "type": "command", "command": "bash ~/.claude/hooks/b.sh"}}), encoding="utf-8")
@@ -754,11 +777,22 @@ def prova(repo: Path, solo: str | None = None) -> list:
         (b.orsa / "session-env" / "migra-avviso.json").unlink(missing_ok=True)
         if su_linux.strip():
             rossi.append(f"MG08 avviso su Linux, dove il passaggio non è provato: {su_linux[:80]!r}")
-        if sys.platform != "darwin":  # qui l'avviso non parte: il resto di MG08 vale solo dove il passaggio è provato
+        # Windows (#5093): il comando parte dal Python in uso, con le barre dritte, mai da "python3".
+        su_windows = esegui([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); import migra; "
+                             "sys.platform = 'win32'; sys.executable = 'C:' + chr(92) + 'Py thon' + chr(92) + 'python.exe'; "
+                             "print(migra.avviso())", b.orsa / "bin"], env=b.env).stdout
+        (b.orsa / "session-env" / "migra-avviso.json").unlink(missing_ok=True)
+        if '`"C:/Py thon/python.exe" ' not in su_windows or "`python3 " in su_windows:
+            rossi.append(f"MG08 avviso su Windows: {su_windows[250:480]!r}")
+        if sys.platform not in ("darwin", "win32"):  # qui l'avviso non parte: il resto vale dove il passaggio è provato
             return rossi
         avvio = (repo / "hooks" / "session-start.sh").read_text(encoding="utf-8")
         if 'passo "$ARTURO_CODICE/bin/migra.py" avviso' not in avvio:
             rossi.append("MG08 avviso: hooks/session-start.sh non lancia migra.py avviso")
+        # La data in cui la copia smette di aggiornarsi, la stessa della roadmap (#8042).
+        data = "31 gennaio 2027"
+        if any(data not in x for x in (primo, con_upstream)) or data not in (repo / "ROADMAP.md").read_text(encoding="utf-8"):
+            rossi.append(f"MG08 l'avviso non dice fino a quando la copia si aggiorna, o la data non è quella di ROADMAP.md: {primo[:300]!r}")
         if "ARTURO PLUGIN" not in primo or "migra --prova" not in primo or "migra indietro" not in primo \
                 or secondo.strip() or "sezione Con più computer" not in con_upstream or fuori.strip():
             rossi.append(f"MG08 avviso: primo {primo[:80]!r}, secondo {secondo[:60]!r}, upstream {con_upstream[-80:]!r}, "
@@ -787,7 +821,8 @@ VELENI = [
     ("MG18", "bin/migra.py", '        problemi += ritorno_upstream(orsa, registro.get("commit") or "", list(registro.get("toccati") or {}))\n',
      '        pass\n'),
     ("MG08", "bin/migra.py", "    if sys.platform not in SISTEMI_PROVATI:\n        return \"\"\n", ""),
-    ("MG08", "bin/migra.py", 'SISTEMI_PROVATI = ("darwin",)\n', 'SISTEMI_PROVATI = ("darwin", "linux")\n'),
+    ("MG08", "bin/migra.py", "    comando = comando_avviso()\n    testa", "    comando = comando_arturo()\n    testa"),
+    ("MG08", "bin/migra.py", 'SISTEMI_PROVATI = ("darwin", "win32")\n', 'SISTEMI_PROVATI = ("darwin", "win32", "linux")\n'),
     ("MG08", "hooks/session-start.sh", 'passo "$ARTURO_CODICE/bin/migra.py" avviso', 'true'),
     ("MG09", "bin/migra.py", "        togli(cartella)\n        raise\n", "        raise\n"),
     ("MG09", "bin/migra.py", 'if "copia" in (leggi_json(p / "migra.json").get("passi") or [])',
@@ -807,6 +842,7 @@ VELENI = [
     ("MG19", "bin/aggiornamenti.py", '    scelto = (shutil.which(dato) if dato else None) or shutil.which("claude")\n',
      '    scelto = None\n'),
     ("MG21", "bin/migra.py", '"migrato": True, "gia": gia})', '"migrato": True})'),
+    ("MG23", "bin/impostazioni.py", "\nexcept ImportError:\n", "\nexcept ZeroDivisionError:\n"),
     ("MG20", "bin/migra.py", 'env_extra={"ARTURO_AGGIORNAMENTI": "manuali"}', "env_extra={}"),
     ("MG20", "bin/aggiornamenti.py",
      '    if argomenti[:1] in (("install",), ("update",), ("marketplace",)) and errore_ssh(esito):\n',
@@ -827,7 +863,7 @@ SOLO_WINDOWS = {
 def veleno_uno(repo: Path, i: int) -> "tuple[str, str, bool]":
     """Il veleno i: (caso, riga, morde), con riga vuota se qui non ha cosa rompere. Gira in un processo suo."""
     caso, rel, giusto, rotto = VELENI[i]
-    if (sys.platform != "darwin" and caso == "MG08" and "SISTEMI_PROVATI" not in giusto) or \
+    if (sys.platform not in ("darwin", "win32") and caso == "MG08" and "SISTEMI_PROVATI" not in giusto) or \
             (os.name != "nt" and giusto in SOLO_WINDOWS):
         return caso, "", True
     with tempfile.TemporaryDirectory() as tmp:
@@ -849,10 +885,10 @@ def avvelena(repo: Path) -> int:
     from salti_windows import dichiara  # noqa: PLC0415
     from veleni_paralleli import in_parallelo  # noqa: PLC0415 - le copie rotte in più processi (1/12/2026)
     for i, (caso, rel, giusto, rotto) in enumerate(VELENI):
-        if sys.platform != "darwin" and caso == "MG08" and "SISTEMI_PROVATI" not in giusto:
+        if sys.platform not in ("darwin", "win32") and caso == "MG08" and "SISTEMI_PROVATI" not in giusto:
             # Fuori da macOS l'avviso non parte e MG08 si ferma al controllo del sistema non provato: questi due
             # veleni rompono la parte che lì non gira.
-            dichiara(f"veleno MG08 ({rel})", "l'avviso dell'avvio fuori da macOS è spento, il veleno non ha cosa rompere")
+            dichiara(f"veleno MG08 ({rel})", "l'avviso dell'avvio su Linux è spento, il veleno non ha cosa rompere")
         elif os.name != "nt" and giusto in SOLO_WINDOWS:
             dichiara(f"veleno {caso} ({giusto[:40]})", "le barre rovesciate ci sono solo su Windows, il veleno non ha cosa rompere")
     for caso, riga, morde in in_parallelo(functools.partial(veleno_uno, repo), len(VELENI)):

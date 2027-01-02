@@ -14,19 +14,22 @@ Nel dubbio il corpo resta, e con lui tutto il resto del comando.
 
 La regola su quale programma basta resta nella guardia, scritta come funzione su un `Heredoc`:
 `inerte()` per un lettore come cat, `dati()` per un lettore anche senza virgolette sul delimitatore, `codice_inerte()` per un interprete il cui codice non lancia
-programmi, `codice_senza_rete()` per il codice python che in più non usa la rete. Il corpo python
+programmi, `codice_senza_rete()` per il codice python che in più non usa la rete, `nomi_coperti()` per tenere il corpo
+python con le stringhe e senza i nomi. Il corpo python
 si legge col tokenizer (`python_senza`, dal 19/10/2026): commenti e stringhe non sono codice, quindi
 un `subprocess` o un `mailto:` scritti nel testo che uno script mette in un file non contano.
 Solo libreria standard, Python 3.8 o successivo.
 """
 from __future__ import annotations
 
+import ast
 import io
 import os
 import re
 import sys
 import tokenize
-from typing import Callable, List, NamedTuple, Optional, Tuple
+import warnings
+from typing import Callable, List, NamedTuple, Optional, Tuple, Union
 
 # Programmi che leggono il corpo come dati e non eseguono niente.
 # patch non è un lettore: applica il corpo ai file che il diff nomina (review del 10/11/2026, n. 6). git resta
@@ -171,6 +174,31 @@ class Heredoc(NamedTuple):
         Solo python, letto col tokenizer: node, perl e ruby restano visibili."""
         scheletro = self.scheletro()
         return scheletro is not None and self.codice_inerte() and not _RETE.search(scheletro)
+
+    def nomi_coperti(self) -> Optional[str]:
+        """Il corpo coi nomi del codice coperti da `_`, se è python valido che non lancia programmi; se no None
+        (29/12/2026, #7985). Lì `nc` è una variabile, e `nc.values` non è un host. Le stringhe e i commenti
+        restano: una shell o un altro script possono eseguirli, e senza virgolette sul delimitatore `$( )` parte
+        da lì. Non conta chi riceve il corpo, perché `nc host porta`, due parole di fila, in python è un errore
+        di sintassi."""
+        testo = "\n".join(self.corpo)
+        scheletro = python_senza(testo, lambda s: False)
+        if scheletro is None or any(r.search(scheletro) for r in (_ESEGUE, _OFFUSCA, _ESEGUE_NOMI)):
+            return None
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                ast.parse(testo)
+            righe = testo.split("\n")
+            for t in reversed(list(tokenize.generate_tokens(io.StringIO(testo).readline))):
+                if t.type == tokenize.NAME:
+                    n, (a, b) = t.start[0] - 1, (t.start[1], t.end[1])
+                    if righe[n][a:b] != t.string:
+                        return None
+                    righe[n] = righe[n][:a] + "_" + righe[n][b:]
+        except Exception:  # codice che non si legge: resta com'è, e la guardia vede tutto
+            return None
+        return "\n".join(righe)
 
 
 class _Apertura(NamedTuple):
@@ -367,8 +395,9 @@ def _eseguito_per_altra_via(prima: str, dopo: str, resto_riga: str, righe_dopo: 
     return False
 
 
-def togli(cmd: str, via: Callable[[Heredoc], bool], segnaposto: Optional[str] = None) -> str:
-    """`cmd` senza il corpo degli heredoc per cui `via` dice sì.
+def togli(cmd: str, via: Callable[[Heredoc], Union[bool, str, None]], segnaposto: Optional[str] = None) -> str:
+    """`cmd` senza il corpo degli heredoc per cui `via` dice sì. Se `via` rende un testo, il testo prende il
+    posto del corpo.
 
     Senza `segnaposto` sparisce anche la riga di chiusura. Con il segnaposto il corpo diventa
     quella sola riga e la chiusura resta: il comando conserva la sua forma. Un heredoc senza
@@ -414,7 +443,10 @@ def togli(cmd: str, via: Callable[[Heredoc], bool], segnaposto: Optional[str] = 
                          or seguito.startswith(("|", ")", "&&", "||"))
                          or _eseguito_dopo(riga[ap.segmento:ap.inizio], dopo, riga[prossima:], righe[i:]))
             h = Heredoc(_consumatore(riga[ap.segmento:ap.inizio]), ap.delimitatore, ap.quotato, corpo, certo)
-            if via(h):
+            esito = via(h)
+            if isinstance(esito, str):
+                fuori.extend((esito, chiusura))
+            elif esito:
                 if segnaposto is not None:
                     fuori.extend((segnaposto, chiusura))
             else:

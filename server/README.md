@@ -72,7 +72,8 @@ Un Worker Cloudflare con un database D1. Riceve queste cose e solo queste:
   `consenso`, la versione del testo letto (da 2: il consenso 1 vale solo per le segnalazioni). Il codice, 32 caratteri
   esadecimali nell'header `x-arturo-codice`, lo crea il computer della persona e il server ne tiene l'hash: lo stesso
   codice due volte aggiorna la riga. `POST /v1/iscritti/togli` con quel codice cancella la riga di quel codice e nessun'altra:
-  il codice prova chi l'ha scritta, non di chi è l'indirizzo. Al giorno 10 iscrizioni per rete e 200 in tutto. La riga
+  il codice prova chi l'ha scritta, non di chi è l'indirizzo. Al giorno 10 iscrizioni per rete e 200 in tutto. Il modulo del sito
+  (`POST /v1/iscritti/sito`) ha i suoi tetti, 100 per rete e 300 in tutto (31/12/2026, caso V93). La riga
   non ha l'id dell'installazione, e una volta confermata non scade (casi V75, V76, QT6).
 - `GET /v1/iscritti/conferma?g=<gettone>` (23/12/2026, #7780): chiunque può scrivere l'indirizzo di un altro, quindi un
   indirizzo entra nella newsletter solo dopo il sì dato dal link ricevuto lì. Aprire la pagina non conferma, perché i filtri
@@ -184,6 +185,8 @@ feedback e le segnalazioni di 12 mesi fa si cancellano ogni mattina, e così i p
   minuto) di `wrangler.toml`, con `LIMITE_SITO` (30 al minuto) per i soli download dal sito; l'IP non si salva. Il modulo e i download rifiutano un invio da un
   altro sito (`Sec-Fetch-Site: cross-site`). Dal 23/12/2026 ogni altro `POST` con `Origin`, o con `Sec-Fetch-Site: cross-site`,
   riceve `403`: Arturo, Volta e la pagina privata scrivono da Python e non mandano quelle intestazioni (caso V83).
+- **I tetti si leggono prima di scrivere (31/12/2026).** Con un tetto del giorno pieno, una richiesta rifiutata non scrive in D1. I
+  contatori degli eventi scartati e dei download si fermano a un massimo (caso V94).
 - **Le segnalazioni hanno un tetto per mittente (5/12/2026).** Al giorno 20 per rete (un IPv4, o un /64 di IPv6) e 10
   per installazione. Chi non ha un'installazione vista dal server in due giorni diversi (dal 23/12/2026: prima bastava un evento) ne usa al massimo 150 delle 200 del giorno: le
   altre 50 restano a chi Arturo lo usa. Prima un solo IP riempiva le 200 in 20 minuti. La rete si conta su

@@ -17,8 +17,8 @@ TP06 il README installa il plugin (D2, passo 5b): la sezione Installazione dà i
      il clone in ~/.claude, il blocco B= né il remote da rinominare.
 TP07 chi usa più computer ha i suoi passi: docs/migrazione.md ha la sezione "Con più computer" col pull e lo script
      d'installazione, e i due messaggi di bin/migra.py rimandano lì invece di "si fa a mano".
-TP08 lo spegnimento della copia ha una data in ROADMAP: la voce del passaggio la dice, e "Da decidere" la porta
-     col task che la conferma (#5270).
+TP08 lo spegnimento della copia ha una data decisa in ROADMAP: la voce del passaggio la dice come decisa, e
+     "Da decidere" non la porta più (#5270, data confermata il 13/12/2026).
 TP17 (revisione del 4/12/2026, apertura pubblica) ogni comando `arturo <nome>` citato nel README esiste in
      bin/arturo. Dove ci sono i moduli di bin/, anche la seconda parola (`arturo telemetria spegni`) esiste nel codice.
 TP18 il primo arrivo: il README ha "In breve" prima delle promesse, con un rimando a ognuna delle sezioni
@@ -42,6 +42,7 @@ TP14 (rilievi n. 47 e 48) lavori-lunghi.md non cita `tasks.py`, e dice l'eccezio
 TP15 (rilievo n. 49) la regola 2 che /setup propone per il CLAUDE.md è quella del metodo (brief a giudizio);
 TP16 (rilievo n. 50) il metodo separa anatomy da diagram-design: anatomy mai per schemi, flussi, architetture
      o grafici. La description di anatomy resta quella dell'origine (bin/skill-origine.py non la riscrive).
+TP23 (segnalazione n. 165) il metodo tiene chiuse chat, posta e catture dello schermo senza una richiesta.
 
 Con --avvelena ogni controllo riceve una copia del repository rotta nel punto che sorveglia, e deve fallire
 col suo codice e il motivo atteso (VELENI). Con --baseline-ref la controprova: sulla base ogni caso è rosso,
@@ -173,9 +174,9 @@ def test_tp08(repo: Path) -> None:
     data = re.search(r"\b\d{1,2} (gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|"
                      r"novembre|dicembre) 20\d\d\b", voce)
     assert data and "spegnimento della copia" in voce, "TP08 la voce del passaggio non dà la data di spegnimento della copia"
+    assert "Data decisa" in voce and "è una proposta" not in voce, "TP08 la voce del passaggio dà la data come proposta"
     decidere = sezione(roadmap, "Da decidere")
-    riga = next((r for r in decidere.splitlines() if data.group(0) in r), "")
-    assert "#5270" in riga, "TP08 Da decidere non porta la data di spegnimento col task che la conferma"
+    assert data.group(0) not in decidere and "#5270" not in decidere, "TP08 Da decidere porta ancora la data già decisa"
 
 
 def ancora(titolo: str) -> str:
@@ -322,7 +323,7 @@ def test_tp21(repo: Path) -> None:
     # (clone) tengono la lingua del campo language.
     metodo = read(repo / "shared" / "metodo.md")
     regola = next((r for r in read(repo / "shared" / "setup-claude-md.md").splitlines() if r.startswith("3. la forma delle risposte")), "")
-    assert "non cambiano la lingua della risposta" in metodo, "TP21 il metodo non tiene la lingua dopo un avviso in inglese"
+    assert "gli avvisi di sistema di Claude Code non cambiano la lingua" in metodo, "TP21 il metodo non tiene la lingua dopo un avviso in inglese"
     assert "anche dopo un avviso di sistema in inglese" in regola, \
         "TP21 la regola 3 di /setup non tiene la lingua dopo un avviso in inglese"
 
@@ -337,10 +338,22 @@ def test_tp22(repo: Path) -> None:
     # 11/12/2026 (#7479): "in italiano" fisso portava all'italiano anche chi scrive in inglese.
     assert "nella lingua in cui ti scrive (di solito l'italiano)" in testo, \
         "TP22 settings.json non sostituisce l'avviso inglese di Claude Code, o impone una lingua"
-    for rel in ("shared/metodo.md", "hooks/inject-now.py", "hooks/session-start.sh"):
-        assert "nella lingua in cui ti" in read(repo / rel), f"TP22 l'avviso inglese: {rel} non segue la lingua della persona"
+    # 25/12/2026 (#6331): il metodo lo dice con parole misurate su Sonnet, che col testo di prima seguiva il campo language.
+    for rel, frase in (("shared/metodo.md", "nella lingua dell'ultimo messaggio della persona"),
+                       ("hooks/inject-now.py", "nella lingua in cui ti"), ("hooks/session-start.sh", "nella lingua in cui ti")):
+        assert frase in read(repo / rel), f"TP22 l'avviso inglese: {rel} non segue la lingua della persona"
     assert "chiedi quale vuole per le risposte" in read(repo / "commands" / "setup.md"), \
         "TP22 l'avviso inglese: /setup non chiede la lingua a chi scrive in un'altra"
+
+
+def test_tp23(repo: Path) -> None:
+    # 25/12/2026, segnalazione n. 165: per un elenco di file da buttare Claude aveva aperto le catture di una chat
+    # privata e ne aveva citato le parole. Provato con claude -p, tre giri per parte: senza la regola apre tutte le
+    # immagini della cartella, con la regola nessuna, e le apre ancora quando la persona lo chiede.
+    metodo = read(repo / "shared" / "metodo.md")
+    for frase in ("Chat, posta e catture dello schermo della persona si aprono solo se te lo chiede",
+                  "senza riportarlo in un testo", "Vale anche quando lavori mentre la persona non c'è"):
+        assert frase in metodo, f"TP23 il metodo lascia aprire i contenuti privati, manca: {frase}"
 
 
 CASI = (("TP01", test_tp01), ("TP02", test_tp02), ("TP03", test_tp03), ("TP04", test_tp04), ("TP05", test_tp05),
@@ -348,7 +361,7 @@ CASI = (("TP01", test_tp01), ("TP02", test_tp02), ("TP03", test_tp03), ("TP04", 
         ("TP11", test_tp11), ("TP12", test_tp12), ("TP13", test_tp13), ("TP14", test_tp14), ("TP15", test_tp15),
         ("TP16", test_tp16),
         ("TP17", test_tp17), ("TP18", test_tp18), ("TP19", test_tp19), ("TP20", test_tp20), ("TP21", test_tp21),
-        ("TP22", test_tp22))
+        ("TP22", test_tp22), ("TP23", test_tp23))
 
 VELENI = (
     ("TP01", [("ROADMAP.md", "Stato: uscito nella 0.2.4.", "Stato: in corso, su dev.")], "parla dei rami"),
@@ -361,7 +374,8 @@ VELENI = (
     ("TP06", [("README.md", "claude plugin install arturo@arturo", "git clone https://github.com/stellakamikaze/arturo.git")],
      "installa"),
     ("TP07", [("bin/migra.py", "docs/migrazione.md, sezione Con più computer", "si fa a mano")], "più computer"),
-    ("TP08", [("ROADMAP.md", "<!-- task: #5270 -->", "")], "Da decidere"),
+    ("TP08", [("ROADMAP.md", "- Quando far partire il passaggio", "- Se spegnere la copia il 31 gennaio 2027.\n"
+               "- Quando far partire il passaggio")], "Da decidere"),
     ("TP09", [("README.md", INSTALLA_GITHUB, "https://" + INSTALLA_SITO)], "da GitHub"),
     ("TP10", [("docs/migrazione.md", "4 se il computer non sa verificare la firma", "o 3 per il catalogo")], "uscite"),
     ("TP11", [("README.md", "lancia `arturo impostazioni togli`", "togli i permessi a mano")], "togliere"),
@@ -379,6 +393,7 @@ VELENI = (
     ("TP21", [("shared/setup-claude-md.md", "anche dopo un avviso di sistema in inglese", "come sempre")],
      "avviso in inglese"),
     ("TP22", [("settings.json", "nella lingua in cui ti scrive (di solito l'italiano)", "in italiano")], "avviso inglese"),
+    ("TP23", [("shared/metodo.md", "si aprono solo se te lo chiede", "si aprono quando serve")], "contenuti privati"),
 )
 
 # Casi che sulla base 40d4e4a sono verdi: lì il README citava solo comandi veri. TP17 lo prova il suo veleno.

@@ -215,6 +215,10 @@ def leggi_transcript(path: Path) -> dict:
         if str(r.get("entrypoint", "")).startswith("sdk"):
             headless = True
         sid = sid or str(r.get("sessionId") or "")
+        # Il riassunto che Claude Code scrive quando compatta la conversazione ha la forma di un messaggio della
+        # persona: dopo /fine sembrava lavoro nuovo, e se citava un /fine ne fingeva uno (segnalazione n. 177, 2/1/2027).
+        if r.get("isCompactSummary"):
+            continue
         if e_fine(r):
             fine_visto, richieste_dopo, file_dopo, fine_completa, code = True, [], [], False, set()
         comando = nome_comando(r)

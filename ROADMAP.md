@@ -1,6 +1,6 @@
 # La strada di Arturo
 
-Aggiornata il 2026-12-17
+Aggiornata il 2026-12-29
 
 Questa pagina dice su cosa lavora Arturo adesso, cosa viene dopo e cosa aspetta una decisione. La aggiorna chi mantiene Arturo, a ogni giro di lavoro. Le versioni uscite e le loro novità stanno in `NOVITA.md`. Ogni blocco ha il numero della versione con cui esce: oggi Arturo è alla 0.2, e la 1.0 sarà il rilascio pubblico. Ogni voce dice il suo strato: Protezione, Metodo, Memoria, Collegamenti, Scoperta e Orsa, oppure Ingresso e Misura, che servono a tutti (`docs/strati.md`).
 
@@ -126,7 +126,7 @@ La Scoperta legge anche l'indice delle tue chat, se l'hai fatto con `/setup`: un
 
 ### Arturo parte da quello che hai già fatto con l'IA {#storico}
 
-Stato: in prova. `arturo storico`, la fase 2a di `/setup` e il testo nuovo della privacy, approvato il 15/11, sono usciti nella 0.2.16. Mancano ancora la prova su un'esportazione vera e la verifica dei percorsi delle impostazioni nei tre servizi.
+Stato: in prova. `arturo storico`, la fase 2a di `/setup` e il testo nuovo della privacy, approvato il 15/11, sono usciti nella 0.2.16. Il 25/12 i percorsi delle impostazioni sono stati confrontati con le guide ufficiali dei tre servizi, e lo script legge anche le esportazioni divise in più file. Manca ancora la prova su un'esportazione vera.
 
 Strato: Ingresso, con la Memoria.
 
@@ -136,7 +136,7 @@ Chi arriva ad Arturo ha spesso mesi di chat alle spalle, su Claude, ChatGPT o Ge
 
 ### L'intervista che continua {#intervista}
 
-Stato: in prova. `arturo intervista`, la domanda in `/inizio` e le domande per famiglia in [I mestieri della conoscenza](docs/mestieri.md) sono usciti nella 0.2.16. Per ora dura sei settimane dopo `/setup`, ma la durata è ancora fra le voci da decidere.
+Stato: uscito nella 0.2.16. `arturo intervista`, la domanda in `/inizio` e le domande per famiglia in [I mestieri della conoscenza](docs/mestieri.md) durano sei settimane dopo `/setup`, una domanda al giorno al massimo: è la durata decisa il 25 dicembre 2026.
 
 Strato: Metodo, con la Memoria.
 
@@ -146,15 +146,15 @@ Strato: Metodo, con la Memoria.
 
 ### Il passaggio al plugin per chi usa già Arturo {#passaggio}
 
-Stato: pronto, anche per chi usa più computer. Il comando è `arturo migra`. Su Mac l'avvio propone la prova, e il passaggio lo lanci tu, a mano. Data proposta per lo spegnimento della copia: 31 gennaio 2027.
+Stato: pronto, anche per chi usa più computer. Il comando è `arturo migra`. Su Mac l'avvio propone la prova, e il passaggio lo lanci tu, a mano. Data decisa per lo spegnimento della copia: 31 gennaio 2027.
 
 Strato: Ingresso.
 
 Un comando fa il passaggio in modo guidato: prima una prova che non tocca niente e ti mostra cosa cambia, poi una copia di sicurezza, poi il passaggio. Un secondo comando riporta tutto com'era. Il passaggio vero parte solo se lo lanci tu da un Terminale. Con più computer si passa un computer alla volta, coi passi di `docs/migrazione.md`.
 
-Le persone nuove entrano dal plugin: lo script d'installazione installa il plugin al posto della copia dentro `~/.claude`. La copia riceve gli aggiornamenti firmati fino al 31 gennaio 2027. Dopo quella data i rilasci escono solo come plugin, e l'avvio della copia ricorda il passaggio. La data è una proposta, e la conferma chi mantiene Arturo (voce "Da decidere").
+Le persone nuove entrano dal plugin: lo script d'installazione installa il plugin al posto della copia dentro `~/.claude`. La copia riceve gli aggiornamenti firmati fino al 31 gennaio 2027. Dopo quella data i rilasci escono solo come plugin, e l'avvio della copia ricorda il passaggio.
 
-<!-- task: #4534 -->
+<!-- task: #4534 #5270 -->
 
 ### Dove Arturo si blocca, detto dai numeri {#telemetria}
 
@@ -212,11 +212,11 @@ I mestieri della conoscenza (`docs/mestieri.md`) danno al racconto gli esempi, f
 
 ### Esportare un progetto e limitare cosa Claude legge {#contesto}
 
-Stato: in corso. `arturo fascicolo esporta` e `arturo fascicolo importa` sono usciti nella 0.2.16. Come limitare cosa Claude legge aspetta una decisione.
+Stato: in corso. `arturo fascicolo esporta` e `arturo fascicolo importa` sono usciti nella 0.2.16. Il limite a cosa Claude legge esce nella 0.2.55.
 
 Strato: Memoria, con la Protezione.
 
-Il modello gira sui server dell'azienda che lo vende, ma la memoria di Arturo sta sul tuo computer, in file di testo accanto ai tuoi materiali. Per questo un progetto si può copiare e passare a qualcun altro. Questa voce aggiunge due comandi. `arturo fascicolo esporta` copia il contesto di un progetto in una cartella di file di testo, e un collega con Arturo la importa con `arturo fascicolo importa`. I file `.md` della stessa cartella si caricano in un progetto di ChatGPT o di Claude.ai. Un file con un possibile segreto resta fuori, e i testi che arrivano da un'altra persona passano dai controlli di `arturo fascicolo importa` prima di entrare nella memoria. L'ultima parte è un limite a cosa Claude legge: cartelle escluse dalla lettura, e un avviso prima di aprire un file che hai segnato come riservato.
+Il modello gira sui server dell'azienda che lo vende, ma la memoria di Arturo sta sul tuo computer, in file di testo accanto ai tuoi materiali. Per questo un progetto si può copiare e passare a qualcun altro. Questa voce aggiunge due comandi. `arturo fascicolo esporta` copia il contesto di un progetto in una cartella di file di testo, e un collega con Arturo la importa con `arturo fascicolo importa`. I file `.md` della stessa cartella si caricano in un progetto di ChatGPT o di Claude.ai. Un file con un possibile segreto resta fuori, e i testi che arrivano da un'altra persona passano dai controlli di `arturo fascicolo importa` prima di entrare nella memoria. L'ultima parte è un limite a cosa Claude legge: di un progetto arrivato da un'altra persona legge da solo i todo, i riepiloghi e la scheda. Per ogni altro testo ti chiede prima.
 
 <!-- task: #5710 -->
 
@@ -256,15 +256,20 @@ Queste voci aspettano una scelta di chi mantiene Arturo. Il lavoro collegato par
 
 - Su quale Mac e con quale account fare la prova del plugin da zero. <!-- task: #4565 -->
 - Quando far partire il passaggio al plugin per chi usa già Arturo. <!-- task: #4534 -->
-- Se spegnere la copia dentro `~/.claude` il 31 gennaio 2027, come propone la voce "Il passaggio al plugin per chi usa già Arturo". <!-- task: #5270 -->
 - Quale vista dei progetti tenere, e se tenere la pagina `/dafare`. <!-- task: #3330 #3850 -->
 - Se i vecchi compiti di migrazione della configurazione personale sono superati dalla voce "Chi mantiene Arturo lo usa come voi". <!-- task: #4292 #4293 #4294 -->
-- Come limitare cosa Claude legge: quali cartelle escludere e come segnare un file come riservato (voce "Esportare un progetto e limitare cosa Claude legge"). <!-- task: #5710 -->
-- Per quanto tempo continua l'intervista dopo `/setup`: oggi sei settimane, una domanda al giorno al massimo (voce "L'intervista che continua"). <!-- task: #5709 -->
 - Se i segnali di oggi per Melchior e l'Orsa sono quelli giusti, e con quali soglie (voce "Arturo ti propone uno spazio quando ti serve"). <!-- task: #5711 -->
 
 ## Uscito di recente
 
+- 29 dicembre 2026, versione 0.2.62: quando un sito in Chrome ti chiede l'accesso, Arturo si accorge da solo che sei entrato e riprende il lavoro. Mentre lavora in Chrome non compare più un falso allarme di sicurezza. Se usi tmux, una sessione aperta da `/dafare` nasce in una scheda lì dentro.
+- 29 dicembre 2026, versione 0.2.61: Arturo consuma meno a ogni conversazione, perché il testo che Claude legge all'avvio è più corto di circa un ottavo e le regole restano le stesse. In Volta una lista che chiedi tu si apre nel pannello di lato, e la commenti una riga alla volta. Una sessione chiusa resta sotto il progetto che avevi scelto.
+- 29 dicembre 2026, versione 0.2.60: quando correggi Arturo, lui cerca lo stesso errore anche negli altri passi del lavoro e ti dice quali ha trovato. Prima di farti toccare un apparecchio legge la guida del produttore. Per cambiare le tue istruzioni ti chiede una volta sola. In Volta le proposte si aprono da sole nel pannello di lato, ognuna col suo perché.
+- 28 dicembre 2026, versione 0.2.59: due kit nuovi. "Installa il kit riunioni" per sapere che cosa si è deciso e chi fa che cosa, con la frase detta; "conti" per controllare le spese con le fatture e sapere quanto resta. Il kit ricerca apre le pagine prima di risponderti e ti dice quale numero non ha una fonte, e tutti i kit partono anche con una domanda a parole tue. Il messaggio di fine lavoro non ha più un tetto di righe. Su Windows, se cade la rete, Arturo va avanti.
+- 27 dicembre 2026, versione 0.2.58: quattro kit nuovi, da installare con una frase. "Installa il kit testi" per email, post e proposte con la tua voce; "ricerca" per rapporti e verifiche con le fonti ricontrollate; "seogeo" per farti trovare su Google e nelle risposte delle IA; "bandi" per contributi e gare, fino al controllo prima dell'invio. Il kit visivo prova la pagina anche da telefono prima di consegnartela.
+- 27 dicembre 2026, versione 0.2.57: Arturo si ricorda come correggi i tuoi testi e ti propone una regola solo quando una correzione si ripete. Per ripartire scrivi "riprendiamo", per chiudere "basta per oggi". Se tieni già le cose da fare in un tuo database o in un foglio, puoi chiedergli di usare quello, e puoi avere una copia privata su GitHub di memoria e riepiloghi.
+- 26 dicembre 2026, versione 0.2.56: scrivi "installa il kit visivo" e fai pagine, schemi e immagini con parole tue. Le cose che Arturo ti suggerisce di fare diventano proposte, chieste tutte insieme.
+- 25 dicembre 2026, versione 0.2.55: Claude ritrova una cosa detta in una conversazione passata, e le note che dicono una cosa non più vera vengono a galla. Un documento generato tiene un nome solo, e a fine lavoro le prove vanno nel Cestino con un sì. Di un progetto ricevuto da un'altra persona Claude legge senza chiedere solo l'essenziale. Il passaggio al plugin si propone anche su Windows.
 - 22 dicembre 2026, versione 0.2.47: se una domanda di Arturo è rimasta senza risposta, un riquadro te lo ricorda, e lo togli per sempre quando vuoi. Se dici chi sei, chi mantiene Arturo può scriverti quando qualcosa si rompe. `/inizio` parla senza parole da programmatore.
 - 22 dicembre 2026, versione 0.2.46: i dati d'uso partono solo con un tuo sì scritto, e se ne aggiungono due, i giorni in cui usi Arturo e il tipo di computer. `/setup` chiede un sì solo per i programmi che mancano.
 - 21 dicembre 2026, versione 0.2.45: un'email di chi mantiene Arturo si può controllare. Cita il numero di un avviso firmato, e Arturo ne verifica la firma prima di seguirlo.

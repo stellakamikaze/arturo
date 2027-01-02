@@ -38,6 +38,7 @@ function finti(riepilogo = null) {
       return stato.chiavi[k] === 1;
     },
     async segnaEmail() {},
+    async conta(giorno, chiave) { return stato.conteggi[`${giorno} ${chiave}`] || 0; },
     async incrementa(giorno, chiave, quanti = 1) {
       const k = `${giorno} ${chiave}`;
       stato.conteggi[k] = (stato.conteggi[k] || 0) + quanti;
@@ -1431,6 +1432,102 @@ const casi = {
     const vero = await chiama("/v1/iscritti/togli", undefined);
     assert.deepEqual([ignoto.status, await ignoto.json()], [vero.status, await vero.json()], "V75 il ritiro dice se l'iscrizione c'era");
     assert.equal(f.stato.iscritti.length, 0, "V75 il ritiro non cancella");
+  },
+  // Il modulo della landing (25/12/2026, #7673): scrive un iscritto da confermare, una riga sola per indirizzo, e risponde uguale
+  // per uno nuovo e per uno già in elenco. Il campo nascosto, un altro sito e un consenso mancante non scrivono niente.
+  async V92() {
+    const f = finti();
+    const token = "t".repeat(40);
+    const invia = (campi, testata = {}) => {
+      const m = new FormData();
+      for (const [k, v] of Object.entries(campi)) m.append(k, v);
+      return gestisci(new Request("https://arturo.example/v1/iscritti/sito", { method: "POST", body: m,
+        headers: { origin: "https://arturo.example", "sec-fetch-site": "same-origin", ...testata } }), { ...f, adesso, token });
+    };
+    const buono = { email: "Prova@example.com", consenso: "2", sito: "" };
+    for (const [campi, testata, stato] of [[{ ...buono, email: "storta" }, {}, 400], [{ ...buono, consenso: "" }, {}, 400],
+      [{ ...buono, sito: "http://robot" }, {}, 202], [buono, { "sec-fetch-site": "cross-site" }, 403]]) {
+      assert.equal((await invia(campi, testata)).status, stato, `V92 ${JSON.stringify([campi, testata])}`);
+    }
+    assert.equal((f.stato.iscritti || []).length, 0, "V92 un invio da fermare ha scritto un iscritto");
+    const prima = await invia(buono);
+    const seconda = await invia({ ...buono, email: "prova@example.com" });
+    assert.ok(prima.status === 202 && seconda.status === 202 && await prima.text() === await seconda.text(), "V92 il modulo dice chi è già iscritto");
+    assert.equal(f.stato.iscritti.length, 1, "V92 due invii fanno due righe");
+    assert.ok(f.stato.iscritti[0].consenso === 2 && !JSON.stringify(f.stato.iscritti).includes(token), "V92 riga sbagliata");
+    const senzaScript = await invia(buono, { accept: "text/html" });
+    assert.ok(senzaScript.status === 303 && senzaScript.headers.get("location") === "/aggiornamenti/?inviato#inviato", "V92 senza script non torna alla pagina");
+    f.stato.conteggi["2026-10-13 iscritti-sito"] = LIMITI.iscrittiSitoPerGiorno;
+    assert.equal((await invia({ ...buono, email: "altra@example.com" })).status, 429, "V92 nessun tetto al giorno");
+  },
+  // Il modulo del sito e le iscrizioni da dentro Arturo hanno tetti separati, e una rete sola non finisce quelli del sito (31/12/2026).
+  async V93() {
+    const f = finti();
+    const opz = { ...f, adesso, token: "t".repeat(40) };
+    let n = 0;
+    const sito = (ip) => {
+      const m = new FormData();
+      m.append("email", `p${n++}@example.com`);
+      m.append("consenso", "2");
+      return gestisci(new Request("https://arturo.example/v1/iscritti/sito", { method: "POST", headers: { "cf-connecting-ip": ip }, body: m }), opz);
+    };
+    const stati = [];
+    for (let i = 0; i < 150; i++) stati.push((await sito("203.0.113.7")).status);
+    assert.equal(stati.filter((s) => s === 202).length, LIMITI.iscrittiSitoPerIp, "V93 una rete supera il suo tetto");
+    for (let i = 0; i < 100; i++) assert.equal((await sito("198.51.100.1")).status, 202, `V93 il modulo del sito si ferma all'iscrizione ${i + 1}, prima delle sue 100`);
+    assert.equal(f.stato.conteggi["2026-10-13 iscritti"], undefined, "V93 il modulo del sito consuma le iscrizioni da dentro Arturo");
+    f.stato.conteggi["2026-10-13 iscritti"] = LIMITI.iscrittiPerGiorno;
+    assert.equal((await sito("192.0.2.9")).status, 202, "V93 le iscrizioni da dentro Arturo chiudono il modulo del sito");
+    assert.ok(!Object.keys(f.stato.conteggi).some((k) => /203\.0|198\.51|192\.0/.test(k)), "V93 un contatore porta l'IP");
+    assert.ok(Object.keys(f.stato.conteggi).some((k) => k.includes(" iscritti-sito-ip:")), "V93 il contatore per rete ha un'altra forma: dimenticaMittenti non lo cancella");
+  },
+  // A tetto del giorno pieno una richiesta rifiutata non scrive niente, da qualunque rete arrivi (31/12/2026).
+  async V94() {
+    const g = "2026-10-13";
+    const token = "t".repeat(40);
+    const modulo = (campi) => {
+      const m = new FormData();
+      for (const [k, v] of Object.entries(campi)) m.append(k, v);
+      return m;
+    };
+    const volta = { installazione: "nuova-volta-0001", giorno: g, app: "0.2.0", mod: 1, sistema: "Darwin", arturo: "no", gesti: "0", funzioni: [], consenso: 1 };
+    const segnala = { tipo: "problema", titolo: "t", testo: "x" };
+    const prove = [
+      ["/v1/iscritti", { iscritti: LIMITI.iscrittiPerGiorno }, (i) => JSON.stringify({ email: `p${i}@example.com`, consenso: 2 })],
+      ["/v1/iscritti/sito", { "iscritti-sito": LIMITI.iscrittiSitoPerGiorno }, (i) => modulo({ email: `p${i}@example.com`, consenso: "2" })],
+      ["/v1/eventi", { "installazioni-nuove": LIMITI.installazioniNuovePerGiorno }, (i) => JSON.stringify(lotto([{ evento: "sessione" }], { installazione: `nuova-${1000 + i}` }))],
+      ["/v1/eventi", { eventi: LIMITI.eventiTotaliPerGiorno }, () => JSON.stringify(lotto([{ evento: "sessione" }], { installazione: "vista-0001" }))],
+      ["/v1/volta", { volta: LIMITI.voltaTotaliPerGiorno }, () => JSON.stringify(volta)],
+      ["/v1/volta", { "volta-nuove": LIMITI.voltaNuovePerGiorno }, () => JSON.stringify(volta)],
+      ["/v1/persona", { persone: LIMITI.personePerGiorno }, (i) => JSON.stringify({ installazione: `nuova-${1000 + i}`, email: `p${i}@example.com`, consenso: 3 })],
+      ["/v1/segnalazioni", { "segnalazioni-sconosciute": LIMITI.segnalazioniSconosciutePerGiorno }, () => JSON.stringify(segnala)],
+      ["/v1/segnalazioni", { "segnala:nuova-0001": LIMITI.segnalazioniPerInstallazione }, () => JSON.stringify({ ...segnala, installazione: "nuova-0001" })],
+      ["/v1/feedback", { feedback: LIMITI.feedbackPerGiorno }, () => modulo({ testo: "ciao" })],
+    ];
+    const chiama = (f, percorso, corpo, i) => gestisci(new Request(`https://arturo.example${percorso}`, { method: "POST",
+      headers: { "cf-connecting-ip": `198.51.100.${i + 1}`, "x-arturo-codice": i.toString(16).padStart(32, "0") }, body: corpo(i) }), { ...f, adesso, token });
+    for (const [percorso, pieni, corpo] of prove) {
+      const nome = `${percorso} con ${Object.keys(pieni)[0]} pieno`;
+      const f = finti();
+      f.stato.eventi.push({ installazione: "vista-0001", ricevuto: "2026-10-12" });
+      for (const [k, v] of Object.entries(pieni)) f.stato.conteggi[`${g} ${k}`] = v;
+      const prima = JSON.stringify(f.stato);
+      for (let i = 0; i < 5; i++) assert.equal((await chiama(f, percorso, corpo, i)).status, 429, `V94 ${nome}: passa`);
+      assert.equal(JSON.stringify(f.stato), prima, `V94 ${nome}: una richiesta rifiutata scrive`);
+    }
+    // I contatori che non fermano niente smettono di salire, e la risposta resta buona.
+    for (const [percorso, chiave, tetto, corpo, stato] of [
+      ["/v1/eventi", "scartati", LIMITI.scartatiPerGiorno, () => JSON.stringify(lotto([{ evento: "ignoto" }])), 200],
+      ["/v1/eventi", "vecchi", LIMITI.scartatiPerGiorno, () => JSON.stringify(lotto([{ evento: "sessione", giorno: "2026-01-01" }])), 200],
+      ["/v1/volta", "volta-vecchi", LIMITI.voltaTotaliPerGiorno, () => JSON.stringify({ ...volta, giorno: "2026-01-01" }), 200],
+      ["/v1/sito", "sito:download", LIMITI.sitoPerGiorno, () => JSON.stringify({ tipo: "download", pagina: "/", sistema: "mac" }), 202]]) {
+      const f = finti();
+      assert.equal((await chiama(f, percorso, corpo, 0)).status, stato, `V94 ${percorso} rifiutata`);
+      assert.equal(f.stato.conteggi[`${g} ${chiave}`], 1, `V94 ${chiave} non si conta più`);
+      f.stato.conteggi[`${g} ${chiave}`] = tetto;
+      assert.equal((await chiama(f, percorso, corpo, 1)).status, stato, `V94 ${percorso} rifiutata a contatore pieno`);
+      assert.equal(f.stato.conteggi[`${g} ${chiave}`], tetto, `V94 ${chiave} sale senza un tetto`);
+    }
   },
   // L'elenco degli iscritti è solo per chi ha il token; i tetti per rete e per giorno fermano chi riempie l'elenco.
   async V76() {

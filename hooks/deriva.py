@@ -36,7 +36,7 @@ from radici import comando_arturo, radice_arturo, radice_orsa  # noqa: E402
 import fiducia  # noqa: E402
 
 MASSIMO = 50
-RADICI = ("agents", "bin", "commands", "docs", "firme", "hooks", "output-styles", "server", "shared", "skills",
+RADICI = ("agents", "bin", "commands", "docs", "firme", "hooks", "kit", "output-styles", "server", "shared", "skills",
           "tests", "tools", "workflows", ".github")
 # Solo il punto va protetto: il trattino fuori da [] non ha un senso speciale, e così la regex resta
 # uguale, lettera per lettera, a quelle di bin/telemetria.py e server/logica.js.

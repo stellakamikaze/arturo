@@ -9,6 +9,7 @@ Blocca operazioni distruttive GitHub prima dell'esecuzione.
   DELETE|PUT|PATCH, gh auth token|logout.
 - ask (conferma): pr merge, workflow run, run rerun (reversibili ma outward); il PUT che invita un
   collaboratore (_invito, segnalazione 113); issue, gist, codespace, label e project delete (4/12/2026);
+  run delete (25/12/2026);
   un testo pubblicato a nome della persona (23/12/2026): issue create, release create e upload, e pr create con -R
   verso un proprietario che non è quello di origin;
   gh api che scrive: mutazioni GraphQL, query GraphQL lette da file (effetto non
@@ -60,6 +61,8 @@ ASK = [
     (r'\bgh\s+pr\s+merge\b', "merge di una PR"),
     (r'\bgh\s+workflow\s+run\b', "avvio di un workflow CI"),
     (r'\bgh\s+run\s+rerun\b', "ri-esecuzione di un run CI"),
+    # 25/12/2026: GitHub non annulla nemmeno questa, e coi log se ne va la prova di cosa è successo.
+    (r'\bgh\s+run\s+delete\b', "eliminazione di un run CI con i suoi log"),
     # 21/11/2026 (#6259, rilievi S7 e S8 della revisione del 20/11).
     # Un alias nasconde il comando vero: `gh alias set x 'repo delete'` e poi `gh x` (vedi _con_alias).
     (r'\bgh\s+alias\s+(set|import)\b', "alias di gh, che nasconde il comando vero"),

@@ -71,20 +71,14 @@ export async function avvio($: EngineInterface, e: Evento<'session.start'>, next
   // Il nome completo lo dà il motore (mcp__<plugin>__ruota): vale per Arturo e per una copia rinominata.
   const { tool } = await $.tool.register({
     name: 'ruota',
+    // Entra in ogni sessione: qui sta solo quando chiamarlo. I casi li dice shared/fine-rotazione.md, che /fine --rotazione
+    // fa leggere subito prima (#7986).
     description:
-      'Rotazione della sessione a fine milestone (uno step del piano o un compito chiuso). Chiamalo DOPO ' +
-      '/fine --rotazione andato a buon fine, come ultima azione del turno. A fine turno /clear, poi ' +
-      '/inizio <progetto> -- --rotazione <compito>: il lavoro riparte da solo con il contesto pulito. ' +
-      "Il /fine --rotazione parte solo dopo l'avviso CONTEXT WARNING, che dice la soglia, o dalle 18: " +
-      'prima, a compito chiuso fai commit e todo e continua nello stesso contesto. ' +
-      "All'avviso, se c'è uno step tuo, ruota, anche se la persona ha scritto nel turno: una domanda che non " +
-      "lo ferma va nell'handoff e in fondo a compito. Se resta solo una domanda alla persona (una decisione, un " +
-      'invio, un pagamento, un accesso) non chiamarlo: salva con /fine --rotazione, chiudi con la domanda ' +
-      "nell'ultima riga, e ruota dopo la risposta. Una domanda scritta lo stesso dopo ruota non si perde: " +
-      'il mod la porta nella sessione nuova con --in-attesa. Non chiamarlo se non ci sono step. ' +
-      'In traccia scrivi cosa ha lasciato lo step appena chiuso (commit, task chiuso, file): vuota se non ' +
-      'ha trovato niente di nuovo. Dopo due giri di fila senza una traccia nuova, o oltre il tetto di giri ' +
-      'senza un messaggio della persona, il tool non ruota.',
+      'Rotazione della sessione a passo chiuso: a fine turno /clear, poi /inizio <progetto> -- --rotazione <compito>. ' +
+      'Chiamalo DOPO /fine --rotazione andato a buon fine, come ultima azione del turno, ' +
+      "anche se la persona ha scritto nel turno: quindi solo dopo l'avviso CONTEXT WARNING o dalle 18. Se resta solo una domanda alla persona non " +
+      "chiamarlo: chiudi con la domanda nell'ultima riga, e ruota dopo la risposta. Una domanda scritta dopo ruota " +
+      'passa alla sessione nuova con --in-attesa. Non chiamarlo se non ci sono step.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -92,12 +86,11 @@ export async function avvio($: EngineInterface, e: Evento<'session.start'>, next
         compito: {
           type: 'string',
           description:
-            'il prossimo step in una frase, poi "fatto quando" e la prova che la sessione nuova può rifare da sola, es. ' +
-            '"rileggere il capitolo tre, fatto quando ogni nota dell\'editor ha una risposta nel testo"',
+            'il prossimo step in una frase, poi "fatto quando" e la prova che la sessione nuova può rifare da sola',
         },
         traccia: {
           type: 'string',
-          description: 'cosa ha lasciato lo step appena chiuso, es. "commit abc1234, #6334 chiuso"; vuota se niente di nuovo',
+          description: 'cosa ha lasciato lo step appena chiuso (commit, task chiuso, file); vuota se niente di nuovo',
         },
       },
       required: ['progetto', 'compito', 'traccia'],

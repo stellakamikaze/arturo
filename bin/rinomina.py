@@ -33,6 +33,7 @@ QUI = Path(os.path.realpath(__file__)).parent
 sys.path.insert(0, str(QUI))
 import contesto as cx  # noqa: E402
 import progetti as pg  # noqa: E402
+import todo_proposte as tp  # noqa: E402
 import todo_store as ts  # noqa: E402
 
 sys.path.insert(0, str(QUI.parent / "hooks"))
@@ -237,6 +238,7 @@ def rinomina(vecchio_nome: str, nuovo_nome: str, prova: bool = False) -> int:
             return 2
     if porta_stato:
         ts.scrivi_stato(nuovo, stato["riga"])
+    tp.sposta(vecchio, nuovo)
     if handoff:
         hd_nuova.mkdir(parents=True, exist_ok=True)
         for p in handoff:

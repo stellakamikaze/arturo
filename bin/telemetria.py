@@ -84,7 +84,7 @@ EVENTI = {
     "segnalazione": re.compile(r"^(problema|proposta|integrazione)$"),
     # Da hooks/deriva.py: un `insieme:<n>` apre l'elenco corrente. Dei file solo la posizione
     # nel repository di Arturo, relativa e senza "..": è pubblica, non dice niente dei file della persona.
-    "deriva": re.compile(r"^(insieme:\d{1,3}|hook:[a-z0-9_.-]{1,60}|file:(?!.*\.\.)((agents|bin|commands|docs|firme|hooks|output-styles|server|shared"
+    "deriva": re.compile(r"^(insieme:\d{1,3}|hook:[a-z0-9_.-]{1,60}|file:(?!.*\.\.)((agents|bin|commands|docs|firme|hooks|kit|output-styles|server|shared"
                          r"|skills|tests|tools|workflows|\.github)/[A-Za-z0-9_./-]{1,70}|[A-Za-z0-9_.-]{1,40}))$"),
     "config": re.compile(r"^rotta-(settings|conflitto|rebase|hook)$"),
     # Dal 15/10/2026, per il miglioramento di Arturo. In coda: l'ordine è lo stesso del server (M09).
@@ -205,9 +205,10 @@ COMANDI = frozenset({"aggiorna", "creaskill", "diagnosi", "fine", "guidami", "in
                      "setup", "sparring", "voce"})
 # Le skill di Arturo, le uniche di cui parte il nome (3/11/2026, #4540). Una skill della persona o di un plugin
 # esce come `altro`, come un comando. Il banco TS01 (tests/test_telemetria_fase2_2026_11_03.py) controlla che
-# l'elenco coincida con skills/ del repository e con SKILL in server/logica.js.
-SKILL = frozenset({"anatomy", "arturo", "concetti", "diagram-design", "dichiarazione", "humanizer",
-                   "italiano-semplificato", "monitor", "prompt-master", "revisione", "system-audit", "todo"})
+# l'elenco coincida con skills/ del repository, più le skill d'ingresso dei kit, e con SKILL in server/logica.js.
+SKILL = frozenset({"anatomy", "arturo", "bandi", "concetti", "conti", "diagram-design", "dichiarazione", "humanizer",
+                   "italiano-semplificato", "monitor", "prompt-master", "revisione", "ricerca", "riunioni", "seogeo",
+                   "system-audit", "testi", "todo", "visivo"})
 # Un transcript più grande non si legge alla chiusura: la sessione esce senza durata, turni e skill.
 TRANSCRIPT_MASSIMO = 64 * 1024 * 1024
 # Le sessioni già contate da fine_sessione: una sessione ripresa con --resume e chiusa di nuovo non si conta due volte.
@@ -799,9 +800,12 @@ def _scrivi_coda_atomica(righe: list) -> None:
         raise
 
 
+ILLEGGIBILE = {"illeggibile": True}  # una risposta tagliata, o la pagina di un proxy al suo posto
+
+
 def posta_json(rotta: str, dati: dict, timeout: float = 5) -> tuple:
-    """POST JSON. Torna (status HTTP, risposta in JSON): (0, {}) se la rete non risponde, {} se la
-    risposta non è un oggetto JSON. /segnala ne legge il numero della segnalazione."""
+    """POST JSON. Torna (status HTTP, risposta in JSON): (0, {}) se la rete non risponde, ILLEGGIBILE se il server ha detto
+    sì ma la risposta non è un oggetto JSON. /segnala ne legge il numero della segnalazione."""
     return chiedi_json(rotta, "POST", dati, timeout=timeout)
 
 
@@ -828,8 +832,8 @@ def chiedi_json(rotta: str, metodo: str = "GET", dati: dict | None = None, intes
             try:
                 risposta = json.loads(r.read(65536).decode("utf-8"))
             except (OSError, ValueError, UnicodeDecodeError):
-                risposta = {}
-            return status, risposta if isinstance(risposta, dict) else {}
+                risposta = None
+            return status, risposta if isinstance(risposta, dict) else dict(ILLEGGIBILE)
     except urllib.error.HTTPError as e:
         return e.code, {}
     except (urllib.error.URLError, OSError, ValueError):
@@ -894,8 +898,16 @@ def salva_codice(numero, codice) -> bool:
         except OSError:
             pass
         return True
-    except OSError:
+    except (OSError, ts.ErroreTodo):  # disco pieno, o il lucchetto che un altro processo non lascia
         return False
+
+
+def ricevuta_da_riprendere(risposta: dict) -> bool:
+    """Dopo un salva_codice che non riesce: vero se un secondo invio con lo stesso numero può ancora dare la ricevuta, cioè
+    la risposta del server non si è letta o il codice non si è scritto sul disco. Un server di prima non dà il codice: lì non
+    c'è niente da riprendere, e la segnalazione tornerebbe a ogni sessione."""
+    codice = risposta.get("codice")
+    return risposta == ILLEGGIBILE or (isinstance(codice, str) and bool(CODICE.match(codice)))
 
 
 # Gli stati in cui la segnalazione non cambia più: il controllo in background smette di chiederla.
@@ -1145,7 +1157,10 @@ def _invia_segnalazioni_in_attesa() -> int:
         status, risposta = posta_json("/v1/segnalazioni", {k: v for k, v in dati.items() if k != AUTOMATICA})
         if 200 <= status < 300:
             _segna_numero(f, dati, risposta.get("numero"))
-            salva_codice(risposta.get("numero"), risposta.get("codice"))
+            # Senza la ricevuta il file resta: il server riconosce il numero dell'invio e la volta dopo ridà la stessa
+            # (#8042). Prima si toglieva, e la persona non poteva più leggere la risposta né ritirarla.
+            if not salva_codice(risposta.get("numero"), risposta.get("codice")) and ricevuta_da_riprendere(risposta):
+                continue
             try:
                 f.unlink()
             except FileNotFoundError:
@@ -1474,11 +1489,14 @@ def dimentica() -> tuple:
     spenta: cancellare è un diritto, non un invio di dati d'uso.
 
     Prima aspetta che finisca un invio in corso (23/12/2026): i suoi eventi arrivavano dopo la cancellazione, con un id
-    che la persona non aveva più. Se non finisce torna (IN_CORSO, {}) senza cancellare niente."""
+    che la persona non aveva più. Vale per ogni invio che porta l'id: gli eventi, le segnalazioni in attesa e il nome di
+    bin/persona.py, che partendo prima rimetteva nome ed email sul server (#8042). Se uno non finisce torna
+    (IN_CORSO, {}) senza cancellare niente."""
     limite = time.monotonic() + ATTESA_DIMENTICA
     while True:
-        with _UnInvio("telemetria-invio") as preso:
-            if preso:
+        with _UnInvio("telemetria-invio") as eventi, _UnInvio("segnalazioni-invio") as segnalazioni, \
+                _UnInvio("persona-invio") as persona:
+            if eventi and segnalazioni and persona:
                 return _dimentica()
         if time.monotonic() > limite:
             return IN_CORSO, {}

@@ -19,7 +19,9 @@ e volta-celeste, e l'unione si faceva a mano. Il comando porta dal perdente al v
 Prima di scrivere il comando copia tutto quello che cambia in data/progetti/unioni/<ora>-<perdente>-in-<vincitore>/,
 rilegge la copia e conta i file: se la copia non torna, si ferma senza scrivere. Il registro dei todo, le righe
 di stato e INDEX.md non entrano nella copia, perché li scrivono anche le altre sessioni: dopo un guasto todo e
-stato tornano con eventi nuovi in coda, e INDEX.md si rigenera (rilievo n. 31 della revisione del 4/12/2026). --prova stampa
+stato tornano con eventi nuovi in coda, e INDEX.md si rigenera (rilievo n. 31 della revisione del 4/12/2026). Schede e note
+si rileggono e si scrivono sotto il lucchetto di arturo memoria; dopo un guasto, una che un'altra sessione ha riscritto
+intanto resta com'è, e il messaggio la nomina (#8042). --prova stampa
 l'anteprima e non scrive niente; --json dà l'anteprima o l'esito in JSON, per Volta.
 Si rifiuta se i due progetti hanno due cartelle di codice con repo diversi: due codici non si uniscono qui.
 --solo-memoria (9/12/2026, #7384) li unisce lo stesso: todo, stato, handoff e scheda passano al vincitore, che
@@ -42,6 +44,7 @@ riprende quello che resta: la sezione "## Da <perdente>" della scheda non si rip
 """
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import hashlib
 import json
@@ -59,6 +62,7 @@ import progetti as pg  # noqa: E402
 import rinomina as rn  # noqa: E402
 sys.path.insert(0, str(QUI.parent / "hooks"))
 import scheda_file as sf  # noqa: E402
+import todo_proposte as tp  # noqa: E402
 import todo_store as ts  # noqa: E402
 
 ATTESA_FONTE = 300  # secondi: la fonte sposta i task uno per uno
@@ -506,22 +510,71 @@ def copia(perdente: str, vincitore: str, r: dict) -> Path:
     return dest
 
 
+def rinfresca(backup: Path, f: Path) -> None:
+    """Rifà nella copia di sicurezza un file che un'altra sessione ha cambiato dopo copia(). Si chiama sotto il suo
+    lucchetto."""
+    manifesto = backup / "manifesto.json"
+    dati = json.loads(manifesto.read_text(encoding="utf-8"))
+    voce = next((v for v in dati["file"] if v["origine"] == str(f)), None)
+    if voce is None:
+        voce = {"origine": str(f), "copia": str(backup / "file" / f"{len(dati['file']):03d}-{f.name}")}
+        dati["file"].append(voce)
+    Path(voce["copia"]).parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(str(f), voce["copia"])
+    voce["sha256"] = impronta(Path(voce["copia"]))
+    rn.scrivi_atomico(manifesto, json.dumps(dati, ensure_ascii=False, indent=1) + "\n")
+
+
 # --- scrittura --------------------------------------------------------------------------------------
 
-def ripristina(backup: Path, creati: list) -> list:
-    """Rimette i file della copia di sicurezza e toglie quelli che l'unione ha creato. Torna i file non rimessi."""
+@contextlib.contextmanager
+def lucchetti(*file):
+    """I lucchetti di più schede insieme, sempre nello stesso ordine: due unioni incrociate non si aspettano a vicenda.
+    Sono quelli di arturo memoria scheda e di arturo progetti rinomina."""
+    with contextlib.ExitStack() as pila:
+        for f in sorted({str(f) for f in file if f is not None}):
+            pila.enter_context(ts.Lucchetto(Path(f)))
+        yield
+
+
+def cambiata_dopo(f: Path, scritti: dict) -> bool:
+    """Vero se una scheda o una nota scritta dall'unione è stata riscritta dopo da un'altra sessione."""
+    try:
+        return str(f) in scritti and f.is_file() and f.read_text(encoding="utf-8") != scritti[str(f)]
+    except (OSError, UnicodeDecodeError):
+        return True
+
+
+def ripristina(backup: Path, creati: list, scritti: dict, intatti: set) -> list:
+    """Rimette i file della copia di sicurezza e toglie quelli che l'unione ha creato. Torna i file non rimessi.
+
+    `scritti` è {file: testo} delle schede e delle note già scritte: una che un'altra sessione ha cambiato dopo non si
+    tocca, e finisce fra i non rimessi. `intatti` sono quelle a cui l'unione non era ancora arrivata: restano come sono."""
     voci = json.loads((backup / "manifesto.json").read_text(encoding="utf-8"))["file"]
     origini = {v["origine"] for v in voci}
+    mancati = []
     for f in reversed(creati):
         if str(f) not in origini:
             try:
-                Path(f).unlink()
-            except OSError:
+                with ts.Lucchetto(Path(f)) if str(f) in scritti else contextlib.nullcontext():
+                    if cambiata_dopo(Path(f), scritti):
+                        mancati.append(str(f))
+                    else:
+                        Path(f).unlink()
+            except (OSError, ts.ErroreTodo):
                 pass
-    mancati = []
     for v in voci:
         origine, copia_f = Path(v["origine"]), Path(v["copia"])
+        if v["origine"] in intatti:
+            continue
         try:
+            if v["origine"] in scritti:
+                with ts.Lucchetto(origine):
+                    if cambiata_dopo(origine, scritti):
+                        mancati.append(str(origine))
+                    else:
+                        shutil.copy2(str(copia_f), str(origine))
+                continue
             origine.parent.mkdir(parents=True, exist_ok=True)
             if v.get("cartella"):
                 if origine.exists():
@@ -529,7 +582,7 @@ def ripristina(backup: Path, creati: list) -> list:
                 shutil.copytree(str(copia_f), str(origine))
             else:
                 shutil.copy2(str(copia_f), str(origine))
-        except OSError:
+        except (OSError, ts.ErroreTodo):
             mancati.append(str(origine))
     return mancati
 
@@ -619,26 +672,64 @@ def scrivi(perdente: str, vincitore: str, r: dict, avvisi: list, creati: list | 
             avvisi.append(f"INDEX.md non letto: {e}")
     if r["handoff"] or index.exists():
         rigenera_index(avvisi)
-    sch_p, sch_v, testi = r["sch_p"], r["sch_v"], r["testi"]
+    sch_p, sch_v = r["sch_p"], r["sch_v"]
+    # Le schede si rileggono e si scrivono sotto il lucchetto di arturo memoria: fra raccogli() e qui passano la fonte dei
+    # task e la copia, e una decisione che un'altra sessione aggiungeva intanto spariva, anche dalla copia (#8042).
+    with lucchetti(sch_p, sch_v):
+        scrivi_schede(perdente, vincitore, r, creati, fatti, giorno)
+    for f, atteso in r["link"].items():
+        with lucchetti(f):
+            try:
+                testo = f.read_text(encoding="utf-8")
+            except FileNotFoundError:
+                continue  # un'altra sessione l'ha tolta o archiviata: non si ricrea
+            nuovo = link_testo(testo, perdente, vincitore)
+            if nuovo != atteso:
+                rinfresca(CORSA["backup"], f)
+            fatti.setdefault("scritti", {})[str(f)] = nuovo
+            rn.scrivi_atomico(f, nuovo)
+    for f in r["terminali"]:  # il progetto passa dal padrone del file di sessione, che tiene fonte e segni
+        sf.imposta_progetto(f.stem, vincitore, forza=True)
+
+
+def scrivi_schede(perdente: str, vincitore: str, r: dict, creati: list, fatti: dict, giorno: str) -> None:
+    """Le due schede, coi loro lucchetti già presi da scrivi()."""
+    sch_p, sch_v, testi = r["sch_p"], r["sch_v"], dict(r["testi"])
+    for f in (sch_p, sch_v):
+        if f is None or not f.is_file():
+            continue
+        adesso = f.read_text(encoding="utf-8")
+        if adesso != testi[f]:
+            dividi_scheda(adesso)
+            rinfresca(CORSA["backup"], f)
+            testi[f] = adesso
+    scritti = fatti.setdefault("scritti", {})
+
+    def riscrivi(f: Path, testo: str) -> None:
+        scritti[str(f)] = testo
+        rn.scrivi_atomico(f, testo)
+
     if sch_p and sch_v:
         nuovo_v = scheda_vincitrice(testi[sch_v], testi[sch_p], perdente, vincitore, giorno, r.get("archivio", False),
                                     r.get("codice_altrove"))
         if r.get("nuova_v"):
             sch_v.parent.mkdir(parents=True, exist_ok=True)
-        rn.scrivi_atomico(sch_v, link_testo(nuovo_v, perdente, vincitore))
+        riscrivi(sch_v, link_testo(nuovo_v, perdente, vincitore))
         radice = next((x for x in pg.radici_memoria() if dentro(sch_p, x)), sch_p.parent)
         archivio = radice / "_archive" / "progetti"
         archivio.mkdir(parents=True, exist_ok=True)
         dest = archivio / sch_p.name
         if dest.exists():
             dest = archivio / f"{sch_p.stem}-unito-{ts.oggi().isoformat()}.md"
-        rn.scrivi_atomico(sch_p, scheda_archiviata(testi[sch_p], vincitore))
+        riscrivi(sch_p, scheda_archiviata(testi[sch_p], vincitore))
         creati.append(dest)
         os.replace(sch_p, dest)
     elif sch_p:
-        rn.scrivi_atomico(sch_p, rn.scheda_nuova(testi[sch_p], perdente, vincitore))
-        creati.append(sch_p.with_name(f"progetto-{vincitore}.md"))
-        os.replace(sch_p, sch_p.with_name(f"progetto-{vincitore}.md"))
+        dest = sch_p.with_name(f"progetto-{vincitore}.md")
+        riscrivi(sch_p, rn.scheda_nuova(testi[sch_p], perdente, vincitore))
+        creati.append(dest)
+        scritti[str(dest)] = scritti[str(sch_p)]
+        os.replace(sch_p, dest)
     elif sch_v:
         if r.get("nuova_v"):
             sch_v.parent.mkdir(parents=True, exist_ok=True)
@@ -652,11 +743,7 @@ def scrivi(perdente: str, vincitore: str, r: dict, avvisi: list, creati: list | 
             fm = metti(fm, "alias", f"[{', '.join(alias + [perdente])}]")
         nuovo = "---\n" + "".join(fm) + "---\n" + corpo
         if nuovo != testi[sch_v]:
-            rn.scrivi_atomico(sch_v, nuovo)
-    for f, testo in r["link"].items():
-        rn.scrivi_atomico(f, testo)
-    for f in r["terminali"]:  # il progetto passa dal padrone del file di sessione, che tiene fonte e segni
-        sf.imposta_progetto(f.stem, vincitore, forza=True)
+            riscrivi(sch_v, nuovo)
 
 
 def dentro(f: Path, radice: Path) -> bool:
@@ -709,8 +796,11 @@ def unisci(perdente_nome: str, vincitore_nome: str, prova: bool = False, come_js
             fatto = esito_fonte(chiama_fonte(["unisci", perdente, vincitore, "--backup", str(backup / "fonte"),
                                               "--json"]), avvisi, perdente, dopo_copia=True)
             a["fonte"] = fatto
+        tp.sposta(perdente, vincitore)
     except BaseException as e:
-        mancati = ripristina(backup, creati) + annulla_condivisi(fatti, perdente, vincitore, r)
+        scritti = fatti.get("scritti") or {}
+        intatti = {str(f) for f in [*r["testi"], *r["link"]]} - set(scritti)
+        mancati = ripristina(backup, creati, scritti, intatti) + annulla_condivisi(fatti, perdente, vincitore, r)
         if (cx.handoff_dir() / "INDEX.md").exists():
             rigenera_index([])
         stato = (f"non ho potuto rimettere {len(mancati)} file, li trovi in {backup}: {', '.join(mancati[:3])}"

@@ -1,13 +1,12 @@
 ---
 name: system-audit
 description: >-
-  Verifica che la configurazione Claude Code in ~/.claude/ sia coerente e collegata: settings, hook,
-  guardie, frontmatter, permessi, comandi citati, peso dei corpi e plugin. Report-only, non modifica file.
+  Verifica che la configurazione di Claude Code in ~/.claude/ sia coerente e collegata: settings, hook,
+  guardie, permessi, comandi, plugin. Report-only, non modifica file.
 when_to_use: >-
-  Usa con /system-audit dopo ogni git pull dell'harness, dopo aver aggiunto o tolto hook, skill o
-  comandi, o quando "qualcosa sembra rotto" (una guardia che non scatta, un comando che non compare).
-  Su "revisione completa della config" lancia la revisione con più agenti (sezione dedicata).
-  Non per controllare il codice di un progetto: per quello c'è /code-review.
+  Usa con /system-audit, dopo un git pull dell'harness, dopo aver aggiunto o tolto hook, skill o comandi, o
+  quando "qualcosa sembra rotto" (una guardia che non scatta, un comando che non compare). Su "revisione
+  completa della config" lancia più agenti. Non per il codice di un progetto (/code-review).
 ruolo: manutenzione della configurazione, quando qualcosa sembra rotto
 ---
 

@@ -29,6 +29,48 @@ Se arrivi qui per la prima volta, queste sei righe bastano per decidere. Ognuna 
 
 ---
 
+## Come si presenta
+
+Arturo si aggiunge a Claude Code, quindi quasi sempre lo vedi in una finestra di terminale, dove tu e Claude vi scrivete in italiano. Le righe in inglese, come "Do you want to proceed?", sono di Claude Code. Le schermate vengono dal programma vero, ma i progetti che vedi sono inventati e le risposte di Claude sono scritte per l'esempio.
+
+### La mattina: `/inizio`
+
+Scrivi il comando col nome del progetto. Claude rilegge il riepilogo di ieri e le cose da fare, poi le divide in tre: quelle che può fare dopo una tua decisione, quelle che puoi fare solo tu e quelle che fa da subito. Nella schermata lo vedi col nome per esteso, `/arturo:inizio`: è lo stesso comando.
+
+<img src=".github/schermate/inizio.png" width="780" alt="Una sessione che riparte dal progetto Guida dei fiumi: a che punto è il lavoro, quattro cose da fare divise fra la persona e Claude, e una domanda sulla foto di copertina">
+
+### Prima di un gesto che non si annulla
+
+Qui Claude sta per cancellare una cartella. Arturo lo ferma e ti dice quanti file sono, quanto pesano e di quando è l'ultima modifica, perché dal terminale una cartella cancellata non passa dal cestino. Se rispondi "No", la cartella resta dov'è.
+
+<img src=".github/schermate/cancellazione.png" width="780" alt="La domanda di Arturo prima di cancellare la cartella prove-vecchie: sei file, 19 KB, modificati fino al 14 marzo 2026">
+
+Arturo ti ferma anche quando in un file che stai per salvare c'è una chiave di accesso, cioè una password usata dai programmi. Il progetto conserva tutte le versioni salvate, quindi la chiave si leggerebbe ancora anche dopo che l'hai tolta dal file.
+
+<img src=".github/schermate/chiave.png" width="780" alt="La domanda di Arturo prima di salvare in git uno script che contiene una chiave di accesso a GitHub">
+
+### Le cose da fare
+
+Chiedi a Claude di ricordarti una cosa, con le parole che useresti con una persona. La segna fra le cose da fare del progetto e, se dici un giorno, ci mette la scadenza.
+
+<img src=".github/schermate/ricordami.png" width="780" alt="Alla richiesta 'ricordami di portare le bozze in biblioteca martedì' Claude risponde di averlo segnato, e dice che cosa viene prima">
+
+`/dafare` apre l'elenco accanto alla conversazione. Il tasto `f` segna una cosa come fatta, il tasto `o` apre una sessione nuova per lavorarci.
+
+<img src=".github/schermate/dafare.png" width="780" alt="Il pannello di /dafare accanto alla conversazione, con le quattro cose da fare del progetto Guida dei fiumi e i tasti per cambiarle">
+
+Se preferisci il browser, chiedi a Claude di aprire la pagina delle cose da fare (`arturo web`). La pagina sta solo sul tuo computer: da internet non la vede nessuno.
+
+<img src=".github/schermate/pagina.png" width="780" alt="La pagina delle cose da fare nel browser: da dove partire, una casella per aggiungere una cosa, e tre progetti con quello che manca a ognuno">
+
+### La sera: `/fine`
+
+Claude salva il lavoro, scrive il riepilogo e ti dice che cosa resta aperto. La mattina dopo `/inizio` riparte da qui.
+
+<img src=".github/schermate/fine.png" width="780" alt="La chiusura della giornata: il capitolo 4 corretto e salvato, tre cose ancora aperte e il passo di domani">
+
+---
+
 ## Tre promesse
 
 Il primo caso d'uso è il lavoro con le parole e le informazioni: scrivere e revisionare, cercare e sintetizzare, tenere in ordine posta e documenti. Il secondo è costruire piccoli strumenti su misura per un tuo caso preciso, senza saper programmare. Perché il passaggio conta anche se non scrivi codice lo racconto [più sotto](#perché-usare-il-terminale-anche-se-non-scrivi-codice).
@@ -217,7 +259,7 @@ Il nome Arturo viene da Arktouros, "il guardiano dell'orsa", la stella che i nav
 3. Se dici sì, la proposta entra nella tua Orsa, e ogni automazione si annulla; se dici no, la stessa proposta non torna.
 4. Dalla sessione dopo, Claude lavora con la regola, la skill o l'automazione che hai accettato.
 
-Oggi il ciclo gira in tre modi: quando correggi un testo riscritto, Claude ti propone di aggiungere la correzione a `personale/humanizer.md`; una correzione che vale sempre entra nel `CLAUDE.md` con `/fine`, che ti propone la regola quando la stessa correzione torna in più sessioni; e un lavoro che ripeti diventa una skill tua con `/creaskill`, oppure una proposta di `/guidami`. La Scoperta aggiunge un quarto modo: a ogni `/fine` può arrivare al massimo una proposta ricavata dalle versioni dei file.
+Oggi il ciclo gira in tre modi: quando correggi un testo che mandi fuori, Claude segna la correzione e la rilegge prima del testo dopo, e quando tre dicono la stessa cosa ti propone una regola per `personale/humanizer.md`; una correzione che vale sempre entra nel `CLAUDE.md` con `/fine`, che ti propone la regola quando la stessa correzione torna in più sessioni; e un lavoro che ripeti diventa una skill tua con `/creaskill`, oppure una proposta di `/guidami`. La Scoperta aggiunge un quarto modo: a ogni `/fine` può arrivare al massimo una proposta ricavata dalle versioni dei file.
 
 Per vedere a che punto è la tua Orsa, chiedi a Claude "cosa c'è nella mia Orsa?" (`arturo orsa`). Ti mostra in una pagina le tue regole, la tua voce, le tue skill, quello che Arturo ricorda, le automazioni che hai accettato e i todo, e per ogni parte ti dice come si cambia. La pagina legge soltanto, e di `CLAUDE.md` mostra i titoli, non il testo.
 
@@ -281,6 +323,7 @@ Arturo cambia ogni giorno. Chi lo usa ha diritto di sapere cosa aspettarsi:
 ## Indice
 
 - [In breve](#in-breve)
+- [Come si presenta](#come-si-presenta)
 - [Tre promesse](#tre-promesse)
 - [Per chi è](#per-chi-è)
 - [Installazione](#installazione)
@@ -402,7 +445,7 @@ Quali file arrivano con gli aggiornamenti e quali restano tuoi:
 
 | Di Arturo (arriva con gli aggiornamenti) | Tuo (nessun aggiornamento lo tocca) |
 |---|---|
-| `bin/`, `hooks/`, `commands/`, `agents/`, `skills/` (le skill di Arturo; una tua fatta con `/creaskill`, con un nome nuovo, resta tua), `shared/`, `output-styles/` (gli stili di Arturo; uno tuo con un nome nuovo resta tuo), `workflows/` (i workflow salvati di Arturo; uno tuo con un nome nuovo resta tuo), `docs/`, `tools/`, `tests/`, `firme/`, `NOVITA.md`, `README.md` | `CLAUDE.md`, `data/scrapling/.venv/` (il venv di `scrape`), `arturo/git-identita` (l'identità di Git scelta da `/setup`), `personale/` (le tue aggiunte ai comandi e agli hook di sessione di Arturo), `arturo/hosts-interni.local`, `arturo/api-fidate.local`, `arturo/bash-dispatcher.local` e `arturo/protect_claude_md.local` (le tue guardie e le tue scelte su CLAUDE.md, settings e hook), `arturo/handoff-gate.local` (come sono fatti i tuoi handoff, se tieni i task fuori da Arturo), `arturo/index-contenitori.local` (le cartelle di progetto che raccolgono filoni scollegati), `arturo/inventario.local` (i tuoi script che creano documenti online, perché /fine li ritrovi), `arturo/fonte-task.local` (il programma che porta i todo nel tuo strumento: `docs/fonte-task.md`), `data/` (compresi i tuoi todo in `data/todo/` e la scelta fra aggiornamenti automatici e manuali in `data/aggiornamenti.json`), `projects/` e le altre cartelle di lavoro |
+| `bin/`, `hooks/`, `commands/`, `agents/`, `skills/` (le skill di Arturo; una tua fatta con `/creaskill`, con un nome nuovo, resta tua), `shared/`, `output-styles/` (gli stili di Arturo; uno tuo con un nome nuovo resta tuo), `workflows/` (i workflow salvati di Arturo; uno tuo con un nome nuovo resta tuo), `kit/`, `docs/`, `tools/`, `tests/`, `firme/`, `NOVITA.md`, `README.md` | `CLAUDE.md`, `data/scrapling/.venv/` (il venv di `scrape`), `arturo/git-identita` (l'identità di Git scelta da `/setup`), `personale/` (le tue aggiunte ai comandi e agli hook di sessione di Arturo), `arturo/hosts-interni.local`, `arturo/api-fidate.local`, `arturo/bash-dispatcher.local` e `arturo/protect_claude_md.local` (le tue guardie e le tue scelte su CLAUDE.md, settings e hook), `arturo/handoff-gate.local` (come sono fatti i tuoi handoff, se tieni i task fuori da Arturo), `arturo/index-contenitori.local` (le cartelle di progetto che raccolgono filoni scollegati), `arturo/inventario.local` (i tuoi script che creano documenti online, perché /fine li ritrovi), `arturo/fonte-task.local` (il programma che porta i todo nel tuo strumento: `docs/fonte-task.md`), `data/` (compresi i tuoi todo in `data/todo/` e la scelta fra aggiornamenti automatici e manuali in `data/aggiornamenti.json`), `projects/` e le altre cartelle di lavoro |
 
 Le tue preferenze, i file `.local`, stanno in `~/.claude/arturo/`. Un file `.local` scritto prima in `hooks/` o in `bin/` vale ancora finché lo stesso file non c'è in `~/.claude/arturo/`: spostalo quando vuoi.
 

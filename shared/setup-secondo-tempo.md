@@ -71,7 +71,11 @@ ls -la ~/.claude/CLAUDE.md 2>/dev/null && echo "ESISTE già" || echo "non esiste
 - **Senza ritratto**, fai la breve intervista di `~/.claude/shared/setup-claude-md.md`, poi la stessa bozza.
 - Se il `CLAUDE.md` esiste già, proponi solo le aggiunte, come diff.
 
-Scrivi `~/.claude/CLAUDE.md` solo dopo "ok". La cartella dei progetti e il nome per Git vengono dal primo tempo:
+Scrivi `~/.claude/CLAUDE.md` solo dopo "ok", in una modifica sola e mai dalla shell: Write se il file non c'è; se c'è, un
+Edit solo, che va dalla prima all'ultima riga da cambiare. Ogni modifica apre una finestra di conferma: di' prima alla
+persona che ne vedrà una, con lo stesso testo appena approvato.
+
+La cartella dei progetti e il nome per Git vengono dal primo tempo:
 se il ritratto indica un'altra cartella, proponila coi passi della FASE 3 di `/setup`. Se la persona rifiuta la bozza o
 salta la FASE 5 e la cartella o il nome per Git mancano ancora, chiedili a parte, ognuno col suo sì, e impostali.
 
@@ -157,46 +161,32 @@ bash ~/.claude/tools/scrapling/setup.sh --controlla
 
 ---
 
-## FASE 8c — Impeccable e Hallmark, per chi fa siti e pagine (opzionale)
+## FASE 8c — Il kit visivo, per chi fa pagine, schemi e immagini (opzionale)
 
 Fase da bozza.
 
-Chiedi: "Ti capita di fare siti, pagine o piccole app? Esiste una skill di design delle interfacce,
-Impeccable, di Paul Bakaus: con lei Claude lavora come un direttore di design e controlla da solo i
-difetti tipici. Arturo non la copia: la installo dall'autore, così ricevi le sue versioni nuove. Al
-primo uso scarica un suo programma di controllo. La installo?"
+Lancia `python3 ~/.claude/bin/arturo kit mostra visivo`: dice cosa arriva, di chi è, cosa esce dal computer e cosa manca
+qui. Se risponde che è già installato, dillo e vai avanti. Poi chiedi: "Ti capita di fare siti, pagine, schemi o figure?
+C'è un kit: skill di design scelte e controllate, più una guida che ti porta dalla richiesta al risultato aperto. Lo
+installo?" Nella domanda di' in due righe cosa esce dal computer, con le parole del comando.
 
-Controlla prima se c'è già:
-
-```bash
-[ -f ~/.claude/skills/impeccable/SKILL.md ] && echo "impeccable già installata" || echo "impeccable non installata"
-```
-
-- Se è già installata, dillo e vai avanti.
-- Solo dopo il sì dell'utente, installala per tutti i progetti. I due flag saltano le domande
-  dell'installatore, che qui resterebbero senza risposta:
-
-  ```bash
-  npx --yes impeccable@4.8.0 install --providers=claude --scope=global
-  ```
-
-  Poi spiega: "È installata. Riapri Claude Code, e in un progetto scrivi `/impeccable init`: ti fa
-  qualche domanda sul progetto e la ricorda in `PRODUCT.md`." Dettagli e aggiornamento:
-  `~/.claude/docs/impeccable.md`.
-- Se l'utente dice no, o non fa interfacce, salta tutta la fase: si installa anche più tardi con
-  lo stesso comando.
-
-Se Impeccable c'è, proponi anche Hallmark, di Together AI, per le pagine nuove da zero (landing,
-sito vetrina): Impeccable guida e rifinisce, Hallmark costruisce. Controlla se c'è già:
-
-```bash
-[ -f ~/.claude/skills/hallmark/SKILL.md ] && echo "hallmark già installata" || echo "hallmark non installata"
-```
-
-- Solo dopo il sì installala, senza il suo hook di lint:
-  `npx --yes skills add nutlope/hallmark -g -a claude-code --copy -y`.
-- Con tutte e due installate, proponi la riga di "La regola per il tuo CLAUDE.md" in
-  `~/.claude/docs/hallmark.md`. Scrivila in fondo a `~/.claude/CLAUDE.md` solo dopo il sì: il file è dell'utente.
+- Solo dopo il sì: `python3 ~/.claude/bin/arturo kit installa visivo`. Dura meno di un minuto. Se una skill con lo stesso
+  nome c'era già resta quella della persona, e il comando lo dice.
+- Poi spiega: "È installato. Riapri Claude Code e chiedi quello che ti serve, per esempio: mi serve una pagina per la festa
+  del condominio. Oppure scrivi `/visivo`." Dettagli: `~/.claude/docs/kit.md`.
+- Con un no, o se la persona non fa cose da guardare, salta la fase: più tardi basta scrivere "installa il kit visivo".
+- Se la persona scrive per lavoro (email, post, articoli, proposte), nella stessa domanda nomina anche il kit testi: non
+  scarica niente e usa la sua voce. Solo dopo il sì: `python3 ~/.claude/bin/arturo kit installa testi`.
+- Se la persona studia, insegna o deve informarsi per lavoro, nomina allo stesso modo il kit ricerca, che controlla le fonti
+  da solo: `python3 ~/.claude/bin/arturo kit installa ricerca`.
+- Se la persona ha un sito, un negozio o lavora sui siti degli altri, nomina il kit SEO e GEO, che dice perché un sito non si
+  trova su Google: `python3 ~/.claude/bin/arturo kit installa seogeo`.
+- Se la persona cerca contributi o partecipa a gare, per sé, per un'associazione o per un'impresa, nomina il kit bandi, che
+  controlla la domanda prima dell'invio: `python3 ~/.claude/bin/arturo kit installa bandi`.
+- Se la persona fa molte riunioni, o tiene i verbali di un'associazione o di un condominio, nomina il kit riunioni, che dalla
+  trascrizione ricava decisioni e cose da fare: `python3 ~/.claude/bin/arturo kit installa riunioni`.
+- Se la persona tiene i soldi di un progetto, di un evento o di un'associazione, nomina il kit conti, che confronta le spese col
+  budget e con le fatture: `python3 ~/.claude/bin/arturo kit installa conti`.
 
 ---
 
