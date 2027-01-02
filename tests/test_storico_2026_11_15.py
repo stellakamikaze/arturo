@@ -273,7 +273,7 @@ def test_st13(b: Banco) -> None:
                                     "conversations-001.json": json.dumps(chat[4:]).encode("utf-8")})
     righe = [dict(v, header="App Gemini", title=v["title"].replace("Prompted ", "Prompt inserito: "))
              for v in json.loads(_gemini())]
-    _zip(b.export / "takeout.zip", {"Takeout/La mia attività/App Gemini/LaMiaAttività.json":
+    _zip(b.export / "takeout.zip", {"Takeout/Le mie attività/App Gemini/LeMieAttività.json":
                                     json.dumps(righe).encode("utf-8")})
     r = b.leggi()
     assert "STORICO: 4 lavori, 10 conversazioni" in r.stdout, \
