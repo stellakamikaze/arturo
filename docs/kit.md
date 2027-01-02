@@ -11,7 +11,7 @@ serve una pagina per la festa del condominio", "fammi uno schema di come funzion
 
 | Pezzo | A cosa serve | Autore | Licenza |
 |---|---|---|---|
-| `/visivo` | capisce cosa ti serve, fa poche domande e segue uno di quattro percorsi: pagina nuova, pagina da sistemare, schema o figura, immagine | Arturo | MIT |
+| `/visivo` | capisce cosa ti serve, fa poche domande e segue uno di cinque percorsi: pagina nuova, pagina da sistemare, cruscotto, schema o figura, immagine | Arturo | MIT |
 | [Impeccable](https://github.com/pbakaus/impeccable) | guida, rifinisce e controlla una pagina ([`impeccable.md`](impeccable.md)) | Paul Bakaus | Apache-2.0 |
 | [Hallmark](https://github.com/Nutlope/hallmark) | costruisce le pagine nuove ([`hallmark.md`](hallmark.md)) | Together AI | MIT |
 | [Unslop](https://github.com/heydamir/unslop) | toglie a una pagina l'aspetto generato | Damir Sokolovsky | CC BY 4.0 |

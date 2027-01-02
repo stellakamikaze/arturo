@@ -19,6 +19,7 @@ Ogni voce ha uno stato:
 |---|---|---|
 | Una pagina nuova da convincere o da mostrare | Impeccable, poi Hallmark la costruisce | Spunti dai siti premiati |
 | Rifinire o controllare un'interfaccia che c'è già | Impeccable | Unslop, se sembra generata |
+| Un cruscotto: numeri che si riaprono e si confrontano | Impeccable, col percorso `cruscotto.md` del kit visivo | Hallmark, `data-viz.md`, per la forma dei grafici |
 | Uno schema: flusso, architettura, linea del tempo, mappa | `diagram-design` | svgdiagram, per una forma che manca |
 | Una figura che mostra un sistema come un oggetto | `anatomy` | |
 | Un grafico con dati veri, fermo | `diagram-design` | |
@@ -44,6 +45,12 @@ Con il kit visivo installato le segue la skill `visivo`, che fa anche le domande
 2. L'audit dei segni di Unslop, poi le sue passate.
 3. `impeccable audit` sulla pagina costruita, non sui sorgenti.
 
+### Cruscotto
+1. I dati veri, poi quattro risposte: chi lo apre, cosa capisce in tre secondi, quale pezzo glielo dice, cosa resta fuori.
+2. Il pezzo principale viene dal lavoro di chi lo apre, e prende lo spazio più grande.
+3. Impeccable costruisce; la forma dei grafici viene da `data-viz.md` di Hallmark.
+4. I totali si rifanno dai dati con uno script, poi la Parte A e la Parte B di `regole-interfaccia.md`.
+
 ### Diagramma in un documento o in una slide
 1. Scrivi in una frase cosa deve capire chi guarda. Se la frase ne contiene due, i diagrammi sono due.
 2. Scegli la forma dal contenuto: passi, tempo, gerarchia, confronto, parti di un sistema, numeri.
@@ -66,6 +73,7 @@ Con il kit visivo installato le segue la skill `visivo`, che fa anche le domande
 | [Hallmark](https://github.com/nutlope/hallmark) | costruisce pagine nuove da un catalogo di temi | kit | MIT |
 | [Unslop](https://github.com/heydamir/unslop) | toglie l'aspetto generato a uno schermo esistente | kit | CC BY 4.0, con credito |
 | [Taste Skill](https://github.com/Leonxlnx/taste-skill) | prova una pagina a cinque larghezze e ne usa i pulsanti, propone disposizioni: solo per questi due lavori | kit | MIT |
+| [Joy Dashboards](https://github.com/masudurui/joy-dashboards-skill) | uno script che misura il contrasto dai pixel su foto, sfumature e grafici, e percorre la pagina col tasto Tab. Lo stile della skill non si usa: le regole utili sono già in `regole-interfaccia.md`. Scarica da npm Playwright e axe-core | da provare | MIT |
 | [Dembrandt](https://github.com/dembrandt/dembrandt) | ricava colori, caratteri e spazi da un sito pubblico | repertorio | MIT |
 | [shadcn/ui](https://github.com/shadcn-ui/ui) | componenti da copiare, per React e Tailwind | repertorio | MIT |
 | [Tailark](https://github.com/tailark/blocks) | blocchi per pagine di presentazione, sopra shadcn/ui | repertorio | MIT |

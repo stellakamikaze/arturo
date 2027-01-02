@@ -1,6 +1,6 @@
 ---
 name: visivo
-description: Primo strumento da usare, prima di ls, find, Glob, Read e WebSearch, quando la persona vuole qualcosa che si guarda. Una pagina o un sito nuovo ("mi serve una pagina per…", "fammi un sito"), una pagina che c'è già e si legge male, non va dal telefono o ha un brutto aspetto ("questa pagina è brutta", "si legge male, sistemala", "sembra fatta dall'IA"), uno schema, un grafico o una figura ("fammi uno schema di come funziona…"), un disegno o un'immagine ("un'immagine per…"). Sceglie il flusso, fa poche domande, mostra bozze vere e apre il risultato finito. Che cosa leggere, e in che ordine, lo dice la guida. NON per presentazioni e documenti impaginati, NON per una modifica puntuale di cui la persona ha già detto tutto ("fai il titolo blu").
+description: Primo strumento da usare, prima di ls, find, Glob, Read e WebSearch, quando la persona vuole qualcosa che si guarda. Una pagina o un sito nuovo ("mi serve una pagina per…", "fammi un sito"), una pagina che c'è già e si legge male, non va dal telefono o ha un brutto aspetto ("questa pagina è brutta", "si legge male, sistemala", "sembra fatta dall'IA"), un cruscotto coi suoi numeri ("vorrei vedere le vendite mese per mese"), uno schema, un grafico o una figura ("fammi uno schema di come funziona…"), un disegno o un'immagine ("un'immagine per…"). Sceglie il flusso, fa poche domande, mostra bozze vere e apre il risultato finito. Che cosa leggere, e in che ordine, lo dice la guida. NON per presentazioni e documenti impaginati, NON per una modifica puntuale di cui la persona ha già detto tutto ("fai il titolo blu").
 argument-hint: "[cosa ti serve]"
 ---
 
@@ -16,6 +16,7 @@ kit: tu scegli il flusso, le metti in fila e traduci. Le skill stanno accanto a 
 |---|---|
 | una pagina o un sito che non c'è ancora | `flussi/pagina-nuova.md` |
 | migliorare una pagina che c'è, o toglierle l'aspetto generato | `flussi/pagina-esistente.md` |
+| un cruscotto: una pagina di numeri che riaprirà per controllare, confrontare o decidere | `flussi/cruscotto.md` |
 | uno schema, un grafico, una figura che spiega come funziona una cosa | `flussi/schema.md` |
 | un'immagine: illustrazione, poster, foto inventata | `flussi/immagine.md` |
 
