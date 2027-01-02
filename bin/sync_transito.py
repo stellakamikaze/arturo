@@ -43,6 +43,13 @@ altro giro tiene il lucchetto oltre l'attesa, niente commit · 9 push rifiutato 
 commit restano locali, anche per un push andato in timeout. Un remote che non risponde a ls-remote o a fetch
 esce 0: passa da solo.
 
+La copia privata (27/12/2026, #6982): dove <config> non è un repository, cioè per chi ha Arturo come plugin, lo stesso
+.git-sync è un salvataggio a senso unico su un repository privato della persona. Lo accende `arturo copia`
+(bin/copia.py), mai --migra. Cambia questo: passano anche i todo (data/todo); origin è quello di .git-sync, e nessun
+git parte dalla config, perché risponderebbe il repository di una cartella sopra; la visibilità si chiede prima di ogni
+invio, e senza risposta non parte niente; un repository non più privato esce 9; niente fetch né rebase, quindi da GitHub
+non torna nessun file; un file oltre i 95 MB resta fuori, perché GitHub rifiuterebbe tutto l'invio.
+
 Variabili per i banchi: SYNC_TRANSITO_CLAUDE (la radice), SYNC_TRANSITO_MINUTO (secondi fra due push, 60),
 SYNC_TRANSITO_VISIBILITA (PRIVATE per saltare gh). SYNC_TRANSITO_CANCELLAZIONI_OK=1 lascia passare un giro
 con più di 25 cancellazioni, dopo averle guardate.
@@ -101,7 +108,6 @@ SYNC = CL / ".git-sync"
 ELENCO = QUI.parent / "data" / "transito.paths"
 GUARDIA = QUI.parent / "hooks" / "commit-secret-gate.py"
 RAMO = "sync"
-RE_ARTURO = re.compile(r"github\.com[:/]stellakamikaze/arturo(\.git)?/?$")
 RE_FILE_DIFF = re.compile(r"^diff --git (?:a/.* b/)?(.*)$", re.M)
 RE_SEGNO_APRE = re.compile(r"^\+<<<<<<< ", re.M)
 RE_SEGNO_CHIUDE = re.compile(r"^\+>>>>>>> ", re.M)
@@ -125,18 +131,22 @@ PUSH_RIFIUTATO = 9  # il push non passa anche dopo il secondo rebase: i commit r
 # Stato di Melchior che vale per una macchina sola: le code di lavoro (unite fra macchine, un elemento fatto
 # qui tornerebbe dall'altra) e gli embedding, binari e rigenerabili. Main li ignora come locali dal 14/4.
 LOCALI = {".melchior-crystallize-queue.jsonl", ".melchior-actions-queue.jsonl", ".melchior-embeddings.npz"}
+NELLA_COPIA = ("data/todo",)  # col repository i todo stanno su main, nella copia privata main non c'è
+GROSSO = 95 * 1024 * 1024  # GitHub rifiuta un invio con un file oltre i 100 MB
+MUTA = 7 * 86400  # secondi: la copia che non parte da tanto, perché gh non risponde, si segnala
 REGISTRI_IN_UNIONE = ("data/memory/.melchior-log.jsonl merge=union",)
 
 
 def run(cmd, timeout=120, env=None, cwd=None):
+    """Con radici.esegui: il 28/12/2026 un fetch caduto ha tenuto fermo il giro su Windows, col lucchetto preso."""
     try:
-        p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                           timeout=timeout, env=env, cwd=cwd)
-        return p.returncode, p.stdout, p.stderr
+        p = radici.esegui(cmd, timeout=timeout, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                          encoding="utf-8", errors="replace", env=env, cwd=cwd)
     except subprocess.TimeoutExpired:
         return None, "", f"timeout dopo {timeout} s"
     except OSError as e:
         return None, "", str(e)
+    return p.returncode, p.stdout, p.stderr
 
 
 def git(*a, timeout=120, env=None):
@@ -146,7 +156,22 @@ def git(*a, timeout=120, env=None):
     return run(["git", f"--git-dir={SYNC}", f"--work-tree={CL}", *a], timeout, env=env, cwd=str(CL))
 
 
+def senza_repository():
+    """La config non è un repository: Arturo è un plugin, e .git-sync è la copia privata. Una cartella .git senza HEAD
+    non è un repository: --migra ne lasciava una così, con dentro il solo info/exclude (27/12/2026)."""
+    g = CL / ".git"
+    return not (g.is_file() or (g / "HEAD").exists())
+
+
+def spenta():
+    """Il segno della copia privata non accesa: finché c'è, nessun giro parte."""
+    return SYNC / "spenta"
+
+
 def git_main(*a, timeout=60):
+    if senza_repository():
+        # Con -C git salirebbe alle cartelle sopra: una HOME tenuta in un repository darebbe il suo origin.
+        return 1, "", "la config non è un repository"
     return run(["git", "-C", str(CL), *a], timeout)
 
 
@@ -174,7 +199,16 @@ def percorsi():
         righe = ELENCO.read_text(encoding="utf-8").splitlines()
     except OSError:
         return []
-    return [r.strip().rstrip("/") for r in righe if r.strip() and not r.strip().startswith("#")]
+    elenco = [r.strip().rstrip("/") for r in righe if r.strip() and not r.strip().startswith("#")]
+    return elenco + [p for p in NELLA_COPIA if p not in elenco] if elenco and senza_repository() else elenco
+
+
+def grosso(rel):
+    """Un file che GitHub rifiuterebbe, solo nella copia privata: con lui si fermerebbero tutti gli invii dopo."""
+    try:
+        return senza_repository() and (CL / rel).stat().st_size > GROSSO
+    except OSError:
+        return False
 
 
 def escluso(rel):
@@ -196,8 +230,8 @@ def collegamenti():
     return {r.split("\t", 1)[1] for r in out.split("\0") if r.startswith("120000 ") and "\t" in r}
 
 
-def file_di_transito():
-    """I file su disco sotto i path di transito, senza gli esclusi e senza i collegamenti simbolici."""
+def file_su_disco():
+    """I file sotto i path di transito, senza gli esclusi e senza i collegamenti simbolici."""
     out = []
     for p in percorsi():
         pieno = CL / p
@@ -212,13 +246,47 @@ def file_di_transito():
     return [x for x in dict.fromkeys(out) if not escluso(x) and x not in link and not (CL / x).is_symlink()]
 
 
+def file_di_transito():
+    return [x for x in file_su_disco() if not grosso(x)]
+
+
+def visibilita(url):
+    """PRIVATE, PUBLIC, INTERNAL, o "" se gh non risponde."""
+    rc, out, _ = run([BASH_VERO, "-c", 'gh repo view "$1" --json visibility -q .visibility', "gh", url], 30)
+    return out.strip() if rc == 0 else ""
+
+
+def destinazioni(url):
+    """`url` e ogni indirizzo a cui .git-sync spinge davvero: un pushurl, o un pushInsteadOf della persona, manda il push
+    altrove, e va guardato anche quello. Li dice il repository che spinge, come in destinazione() di fine-coda.py (#8042)."""
+    rc, out, _ = git("remote", "get-url", "--push", "--all", "origin")
+    return list(dict.fromkeys([url, *(x.strip() for x in out.splitlines() if x.strip())] if rc == 0 else [url]))
+
+
+def origine_copia():
+    """Come origine(), per la copia privata: ogni indirizzo a cui .git-sync spinge, chiesto adesso e senza ricordi."""
+    url = git("config", "--get", "remote.origin.url")[1].strip()
+    if not url:
+        return "", False, "nessun repository"
+    for u in destinazioni(url):
+        if radici.repo_di_arturo(u):
+            return url, False, "è il repository pubblico di Arturo"
+        vis = visibilita(u)
+        if vis != "PRIVATE":
+            return url, False, f"visibilità {vis or 'sconosciuta'}"
+    return url, True, ""
+
+
 def origine(adesso=False):
     """(url, spingibile, perché non). Spingibile solo con un origin privato che non è il repository di Arturo.
     Con `adesso` la visibilità si chiede di nuovo: a /fine un repository appena reso pubblico non riceve le note."""
+    if senza_repository():
+        return origine_copia()
     url = git_main("remote", "get-url", "origin")[1].strip()
     if not url:
         return "", False, "nessun remote origin"
-    if RE_ARTURO.search(url):
+    dove = destinazioni(url)
+    if any(radici.repo_di_arturo(u) for u in dove):
         return url, False, "origin è il repository pubblico di Arturo"
     forzata = os.environ.get("SYNC_TRANSITO_VISIBILITA")
     if forzata is not None:
@@ -228,16 +296,17 @@ def origine(adesso=False):
     try:
         if time.time() - cache.stat().st_mtime < 3600:
             vis, _, chi = cache.read_text(encoding="utf-8").partition(" ")
-            nota = vis if chi.strip() == url else ""
+            nota = vis if chi.strip() == " ".join(dove) else ""
     except OSError:
         pass
     if nota and not adesso:
         return url, nota == "PRIVATE", f"visibilità {nota}"
-    rc, out, _ = run([BASH_VERO, "-c", 'gh repo view "$1" --json visibility -q .visibility', "gh", url], 30)
-    vis = out.strip() if rc == 0 else ""
+    # Con più indirizzi vale il meno privato, e uno che gh non sa dire non passa.
+    viste = [visibilita(u) for u in dove]
+    vis = next((v for v in viste if v and v != "PRIVATE"), "" if "" in viste else "PRIVATE")
     if vis:
         try:
-            cache.write_text(f"{vis} {url}\n", encoding="utf-8")
+            cache.write_text(f"{vis} {' '.join(dove)}\n", encoding="utf-8")
         except OSError:
             pass
     vis = vis or nota  # gh che non risponde: vale la risposta dell'ultima ora
@@ -271,6 +340,28 @@ def unione_dei_registri(attributi):
         pass
 
 
+def nessuna_esclusione():
+    """La config di main può portare un .gitignore con questi stessi path: il ramo sync li aggiunge con -f e
+    non legge altre regole, così non finisce dentro niente che il passo di transito non abbia scelto.
+    Un file vuoto e non os.devnull: su Windows vale "nul", e git status muore con "cannot use nul as an
+    exclude file" (una macchina Windows, 24/11/2026)."""
+    info = SYNC / "info"
+    info.mkdir(parents=True, exist_ok=True)
+    vuoto = info / "nessuna-esclusione"
+    if not vuoto.exists():
+        vuoto.write_bytes(b"")
+    git("config", "core.excludesFile", vuoto.as_posix())
+
+
+def prepara_copia():
+    """La config di .git-sync per la copia privata. Non prende niente da quella della persona: né nome ed email, né la
+    firma dei commit, che chiederebbe una password a ogni /fine. I fine riga restano quelli del disco."""
+    for chiave, valore in (("core.bare", "false"), ("core.autocrlf", "false"), ("status.showUntrackedFiles", "no"),
+                           ("user.name", "Arturo"), ("user.email", "arturo@localhost"), ("commit.gpgsign", "false")):
+        git("config", chiave, valore)
+    nessuna_esclusione()
+
+
 def prepara():
     """Il git dir del ramo sync, creato se manca. True se l'ha creato adesso."""
     nuovo = not (SYNC / "HEAD").exists()
@@ -278,6 +369,9 @@ def prepara():
         rc, out, err = run(["git", f"--git-dir={SYNC}", "init", "-q", "-b", RAMO], 60)
         if rc != 0:
             raise RuntimeError(f"git init fallito: {ultima(err, out)}")
+    if senza_repository():
+        prepara_copia()
+        return nuovo
     # main non deve vedere il git dir del ramo sync come cartella nuova: lo dice .git/info/exclude, che non si versiona
     esclusione = CL / ".git" / "info" / "exclude"
     try:
@@ -301,17 +395,8 @@ def prepara():
     if crlf != crlf_prima and not nuovo:
         rinormalizza()
     git("config", "status.showUntrackedFiles", "no")
-    # La config di main può portare un .gitignore con questi stessi path: il ramo sync li aggiunge con -f e
-    # non legge altre regole, così non finisce dentro niente che il passo di transito non abbia scelto.
-    # Un file vuoto e non os.devnull: su Windows vale "nul", e git status muore con "cannot use nul as an
-    # exclude file" (una macchina Windows, 24/11/2026).
-    info = SYNC / "info"
-    info.mkdir(parents=True, exist_ok=True)
-    vuoto = info / "nessuna-esclusione"
-    if not vuoto.exists():
-        vuoto.write_bytes(b"")
-    git("config", "core.excludesFile", vuoto.as_posix())
-    unione_dei_registri(info / "attributes")
+    nessuna_esclusione()
+    unione_dei_registri(SYNC / "info" / "attributes")
     url = git_main("remote", "get-url", "origin")[1].strip()
     if url:
         if git("remote", "get-url", "origin")[0] == 0:
@@ -430,7 +515,7 @@ def aggiungi():
     # Un file diventato escluso (un lucchetto, una chiave) non deve restare nel ramo: fuori dall'indice, non dal disco.
     link = collegamenti()
     for x in git("ls-files", "-z")[1].split("\0"):
-        if x and (escluso(x) or x in link):
+        if x and (escluso(x) or x in link or grosso(x)):
             git("rm", "-q", "--cached", "--", x)
     return True, ""
 
@@ -469,7 +554,9 @@ def commit(guardia, esiti):
         git("reset", "-q")
         esiti.append(f"STOP, {len(tolti)} file cancellati dal disco (fra cui {tolti[0]}): niente commit. "
                      f"Se le cancellazioni sono volute, rilancia con SYNC_TRANSITO_CANCELLAZIONI_OK=1; se no "
-                     f"python3 bin/sync_transito.py --dopo-il-pull <HEAD di main prima del pull> li ripristina")
+                     + ("sono ancora nella copia: git --git-dir=.git-sync --work-tree=. checkout HEAD -- <file>"
+                        if senza_repository() else
+                        "python3 bin/sync_transito.py --dopo-il-pull <HEAD di main prima del pull> li ripristina"))
         return 4
     segnati = segni_di_conflitto()
     if segnati:
@@ -691,8 +778,26 @@ def fai_rebase():
     return False, f"conflitto nel rebase su origin/{RAMO}: {ultima(err, out)}"
 
 
+def push_copia(esiti):
+    """L'invio della copia privata: solo in avanti. Un rebase porterebbe sul disco ciò che sta su GitHub."""
+    global _FERMO
+    rc, out, err = git("push", "-q", "origin", f"HEAD:{RAMO}", timeout=600)
+    if rc != 0:
+        _FERMO = f"push rifiutato: {motivo_push(err, out)}"
+        esiti.append(_FERMO)
+        return PUSH_RIFIUTATO
+    try:
+        (SYNC / "ultimo-push").write_text(f"{time.time()}\n", encoding="utf-8")
+    except OSError:
+        pass
+    esiti.append("copia inviata")
+    return 0
+
+
 def push(esiti):
     """Fetch, rebase se serve, push. Il minuto fra due push lo controlla il chiamante."""
+    if senza_repository():
+        return push_copia(esiti)
     if git("rev-parse", "--verify", "-q", "HEAD")[0] != 0:
         esiti.append("niente da spingere (ancora nessun commit)")
         return 0
@@ -783,6 +888,11 @@ def pull_in_corso():
 
 
 def migrato():
+    if senza_repository():
+        if percorsi() and (SYNC / "HEAD").exists() and not spenta().exists():
+            return True
+        print("sync: config senza repository e nessuna copia privata accesa (arturo copia): niente da fare")
+        return False
     if not (CL / ".git").exists() or not percorsi():
         print("sync: config senza git o nessun path di transito: niente da fare")
         return False
@@ -891,7 +1001,20 @@ def _giro(subito=False):
         if rc:
             print("sync: " + " · ".join(esiti))
             return rc
+        fuori = [x for x in file_su_disco() if grosso(x)] if senza_repository() else []
+        if fuori:
+            esiti.append(f"fuori dalla copia perché oltre 95 MB: {', '.join(fuori[:3])}")
         url, spingibile, perche = origine(adesso=subito)
+        if senza_repository() and not spingibile:
+            if perche == "visibilità sconosciuta":
+                # Senza rete passa da solo. Se dura, di solito è scaduto il login di gh, e nessuno lo saprebbe.
+                if secondi_dall_ultimo_push() > MUTA:
+                    _FERMO = "GitHub non risponde da oltre 7 giorni: guarda gh auth status"
+            else:
+                _FERMO = f"la copia non parte, il repository non è privato: {perche}"
+                esiti.append(_FERMO)
+                print("sync: " + " · ".join(esiti))
+                return PUSH_RIFIUTATO
         avanti = git("rev-list", "--count", f"origin/{RAMO}..HEAD")[1].strip() \
             if git("rev-parse", "--verify", "-q", f"origin/{RAMO}")[0] == 0 else str(
                 git("rev-list", "--count", "HEAD")[1].strip() or 0)
@@ -907,7 +1030,7 @@ def _giro(subito=False):
             if rc:
                 print("sync: " + " · ".join(esiti))
                 return rc
-        if spingibile and git("rev-list", "--count", f"origin/{RAMO}..HEAD")[1].strip() in ("", "0"):
+        if spingibile and not senza_repository() and git("rev-list", "--count", f"origin/{RAMO}..HEAD")[1].strip() in ("", "0"):
             rc = entrata(esiti)
             if rc:
                 print("sync: " + " · ".join(esiti))
@@ -923,7 +1046,7 @@ def _giro(subito=False):
 def prima_del_pull(ramo_main="main"):
     """Prima del pull di main: il segno che ferma i giri e il commit di ciò che c'è su disco, così il ramo sync
     ha l'ultima copia dei file anche se il pull li toglie."""
-    if not migrato():
+    if senza_repository() or not migrato():
         return 0
     try:
         segno_pull().write_text(f"{os.getpid()} {time.time()}\n", encoding="utf-8")
@@ -1058,7 +1181,7 @@ def aggiorna(esiti):
 
 
 def dopo_il_pull(main_prima):
-    if not migrato():
+    if senza_repository() or not migrato():
         return 0
     lucchetto = aspetta_lucchetto()
     if lucchetto is None:
@@ -1156,6 +1279,9 @@ def migra(prova):
     elenco = percorsi()
     if not elenco:
         print(f"sync: {ELENCO} non dà nessun path di transito")
+        return 5
+    if senza_repository():
+        print(f"sync: {CL} non è un repository, qui non c'è niente da migrare. Una copia privata la fa arturo copia")
         return 5
     url, spingibile, perche = origine()
     esiste = (SYNC / "HEAD").exists()

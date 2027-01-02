@@ -1703,12 +1703,38 @@ def _sed_in_place(t):
     return bool(re.match(r"^-[a-zA-Z]*[iI]", t)) or (len(lunga) >= 4 and "--in-place".startswith(lunga))
 
 
+_TAG_HTML = re.compile(r"</?[A-Za-z][^<>]*>")
+
+
+def _senza_tag_citati(testo):
+    """Il testo coi tag HTML fra virgolette coperti da `_`: in `echo '<code>CLAUDE.md</code>' >> pagina.html` il `>`
+    del tag non è una redirezione (#7934, 29/12/2026). Fuori dalle virgolette `cat <code>CLAUDE.md` scrive davvero, e
+    `bash -c` esegue il testo che riceve: il tag si copre solo se il comando si legge con certezza (`_livelli`, senza
+    sostituzioni) e ogni programma stampa o cerca testo senza eseguirlo. In ogni altro caso il testo torna com'era."""
+    try:
+        if len(_livelli(testo)) != 1:
+            return testo
+        programmi = _fc.programmi(testo)
+        if not programmi or any(n != "cd" and n not in _TESTO_INERTE for n, _ in programmi) or _sed_esegue(testo):
+            return testo
+        if any(n == "tee" and re.search(r"CLAUDE(?:\.local)?\.md$", a, re.IGNORECASE) for n, args in programmi for a in args):
+            return testo  # `tee $X/CLAUDE.md`: il percorso non si risolve, e lo vede solo questa riserva
+        mascherato = _maschera_virgolette(testo)
+    except Exception:
+        return testo
+    return _TAG_HTML.sub(lambda m: "_" * len(m.group(0)) if mascherato[m.start()] == mascherato[m.end() - 1] == "_"
+                         else m.group(0), testo)
+
+
 def _claude_md_testuale(testo):
     """La regex di riserva sui CLAUDE.md, senza i falsi del sed: se ogni `sed -i` del comando ha i suoi file
     scritti per intero e nessuno si chiama CLAUDE.md, il nome che la regex vede sta nel testo del sed (20/11/2026:
-    `s/.../- Ultimo commit: 2a8289d - CLAUDE.md di Post Office/` su un handoff). Le redirezioni contano sempre."""
-    m = CLAUDE_MD_WRITE_RE.search(testo)
-    if not m:
+    `s/.../- Ultimo commit: 2a8289d - CLAUDE.md di Post Office/` su un handoff). Le redirezioni contano sempre,
+    tranne il `>` di un tag HTML citato (_senza_tag_citati)."""
+    if not CLAUDE_MD_WRITE_RE.search(testo):
+        return False
+    testo = _senza_tag_citati(testo)
+    if not CLAUDE_MD_WRITE_RE.search(testo):
         return False
     if re.search(r">>?\s*" + r"\S*CLAUDE\.md", testo):
         return True
@@ -2711,7 +2737,7 @@ def _effetto(percorsi):
         quando = datetime.date.fromtimestamp(esito["ultimo"])
         giorni = (datetime.date.today() - quando).days
         data = {0: "oggi", 1: "ieri"}.get(giorni, f"il {quando.day}/{quando.month}/{quando.year}")
-        frase += f", modificat{'o' if quanti == 1 else 'i'} {'' if quanti == 1 else 'fino a '}{data}"
+        frase += f", modificat{'o' if quanti == 1 else 'i'} {'' if quanti == 1 else 'fino a '}{data}".replace("fino a il ", "fino al ")
     return frase + ". "
 
 
@@ -4531,35 +4557,44 @@ _VARIABILE_AMMESSI = frozenset(("claude",))
 
 
 def _variabile_innocua(nome, command):
-    """True se `$X` (o `${X}`) è assegnata una volta sola nel comando, a un valore letterale di una parola, e
-    quel programma non cancella né ne lancia un altro: `C=~/.local/bin/claude; $C rm <id>` toglie una sessione."""
+    """True se `$X` (o `${X}`) ha un valore fisso e quel programma non cancella né ne lancia un altro:
+    `C=~/.local/bin/claude; $C rm <id>` toglie una sessione."""
+    valore = _valore_fisso(nome, command)
+    return valore is not None and " " not in valore and _e_programma(valore, _VARIABILE_AMMESSI.__contains__)
+
+
+def _e_programma(percorso, ammesso) -> bool:
+    """True se `ammesso` accetta il nome del programma e, se il percorso è un link, anche quello a cui porta:
+    un link chiamato claude può portare a rm."""
+    vero = os.path.expanduser(percorso)
+    return bool(ammesso(_fc._nome(os.path.basename(percorso)))) and (
+        not os.path.islink(vero) or bool(ammesso(_fc._nome(os.path.basename(os.path.realpath(vero))))))
+
+
+def _valore_fisso(nome, command):
+    """Il valore di `$X` (o `${X}`) se è assegnata una volta sola nel comando, a un testo letterale. Altrimenti None."""
     m = re.fullmatch(r"\$\{?([A-Za-z_]\w*)\}?", nome)
     if not m:
-        return False
+        return None
     # Sul Mac e su Windows il nome del programma arriva in minuscolo: la variabile si ritrova senza maiuscole, ed
     # è innocua solo se una sola variabile del comando ha quel nome.
     try:
         assegnate = _fc._assegnazioni(command)
     except Exception:
-        return False
+        return None
     nomi = [k for k in assegnate if k.lower() == m.group(1).lower()]
     if len(nomi) != 1 or not re.search(r"\$\{?" + re.escape(nomi[0]) + r"(?!\w)", command):
-        return False
+        return None
     var = nomi[0]
     if len(re.findall(r"(?:^|[\s;&|(])" + re.escape(var) + r"=", command, re.IGNORECASE)) != 1 or \
             re.search(r"\b(?:export|declare|typeset|local|readonly|read|alias|mapfile|readarray|let|unset|eval|"
                       r"printf\s+-v|getopts)\b[^;&|\n]*\b" + re.escape(var) + r"\b", command):
-        return False
+        return None
     valore = assegnate.get(var)
     if not valore:
-        return False
+        return None
     valore = valore.strip("'\"")
-    if not valore or re.search(r"[\s$`()<>;&|*?\[\]{}\\]", valore):
-        return False
-    if os.path.islink(os.path.expanduser(valore)) and \
-            _fc._nome(os.path.basename(os.path.realpath(os.path.expanduser(valore)))) not in _VARIABILE_AMMESSI:
-        return False  # un link chiamato claude che porta a rm
-    return _fc._nome(os.path.basename(valore)) in _VARIABILE_AMMESSI
+    return valore if valore and not re.search(r"[^\S ]|[$`()<>;&|*?\[\]{}\\'\"]", valore) else None
 
 
 # I programmi di npm che cancellano una cartella come rm -r, e chi li lancia senza installarli (12/12/2026, #7503).
@@ -5877,6 +5912,27 @@ _XARGS_LETTORI = frozenset("grep egrep fgrep rg ag ack wc head tail ls stat file
 _XARGS_LETTORE = "xargs, che passa a un lettore i nomi letti dallo stdin"
 
 
+# Gli interpreti che possono stare in una variabile dal valore fisso: `PY=.venv/bin/python; $PY script.py; git push`
+# lancia lo stesso programma del percorso scritto per esteso, che passa (segnalazione n. 178, 2/1/2027). Solo con uno
+# script o un modulo: il codice scritto nel comando o letto dallo stdin lo leggono altre regole, che cercano il nome
+# dell'interprete in chiaro. Una shell resta fuori: `S=bash; $S -c "…"` nasconde il testo a tutte.
+_INTERPRETE_FISSO = re.compile(r"(?:python|pythonw|node)(?:\d+(?:\.\d+)*)?\Z|py\Z")
+
+
+def _script_in_variabile(parola, args, command) -> bool:
+    """True se `$X` è un interprete dal valore fisso che esegue uno script o un modulo. Il valore può portare anche lo
+    script (`A="python3 bin/x"; $A prova`): la shell lo spezza sugli spazi. Un comando che toglie le protezioni di
+    Arturo si riconosce solo scritto per esteso, quindi qui si rilegge così."""
+    valore = _valore_fisso(parola, command)
+    parole = (valore or "").split()
+    if not parole or not _e_programma(parole[0], _INTERPRETE_FISSO.match):
+        return False
+    nome, args = _fc._nome(os.path.basename(parole[0])), parole[1:] + list(args)
+    if _codice_di_interprete("python" if nome == "py" else nome, args) is not None:
+        return False
+    return _spegne_arturo(shlex.join([nome] + args), None) is None
+
+
 def _forma_nascosta(testo, command, comandi):
     """La forma che nasconde il programma alle guardie, detta per la persona, o None."""
     lettore = False
@@ -5886,6 +5942,8 @@ def _forma_nascosta(testo, command, comandi):
         if "$" in base or "`" in parola:
             if re.fullmatch(r"\$\{?[A-Za-z_]\w*\}?", parola) and _variabile_innocua(parola, command):
                 continue  # `C=~/.local/bin/claude; $C rm <id>`
+            if _script_in_variabile(parola, args, command):
+                continue  # `PY=.venv/bin/python; $PY script.py; git push`
             return _CALCOLATO
         if nome == "alias" and any("=" in a for a in args):
             return "un alias definito nel comando"

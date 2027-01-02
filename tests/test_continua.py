@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CN01-CN16: hooks/continua.py, la sessione continua da sola quando il passo dopo è di Claude (24/11/2026).
+"""CN01-CN19: hooks/continua.py, la sessione continua da sola quando il passo dopo è di Claude (24/11/2026).
 
 Su Stop l'hook legge l'ultimo testo di Claude (hooks/fine_turno.py, comune con carta-sessione.py) e, se la
 fine dice che il passo è di Claude e non chiede niente alla persona, risponde decision "block". Ogni caso
@@ -45,11 +45,23 @@ CN15 l'elenco background_tasks dell'evento Stop (#7037, 24/12/2026): un agente o
 CN16 i due silenzi (#7535, 25/12/2026): dopo /fine nel turno, o con un comando o un agente in background vivo, il passo
      mio e il rinvio tacciono. Una notifica dopo /fine non riapre il turno, un messaggio nuovo della persona sì. Un passo
      passato alla persona blocca lo stesso.
+CN17 la scelta fra proposte (#7987, 29/12/2026): con Volta installata, una chiusura che chiede "dimmi quali", "i numeri",
+     "sì tranne" o "quali vuoi?" fra almeno tre proposte (o senza elenco, perché sta in un documento) dà un block che fa
+     aprire la scheda nel pannello. Tace senza volta_scheda.py, con una scheda aperta o un menu nel turno, in una sessione
+     senza persona (claude -p), al secondo Stop, su un sì o no, su due proposte, su un ritocco ("quali cambiare"). Vale anche in modo ombra.
+CN18 la lista chiesta dalla persona e la domanda al singolare (#7990, 29/12/2026): "dammi 5 idee" o "elencami" con almeno
+     tre voci nella risposta danno un block che fa aprire la scheda, anche senza domanda in fondo; "quale vuoi?" pure. Tace
+     un elenco non chiesto, con due voci, dopo un messaggio nuovo che non chiede liste, dopo un comando o una notifica, su
+     una richiesta lunga, e una domanda fra due sole opzioni.
+CN19 le due chiusure vere del 25 e del 26/12/2026 (#8082) che hanno passato "/clear" alla persona: danno il block anche in
+     modo ombra, dove la prima finiva solo nel registro, e con un inciso di luogo fra il verbo e il comando ("scrivi tu,
+     qui sul Mac, **/clear**"). Tacciono una domanda in fondo (la rotazione viene dopo la risposta) e un /clear
+     solo nominato ("se scrivi un messaggio dopo /clear").
 
 --avvelena rompe ogni regola su una copia di hooks/ ed esce 0 solo se ogni rottura fa rosso i suoi casi.
 Il primo veleno è PASSO_MIO sempre vero e nessun filtro (decidi dà sempre "continua"): CN01-CN04 rossi.
 Sulla base 067606f (il ramo di hub prima di continua.py) sono tutti rossi: l'hook non c'è. Sulla base be7c688
-(il dev prima della revisione del 4/12/2026) sono rossi CN11, CN12, CN13, CN14, CN15 e CN16.
+(il dev prima della revisione del 4/12/2026) sono rossi CN11, CN12, CN13, CN14, CN15, CN16, CN17, CN18 e CN19.
 Solo libreria standard. Nessun modello.
 """
 from __future__ import annotations
@@ -65,8 +77,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from salti_windows import dichiara  # noqa: E402
 
-CASI = ["CN01", "CN02", "CN03", "CN04", "CN05", "CN06", "CN07", "CN08", "CN09", "CN10", "CN11", "CN12", "CN13", "CN14", "CN15", "CN16"]
-DISCRIMINANTI = {"067606f": list(CASI), "be7c688": ["CN01", "CN09", "CN11", "CN12", "CN13", "CN14", "CN15", "CN16"]}
+CASI = ["CN01", "CN02", "CN03", "CN04", "CN05", "CN06", "CN07", "CN08", "CN09", "CN10", "CN11", "CN12", "CN13", "CN14", "CN15", "CN16", "CN17", "CN18", "CN19"]
+DISCRIMINANTI = {"067606f": list(CASI), "be7c688": ["CN01", "CN09", "CN11", "CN12", "CN13", "CN14", "CN15", "CN16", "CN17", "CN18", "CN19"]}
 MOTIVO = ("Il passo dopo è tuo e reversibile: eseguilo ora, nello stesso turno. "
           "Se tocca un freno, fermati e dillo.")
 FILE_VELENO = ("continua.py", "fine_turno.py", "hub.py")  # i file che i veleni rompono
@@ -138,7 +150,8 @@ class Lab:
         self.orsa = casa / ".claude"
         self.orsa.mkdir(parents=True, exist_ok=True)
         self.env = dict(os.environ)
-        for k in ("ARTURO_CONTINUA", "ARTURO_TITOLO_FIGLIO", "ARTURO_HUB_TETTO", "HC_TERMINAL_ID", "CLAUDE_JOB_DIR"):
+        for k in ("ARTURO_CONTINUA", "ARTURO_TITOLO_FIGLIO", "ARTURO_HUB_TETTO", "HC_TERMINAL_ID", "CLAUDE_JOB_DIR",
+                  "CLAUDE_CODE_ENTRYPOINT"):
             self.env.pop(k, None)
         self.env.update(HOME=str(casa), USERPROFILE=str(casa), CLAUDE_CONFIG_DIR=str(self.orsa),
                         PYTHONDONTWRITEBYTECODE="1", PYTHONIOENCODING="utf-8")
@@ -537,6 +550,41 @@ CHIUSURE_ZITTE = [
 ]
 
 
+# Le due chiusure vere (#8082), con altri nomi di progetti, macchine e materiali: prima la forma già nota, che in modo
+# ombra finiva solo nel registro, poi quella con l'inciso.
+CLEAR_VERI = [
+    "Prossimo passo: scrivi **/clear** e poi **/inizio archivio** su questo Mac, e preparo le bozze per "
+    "chiedere i documenti agli uffici, senza inviarle.",
+    "Questa conversazione è quasi piena, quindi la pagina va fatta in una sessione pulita.\n\n"
+    "Prossimo passo: scrivi tu, qui sul Mac, **/clear** e poi **/inizio sito**. Da lì costruisco e "
+    "pubblico la pagina, aperta solo a te.",
+]
+CLEAR_VARIANTI = [
+    "Il contesto è pieno. Scrivi qui `/clear` e poi `/inizio sito`.",
+    "Il contesto è pieno. Adesso digita tu nel terminale /clear, e riparto dal sito.",
+]
+CLEAR_ZITTI = [
+    # Vera, 26/12/2026: la domanda aspetta la persona, e la rotazione viene dopo la risposta.
+    "Il riepilogo è salvato sul Mac: per riprendere lì scrivi **/clear** e poi **/inizio sito**.\n\n"
+    "Vuoi che cancelli definitivamente i progetti scaricati, circa 700 MB, tenendo le altre cinque cartelle?",
+    "Il conto riparte da zero se scrivi un messaggio dopo /clear.\n\nNiente da fare per te.",
+    "Quando il passo dopo è mio la rotazione la faccio io, senza chiederti di scrivere /clear.\n\nNiente da fare per te.",
+]
+
+
+def cn19(lab: Lab) -> str | None:
+    for modo in ("", "ombra"):
+        ambiente = {"ARTURO_CONTINUA": modo} if modo else None
+        for i, testo in enumerate(CLEAR_VERI + CLEAR_VARIANTI):
+            r = lab.stop(f"v19{modo}{i}", testo, extra_env=ambiente)
+            if MOTIVI_CHIUSURA["passato"] not in r.stdout.decode("utf-8"):
+                return f"CN19 ROSSO: /clear passato alla persona non dà il block (modo {modo or 'normale'}): {testo[-150:]!r}"
+        for i, testo in enumerate(CLEAR_ZITTI):
+            if not tace(lab.stop(f"w19{modo}{i}", testo, extra_env=ambiente)):
+                return f"CN19 ROSSO: una chiusura giusta dà un block (modo {modo or 'normale'}): {testo[:70]!r}"
+    return None
+
+
 def _trascrizione(lab: Lab, nome: str, testo: str, strumento: dict | None) -> Path:
     righe = [riga("user", "fai il lavoro")]
     if strumento:
@@ -672,9 +720,157 @@ def cn14(lab: Lab) -> str | None:
     return None
 
 
+TRE = "Ho trovato tre strade.\n\n1. La newsletter\n2. Il gruppo\n3. La fiera\n\n"
+DUE = "Ho trovato due strade.\n\n- La newsletter\n- Il gruppo\n\n"
+SCELTE = [
+    # Il caso che ha fatto nascere la regola (29/12/2026): i quindici canali stavano solo in un documento.
+    "Ho scritto il documento coi canali, divisi in tre giri.\n\n- **Newsletter:** il lancio parte da qui.\n"
+    "- **Esclusi:** ho lasciato fuori le associazioni.\n- **Festival:** le proposte scadono il 31.\n\n"
+    "Pubblico adesso la pagina nel menu del sito e il 7 mando la newsletter di lancio agli iscritti, dopo una prova a te? "
+    "Rispondi **sì a tutto**, **solo la pagina**, oppure dimmi quali canali vuoi.",
+    "Le quindici proposte stanno nel documento.\n\nDimmi quali vuoi.",
+    TRE + "Rispondimi **sì a tutto** o scrivi i numeri che ti interessano.",
+    TRE + "Rispondi **sì**, oppure **sì tranne** la terza.",
+    TRE + "Quali vuoi che prepari per primi?",
+    "| Canale | Quando |\n|---|---|\n| Newsletter | 7 |\n| Gruppo | 11 |\n| Fiera | 18 |\n\nQuali tengo?",
+]
+SCELTE_ZITTE = [
+    TRE + "Parto dalla prima?",
+    TRE + "Rispondi **sì a tutti e due**, oppure **solo il primo**.",
+    DUE + "Dimmi quali vuoi.",
+    TRE + "Dimmi quali da cambiare.",
+    TRE + "Ho scelto io quali tenere.\n\nNiente da fare per te.",
+    # La domanda sta in mezzo al testo, non nella chiusura.
+    "Prima chiedevo: dimmi quali vuoi.\n\n" + TRE + "Le ho fatte tutte e tre. " * 20 + "\n\nNiente da fare per te.",
+]
+
+
+UNA = [
+    TRE + "Quale vuoi che approfondisca?",
+    TRE + "Quale preferisci?",
+    TRE + "Da quale parto: **newsletter**, **gruppo** o **fiera**?",
+    TRE + "Quale tengo, **A** (raccomandato), **B** o **C**?",
+]
+UNA_ZITTE = [
+    TRE + "Quale prendo: **newsletter** o **fiera**?",
+    TRE + "Quale scegli, newsletter o fiera, e confermi la data?",
+    TRE + "Quale delle due preferisci?",
+    TRE + "Se il sito chiede un numero di telefono, quale devo mettere?",
+    DUE + "Quale preferisci?",
+    "Le proposte stanno nel documento.\n\nQuale preferisci?",
+]
+CHIESTE = ["Dammi 5 idee nuove per la newsletter", "fammi elenco kit attuali", "elencami i canali aperti",
+           "ho fatto login. proponimi un po' di immagini", "Quali alternative abbiamo?", "mi fai una lista dei canali?"]
+NON_CHIESTE = ["Sistema la newsletter", "fammi vedere le opzioni", "vorrei tenere entrambe le opzioni",
+               "la lista dei canali è sbagliata, correggila", "Dammi 5 idee nuove. " + "Contesto lungo. " * 70,
+               "<command-name>/inizio</command-name> <command-args>sito -- dammi 5 idee</command-args>",
+               "<task-notification>dammi 5 idee</task-notification>"]
+
+
+def apre_la_scheda(r) -> bool:
+    try:
+        d = json.loads(r.stdout.decode("utf-8") or "{}")
+    except ValueError:
+        return False
+    return r.returncode == 0 and d.get("decision") == "block" and "volta_scheda.py apri" in str(d.get("reason", ""))
+
+
+def cn18(lab: Lab) -> str | None:
+    def turno(nome: str, testo: str, *righe: dict, **altro):
+        tr = lab.casa / f"{nome}.jsonl"
+        tr.write_text("\n".join(json.dumps(r) for r in righe) + "\n", encoding="utf-8")
+        return lab.stop(nome, testo, trascrizione=tr, **altro)
+
+    def persona(testo: str) -> dict:
+        return {"type": "user", "message": {"role": "user", "content": testo}}
+
+    fine = TRE + "Niente da fare per te."
+    if not tace(turno("senza18", fine, persona(CHIESTE[0]))):
+        return "CN18 ROSSO: senza Volta la lista chiesta dà un block"
+    script = lab.casa / ".config" / "herdr-app" / "mods" / "arturo" / "volta_scheda.py"
+    script.parent.mkdir(parents=True)
+    script.write_text("", encoding="utf-8")
+    for i, testo in enumerate(UNA):
+        if not apre_la_scheda(lab.stop(f"u18-{i}", testo)):
+            return f"CN18 ROSSO: la domanda al singolare non apre la scheda: {testo[-50:]!r}"
+    for i, testo in enumerate(UNA_ZITTE):
+        if not tace(lab.stop(f"uz18-{i}", testo)):
+            return f"CN18 ROSSO: una domanda che non sceglie fra tre apre la scheda: {testo[-50:]!r}"
+    for i, chiesto in enumerate(CHIESTE):
+        if not apre_la_scheda(turno(f"l18-{i}", fine, persona(chiesto))):
+            return f"CN18 ROSSO: la lista chiesta non apre la scheda: {chiesto!r}"
+    if not any(e.get("esito") == "lista" and e.get("sid") == "l18-0" for e in lab.registro()):
+        return "CN18 ROSSO: la lista chiesta non finisce nel registro"
+    for i, chiesto in enumerate(NON_CHIESTE):
+        if not tace(turno(f"n18-{i}", fine, persona(chiesto))):
+            return f"CN18 ROSSO: una lista non chiesta apre la scheda: {chiesto[:60]!r}"
+    apri = {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": {
+        "command": "python3 ~/.config/herdr-app/mods/arturo/volta_scheda.py apri idee.json"}}]}}
+    for nome, testo, righe, altro in (
+            ("due", DUE + "Niente da fare per te.", [persona(CHIESTE[0])], {}),
+            ("dopo", fine, [persona(CHIESTE[0]), persona("Ora sistema il sito")], {}),
+            ("aperta", fine, [persona(CHIESTE[0]), apri], {}),
+            ("secondo", fine, [persona(CHIESTE[0])], {"attivo": True}),
+            ("sdk", fine, [persona(CHIESTE[0])], {"extra_env": {"CLAUDE_CODE_ENTRYPOINT": "sdk-cli"}})):
+        if not tace(turno(f"z18-{nome}", testo, *righe, **altro)):
+            return f"CN18 ROSSO: la lista chiesta non tace nel caso {nome}"
+    if not apre_la_scheda(turno("o18", fine, persona(CHIESTE[0]), extra_env={"ARTURO_CONTINUA": "ombra"})):
+        return "CN18 ROSSO: in modo ombra la lista chiesta non apre la scheda"
+    return None
+
+
+def cn17(lab: Lab) -> str | None:
+    def scheda(r) -> bool:
+        try:
+            d = json.loads(r.stdout.decode("utf-8") or "{}")
+        except ValueError:
+            return False
+        motivo = str(d.get("reason", ""))
+        guida = motivo.split("leggi ", 1)[-1].split(".md", 1)[0] + ".md"
+        return (r.returncode == 0 and d.get("decision") == "block" and "volta_scheda.py apri" in motivo
+                and Path(guida).name == "scelta-elenco.md" and Path(guida).is_absolute())
+
+    if not tace(lab.stop("s17-senza", SCELTE[0])):
+        return "CN17 ROSSO: senza Volta la scelta dà un block"
+    script = lab.casa / ".config" / "herdr-app" / "mods" / "arturo" / "volta_scheda.py"
+    script.parent.mkdir(parents=True)
+    script.write_text("", encoding="utf-8")
+    for i, testo in enumerate(SCELTE):
+        r = lab.stop(f"s17-{i}", testo)
+        if not scheda(r):
+            return f"CN17 ROSSO: la scelta non fa aprire la scheda: {testo[-60:]!r} -> {r.stdout[:100]!r}"
+        if not tace(lab.stop(f"s17-{i}", testo, attivo=True)):
+            return f"CN17 ROSSO: al secondo Stop la scelta blocca ancora: {testo[-60:]!r}"
+    if not any(e.get("esito") == "scelta" and e.get("sid") == "s17-0" for e in lab.registro()):
+        return "CN17 ROSSO: la scelta non finisce nel registro"
+    for i, testo in enumerate(SCELTE_ZITTE):
+        if not tace(lab.stop(f"z17-{i}", testo)):
+            return f"CN17 ROSSO: una chiusura giusta fa aprire la scheda: {testo[-60:]!r}"
+    if not tace(lab.stop("p17", SCELTE[0], extra_env={"CLAUDE_CODE_ENTRYPOINT": "sdk-cli"})):
+        return "CN17 ROSSO: una sessione senza persona (claude -p) riceve il block"
+    if not scheda(lab.stop("c17", SCELTE[0], extra_env={"CLAUDE_CODE_ENTRYPOINT": "cli"})):
+        return "CN17 ROSSO: in una sessione con la persona la scelta tace"
+    if not scheda(lab.stop("o17", SCELTE[0], extra_env={"ARTURO_CONTINUA": "ombra"})):
+        return "CN17 ROSSO: in modo ombra la scelta non apre la scheda"
+    if not tace(lab.stop("0-17", SCELTE[0], extra_env={"ARTURO_CONTINUA": "0"})):
+        return "CN17 ROSSO: ARTURO_CONTINUA=0 non spegne la scelta"
+    comando = "python3 ~/.config/herdr-app/mods/arturo/volta_scheda.py "
+    for nome, strumento, zitto in (
+            ("apri", {"name": "Bash", "input": {"command": comando + "apri canali.json"}}, True),
+            ("menu", {"name": "AskUserQuestion", "input": {}}, True),
+            # Le righe scelte lette da una scheda di prima, o la scheda tolta: le proposte nuove non sono nel pannello.
+            ("nomi", {"name": "Bash", "input": {"command": comando + "nomi canali@1234abcd si=1-3"}}, False),
+            ("chiudi", {"name": "Bash", "input": {"command": comando + "chiudi"}}, False),
+            ("altro", {"name": "Bash", "input": {"command": "ls"}}, False)):
+        r = lab.stop(f"t17-{nome}", SCELTE[0], trascrizione=_trascrizione(lab, f"t17-{nome}", SCELTE[0], strumento))
+        if (tace(r) if zitto else scheda(r)) is False:
+            return f"CN17 ROSSO: strumento {nome} nel turno: atteso {'silenzio' if zitto else 'il block della scheda'}"
+    return None
+
+
 FUNZIONI = {"CN01": cn01, "CN02": cn02, "CN03": cn03, "CN04": cn04, "CN05": cn05, "CN06": cn06, "CN07": cn07,
             "CN08": cn08, "CN09": cn09, "CN10": cn10, "CN11": cn11, "CN12": cn12, "CN13": cn13, "CN14": cn14,
-            "CN15": cn15, "CN16": cn16}
+            "CN15": cn15, "CN16": cn16, "CN17": cn17, "CN18": cn18, "CN19": cn19}
 
 
 def prova(hooks: Path, solo: "set | None" = None) -> list:
@@ -710,8 +906,8 @@ VELENI = [
      '    if False:\n'),
     ({"CN09"}, "continua.py", '    if righe_via and not frenato and not SPESA.search(righe_via)', '    if False and righe_via'),
     ({"CN09"}, "continua.py", '    if promessa and not armato_nel_turno(strumenti):\n', '    if False:\n'),
-    ({"CN09"}, "continua.py", '        difetto = "niente" if attivo else chiusura(testo, strumenti, frenato)\n',
-     '        difetto = chiusura(testo, strumenti, frenato)\n'),
+    ({"CN09"}, "continua.py", '        difetto = "niente" if attivo else chiusura(testo, strumenti, frenato, richiesta(str(dati.get("transcript_path") or "")))\n',
+     '        difetto = chiusura(testo, strumenti, frenato, richiesta(str(dati.get("transcript_path") or "")))\n'),
     ({"CN09"}, "continua.py", '    if promessa and not armato_nel_turno(strumenti):\n', '    if promessa:\n'),
     ({"CN09"}, "continua.py", '    if righe_via and not frenato and not SPESA.search(righe_via)', '    if righe_via and not frenato'),
     # Il commit a richiesta (segnalazione n. 141): la regola ignorata in ognuno dei due rami, o letta dove non c'è.
@@ -722,8 +918,8 @@ VELENI = [
     ({"CN09"}, "continua.py", '    if passati and not ruota_nel_turno(strumenti):\n',
      '    if passati:\n'),
     # La risposta della persona a una sessione che aspetta lei (9/12/2026): senza l'eccezione diventa 'passato'.
-    ({"CN09"}, "continua.py", '    if passati == [PASSATO[3]] and RISPOSTA_SUA.search(fine):\n',
-     '    if False:\n'),
+    ({"CN09"}, "continua.py", '    if (passati == [PASSATO[3]] and RISPOSTA_SUA.search(fine)) or ',
+     '    if '),
     # Le deleghe (#7535): ogni silenzio tolto, la misura spenta, il permesso negato di un turno di prima.
     ({"CN14"}, "continua.py", '            if forma != "niente" and not negato_nel_turno(', '            if False and not negato_nel_turno('),
     ({"CN14"}, "continua.py", '            if forma != "niente" and not negato_nel_turno(str(dati.get("transcript_path") or "")):\n',
@@ -772,6 +968,31 @@ VELENI = [
     ({"CN16"}, "continua.py", '                chiusa = bool(FINE_COMANDO.search(testo)) and',
      '                chiusa = chiusa or bool(FINE_COMANDO.search(testo)) and'),
     ({"CN16"}, "continua.py", ' and "--rotazione" not in testo\n', '\n'),
+    # La scelta fra proposte (#7987): la regola spenta, e ognuno dei suoi silenzi tolto.
+    ({"CN17"}, "continua.py", '    if scelta(testo, strumenti):\n        return "scelta"\n', ''),
+    ({"CN17", "CN18"}, "continua.py", '    return (VOLTA_SCHEDA.is_file() and not ', '    return (not '),
+    ({"CN17", "CN18"}, "continua.py", ' and not os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").startswith("sdk-")\n', '\n'),
+    ({"CN17", "CN18"}, "continua.py", '\n            and not proposte_nel_turno(strumenti))\n', ')\n'),
+    ({"CN17"}, "continua.py", ' and re.search(r"\\bapri\\b", str(inp.get("command")))', ''),
+    ({"CN17"}, "continua.py", '    if RITOCCO.search(fine):\n        return False\n', ''),
+    ({"CN17"}, "continua.py", '        return voci == 0 or voci >= PROPOSTE_MINIME\n', '        return True\n'),
+    ({"CN17"}, "continua.py", '        return voci == 0 or voci >= PROPOSTE_MINIME\n', '        return voci >= PROPOSTE_MINIME\n'),
+    ({"CN17"}, "continua.py", '[-FINESTRA_SCELTA:]', ''),
+    ({"CN17", "CN18", "CN19"}, "continua.py", '"ombra" and esito not in ANCHE_IN_OMBRA:\n', '"ombra":\n'),
+    # /clear passato alla persona (#8082): l'ombra che annota e basta, l'inciso di luogo, un testo qualsiasi, la domanda.
+    ({"CN19"}, "continua.py", 'ANCHE_IN_OMBRA = ("passato", ', 'ANCHE_IN_OMBRA = ('),
+    ({"CN19"}, "continua.py", '(?:tu|ora|adesso|poi))*" + _LUOGO + r"', '(?:tu|ora|adesso|poi))*'),
+    ({"CN19"}, "continua.py", '\\b(?:qui|lì|su|sul|sulla|nel|nella|in)\\b[^', '[^'),
+    ({"CN19"}, "continua.py", ' or DOMANDA_FINALE.search(fine):\n', ':\n'),
+    # La lista chiesta e la domanda al singolare (#7990).
+    ({"CN18"}, "continua.py", '    if lista(chiesto, testo, strumenti):\n        return "lista"\n', ''),
+    ({"CN18"}, "continua.py", '    return bool(una) and voci >= PROPOSTE_MINIME and not FRA_DUE.match(una.group(0))\n', '    return False\n'),
+    ({"CN18"}, "continua.py", ' and not FRA_DUE.match(una.group(0))\n', '\n'),
+    ({"CN18"}, "continua.py", '    return bool(una) and voci >= PROPOSTE_MINIME and ', '    return bool(una) and '),
+    ({"CN18"}, "continua.py", 'bool(LISTA_CHIESTA.search(chiesto)) and ', ''),
+    ({"CN18"}, "continua.py", ' and len(VOCE.findall(str(testo or ""))) >= PROPOSTE_MINIME\n', '\n'),
+    ({"CN18"}, "continua.py", 'testo.startswith("<") or ', ''),
+    ({"CN18"}, "continua.py", ' or len(testo) > RICHIESTA_CORTA else', ' else'),
 ]
 
 

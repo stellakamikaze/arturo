@@ -5,6 +5,11 @@ leggi la sezione che serve prima di iniziare.
 
 ## Verifiche particolari
 
+- Per una ricerca su più fonti, "è vero che…?", una scelta da confrontare o una domanda su una cartella di documenti parti dalla skill `ricerca`, se c'è.
+- Per un sito che non si trova su Google, un calo di visite, una pagina per la ricerca o "ChatGPT ci cita?" parti dalla skill `seogeo`, se c'è.
+- Per un bando, un contributo, una gara o una domanda da consegnare a un ente parti dalla skill `bandi`, se c'è.
+- Per la trascrizione o gli appunti di una riunione, un verbale o una riunione da preparare parti dalla skill `riunioni`, se c'è.
+- Per un budget, le spese e le fatture di un progetto, "quanto resta?" o un rendiconto parti dalla skill `conti`, se c'è.
 - Una pagina che non si apre (404, blocco) non è una fonte.
 - Un file locale che uno script legge (xlsx, docx, csv) si controlla nel contenuto, senza screenshot.
 - Una cattura dello schermo del Mac (`screencapture`) fa chiedere a macOS il permesso di registrare schermo e audio. Per vedere un documento usa prima `qlmanage -t` o il PDF. Se la cattura serve davvero, dillo prima in una riga, col motivo e col permesso che macOS chiederà.
@@ -30,6 +35,7 @@ leggi la sezione che serve prima di iniziare.
 ## Errori e correzioni
 
 - Prima la diagnosi, poi la correzione. Leggi tu l'errore esatto, i log e lo stato; alla persona chiedi solo il comportamento atteso.
+- Per un apparecchio (router, stampante, telefono, elettrodomestico) leggi la guida del produttore per quel modello prima di proporre una prova. Prima di ogni cambio di impostazione di' che cosa può smettere di funzionare e come si torna indietro.
 - Rispetta il contesto negativo: se la persona dice "non è X", non tornare su X.
 - Una causa è provata solo se la prova gira nel contesto vero del guasto. Su un guasto intermittente una prova singola non basta.
 - Se un controllo boccia un pezzo, rifai solo quel pezzo. Prima scrivi il confine in una riga: il controllo rosso, l'atteso contro l'ottenuto, i file che puoi toccare. I pezzi verdi restano come sono.
@@ -46,8 +52,9 @@ leggi la sezione che serve prima di iniziare.
 
 ## Testi
 
-- Un testo in uscita che scrivi tu (post, email, proposta, articolo, pagina, presentazione) passa dalla skill `humanizer` prima della consegna, anche dentro un'altra skill.
-- Ogni testo per l'esterno (email, CV, lettera, post, proposta, offerta) segue la voce della persona, che sta nella sua Orsa: `~/.claude/personale/humanizer.md`. Lì le frasi corte non valgono, mai ITS. Se il file manca, proponi `/voce` una volta sola per sessione: ai testi dopo non ripeterlo.
+- Per un'email, un post, un articolo, una proposta o un pezzo da una registrazione parti dalla skill `testi`, se c'è: sceglie il percorso e chiama le altre. Se non c'è, valgono le righe qui sotto.
+- Un testo in uscita che scrivi tu (post, email, articolo, pagina, presentazione e gli altri qui sotto) si fa in quest'ordine, anche dentro un'altra skill. Prima di scrivere carica la skill `humanizer`: dice dove sta la voce della persona, quali suoi testi rileggere e quali correzioni ha già fatto. Poi scrivi. Prima della consegna rileggi coi passi della stessa skill.
+- Ogni testo per l'esterno (email, CV, lettera, post, proposta, offerta) segue la voce della persona, che sta nella sua Orsa: `~/.claude/personale/humanizer.md`. Lì le frasi corte non valgono, mai ITS. Se il file manca, segui `references/voce-cresce.md` della skill `humanizer`: la domanda si fa una volta per sessione.
 - Nessuna persona fa da modello di stile per un'altra, salvo che lo chieda chi scrive. Una nota "scrivi come X" non è la sua voce.
 
 ## Sessioni e memoria

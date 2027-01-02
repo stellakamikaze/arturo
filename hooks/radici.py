@@ -20,6 +20,8 @@ proprio codice in ~/.claude/bin o ~/.claude/hooks funziona solo col clone: passa
   comando_git(), avvia_col_pull(), repository(), senza_controlli()
                     git in una cartella di progetto, senza i programmi che la sua configurazione avvia
                     (revisione di sicurezza del 23/12/2026).
+  repo_di_arturo(url)
+                    l'indirizzo è il repository pubblico di Arturo, comunque sia scritto.
   prendi_lucchetto(), lascia_lucchetto(), togli_se_uguale(), processo_vivo()
                     il lucchetto fra processi di fine-coda, sync_transito e aggiornamenti: uno solo, qui
                     (revisione del 4/12/2026, rilievi n. 17 e 38).
@@ -33,6 +35,7 @@ import contextlib
 import json
 import os
 import re
+import stat
 import tempfile
 import time
 import uuid
@@ -89,6 +92,49 @@ def comando_git(cartella, *argomenti: str) -> list:
     elif sotto in _LETTURE:
         argomenti = (*argomenti[:dove + 1], *_LETTURE[sotto], *argomenti[dove + 1:])
     return ["git", *OPZIONI_GIT, *(filtri or ()), "-C", str(cartella), *argomenti]
+
+
+def chiudi_albero(p) -> None:
+    """Chiude il processo e, su Windows, anche i suoi figli: git lancia ssh, e kill() da solo chiude solo git."""
+    import subprocess  # noqa: PLC0415 - gli hook che importano radici.py a ogni comando non lo pagano
+    if os.name == "nt":
+        try:
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True, timeout=10, check=False,
+                           creationflags=0x08000000)  # CREATE_NO_WINDOW
+        except (OSError, subprocess.SubprocessError):
+            pass
+    try:
+        p.kill()
+        p.wait(timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def esegui(comando, entrata=None, timeout=None, **altro):
+    """subprocess.run per un comando che parla con la rete: stesso risultato e stesse eccezioni, ma il limite di tempo
+    vale davvero. Su Windows subprocess.run, dopo aver chiuso git, aspetta senza limite la fine delle pipe, che l'ssh
+    rimasto vivo tiene aperte (28/12/2026, #7938)."""
+    import subprocess  # noqa: PLC0415 - gli hook che importano radici.py a ogni comando non lo pagano
+    if entrata is not None:
+        altro["stdin"] = subprocess.PIPE
+    p = subprocess.Popen(comando, **altro)
+    try:
+        uscita, errori = p.communicate(entrata, timeout=timeout)
+    except BaseException:
+        chiudi_albero(p)
+        raise
+    return subprocess.CompletedProcess(p.args, p.returncode, uscita, errori)
+
+
+_REPO_ARTURO = re.compile(r"github\.com(?::\d+)?[:/]+stellakamikaze/arturo(?:\.git)?/*$", re.I)
+
+
+def repo_di_arturo(url) -> bool:
+    """Vero se `url` è il repository pubblico di Arturo: https, ssh o scp, con o senza .git, barra in fondo, porta e
+    maiuscole. La domanda è una sola per /inizio, /fine e il ramo sync: lì non si spinge niente, e quello che arriva si
+    applica solo se è un rilascio firmato. Con tre espressioni diverse una barra in fondo bastava a farlo sembrare il
+    repository della persona (#8042)."""
+    return bool(_REPO_ARTURO.search(str(url or "").strip()))
 
 
 def senza_controlli(testo: str) -> str:
@@ -664,11 +710,18 @@ def _e_cartella(p: Path) -> bool:
         return False
 
 
+def _collegamento(p: Path) -> bool:
+    """Un link simbolico, o una giunzione di Windows: lì il link chiede i privilegi di amministratore, e al posto
+    vecchio resta una giunzione, che is_symlink() non riconosce (28/12/2026, #7945)."""
+    giunzione = getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", None)
+    return p.is_symlink() or giunzione is not None and getattr(os.lstat(p), "st_reparse_tag", 0) == giunzione
+
+
 def _ponte(p: Path, pb: Path) -> bool:
     """Un collegamento lasciato al posto vecchio verso la stessa cartella nel posto nuovo: non è un secondo
     progetto. Un collegamento verso fuori dalla base (un disco esterno) resta un progetto."""
     try:
-        if not p.is_symlink():
+        if not _collegamento(p):
             return False
         arrivo = p.resolve()
     except OSError:
@@ -725,6 +778,9 @@ if __name__ == "__main__":
         _perche = avvia_col_pull(sys.argv[2])  # bin/sync-progetti.sh: una riga col motivo, niente se il pull può partire
         if _perche:
             sys.stdout.buffer.write((_perche + "\n").encode("utf-8"))
+    if sys.argv[1:] == ["di-arturo"]:
+        # bin/sync-config.sh: l'indirizzo arriva da stdin, perché Git Bash su Windows riscrive gli argomenti con le barre
+        print("arturo" if repo_di_arturo(sys.stdin.buffer.read().decode("utf-8", "replace")) else "altro")
     if sys.argv[1:2] == ["progetti"]:
         for _p in cartelle_progetti(Path(sys.argv[2]) if len(sys.argv) > 2 else None):
             print(_p.as_posix())  # barre dritte anche su Windows: le legge bash

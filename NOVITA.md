@@ -13,6 +13,554 @@ modo di lavorare.
 
 ---
 
+## 2027-01-02 — Dopo /fine Arturo non ti dice più che non hai chiuso
+
+**Cosa cambia**: se chiudevi con /fine e lasciavi la finestra aperta, Claude Code a volte riassumeva da solo la
+conversazione. Arturo prendeva quel riassunto per un messaggio tuo: salvava un secondo riepilogo e la volta dopo diceva
+"L'ultima volta non hai chiuso con /fine". Ora riconosce il riassunto e non lo conta. La sessione resta segnata come
+chiusa anche nella barra in basso e nel colore della scheda (segnalazione n. 177).
+
+**Il principio**: conta come lavoro solo quello che hai scritto tu.
+
+**A chi serve**: a chi chiude il lavoro con /fine e lascia la finestra aperta.
+
+**Da sapere**: c'era anche il caso contrario. Se il riassunto citava un /fine di prima, il lavoro venuto dopo poteva
+non essere salvato. Ora si salva.
+
+## 2027-01-02 — Una conferma in meno quando Arturo lancia uno script e poi pubblica il codice
+
+**Cosa cambia**: Arturo a volte scrive una volta sola il percorso di Python o di Node, gli dà un nome breve e poi usa
+quello. Se nello stesso comando c'era anche l'invio del codice a GitHub, ti chiedeva una conferma a vuoto. Ora legge
+quale programma sta dietro al nome breve, e se è Python o Node che apre uno script va avanti (segnalazione n. 178).
+
+**Il principio**: una conferma serve quando c'è un rischio. Se arriva a vuoto, si smette di leggerla.
+
+**A chi serve**: a chi fa scrivere codice ad Arturo e lo tiene su GitHub.
+
+**Da sapere**: la conferma resta se il nome breve può cambiare a metà comando, se porta a un altro programma o se il
+codice è scritto dentro il comando stesso.
+
+## 2026-12-31 — Esempi più fedeli per togliere il tono da IA dai tuoi testi
+
+**Cosa cambia**: gli esempi da cui Arturo impara a riscrivere un testo a volte ci mettevano un particolare in più. Da
+"puoi mettere in pausa l'abbonamento fino a tre mesi" usciva "se stai via per un po', puoi mettere in pausa
+l'abbonamento". Ora gli esempi dicono solo quello che c'era nella bozza. In più Arturo guarda il genere del testo: una
+nota di servizio si ferma al dato, un post può tenere anche il fastidio o la gioia che hai scritto tu.
+
+**Il principio**: un testo che firmi tu contiene solo cose che hai detto tu.
+
+**A chi serve**: a chi fa rileggere ad Arturo email, post e proposte prima di mandarli.
+
+**Da sapere**: la parte per i testi in inglese è aggiornata alla versione 5.0.2 di humanizer, il progetto da cui nasce
+questa funzione. La tua voce e le tue correzioni restano come sono.
+
+## 2026-12-31 — Arturo non ti chiede più di scrivere /clear al posto suo
+
+**Cosa cambia**: quando una conversazione è quasi piena, il lavoro riparte in una pulita, e a farlo dev'essere Arturo.
+Una regola fermava già le chiusure come "scrivi /clear e poi /inizio", ma le sfuggivano le frasi con qualche parola in
+mezzo, per esempio "scrivi tu, qui sul Mac, /clear". Ora riconosce anche quelle, e la sessione fa il passo da
+sola. Se invece in fondo c'è una domanda per te, aspetta la tua risposta.
+
+**Il principio**: un passo che Arturo può fare da solo non torna a te.
+
+**A chi serve**: a chi fa lavori lunghi, che passano da una conversazione all'altra.
+
+**Da sapere**: la regola ferma ogni risposta una volta sola. Se la ripartenza non può partire, Arturo continua lì oppure
+ti dice che cosa la blocca.
+
+## 2026-12-31 — Due sessioni insieme non si cancellano più il lavoro
+
+**Cosa cambia**: se tieni aperte più sessioni, una poteva scrivere sopra il lavoro dell'altra. Succedeva quando univi
+due progetti mentre un'altra sessione segnava una decisione, o quando tornavi alla versione di prima di Arturo mentre
+un'altra salvava. Ora chi arriva dopo rilegge, e quello che ha scritto l'altra resta. Anche un aggiornamento lasciato
+a metà si mette da parte per intero, coi file nuovi e le immagini.
+
+**Il principio**: quello che hai scritto vale più di quello che sta facendo Arturo.
+
+**A chi serve**: a chi lavora con più sessioni aperte, e a chi ha modificato i file di Arturo.
+
+**Da sapere**: se Arturo trova un lavoro nuovo a metà strada si ferma e ti dice di rilanciare. Un comando che contiene
+insieme una cosa da confermare e una vietata adesso si blocca, invece di chiederti un sì. E se una segnalazione arriva
+ma la ricevuta si perde per strada, Arturo la riprende da solo alla sessione dopo.
+
+## 2026-12-31 — Quello che è personale parte solo verso un posto privato
+
+**Cosa cambia**: `/fine` salva la tua configurazione nel tuo repository su GitHub. Se quel repository non è privato,
+appunti, passaggi di consegne e `CLAUDE.md` restano sul tuo computer. Fin qui Arturo guardava solo i file da salvare
+in quel momento. Ora guarda anche quelli che aspettavano di partire, per esempio da quando il repository era privato:
+se ce n'è uno personale non manda niente, e ti dice quale. Lo stesso controllo vale per ogni indirizzo a cui il
+salvataggio arriva davvero. E quando chiedi di essere dimenticato, Arturo aspetta che finisca ogni invio in corso,
+anche quello di nome ed email.
+
+**Il principio**: prima di mandare una cosa si guarda dove va e che cosa c'è dentro, tutto.
+
+**A chi serve**: a chi tiene la configurazione su GitHub, e a chi ha dato il suo nome a chi mantiene Arturo.
+
+**Da sapere**: se `/fine` si ferma qui, rendi privato il repository e il salvataggio dopo parte da solo. Se GitHub non
+risponde, Arturo aspetta la volta dopo. Cosa esce dal tuo computer sta in `docs/privacy.md`.
+
+## 2026-12-31 — Il passaggio al plugin ha una data: 31 gennaio 2027
+
+**Cosa cambia**: chi ha installato Arturo prima del plugin ha ancora la copia dentro `~/.claude`. All'avvio Arturo
+proponeva già il passaggio, ma non diceva entro quando. Ora la data è nell'avviso: la copia riceve aggiornamenti fino
+al 31 gennaio 2027, poi i rilasci escono solo come plugin.
+
+**Il principio**: una scadenza si dice prima, e nel posto dove la persona guarda ogni giorno.
+
+**A chi serve**: a chi ha installato Arturo prima del plugin. Se hai già il plugin non devi fare niente.
+
+**Da sapere**: `arturo migra --prova` ti mostra cosa cambierebbe senza toccare niente. Dopo la data la tua copia
+continua a funzionare, ma non riceve più correzioni. I passi sono in `docs/migrazione.md`.
+
+## 2026-12-29 — Fai il login e Arturo riparte da solo
+
+**Cosa cambia**: quando Arturo lavora in Chrome e un sito chiede l'accesso, apre la pagina e ti dice dove entrare. Prima
+aspettava che tornassi a scrivergli "entrato". Ora guarda da solo se sei dentro, e riprende il lavoro.
+
+**Il principio**: se una cosa si vede sullo schermo, Arturo la guarda invece di chiedertela.
+
+**A chi serve**: a chi fa lavorare Arturo su siti con un accesso, come la posta, un gestionale o un negozio online.
+
+**Da sapere**: Arturo guarda la scheda dopo 1, 2, 4, 8 e 15 minuti, poi smette e ti dice cosa manca. La password la
+scrivi sempre tu. Per un codice sul telefono o un'impronta ti chiede ancora di avvisarlo.
+
+## 2026-12-29 — Niente più falso allarme quando Arturo usa Chrome
+
+**Cosa cambia**: mentre Claude lavorava in Chrome, a ogni passaggio poteva comparire "Possibile prompt injection", cioè
+l'avviso di un testo che prova a dargli ordini. Usciva anche su una pagina normale: a farlo scattare era un promemoria
+che lo strumento di Chrome aggiunge da solo. Ora quel promemoria non conta più (segnalazione n. 174).
+
+**Il principio**: un allarme che suona sempre non si ascolta più. Deve suonare quando c'è qualcosa.
+
+**A chi serve**: a chi fa lavorare Claude nelle pagine web con Chrome.
+
+**Da sapere**: Arturo ignora solo quel testo, identico parola per parola. Se una pagina lo cambia o nasconde altre
+richieste, l'avviso esce ancora.
+
+## 2026-12-29 — Chi lavora in tmux apre la sessione nuova in una scheda di tmux
+
+**Cosa cambia**: dal pannello `/dafare` il tasto `o` apre una sessione su un todo. Se lavori in tmux, il programma che
+tiene più schede in una finestra sola, la sessione nasce in una scheda nuova lì dentro, accanto alle altre. Prima si
+apriva una finestra a parte (proposta n. 176), e chi usava iTerm2 si trovava nel Terminale di Apple (segnalazione n. 175).
+
+**Il principio**: una sessione nuova nasce dove stai già lavorando.
+
+**A chi serve**: a chi usa tmux, su Mac e su Linux.
+
+**Da sapere**: Arturo se ne accorge da solo. Se preferisci la finestra a parte, imposta `ARTURO_TERMINALE=iterm` oppure
+`ARTURO_TERMINALE=terminal`. Quando chiudi Claude la scheda resta aperta, pronta per altri comandi.
+
+## 2026-12-29 — In Volta le liste che chiedi ad Arturo si aprono nel pannello di lato
+
+**Cosa cambia**: scrivi "dammi cinque idee per la newsletter" o "elencami i preventivi aperti", e la risposta ha almeno
+tre voci. Ora la lista si apre nel pannello di lato di Volta: ogni riga ha il suo perché, e la commenti una per una.
+Prima succedeva solo quando Arturo ti chiedeva "dimmi quali vuoi". Vale anche per una domanda come "quale preferisci?".
+
+**Il principio**: se chiedi una lista è per ragionarci sopra, e una riga alla volta è più facile che in un testo lungo.
+
+**A chi serve**: a chi lavora con Volta. Volta è una prova di chi mantiene Arturo: per ora non è disponibile per tutti.
+
+**Da sapere**: gli elenchi che non hai chiesto, come i passi fatti o i file toccati, restano in chat. Anche una scelta fra
+due cose. Il pannello non esegue niente: scelte e commenti arrivano ad Arturo come un messaggio.
+
+## 2026-12-29 — Una sessione chiusa resta sotto il progetto che avevi scelto
+
+**Cosa cambia**: quando apri una sessione con `/inizio` e il nome di un progetto, Arturo la tiene sotto quel nome. A
+sessione chiusa però contava il progetto indovinato dal contenuto, e un lavoro sui conti poteva finire sotto un
+cliente che non c'entrava. Ora resta il progetto scelto da te.
+
+**Il principio**: una scelta tua vale più di un'ipotesi di Arturo, anche dopo la fine del lavoro.
+
+**A chi serve**: a chi segue più progetti e ritrova le sessioni di ieri nell'elenco di Volta. Volta è una prova di chi
+mantiene Arturo: per ora non è disponibile per tutti.
+
+**Da sapere**: se apri una sessione senza dire il progetto, Arturo lo deduce ancora dal contenuto. Le sessioni già
+chiuse non cambiano.
+
+## 2026-12-29 — Arturo consuma meno a ogni conversazione
+
+**Cosa cambia**: ogni volta che apri Claude Code, Arturo gli fa leggere le sue regole e l'elenco di ciò che sa fare. Quel
+testo occupa una parte della tua quota prima ancora della tua richiesta. Ora è più corto di circa un ottavo, e le regole
+sono le stesse, dette con meno parole.
+
+**Il principio**: ciò che si legge ogni volta deve essere corto. I dettagli si leggono quando servono.
+
+**A chi serve**: a tutti, soprattutto a chi apre molte conversazioni brevi. In una conversazione lunga la differenza si
+nota meno.
+
+**Da sapere**: non devi fare niente. Abbiamo riprovato le regole principali con conversazioni vere: valgono ancora.
+
+## 2026-12-29 — In Volta le proposte di Arturo si aprono da sole nel pannello di lato
+
+**Cosa cambia**: a fine lavoro Arturo a volte ti chiede "dimmi quali vuoi", e le proposte stanno più su nella
+conversazione o in un documento. Ora, se le proposte sono almeno tre, le mette nel pannello di lato di Volta prima di
+fermarsi. Ogni riga ha il suo perché e la scelta che ti consiglia: scegli con un clic e mandi tutto insieme.
+
+**Il principio**: per scegliere bene devi vedere le proposte accanto alla domanda, non andarle a cercare.
+
+**A chi serve**: a chi lavora con Volta. Volta è una prova di chi mantiene Arturo: per ora non è disponibile per tutti.
+
+**Da sapere**: un sì o un no, e una scelta fra due cose, restano in chat. Il pannello non esegue niente: le tue scelte
+arrivano ad Arturo come un messaggio. Senza Volta non cambia nulla.
+
+## 2026-12-29 — Una variabile con un nome corto non ferma più i tuoi script
+
+**Cosa cambia**: `nc` è un programma che manda dati in rete, e Arturo ti chiede conferma prima di usarlo. Ma `nc` può
+essere anche il nome che uno script Python dà alle note di credito. Se Arturo scriveva uno script così per i tuoi
+conti, compariva una domanda su un invio che non esisteva. Ora riconosce che lì è solo un nome, e lo script parte.
+
+**Il principio**: una domanda serve quando qualcosa sta per uscire dal computer. Se compare a caso, si impara a
+ignorarla.
+
+**A chi serve**: a chi fa fare ad Arturo conti e tabelle, per esempio con fatture e note di credito.
+
+**Da sapere**: un invio vero con `nc` verso un altro computer chiede ancora il tuo sì, anche se è scritto dentro uno
+script. Uno script che lancia altri programmi può ancora farti una domanda di troppo.
+
+## 2026-12-29 — Senza un kit, Arturo parte subito dai tuoi file
+
+**Cosa cambia**: se chiedevi un lavoro da kit, per esempio confrontare fatture o fonti, e quel kit non era installato,
+Arturo apriva spesso uno strumento che non c'entrava, come la lista delle cose da fare. Ora comincia dai tuoi file. Se il
+kit c'è, la sua guida si apre per prima, come adesso.
+
+**Il principio**: un'istruzione deve arrivare solo a chi ha lo strumento di cui parla.
+
+**A chi serve**: a chi usa Arturo senza kit, o ne ha installato uno solo.
+
+**Da sapere**: dopo aver installato un kit chiudi e riapri Claude Code, così Arturo sa che c'è.
+
+## 2026-12-29 — Arturo ti chiede una volta sola di cambiare le tue istruzioni
+
+**Cosa cambia**: le istruzioni che Claude legge a ogni avvio stanno in un file, `CLAUDE.md`. Quando Arturo voleva
+aggiungerci una riga te lo chiedeva in chat, e poi compariva anche la finestra di conferma. Ora, per una riga, c'è solo
+la finestra, che ti mostra il testo. Più righe insieme fanno una modifica sola, quindi una finestra sola. Con `/setup`
+approvi ancora in chat la bozza intera, poi confermi una volta. Se scrivi il nome di quel file in una pagina web,
+Arturo non lo scambia più per una modifica.
+
+**Il principio**: una conferma protegge se la leggi. Due conferme per la stessa cosa insegnano a dire sì senza leggere.
+
+**A chi serve**: a chi usa `/setup`, `/inizio`, `/fine` e `/diagnosi`.
+
+**Da sapere**: ogni modifica a quel file chiede ancora il tuo sì. Se `/fine` parte senza di te, Arturo non tocca le
+istruzioni del progetto: scrive la nota nella sua scheda, così non resta fermo ad aspettarti. Uno script lungo che cita
+quel file in una pagina può ancora farti una domanda di troppo.
+
+## 2026-12-29 — Una nota con un indirizzo del tuo computer si salva
+
+**Cosa cambia**: se lavori con un programma aperto sul tuo computer, il suo indirizzo comincia con `127.0.0.1` o
+`localhost`. Prima Arturo poteva rifiutare una nota del progetto che lo conteneva, perché la scambiava per un invio di
+dati a un sito. Ora la nota si salva (segnalazione n. 171).
+
+**Il principio**: un controllo deve fermare ciò che esce dal computer, non ciò che resta dentro.
+
+**A chi serve**: a chi costruisce pagine o usa programmi che si aprono nel browser ma girano sul proprio computer.
+
+**Da sapere**: un indirizzo esterno accanto a un ordine come "invia" ferma ancora la nota.
+
+## 2026-12-29 — Un aggiornamento non riuscito si vede anche se capita a una persona sola
+
+**Cosa cambia**: chi mantiene Arturo riceve ogni settimana l'elenco degli aggiornamenti non riusciti. Prima quelli
+riusciti occupavano quasi tutto l'elenco, e un guasto raro restava fuori. Ora ci sono solo i guasti, con il numero di
+installazioni che li hanno avuti.
+
+**Il principio**: un elenco di guasti deve contenere solo guasti.
+
+**A chi serve**: a chi resta fermo a una versione vecchia senza saperlo.
+
+**Da sapere**: i dati inviati restano gli stessi di prima.
+
+## 2026-12-29 — Una correzione vale anche per i passi già fatti
+
+**Cosa cambia**: quando correggi Arturo, lui segna la regola e la tiene per tutta la sessione. Ora, appena l'ha segnata,
+cerca anche gli altri punti dello stesso lavoro che non la seguono, li corregge e ti dice quali ha trovato
+(segnalazione n. 173).
+
+**Il principio**: un errore corretto in un punto solo torna dagli altri.
+
+**A chi serve**: a chi fa lavori lunghi, con molti passi uno dopo l'altro.
+
+**Da sapere**: la ricerca riguarda il lavoro in corso, non gli altri progetti.
+
+## 2026-12-29 — Prima di farti toccare un apparecchio, Arturo legge la guida del produttore
+
+**Cosa cambia**: se un router, una stampante o un altro apparecchio non funziona, Arturo cerca prima la guida del
+produttore per quel modello. Prima di ogni cambio ti dice che cosa può smettere di funzionare e come tornare indietro
+(segnalazione n. 170).
+
+**Il principio**: chi ha costruito l'apparecchio lo conosce meglio di un consiglio generico.
+
+**A chi serve**: a chi chiede aiuto per la rete di casa o per un dispositivo che si blocca.
+
+**Da sapere**: aiuta dire subito marca e modello.
+
+## 2026-12-29 — Il titolo della scheda compare anche se avvii Claude con la maiuscola
+
+**Cosa cambia**: su Mac puoi aprire Claude Code scrivendo `Claude` invece di `claude`. Prima, in quel caso, la scheda del
+terminale restava senza il nome del progetto. Ora il nome compare. Arturo riconosce quella sessione anche quando deve
+aggiornarsi, e aspetta che tu l'abbia chiusa (segnalazione n. 169).
+
+**Il principio**: due modi di scrivere lo stesso comando devono dare lo stesso risultato.
+
+**A chi serve**: a chi lavora su Mac con più schede aperte, una per progetto.
+
+**Da sapere**: l'app di Claude per il computer non conta come sessione aperta, quindi non ferma gli aggiornamenti.
+
+## 2026-12-28 — Su Windows, se cade la rete, Arturo non resta più fermo all'apertura o alla chiusura
+
+**Cosa cambia**: `/inizio`, `/fine` e gli aggiornamenti scaricano dati da internet e hanno un tempo massimo. Prima, su
+Windows, se la rete cadeva a metà potevano restare fermi anche oltre quel tempo. Ora allo scadere del tempo vanno
+avanti, e ti dicono che cosa non hanno scaricato. Su Mac e Linux andava già bene.
+
+**Il principio**: un tempo massimo deve valere davvero, anche quando la rete non risponde.
+
+**A chi serve**: a chi usa Arturo su Windows con una connessione che va e viene.
+
+**Da sapere**: quello che non è stato scaricato arriva al giro dopo, quando la rete torna.
+
+## 2026-12-28 — Su Windows un progetto spostato non compare più due volte
+
+**Cosa cambia**: se sposti un progetto in un'altra cartella e lasci un collegamento al posto vecchio, Arturo lo conta
+una volta sola. Prima, su Windows, `/inizio --tutti` poteva mostrarlo due volte, col posto nuovo e con quello vecchio.
+Su Mac e Linux andava già bene.
+
+**Il principio**: un collegamento porta a un progetto, non è un progetto in più.
+
+**A chi serve**: a chi usa Arturo su Windows e ha riordinato le cartelle dei progetti in aree.
+
+**Da sapere**: un collegamento che porta fuori dalla cartella dei progetti, per esempio a un disco esterno, resta un
+progetto come prima.
+
+## 2026-12-28 — Il kit ricerca apre le pagine prima di risponderti, e ti dice quale numero non ha una fonte
+
+**Cosa cambia**: prima, con un modello piccolo come Haiku, una ricerca poteva fermarsi ai titoli dei risultati: "vero,
+ma non ho aperto la pagina". Ora ogni fatto che conta vuole la sua pagina aperta, anche quello che sembra ovvio. Arturo
+legge le pagine e i PDF parola per parola, e copia la frase vera. Da tre fatti in su la risposta sta in un file, e un
+programma lo ricontrolla: trova anche un numero scritto senza dire da dove viene, e una pagina che Arturo ammette di non
+aver aperto. I conti fatti da Arturo sono segnati "conto mio", i numeri che gli hai dato tu "dato tuo".
+
+**Il principio**: il titolo di una pagina dice dove guardare, non che cosa è vero.
+
+**A chi serve**: a chi pubblica, compra o decide in base a una ricerca, soprattutto con un modello piccolo.
+
+**Da sapere**: molti negozi e siti di recensioni rifiutano i programmi: lì il prezzo lo controlli tu. Ogni sito aperto
+vede la visita. Per avere i testi nuovi dopo l'aggiornamento scrivi "aggiorna il kit ricerca".
+
+## 2026-12-28 — I messaggi di fine lavoro non si fermano più a cinque righe
+
+**Cosa cambia**: prima il messaggio di fine lavoro aveva un tetto di cinque righe, e un fatto utile poteva restare fuori.
+Ora contiene tutto ciò che ti serve per decidere, una cosa per riga, e niente altro. Se hai otto cose da scegliere, le
+vedi tutte e otto.
+
+**Il principio**: la misura giusta è ciò che serve a te per decidere, non un numero di righe.
+
+**A chi serve**: a chi usa lo stile Conciso, soprattutto quando un lavoro finisce con più di una scelta da fare.
+
+**Da sapere**: restano fuori il riepilogo dei passi, l'elenco dei file toccati e le spiegazioni che non hai chiesto. Se
+un messaggio ti sembra lungo, scrivi "più corto".
+
+## 2026-12-28 — I kit partono con la domanda detta a parole tue, e i loro controlli trovano più errori
+
+**Cosa cambia**: prima, se scrivevi "fammi il punto sulle spese" senza nominare il kit, a volte Arturo leggeva i file e
+rispondeva subito, saltando la guida e il controllo. Ora i sette kit dicono di aprire la guida per prima, e il
+controllo gira prima della risposta. I programmi che controllano trovano anche errori che prima passavano: un
+pagamento con la data di domani contato come fatto, un file che sembra firmato e non lo è, una tabella che si dice a
+posto quando manca un importo. E danno meno falsi allarmi: "120 giorni" e "centoventi giorni" ora sono lo stesso.
+
+**Il principio**: un controllo vale sul testo che consegni, non su quello di prima.
+
+**A chi serve**: a chi ha installato un kit, soprattutto se usa un modello piccolo come Haiku.
+
+**Da sapere**: la guida la sceglie Claude, quindi può ancora saltarla: scrivi il suo nome, per esempio `/conti`, e si
+apre di sicuro. Per avere i testi nuovi dopo l'aggiornamento scrivi "aggiorna il kit" col suo nome.
+
+## 2026-12-27 — Scrivi "installa il kit conti" e chiedi se le spese tornano con le fatture, e quanto resta
+
+**Cosa cambia**: prima il foglio delle spese e la cartella delle fatture li confrontavi a mano, una riga alla volta. Col kit conti di
+progetto chiedi "controlla le spese con le fatture", "quanto ci resta?", "fammi il budget della festa" o "prepara il
+rendiconto". Un programma legge le fatture elettroniche e trova una somma sbagliata, una fattura contata due volte, una che
+nessuno ha registrato, una scadenza passata. Poi dice quanto resta per ogni voce, tolto anche ciò che hai già ordinato.
+
+**Il principio**: una differenza si spiega, non si aggiusta. Le somme le fa un programma, mai Claude a mente.
+
+**A chi serve**: a chi tiene i soldi di un progetto, di un evento, di una ristrutturazione o di un'associazione.
+
+**Da sapere**: il tuo foglio non viene toccato, il lavoro si fa su file accanto. Il programma non sa se una spesa è deducibile o
+ammessa da un bando: per quello c'è il commercialista. Non scarica niente, e le fatture non vanno a nessun altro sito. Per le fatture
+in PDF serve `pdftotext`, se no si guardano a mano. Pagare e inviare restano a te. Fra i dati d'uso, se li hai accettati, si
+aggiunge il nome `conti`: i dettagli sono in `docs/privacy.md`.
+
+## 2026-12-27 — Scrivi "installa il kit riunioni" e chiedi che cosa si è deciso, chi fa che cosa e entro quando
+
+**Cosa cambia**: prima il riassunto di una call poteva contenere una decisione che nessuno aveva preso. Col kit riunioni dai ad Arturo la
+trascrizione, o i tuoi appunti, e chiedi "che cosa abbiamo deciso?". Ogni decisione e ogni cosa da fare porta la frase detta e il
+minuto, e un programma controlla che sia stata detta davvero. Puoi anche chiedere di preparare una riunione, di scrivere il
+verbale di un'assemblea, o "che cosa avevamo deciso sul prezzo?".
+
+**Il principio**: se nessuno ha preso un compito, il resoconto dice "non detto". Un nome messo a caso fa più danni di un buco.
+
+**A chi serve**: a chi ha riunioni di lavoro, e a chi tiene i verbali di un'associazione o di un condominio.
+
+**Da sapere**: il programma trova una frase inventata, non una frase vera capita male: rileggi le decisioni che pesano. Non scarica
+niente, e la trascrizione non va a nessun altro sito. Se hai solo l'audio serve un programma in più, `whisper`, che lavora sul
+tuo computer. Mandare il resoconto e firmare il verbale restano a te. Fra i dati d'uso, se li hai accettati, si aggiunge il nome
+`riunioni`: i dettagli sono in `docs/privacy.md`.
+
+## 2026-12-27 — Scrivi "installa il kit bandi" e chiedi se puoi partecipare, e se è tutto pronto per l'invio
+
+**Cosa cambia**: prima un bando di quaranta pagine lo leggevi da solo, e l'errore lo scoprivi dopo la scadenza. Col kit bandi
+chiedi "ci sono contributi per…?", "possiamo partecipare a questo bando?", "scriviamo la domanda" o "è tutto pronto?". Arturo
+legge tutti i documenti e porta ogni requisito con la frase e la pagina, poi ti dice se conviene. Prima dell'invio un programma
+guarda se manca un file, se una firma digitale non c'è, se un testo è troppo lungo e se i conti non tornano.
+
+**Il principio**: comanda il documento di quel bando, non il riassunto trovato su un sito.
+
+**A chi serve**: ad associazioni, imprese, professionisti, artisti ed enti che chiedono un contributo o partecipano a una gara.
+
+**Da sapere**: se il bando chiede di dichiarare l'uso dell'IA, e la domanda la scrivi con Claude, la risposta è sì: il kit ti
+aiuta a dirlo con le parole giuste. Il programma vede che una firma c'è, non se è valida. Non scarica niente, e i documenti
+della candidatura non vanno a nessun sito. Per leggere i PDF servono i programmi `pdfinfo` e `pdftotext`. Firmare, pagare e
+inviare restano a te. Fra i dati d'uso, se li hai accettati, si aggiunge il nome `bandi`: i dettagli sono in `docs/privacy.md`.
+
+## 2026-12-27 — Scrivi "installa il kit seogeo" e chiedi perché il tuo sito non si trova su Google
+
+**Cosa cambia**: prima, per sapere perché un sito non compare, serviva qualcuno del mestiere. Col kit SEO e GEO chiedi "il mio
+sito non si trova su Google", "conviene fare una pagina su…?", "perché le visite sono calate?" o "ChatGPT ci nomina?". Arturo
+legge il sito come lo riceve un motore di ricerca e ti dice al massimo cinque cose da fare, in ordine, ognuna con la prova.
+C'è un percorso anche per chi ha un negozio o uno studio e vuole comparire su Google Maps.
+
+**Il principio**: prima si toglie ciò che impedisce di comparire, poi si migliora il resto. Un voto su cento non dice che cosa fare.
+
+**A chi serve**: a chi ha un sito, un'attività o un'associazione, e a chi fa siti per gli altri.
+
+**Da sapere**: nessuno può garantirti una posizione, e il kit non lo promette. Non scarica niente. Il sito controllato vede la
+visita, e i dati di Search Console restano fuori da ogni altro sito. Le pagine le pubblichi tu. Fra i dati d'uso, se li hai
+accettati, si aggiunge il nome `seogeo`: i dettagli sono in `docs/privacy.md`.
+
+## 2026-12-27 — Scrivi "installa il kit ricerca" e ogni fatto arriva con la frase della fonte, ricontrollata
+
+**Cosa cambia**: prima a una ricerca di Claude dovevi credere, o riaprire i link uno per uno. Col kit ricerca chiedi "è vero
+che…?", "fammi una ricerca su…", "quale stampante mi conviene?" o "in questi contratti quando si può disdire?". Arturo
+sceglie il percorso, risale a chi ha detto la cosa per primo e copia la frase che regge ogni fatto. Quando scrive un
+rapporto, uno script riapre le pagine citate e dice quali frasi non ci sono e quali numeri non tornano.
+
+**Il principio**: una fonte vale se la puoi aprire e ci trovi quello che ti è stato detto. "Non l'ho trovato" è una risposta.
+
+**A chi serve**: a chi studia, scrive, insegna o deve decidere qualcosa, e a chi ha una cartella di documenti da interrogare.
+
+**Da sapere**: non scarica niente. Quando cerchi, le parole vanno al motore di ricerca e ogni sito vede la visita a una sua
+pagina; i tuoi documenti non vanno a nessun sito. Il controllo trova una citazione inventata, non una vera usata male. Per
+le fonti in PDF serve il programma `pdftotext`. Fra i dati d'uso, se li hai accettati, si aggiunge il nome `ricerca`: i
+dettagli sono in `docs/privacy.md`.
+
+## 2026-12-27 — Scrivi "installa il kit testi" e chiedi email, post, articoli e proposte con parole tue
+
+**Cosa cambia**: prima per un testo toccava a te dire a Claude da dove partire e che cosa controllare. Col kit testi chiedi
+"scrivimi un'email per disdire la palestra" o "da questa trascrizione fai un articolo". Arturo sceglie il percorso,
+raccoglie i fatti che mancano e scrive con la tua voce. Se il testo nasce da una trascrizione o da un brief, uno script
+elenca le citazioni, i numeri e i nomi che lì non ci sono.
+
+**Il principio**: la voce è di chi firma, e un fatto che nessuno ha detto non entra nel testo, anche se suona bene.
+
+**A chi serve**: a chi scrive per lavoro email, post, newsletter, proposte e candidature, o ricava pezzi da interviste e
+riunioni.
+
+**Da sapere**: non scarica niente e dal computer non esce niente. Sette guide su come sono fatti lettere, newsletter,
+titoli e altri testi sono di Michele Dal Santo, con licenza libera. Il controllo trova ciò che manca, non il senso: chi ha
+detto che cosa lo guardi tu. Mandare e pubblicare restano a te. Fra i dati d'uso, se li hai accettati, si aggiunge il
+nome `testi`: i dettagli sono in `docs/privacy.md`.
+
+## 2026-12-27 — Il kit visivo prova la tua pagina prima di consegnartela, anche da telefono
+
+**Cosa cambia**: prima il kit visivo guardava la pagina finita in due fotografie, larga e da telefono, e non premeva niente.
+Ora arriva anche Taste Skill, di Leon Lin e blueemi. Apre la pagina a cinque larghezze e fa il gesto per cui la pagina
+esiste, per esempio "Prenota un posto". Nella nostra prova ha trovato un pulsante che dal telefono non rispondeva e una
+riga di orari che usciva dallo schermo. E se uno stile ti piace ma vuoi disporre diversamente la prima schermata, ti dà
+altre disposizioni da cui partire.
+
+**Il principio**: una pagina è finita quando funziona per chi la usa, e una fotografia non lo dice.
+
+**A chi serve**: a chi fa pagine e siti con il kit visivo.
+
+**Da sapere**: se hai già il kit, Arturo ti avvisa all'avvio e aggiunge Taste Skill solo dopo il tuo sì. Serve Node.js
+dalla versione 22: senza, il resto del kit funziona come prima. Dal computer non esce niente di tuo. La versione intera di
+Taste Skill aggiunge un controllo che parte da solo a ogni risposta: Arturo installa quella leggera, che non ce l'ha.
+
+## 2026-12-27 — Una copia privata su GitHub di memoria, cose da fare e riepiloghi
+
+**Cosa cambia**: se hai installato Arturo come plugin, quello che ricorda di te stava solo sul tuo computer: col disco
+rotto lo perdevi. Ora puoi dire "tieni una copia privata su GitHub". Arturo ti mostra quali cartelle escono, quanto pesano
+e come si chiama il repository, cioè la cartella su GitHub dove le mette. Solo dopo il tuo sì la crea, privata, e la
+riempie. Da lì la copia si aggiorna da sola ogni volta che chiudi un lavoro.
+
+**Il principio**: i tuoi dati escono dal computer solo quando hai visto quali sono e dove vanno.
+
+**A chi serve**: a chi lavora con Arturo da un po' e non ha un salvataggio altrove.
+
+**Da sapere**: restano sul computer le conversazioni con Claude, le chiavi, le cache e le impostazioni. Prima di ogni
+invio Arturo controlla che il repository sia ancora privato e che nelle righe nuove non ci siano password o chiavi: se
+qualcosa non torna, non parte niente e te lo dice. Serve un account GitHub. È un salvataggio, non tiene uguali due
+computer. Per spegnerla: "spegni la copia su GitHub". I dettagli sui dati stanno in `docs/privacy.md`.
+
+## 2026-12-26 — Scrivi "riprendiamo" per ripartire e "basta per oggi" per chiudere
+
+**Cosa cambia**: per riprendere un lavoro serviva il comando `/inizio` col nome del progetto, e per chiuderlo `/fine`. Ora
+bastano parole tue: "riprendiamo", "continuiamo col festival", "basta per oggi". Se non dici quale lavoro, e la cartella non
+lo dice, Arturo apre l'ultimo che avete salvato e ti dice quale ha scelto. I comandi restano e fanno le stesse cose.
+
+**Il principio**: il modo più semplice per cominciare e finire una giornata è dirlo, senza imparare un comando.
+
+**A chi serve**: a chi ha appena installato Arturo, e a chi non si ricorda mai i comandi.
+
+**Da sapere**: se chiudi la finestra senza dire niente, Arturo salva da solo i file e la tua ultima richiesta. Le decisioni
+no: quelle le scrive quando chiudi con lui. "Basta" detto di un solo lavoro non chiude la giornata.
+
+## 2026-12-26 — Arturo si ricorda come correggi i tuoi testi
+
+**Cosa cambia**: quando cambi una frase di un'email, di un post o di un altro testo che manderai fuori, Arturo se la segna e
+la rilegge prima del testo dopo dello stesso tipo. Se tre correzioni dicono la stessa cosa ("mai *cortese riscontro*"), ti
+propone una regola con le tre frasi davanti, e la aggiunge al tuo modo di scrivere solo se dici sì. Se poi la stessa
+correzione torna, te lo dice e ti propone di riscrivere la regola o di toglierla. Cambia anche l'inizio: se Arturo non sa
+ancora come scrivi, prima del primo testo ti chiede un testo tuo che ti piace. Se non ce l'hai, scrive lo stesso.
+
+**Il principio**: una correzione serve subito, e una regola resta solo se funziona.
+
+**A chi serve**: a chi fa scrivere ad Arturo testi da firmare e si ritrova a togliere sempre le stesse frasi.
+
+**Da sapere**: le correzioni restano sul tuo computer per 90 giorni e a chi mantiene Arturo non arriva niente, nemmeno il
+fatto che usi questa funzione. Per cancellarle scrivi "dimentica le correzioni ai miei testi". Prima di ogni modifica al tuo
+modo di scrivere resta una copia di quello di prima. I dettagli sui dati stanno in `docs/privacy.md`. Per il lavoro completo
+sulla tua voce resta `/voce`.
+
+## 2026-12-26 — Le cose da fare possono stare nel database che usi già
+
+**Cosa cambia**: se tieni già i tuoi lavori in Notion, Airtable, Trello o in un foglio, puoi dire ad Arturo "collega le mie
+cose da fare a Notion". Arturo legge come funziona quel servizio, ti mostra tre righe vere e ti chiede se sono le tue. Poi,
+col tuo sì, scrive una riga di prova, la cambia e la chiude. Solo se tutto riesce passa di là: da quel momento quando apri o
+chiudi un lavoro Arturo legge e scrive nella tua tabella. Se l'hai già descritta in "Nuovo progetto" di Volta, parte da lì.
+
+**Il principio**: uno strumento nuovo si adatta a quello che usi già, e si accende solo dopo averlo visto funzionare.
+
+**A chi serve**: a chi ha già una lista di lavori in un altro posto e non vuole tenerne due.
+
+**Da sapere**: la chiave del servizio la scrivi tu in una finestra a parte e resta nel portachiavi del computer, mai in chat.
+I titoli delle cose da fare vanno al servizio che scegli e, come ogni testo su cui lavora Arturo, a Claude. Se qualcosa non
+riesce restano su questo computer. Per tornare indietro: "scollega il database". La riga di prova la cancelli tu. I dettagli
+sui dati stanno in `docs/privacy.md`.
+
+## 2026-12-26 — Dici una volta sola dove tieni le cose da fare
+
+**Cosa cambia**: chi usa Volta, la finestra di Arturo, al primo "Nuovo progetto" troverà una domanda: tieni le cose da fare
+su questo computer, o in un database che usi già? Se hai già un database lo descrivi a parole, come a un collega, e vedi tre
+cose da fare inventate che mostrano come Arturo lo leggerebbe. La risposta vale per tutti i progetti e resta salvata.
+
+**Il principio**: una scelta che vale per tutto si chiede una volta, e con un esempio davanti si capisce prima di decidere.
+
+**A chi serve**: a chi comincia un progetto nuovo e si chiede dove finiscono le sue cose da fare.
+
+**Da sapere**: Arturo ricorda la descrizione, ma le cose da fare restano sul tuo computer finché non gli chiedi di collegare
+il database (la voce qui sopra). Per preparare l'esempio la descrizione va a Claude, quindi non scriverci password o chiavi. La domanda compare
+quando anche Volta è aggiornata.
+
 ## 2026-12-26 — Arturo non si ferma più quando legge dati da un'app del tuo computer
 
 **Cosa cambia**: Arturo blocca chi scarica un programma da internet e lo esegue subito. A volte però scambiava per un
@@ -1863,11 +2411,13 @@ Il disegno di `docs/come-e-fatto.md` le mette fra le parti copiate dentro Arturo
 │  copiati come sono, dentro Arturo:                                        │
 │    diagram-design ........ ◄── cathrynlavery/diagram-design (MIT)         │
 │    anatomy ............... ◄── wheresryan22/anatomy (MIT)                 │
+│    guide del kit testi ... ◄── micheledalsanto/italian-master (MIT)       │
 │                                                                           │
-│  li installi dalla loro fonte, i primi tre col kit visivo:                │
+│  li installi dalla loro fonte, i primi quattro col kit visivo:            │
 │    Impeccable ............ ◄── pbakaus/impeccable (Apache-2.0)            │
 │    Hallmark .............. ◄── Nutlope/hallmark (MIT)                     │
 │    Unslop ................ ◄── heydamir/unslop (CC BY 4.0)                │
+│    Taste Skill ........... ◄── Leonxlnx/taste-skill (MIT)                 │
 │    scrape ................ ◄── D4Vinci/Scrapling (BSD-3)                  │
 └──────────────────────────────────┬────────────────────────────────────────┘
                                    │ hook, skill, comandi, permessi

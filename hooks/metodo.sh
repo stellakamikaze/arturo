@@ -18,4 +18,11 @@ CODICE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." 2>/dev/null && pwd)" || exit 0
 testo="$(cat "$CODICE/shared/metodo.md")"
 # Read non espande le variabili: il percorso al codice arriva già risolto.
 printf '%s\n' "${testo//\$ARTURO_CODICE/$CODICE}"
+# Chi ha installato un kit riceve anche la regola che ne apre la guida per prima (bin/kit.py regola, #7984). Il file c'è
+# solo per chi ne ha installato uno: gli altri non pagano né il processo né il testo.
+ORSA="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+if [ -f "$ORSA/data/arturo-kit.json" ] && [ -f "$CODICE/bin/kit.py" ]; then
+  kit="$(python3 "$CODICE/bin/kit.py" regola 2>/dev/null </dev/null)" || kit=""
+  [ -z "$kit" ] || printf '\n%s\n' "$kit"
+fi
 exit 0

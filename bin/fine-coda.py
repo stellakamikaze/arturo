@@ -101,7 +101,7 @@ from datetime import date
 from pathlib import Path
 sys.path.append(str(Path(os.path.realpath(__file__)).parent.parent / "hooks"))
 import radici  # noqa: E402
-from radici import processo_vivo, radice_orsa  # noqa: E402
+from radici import processo_vivo, radice_orsa, repo_di_arturo  # noqa: E402
 
 CL = Path(os.environ.get("FINE_CODA_CLAUDE") or radice_orsa())
 QUI = Path(__file__).resolve().parent
@@ -113,7 +113,6 @@ BASH = shutil.which("bash") or "bash"
 RE_APRE = re.compile(r"^\+<<<<<<< ", re.M)
 RE_CHIUDE = re.compile(r"^\+>>>>>>> ", re.M)
 RE_FILE_DIFF = re.compile(r"^diff --git (?:a/.* b/)?(.*)$", re.M)
-RE_ARTURO = re.compile(r"github\.com[:/]stellakamikaze/arturo(\.git)?/?$")
 ARTURO = ["settings.json", ".gitattributes", ".gitignore", "bin", "commands", "agents", "hooks", "kit", "shared",
           "docs", "tools", "tests", "output-styles", "NOVITA.md", "README.md", "package.json"]
 PRIVATI = ["CLAUDE.md", "data/todo", "personale", "data/memory"]
@@ -132,7 +131,8 @@ SYNC_TRANSITO = Path(__file__).resolve().parent / "sync_transito.py"
 
 
 def sync_attivo():
-    return (CL / ".git-sync" / "HEAD").exists() and SYNC_TRANSITO.is_file()
+    s = CL / ".git-sync"  # "spenta": la copia privata di chi ha il plugin, non accesa (arturo copia, #6982)
+    return (s / "HEAD").exists() and not (s / "spenta").exists() and SYNC_TRANSITO.is_file()
 
 
 def in_transito(rel):
@@ -233,8 +233,8 @@ STOP_REBASE = ("REBASE A METÀ in ~/.claude: STOP, niente commit né push. Guard
 
 def run(cmd, timeout=180, entrata=None, cwd=None, env=None):
     try:
-        p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                           timeout=timeout, input=entrata, cwd=cwd, env=env)
+        p = radici.esegui(cmd, entrata, timeout, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                          encoding="utf-8", errors="replace", cwd=cwd, env=env)
         return p.returncode, p.stdout, p.stderr
     except subprocess.TimeoutExpired:
         return None, "", f"timeout dopo {timeout} s"
@@ -303,10 +303,23 @@ def destinazione(origin):
     può mandare altrove (23/12/2026). Con più indirizzi vale il meno privato."""
     dove = git("remote", "get-url", "--push", "--all", "origin")[1].split("\n") if origin else []
     dove = list(dict.fromkeys([origin, *(u.strip() for u in dove if u.strip())])) if origin else []
-    if any(RE_ARTURO.search(u) for u in dove):
+    if any(repo_di_arturo(u) for u in dove):
         return True, ""
     viste = [visibilita(u) for u in dove]
     return False, next((v for v in viste if v != "PRIVATE"), "PRIVATE" if viste else "")
+
+
+def personali_in_uscita():
+    """I file personali nei commit che il push manderebbe, o None se git non risponde. Conta ogni commit in attesa, anche
+    quello fatto a mano o quando il repository era privato, e non solo quello di questa coda (#8042). -c mostra di
+    un'unione solo i file diversi da tutti e due i lati: un aggiornamento di Arturo unito non nomina quelli già usciti."""
+    rc, out, _ = git("log", "-c", "--format=", "--name-only", "--diff-filter=d", "--no-renames", "-z",
+                     "HEAD", "--not", "--remotes=origin")
+    if rc != 0:
+        return None
+    posti = [*PRIVATI, "data/handoffs"]
+    nomi = dict.fromkeys(p.strip("\n") for p in out.split("\0"))
+    return [p for p in nomi if p and any(p == x or p.startswith(x + "/") for x in posti)]
 
 
 def handoff_della_sessione():
@@ -1022,7 +1035,12 @@ def coda(a, ap, suoi):
     # 6. add per percorso
     if not (CL / ".git").exists():
         esiti.append("config senza git: niente commit")
+        rc, avvisi = passo_sync(esiti, a_meta, [])  # la copia privata, se la persona l'ha accesa
+        if rc:
+            return rc
         print("coda: " + " · ".join(esiti))
+        for riga in avvisi:
+            print(riga)
         return chiusura(a_meta, offline)
     p6 = aggiungi_della_sessione(handoff, slug) if a.solo_percorsi else aggiungi_per_percorso()
     for r in p6["righe"]:
@@ -1167,42 +1185,59 @@ def coda(a, ap, suoi):
                 print("coda: " + " · ".join(esiti))
                 print("\n".join(ferma))
                 return 7
-            ok, perche = push(origin)
+            personali = [] if vis == "PRIVATE" else personali_in_uscita()
+            if personali is None or personali:
+                quali = ("non riesco a leggere i commit in attesa" if personali is None else
+                         f"i commit in attesa portano {', '.join(personali[:5])}"
+                         + (f" e altri {len(personali) - 5}" if len(personali) > 5 else ""))
+                ok, perche = False, (f"FILE PERSONALI: il remote non risulta privato (visibilità: {vis or 'sconosciuta'}) e "
+                                     f"{quali}. I commit restano su questa macchina: il push riparte da solo quando il "
+                                     "repository è privato")
+            else:
+                ok, perche = push(origin)
             esiti.append("config: push riuscito" if ok else f"config: push non riuscito ({perche}), "
                          f"{avanti or '?'} commit da ritentare")
             if not ok:
                 a_meta.append("push non riuscito")
 
     # 11. dati di transito: commit raggruppato sul ramo sync, push al massimo una volta al minuto
-    if sync_attivo():
-        rc, out, err = run([PY, str(SYNC_TRANSITO), "--subito"], 240, env=dict(os.environ, SYNC_TRANSITO_CLAUDE=str(CL)))
-        if rc == 7:
-            print("coda: " + " · ".join(esiti))
-            print(out.strip())
-            return 7
-        motivo, avvisi = esito_sync(out, err)
-        if rc != 0:
-            # Un giro fermo usciva 0 con una riga in mezzo agli esiti e passava inosservato (segnalazione n. 101).
-            esiti.append(f"sync dei dati di transito rc={rc}: {motivo}")
-            print("coda: " + " · ".join(esiti))
-            print(out.strip())
-            return 6
-        esiti.append(motivo)
-        if da_verificare:
-            mancano = non_sul_ramo_sync(da_verificare)
-            if mancano:
-                esiti.append(f"note della sessione NON sul ramo sync: {', '.join(mancano[:5])}")
-                a_meta.append("note della sessione non sul ramo sync")
-            else:
-                esiti.append(f"note della sessione sul ramo sync: {len(da_verificare)}")
-    else:
-        avvisi = []
+    rc, avvisi = passo_sync(esiti, a_meta, da_verificare)
+    if rc:
+        return rc
 
     print("coda: " + " · ".join(esiti))
     # Un rebase di main a metà esce 0 ma dopo 10 minuti porta l'AVVISO: resta visibile sotto la riga della coda.
     for riga in avvisi:
         print(riga)
     return chiusura(a_meta, offline)
+
+
+def passo_sync(esiti, a_meta, da_verificare):
+    """(uscita, avvisi): il giro del ramo sync, o della copia privata. Uscita 0 = la coda va avanti; con un'altra ha già
+    stampato gli esiti e il motivo."""
+    if not sync_attivo():
+        return 0, []
+    rc, out, err = run([PY, str(SYNC_TRANSITO), "--subito"], 240, env=dict(os.environ, SYNC_TRANSITO_CLAUDE=str(CL)))
+    if rc == 7:
+        print("coda: " + " · ".join(esiti))
+        print(out.strip())
+        return 7, []
+    motivo, avvisi = esito_sync(out, err)
+    if rc != 0:
+        # Un giro fermo usciva 0 con una riga in mezzo agli esiti e passava inosservato (segnalazione n. 101).
+        esiti.append(f"sync dei dati di transito rc={rc}: {motivo}")
+        print("coda: " + " · ".join(esiti))
+        print(out.strip())
+        return 6, []
+    esiti.append(motivo)
+    if da_verificare:
+        mancano = non_sul_ramo_sync(da_verificare)
+        if mancano:
+            esiti.append(f"note della sessione NON sul ramo sync: {', '.join(mancano[:5])}")
+            a_meta.append("note della sessione non sul ramo sync")
+        else:
+            esiti.append(f"note della sessione sul ramo sync: {len(da_verificare)}")
+    return 0, avvisi
 
 
 def chiusura(a_meta, offline):

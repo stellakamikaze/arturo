@@ -28,7 +28,8 @@ Il metodo di Arturo (`~/.claude/shared/metodo.md`) col plugin arriva da solo all
 
 Nel secondo tempo salta anche la FASE 7: per chi parte dal plugin `~/.claude` di solito non è un repository, e la sincronizzazione
 tra macchine di `/setup` vale solo col clone. Se lo è già (chi viene dal clone, o chi ce l'ha messa da sé) vale la
-sezione "Multi-macchina" del README. Dillo in una riga se la persona usa più computer, e aggiungi che su un
+sezione "Multi-macchina" del README. Se la persona vuole un salvataggio fuori dal computer, c'è la copia privata su
+GitHub: segui `~/.claude/shared/copia-github.md`, che manda memoria, todo e handoff solo dopo un sì sull'elenco. Dillo in una riga se la persona usa più computer, e aggiungi che su un
 secondo computer non si fa `git init` in `~/.claude` per collegarlo al repository di un altro: la cartella
 ha sessioni, cronologia e backup, e un merge col repository di un clone toglie i file di Arturo
 (segnalazione n. 111). Su ogni computer si installa il plugin. La guardia chiede conferma a un `git init`

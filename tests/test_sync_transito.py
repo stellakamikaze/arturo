@@ -62,6 +62,14 @@ ST36 una macchina migrata col codice vecchio (autocrlf=false nel ramo sync) ha i
      a core.autocrlf=true il giro rifà lo stage, e sul remote non arriva nessun CR.
 ST37 i registri di Melchior: due macchine allungano .melchior-log.jsonl e il rebase unisce le righe senza
      conflitto; la coda .melchior-crystallize-queue.jsonl esce dal ramo e resta su disco.
+ST38 un comando oltre il suo tempo, con un figlio che tiene aperta l'uscita (il fetch con l'ssh appeso su Windows,
+     28/12/2026): run() torna subito dopo il limite, non alla fine del figlio, e su Windows chiude anche il figlio.
+ST39 lo stesso per gli altri script che parlano con la rete: lancia() di bin/avvio.py, run() di bin/fine-coda.py e git()
+     di bin/aggiornamenti.py, che avvisi.py usa per i suoi (28/12/2026, #7938).
+ST40 un pushurl di .git-sync che porta altrove: la visibilità si chiede anche per quell'indirizzo, e se non è privato non
+     parte niente (#8042).
+ST41 l'indirizzo di Arturo scritto con una barra in fondo, maiuscole o porta resta quello di Arturo: /inizio
+     (bin/sync-config.sh) non applica i commit di main che nessun rilascio firma (#8042).
 
 La coda di /fine (bin/fine-coda.py) con il ramo sync:
 FY01 con .git-sync migrato: handoff e indice non entrano nel commit su main né vanno sul remote main; li porta
@@ -87,6 +95,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -1177,13 +1186,155 @@ def st37(tmp):
         return f"coda nel ramo o sparita dal disco: remoto={remoto!r}"
 
 
+def appeso(tmp):
+    """(comando, segno): un padre fermo su un figlio che vive 20 secondi con l'uscita ereditata, poi lascia il segno.
+    Se il figlio è stato chiuso, il segno manca."""
+    segno = tmp / "figlio-finito"
+    figlio = tmp / "figlio.py"
+    figlio.write_text(f"import pathlib, time\ntime.sleep(20)\npathlib.Path({str(segno)!r}).write_text('x')\n",
+                      encoding="utf-8")
+    padre = tmp / "padre.py"
+    padre.write_text(f"import subprocess, sys\nsubprocess.Popen([sys.executable, {str(figlio)!r}]).wait()\n",
+                     encoding="utf-8")
+    return [sys.executable, str(padre)], segno
+
+
+def st38(tmp):
+    prima = os.environ.get("SYNC_TRANSITO_CLAUDE")
+    os.environ["SYNC_TRANSITO_CLAUDE"] = str(tmp)
+    try:
+        spec = importlib.util.spec_from_file_location("sync_transito_st38", SCRIPT)
+        modulo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(modulo)
+    finally:
+        if prima is None:
+            os.environ.pop("SYNC_TRANSITO_CLAUDE", None)
+        else:
+            os.environ["SYNC_TRANSITO_CLAUDE"] = prima
+    comando, segno = appeso(tmp)
+    inizio = time.time()
+    rc, _, err = modulo.run(comando, timeout=3)
+    durata = time.time() - inizio
+    if rc is not None or "timeout" not in err or durata > 15:
+        return f"rc={rc} err={err!r} durata={durata:.0f}s"
+    if os.name == "nt":
+        time.sleep(max(0.0, 22 - durata))
+        if segno.exists():
+            return "il figlio è rimasto vivo dopo il limite"
+
+
+def st39(tmp):
+    if not SCRIPT.exists():
+        return "manca bin/sync_transito.py"
+    # Ogni script in un processo suo: aggiornamenti.py cambia subprocess.Popen per tutto il processo che lo carica.
+    # git() lancia solo git: il comando appeso arriva da un alias, e passa dalla sh di git come l'ssh vero.
+    prove = {"avvio.py": "m.lancia(comando, limite=3)", "fine-coda.py": "m.run(comando, timeout=3)",
+             "aggiornamenti.py": "m.git(Path.cwd(), '-c', 'alias.fermo=!' + shlex.join(x.replace(chr(92), '/') for x in comando),"
+                                 " 'fermo', timeout=3)"}
+    lanciate = {}
+    for nome, chiamata in prove.items():
+        cartella = tmp / nome
+        (cartella / ".claude").mkdir(parents=True)
+        comando, segno = appeso(cartella)
+        sonda = ("import importlib.util, shlex, sys, time\nfrom pathlib import Path\n"
+                 f"sys.path[:0] = [{str(SCRIPT.parent)!r}, {str(SCRIPT.parent.parent / 'hooks')!r}]\n"
+                 f"spec = importlib.util.spec_from_file_location('sotto_prova', {str(SCRIPT.parent / nome)!r})\n"
+                 "m = importlib.util.module_from_spec(spec); sys.modules['sotto_prova'] = m; spec.loader.exec_module(m)\n"
+                 f"comando = {comando!r}\ninizio = time.time()\nesito = {chiamata}\n"
+                 "print('DURATA', round(time.time() - inizio), repr(esito)[-300:])\n")
+        env = dict(os.environ, HOME=str(cartella), USERPROFILE=str(cartella), PYTHONIOENCODING="utf-8")
+        env.pop("CLAUDE_CONFIG_DIR", None)
+        with open(cartella / "uscita", "wb") as f:  # un file, non una pipe: il figlio rimasto vivo terrebbe ferma anche questa
+            p = subprocess.Popen([sys.executable, "-B", "-c", sonda], cwd=str(cartella), env=env, stdout=f,
+                                 stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+        lanciate[nome] = (p, cartella / "uscita", segno)
+    guasti = []
+    for nome, (p, uscita, segno) in lanciate.items():
+        p.wait(timeout=90)
+        testo = uscita.read_text(encoding="utf-8", errors="replace")
+        durata = re.search(r"^DURATA (\d+) .*(timed out|timeout|non ha risposto)", testo, re.M)
+        if not durata or int(durata.group(1)) > 15:
+            guasti.append(f"{nome}: {testo[-300:]!r}")
+    if os.name == "nt":
+        time.sleep(22)
+        guasti += [f"{nome}: il figlio è rimasto vivo dopo il limite" for nome, (_, _, segno) in lanciate.items() if segno.exists()]
+    return "; ".join(guasti)
+
+
+def st40(tmp):
+    m = Macchina(tmp, "m", coppia(tmp))
+    altrove = tmp / "altrove.git"
+    sh(tmp, "git", "init", "-q", "--bare", "-b", "main", str(altrove))
+    finti = tmp / "finti"
+    finti.mkdir()
+    (finti / "gh").write_text("#!/bin/sh\ncase \"$*\" in *altrove*) echo PUBLIC ;; *) echo PRIVATE ;; esac\n",
+                              encoding="utf-8", newline="\n")
+    (finti / "gh").chmod(0o755)
+    env = dict(m.env, PATH=str(finti) + os.pathsep + os.environ.get("PATH", ""), SYNC_TRANSITO_MINUTO="0")
+    env.pop("SYNC_TRANSITO_VISIBILITA")
+    m.scrivi("data/memory/a.md", "nota\n")
+    m.lancia("--migra", env=env)
+    if "data/memory/a.md" not in sh(tmp / "origin.git", "git", "ls-tree", "-r", "--name-only", "sync"):
+        return "il banco non prova niente: con un indirizzo solo e privato la nota non parte"
+    m.sync("config", "remote.origin.pushurl", str(altrove))
+    m.scrivi("data/memory/b.md", "riservata\n")
+    r = m.lancia("--subito", env=env)
+    if sh(altrove, "git", "branch", "--list", "sync") or "visibilità PUBLIC" not in r.stdout:
+        return f"le note partono verso un indirizzo mai controllato: rc={r.returncode} {r.stdout!r}"
+
+
+def st41(tmp):
+    codice = SCRIPT.parent.parent
+    sys.path.insert(0, str(codice / "hooks"))
+    try:
+        import radici
+        sbagliati = [u for u in ("https://github.com/stellakamikaze/arturo", "https://github.com/stellakamikaze/arturo.git/",
+                                 "https://github.com/StellaKamikaze/Arturo//", "git@github.com:stellakamikaze/arturo.git",
+                                 "https://github.com:443/stellakamikaze/arturo", "ssh://git" + "@ssh.github.com:443/stellakamikaze/arturo.git")
+                     if not radici.repo_di_arturo(u)]
+        sbagliati += [u for u in ("https://github.com/rossi/arturo", "git@github.com:rossi/config.git", "",
+                                  "https://github.com/stellakamikaze/arturo-admin") if radici.repo_di_arturo(u)]
+    finally:
+        sys.path.pop(0)
+    if sbagliati:
+        return f"indirizzi riconosciuti male: {sbagliati}"
+    # Un percorso locale che finisce come l'indirizzo vero: git lo scarica, e il riconoscimento è lo stesso.
+    origin = tmp / "github.com" / "stellakamikaze" / "arturo.git"
+    origin.parent.mkdir(parents=True)
+    sh(tmp, "git", "init", "-q", "--bare", "-b", "main", str(origin))
+    m = Macchina(tmp, "m", origin, url=origin.as_posix() + "/")
+    for cartella in ("bin", "hooks"):
+        shutil.copytree(codice / cartella, m.cl / cartella, ignore=shutil.ignore_patterns("__pycache__"))
+    m.scrivi("settings.json", "{}\n")
+    with open(m.cl / ".gitignore", "a", encoding="utf-8") as f:
+        f.write("__pycache__/\ndata/\n")
+    sh(m.cl, "git", "add", "-A")
+    sh(m.cl, "git", "commit", "-q", "-m", "codice")
+    sh(m.cl, "git", "push", "-q", "origin", "main")
+    prima = sh(m.cl, "git", "rev-parse", "HEAD")
+    autore = tmp / "autore"
+    sh(tmp, "git", "clone", "-q", str(origin), str(autore))
+    (autore / "non-firmato.txt").write_text("x\n", encoding="utf-8")
+    sh(autore, "git", "add", ".")
+    sh(autore, "git", "-c", "user.name=x", "-c", "user.email=x@example.com", "commit", "-q", "-m", "senza rilascio")
+    sh(autore, "git", "push", "-q", "origin", "main")
+    env = dict(m.env, CLAUDE_CONFIG_DIR=str(m.cl), HOME=str(tmp), USERPROFILE=str(tmp), ARTURO_TELEMETRIA="0")
+    r = subprocess.run([bash_avvio(), str(m.cl / "bin" / "sync-config.sh")], capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", env=env, timeout=120)
+    scaricato = sh(m.cl, "git", "rev-parse", "origin/main")
+    if scaricato == prima:
+        return f"il banco non prova niente: il commit nuovo non è stato scaricato: {r.stdout!r} {r.stderr[-200:]!r}"
+    if sh(m.cl, "git", "rev-parse", "HEAD") != prima:
+        return f"/inizio applica un commit di Arturo che nessun rilascio firma: {r.stdout!r}"
+
+
 CASI = [("ST01", st01), ("ST02", st02), ("ST03", st03), ("ST04", st04), ("ST05", st05), ("ST06", st06),
         ("ST07", st07), ("ST08", st08), ("ST09", st09), ("ST10", st10), ("ST11", st11), ("ST12", st12),
         ("ST13", st13), ("ST14", st14), ("ST15", st15), ("ST16", st16), ("ST17", st17),
         ("ST18", st18), ("ST19", st19), ("ST20", st20), ("ST21", st21), ("ST22", st22),
         ("ST23", st23), ("ST24", st24), ("ST25", st25), ("ST26", st26), ("ST27", st27), ("ST28", st28),
         ("ST29", st29), ("ST30", st30), ("ST31", st31), ("ST32", st32), ("ST33", st33), ("ST34", st34),
-        ("ST35", st35), ("ST36", st36), ("ST37", st37),
+        ("ST35", st35), ("ST36", st36), ("ST37", st37), ("ST38", st38), ("ST39", st39), ("ST40", st40), ("ST41", st41),
         ("FY01", fy01), ("FY02", fy02), ("FY03", fy03), ("FY04", fy04), ("FY05", fy05), ("FY06", fy06),
         ("FY07", fy07), ("FY08", fy08), ("FY09", fy09)]
 

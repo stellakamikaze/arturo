@@ -83,7 +83,7 @@ export const CAUSE = {
 export const COMANDI = ["aggiorna", "creaskill", "diagnosi", "fine", "guidami", "inizio", "novita", "proponi", "segnala", "setup", "sparring", "voce"];
 // SKILL: le cartelle di skills/ e le skill d'ingresso dei kit, lo stesso elenco di SKILL in bin/telemetria.py (banco TS01, 3/11/2026). Come per i
 // comandi, una skill della persona arriva come "altro".
-export const SKILL = ["anatomy", "arturo", "concetti", "diagram-design", "dichiarazione", "humanizer", "italiano-semplificato", "monitor", "prompt-master", "revisione", "system-audit", "todo", "visivo"];
+export const SKILL = ["anatomy", "arturo", "bandi", "concetti", "conti", "diagram-design", "dichiarazione", "humanizer", "italiano-semplificato", "monitor", "prompt-master", "revisione", "ricerca", "riunioni", "seogeo", "system-audit", "testi", "todo", "visivo"];
 // Le skill uscite (3/11/2026: i mod gws e riscrivi-bash, diventati hook; poi i sei mod diventati parti di skills/arturo):
 // un client fino alla 0.2.x le manda ancora.
 // Restano accettate per non scartare le skill di quei client; da togliere quando nessun client attivo le manda più.
@@ -252,7 +252,10 @@ export const LIMITI = {
   // uno per giorno. Togliersi non ha un tetto del giorno: resta il solo limite al minuto.
   iscrittiPerIp: 10,
   iscrittiPerGiorno: 200,
-  iscrittiSitoPerGiorno: 100,
+  // Il modulo del sito ha i suoi (31/12/2026), come il feedback: 100 per rete, quella del server della landing, e 300 in tutto.
+  // Non consuma le iscrizioni fatte da dentro Arturo, e queste non consumano le sue.
+  iscrittiSitoPerIp: 100,
+  iscrittiSitoPerGiorno: 300,
   // La conferma per email (23/12/2026, #7780): il link vale 30 giorni, e per 30 giorni allo stesso indirizzo non ne parte un'altra.
   confermaGiorni: 30,
   // Il nome legato all'installazione (22/12/2026, #7749): gli stessi tetti degli iscritti, per lo stesso motivo.
@@ -293,6 +296,9 @@ export const LIMITI = {
   feedbackPerIp: 100,
   feedbackTesto: 4000,
   feedbackCorpo: 64 * 1024,
+  // I contatori che non fermano niente (31/12/2026): eventi scartati o vecchi e download. Oltre, il numero resta lì.
+  scartatiPerGiorno: 100000,
+  sitoPerGiorno: 5000,
   // Installazioni rimaste indietro (23/10/2026): attive negli ultimi `fermaGiorni` giorni, senza un rilascio
   // uscito da almeno altrettanti. Su Telegram al massimo una volta ogni `avvisoIndietroOgni` giorni per
   // installazione, e non più di `avvisiIndietroPerGiorno` al giorno.
@@ -1055,8 +1061,8 @@ export function testoMigliorare(m) {
     "Versione sconosciuta, non si sa se sono indietro (attive, con una versione che non è un rilascio):",
     ...righe(m.sconosciute, (x) => `  ${corto(x.installazione)}  ${x.versione || "senza versione"}, attiva il ${x.ultima}`, "  nessuna"),
     "",
-    "Aggiornamenti non applicati (versione, esito, volte):",
-    ...righe(m.aggiornaStorti, (x) => `  ${x.versione}  ${x.valore}  ${x.n}`, "  nessuno"),
+    "Aggiornamenti non applicati (versione, esito, volte, installazioni):",
+    ...righe(m.aggiornaStorti, (x) => `  ${x.versione}  ${x.valore}  ${x.n}  ${x.installazioni}`, "  nessuno"),
     "",
     `Ritenzione: ${r.nuove} installazioni nuove negli ultimi 7 giorni. Viva dopo N giorni: la persona l'ha usata almeno un giorno fra N e N+6. Contano le nate nei 30 giorni prima:`,
     ...r.soglie.map((s) => `  vive dopo ${s.giorni} giorni: ${s.vive} su ${s.idonee} (${per(s.vive, s.idonee)})`),
@@ -1568,6 +1574,7 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     const { iscritto, motivo } = validaIscritto(dati);
     if (motivo) return risposta(400, { errore: motivo });
     const giornoI = oggi(adesso);
+    if (await archivio.conta(giornoI, "iscritti") >= LIMITI.iscrittiPerGiorno) return risposta(429, { errore: "troppe iscrizioni oggi" });
     const impronta = await improntaMittente(request.headers.get("cf-connecting-ip"), giornoI, token || "");
     if (await archivio.incrementa(giornoI, `iscrivi-ip:${impronta}`) > LIMITI.iscrittiPerIp) {
       return risposta(429, { errore: "troppe iscrizioni da questa rete oggi" });
@@ -1586,6 +1593,9 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
   // e porta un'impronta, mai l'indirizzo: il cron del mattino la cancella (dimenticaMittenti).
   const sottoTettoRete = async (cosa, tetto) => await archivio.incrementa(giorno,
     `${cosa}-ip:${await improntaMittente(request.headers.get("cf-connecting-ip"), giorno, token || "")}`) <= tetto;
+  // I tetti si leggono prima di scrivere (31/12/2026): a tetto pieno una richiesta costa una lettura e nessuna scrittura.
+  // Chi conta davvero resta incrementa(), subito dopo: due richieste insieme non passano tutte e due.
+  const pieno = async (chiave, tetto) => await archivio.conta(giorno, chiave) >= tetto;
 
   if (url.pathname === "/v1/eventi") {
     if (!await limite("eventi", request)) return risposta(429, { errore: "troppe richieste" });
@@ -1598,6 +1608,9 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     const nuova = righe.length > 0 && await archivio.installazioneNuova(installazione);
     // Un id mai visto conta fra le installazioni nuove del giorno (finding 40): oltre il tetto il lotto aspetta domani.
     // Prima il tetto della sua rete, così un solo mittente non consuma quello di tutti.
+    if (nuova && await pieno("installazioni-nuove", LIMITI.installazioniNuovePerGiorno)) {
+      return risposta(429, { errore: "troppe installazioni nuove oggi" });
+    }
     if (nuova && !await sottoTettoRete("nuove", LIMITI.installazioniNuovePerIp)) {
       return risposta(429, { errore: "troppe installazioni nuove da questa rete oggi" });
     }
@@ -1613,13 +1626,14 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
       await email(emailConfigRotta(rotta.installazione, rotta.valore, rotta.versione, { adesso }));
     }
     // Il totale del giorno sta in un contatore: un COUNT(*) su tutti gli eventi a ogni richiesta costa letture di D1.
-    if (righe.length && await archivio.incrementa(giorno, "eventi", righe.length) > LIMITI.eventiTotaliPerGiorno) {
+    if (righe.length && (await pieno("eventi", LIMITI.eventiTotaliPerGiorno)
+      || await archivio.incrementa(giorno, "eventi", righe.length) > LIMITI.eventiTotaliPerGiorno)) {
       return risposta(429, { errore: "server pieno per oggi" });
     }
     // Gli scartati si contano per giorno, senza l'id: dicono quanti eventi arrivano da client modificati o
     // non allineati. Si contano dopo i tetti, così un lotto rimandato dopo un 429 non conta due volte.
-    if (scartati) await archivio.incrementa(giorno, "scartati", scartati);
-    if (vecchi) await archivio.incrementa(giorno, "vecchi", vecchi);
+    if (scartati && !await pieno("scartati", LIMITI.scartatiPerGiorno)) await archivio.incrementa(giorno, "scartati", scartati);
+    if (vecchi && !await pieno("vecchi", LIMITI.scartatiPerGiorno)) await archivio.incrementa(giorno, "vecchi", vecchi);
     if (!righe.length) return risposta(200, { accettati: 0, scartati });
     await archivio.scriviEventi(righe, adesso.toISOString());
     if (nuova && await archivio.incrementa(giorno, "avviso-installazione") <= LIMITI.avvisiInstallazioniPerGiorno) {
@@ -1644,10 +1658,12 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     if (motivo) return risposta(400, { errore: motivo });
     // Un giorno troppo vecchio riceve 200, così il mod lo toglie dalla coda invece di riprovare per sempre.
     if (vecchio) {
-      await archivio.incrementa(giorno, "volta-vecchi");
+      if (!await pieno("volta-vecchi", LIMITI.voltaTotaliPerGiorno)) await archivio.incrementa(giorno, "volta-vecchi");
       return risposta(200, { accettato: false, scartate });
     }
-    if (await archivio.voltaNuova(riga.installazione) && await archivio.incrementa(giorno, "volta-nuove") > LIMITI.voltaNuovePerGiorno) {
+    if (await pieno("volta", LIMITI.voltaTotaliPerGiorno)) return risposta(429, { errore: "server pieno per oggi" });
+    if (await archivio.voltaNuova(riga.installazione) && (await pieno("volta-nuove", LIMITI.voltaNuovePerGiorno)
+      || await archivio.incrementa(giorno, "volta-nuove") > LIMITI.voltaNuovePerGiorno)) {
       return risposta(429, { errore: "troppe installazioni nuove oggi" });
     }
     if (await archivio.incrementa(giorno, "volta") > LIMITI.voltaTotaliPerGiorno) return risposta(429, { errore: "server pieno per oggi" });
@@ -1671,6 +1687,7 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     }
     const { persona, motivo } = validaPersona(dati);
     if (motivo) return risposta(400, { errore: motivo });
+    if (await pieno("persone", LIMITI.personePerGiorno)) return risposta(429, { errore: "troppe richieste oggi" });
     const impronta = await improntaMittente(request.headers.get("cf-connecting-ip"), giorno, token || "");
     if (await archivio.incrementa(giorno, `persona-ip:${impronta}`) > LIMITI.personePerIp) {
       return risposta(429, { errore: "troppe richieste da questa rete oggi" });
@@ -1709,21 +1726,28 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     const giaArrivata = (n) => risposta(201, { numero: n, email: false, codice, ...(contatto ? { contatto } : {}) });
     const gia = invio ? await archivio.numeroInvio(invio_hash) : null;
     if (gia) return giaArrivata(gia);
-    // Prima i tetti per mittente, poi quello del giorno (revisione di sicurezza del 5/12/2026, vedi LIMITI).
-    const impronta = await improntaMittente(request.headers.get("cf-connecting-ip"), giorno, token || "");
-    if (await archivio.incrementa(giorno, `segnala-ip:${impronta}`) > LIMITI.segnalazioniPerIp) {
-      return risposta(429, { errore: "troppe segnalazioni da questa rete oggi" });
-    }
+    // Prima si leggono i tetti del giorno e dell'installazione, senza scrivere (31/12/2026). Poi si contano quelli per mittente
+    // (revisione di sicurezza del 5/12/2026, vedi LIMITI).
     const inst = segnalazione.installazione;
-    if (inst && await archivio.incrementa(giorno, `segnala:${inst}`) > LIMITI.segnalazioniPerInstallazione) {
-      return risposta(429, { errore: "troppe segnalazioni da questa installazione oggi" });
-    }
     if (await archivio.contaSegnalazioni(giorno) >= LIMITI.segnalazioniPerGiorno) {
       return risposta(429, { errore: "troppe segnalazioni oggi" });
     }
     // "Già vista" vuol dire in due giorni di arrivo diversi (23/12/2026): prima bastava un evento mandato un attimo prima, e la
     // parte riservata a chi usa Arturo si riempiva come il resto.
     const conosciuta = Boolean(inst) && await archivio.vistaInPiuGiorni(inst);
+    if (!conosciuta && await pieno("segnalazioni-sconosciute", LIMITI.segnalazioniSconosciutePerGiorno)) {
+      return risposta(429, { errore: "troppe segnalazioni oggi" });
+    }
+    if (inst && await pieno(`segnala:${inst}`, LIMITI.segnalazioniPerInstallazione)) {
+      return risposta(429, { errore: "troppe segnalazioni da questa installazione oggi" });
+    }
+    const impronta = await improntaMittente(request.headers.get("cf-connecting-ip"), giorno, token || "");
+    if (await archivio.incrementa(giorno, `segnala-ip:${impronta}`) > LIMITI.segnalazioniPerIp) {
+      return risposta(429, { errore: "troppe segnalazioni da questa rete oggi" });
+    }
+    if (inst && await archivio.incrementa(giorno, `segnala:${inst}`) > LIMITI.segnalazioniPerInstallazione) {
+      return risposta(429, { errore: "troppe segnalazioni da questa installazione oggi" });
+    }
     if (!conosciuta && await archivio.incrementa(giorno, "segnalazioni-sconosciute") > LIMITI.segnalazioniSconosciutePerGiorno) {
       return risposta(429, { errore: "troppe segnalazioni oggi" });
     }
@@ -1770,9 +1794,11 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     if (campo("sito")) return fine(202, { ricevuto: true }, "inviato");  // il campo nascosto lo riempie solo un robot
     const { iscritto, motivo } = validaIscritto({ email: campo("email"), nome: "", consenso: Number(campo("consenso")) });
     if (motivo) return fine(400, { errore: motivo }, "errore");
-    // Niente tetto per rete: dal proxy della landing arriva un indirizzo solo per tutti, e il limite per visitatore lo fa nginx.
-    if (await archivio.incrementa(giorno, "iscritti-sito") > LIMITI.iscrittiSitoPerGiorno) return fine(429, { errore: "troppe iscrizioni oggi" }, "troppi");
-    if (await archivio.incrementa(giorno, "iscritti") > LIMITI.iscrittiPerGiorno) return fine(429, { errore: "troppe iscrizioni oggi" }, "troppi");
+    // Dal proxy della landing arriva un indirizzo solo per tutti: il tetto per rete è il suo, e il limite per visitatore lo fa nginx.
+    if (await pieno("iscritti-sito", LIMITI.iscrittiSitoPerGiorno) || !await sottoTettoRete("iscritti-sito", LIMITI.iscrittiSitoPerIp)
+      || await archivio.incrementa(giorno, "iscritti-sito") > LIMITI.iscrittiSitoPerGiorno) {
+      return fine(429, { errore: "troppe iscrizioni oggi" }, "troppi");
+    }
     // Un secondo invio dello stesso indirizzo riusa la riga: il codice si ricava dall'indirizzo e dal segreto del server.
     const codice = await hashCodice(`sito:${token || ""}:${iscritto.email.toLowerCase()}`);
     await archivio.salvaIscritto({ ...iscritto, codice_hash: await hashCodice(codice) }, giorno);
@@ -1800,7 +1826,7 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     const { feedback, motivo, trappola } = validaFeedback(modulo);
     if (trappola) return fine(202, { ricevuto: true }, "inviato");
     if (motivo) return fine(400, { errore: motivo }, "errore");
-    if (!await sottoTettoRete("feedback", LIMITI.feedbackPerIp)) return fine(429, { errore: "troppi messaggi oggi" }, "troppi");
+    if (await pieno("feedback", LIMITI.feedbackPerGiorno) || !await sottoTettoRete("feedback", LIMITI.feedbackPerIp)) return fine(429, { errore: "troppi messaggi oggi" }, "troppi");
     if (await archivio.incrementa(giorno, "feedback") > LIMITI.feedbackPerGiorno) {
       return fine(429, { errore: "troppi messaggi oggi" }, "troppi");
     }
@@ -1823,7 +1849,7 @@ export async function gestisci(request, { archivio, posta, avviso = async () => 
     if (errore) return errore;
     const { evento, motivo } = validaSito(dati);
     if (motivo) return risposta(400, { errore: motivo });
-    await archivio.incrementa(giorno, `sito:${evento.tipo}`);
+    if (!await pieno(`sito:${evento.tipo}`, LIMITI.sitoPerGiorno)) await archivio.incrementa(giorno, `sito:${evento.tipo}`);
     return risposta(202, { ricevuto: true });
   }
 

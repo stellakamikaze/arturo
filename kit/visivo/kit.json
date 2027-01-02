@@ -2,6 +2,7 @@
   "nome": "visivo",
   "titolo": "Kit visivo",
   "serve": "a chi fa pagine, siti, schemi, figure e immagini",
+  "lavoro": "pagine, schemi, immagini",
   "ingresso": "visivo",
   "aggiunte": [
     "grafica"
@@ -60,6 +61,25 @@
       "licenza": "CC-BY-4.0",
       "autore": "Damir Sokolovsky (@heydamir)",
       "esce": "Niente di tuo. Legge un sito solo quando gli dai l'indirizzo."
+    },
+    {
+      "nome": "design-taste-frontend",
+      "cosa": "Taste Skill: prova una pagina a cinque larghezze, usandola come farebbe una persona, e propone disposizioni diverse",
+      "repository": "https://github.com/Leonxlnx/taste-skill",
+      "versione": "2.6.0",
+      "commit": "7de35f0ae302b709f3d3e402d637288bd0298632",
+      "archivio": {
+        "indirizzo": "https://github.com/Leonxlnx/taste-skill/releases/download/v2.6.0/design-taste-frontend-2.6.0.zip",
+        "impronta": "9b7262eb51a2d6c08e924ccf037743f3dc72870dd9405ddf4d73c56a29e67c02"
+      },
+      "percorso": "design-taste-frontend",
+      "in_piu": [
+        "LICENSE"
+      ],
+      "fuori": [],
+      "licenza": "MIT",
+      "autore": "Leon Lin e blueemi",
+      "esce": "Niente di tuo. Apre la tua pagina in un Chrome senza finestra: se la pagina carica qualcosa da internet, lo carica."
     }
   ],
   "programmi": [
@@ -80,7 +100,7 @@
     },
     {
       "nome": "Node.js",
-      "serve": "serve ai controlli di Hallmark e di Unslop. Senza, le pagine si fanno lo stesso.",
+      "serve": "serve ai controlli di Hallmark, di Unslop e di Taste Skill, che chiede la versione 22 o più nuova. Senza, le pagine si fanno lo stesso.",
       "cerca": [
         "node"
       ]

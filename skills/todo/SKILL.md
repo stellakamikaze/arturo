@@ -1,13 +1,13 @@
 ---
 name: todo
 description: >-
-  Legge e modifica i todo della persona con la CLI `arturo todo`: un archivio locale che
-  sopravvive alla sessione, diviso per progetto, scadenza e chi agisce (la persona o Claude).
+  Legge e modifica i todo della persona con la CLI `arturo todo`: restano fra una sessione e l'altra, divisi
+  per progetto e scadenza.
 when_to_use: >-
-  Usa quando la persona dice "ricordami di…", "segnati che…", "mettilo tra le cose da fare",
-  "cosa c'è da fare?", "cosa scade questa settimana?", o chiede di chiudere, spostare o fermare
-  un todo. Usa anche quando la persona chiede di vedere i todo in una pagina del browser. Non per i passi interni di questa sola sessione (quelli sono TaskCreate e spariscono
-  alla chiusura).
+  Usa quando la persona dice "ricordami di…", "segnati che…", "mettilo tra le cose da fare", "cosa c'è da
+  fare?", "cosa scade questa settimana?", chiede di chiudere, spostare o fermare un todo, di vederli in una
+  pagina, o di tenerli in uno strumento suo ("collega il mio database", Notion, Airtable, Trello, un foglio).
+  Non per i passi interni di questa sessione (TaskCreate).
 version: 1.0.0
 license: MIT
 ---
@@ -198,6 +198,16 @@ vedi con `arturo todo`, e quello che scrivi tu compare nella pagina entro 20 sec
 solo su questo computer, e la chiave cambia a ogni avvio. Si spegne da sola dopo 30 minuti senza
 la pagina aperta, con il bottone "Spegni la pagina" o con Ctrl+C. Non proporre la pagina se la
 persona non la chiede.
+
+## I todo in un database che la persona usa già
+
+Se la persona vuole i todo in Notion, Airtable, Trello, un foglio o un altro strumento suo, leggi per intero
+`~/.claude/shared/collega-database.md` prima di fare altro, e segui i passi nell'ordine. Il collegamento lo scrivi tu,
+la chiave la scrive la persona in una finestra sua, mai in chat. I todo restano su questo computer finché il collaudo non
+riesce. `arturo collega` dice dove stanno adesso, `arturo collega spegni` li riporta qui.
+
+Con un database collegato i comandi di questa pagina restano gli stessi. Se uno esce con 3 il database non ha risposto:
+dillo alla persona, senza dare per fatto niente.
 
 ## Finito quando
 

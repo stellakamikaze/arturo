@@ -29,8 +29,8 @@ Q11 shared/regole-interfaccia.md (6/11/2026): tre parti, chi vince, ogni regola 
 Q12 le description di skill e comandi dicono cosa fanno e quando, senza la chiusa "Segui tutti i passi
     nell'ordine" e sotto i 1024 caratteri del limite delle Agent Skills (guide Anthropic, 19/11/2026).
 Q14 /voce costruisce la voce della persona (27/11/2026, #6815): il comando c'è, il modello del file ha le
-    quattro parti nell'ordine con la riga delle virgolette, humanizer e voce-cresce.md rimandano a /voce
-    invece dell'intervista a metà lavoro, e /setup FASE 10 lo propone.
+    quattro parti nell'ordine con la riga delle virgolette, /setup FASE 10 lo propone. Se la voce manca,
+    voce-cresce.md chiede un testo solo e aspetta (26/12/2026, #7701): in 30 giorni nessuno aveva usato /voce.
 Q16 shared/libreria-visiva.md (13/12/2026): ogni voce delle tabelle ha uno stato dell'elenco e una licenza, la scheda
     di svgdiagram dice cosa esce dal computer, e metodo, regole, docs e riferimento portano alla libreria.
 
@@ -392,8 +392,8 @@ def test_q14(repo: Path) -> None:
     assert -1 not in posti and posti == sorted(posti), f"Q14 il modello non ha le quattro parti in ordine: {posti}"
     assert "- Virgolette: dritte." in testo, "Q14 il modello non ha la riga delle virgolette"
     cresce = read(repo / "skills" / "humanizer" / "references" / "voce-cresce.md")
-    assert "proponi `/voce`" in cresce and "breve intervista" not in cresce, \
-        "Q14 voce-cresce.md fa ancora l'intervista a metà lavoro invece di proporre /voce"
+    assert "fai una domanda sola e chiudi il turno" in " ".join(cresce.split()) and "breve intervista" not in cresce, \
+        "Q14 voce-cresce.md non chiede un testo solo prima di scrivere, o fa l'intervista a metà lavoro"
     assert "references/voce-modello.md" in read(repo / "skills" / "humanizer" / "SKILL.md"), \
         "Q14 humanizer non nomina il modello della voce"
     assert "col sì lancia `/voce`" in testo_setup(repo), "Q14 /setup non propone /voce alla fine del secondo tempo"

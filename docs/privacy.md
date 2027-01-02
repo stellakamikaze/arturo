@@ -94,7 +94,7 @@ Arturo li registra sul tuo computer mentre lavori e li manda al massimo ogni sei
 | `claude` | La versione di Claude Code | 15/10/2026 |
 | `durata` | Quanto è durata la sessione: meno di 5 minuti, fino a 30, fino a 2 ore, oltre | 3/11/2026 |
 | `turni` | Quanti messaggi hai scritto: 1, da 2 a 5, da 6 a 20, oltre 20 | 3/11/2026 |
-| `skill` | Il nome di una skill di Arturo usata nella sessione, compresa `visivo`, la guida del kit visivo (dal 26/12/2026). Una skill tua, o di un altro autore, conta come `altro` | 3/11/2026 |
+| `skill` | Il nome di una skill di Arturo usata nella sessione, comprese `visivo`, la guida del kit visivo (dal 26/12/2026), `testi`, `ricerca`, `seogeo`, `bandi`, `riunioni` e `conti`, le guide dei kit testi, ricerca, SEO e GEO, bandi, riunioni, conti di progetto (dal 27/12/2026). Una skill tua, o di un altro autore, conta come `altro` | 3/11/2026 |
 | `banchi` | Il nome di un banco di prova delle guardie che è fallito sul tuo computer | 3/11/2026 |
 | `memoria` | Una volta al giorno, se la memoria è accesa e quante note contiene: nessuna, fino a 10, fino a 50, fino a 200, oltre | 15/11/2026 |
 | `richiamo` | Quante note Arturo ha proposto in una sessione e quante ne ha aperte Claude, in fasce. Mai il nome o il testo di una nota | 15/11/2026 |
@@ -142,6 +142,26 @@ Se prima di Arturo usavi Claude, ChatGPT o Gemini nel browser o nell'app, `/setu
 - **Come lo usi e come lo togli.** `/inizio` e la memoria lo usano per ritrovare i tuoi lavori. La Scoperta lo usa per proporti una sintesi o una pagina su un lavoro che torna da mesi: legge titoli, temi, date e numero di conversazioni dell'indice, sul tuo computer e senza rete. `arturo storico mostra` ti fa vedere cosa contiene, `arturo storico togli <lavoro>` toglie un lavoro solo, `arturo storico cancella` lo cancella tutto. La cancellazione non tocca gli allegati copiati nei progetti, l'esportazione, la cronologia di `/setup`, che se ne va da sola dopo 90 giorni, e le note che la memoria ha preso su quei lavori, che togli dalla memoria. Come si lanciano i comandi: [I tuoi diritti](#i-tuoi-diritti).
 - **Cosa esce in telemetria.** Solo il passaggio per la fase, `setup fase:2a`. I comandi `arturo storico` non mandano eventi. Mai conteggi, titoli, temi o nomi di file.
 
+## I todo in un database che usi già
+
+Vale solo se chiedi tu di collegare le tue cose da fare a un altro strumento (Notion, Airtable, Trello, un foglio).
+
+- **Dove vanno.** Al servizio che scegli, col tuo account: titolo, progetto, scadenza e stato, più le note se il collegamento le prevede. Lì valgono le regole di quel servizio. A Claude arrivano le righe che Arturo legge, come ogni testo su cui lavora. A chi mantiene Arturo non arriva il contenuto delle righe, né il nome dello strumento.
+- **Quando.** La prima lettura non scrive niente. La riga di prova e la copia dei todo che hai già partono solo dopo due sì separati.
+- **La chiave.** La scrivi tu in una finestra a parte. Resta nel portachiavi del tuo computer: non entra in chat, nei file di Arturo o in un messaggio d'errore.
+- **Cosa resta sul computer.** Una copia delle righe in `~/.claude/data/todo/fonti/`, coi numeri dei todo e ciò che il tuo strumento non ha. L'archivio di prima resta com'era.
+- **Come lo spegni.** Con `arturo collega spegni`: i todo tornano quelli di questo computer. Ciò che è già nel database lo cancelli lì. La chiave la annulli nel servizio, e la voce `arturo-fonte-<nome>` la togli dal portachiavi.
+
+## La copia privata su GitHub
+
+Vale solo se la chiedi tu, e se usi Arturo come plugin.
+
+- **Cosa va.** La memoria, i riepiloghi dei lavori coi materiali salvati accanto, le cose da fare e lo stato dei progetti. Ci possono essere nomi e fatti di altre persone. Restano sul computer le conversazioni con Claude, le chiavi, le cache e le impostazioni.
+- **Dove va.** In un repository privato nuovo, nel tuo account GitHub. A chi mantiene Arturo non arriva niente.
+- **Quando.** La prima volta dopo il tuo sì, quando hai visto l'elenco delle cartelle e il nome del repository. Poi a ogni `/fine`.
+- **I controlli.** Prima di ogni invio Arturo chiede a GitHub se il repository è ancora privato, e cerca password e chiavi nelle righe nuove. Se uno dei due controlli non passa non parte niente. La ricerca delle chiavi conosce le forme più comuni: una password scritta in una frase può sfuggire.
+- **Come la spegni.** Con `arturo copia spegni`. Ciò che è già arrivato resta su GitHub finché non cancelli tu il repository.
+
 ## Il salvataggio di una sessione chiusa senza /fine
 
 - **Cosa legge.** Quando chiudi una sessione senza `/fine`, uno script sul tuo computer legge quella conversazione. Non usa un modello e non va in rete. Dal 16/12/2026 lo stesso script parte anche quando apri Claude, per le conversazioni degli ultimi 7 giorni interrotte da uno spegnimento del computer. Per non rileggere una conversazione lascia un file vuoto col suo id in `~/.claude/cache/salvate/`, che toglie dopo 8 giorni.
@@ -168,6 +188,16 @@ Quando vede un segnale nel tuo lavoro, `/inizio` ti propone uno spazio: Melchior
 - **Come fermi le proposte.** Rispondi **no** e quello spazio o quella regola non torna. `arturo spazi spegni` ferma tutte le proposte.
 
 Il nome che scegli con `arturo nome` sta in `~/.claude/personale/nome.txt` e resta sul tuo computer. All'avvio di ogni sessione Arturo lo passa a Claude, quindi il nome passa dalla conversazione con Anthropic, come il tuo CLAUDE.md.
+
+## Le correzioni ai tuoi testi
+
+Quando correggi un testo che manderai fuori (un'email, un post, un CV), Claude segna la frase di prima e quella di dopo con `arturo voce`. Serve a non farti ripetere la stessa correzione al testo successivo.
+
+- **Cosa legge.** Solo la correzione che gli hai appena fatto. Lo script sul tuo computer, `bin/voce.py`, non usa un modello e non va in rete, e non apre la posta, le chat o altre cartelle. Se gli dai il tuo testo intero, può contare quante frasi hai cambiato.
+- **Cosa resta sul computer.** Le correzioni, in `~/.claude/data/voce/`, per 90 giorni, poi si tolgono. Accanto restano le regole proposte, la tua risposta e quante frasi hai cambiato, solo in numeri. La cartella è esclusa da Git. Prima di ogni modifica al file della tua voce ne resta una copia in `~/.claude/data/versioni/`.
+- **Dove va.** Prima di un testo dello stesso tipo le correzioni passano dalla conversazione con Anthropic, come ogni testo su cui lavora Claude. A chi mantiene Arturo non arriva niente, e niente entra nella telemetria: nemmeno se usi questa funzione.
+- **Cosa cambia senza il tuo sì.** Niente nel file della tua voce: una regola nuova la vedi prima, con le correzioni da cui nasce.
+- **Come la togli.** Scrivi "dimentica le correzioni ai miei testi" (`arturo voce dimentica`) e si cancellano correzioni e misure. Il file della tua voce resta com'è.
 
 ## La ricerca nelle sessioni passate
 

@@ -1,0 +1,31 @@
+{
+  "nome": "conti",
+  "titolo": "Kit conti di progetto",
+  "serve": "a chi tiene budget, spese e fatture di un progetto, di un evento, di un lavoro in casa o di un'associazione",
+  "lavoro": "budget, spese e fatture",
+  "ingresso": "conti",
+  "skill": [],
+  "dentro": [
+    {
+      "nome": "il controllo dei conti",
+      "cosa": "confronta le spese col budget e con le fatture della cartella: somme, doppioni, documenti che mancano, scadenze passate",
+      "autore": "Arturo",
+      "licenza": "MIT",
+      "repository": "https://github.com/stellakamikaze/arturo"
+    },
+    {
+      "nome": "la lettura delle fatture",
+      "cosa": "ricava una riga da ogni fattura elettronica, anche firmata, e legge i fogli di Excel senza cambiarli",
+      "autore": "Arturo",
+      "licenza": "MIT",
+      "repository": "https://github.com/stellakamikaze/arturo"
+    }
+  ],
+  "programmi": [
+    {
+      "nome": "pdftotext",
+      "serve": "serve a cercare il totale dentro le fatture in PDF: senza, si guardano a mano. Le fatture elettroniche si leggono lo stesso.",
+      "cerca": ["pdftotext", "/opt/homebrew/bin/pdftotext", "/usr/local/bin/pdftotext"]
+    }
+  ]
+}

@@ -20,6 +20,7 @@ CH11 una sessione di prova finisce alla prima chiamata, senza fasi e senza hando
 CH12 le note che Claude Code ha già scritto sul progetto escono col nome e la descrizione, e la scheda prende solo ciò che
      manca. Con un handoff recente di un altro computer, dove quelle note non arrivano, la scheda prende anche i loro fatti.
      A memoria automatica spenta non escono. Con autoMemoryDirectory escono solo quelle dell'ultimo giorno.
+CH13 un percorso che non è un handoff esce 5 e non si tocca, un handoff che non è UTF-8 esce 2 e resta com'era (#8042).
 
 L'uscita breve, i conflitti, la retention, il salvataggio automatico e la seconda config li provano F22, F25, F41, F42, F45,
 F48 e F49 di test_fine_inizio.py. Sulla base a16bf087 (il dev prima) il comando non c'è: ogni caso è rosso.
@@ -371,8 +372,25 @@ def test_ch12(lab: Lab) -> None:
             f"CH12 ~/.claude/{cartella}, che la coda di /fine {'salva' if viaggia else 'non salva'}: {out!r}"
 
 
+def test_ch13(lab: Lab) -> None:
+    lab.config()
+    fuori = [lab.scrivi(lab.libro / "capitolo.md", "il mio capitolo\n"), lab.scrivi(lab.cl / "data" / "handoffs" / "INDEX.md", "indice\n"),
+             lab.scrivi(lab.hdir / "foto.bin", "x")]
+    fuori[2].write_bytes(bytes(range(256)))
+    prima = [f.read_bytes() for f in fuori]
+    for f, dati in zip(fuori, prima):
+        lab.chiusura("CH13", 5, "chiudi", str(f))
+        assert f.read_bytes() == dati, f"CH13 {f.name} non è un handoff e cambia lo stesso"
+    f = lab.handoff()
+    f.write_bytes(HANDOFF.encode("utf-8") + b"\xff\xfe\n")
+    dati = f.read_bytes()
+    lab.chiusura("CH13", 2, "chiudi", str(f))
+    assert f.read_bytes() == dati, "CH13 un handoff che non si decodifica si riscrive rovinato"
+
+
 CASI = {"CH01": test_ch01, "CH02": test_ch02, "CH03": test_ch03, "CH04": test_ch04, "CH05": test_ch05, "CH06": test_ch06,
-        "CH07": test_ch07, "CH08": test_ch08, "CH09": test_ch09, "CH10": test_ch10, "CH11": test_ch11, "CH12": test_ch12}
+        "CH07": test_ch07, "CH08": test_ch08, "CH09": test_ch09, "CH10": test_ch10, "CH11": test_ch11, "CH12": test_ch12,
+        "CH13": test_ch13}
 VELENI = (
     ("CH01", "bin/chiusura.py", "*(val.result() if val else [])", "*[]"),
     ("CH02", "bin/chiusura.py", 'casi += ["fine-worktree.md"] if worktree else []', 'casi += ["fine-worktree.md"]'),
@@ -386,6 +404,7 @@ VELENI = (
     ("CH10", "shared/fine-completo.md", "## Chiusura", "caso raro\n" * 600 + "## Chiusura"),
     ("CH11", "bin/chiusura.py", 'python("prova.py", "--elimina")\n    if codice == 0:', 'python("prova.py", "--elimina")\n    if codice == 99:'),
     ("CH12", "bin/chiusura.py", "if not viaggia and altro_computer(precedenti):", "if False:"),
+    ("CH13", "bin/chiusura.py", 'if f.suffix != ".md" or f.name == "INDEX.md" or not dentro(f, radice):', "if False:"),
 )
 
 

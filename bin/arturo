@@ -798,6 +798,8 @@ def segnalazioni(argv: list) -> int:
 # riga di aiuto). Aiuto, smistamento e messaggio per un comando sconosciuto nascono da qui.
 COMANDI = {
     "todo": (todo, 'i tuoi todo: "arturo todo aiuto" mostra tutti i comandi'),
+    "collega": ("collega", "tieni i todo in un database che usi già (Notion, Airtable, un foglio): chiave, prova, collauda, accendi, porta, spegni"),
+    "copia": ("copia", "una copia privata su GitHub di memoria, todo e handoff, per chi ha Arturo come plugin: mostra, accendi, spegni"),
     "web": (web, "la pagina dei todo nel browser, solo su questo computer"),
     "schede": ("schede_mac", 'nel Terminale di macOS la scheda mostra solo il progetto: stato, applica, ripristina'),
     "note": ("note_finestra", "le note lasciate sulla finestra di Volta (⌘⇧N): elenco, mostra col ritaglio, prendi, rispondi, risolvi, scarta"),
@@ -811,6 +813,7 @@ COMANDI = {
     "telemetria": ("telemetria", "gli eventi d'uso che Arturo manda, con un id casuale: stato, mostra, spegni, accendi, invia, dimentica"),
     "scoperta": ("scoperta", "le automazioni, sintesi e pagine che Arturo ti propone dai file che cambi e dallo storico: stato, analizza, mappa, rispondi, annulla, escludi"),
     "correzione": ("correzioni", "le correzioni della persona, scritte una volta e valide per tutta la sessione: aggiungi, elenco, togli; per /fine ripetute, regola, torna, risposta"),
+    "voce": ("voce", "le correzioni ai testi che mandi fuori e le regole che ne nascono, solo su questo computer: segna, leggi, regola, risposta, torna, cambia, togli, misura, stato, dimentica"),
     "guardia": ("guardie_persona", "una tua regola fatta rispettare da un controllo su comandi, file o risposte: senza parole l'elenco; nuova, prova, blocca, avvisa, togli"),
     "permessi": ("permessi", "le regole della modalità auto che dai a Claude (\"fallo tu in autonomia\"): elenco, aggiungi REGOLA --parole FRASE, togli N"),
     "aggiunte": ("aggiunte", "permessi e skill in più per certi lavori (sviluppo, server, grafica): senza parole l'elenco; accendi NOME, spegni NOME, base (tutte spente)"),
@@ -822,7 +825,7 @@ COMANDI = {
     "memoria": ("memoria", "la memoria dei progetti, accesa di default: senza parole dice cosa ricorda; stato, accendi, spegni, cerca, controlla, scheda, nota, togli, igiene"),
     "cerca": ("cerca_sessioni", "ritrova una cosa detta in una sessione passata: cerca \"parole\" [--giorni N] [--progetto NOME] [--sessione ID]"),
     "versioni": ("versioni", "la storia degli script che generano i tuoi file, e il Cestino per le copie di troppo: salva, elenco, cestina"),
-    "kit": ("kit", "gruppi di skill che si installano insieme, coi flussi già pronti (visivo: pagine, schemi, immagini): senza parole l'elenco; mostra, installa, aggiorna, togli NOME"),
+    "kit": ("kit", "gruppi di skill che si installano insieme, coi flussi già pronti (visivo: pagine, schemi, immagini; testi: email, post, proposte; ricerca: rapporti, verifiche, confronti; seogeo: farsi trovare su Google e dalle IA; bandi: contributi e gare; riunioni: decisioni e cose da fare; conti: budget, spese e fatture di un progetto): senza parole l'elenco; mostra, installa, aggiorna, togli NOME"),
     "intervista": ("intervista", "l'intervista che continua dopo /setup, una domanda al giorno da /inizio: stato, proponi, risposta, salta, famiglia, spegni, accendi"),
     "spazi": ("spazi", "gli spazi che Arturo ti propone quando vede un segnale (Melchior, l'Orsa), una volta sola: stato, proponi, si, no, spegni, accendi"),
     "rotazione": ("rotazione", "a che percento di contesto usato Claude salva e riparte pulito (50 di default): senza parole la dice; N da 30 a 70, togli"),

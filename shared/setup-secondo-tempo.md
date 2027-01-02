@@ -71,7 +71,11 @@ ls -la ~/.claude/CLAUDE.md 2>/dev/null && echo "ESISTE già" || echo "non esiste
 - **Senza ritratto**, fai la breve intervista di `~/.claude/shared/setup-claude-md.md`, poi la stessa bozza.
 - Se il `CLAUDE.md` esiste già, proponi solo le aggiunte, come diff.
 
-Scrivi `~/.claude/CLAUDE.md` solo dopo "ok". La cartella dei progetti e il nome per Git vengono dal primo tempo:
+Scrivi `~/.claude/CLAUDE.md` solo dopo "ok", in una modifica sola e mai dalla shell: Write se il file non c'è; se c'è, un
+Edit solo, che va dalla prima all'ultima riga da cambiare. Ogni modifica apre una finestra di conferma: di' prima alla
+persona che ne vedrà una, con lo stesso testo appena approvato.
+
+La cartella dei progetti e il nome per Git vengono dal primo tempo:
 se il ritratto indica un'altra cartella, proponila coi passi della FASE 3 di `/setup`. Se la persona rifiuta la bozza o
 salta la FASE 5 e la cartella o il nome per Git mancano ancora, chiedili a parte, ognuno col suo sì, e impostali.
 
@@ -171,6 +175,18 @@ installo?" Nella domanda di' in due righe cosa esce dal computer, con le parole 
 - Poi spiega: "È installato. Riapri Claude Code e chiedi quello che ti serve, per esempio: mi serve una pagina per la festa
   del condominio. Oppure scrivi `/visivo`." Dettagli: `~/.claude/docs/kit.md`.
 - Con un no, o se la persona non fa cose da guardare, salta la fase: più tardi basta scrivere "installa il kit visivo".
+- Se la persona scrive per lavoro (email, post, articoli, proposte), nella stessa domanda nomina anche il kit testi: non
+  scarica niente e usa la sua voce. Solo dopo il sì: `python3 ~/.claude/bin/arturo kit installa testi`.
+- Se la persona studia, insegna o deve informarsi per lavoro, nomina allo stesso modo il kit ricerca, che controlla le fonti
+  da solo: `python3 ~/.claude/bin/arturo kit installa ricerca`.
+- Se la persona ha un sito, un negozio o lavora sui siti degli altri, nomina il kit SEO e GEO, che dice perché un sito non si
+  trova su Google: `python3 ~/.claude/bin/arturo kit installa seogeo`.
+- Se la persona cerca contributi o partecipa a gare, per sé, per un'associazione o per un'impresa, nomina il kit bandi, che
+  controlla la domanda prima dell'invio: `python3 ~/.claude/bin/arturo kit installa bandi`.
+- Se la persona fa molte riunioni, o tiene i verbali di un'associazione o di un condominio, nomina il kit riunioni, che dalla
+  trascrizione ricava decisioni e cose da fare: `python3 ~/.claude/bin/arturo kit installa riunioni`.
+- Se la persona tiene i soldi di un progetto, di un evento o di un'associazione, nomina il kit conti, che confronta le spese col
+  budget e con le fatture: `python3 ~/.claude/bin/arturo kit installa conti`.
 
 ---
 

@@ -49,6 +49,7 @@ da ~/.claude/arturo, e una home vera con `allow claude-md-progetto` faceva cader
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import re
 import os
@@ -532,11 +533,18 @@ def test_r22(repo: Path) -> None:
         (casa / "Documents" / "altra").mkdir()
         for f in (tesi / "uno.md", tesi / "capitoli" / "due.md", casa / "Documents" / "altra" / "tre.md"):
             f.write_text("x" * 700, encoding="utf-8")
+        vecchie = casa / "Documents" / "vecchie"
+        vecchie.mkdir()
+        marzo = datetime.datetime(2026, 3, 14, 12).timestamp()
+        for n in ("a.md", "b.md"):
+            (vecchie / n).write_text("x" * 700, encoding="utf-8")
+            os.utime(vecchie / n, (marzo, marzo))
         prima = {k: os.environ.get(k) for k in ("HOME", "USERPROFILE")}
         os.environ.update(HOME=str(casa), USERPROFILE=str(casa))
         try:
             for comando, atteso in (
                     ("rm -rf Documents/tesi", "Cancella 2 file (1,4 KB), modificati fino a oggi. rm ricorsivo"),
+                    ("rm -rf Documents/vecchie", "Cancella 2 file (1,4 KB), modificati fino al 14/3/2026. rm ricorsivo"),
                     ("rm -rf Documents/altra", "Cancella 1 file (700 byte), modificato oggi. rm ricorsivo"),
                     ("rm -rf Documents/tesi Documents/altra Documents/tesi/capitoli", "Cancella 3 file (2,1 KB)"),
                     ("rm -rf Documents/te*", "Cancella 2 file"),

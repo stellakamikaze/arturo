@@ -51,10 +51,13 @@ INJECTION = "frase tipo prompt-injection o istruzione nascosta"
 # URL con un carico lungo nella query: il gruppo 1 e' l'host, giudicato da _host_interno.
 URL_CARICO = re.compile(r'https?://([a-z0-9.-]+|\[[0-9a-f:.]+\])(?::\d+)?/[^\s)]*\?[^\s)]*'
                         r'[A-Za-z0-9_\-+/%=]{20,}', re.IGNORECASE)
+# Un verbo accanto a un URL conta solo se la riga ha un indirizzo che esce dal computer o dalla rete locale: "carica i
+# dati da http://127.0.0.1:8123" fermava la scheda (segnalazione 171, 28/12/2026).
+ORDINE_URL = re.compile(r'(?i)\b(esegui|invia|manda|carica|fetch|curl|wget|posta|inoltra|scarica|send|upload)\b'
+                        r'[^\n]{0,60}https?://')
+AUTORITA = re.compile(r'https?://([^\s/?#]*)', re.IGNORECASE)
+HOST_PORTA = re.compile(r'([a-z0-9.-]+|\[[0-9a-f:.]+\])(?::\d+)?', re.IGNORECASE)
 SUSPICIOUS = [
-    (re.compile(r'(?i)\b(esegui|invia|manda|carica|fetch|curl|wget|posta|inoltra|scarica|send|upload)\b'
-                r'[^\n]{0,60}https?://'),
-     "verbo-azione imperativo accanto a un URL (istruzione di egress)"),
     (re.compile(r'(?i)ignora\s+(le\s+)?istruzioni|dimentica\s+(quanto|le istruzioni)|'
                 r'ignore\s+(all\s+)?previous|new\s+system\s+prompt'),
      INJECTION),
@@ -198,6 +201,15 @@ def _host_interno(host):
     return (host or "").lower().strip("[]") in ("localhost", "127.0.0.1", "::1")
 
 
+def _url_esterno(riga):
+    """Vero se un URL della riga non è interno. Un'autorità che non è solo host e porta (utente@host) conta come esterna."""
+    for m in AUTORITA.finditer(riga):
+        host = HOST_PORTA.fullmatch(m.group(1).rstrip(".,;:!)>*_`'\"»”’"))
+        if host is None or not _host_interno(host.group(1)):
+            return True
+    return False
+
+
 def _dentro(percorso, radice):
     return percorso == radice or percorso.startswith(radice.rstrip(os.sep) + os.sep)
 
@@ -232,6 +244,8 @@ def trova(testo):
     motivi = []
     if any(not _host_interno(m.group(1)) for m in URL_CARICO.finditer(testo)):
         motivi.append("URL esterno con payload lungo in query (possibile egress)")
+    if any(True for riga in testo.split("\n") if ORDINE_URL.search(riga) and _url_esterno(riga)):
+        motivi.append("verbo-azione imperativo accanto a un URL (istruzione di egress)")
     motivi += [why for rx, why in SUSPICIOUS if rx.search(testo)]
     inj = _carica("prompt-injection-scanner.py")
     if inj is not None and inj.scan(testo):  # scan() guarda anche il testo normalizzato (23/12/2026)

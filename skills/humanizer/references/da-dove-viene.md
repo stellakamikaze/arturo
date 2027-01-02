@@ -3,7 +3,7 @@
 Parte della skill `humanizer` (`../SKILL.md`).
 
 Questa skill è l'adattamento italiano di [humanizer](https://github.com/blader/humanizer) di blader,
-versione 5.0.0 (commit `a7d8ee0`, portato il 15/12/2026), con licenza MIT: la nota di copyright originale
+versione 5.0.2 (commit `4440bf2`, portato il 31/12/2026), con licenza MIT: la nota di copyright originale
 sta in `../LICENSE`, accanto alla skill. Gli schemi dell'originale vengono da
 ["Signs of AI writing"](https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing) di Wikipedia e da
 correzioni a bozze vere.
@@ -14,6 +14,18 @@ quale commit. Quando l'origine cambia, chi mantiene Arturo la segue con `bin/hum
 
 La 5.0.0 ha riscritto l'origine: si parte da chi legge, ciò che va protetto viene prima degli schemi, e
 quasi ogni schema dice anche quando la stessa forma va tenuta. L'adattamento segue quella struttura.
+
+La 5.0.1 e la 5.0.2 non aggiungono schemi. Cambiano il registro (un post può tenere la reazione di chi
+scrive, una nota di rilascio si ferma al dato) e molti esempi: le riscritture nuove non aggiungono fatti
+alla bozza. L'adattamento prende la regola e gli esempi dei §1, §2, §3, §7, §13, §14, §15, §16, §17 e §24, della
+voce e del testo piatto. Restano fuori, con il motivo:
+
+- virgole prima di "and" e apostrofi dritti: riguardano solo l'inglese;
+- gli esempi nuovi di §5, §6, §8, §11 e §18: quelli italiani mostrano già la stessa correzione senza
+  aggiungere fatti;
+- nel §2 l'esempio della stampante, che l'origine ha tolto: qui resta, perché è l'unico della regola sulle
+  ripetizioni contate;
+- nel §13 la frase tolta sul giorno preciso: qui valeva già solo insieme allo sconosciuto immaginario.
 
 In Arturo restano queste differenze:
 

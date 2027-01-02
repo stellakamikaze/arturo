@@ -32,7 +32,9 @@ L'intervista comincia da queste quattro, uguali per tutti: che lavoro fai, per c
 
 **Cosa può fare Arturo:**
 - Claude scrive la bozza leggendo le fonti nella cartella del pezzo, anche quelle che in chat non avresti fatto in tempo a incollare (oggi);
-- quando correggi un testo riscritto, Claude ti propone di aggiungere la correzione alle regole sul tuo modo di scrivere, e la volta dopo le usa (oggi);
+- dalla trascrizione al pezzo, con ogni citazione, numero e nome confrontato con la trascrizione: scrivi "installa il kit testi" (oggi);
+- il controllo di un sito prima e dopo la pubblicazione, per sapere se Google e le IA lo trovano: scrivi "installa il kit seogeo" (oggi);
+- quando correggi un testo, Claude si segna la correzione e la rilegge prima del testo dopo; se tre dicono la stessa cosa, ti propone una regola sul tuo modo di scrivere (oggi);
 - il formato che rifai ogni settimana diventa una skill (Scoperta);
 - una newsletter o una rubrica che segui in chat per più di un mese diventa un calendario editoriale: una pagina web locale con le uscite in ordine di data, il formato e lo stato di ogni pezzo (Scoperta).
 
@@ -73,6 +75,7 @@ L'intervista comincia da queste quattro, uguali per tutti: che lavoro fai, per c
 
 **Cosa può fare Arturo:**
 - Claude ritrova i materiali di una lezione fra appunti e cartelle (oggi);
+- una ricerca su un argomento, con una frase copiata da ogni fonte e uno script che la ricontrolla sulla pagina: scrivi "installa il kit ricerca" (oggi);
 - oltre alle slide, Claude costruisce una pagina web in cui gli studenti provano da soli il concetto della lezione (oggi, se glielo chiedi);
 - quando un corso torna in chat da mesi, Arturo ti propone da solo la lezione interattiva: la scaletta, gli esempi da provare e le domande per la classe in una pagina web locale (Scoperta).
 
@@ -92,7 +95,8 @@ L'intervista comincia da queste quattro, uguali per tutti: che lavoro fai, per c
 **Lavori che tornano:** il consuntivo che mette insieme fogli di calcolo, fatture e software di contabilità, e i solleciti ai fornitori.
 
 **Cosa può fare Arturo:**
-- Claude confronta il foglio delle spese con le fatture della cartella e segna le voci che non tornano (oggi);
+- Claude confronta il foglio delle spese con le fatture della cartella e segna le voci che non tornano; con il kit conti uno script legge le fatture elettroniche, trova i doppioni e dice quanto resta: scrivi "installa il kit conti" (oggi);
+- un contributo o una gara, dal bando letto per intero alla domanda controllata prima dell'invio: scrivi "installa il kit bandi" (oggi);
 - se glielo chiedi, ne fa una pagina in cui il cliente cambia le voci di spesa e vede subito cosa succede al totale, al posto del foglio di calcolo (oggi). Quando il foglio delle spese, in .csv o .tsv, cambia con un ritmo, o il budget torna in chat per più di un mese, Arturo ti propone da solo questo simulatore di spesa (Scoperta);
 - se tieni i solleciti in un foglio che Claude aggiorna ogni settimana, Arturo ti propone la routine che prepara le bozze, e l'invio resta tuo (Scoperta).
 
@@ -112,7 +116,7 @@ L'intervista comincia da queste quattro, uguali per tutti: che lavoro fai, per c
 **Lavori che tornano:** dopo ogni riunione, le cose da fare; ogni mese, lo stesso report coi dati nuovi.
 
 **Cosa può fare Arturo:**
-- Claude legge la trascrizione di una riunione e ne ricava le decisioni e le cose da fare, ognuna con chi e quando, se la trascrizione lo dice (oggi);
+- Claude legge la trascrizione di una riunione e ne ricava le decisioni e le cose da fare, ognuna con chi e quando, se la trascrizione lo dice; con il kit riunioni ogni riga porta la frase detta, controllata: scrivi "installa il kit riunioni" (oggi);
 - il report mensile che rifai sugli stessi file diventa una routine da rileggere prima dell'invio (Scoperta);
 - se i dati del report stanno in un file .csv o .tsv che cambia ogni mese, Arturo ti propone un cruscotto del report: una pagina che li mostra mese per mese in tabelle e grafici (Scoperta).
 

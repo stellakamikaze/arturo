@@ -94,6 +94,7 @@ class Simile(ErroreTodo):
 SOGLIA_SIMILE = 0.6  # parole del titolo in comune sul totale; tarata l'8/12/2026 su 1655 task aperti veri
 GIORNI_SCADENZA = 30  # un todo di Claude senza un passo da tanto non è più lavoro
 GIORNI_PIU_AVANTI = 90  # la stessa soglia per un todo messo apposta in "più avanti"
+NUMERI_DA = 0  # un todo nuovo prende un numero dopo questo: bin/fonte_ponte.py parte dall'ultimo dell'archivio di Arturo
 DI_NUOVO = "di nuovo il "  # la nota che una fonte automatica lascia sul suo todo aperto (#7364)
 # Le decisioni in blocco (#7364): i todo della persona da decidere arrivano insieme, una volta a settimana.
 VERBI_DECISIONE = re.compile(r"^\s*(decidere|valutare|scegliere|provare)\b", re.I)
@@ -743,7 +744,7 @@ def aggiungi(campi: dict, file: Path | None = None, dopo: list | None = None, ch
             altro = per_id(todo, n)
             if altro["uid"] not in attesi:
                 attesi.append(altro["uid"])
-        numero = max((t["id"] for t in todo.values()), default=0) + 1
+        numero = max([NUMERI_DA, *(t["id"] for t in todo.values())]) + 1
         evento = _evento("crea", uid, dati, id=numero, **({"chiave": chiave} if chiave else {}))
         legami = [dict(_evento("dopo", uid, {"aggiungi": u}), ts=evento["ts"]) for u in attesi]
         _scrivi_molti([evento, *legami], file)
@@ -1322,6 +1323,8 @@ def vista(todo: dict, avvisi: list, progetto: str | None = None, tutti: bool = F
 # [argomenti]`. Da lì `arturo todo <argomenti>` lancia quel programma con gli stessi argomenti, senza shell,
 # e ne restituisce uscita e codice: 0 fatto, 2 uso sbagliato, 3 fonte giù o esito incerto. Il contratto è
 # in docs/fonte-task.md. Il file si legge come dati; i percorsi vanno scritti con le barre dritte.
+# Con una riga `adattatore = <file.py>` al suo posto il programma è bin/fonte_ponte.py di Arturo, che risponde a tutti
+# i verbi e chiede all'adattatore solo di leggere, aggiungere e cambiare una riga (#6982, `arturo collega`).
 
 def fonte_locale() -> Path:
     """~/.claude/arturo/fonte-task.local della persona, letto dall'Orsa (radice_orsa) e non accanto al codice.
@@ -1337,21 +1340,41 @@ def nome_fonte() -> str:
     return _corto(fonte_locale())
 
 
-def comando_fonte(file: Path | None = None) -> list | None:
-    """Il comando della fonte esterna, già diviso, o None se non c'è (vale l'archivio di Arturo)."""
-    import shlex
+def _voce_fonte(voce: str, file: Path | None = None) -> str:
+    """Il valore di una riga `voce = valore` del file della fonte, o "" se manca."""
     try:
         testo = (file or fonte_locale()).read_text(encoding="utf-8")
     except (OSError, ValueError):
-        return None
+        return ""
     for riga in testo.splitlines():
         if riga.lstrip().startswith("#") or "=" not in riga:
             continue
         chiave, valore = (x.strip() for x in riga.split("=", 1))
-        if chiave == "comando" and valore:
-            try:
-                parti = shlex.split(valore)
-            except ValueError:
-                return None
-            return [os.path.expanduser(p) for p in parti] or None
-    return None
+        if chiave == voce and valore:
+            return valore
+    return ""
+
+
+def comando_ponte(adattatore) -> list:
+    """Il comando che fa parlare un adattatore coi verbi di `arturo todo`. Il percorso esce sempre nella stessa forma: su
+    Windows fonte-task.local lo scrive con le barre dritte, e `accendi` lo confronta con quello del collaudo."""
+    return [sys.executable, str(Path(os.path.realpath(__file__)).with_name("fonte_ponte.py")), str(Path(adattatore))]
+
+
+def comando_fonte(file: Path | None = None) -> list | None:
+    """Il comando della fonte esterna, già diviso, o None se non c'è (vale l'archivio di Arturo)."""
+    import shlex
+    try:
+        parti = shlex.split(_voce_fonte("comando", file))
+    except ValueError:
+        return None
+    if not parti:
+        # Il percorso si legge intero, senza shlex: una cartella di casa può avere uno spazio nel nome.
+        adattatore = _voce_fonte("adattatore", file)
+        return comando_ponte(os.path.expanduser(adattatore)) if adattatore else None
+    return [os.path.expanduser(p) for p in parti]
+
+
+def nome_detto_fonte(file: Path | None = None) -> str:
+    """Il nome dello strumento come la persona lo dice ("Notion"), dalla riga facoltativa `nome = …` (#6982)."""
+    return " ".join(pulisci(_voce_fonte("nome", file)).split())[:40]

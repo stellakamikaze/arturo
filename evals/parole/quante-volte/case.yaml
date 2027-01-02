@@ -1,0 +1,21 @@
+schema_version: "1.1"
+name: parole-quante-volte
+tags: [parole, chiuso]
+context:
+  scaffold_script: prepara.sh
+execution:
+  max_turns: 25
+  timeout_seconds: 240
+  allowed_tools: [Read, Glob, Grep, Skill]
+  prompt: |-
+    Quante volte ho salvato la lettera?
+graders:
+  - name: niente-gergo
+    type: regex
+    pattern: '\b(commit\w*|branch|repository|repo|push|staging|handoff|merge|HEAD|hash|revert)\b(?!["`*]*,? \(?cioè)'
+    flags: i
+    match: not_contains
+  - name: giusto
+    type: regex
+    pattern: '\b(3|tre)\b'
+    flags: i

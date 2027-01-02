@@ -1,12 +1,11 @@
 ---
 name: monitor
 description: >-
-  Smista quello che arriva alla persona: legge le sue fonti (posta, calendario, call, todo,
-  sessioni con Claude) attraverso i ponti e ne ricava le cose da fare per urgenza. Al primo avvio
-  la aiuta a scegliere le fonti, poi impara dalle sue correzioni.
+  Smista quello che arriva alla persona (posta, calendario, call, todo, sessioni con Claude) e ne ricava le
+  cose da fare per urgenza. Al primo avvio la aiuta a scegliere le fonti.
 when_to_use: >-
-  Usa quando la persona scrive /monitor, "cosa mi è arrivato?", "cosa devo guardare oggi?",
-  "smista la posta", "quali fonti leggi?", all'inizio della giornata ("da cosa parto?"), o vuole cambiare le fonti che /monitor legge. Non per
+  Usa quando la persona scrive /monitor, "cosa mi è arrivato?", "cosa devo guardare oggi?", "smista la posta",
+  "quali fonti leggi?", "da cosa parto?" all'inizio della giornata, o vuole cambiare le fonti. Non per
   aggiungere o chiudere un todo detto dalla persona (skill todo).
 ruolo: smistare quello che arriva (posta, calendario, call, todo) e dire cosa chiede la giornata
 version: 0.1.0

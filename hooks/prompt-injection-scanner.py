@@ -155,6 +155,15 @@ def testo_di(dato) -> str:
     return "\n".join(parti)
 
 
+# Il promemoria che Claude in Chrome aggiunge da solo a navigate, computer e file_upload (segnalazione n. 174). Si toglie
+# solo se è identico, parola per parola: una pagina che lo copia ottiene un consiglio innocuo, e una parola in più dentro
+# il tag fa tornare l'avviso. Se l'estensione cambia il testo, l'avviso torna e si aggiorna questa riga.
+PROMEMORIA_CHROME = (
+    "<system-reminder>You used a single tool call this turn. Prefer browser_batch to execute multiple actions in one call "
+    "\u2014 it is significantly faster. Batch your next sequence of clicks, types, navigations, and screenshots "
+    "together.</system-reminder>")
+
+
 def _mostra(campione: str) -> str:
     """Il pezzo trovato, con i caratteri che non si vedono scritti col loro codice."""
     return "".join(c if c.isprintable() else f"<U+{ord(c):04X}>" for c in campione[:80])
@@ -267,6 +276,9 @@ def main():
         text = testo_di(tool_output)
     else:
         text = str(tool_output)
+
+    if is_mcp:
+        text = text.replace(PROMEMORIA_CHROME, "")
 
     findings = scan(text, solo_forti=is_file or is_agente)
 

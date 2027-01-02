@@ -39,6 +39,7 @@ solo passagli il file: `banchi.py hooks/x.py`. Poi scegli:
 | `commands/*.md`, `skills/*/SKILL.md`, `agents/`, `output-styles/`, `shared/*.md` | rileggi il testo come lo legge il modello | sì, con la richiesta che lo usa |
 | `skills/arturo/` (il mod) | `test_pannello.py` | no: il pannello si vede solo a mano |
 | `bin/*` | il comando su una HOME finta, due volte di fila se scrive | se lo chiama un hook o un comando |
+| `kit/*/scripts/*.py`, e ogni script nuovo | il suo banco anche con Python 3.8, che questo passo da solo non prova: `uv run --no-project --python 3.8 python tests/test_kit.py` | sì, con la richiesta che lo usa |
 | `settings.json`, un hook nuovo o tolto | l'audit su una copia, qui sotto | sì |
 | `server/` | niente deploy, mai | no |
 | installazione e aggiornamento | `test_profilo_pulito.py`; `bash tests/prova-aggiornamento.sh <ultimo tag>` | no |

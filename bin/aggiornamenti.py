@@ -81,6 +81,17 @@ if os.name == "nt":
             kw["creationflags"] = flag | 0x08000000  # CREATE_NO_WINDOW
             super().__init__(*args, **kw)
 
+        def kill(self):
+            """Oltre il tempo subprocess.run chiude git e aspetta senza limite la fine dell'uscita, che l'ssh figlio di
+            git tiene aperta: si chiude tutto l'albero (28/12/2026, #7938). Come chiudi_albero() di hooks/radici.py, ma
+            qui dentro: questo file gira anche da solo, preso dal tag (ARTURO_DA_TAG)."""
+            if self.poll() is None and self.args[0] != "taskkill":
+                try:
+                    subprocess.run(["taskkill", "/T", "/F", "/PID", str(self.pid)], capture_output=True, timeout=10)
+                except (OSError, subprocess.SubprocessError):
+                    pass
+            super().kill()
+
     subprocess.Popen = _SenzaFinestra
 
 sys.path.insert(0, str(Path(os.path.realpath(__file__)).parent.parent / "hooks"))
@@ -469,9 +480,10 @@ def modificati(r: Path) -> list:
 
 
 def segreto_in_settings(r: Path) -> bool:
-    """Vero se le righe nuove di settings.json hanno la forma di un segreto, con i pattern di
+    """Vero se le righe nuove di settings.json, rispetto all'ultimo commit, hanno la forma di un segreto, con i pattern di
     hooks/commit-secret-gate.py (HIGH_CONF). Senza la guardia, o se non si legge, vale vero: nel dubbio niente commit."""
-    diff = git(r, "diff", "--no-color", "-U0", "--", "settings.json")
+    # Contro HEAD: con il file già in stage "git diff" è vuoto, e il segreto entrava nel commit automatico (#8042).
+    diff = git(r, "diff", "HEAD", "--no-color", "--no-ext-diff", "--no-textconv", "-U0", "--", "settings.json")
     if diff.returncode != 0:
         return True
     righe = "\n".join(x[1:] for x in diff.stdout.splitlines() if x.startswith("+") and not x.startswith("+++"))
@@ -529,13 +541,20 @@ def processi_claude() -> int:
 SERVIZI_CLAUDE = re.compile(r"(?:daemon run|bg-spare --bg-spare|bg-pty-host --bg-pty-host)(?=\s|$)")
 
 
+def e_claude(prog: str) -> bool:
+    """Il programma è Claude Code, anche avviato come "Claude": su macOS il nome vale con ogni maiuscola (segnalazione
+    169, 29/12/2026). L'app desktop, /Applications/Claude.app/…/Claude, non è una sessione e resta fuori."""
+    nome = os.path.basename(prog)
+    return nome == "claude" or (nome.lower() == "claude" and ".app/" not in prog)
+
+
 def programma(riga: str) -> str:
     """Il programma di una riga di `ps -Ao args=`: il primo pezzo, oppure un percorso con spazi che finisce in
     /claude e che esiste. Con una home come "/Users/Mario Rossi" il primo pezzo era "/Users/Mario": la sessione
     non contava, e migra partiva con una sessione aperta (revisione del 20/11, bug 20)."""
     riga = riga.strip()
     primo = riga.split(None, 1)[0] if riga else ""
-    if os.path.basename(primo) == "claude":
+    if e_claude(primo):
         return primo
     for m in re.finditer(r"/claude(?=\s|$)", riga):
         candidato = riga[:m.end()]
@@ -574,7 +593,7 @@ def conta_sessioni(righe: list, windows: bool) -> int:
         prog = programma(riga)
         if SERVIZI_CLAUDE.match(_dopo_il_programma(riga, prog)):
             continue
-        if os.path.basename(prog) == "claude" or "@anthropic-ai/claude-code" in riga:
+        if e_claude(prog) or "@anthropic-ai/claude-code" in riga:
             conta += 1
     return conta
 

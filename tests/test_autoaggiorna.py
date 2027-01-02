@@ -457,12 +457,26 @@ def copia_in_attesa(lab: Lab, modo: str) -> Path:
 
 def test_aa16(repo: Path) -> None:
     def prova(lab: Lab) -> None:
-        copia_in_attesa(lab, "rebase")
+        copia = copia_in_attesa(lab, "rebase")
+        # I file nuovi e i binari del lavoro a metà: la patch di "git diff HEAD" ne teneva solo il nome (#8042).
+        binario = bytes(range(256)) * 4
+        (copia / "aggiunto.md").write_text("riga mai salvata\n", encoding="utf-8")
+        (copia / "immagine.bin").write_bytes(binario)
         commit = lab.rilascia("hooks/nuova.py", "x = 1\n", "v2026-02-01")
         r = lab.arturo_cli("applica")
         assert lab.head() == commit, f"AA16 una copia in attesa ferma il rilascio: {r.stdout[-300:]!r} {lab.stato()}"
         patch = [d / "copia-in-attesa.patch" for d in cartelle_orsa(lab) if (d / "copia-in-attesa.patch").exists()]
         assert patch and "lavoro a metà" in read(patch[0]), f"AA16 il lavoro della copia in attesa non è salvato: {patch}"
+        assert "+riga mai salvata" in read(patch[0]), "AA16 un file nuovo della copia in attesa si perde: la patch non lo contiene"
+        ref = lab.git(lab.utente, "for-each-ref", "--format=%(refname)", "refs/arturo/copie-in-attesa").split()
+        salvato = subprocess.run(["git", "-C", str(lab.utente), "cat-file", "blob", f"{ref[0]}:immagine.bin"], env=lab.env,
+                                 capture_output=True, timeout=60).stdout if ref else b""
+        assert salvato == binario, f"AA16 un binario della copia in attesa si perde: {ref}, {len(salvato)} byte"
+        pulito = lab.base / "ripristino"
+        lab.git(lab.utente, "worktree", "add", "-q", "--detach", str(pulito), f"{ref[0]}^")
+        lab.git(pulito, "apply", "--binary", str(patch[0]))
+        assert (pulito / "immagine.bin").read_bytes() == binario and "lavoro a metà" in read(pulito / "NOVITA.md"), \
+            "AA16 la patch salvata non rimette il lavoro"
     con_lab(repo, "AA16", prova)
 
 
@@ -853,6 +867,18 @@ def test_aa35(repo: Path) -> None:
         assert lab.head() == prima and lab.stato().get("stato") == "bloccato", \
             f"AA35 un settings.json con un segreto finisce in un commit automatico: {lab.stato()}"
     con_lab(repo, "AA35", segreto)
+
+    def in_stage(lab: Lab) -> None:
+        # Già in stage "git diff" è vuoto, e il segreto passava (#8042).
+        prima = lab.head()
+        (lab.utente / "settings.json").write_text(json.dumps({"env": {"GH": "ghp_" + "a1B2" * 10}}, indent=2) + "\n",
+                                                  encoding="utf-8")
+        lab.git(lab.utente, "add", "settings.json")
+        lab.rilascia("hooks/nuova.py", "x = 1\n", "v2026-02-01")
+        lab.arturo_cli("applica")
+        assert lab.head() == prima and lab.stato().get("stato") == "bloccato", \
+            f"AA35 un segreto già in stage finisce in un commit automatico: {lab.stato()}"
+    con_lab(repo, "AA35", in_stage)
 
 
 def test_aa36(repo: Path) -> None:
