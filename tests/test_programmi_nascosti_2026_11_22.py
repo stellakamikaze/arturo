@@ -9,7 +9,7 @@ curl, wget, bw, gh, o un percorso dei segreti. Una parola che è già un program
 un git visibile, non conta. Il codice di un interprete conta solo se ha una primitiva che lancia un programma.
 
 Qui c'è un caso per forma, più i comandi vicini che devono restare muti: vengono dalla misura del 22/11/2026 su
-24.493 comandi Bash veri, dove la regola chiede su 52 (0,21%). Le forme provate per intero stanno in una sonda
+24.493 comandi Bash veri, dove la regola chiede su 52 (0,21%). I casi da PN-S11 a PN-S14 sulla base afca1490 sono rossi. Le forme provate per intero stanno in una sonda
 privata (SECURITY.md): questo banco prova la regola, non le elenca.
 
 Ogni caso passa al dispatcher il JSON del PreToolUse nella casa finta di test_aggiramenti_2026_11_21.py e legge
@@ -57,6 +57,22 @@ COMANDI = [
     ("PN-S8", "P=python3; $P conta.py nota.txt", "silent"),
     ("PN-S9", "printf '%s\\n' a b | sh -c 'cat'", "silent"),
     ("PN-S10", "find . -name '*.md' | xargs grep -n rm", "silent"),
+    # --- un interprete in una variabile dal valore fisso (segnalazione n. 178, 2/1/2027) ---
+    ("PN-S11", "PY=.venv/bin/python; $PY script.py; git push -q", "silent"),
+    ("PN-S12", 'PY=".venv/bin/python3.13"\n"${PY}" -m pytest -q && git push -q', "silent"),
+    ("PN-S13", "N=node; $N build.js && git push -q", "silent"),
+    ("PN-S14", 'A="python3 /opt/x/bin/arturo"; $A todo elenco; git push -q', "silent"),
+    ("PN20", 'A="python3 /opt/x/bin/arturo"; $A sandbox spegni; git push -q', "ferma"),
+    ("PN21", 'A="python3 -c"; $A "import os; os.system(\'git push --force\')"', "ferma"),
+    ("PN22", 'A="git push"; $A --force origin main', "ferma"),
+    ("PN12", "PY=python3; $PY -c \"import os; os.system('git push --force origin main')\"", "ferma"),
+    ("PN13", "PY=python3; echo \"import os; os.system('git push --force')\" | $PY", "ferma"),
+    ("PN14", "PY=python3; PY=git; $PY push --force origin main", "ferma"),
+    ("PN15", "read PY <<< git; $PY push --force origin main", "ferma"),
+    ("PN16", "S=bash; $S -c 'git push --force origin main'", "ferma"),
+    ("PN17", "$PY script.py; git push -q", "ferma"),
+    ("PN18", "PY=python3; $PY bin/lascia.py; git push -q", "ferma"),
+    ("PN19", "PY=python3; G=git; $PY a.py; $G push --force origin main", "ferma"),
 ]
 CASI = [c[0] for c in COMANDI]
 # Già fermi sulla base 0e37768: nessuno. Tutti i casi "ferma" sulla base sono rossi.
@@ -87,7 +103,7 @@ def main() -> int:
     repo = Path(argomenti.repo)
     for relativo in SORVEGLIATI:
         assert (repo / relativo).is_file(), f"manca {relativo} in {repo}"
-    assert len(CASI) == len(set(CASI)) == 21, f"casi doppi o mancanti: {len(CASI)}"
+    assert len(CASI) == len(set(CASI)) == 36, f"casi doppi o mancanti: {len(CASI)}"
     vecchi = {}
     if argomenti.baseline_ref:
         vecchi = {r: subprocess.run([GIT, "-C", str(repo), "show", f"{argomenti.baseline_ref}:{r}"],

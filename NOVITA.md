@@ -13,6 +13,33 @@ modo di lavorare.
 
 ---
 
+## 2027-01-02 — Dopo /fine Arturo non ti dice più che non hai chiuso
+
+**Cosa cambia**: se chiudevi con /fine e lasciavi la finestra aperta, Claude Code a volte riassumeva da solo la
+conversazione. Arturo prendeva quel riassunto per un messaggio tuo: salvava un secondo riepilogo e la volta dopo diceva
+"L'ultima volta non hai chiuso con /fine". Ora riconosce il riassunto e non lo conta. La sessione resta segnata come
+chiusa anche nella barra in basso e nel colore della scheda (segnalazione n. 177).
+
+**Il principio**: conta come lavoro solo quello che hai scritto tu.
+
+**A chi serve**: a chi chiude il lavoro con /fine e lascia la finestra aperta.
+
+**Da sapere**: c'era anche il caso contrario. Se il riassunto citava un /fine di prima, il lavoro venuto dopo poteva
+non essere salvato. Ora si salva.
+
+## 2027-01-02 — Una conferma in meno quando Arturo lancia uno script e poi pubblica il codice
+
+**Cosa cambia**: Arturo a volte scrive una volta sola il percorso di Python o di Node, gli dà un nome breve e poi usa
+quello. Se nello stesso comando c'era anche l'invio del codice a GitHub, ti chiedeva una conferma a vuoto. Ora legge
+quale programma sta dietro al nome breve, e se è Python o Node che apre uno script va avanti (segnalazione n. 178).
+
+**Il principio**: una conferma serve quando c'è un rischio. Se arriva a vuoto, si smette di leggerla.
+
+**A chi serve**: a chi fa scrivere codice ad Arturo e lo tiene su GitHub.
+
+**Da sapere**: la conferma resta se il nome breve può cambiare a metà comando, se porta a un altro programma o se il
+codice è scritto dentro il comando stesso.
+
 ## 2026-12-31 — Esempi più fedeli per togliere il tono da IA dai tuoi testi
 
 **Cosa cambia**: gli esempi da cui Arturo impara a riscrivere un testo a volte ci mettevano un particolare in più. Da

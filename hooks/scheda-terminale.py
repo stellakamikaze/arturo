@@ -286,7 +286,7 @@ def ultimo_messaggio(transcript: str) -> float:
             voce = json.loads(riga)
         except ValueError:
             continue
-        if voce.get("type") != "user" or voce.get("isMeta"):
+        if voce.get("type") != "user" or voce.get("isMeta") or voce.get("isCompactSummary"):
             continue
         contenuto = (voce.get("message") or {}).get("content")
         if isinstance(contenuto, list) and any(isinstance(c, dict) and c.get("type") == "tool_result" for c in contenuto):

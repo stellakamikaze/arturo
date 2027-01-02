@@ -507,6 +507,10 @@ def test_ts16(repo: Path) -> None:
             f.write(riga_transcript(type="user", message={"role": "user", "content": [
                 {"type": "tool_result", "tool_use_id": "x", "content": "ok"}]}))
             f.write(riga_transcript(type="user", isMeta=True, message={"role": "user", "content": "promemoria"}))
+            # Una compattazione a sessione ferma scrive un riassunto con la forma di un messaggio (segnalazione n. 177).
+            f.write(json.dumps({"timestamp": time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(time.time() + 20)),
+                                "type": "user", "isCompactSummary": True,
+                                "message": {"role": "user", "content": "This session is being continued"}}) + "\n")
         chiusa = c.evento("Stop", **voce)
         assert viola in chiusa and "]0;romanzo\x07" in chiusa, f"TS16 la sessione chiusa con /fine non è viola: {chiusa!r}"
         assert "chiusa · /inizio romanzo" in barra(repo, c, sessione, t), "TS16 la barra non dice che la sessione è chiusa"
