@@ -189,6 +189,12 @@ def main():
     # Nessuna correzione, nessuna riga. Cosa è una correzione lo decide Claude (promemoria qui sotto).
     script("bin/correzioni.py", ["blocco"], entrata)
 
+    # --- Com'è finito un lavoro simile (2/1/2027, #7816) ------------------------------------
+    # Gli esiti che c'entrano col messaggio, una volta per sessione, e l'invito a scriverne uno quando la persona
+    # racconta com'è finita. Niente di pertinente, nessuna riga. Un comando non è una richiesta di lavoro.
+    if not re.search(RE_COMANDO, grezzo):
+        script("bin/esiti.py", ["blocco"], entrata)
+
     if re.search("ultracode", grezzo, re.IGNORECASE):
         ultracode()
 
