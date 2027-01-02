@@ -83,9 +83,11 @@ def es02(lab: Lab):
 
 
 def es03(lab: Lab):
-    r = lab.esito("segna", "Sito", "--stato", "finito", "--imparato", f"token {TOKEN}")
-    if r.returncode != 5 or lab.schede():
-        return f"un segreto: exit {r.returncode}, {len(lab.schede())} schede"
+    for a in (("Sito", "--imparato", f"token {TOKEN}"), ("Sito", "--imparato", "password del wifi: Gatto2026!"),
+              ("Sito", "--cifra", "4111.1111.1111.1111"), ("Sito, la password è Gatto2026!",), ("Sito", "--fonte", "PIN 4821")):
+        r = lab.esito("segna", *a, "--stato", "finito")
+        if r.returncode != 5 or lab.schede():
+            return f"{a}: un segreto esce {r.returncode}, {len(lab.schede())} schede"
     lab.segna("Rassegna in cortile", "--per", "Lanterna", "--stato", "finito")
     lab.env["ARTURO_MEMORIA"] = "0"
     r = lab.esito("segna", "Altro", "--stato", "finito")
@@ -187,6 +189,7 @@ VELENI = [
     ("ES02", F, '    if prima is None and not a.stato:', '    if False:'),
     ("ES02", F, '    if a.id and prima is None:', '    if False:'),
     ("ES03", F, '    if sospetti:', '    if False:'),
+    ("ES03", F, '[m for m in map(credenziali.perche_no, testi) if m] or ', ''),
     ("ES03", F, '    if not accesa():', '    if False:'),
     ("ES03", F, 'ci_sono) or not accesa():', 'ci_sono):'),
     ("ES04", F, 'sum(0.5 if comune(r) else 1.0', 'sum(1.0'),

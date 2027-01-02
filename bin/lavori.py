@@ -34,6 +34,7 @@ import time
 from pathlib import Path
 
 sys.path.append(str(Path(os.path.realpath(__file__)).parent))
+import credenziali  # noqa: E402
 import esiti  # noqa: E402
 from esiti import VUOTE_PIANE, accesa, chiave, memoria, nuovi_per, piano, radici_di, una_riga  # noqa: E402
 from radici import radice_orsa, scrivi_atomico  # noqa: E402
@@ -129,14 +130,6 @@ def nomi_dei_dati(dati: list) -> str:
     return "; ".join(", ".join(n) + (f" di {di}" if di else "") for di, n in gruppi.items())
 
 
-def carta_di_credito(valore: str) -> bool:
-    """13-19 cifre che passano il controllo di Luhn. Un IBAN ha le lettere, una partita IVA undici cifre."""
-    cifre = re.sub(r"[ -]", "", valore)
-    if not re.fullmatch(r"\d{15,19}", cifre):
-        return False
-    return sum(int(c) if i % 2 == 0 else sum(divmod(int(c) * 2, 10)) for i, c in enumerate(reversed(cifre))) % 10 == 0
-
-
 def rifiuta(testo: str) -> bool:
     sospetti = memoria().motivi_scanner(testo)
     if sospetti:
@@ -169,6 +162,9 @@ def comando_forma(a) -> int:
         if nuovo:
             e[campo] = nuovo
     e["data"] = time.strftime("%Y-%m-%d")
+    segreto = next(filter(None, (credenziali.perche_no(str(v)) for v in e.values())), "")
+    if segreto:
+        return errore(segreto, 5)
     if rifiuta(json.dumps(e, ensure_ascii=False)):
         return 5
     gemelli = [x["lavoro"] + f" [{x['id']}]" for x in leggi("lavori") if x["id"] != nome and parole_di(x["lavoro"])[:1] == parole_di(e["lavoro"])[:1]]
@@ -192,8 +188,9 @@ def comando_dato(a) -> int:
         nome, valore = una_riga(nome, 60), una_riga(valore)
         if not parole_di(nome) or not valore:
             return errore(f"{una_riga(nome, 40) or 'un dato'}: serve NOME=VALORE")
-        if carta_di_credito(valore):
-            return errore(f"{nome}: sembra il numero di una carta, e qui non si tiene", 5)
+        motivo = credenziali.perche_no(valore, nome) or credenziali.perche_no(f"{di} {una_riga(a.fonte)}")
+        if motivo:
+            return errore(motivo, 5)
         e = {"nome": nome, "valore": valore, "di": di, "fonte": una_riga(a.fonte), "data": a.data or time.strftime("%Y-%m-%d")}
         if rifiuta(json.dumps(e, ensure_ascii=False)):
             return 5

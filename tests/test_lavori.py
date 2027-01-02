@@ -4,7 +4,8 @@
 LV01 forma scrive una scheda, la stessa richiesta la aggiorna e tiene ciò che non è ridetto; una gemella si segnala;
 LV02 senza --come, con un id inventato, con una forma troppo lunga o con un grado che non c'è esce con un errore e non scrive;
 LV03 dato scrive più coppie insieme con chi, fonte e data; un valore nuovo dice quello di prima; una coppia storta non ne scrive nessuna;
-LV04 a memoria spenta non scrive e non stampa; un segreto o il numero di una carta non si scrivono (exit 5);
+LV04 a memoria spenta non scrive e non stampa; un segreto o il numero di una carta non si scrivono (exit 5), né per il
+     nome del dato né per come sono scritti; PEC, IBAN, telefono, partita IVA e codici di fattura sì;
 LV05 il messaggio che nomina il lavoro porta la forma, una volta per sessione, col grado di autonomia; un altro messaggio no;
 LV06 un modulo da riempire porta i NOMI dei dati e mai un valore; un messaggio che non c'entra non porta nemmeno i nomi;
 LV07 "voglio sempre", una PEC dettata e un modulo invitano a scrivere; una domanda qualunque e del codice che non compila no;
@@ -89,10 +90,16 @@ def lv03(lab: Lab):
 
 
 def lv04(lab: Lab):
-    for a in (("dato", "Carta=4111 1111 1111 1111"), ("dato", f"Accesso={TOKEN}"), ("forma", "sito", "--come", f"usa {TOKEN}")):
+    for a in (("dato", "Carta=4111 1111 1111 1111"), ("dato", f"Accesso={TOKEN}"), ("forma", "sito", "--come", f"usa {TOKEN}"),
+              ("dato", "password wifi=Gatto2026!"), ("dato", "PIN bancomat=4821"), ("dato", "Codice di accesso=portone"),
+              ("dato", "Carta=4111.1111.1111.1111"), ("dato", "Carta=4111 1111 1111 1111 scade 12/28"),
+              ("dato", "Nota=la password è Gatto2026!"), ("dato", "Sede=Pavia", "--fonte", "la password è Gatto2026!"),
+              ("forma", "sito", "--come", "entra con la password Gatto2026!")):
         r = lab.lavoro(*a)
         if r.returncode != 5 or lab.file("dati") or lab.file("lavori"):
-            return f"{a[0]}: un segreto esce {r.returncode}"
+            return f"{a}: un segreto esce {r.returncode}"
+    lab.fatto("dato", "PEC=" + PEC, "Telefono=+39 0382 555014", "IBAN=IT60 X054 2811 1010 0000 0123 456", "Partita IVA=12345678903",
+              "Codice fiscale=RSSMRA80A01F205X", "Codice univoco=M5UXCR1", "Codice destinatario=0000000")
     lab.fatto("forma", "catalogo", "--come", "anno;cliente")
     lab.env["ARTURO_MEMORIA"] = "0"
     if lab.lavoro("dato", "PEC=a@b.example").returncode != 4 or lab.lavoro("forma", "x y", "--come", "z").returncode != 4:
@@ -177,7 +184,12 @@ VELENI = [
     ("LV03", F, '" · prima era {vecchio[\'valore\']}"', '""'),
     ("LV03", F, '        pronti.append((chiave(nome, di), e))', '        pronti.append((chiave(nome, di), e)); scrivi("dati", chiave(nome, di), e)'),
     ("LV03", F, 'a.data or time.strftime("%Y-%m-%d")}', 'time.strftime("%Y-%m-%d")}'),
-    ("LV04", F, '        if carta_di_credito(valore):', '        if False:'),
+    ("LV04", F, '        if motivo:', '        if False:'),
+    ("LV04", F, 'credenziali.perche_no(valore, nome) or', 'credenziali.perche_no(valore) or'),
+    ("LV04", F, ' or credenziali.perche_no(f"{di} {una_riga(a.fonte)}")', ''),
+    ("LV04", F, '    if segreto:', '    if False:'),
+    ("LV04", "bin/credenziali.py", '    if carta(testo):', '    if False:'),
+    ("LV04", "bin/credenziali.py", '    if nome and NOME_SEGRETO.search(nome):', '    if False:'),
     ("LV04", F, '    return bool(sospetti)', '    return False'),
     ("LV04", F, 'or modulo) or not accesa():', 'or modulo):'),
     ("LV04", F, '    if a.cmd in ("forma", "dato") and not accesa():', '    if False:'),
