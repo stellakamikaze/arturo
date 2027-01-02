@@ -89,13 +89,13 @@ def problemi(radice):
     # passava per un guasto di ~/.claude (12/12/2026, #7503).
     if not os.path.exists(os.path.join(radice, ".git")):
         return trovati
-    rc, _ = git(radice, "rev-parse", "--git-dir")
+    # Un git solo per i tre percorsi: ne partivano quattro in fila, a ogni avvio (segnalazione n. 106, 24/12/2026).
+    lasciati = (("rebase-merge", "rebase"), ("rebase-apply", "rebase"), ("MERGE_HEAD", "merge"))
+    rc, percorsi = git(radice, "rev-parse", *(x for nome, _ in lasciati for x in ("--git-path", nome)))
     if rc != 0:
         return trovati
-    for nome, cosa in (("rebase-merge", "rebase"), ("rebase-apply", "rebase"), ("MERGE_HEAD", "merge")):
-        rc, percorso = git(radice, "rev-parse", "--git-path", nome)
-        percorso = percorso.strip()
-        if rc == 0 and percorso and os.path.exists(os.path.join(radice, percorso) if not os.path.isabs(percorso) else percorso):
+    for (_, cosa), percorso in zip(lasciati, percorsi.splitlines()):
+        if percorso and os.path.exists(os.path.join(radice, percorso)):  # un percorso assoluto vince sulla radice
             trovati.append(f"{cosa} lasciato a metà: per tornare a prima esegui `git -C {radice} {cosa} --abort`")
             break
     _, conflitti = git(radice, "diff", "--name-only", "--diff-filter=U")
