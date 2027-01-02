@@ -13,6 +13,22 @@ modo di lavorare.
 
 ---
 
+## 2027-01-02 — Un cruscotto coi tuoi numeri parte da cosa devi capire, e i conti tornano
+
+**Cosa cambia**: se chiedevi "vorrei vedere le vendite mese per mese", il kit visivo non aveva un percorso per una
+pagina di numeri. Ora ce n'è uno. Prima stabilisce chi la apre e che cosa deve capire in tre secondi, poi sceglie il
+pezzo principale: un totale, una tabella da confrontare, una coda da smaltire. I totali si rifanno dai tuoi dati prima
+della consegna, un mese senza dati resta scritto come mancante e non diventa uno zero, e un calo dei costi si legge
+come una buona notizia.
+
+**Il principio**: un cruscotto serve a decidere qualcosa. Se i numeri non tornano, la bella grafica fa solo più danni.
+
+**A chi serve**: a chi riapre spesso gli stessi dati, come vendite, spese, iscritti o scorte.
+
+**Da sapere**: serve il kit visivo. Se l'hai già, all'avvio Arturo ti propone di aggiornarlo. Il cruscotto non si
+aggiorna da solo: quando i dati cambiano glieli ridai tu, con un pulsante nella pagina o chiedendo a Claude. Le regole
+sui numeri vengono in parte da Joy Dashboards, una raccolta libera di Masudur Rahman.
+
 ## 2027-01-02 — Dici una volta come vuoi un lavoro e i tuoi dati, e Arturo se li ricorda ovunque
 
 **Cosa cambia**: se dicevi "i cataloghi li voglio con queste colonne", o dettavi PEC e IBAN per un modulo, in un'altra

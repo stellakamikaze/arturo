@@ -36,6 +36,15 @@ Gli altri strumenti, con le catene di lavoro e gli spunti, stanno in `libreria-v
 - (default) Massimo quattro linee, quattro categorie per pila, quattro barre per gruppo. Oltre, usa piccoli multipli o una tabella. [AF]
 - (default) Il testo dei grafici resta orizzontale. Se non entra, usa barre orizzontali o accorcia. [AF, DW]
 
+### Numeri che tornano
+
+- (fissa) Un dato che manca si scrive "n.d." o "—", con il motivo se si sa. Mai 0, `NaN`, `Infinity` o una casella vuota. Uno zero vero si scrive 0. [JOY]
+- (fissa) La stessa cifra è uguale in ogni punto in cui compare: titolo, grafico, riquadro, tabella. [JOY]
+- (fissa) Le parti sommano al totale mostrato e le quote a 100. Se l'arrotondamento lo impedisce, la pagina lo dice: "valori arrotondati". [JOY]
+- (fissa) La freccia dice la direzione, il colore dice se è un bene. Dove meno è meglio (costi, abbandoni, tempi di attesa, resi) un calo è una buona notizia, e una parola lo chiarisce: "↓ 4%, costi più bassi". [JOY]
+- (fissa) Un valore che compare solo passando il mouse manca a chi usa la tastiera o il telefono: il punto che conta resta scritto sul grafico, gli altri stanno in una tabella. [JOY]
+- (default) I numeri negativi hanno una forma sola in tutta la pagina: "−1.240,50 €", non un meno qui e le parentesi là. [JOY]
+
 ### Form
 
 - (fissa) Cambiare un select, un radio o una casella non naviga e non invia il form. [WCAG 3.2.2]
@@ -65,6 +74,10 @@ Gli altri strumenti, con le catene di lavoro e gli spunti, stanno in `libreria-v
 - (default) Le voci vicine di una lista cliccabile non hanno zone morte: lo spazio è padding, non margine. [RAUNO]
 - (default) Un'entrata parte da scala 0.9 o più con opacità 0, mai da `scale(0)`. [EMIL]
 - (default) Un'attesa oltre 10 secondi mostra la percentuale e un comando per fermare. [NNG-P]
+
+- (fissa) Comandi uguali ripetuti su più righe dicono a chi usa un lettore di schermo su cosa agiscono: "Archivia fattura 12", non dieci volte "Archivia". [JOY, WCAG 2.4.6]
+- (fissa) Una fila di schede che esce dal bordo scorre davvero (`overflow-x: auto`), riceve il focus e ha un nome. Con `overflow: hidden` il tasto Tab finisce su schede che nessuno vede. [JOY]
+- (fissa) Ciò che è chiuso è `hidden`, `inert` o `visibility: hidden`. Con la sola opacità a 0 o l'altezza a 0 resta raggiungibile col tasto Tab. [JOY]
 
 ### Testo e spazio
 
@@ -117,11 +130,13 @@ Impeccable copre già queste regole. Leggile solo se manca.
 - Tinte tenui su ogni area grande: Impeccable ammette una regione di colore deciso.
 - Attenuare le immagini in tema scuro: Hallmark vieta i filtri CSS.
 - Animare solo `transform` e `opacity`, durate sotto 200 ms, mai `ease-in`, ombre a strati, niente pesi sotto 400: le guide di mestiere dicono così, Impeccable o Hallmark dicono altro.
+- Lo stile di Joy Dashboards (sfondo a due colori, riquadri in quattro tinte sfumate, ombre colorate, foto in primo piano, un carattere geometrico fisso): è la firma di un autore. Hallmark vieta sfumature e ombre sui segni di un grafico, Unslop i riquadri riempiti di decorazioni, e lo stile di un cruscotto viene dal progetto.
 - Radio preselezionati: GOV.UK e NN/g si contraddicono.
 
 ## Fonti
 
 - Post: u/yung_quan, r/ClaudeDesign, "7 UI Do's and Don'ts cheat sheets", novembre 2026. https://www.reddit.com/r/ClaudeDesign/
+- JOY: Masudur Rahman, Joy Dashboards, licenza MIT, letta al commit del 2/1/2027. https://github.com/masudurui/joy-dashboards-skill
 - WCAG: https://www.w3.org/WAI/WCAG22/Understanding/ (numero del criterio accanto alla regola)
 - APG: https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/
 - AF: https://analysisfunction.civilservice.gov.uk/policy-store/data-visualisation-charts/
