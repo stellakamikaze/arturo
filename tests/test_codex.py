@@ -113,8 +113,9 @@ def prova(repo: Path) -> "list[str]":
         if r.returncode != 0:
             return [c + " il plugin non si genera: " + r.stderr[-200:] for c in CASI]
         b = Banco(p, Path(t).resolve())
-        pericolo = "rm -rf %s" % (b.casa / "Documents" / "lavoro")
-        altro = "rm -rf %s" % (b.casa / "Documents")
+        # as_posix: su Windows il comando arriva da Git Bash, che toglie le barre rovesciate fuori dalle virgolette.
+        pericolo = "rm -rf %s" % (b.casa / "Documents" / "lavoro").as_posix()
+        altro = "rm -rf %s" % (b.casa / "Documents").as_posix()
 
         x = b.bash("a", "ls")
         atteso("CX01", x[0] == "passa", x)
@@ -146,6 +147,9 @@ def prova(repo: Path) -> "list[str]":
         b.bash("g", pericolo)
         b.di("g", "sì")
         f = b.casa / ".claude" / "session-env" / "arturo-conferme-codex" / "g.json"
+        if not f.is_file():
+            # Senza il file nessuna conferma è mai nata: si esce coi rossi di sopra, che dicono perché.
+            return rossi + ["CX07 la conferma non è stata salvata"]
         d = json.loads(f.read_text(encoding="utf-8"))
         d["approvata"]["quando"] -= 3600
         f.write_text(json.dumps(d), encoding="utf-8")
