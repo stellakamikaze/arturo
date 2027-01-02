@@ -4,6 +4,10 @@ Una versione è uno stato consegnato e usabile. Ogni versione ha il suo tag git 
 
 Questo file parte il 30/11/2026 dagli ultimi tag; le versioni prima stanno nei tag e in `NOVITA.md`.
 
+## v0.2.63 · 2/1/2027
+Il riassunto automatico di Claude Code non conta più come un messaggio della persona: dopo `/fine` la sessione resta chiusa, e il lavoro fatto dopo un `/fine` citato nel riassunto si salva (segnalazione 177). La guardia legge quale programma sta dietro a una variabile e non chiede conferma se è Python o Node che apre uno script (segnalazione 178). Dalla rilettura del 30 dicembre: due sessioni insieme non si sovrascrivono, i file personali non partono verso un repository che non è privato, e `/clear` non torna alla persona nemmeno con parole in mezzo. `humanizer` segue l'origine 5.0.2. L'avviso della vecchia copia dentro `~/.claude` dice la data, 31 gennaio 2027.
+Dove: plugin firmato, tag v0.2.63 · server server-92b52ac8d86e · grafica ferma alla v0.2.40
+
 ## v0.2.62 · 29/12/2026
 Quando una pagina in Chrome aspetta il login della persona, Arturo guarda la scheda da solo per 15 minuti e riparte, senza farsi scrivere "entrato". Il promemoria che lo strumento di Chrome aggiunge a ogni passaggio non fa più scattare l'avviso di prompt injection. Dentro tmux il tasto `o` di `/dafare` apre la sessione in una scheda di tmux; chi vuole la finestra a parte trova iTerm2 al posto del Terminale. La vecchia copia dentro `~/.claude` si spegne il 31 gennaio 2027: la data è decisa.
 Dove: plugin firmato, tag v0.2.62 · server server-66d769a10086 · grafica ferma alla v0.2.40

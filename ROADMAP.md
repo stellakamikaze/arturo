@@ -1,6 +1,6 @@
 # La strada di Arturo
 
-Aggiornata il 2026-12-29
+Aggiornata il 2027-01-02
 
 Questa pagina dice su cosa lavora Arturo adesso, cosa viene dopo e cosa aspetta una decisione. La aggiorna chi mantiene Arturo, a ogni giro di lavoro. Le versioni uscite e le loro novità stanno in `NOVITA.md`. Ogni blocco ha il numero della versione con cui esce: oggi Arturo è alla 0.2, e la 1.0 sarà il rilascio pubblico. Ogni voce dice il suo strato: Protezione, Metodo, Memoria, Collegamenti, Scoperta e Orsa, oppure Ingresso e Misura, che servono a tutti (`docs/strati.md`).
 
@@ -262,6 +262,7 @@ Queste voci aspettano una scelta di chi mantiene Arturo. Il lavoro collegato par
 
 ## Uscito di recente
 
+- 2 gennaio 2027, versione 0.2.63: dopo `/fine` Arturo non ti dice più che non hai chiuso, quando Claude Code riassume da solo la conversazione. Ti chiede una conferma in meno quando lancia uno script e poi pubblica il codice. Due sessioni aperte insieme non si cancellano più il lavoro, e le tue cose personali partono solo verso un repository privato. Chi ha ancora la copia di Arturo installata prima del plugin trova nell'avviso la data: 31 gennaio 2027.
 - 29 dicembre 2026, versione 0.2.62: quando un sito in Chrome ti chiede l'accesso, Arturo si accorge da solo che sei entrato e riprende il lavoro. Mentre lavora in Chrome non compare più un falso allarme di sicurezza. Se usi tmux, una sessione aperta da `/dafare` nasce in una scheda lì dentro.
 - 29 dicembre 2026, versione 0.2.61: Arturo consuma meno a ogni conversazione, perché il testo che Claude legge all'avvio è più corto di circa un ottavo e le regole restano le stesse. In Volta una lista che chiedi tu si apre nel pannello di lato, e la commenti una riga alla volta. Una sessione chiusa resta sotto il progetto che avevi scelto.
 - 29 dicembre 2026, versione 0.2.60: quando correggi Arturo, lui cerca lo stesso errore anche negli altri passi del lavoro e ti dice quali ha trovato. Prima di farti toccare un apparecchio legge la guida del produttore. Per cambiare le tue istruzioni ti chiede una volta sola. In Volta le proposte si aprono da sole nel pannello di lato, ognuna col suo perché.
