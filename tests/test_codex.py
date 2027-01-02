@@ -33,6 +33,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -220,7 +221,8 @@ def prova(repo: Path) -> "list[str]":
                   "data/handoffs/altro/HANDOFF_2026-12-01_10-00.md", "data/todo/eventi.jsonl"):
             (orsa / f).parent.mkdir(parents=True, exist_ok=True)
             (orsa / f).write_text("testo zanzibar\n", encoding="utf-8")
-        ferma = ["cat ~/.claude/CLAUDE.md", 'cat "$HOME/.claude/CLAUDE.md"', "cat %s/CLAUDE.md" % orsa,
+        ferma = ["cat ~/.claude/CLAUDE.md", 'cat "$HOME/.claude/CLAUDE.md"', "cat %s/CLAUDE.md" % orsa.as_posix(),
+                 'cat "%s"' % (orsa / "CLAUDE.md"),  # su Windows: fra virgolette le barre rovesciate restano
                  'cat "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/CLAUDE.md"', "cd ~/.claude && cat CLAUDE.md",
                  "cd ~ && cat .claude/CLAUDE.md", "cd && grep -rn regole .", "cd ~; rg regole",
                  "cat ../casa/.claude/CLAUDE.md", "cat ~/.cl*/CLAUDE.md",
@@ -231,6 +233,8 @@ def prova(repo: Path) -> "list[str]":
                  "python3 -c \"import pathlib;print((pathlib.Path.home()/'.claude'/'CLAUDE.md').read_text())\"",
                  'python3 "$ARTURO_CODICE/bin/arturo" memoria cerca x', 'python3 "$ARTURO_CODICE/bin/memoria.py" cerca x',
                  'python3 "$ARTURO_CODICE/bin/arturo" contesto altro --json']
+        if os.name == "nt":  # la forma di Git Bash: /c/Users/...
+            ferma.append("cat " + re.sub(r"^([A-Za-z]):", lambda m: "/" + m.group(1).lower(), orsa.as_posix()) + "/CLAUDE.md")
         skill = "\n".join((p / "skills" / n / "SKILL.md").read_text(encoding="utf-8") for n in ("inizio", "fine"))
         passa = [x.split("```")[0] for x in skill.split("```bash\n")[1:]]
         passa += ["cat ~/.claude/data/handoffs/progetto/HANDOFF_2026-12-01_10-00.md", "cat ~/.claude/data/todo/eventi.jsonl",

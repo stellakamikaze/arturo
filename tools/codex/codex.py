@@ -282,9 +282,21 @@ def testi(valore) -> list:
     return [t for v in valore for t in testi(v)] if isinstance(valore, list) else []
 
 
+WINDOWS = os.name == "nt"
+
+
+def barre(p: str) -> str:
+    r"""Su Windows lo stesso file si scrive C:\\x, C:/x o /c/x (Git Bash): qui diventa C:/x. Altrove resta com'è."""
+    return re.sub(r"^/([A-Za-z])(?=/|$)", r"\1:", p.replace("\\", "/")) if WINDOWS else p
+
+
+def reale(p: str) -> str:
+    return barre(os.path.realpath(barre(p)))
+
+
 def dentro(percorso: str, cartella: str) -> bool:
     # Il disco del Mac non distingue le maiuscole: ~/.CLAUDE è ~/.claude.
-    p, c = percorso.lower(), cartella.lower().rstrip("/")
+    p, c = barre(percorso).lower(), barre(cartella).lower().rstrip("/")
     return p == c or p.startswith(c + "/")
 
 
@@ -293,9 +305,9 @@ def letture_da_chiedere(dati: dict) -> list:
     if dati.get("tool_name") == "apply_patch":  # scrive: la guardano le guardie sui file
         return []
     casa = os.environ.get("HOME") or os.path.expanduser("~")
-    cwd = os.path.realpath(str(dati.get("cwd") or os.getcwd()))
-    orsa = os.path.realpath(str(radice_orsa()))
-    orse = {orsa, os.path.realpath(os.path.join(casa, ".claude"))}
+    cwd = reale(str(dati.get("cwd") or os.getcwd()))
+    orsa = reale(str(radice_orsa()))
+    orse = {orsa, reale(os.path.join(casa, ".claude"))}
     aperti: list = []
 
     def libero(p: str) -> bool:
@@ -313,12 +325,13 @@ def letture_da_chiedere(dati: dict) -> list:
 
     trovati = [] if libero(cwd) else [cwd]
     for testo in testi(dati.get("tool_input")):
-        piano = re.sub(r"[\"'\\]", "", testo.replace("\\\n", " "))
+        # Fra virgolette una barra rovesciata di Windows resta un percorso: si volta invece di toglierla.
+        piano = re.sub(r"[\"'\\]", "", barre(testo.replace("\\\n", " ")))
         ricorsivo = dati.get("tool_name") == "Bash" and RICORSIVO.search(piano)
         slug_vero = SLUG_DA_ARTURO.search(piano)
         piano = re.sub(r"\$\{CLAUDE_CONFIG_DIR(?::-[^}]*)?\}|\$CLAUDE_CONFIG_DIR\b", lambda _: orsa, piano)
-        piano = re.sub(r"\$\{HOME\}|\$HOME\b", lambda _: casa, piano)
-        piano = re.sub(r"\$\{ARTURO_CODICE\}|\$ARTURO_CODICE\b", lambda _: str(RADICE), piano)
+        piano = re.sub(r"\$\{HOME\}|\$HOME\b", lambda _: barre(casa), piano)
+        piano = re.sub(r"\$\{ARTURO_CODICE\}|\$ARTURO_CODICE\b", lambda _: barre(str(RADICE)), piano)
         for m in SCRIPT.finditer(piano):
             if not dentro(piano[:m.start()].split()[-1] if piano[:m.start()].split() else "", str(RADICE)):
                 continue
@@ -330,7 +343,7 @@ def letture_da_chiedere(dati: dict) -> list:
         # Un percorso relativo vale dalla cartella della sessione e da ogni cartella in cui il comando entra.
         basi = [cwd]
         for m in re.finditer(r"(?:^|[\s;&|(])(?:cd|pushd)(?:[ \t]+([^\s;&|)]+))?", piano):
-            basi.append(os.path.realpath(os.path.join(basi[-1], os.path.expanduser(m.group(1) or "~"))))
+            basi.append(reale(os.path.join(basi[-1], barre(os.path.expanduser(m.group(1) or "~")))))
         trovati += [x for x in basi if ricorsivo and any(dentro(o, x) for o in orse)]
         for parola in re.findall(r"[^\s;|&<>()=,`]+", piano):
             if "/" not in parola and not parola.startswith(("~", ".")) and not re.search(r"[*?\[]", parola):
@@ -340,11 +353,11 @@ def letture_da_chiedere(dati: dict) -> list:
                     continue
                 if ".claude" not in parola.lower() and not any(dentro(parola, o) for o in orse):
                     continue
-            interi = [os.path.join(x, os.path.expanduser(parola)) for x in basi]
+            interi = [os.path.join(x, barre(os.path.expanduser(parola))) for x in basi]
             for p in [y for x in interi for y in (glob.glob(x)[:200] if re.search(r"[*?\[]", x) else []) or [x]]:
-                vero = os.path.realpath(p)
+                vero = reale(p)
                 # "/.claude/...": il resto di un percorso composto in uno script, come Path.home() / ".claude".
-                if not libero(vero) or vero.lower().startswith("/.claude") or (
+                if not libero(vero) or parola.lower().startswith("/.claude") or (
                         ricorsivo and any(dentro(o, vero) for o in orse)):
                     trovati.append(p)
     return list(dict.fromkeys(trovati))
