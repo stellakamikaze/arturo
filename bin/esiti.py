@@ -39,6 +39,7 @@ from pathlib import Path
 
 sys.path.append(str(Path(os.path.realpath(__file__)).parent))
 sys.path.append(str(Path(os.path.realpath(__file__)).parent.parent / "hooks"))
+import credenziali  # noqa: E402
 from radici import radice_orsa, scrivi_atomico  # noqa: E402
 
 STATI = ("consegnato", "accettato", "rifiutato", "senza-risposta", "finito")
@@ -218,7 +219,8 @@ def comando_segna(a) -> int:
         if voce and voce not in e["imparato"]:
             e["imparato"] = (e["imparato"] + [voce])[-MASSIMO_IMPARATO:]
     e["aggiornato"] = time.strftime("%Y-%m-%dT%H:%M:%S")
-    sospetti = memoria().motivi_scanner(json.dumps(e, ensure_ascii=False))
+    testi = [str(x) for v in e.values() for x in (v if isinstance(v, list) else [v])]
+    sospetti = [m for m in map(credenziali.perche_no, testi) if m] or memoria().motivi_scanner(json.dumps(e, ensure_ascii=False))
     if sospetti:
         print("non scritto: " + "; ".join(map(str, sospetti))[:300] + ". Riscrivi senza.", file=sys.stderr)
         return 5

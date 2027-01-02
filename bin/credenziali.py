@@ -72,3 +72,33 @@ def togli(testo: str) -> tuple:
         testo, n = forma.subn(al_posto, testo)
         quante += n
     return testo, quante
+
+
+# Il nome di un dato che è un segreto qualunque valore abbia: "codice di accesso: 4821" non somiglia a una password.
+NOME_SEGRETO = re.compile(r"(?i)\b(?:password|passphrase|passcode|passwd|psw|pwd|pin|puk|otp|cvv2?|cvc2?|token|api[ _-]?key|"
+                          r"chiave (?:api|privata)|(?:parola|frase) (?:d.ordine|di sicurezza|di recupero)|"
+                          r"codic[ei] (?:di |d.)?(?:accesso|sicurezza|recupero|sblocco))\b")
+# Una carta: 15-19 cifre con spazi, punti o trattini in mezzo. Le cifre di un IBAN seguono una lettera o altre cifre.
+_CARTA = re.compile(r"(?<![\dA-Za-z])(?<!\d[ ._\u00a0\u2013-])\d(?:[ ._\u00a0\u2013-]?\d){14,18}(?![ ._\u00a0\u2013-]?\d)")
+
+
+def carta(testo: str) -> bool:
+    """True se nel testo c'è il numero di una carta, cioè cifre che passano il controllo di Luhn."""
+    for m in _CARTA.finditer(testo):
+        cifre = re.sub(r"\D", "", m.group())
+        if sum(int(c) if i % 2 == 0 else sum(divmod(int(c) * 2, 10)) for i, c in enumerate(reversed(cifre))) % 10 == 0:
+            return True
+    return False
+
+
+def perche_no(testo: str, nome: str = "") -> str:
+    """Il motivo per cui un testo non si scrive in una scheda della memoria, o "". Con `nome` il testo è il valore di
+    quel dato: si guardano insieme, perché da solo "Gatto2026!" non dice di essere una password (2/1/2027)."""
+    if nome and NOME_SEGRETO.search(nome):
+        return f"{nome}: è un segreto, e qui non si tiene"
+    if carta(testo):
+        return f"{nome or 'il testo'}: sembra il numero di una carta, e qui non si tiene"
+    intero = f"{nome}: {testo}" if nome else testo
+    if togli(intero)[0] != intero:
+        return f"{nome or 'il testo'}: sembra contenere una password o una chiave, e qui non si tiene"
+    return ""
