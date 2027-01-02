@@ -64,7 +64,8 @@ le NOTE DI CLAUDE CODE non hanno: `python3 ~/.claude/bin/arturo memoria scheda <
 Un fatto che vale ovunque è una nota: cerca prima con `arturo memoria cerca`, poi `arturo memoria nota --tipo feedback --nome
 <nome> --descrizione "<una riga>" --testo "<il fatto>"`, una chiamata per nota, senza heredoc, e nel testo niente virgolette
 doppie, `$` o apici rovesciati. Exit 4: memoria spenta. Exit 5: un segreto, riscrivi senza. Exit 6: la nota c'è già. Mai password,
-chiavi o dati sensibili. Le note nuove si salvano senza chiedere: le annuncia la prima chiusura che la persona legge. Le righe
+chiavi o dati sensibili. Le note nuove si salvano senza chiedere: le annuncia la prima chiusura che la persona legge. Un lavoro
+consegnato o una risposta arrivata: `arturo esito segna`, come in `~/.claude/shared/fine-completo.md`, FASE 4. Le righe
 del `CLAUDE.md` personale vanno sotto `## Note in attesa del sì`: le propone il prossimo `/fine` scritto dalla persona.
 
 ## 4 · La chiamata che chiude

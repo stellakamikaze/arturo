@@ -13,6 +13,21 @@ modo di lavorare.
 
 ---
 
+## 2027-01-02 — Arturo si ricorda com'è finito un lavoro, e da lì parte con quello nuovo
+
+**Cosa cambia**: nei tuoi file c'è il preventivo, ma non c'è scritto se l'hanno accettato. Ora, quando racconti "hanno
+accettato a 3.000 euro", o quando chiudi con /fine un lavoro consegnato, Arturo scrive una scheda: per chi era, com'è
+finita, a che cifra, cosa hai imparato. Quando chiedi un lavoro simile la ritrova da solo e ti dice da quale parte.
+
+**Il principio**: il precedente migliore è quello che ha funzionato, e questo nei file non si legge.
+
+**A chi serve**: a chi fa lavori che si somigliano. Un prezzo accettato, una lezione riuscita, un fornitore da non
+richiamare.
+
+**Da sapere**: la somiglianza si cerca con le parole, quindi un lavoro raccontato in un altro modo può sfuggire: chiedi
+"com'era andata con…". Le schede stanno nella memoria, sul tuo computer. Le vedi con `arturo esito elenco`, e quelle che
+c'entrano passano nella conversazione con Claude (`docs/privacy.md`).
+
 ## 2027-01-02 — Dopo /fine Arturo non ti dice più che non hai chiuso
 
 **Cosa cambia**: se chiudevi con /fine e lasciavi la finestra aperta, Claude Code a volte riassumeva da solo la

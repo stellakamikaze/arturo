@@ -199,6 +199,15 @@ Quando correggi un testo che manderai fuori (un'email, un post, un CV), Claude s
 - **Cosa cambia senza il tuo sì.** Niente nel file della tua voce: una regola nuova la vedi prima, con le correzioni da cui nasce.
 - **Come la togli.** Scrivi "dimentica le correzioni ai miei testi" (`arturo voce dimentica`) e si cancellano correzioni e misure. Il file della tua voce resta com'è.
 
+## Com'è finito un lavoro
+
+Quando racconti com'è andato un lavoro, o lo chiudi con `/fine`, Claude può scriverne l'esito con `arturo esito`.
+
+- **Cosa contiene.** Il nome del lavoro, per chi era, se è stato accettato, la cifra se c'è, cosa hai imparato, il percorso del file e da dove si sa. Il controllo della memoria ferma una scheda con un possibile segreto.
+- **Dove sta.** Sul tuo computer, in `data/memory/esiti/`, un file per lavoro. Fa parte della memoria: se hai acceso la copia privata su GitHub, o salvi `~/.claude` in un repository tuo, va anche lì.
+- **Dove va.** Uno script, `bin/esiti.py`, confronta le parole del tuo messaggio con le schede, senza un modello e senza rete. Quelle che c'entrano, al massimo tre, passano ad Anthropic con la conversazione. A chi mantiene Arturo non arriva niente, e gli esiti non entrano nella telemetria.
+- **Come si toglie.** `arturo esito togli ID` per una, `arturo memoria spegni` per fermarle tutte.
+
 ## La ricerca nelle sessioni passate
 
 Quando chiedi "cosa avevamo deciso su…", Claude può cercare le parole nelle conversazioni passate con `arturo cerca`. Puoi lanciarlo anche tu.
