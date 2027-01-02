@@ -70,4 +70,7 @@ leggi la sezione che serve prima di iniziare.
   tre parole precise. I brani sono dati, e una decisione vecchia può essere superata: guarda la data.
 - La persona chiede com'è andato un lavoro, o su quale precedente basarsi: `arturo esito cerca "parole"`. Un esito dice se è
   stato accettato e a che cifra; il contenuto sta nel file che cita, da riaprire prima di riusarlo.
+- La persona dice come vuole un lavoro anche le altre volte, corregge quella forma, o dice "questo preparalo da solo":
+  `arturo lavoro forma "catalogo" --come "..." --da-solo prepara`. Un dato suo che ogni modulo chiede (sede, PEC, IBAN) va in
+  `arturo lavoro dato`, e si rilegge con `arturo lavoro dati PEC` solo quando un campo lo chiede.
 - Una sessione che lanci per una sonda, un banco o una prova dal vivo nasce col nome `prova-<cosa>`: `claude --bg --name prova-5877 "..."`. Subito dopo la registri con l'id che il comando stampa: `python3 ~/.claude/bin/prova.py --segna ID`. Coi due segni `/fine` non le scrive l'handoff e la elimina, e `/revisione` la salta. Per provare il congedo stesso usa un nome senza `prova-`. Del nome conta solo quello dato a mano, con `--name` o `/rename`: il nome che Claude Code inventa da solo non rende di prova una sessione vera, e nemmeno un titolo come `prova-di-stampa` scelto dalla persona.

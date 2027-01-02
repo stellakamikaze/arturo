@@ -16,7 +16,8 @@ accettato, se la proposta era partita. Nei file non c'è scritto. Qui lo si scri
   elenco             tutti gli esiti, dal più recente; --stato e --progetto restringono
   cerca "parole"     gli esiti che somigliano, i migliori per primi
   togli ID           toglie una scheda
-  blocco             per gli hook: legge il JSON del messaggio su stdin e stampa gli esiti che c'entrano, o niente
+  blocco             per gli hook: legge il JSON del messaggio su stdin e stampa gli esiti che c'entrano, o niente.
+                     Prima chiede a lavori.py la forma dei lavori che tornano e i nomi dei dati già dati
 
 Cosa è un esito lo decide Claude: questo modulo conserva, cerca e ristampa. Una scheda per file in
 data/memory/esiti/: sta nella memoria, quindi segue il suo interruttore e la sua copia privata, e due computer che
@@ -296,6 +297,9 @@ def comando_blocco() -> int:
         testo = d.get("prompt") or ""
         if not isinstance(testo, str) or len(testo) > 8000 or testo.lstrip().startswith("<"):
             return 0
+        import lavori  # il lavoro che torna e i dati già dati: stesso messaggio, stesso processo (#7816)
+        for r in lavori.blocco(testo, str(d.get("session_id") or "")):
+            print(r)
         racconto = racconta_un_esito(testo)
         ci_sono = cartella().is_dir()
         if not (racconto or ci_sono) or not accesa():

@@ -215,12 +215,12 @@ def copia(repo: Path, dove: Path) -> Path:
     return dove
 
 
-def prova(repo: Path, solo=None) -> dict:
+def prova(repo: Path, casi: list, funzioni: dict, lab) -> dict:
     rossi = {}
-    for codice in [c for c in CASI if solo is None or c == solo]:
+    for codice in casi:
         with tempfile.TemporaryDirectory(prefix=f"{codice.lower()}-") as d:
             try:
-                r = FUNZIONI[codice](Lab(repo, Path(d)))
+                r = funzioni[codice](lab(repo, Path(d)))
             except Exception as e:  # noqa: BLE001 - un caso che getta è rosso, col suo motivo
                 r = f"eccezione {type(e).__name__}: {e}"
         if r:
@@ -228,21 +228,18 @@ def prova(repo: Path, solo=None) -> dict:
     return rossi
 
 
-def main() -> int:
-    p = argparse.ArgumentParser()
-    p.add_argument("--repo", default=str(Path(__file__).resolve().parent.parent))
-    p.add_argument("--avvelena", action="store_true")
-    a = p.parse_args()
-    with tempfile.TemporaryDirectory(prefix="esiti-") as d:
-        repo = copia(Path(a.repo).resolve(), Path(d) / "repo")
-        if not a.avvelena:
-            rossi = prova(repo)
+def esegui(radice: str, avvelena: bool, nome: str, casi: list, funzioni: dict, veleni: list, lab) -> int:
+    """I casi, o i veleni, su una copia. Lo usa anche tests/test_lavori.py."""
+    with tempfile.TemporaryDirectory(prefix=f"{nome}-") as d:
+        repo = copia(Path(radice).resolve(), Path(d) / "repo")
+        if not avvelena:
+            rossi = prova(repo, casi, funzioni, lab)
             for c, m in rossi.items():
                 print(f"{c} ROSSO: {m}")
-            print(f"esiti: {len(CASI) - len(rossi)}/{len(CASI)} casi verdi")
+            print(f"{nome}: {len(casi) - len(rossi)}/{len(casi)} casi verdi")
             return 1 if rossi else 0
         mancati = 0
-        for caso, file, vecchio, nuovo in VELENI:
+        for caso, file, vecchio, nuovo in veleni:
             f = repo / file
             sano = f.read_text(encoding="utf-8")
             if sano.count(vecchio) != 1:
@@ -250,13 +247,21 @@ def main() -> int:
                 mancati += 1
                 continue
             f.write_text(sano.replace(vecchio, nuovo), encoding="utf-8")
-            rosso = prova(repo, caso)
+            rosso = prova(repo, [caso], funzioni, lab)
             f.write_text(sano, encoding="utf-8")
             print(f"VELENO {caso} {'ROSSO' if rosso else 'VERDE: il caso non vede il guasto'}: {vecchio[:50]!r}")
             mancati += not rosso
-        print(f"veleni rossi {len(VELENI) - mancati}/{len(VELENI)}")
-        print(f"VELENI_ROSSI={','.join(sorted({v[0] for v in VELENI}))} veleni={len(VELENI)}")
+        print(f"veleni rossi {len(veleni) - mancati}/{len(veleni)}")
+        print(f"VELENI_ROSSI={','.join(sorted({v[0] for v in veleni}))} veleni={len(veleni)}")
         return 1 if mancati else 0
+
+
+def main() -> int:
+    p = argparse.ArgumentParser()
+    p.add_argument("--repo", default=str(Path(__file__).resolve().parent.parent))
+    p.add_argument("--avvelena", action="store_true")
+    a = p.parse_args()
+    return esegui(a.repo, a.avvelena, "esiti", CASI, FUNZIONI, VELENI, Lab)
 
 
 if __name__ == "__main__":

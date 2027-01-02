@@ -70,7 +70,9 @@ SEGNI_CODA = ("SKILL TUE NON SALVATE", "FILE TUOI NON SALVATI", "SEGRETO")
 ESITO = ["ESITI DEI LAVORI", 'Solo se in questa sessione un lavoro della persona è stato consegnato, o è arrivata la risposta: '
          'arturo esito segna "<lavoro>" --per "<chi>" --stato consegnato|accettato|rifiutato|finito '
          '--cifra "<se c\'è>" --imparato "<una cosa>" --parole "<tema, settore>" --file "<quello consegnato>" --fonte "<da dove '
-         'si sa>". Solo ciò che hai visto o che ha detto la persona: un invio è consegnato, mai accettato.']
+         'si sa>". Solo ciò che hai visto o che ha detto la persona: un invio è consegnato, mai accettato.',
+         'Se la persona ha detto o corretto la forma di un lavoro che torna, e non è già scritta: arturo lavoro forma "<lavoro>" '
+         '--come "<la forma, con le sue parole>".']
 
 
 def stampa(righe: list) -> None:
