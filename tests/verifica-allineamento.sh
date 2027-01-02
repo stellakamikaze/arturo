@@ -835,8 +835,6 @@ BASELINE=(
   "test_permessi.py 8b10ed8"
   # La mappa dei profili Chrome (11/12/2026, #5692): senza bin/browser.py BR01-BR06 rossi. 7339930, il dev prima.
   "test_browser.py 7339930"
-  # Com'è finito un lavoro (2/1/2027, #7816): senza bin/esiti.py rossi tutti. 7c476a50, l'ultimo dev prima.
-  "test_esiti.py 7c476a50"
   # I kit (26/12/2026, #7883): senza bin/kit.py rossi tutti. 22f28982, l'ultimo dev prima.
   "test_kit.py 22f28982"
   # Il banco delle regole (29/12/2026, #7974): 19f48965, l'ultimo dev prima di evals/.
