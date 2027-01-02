@@ -46,7 +46,9 @@ Rilancia quel comando fuori dal sandbox e dillo nella chiusura.
 6. Ferma il commit se la guardia dei segreti trova una chiave nelle righe nuove dello stage (exit 7).
 7. Fa due commit: la memoria a parte ("memoria: applicata da /fine"), così si annulla da sola, poi il sync.
 8. Ferma il push se la guardia trova una chiave nei commit che il remote non ha ancora (exit 7).
-9. Fa il push. Se il push è rifiutato, rifà i commit sopra quelli del remote in una copia di prova dentro
+9. Verso un remote che non risulta privato non fa il push se un commit in attesa porta `CLAUDE.md`, `personale/`,
+   handoff, todo o memoria (caso `FILE PERSONALI` qui sotto, exit 9).
+10. Fa il push. Se il push è rifiutato, rifà i commit sopra quelli del remote in una copia di prova dentro
    `.git`, mai nei file che Claude Code sta leggendo, e riprova una volta. In `~/.claude` arriva solo una
    copia integra. Con un conflitto vero, o con un file modificato qui che il remote cambia, `~/.claude` resta
    com'era, i commit restano in locale e la riga dice "push non riuscito" col motivo (exit 9, fatto a metà). Non pusha
@@ -62,6 +64,14 @@ dei comandi Bash non li vede, e per questo la coda fa lo stesso controllo.
 - **Falso allarme** (una chiave finta di un test): fai tu il commit o il push a mano. La guardia dei comandi
   chiede conferma alla persona, e la decisione resta sua.
 - **La guardia non si carica**: manca `hooks/commit-secret-gate.py`. Reinstalla Arturo con `/aggiorna`.
+
+## FILE PERSONALI (exit 9)
+
+Il repository della config non risulta privato, e un commit non ancora spinto porta file personali: fatti a mano, o
+quando il repository era privato. I commit restano su questa macchina. Dillo alla persona coi nomi dei file, e chiedi:
+- **Il repository doveva essere privato**: lo rende privato lei su GitHub, e la coda dopo fa il push.
+- **`gh` non risponde** (visibilità sconosciuta): di solito è la rete o il login, `gh auth status` lo dice.
+- **Li vuole pubblici**: col suo sì il push lo fai a mano, `git -C ~/.claude push origin main`.
 
 ## FILE TUOI NON SALVATI
 

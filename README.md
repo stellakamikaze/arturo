@@ -29,6 +29,48 @@ Se arrivi qui per la prima volta, queste sei righe bastano per decidere. Ognuna 
 
 ---
 
+## Come si presenta
+
+Arturo si aggiunge a Claude Code, quindi quasi sempre lo vedi in una finestra di terminale, dove tu e Claude vi scrivete in italiano. Le righe in inglese, come "Do you want to proceed?", sono di Claude Code. Le schermate vengono dal programma vero, ma i progetti che vedi sono inventati e le risposte di Claude sono scritte per l'esempio.
+
+### La mattina: `/inizio`
+
+Scrivi il comando col nome del progetto. Claude rilegge il riepilogo di ieri e le cose da fare, poi le divide in tre: quelle che può fare dopo una tua decisione, quelle che puoi fare solo tu e quelle che fa da subito. Nella schermata lo vedi col nome per esteso, `/arturo:inizio`: è lo stesso comando.
+
+<img src=".github/schermate/inizio.png" width="780" alt="Una sessione che riparte dal progetto Guida dei fiumi: a che punto è il lavoro, quattro cose da fare divise fra la persona e Claude, e una domanda sulla foto di copertina">
+
+### Prima di un gesto che non si annulla
+
+Qui Claude sta per cancellare una cartella. Arturo lo ferma e ti dice quanti file sono, quanto pesano e di quando è l'ultima modifica, perché dal terminale una cartella cancellata non passa dal cestino. Se rispondi "No", la cartella resta dov'è.
+
+<img src=".github/schermate/cancellazione.png" width="780" alt="La domanda di Arturo prima di cancellare la cartella prove-vecchie: sei file, 19 KB, modificati fino al 14 marzo 2026">
+
+Arturo ti ferma anche quando in un file che stai per salvare c'è una chiave di accesso, cioè una password usata dai programmi. Il progetto conserva tutte le versioni salvate, quindi la chiave si leggerebbe ancora anche dopo che l'hai tolta dal file.
+
+<img src=".github/schermate/chiave.png" width="780" alt="La domanda di Arturo prima di salvare in git uno script che contiene una chiave di accesso a GitHub">
+
+### Le cose da fare
+
+Chiedi a Claude di ricordarti una cosa, con le parole che useresti con una persona. La segna fra le cose da fare del progetto e, se dici un giorno, ci mette la scadenza.
+
+<img src=".github/schermate/ricordami.png" width="780" alt="Alla richiesta 'ricordami di portare le bozze in biblioteca martedì' Claude risponde di averlo segnato, e dice che cosa viene prima">
+
+`/dafare` apre l'elenco accanto alla conversazione. Il tasto `f` segna una cosa come fatta, il tasto `o` apre una sessione nuova per lavorarci.
+
+<img src=".github/schermate/dafare.png" width="780" alt="Il pannello di /dafare accanto alla conversazione, con le quattro cose da fare del progetto Guida dei fiumi e i tasti per cambiarle">
+
+Se preferisci il browser, chiedi a Claude di aprire la pagina delle cose da fare (`arturo web`). La pagina sta solo sul tuo computer: da internet non la vede nessuno.
+
+<img src=".github/schermate/pagina.png" width="780" alt="La pagina delle cose da fare nel browser: da dove partire, una casella per aggiungere una cosa, e tre progetti con quello che manca a ognuno">
+
+### La sera: `/fine`
+
+Claude salva il lavoro, scrive il riepilogo e ti dice che cosa resta aperto. La mattina dopo `/inizio` riparte da qui.
+
+<img src=".github/schermate/fine.png" width="780" alt="La chiusura della giornata: il capitolo 4 corretto e salvato, tre cose ancora aperte e il passo di domani">
+
+---
+
 ## Tre promesse
 
 Il primo caso d'uso è il lavoro con le parole e le informazioni: scrivere e revisionare, cercare e sintetizzare, tenere in ordine posta e documenti. Il secondo è costruire piccoli strumenti su misura per un tuo caso preciso, senza saper programmare. Perché il passaggio conta anche se non scrivi codice lo racconto [più sotto](#perché-usare-il-terminale-anche-se-non-scrivi-codice).
@@ -281,6 +323,7 @@ Arturo cambia ogni giorno. Chi lo usa ha diritto di sapere cosa aspettarsi:
 ## Indice
 
 - [In breve](#in-breve)
+- [Come si presenta](#come-si-presenta)
 - [Tre promesse](#tre-promesse)
 - [Per chi è](#per-chi-è)
 - [Installazione](#installazione)

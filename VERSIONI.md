@@ -4,6 +4,10 @@ Una versione è uno stato consegnato e usabile. Ogni versione ha il suo tag git 
 
 Questo file parte il 30/11/2026 dagli ultimi tag; le versioni prima stanno nei tag e in `NOVITA.md`.
 
+## v0.2.62 · 29/12/2026
+Quando una pagina in Chrome aspetta il login della persona, Arturo guarda la scheda da solo per 15 minuti e riparte, senza farsi scrivere "entrato". Il promemoria che lo strumento di Chrome aggiunge a ogni passaggio non fa più scattare l'avviso di prompt injection. Dentro tmux il tasto `o` di `/dafare` apre la sessione in una scheda di tmux; chi vuole la finestra a parte trova iTerm2 al posto del Terminale. La vecchia copia dentro `~/.claude` si spegne il 31 gennaio 2027: la data è decisa.
+Dove: plugin firmato, tag v0.2.62 · server server-66d769a10086 · grafica ferma alla v0.2.40
+
 ## v0.2.61 · 29/12/2026
 Il testo che Claude legge a ogni avvio pesa circa un ottavo in meno, con le stesse regole. Il progetto scelto con `/inizio` resta il progetto della sessione anche dopo la chiusura, al posto di quello dedotto dal contenuto. In Volta anche le liste chieste dalla persona, da tre voci in su, si aprono nel pannello di lato, dove si commentano una per una.
 Dove: plugin firmato, tag v0.2.61 · server server-66d769a10086 · grafica ferma alla v0.2.40

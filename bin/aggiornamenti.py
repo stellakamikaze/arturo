@@ -480,9 +480,10 @@ def modificati(r: Path) -> list:
 
 
 def segreto_in_settings(r: Path) -> bool:
-    """Vero se le righe nuove di settings.json hanno la forma di un segreto, con i pattern di
+    """Vero se le righe nuove di settings.json, rispetto all'ultimo commit, hanno la forma di un segreto, con i pattern di
     hooks/commit-secret-gate.py (HIGH_CONF). Senza la guardia, o se non si legge, vale vero: nel dubbio niente commit."""
-    diff = git(r, "diff", "--no-color", "-U0", "--", "settings.json")
+    # Contro HEAD: con il file già in stage "git diff" è vuoto, e il segreto entrava nel commit automatico (#8042).
+    diff = git(r, "diff", "HEAD", "--no-color", "--no-ext-diff", "--no-textconv", "-U0", "--", "settings.json")
     if diff.returncode != 0:
         return True
     righe = "\n".join(x[1:] for x in diff.stdout.splitlines() if x.startswith("+") and not x.startswith("+++"))

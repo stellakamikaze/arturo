@@ -18,9 +18,9 @@ frase e la correzione in quella dopo.
 **Cosa fare:** togli la metà negativa quando nega una cosa che nessuno ha detto. Tieni una correzione
 vera, e un contrasto in cui tutte e due le metà dicono qualcosa al lettore.
 **Prima:**
-> Non è solo una chiave nuova. È un traguardo. Per la prima volta ho una casa tutta mia.
+> Non è solo un gestionale più veloce. È un salto di qualità che fa risparmiare ore ogni settimana.
 **Dopo:**
-> Questa chiave apre la prima casa tutta mia.
+> Il nuovo gestionale è più veloce e fa risparmiare ore ogni settimana.
 **Tieni:**
 > Non abbiamo perso i backup. Abbiamo perso le chiavi per aprirli.
 
@@ -44,6 +44,10 @@ da sé, un'interruzione voluta, un ripensamento e il ritmo abituale di chi scriv
 > La stampante si è inceppata. Poi di nuovo. E ancora. Tutto in dieci minuti.
 **Dopo:**
 > La stampante si è inceppata tre volte in dieci minuti.
+**Prima:**
+> Abbiamo dimezzato i tempi di consegna. Niente trucchi. Niente scorciatoie. È questa la vera vittoria.
+**Dopo:**
+> Abbiamo dimezzato i tempi di consegna senza scorciatoie.
 
 ### 3. Massime che suonano profonde
 
@@ -56,7 +60,7 @@ un'affermazione ordinaria, di' che cosa succede.
 > La fiducia è la moneta del lavoro a distanza. In fondo si tratta di mantenere gli impegni anche con
 > fusi orari diversi.
 **Dopo:**
-> Lavoriamo con fusi orari diversi. Conto che tu faccia quello che hai promesso mentre io dormo.
+> Chi lavora a distanza conta su colleghi che mantengono gli impegni anche con fusi orari diversi.
 
 ### 4. Rincorsa prima del punto
 
@@ -111,9 +115,9 @@ paragrafi interi con la stessa sequenza di mosse.
 **Cosa fare:** unisci le frasi o comincia dall'azione. In italiano spesso basta togliere il pronome. Un
 attacco ripetuto può reggere un ritmo voluto: "Venne. Vide. Vinse." va bene così.
 **Prima:**
-> Lei controllò l'indirizzo. Lei controllò il numero sulla porta. Lei bussò.
+> Lei ha controllato l'indirizzo. Lei ha controllato il numero d'ordine. Lei ha richiamato il corriere.
 **Dopo:**
-> Prima di bussare controllò che l'indirizzo e il numero sulla porta fossero gli stessi.
+> Ha controllato l'indirizzo e il numero d'ordine, poi ha richiamato il corriere.
 
 ### 8. La lineetta come connettivo buono per tutto
 
@@ -207,7 +211,8 @@ un'esperienza che racconta lui.
 **Dopo:**
 > Esportare un file da 2 GB ora richiede 11 minuti invece di 14.
 **Tieni:**
-> Martedì in quei tre minuti ho richiamato mio padre. Era ancora in fila alla posta.
+> Passare da 14 minuti a 11 sulla carta sembra poco, finché non aspetti quel file prima di una riunione col
+> cliente.
 
 ### 14. Legami vaghi
 
@@ -216,10 +221,9 @@ persona e un'organizzazione, "coinvolto in".
 **Cosa fare:** di' qual è il legame, se il testo o la persona lo dicono. Se no tieni la parola vaga invece
 di inventare un ruolo. In uno studio "associato a" può essere il risultato esatto.
 **Prima:**
-> Dall'età di dieci anni sono stata coinvolta nel forno di famiglia, con responsabilità relative alla
-> piegatura delle scatole.
+> È legato a una cooperativa di Novara, di cui è stato cofondatore nel 2021.
 **Dopo:**
-> A dieci anni piegavo le scatole nel forno di famiglia.
+> Nel 2021 ha fondato con altri una cooperativa di Novara.
 
 ### 15. Gerundi appesi
 
@@ -228,9 +232,10 @@ di inventare un ruolo. In uno studio "associato a" può essere il risultato esat
 **Cosa fare:** chiediti se il fatto regge l'interpretazione. Tieni una conseguenza vera. Tieni distinta la
 lettura di chi guarda dall'intenzione di chi ha fatto l'opera.
 **Prima:**
-> L'ultimo autobus ora parte alle 23:15, venendo incontro alle esigenze di chi finisce il turno alle 23.
+> Nel terzo trimestre i ricavi sono cresciuti del 18%, evidenziando la solidità del lavoro svolto e
+> riflettendo una domanda in aumento.
 **Dopo:**
-> Se finisci il turno alle 23, hai 15 minuti per prendere l'ultimo autobus: ora parte alle 23:15.
+> Nel terzo trimestre i ricavi sono cresciuti del 18%.
 
 ### 16. Tono da brochure
 
@@ -239,9 +244,10 @@ lettura di chi guarda dall'intenzione di chi ha fatto l'opera.
 **Cosa fare:** al posto della lode di' che cosa trova il lettore. In una proposta tieni l'entusiasmo,
 l'offerta e l'invito, quando servono a chi scrive.
 **Prima:**
-> La nostra incantevole pensione vanta una posizione imbattibile, di fronte all'imbarco dei traghetti.
+> Nel cuore della città, il nostro albergo offre una vista mozzafiato sui tetti e un'esperienza unica nel
+> suo genere.
 **Dopo:**
-> Quando scendi dal traghetto guarda dall'altra parte della strada: la nostra pensione è quella.
+> L'albergo è in centro e ha la vista sui tetti.
 
 ### 17. Autorità prese in prestito
 
@@ -252,11 +258,10 @@ del pubblico e le attribuzioni. Se il testo o la persona danno la fonte vera e c
 Se no togli il richiamo vuoto, e con lui l'affermazione che regge solo su quello. Una fonte che manca non
 è un tic.
 **Prima:**
-> Secondo gli esperti le note in piccolo delle nostre fatture creano molta confusione. Nella nostra prova
-> sette persone su dieci non hanno visto la scadenza.
+> Secondo gli esperti i moduli lunghi fanno perdere clienti. Nella nostra prova sette persone su dieci si
+> sono fermate al terzo passaggio.
 **Dopo:**
-> Abbiamo fatto leggere la nostra fattura a dieci persone. Sette non hanno visto la scadenza, scritta in
-> piccolo.
+> Nella nostra prova sette persone su dieci si sono fermate al terzo passaggio del modulo.
 **Tieni in una biografia:**
 > Ha scritto per due quotidiani nazionali. La sua newsletter ha più di 80.000 iscritti.
 
@@ -343,8 +348,8 @@ la lacuna non conta, togli la frase.
 **Dopo:**
 > ## Tempi di risposta
 >
-> Rispondiamo entro 48 ore, esclusi i fine settimana: a chi scrive il venerdì a mezzogiorno, entro
-> mezzogiorno del martedì.
+> Rispondiamo entro 48 ore, esclusi i fine settimana (a chi scrive il venerdì a mezzogiorno, entro il
+> mezzogiorno di martedì).
 
 ### 25. Il testo che parla di sé
 

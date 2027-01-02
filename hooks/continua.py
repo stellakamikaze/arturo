@@ -41,6 +41,10 @@ Il passo mio, il via e il rinvio tacciono se la persona ha chiuso la sessione co
 passo è della sessione dopo. Tacciono anche se un comando o un agente in background è ancora vivo (lavoro_vivo()): il
 turno riparte da solo quando finisce. Un passo passato alla persona blocca lo stesso.
 
+Il passo passato alla persona blocca anche con ARTURO_CONTINUA=ombra (#8082, 31/12/2026). Il 25/12 "scrivi **/clear**" è
+finito solo nel registro, e il 26/12 "scrivi tu, qui sul Mac, **/clear**" non è stato visto. Sulle chiusure di 40
+giorni (2178 sessioni) la forma scatta quattro volte: tre giuste, e una con una domanda in fondo, dove ora tace.
+
 Un commit o un push che il CLAUDE.md della persona o del progetto vuole dopo un ok (commit_a_richiesta(), 11/12/2026,
 segnalazione n. 141) è un freno: né il passo mio né il via chiesto danno un block.
 
@@ -60,10 +64,11 @@ Monitor) manda "working": prima Volta diceva "Aspetta un comando" mentre la shel
 Dopo, se il turno finisce, guarda le guardie della persona sulla risposta (#7526, guardie_persona()), anche con
 ARTURO_CONTINUA=0.
 
-Si spegne con ARTURO_CONTINUA=0. Con ARTURO_CONTINUA=ombra blocca solo la scelta e la lista, e per il resto scrive nel registro "ombra-<esito>"
+Si spegne con ARTURO_CONTINUA=0. Con ARTURO_CONTINUA=ombra blocca solo il passo passato alla persona, la scelta e la
+lista (ANCHE_IN_OMBRA), e per il resto scrive nel registro "ombra-<esito>"
 per ogni turno che avrebbe fatto continuare: misura se l'hook serve (snellimento, 9/12/2026). Non gira dentro
 la chiamata al modello di titolo-sessione.py (ARTURO_TITOLO_FIGLIO), dove tace anche verso Herdr. Ogni errore: exit 0 in silenzio. Solo libreria standard,
-Python 3.8+. Banco: tests/test_continua.py (CN01-CN18).
+Python 3.8+. Banco: tests/test_continua.py (CN01-CN19).
 """
 from __future__ import annotations
 
@@ -120,14 +125,18 @@ FINE_COMANDO = re.compile(r"<command-name>\s*/(?:arturo:)?fine\s*</command-name>
 # Claude può chiudere di nuovo se il passo era davvero della persona. I menu (AskUserQuestion) con un'opzione di via
 # erano 2 su 100, tutti scelte vere: niente controllo lì.
 MOTIVO_PASSATO = ("La chiusura passa alla persona un passo tuo (/clear e /inizio, la rotazione, un messaggio a "
-                  "un'altra sessione): fallo tu ora, col tool ruota o con SendMessage.")
+                  "un'altra sessione): fallo tu ora, col tool ruota o con SendMessage. Se la rotazione non può partire, "
+                  "fai il passo qui, oppure chiudi dicendo che cosa la ferma.")
 MOTIVO_VIA = ("La chiusura chiede il via per un lavoro tuo e reversibile: eseguilo ora, nello stesso turno. "
               "Se è un freno o una scelta di direzione, chiudi dicendo quale in una frase completa, senza chiedere il via.")
 MOTIVO_RINVIO = ("Prometti un controllo per più tardi, ma niente richiamerà la sessione: arma ora un richiamo "
                  "(Monitor, CronCreate o un comando con run_in_background) e dillo in una frase completa, oppure fai il "
                  "controllo adesso, oppure mettilo in un todo con la data e togli la promessa.")
+# Fra il verbo e /clear sta al massimo un inciso di luogo: "scrivi tu, qui sul Mac, **/clear**" (26/12/2026). Un
+# testo qualsiasi no: "se scrivi un messaggio dopo /clear" non passa niente a nessuno.
+_LUOGO = r"(?:,?\s*\b(?:qui|lì|su|sul|sulla|nel|nella|in)\b[^\n,.:;?!/`*]{0,40},?)?"
 PASSATO = [
-    re.compile(r"\b(?:scrivi|lancia|digita|dai|fai)\s+(?:tu\s+)?[`*]*/clear\b", re.I),
+    re.compile(r"\b(?:scrivi|lancia|digita|dai|fai)(?:\s+(?:tu|ora|adesso|poi))*" + _LUOGO + r"\s+[`*]*/clear\b", re.I),
     re.compile(r"/clear[`*]*\s+e\s+(?:poi\s+)?[`*]*/inizio\b[^\n]{0,60}\b(?:aprono|apri|lanci|riparte|ripartono)\b", re.I),
     re.compile(r"\bfai\s+tu\s+la\s+rotazione\b", re.I),
     re.compile(r"\b(?:scrivi|manda|inoltra)\s+(?:tu\s+)?(?:all['’]\s*|alla\s+)(?:altra\s+)?sessione\b", re.I),
@@ -157,6 +166,9 @@ RINVIO_MIO = [
     re.compile(r"\b(?:guardo|verifico|riprovo|rilancio|ricontrollo|rileggo|ti\s+aggiorno)\b(?:\s+io)?[^\n.]{0,40}?"
                + RINVIO_ORA.pattern, re.I),
 ]
+# La domanda vera in fondo: chiede() prende anche "scrivi" e "Prossimo passo:", qui serve il punto interrogativo.
+DOMANDA_FINALE = re.compile(r"\?[\s*_`)]*$")
+ANCHE_IN_OMBRA = ("passato", "scelta", "lista")
 ARMA = {"Monitor", "ScheduleWakeup", "CronCreate", "RemoteTrigger"}
 
 # La scelta fra proposte (#7987, 29/12/2026). Misura sui transcript dal 7 al 29/12: 66 chiusure su 4317, circa tre al
@@ -436,8 +448,8 @@ def chiusura(testo: str, strumenti: list, frenato: bool = False, chiesto: str = 
     """Il difetto della chiusura del turno (#6403): 'passato', 'via', 'rinvio', 'scelta', 'lista', oppure 'niente'."""
     fine = str(testo or "")[-FINESTRA:]
     passati = [r for r in PASSATO if r.search(fine)]
-    if passati == [PASSATO[3]] and RISPOSTA_SUA.search(fine):
-        passati = []
+    if (passati == [PASSATO[3]] and RISPOSTA_SUA.search(fine)) or DOMANDA_FINALE.search(fine):
+        passati = []  # la persona risponde prima, e la rotazione viene dopo la risposta
     if passati and not ruota_nel_turno(strumenti):
         return "passato"
     righe_via = "\n".join(m.string[m.string.rfind("\n", 0, m.start()) + 1:] for r in VIA for m in [r.search(fine)] if m)
@@ -456,7 +468,7 @@ def chiusura(testo: str, strumenti: list, frenato: bool = False, chiesto: str = 
 def delega(testo: str) -> str:
     """La forma del passo lasciato alla persona senza un motivo: 'sessione', 'comando', 'pr', oppure 'niente'."""
     tutto = str(testo or "").rstrip()
-    if re.search(r"\?[\s*_`)]*$", tutto) or BLOCCO.search(tutto[-CONTESTO_DELEGA:]):
+    if DOMANDA_FINALE.search(tutto) or BLOCCO.search(tutto[-CONTESTO_DELEGA:]):
         return "niente"
     fine = tutto[-FINESTRA_DELEGA:]
     for forma, r in DELEGHE:
@@ -641,7 +653,7 @@ def passo_di_claude(dati: dict) -> bool:
                                    "scelta": MOTIVO_SCELTA, "lista": MOTIVO_LISTA}[difetto]
     if esito != "passato" and (chiusa_con_fine(str(dati.get("transcript_path") or ""), strumenti) or lavoro_vivo()):
         return False
-    if os.environ.get("ARTURO_CONTINUA") == "ombra" and esito not in ("scelta", "lista"):
+    if os.environ.get("ARTURO_CONTINUA") == "ombra" and esito not in ANCHE_IN_OMBRA:
         # Prova di una settimana (snellimento, fase 5, 9/12/2026): niente block, il registro conta i casi.
         registra("ombra-" + esito, sessione, 0, attivo)
         return False

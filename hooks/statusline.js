@@ -324,7 +324,7 @@ function ultimoMessaggio(transcript) {
       if (!righe[i].replace(/ /g, '').includes('"type":"user"')) continue;
       let voce;
       try { voce = JSON.parse(righe[i]); } catch (e) { continue; }
-      if (voce.type !== 'user' || voce.isMeta) continue;
+      if (voce.type !== 'user' || voce.isMeta || voce.isCompactSummary) continue;
       const c = voce.message && voce.message.content;
       if (Array.isArray(c) && c.some(x => x && x.type === 'tool_result')) continue;
       const t = Date.parse(voce.timestamp || '');
