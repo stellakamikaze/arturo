@@ -36,10 +36,11 @@ Col sì: chiedi da quale servizio e dai solo le istruzioni di quel servizio.
   arriva per email e scade dopo 24 ore. Se scarica un file piccolo che si chiama manifest, contiene i link: la persona
   lo apre e scarica lo zip delle conversazioni (`conversations-000.zip`). Con un account Team o Enterprise il pulsante
   c'è solo se l'organizzazione lo permette. I file che aveva caricato nelle chat non ci sono.
-- **Gemini**: su takeout.google.com, Deseleziona tutto, poi la casella "La mia attività" (può chiamarsi "Le mie
-  attività"), non quella "Gemini", che contiene solo i Gem. Lì apre "Tutti i dati delle attività inclusi", sceglie
-  Deseleziona tutto e poi "App Gemini". Nei formati della stessa voce sceglie JSON al posto di HTML: lo script non
-  legge l'HTML. Poi Passaggio successivo, file .zip, Crea esportazione. Il link arriva per email, di solito in giornata
+- **Gemini**: su takeout.google.com, Deseleziona tutto, poi la casella "Le mie attività" (in qualche account "La mia
+  attività"), non quella "Gemini", che contiene Gem, skill e azioni pianificate ma non le chat. Nella stessa voce apre
+  "Tutti i dati delle attività inclusi", sceglie Deseleziona tutto, spunta "App Gemini" e preme Ok. Poi apre "Più
+  formati" e alla riga "Record attività" sceglie JSON al posto di HTML: lo script non legge l'HTML.
+  Poi Passaggio successivo, file .zip, Crea esportazione. Il link arriva per email, di solito in giornata
   e a volte dopo qualche giorno, e vale 7 giorni.
 
 Di' di scaricare lo zip appena arriva il link, in una cartella sua. Se non è ancora arrivato, vai avanti: la persona
@@ -51,8 +52,8 @@ resta solo se lo conferma. Gli allegati di un lavoro si copiano in una cartella 
 per quel lavoro: `storico.py copia --cartella '<cartella>' --lavoro ID --in '<cartella del progetto>'`.
 Col no: passa a "2b. Le conversazioni passate".
 <!-- Per chi mantiene Arturo: percorsi confrontati il 25/12/2026 con le guide ufficiali help.openai.com/it-it/articles/7260999,
-support.claude.com/it/articles/9450526 e support.google.com/gemini/answer/16920332. Da vedere ancora in un account vero:
-il nome della casella "La mia attività" e il pulsante dei formati (JSON) in Takeout, che la guida non nomina. -->
+support.claude.com/it/articles/9450526 e support.google.com/gemini/answer/16920332. I nomi di Takeout
+sono stati letti in un account vero il 2/1/2027. Da vedere ancora in un account vero: ChatGPT e Claude.ai. -->
 
 ## 2b. Le conversazioni passate
 Chiedi, con queste parole:
